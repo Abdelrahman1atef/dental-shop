@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 
 import '../../../extensions/extensions.dart';
+import '../../../localization/locale_keys.g.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_typography.dart';
@@ -160,7 +161,7 @@ class _DropdownSheetContentState<T> extends State<DropdownSheetContent<T>> {
         children: [
           Expanded(
             child: Text(
-              widget.title ?? 'common.select_option'.tr(),
+              widget.title ?? LocaleKeys.common_select_option.tr(),
               style: AppStyles.s20Bold.primary,
             ),
           ),
@@ -196,7 +197,7 @@ class _DropdownSheetContentState<T> extends State<DropdownSheetContent<T>> {
         onChanged: _filter,
         style: AppStyles.s14Medium,
         decoration: InputDecoration(
-          hintText: 'common.search_hint'.tr(),
+          hintText: LocaleKeys.common_search_hint.tr(),
           hintStyle: AppStyles.s14Regular.secondary,
           prefixIcon: Icon(
             Icons.search,
@@ -226,7 +227,7 @@ class _DropdownSheetContentState<T> extends State<DropdownSheetContent<T>> {
     if (_filteredData.isEmpty) {
       return Center(
         child: Text(
-          'common.no_results'.tr(),
+          LocaleKeys.common_no_results.tr(),
           style: AppStyles.s14Regular.secondary,
         ),
       );
@@ -249,7 +250,7 @@ class _DropdownSheetContentState<T> extends State<DropdownSheetContent<T>> {
     return StateBuilderPaginated<int, T>(
       controller: widget.pagingController!,
       padding: const EdgeInsets.symmetric(vertical: AppSizes.s8),
-      emptyTitle: 'common.no_results'.tr(),
+      emptyTitle: LocaleKeys.common_no_results.tr(),
       itemBuilder: (context, option, index) => DropdownOptionTile<T>(
         label: _asString(option),
         isSelected: _isSelected(option),

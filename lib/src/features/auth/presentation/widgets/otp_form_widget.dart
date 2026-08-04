@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../../core/common/widgets/buttons/custom_button.dart';
+import '../../../../../core/localization/locale_keys.g.dart';
 import '../../../../../core/theme/app_spacing.dart';
 import 'otp_code_field.dart';
 
@@ -29,7 +30,7 @@ class OtpFormWidget extends StatelessWidget {
         OtpCodeField(controller: otpController, onCompleted: onCompleted),
         const SizedBox(height: AppSizes.s32),
         CustomButton(
-          text: 'auth.otp.verify'.tr(),
+          text: LocaleKeys.auth_otp_verify.tr(),
           isLoading: isLoading,
           onPressed: onSubmit,
         ),

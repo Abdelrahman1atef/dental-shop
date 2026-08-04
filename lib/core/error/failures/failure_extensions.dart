@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 
+import '../../localization/locale_keys.g.dart';
 import 'failure_base.dart';
 import 'failure_types.dart';
 
@@ -21,19 +22,19 @@ extension FailureExtensions on Failure {
 
   String get userMessage {
     if (isNetworkError) {
-      return 'errors.check_internet'.tr();
+      return LocaleKeys.errors_check_internet.tr();
     }
 
     if (isServerError) {
-      return 'errors.server_try_later'.tr();
+      return LocaleKeys.errors_server_try_later.tr();
     }
 
     if (isAuthError) {
-      return 'errors.login_again'.tr();
+      return LocaleKeys.errors_login_again.tr();
     }
 
     if (isValidationError) {
-      return 'errors.check_input'.tr();
+      return LocaleKeys.errors_check_input.tr();
     }
 
     return message;

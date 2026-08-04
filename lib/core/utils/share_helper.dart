@@ -4,6 +4,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../localization/locale_keys.g.dart';
+
 /// Shares the app together with its store link.
 ///
 /// The Android link is built from the real package id resolved at runtime, so
@@ -17,7 +19,9 @@ class ShareHelper {
   static Future<void> shareApp() async {
     final packageInfo = await PackageInfo.fromPlatform();
     final storeUrl = _storeUrl(packageInfo.packageName);
-    final message = 'more.share_body'.tr(namedArgs: {'app': 'app.name'.tr()});
+    final message = LocaleKeys.common_share_body.tr(
+      namedArgs: {'app': LocaleKeys.app_name.tr()},
+    );
 
     await SharePlus.instance.share(
       ShareParams(text: storeUrl.isEmpty ? message : '$message\n\n$storeUrl'),

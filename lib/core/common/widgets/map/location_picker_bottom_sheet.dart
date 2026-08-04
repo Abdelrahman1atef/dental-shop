@@ -1,3 +1,4 @@
+import '../../../localization/locale_keys.g.dart';
 import 'location_picker_sheet_content.dart';
 import '../../../theme/app_colors.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -95,10 +96,10 @@ class _LocationPickerBottomSheetState extends State<LocationPickerBottomSheet> {
       minChildSize: 0.6,
       builder: (_, __) {
         return LocationPickerSheetContent(
-          title: widget.title ?? 'map.pick_title'.tr(),
-          subtitle: widget.subtitle ?? 'map.pick_subtitle'.tr(),
-          confirmLabel: widget.confirmLabel ?? 'map.confirm'.tr(),
-          skipLabel: widget.skipLabel ?? 'map.skip'.tr(),
+          title: widget.title ?? LocaleKeys.map_pick_title.tr(),
+          subtitle: widget.subtitle ?? LocaleKeys.map_pick_subtitle.tr(),
+          confirmLabel: widget.confirmLabel ?? LocaleKeys.map_confirm.tr(),
+          skipLabel: widget.skipLabel ?? LocaleKeys.map_skip.tr(),
           markers: widget.markers,
           onLocationPicked: (lat, lng, address) {
             _lat = lat;

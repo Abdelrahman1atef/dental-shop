@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 
+import '../../localization/locale_keys.g.dart';
 import 'failure_base.dart';
 
 class ServerFailure extends Failure {
@@ -11,7 +12,7 @@ class ServerFailure extends Failure {
     this.statusCode,
     super.originalError,
     super.stackTrace,
-  }) : super(message: message ?? 'errors.server'.tr());
+  }) : super(message: message ?? LocaleKeys.errors_server.tr());
 }
 
 class NetworkFailure extends Failure {
@@ -20,7 +21,7 @@ class NetworkFailure extends Failure {
     super.code = 'NETWORK_ERROR',
     super.originalError,
     super.stackTrace,
-  }) : super(message: message ?? 'errors.network'.tr());
+  }) : super(message: message ?? LocaleKeys.errors_network.tr());
 }
 
 class NoInternetFailure extends Failure {
@@ -29,7 +30,7 @@ class NoInternetFailure extends Failure {
     super.code = 'NO_INTERNET',
     super.originalError,
     super.stackTrace,
-  }) : super(message: message ?? 'errors.no_internet'.tr());
+  }) : super(message: message ?? LocaleKeys.errors_no_internet.tr());
 }
 
 class TimeoutFailure extends Failure {
@@ -38,7 +39,7 @@ class TimeoutFailure extends Failure {
     super.code = 'TIMEOUT',
     super.originalError,
     super.stackTrace,
-  }) : super(message: message ?? 'errors.timeout'.tr());
+  }) : super(message: message ?? LocaleKeys.errors_timeout.tr());
 }
 
 class CacheFailure extends Failure {
@@ -47,7 +48,7 @@ class CacheFailure extends Failure {
     super.code = 'CACHE_ERROR',
     super.originalError,
     super.stackTrace,
-  }) : super(message: message ?? 'errors.cache'.tr());
+  }) : super(message: message ?? LocaleKeys.errors_cache.tr());
 }
 
 class AuthFailure extends Failure {
@@ -56,7 +57,7 @@ class AuthFailure extends Failure {
     super.code = 'AUTH_ERROR',
     super.originalError,
     super.stackTrace,
-  }) : super(message: message ?? 'errors.unauthorized'.tr());
+  }) : super(message: message ?? LocaleKeys.errors_unauthorized.tr());
 }
 
 class PermissionFailure extends Failure {
@@ -65,7 +66,7 @@ class PermissionFailure extends Failure {
     super.code = 'PERMISSION_ERROR',
     super.originalError,
     super.stackTrace,
-  }) : super(message: message ?? 'errors.forbidden'.tr());
+  }) : super(message: message ?? LocaleKeys.errors_forbidden.tr());
 }
 
 class NotFoundFailure extends Failure {
@@ -74,7 +75,7 @@ class NotFoundFailure extends Failure {
     super.code = 'NOT_FOUND',
     super.originalError,
     super.stackTrace,
-  }) : super(message: message ?? 'errors.not_found'.tr());
+  }) : super(message: message ?? LocaleKeys.errors_not_found.tr());
 }
 
 class ValidationFailure extends Failure {
@@ -86,7 +87,7 @@ class ValidationFailure extends Failure {
     this.errors,
     super.originalError,
     super.stackTrace,
-  }) : super(message: message ?? 'errors.invalid_input'.tr());
+  }) : super(message: message ?? LocaleKeys.errors_invalid_input.tr());
 }
 
 class BadRequestFailure extends Failure {
@@ -95,7 +96,7 @@ class BadRequestFailure extends Failure {
     super.code = 'BAD_REQUEST',
     super.originalError,
     super.stackTrace,
-  }) : super(message: message ?? 'errors.bad_request'.tr());
+  }) : super(message: message ?? LocaleKeys.errors_bad_request.tr());
 }
 
 class NoDataFailure extends Failure {
@@ -104,7 +105,7 @@ class NoDataFailure extends Failure {
     super.code = 'NO_DATA',
     super.originalError,
     super.stackTrace,
-  }) : super(message: message ?? 'errors.no_data'.tr());
+  }) : super(message: message ?? LocaleKeys.errors_no_data.tr());
 }
 
 class UnknownFailure extends Failure {
@@ -113,5 +114,5 @@ class UnknownFailure extends Failure {
     super.code = 'UNKNOWN_ERROR',
     super.originalError,
     super.stackTrace,
-  }) : super(message: message ?? 'errors.unexpected'.tr());
+  }) : super(message: message ?? LocaleKeys.errors_unexpected.tr());
 }

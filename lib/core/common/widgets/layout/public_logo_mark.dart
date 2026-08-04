@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../../extensions/extensions.dart';
+import '../../../localization/locale_keys.g.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_typography.dart';
@@ -40,7 +41,7 @@ class PublicLogoMark extends StatelessWidget {
         if (showText) ...[
           const SizedBox(width: AppSizes.s8),
           Text(
-            'app.name'.tr(),
+            LocaleKeys.app_name.tr(),
             style: AppStyles.s18Bold.copyWith(color: AppColors.primary),
           ),
         ],
@@ -62,7 +63,7 @@ class PublicLogoCircle extends StatelessWidget {
       children: [
         if (showText) ...[
           Text(
-            'app.name'.tr(),
+            LocaleKeys.app_name.tr(),
             style: AppStyles.s18Bold.copyWith(color: AppColors.primary),
           ),
           const SizedBox(width: AppSizes.s8),

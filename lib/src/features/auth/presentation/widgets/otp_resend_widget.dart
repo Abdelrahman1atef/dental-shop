@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../../core/localization/locale_keys.g.dart';
 import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/theme/app_typography.dart';
 
@@ -30,7 +31,9 @@ class OtpResendWidget extends StatelessWidget {
 
     if (secondsLeft > 0) {
       return Text(
-        'auth.otp.resend_in'.tr(namedArgs: {'seconds': '$secondsLeft'}),
+        LocaleKeys.auth_otp_resend_in.tr(
+          namedArgs: {'seconds': '$secondsLeft'},
+        ),
         textAlign: TextAlign.center,
         style: AppStyles.s14Regular.copyWith(color: AppColors.textSecondary),
       );
@@ -39,7 +42,7 @@ class OtpResendWidget extends StatelessWidget {
     return TextButton(
       onPressed: onResend,
       child: Text(
-        'auth.otp.resend'.tr(),
+        LocaleKeys.auth_otp_resend.tr(),
         style: AppStyles.s14Bold.copyWith(color: AppColors.primary),
       ),
     );

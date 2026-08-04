@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../../core/common/widgets/widgets.dart';
+import '../../../../../core/localization/locale_keys.g.dart';
 import '../../../../../core/theme/app_spacing.dart';
 import '../../../../../core/validation/form_validator.dart';
 import 'auth_footer_link_widget.dart';
@@ -32,8 +33,8 @@ class LoginFormWidget extends StatelessWidget {
         children: [
           CustomTextField(
             controller: phoneController,
-            label: 'auth.login.phone_label'.tr(),
-            hintText: 'auth.login.phone_hint'.tr(),
+            label: LocaleKeys.auth_login_phone_label.tr(),
+            hintText: LocaleKeys.auth_login_phone_hint.tr(),
             keyboardType: TextInputType.phone,
             textInputAction: TextInputAction.done,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -42,14 +43,14 @@ class LoginFormWidget extends StatelessWidget {
           ),
           const SizedBox(height: AppSizes.s24),
           CustomButton(
-            text: 'auth.login.send_otp'.tr(),
+            text: LocaleKeys.auth_login_send_otp.tr(),
             isLoading: isLoading,
             onPressed: onSubmit,
           ),
           const SizedBox(height: AppSizes.s16),
           AuthFooterLinkWidget(
-            text: 'auth.login.no_account'.tr(),
-            actionText: 'auth.login.create_account'.tr(),
+            text: LocaleKeys.auth_login_no_account.tr(),
+            actionText: LocaleKeys.auth_login_create_account.tr(),
             onTap: onRegisterTap,
           ),
         ],

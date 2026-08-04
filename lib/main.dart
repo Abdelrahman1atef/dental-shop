@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'core/base/bloc_observer.dart';
 import 'core/bootstrap/firebase_bootstrap.dart';
 import 'core/cache/storage/cache_helper.dart';
+import 'core/localization/app_locales.dart';
 import 'core/locator/service_locator.dart';
 import 'core/network/util/auth_listener.dart';
 import 'core/theme/theme_manager.dart';
@@ -27,13 +28,14 @@ Future<void> main() async {
   await FirebaseBootstrap.init();
 
   final String startLocale =
-      CacheHelper.getString(IntroCubit.languageKey) ?? 'ar';
+      CacheHelper.getString(IntroCubit.languageKey) ??
+      AppLocales.fallback.languageCode;
 
   runApp(
     EasyLocalization(
-      supportedLocales: const [Locale('ar'), Locale('en')],
-      path: 'assets/translations',
-      fallbackLocale: const Locale('ar'),
+      supportedLocales: AppLocales.supported,
+      path: AppLocales.translationsPath,
+      fallbackLocale: AppLocales.fallback,
       startLocale: Locale(startLocale),
       child: const MyApp(),
     ),

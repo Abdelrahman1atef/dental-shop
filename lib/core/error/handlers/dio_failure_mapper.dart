@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 
+import '../../localization/locale_keys.g.dart';
 import '../failures.dart';
 
 class DioFailureMapper {
@@ -36,13 +37,13 @@ class DioFailureMapper {
 
       case DioExceptionType.cancel:
         return UnknownFailure(
-          message: 'errors.request_cancelled'.tr(),
+          message: LocaleKeys.errors_request_cancelled.tr(),
           code: 'REQUEST_CANCELLED',
         );
 
       case DioExceptionType.badCertificate:
         return NetworkFailure(
-          message: 'errors.bad_certificate'.tr(),
+          message: LocaleKeys.errors_bad_certificate.tr(),
           code: 'BAD_CERTIFICATE',
         );
 
@@ -99,7 +100,7 @@ class DioFailureMapper {
         );
       case 429:
         return ServerFailure(
-          message: 'errors.too_many_requests'.tr(),
+          message: LocaleKeys.errors_too_many_requests.tr(),
           code: 'TOO_MANY_REQUESTS',
         );
       case 500:
@@ -114,7 +115,7 @@ class DioFailureMapper {
         );
       default:
         return UnknownFailure(
-          message: parsedError.message ?? 'errors.unexpected'.tr(),
+          message: parsedError.message ?? LocaleKeys.errors_unexpected.tr(),
           code: 'HTTP_$statusCode',
           originalError: error,
           stackTrace: error.stackTrace,

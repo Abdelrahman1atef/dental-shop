@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../../core/common/widgets/widgets.dart';
+import '../../../../../core/localization/locale_keys.g.dart';
 import '../../../../../core/theme/app_spacing.dart';
 import '../sections/register_form_section.dart';
 
@@ -21,8 +22,8 @@ class RegisterView extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   AuthTitleSubTitle(
-                    title: 'auth.register.title'.tr(),
-                    subtitle: 'auth.register.subtitle'.tr(),
+                    title: LocaleKeys.auth_register_title.tr(),
+                    subtitle: LocaleKeys.auth_register_subtitle.tr(),
                   ),
                   const SizedBox(height: AppSizes.s32),
                   const RegisterFormSection(),

@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
+import '../../../localization/locale_keys.g.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_typography.dart';
 import '../../../extensions/extensions.dart';
@@ -52,10 +53,12 @@ class AppStateMessage extends StatelessWidget {
   }) => AppStateMessage(
     key: key,
     variant: AppStateMessageVariant.error,
-    title: title ?? 'errors.title'.tr(),
+    title: title ?? LocaleKeys.errors_title.tr(),
     subtitle: message,
     icon: icon ?? Icons.wifi_off_rounded,
-    actionLabel: onRetry == null ? null : (buttonLabel ?? 'errors.retry'.tr()),
+    actionLabel: onRetry == null
+        ? null
+        : (buttonLabel ?? LocaleKeys.errors_retry.tr()),
     onAction: onRetry,
     actionIcon: Icons.refresh_rounded,
     iconColor: iconColor,

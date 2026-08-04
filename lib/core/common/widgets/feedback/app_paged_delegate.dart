@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
+import '../../../localization/locale_keys.g.dart';
 import '../../../theme/app_colors.dart';
 import 'app_state_message.dart';
 
@@ -48,7 +49,9 @@ abstract final class AppPagedDelegate {
     // `controller.error` is nullable — reading it via `?.toString()` avoids
     // rendering the literal string "null" to the user.
     String resolveError() =>
-        errorMessage ?? controller.error?.toString() ?? 'errors.generic'.tr();
+        errorMessage ??
+        controller.error?.toString() ??
+        LocaleKeys.errors_generic.tr();
 
     // Placeholders are centered and padded here, so no call site has to wrap
     // them in Center/Padding by hand.
@@ -106,7 +109,7 @@ abstract final class AppPagedDelegate {
           child: TextButton.icon(
             onPressed: retry,
             icon: const Icon(Icons.refresh_rounded, size: 18),
-            label: Text(retryLabel ?? 'errors.retry'.tr()),
+            label: Text(retryLabel ?? LocaleKeys.errors_retry.tr()),
           ),
         ),
       ),
@@ -115,7 +118,7 @@ abstract final class AppPagedDelegate {
           emptyBuilder?.call(context) ??
           placeholder(
             AppStateMessage.empty(
-              title: emptyTitle ?? 'errors.no_data'.tr(),
+              title: emptyTitle ?? LocaleKeys.errors_no_data.tr(),
               subtitle: emptySubtitle,
               imageKey: emptyImageKey,
               icon: emptyIcon,

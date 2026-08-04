@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../../core/common/widgets/layout/auth_header_widget.dart';
+import '../../../../../core/localization/locale_keys.g.dart';
 import '../../../../../core/theme/app_spacing.dart';
 import '../sections/guest_mode_section.dart';
 import '../sections/login_form_section.dart';
@@ -20,8 +21,8 @@ class LoginView extends StatelessWidget {
           ),
           children: [
             AuthHeaderWidget(
-              title: 'auth.login.title'.tr(),
-              subtitle: 'auth.login.subtitle'.tr(),
+              title: LocaleKeys.auth_login_title.tr(),
+              subtitle: LocaleKeys.auth_login_subtitle.tr(),
             ),
             const SizedBox(height: AppSizes.s32),
             const LoginFormSection(),

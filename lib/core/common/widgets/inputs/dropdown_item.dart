@@ -17,7 +17,7 @@ import 'dropdown_sheet.dart';
 ///
 /// ```dart
 /// DropDownItem<CityModel>(
-///   label: 'address.city'.tr(),
+///   label: LocaleKeys.common_select_option.tr(),
 ///   options: () => cubit.loadCities(),
 ///   itemAsString: (city) => city.name,
 ///   getObjectId: (city) => city.id,

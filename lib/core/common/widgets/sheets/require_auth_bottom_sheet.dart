@@ -1,3 +1,4 @@
+import '../../../localization/locale_keys.g.dart';
 import '../buttons/custom_button.dart';
 import 'custom_sheet.dart';
 import '../../../services/alerts.dart';
@@ -34,16 +35,16 @@ class RequireAuthBottomSheet extends StatelessWidget {
           size: 30,
         ),
       ),
-      title: 'auth.require_auth.title'.tr(),
-      description: 'auth.require_auth.subtitle'.tr(),
-      primaryButtonText: 'auth.require_auth.continue_btn'.tr(),
+      title: LocaleKeys.auth_require_auth_title.tr(),
+      description: LocaleKeys.auth_require_auth_subtitle.tr(),
+      primaryButtonText: LocaleKeys.auth_require_auth_continue_btn.tr(),
       onPrimaryPressed: () {
         final router = GoRouter.of(context);
         Navigator.of(context, rootNavigator: true).pop();
         UserSession.setGuest(false);
         router.go(RouteNames.login, extra: false);
       },
-      secondaryButtonText: 'auth.require_auth.cancel'.tr(),
+      secondaryButtonText: LocaleKeys.auth_require_auth_cancel.tr(),
       secondaryButtonVariant: CustomButtonVariant.ghost,
       onSecondaryPressed: () =>
           Navigator.of(context, rootNavigator: true).pop(),

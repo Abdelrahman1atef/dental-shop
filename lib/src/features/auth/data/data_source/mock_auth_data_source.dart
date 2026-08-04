@@ -3,6 +3,7 @@ import 'package:easy_localization/easy_localization.dart';
 
 import '../../../../../core/error/failures.dart';
 import '../../../../../core/error/result_extensions.dart';
+import '../../../../../core/localization/locale_keys.g.dart';
 import '../model/requests/register_request.dart';
 import '../model/requests/send_otp_request.dart';
 import '../model/requests/verify_otp_request.dart';
@@ -40,7 +41,7 @@ class MockAuthDataSource implements AuthDataSource {
   Future<Result<AuthResponse>> verifyOtp(VerifyOtpRequest request) async {
     await Future.delayed(_latency);
     if (request.otp != validOtp) {
-      return Left(ValidationFailure(message: 'auth.otp.invalid'.tr()));
+      return Left(ValidationFailure(message: LocaleKeys.auth_otp_invalid.tr()));
     }
     return Right(AuthResponse.fromJson(_fakeAuthPayload()));
   }

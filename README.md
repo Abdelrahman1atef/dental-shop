@@ -271,7 +271,8 @@ class VerifyOtpError extends AuthStates {
    `AppRouter.router`.
 7. Build views from sections, sections from widgets.
 8. Add translation keys to `assets/translations/ar.json` + `en.json` (keep the
-   two files key-symmetric).
+   two files key-symmetric), then regenerate `LocaleKeys`
+   (`dart run easy_localization:generate -S assets/translations -O lib/core/localization -o locale_keys.g.dart -f keys`).
 9. `dart format .` → `flutter analyze`.
 
 > A Claude Code skill (`flutter-base-architecture`) and the global Flutter
@@ -318,9 +319,18 @@ splash cubit decides the start destination; the 401 listener handles expiry.
 (`ThemeBottomSheet` UI is already there).
 
 ### Localization
-`easy_localization`, ar (default) + en, JSON under `assets/translations/`.
-All user-facing strings go through `.tr()` — including every `Failure`
-message. The chosen locale is persisted and restored before `runApp`.
+`easy_localization`, ar (default) + en, JSON under `assets/translations/`
+(both files kept key-symmetric — guarded by a test). All user-facing strings
+go through the generated `LocaleKeys` constants + `.tr()` — including every
+`Failure` message — never raw `'group.key'` strings. Locale config (supported
+locales, fallback, translations path) lives in
+`core/localization/app_locales.dart` (`AppLocales`); the chosen locale is
+persisted and restored before `runApp`. After changing the JSONs, regenerate
+the keys:
+
+```bash
+dart run easy_localization:generate -S assets/translations -O lib/core/localization -o locale_keys.g.dart -f keys
+```
 
 ### Cache (`core/cache/`)
 One async entry point: the `CacheConsumer` contract, implemented by
@@ -442,7 +452,10 @@ Services that pair with them: `Alerts` (snackbars/dialogs/sheets),
 flutter pub get           # dependencies
 flutter run               # run (mock mode by default)
 flutter analyze           # must stay at zero issues
-flutter test              # model parsing tests
+flutter test              # model parsing + translations symmetry tests
 dart format .             # required after every change
 flutterfire configure     # one-step Firebase activation
+
+# regenerate LocaleKeys after editing the translation JSONs
+dart run easy_localization:generate -S assets/translations -O lib/core/localization -o locale_keys.g.dart -f keys
 ```

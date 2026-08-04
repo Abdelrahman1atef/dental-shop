@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../../extensions/extensions.dart';
+import '../../../localization/locale_keys.g.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_typography.dart';
@@ -29,9 +30,9 @@ class ThemeBottomSheet extends StatelessWidget {
 
   /// The label for a mode, used here and by the badge in the More screen.
   static String labelOf(ThemeMode mode) => switch (mode) {
-    ThemeMode.system => 'more.theme_system'.tr(),
-    ThemeMode.light => 'more.theme_light'.tr(),
-    ThemeMode.dark => 'more.theme_dark'.tr(),
+    ThemeMode.system => LocaleKeys.theme_system.tr(),
+    ThemeMode.light => LocaleKeys.theme_light.tr(),
+    ThemeMode.dark => LocaleKeys.theme_dark.tr(),
   };
 
   static IconData _iconOf(ThemeMode mode) => switch (mode) {
@@ -41,9 +42,9 @@ class ThemeBottomSheet extends StatelessWidget {
   };
 
   static String _subtitleOf(ThemeMode mode) => switch (mode) {
-    ThemeMode.system => 'more.theme_system_hint'.tr(),
-    ThemeMode.light => 'more.theme_light_hint'.tr(),
-    ThemeMode.dark => 'more.theme_dark_hint'.tr(),
+    ThemeMode.system => LocaleKeys.theme_system_hint.tr(),
+    ThemeMode.light => LocaleKeys.theme_light_hint.tr(),
+    ThemeMode.dark => LocaleKeys.theme_dark_hint.tr(),
   };
 
   @override
@@ -73,7 +74,7 @@ class ThemeBottomSheet extends StatelessWidget {
               const SheetHandle(),
               AppSizes.s24.ph,
               Text(
-                'more.choose_theme'.tr(),
+                LocaleKeys.theme_choose.tr(),
                 style: AppStyles.s22ExtraBold.textPrimary,
               ),
               AppSizes.s24.ph,

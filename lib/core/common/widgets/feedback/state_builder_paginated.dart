@@ -17,7 +17,7 @@ import 'app_paged_delegate.dart';
 ///   padding: const EdgeInsets.all(16),
 ///   itemBuilder: (context, tx, _) => ItemTile(item: tx),
 ///   skeletonItems: ItemModel.mock,
-///   emptyTitle: 'errors.no_data'.tr(),
+///   emptyTitle: LocaleKeys.errors_no_data.tr(),
 ///   emptyImageKey: 'empty',
 /// )
 /// ```

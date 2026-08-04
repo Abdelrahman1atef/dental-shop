@@ -4,6 +4,7 @@ import '../../extensions/extensions.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../localization/locale_keys.g.dart';
 import 'my_media.dart';
 
 import '../alerts.dart';
@@ -33,12 +34,15 @@ class AlertOfMedia extends StatelessWidget {
       } else {
         Alerts.snack(
           state: SnackState.failed,
-          text: 'common.no_images_selected'.tr(),
+          text: LocaleKeys.common_no_images_selected.tr(),
         );
       }
     } catch (e) {
       if (context.mounted) context.pop();
-      Alerts.snack(state: SnackState.failed, text: 'errors.title'.tr());
+      Alerts.snack(
+        state: SnackState.failed,
+        text: LocaleKeys.errors_title.tr(),
+      );
     }
   }
 
@@ -56,7 +60,7 @@ class AlertOfMedia extends StatelessWidget {
               onCameraSelected,
             ),
             child: ItemOfContact(
-              title: 'common.camera'.tr(),
+              title: LocaleKeys.common_camera.tr(),
               choose: true,
               isImage: true,
             ),
@@ -69,7 +73,7 @@ class AlertOfMedia extends StatelessWidget {
               onGallerySelected,
             ),
             child: ItemOfContact(
-              title: 'common.gallery'.tr(),
+              title: LocaleKeys.common_gallery.tr(),
               choose: false,
               isImage: true,
             ),

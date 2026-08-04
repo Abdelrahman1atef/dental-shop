@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../../core/common/widgets/buttons/custom_button.dart';
+import '../../../../../core/localization/locale_keys.g.dart';
 import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/theme/app_spacing.dart';
 import '../../../../../core/theme/app_typography.dart';
@@ -37,7 +38,7 @@ class OnboardingPagerWidget extends StatelessWidget {
           child: TextButton(
             onPressed: onSkip,
             child: Text(
-              'intro.onboarding.skip'.tr(),
+              LocaleKeys.intro_onboarding_skip.tr(),
               style: AppStyles.s14Bold.copyWith(color: AppColors.textSecondary),
             ),
           ),
@@ -68,8 +69,8 @@ class OnboardingPagerWidget extends StatelessWidget {
               const SizedBox(height: AppSizes.s24),
               CustomButton(
                 text: _isLastPage
-                    ? 'intro.onboarding.start'.tr()
-                    : 'intro.onboarding.next'.tr(),
+                    ? LocaleKeys.intro_onboarding_start.tr()
+                    : LocaleKeys.intro_onboarding_next.tr(),
                 onPressed: onNext,
               ),
             ],

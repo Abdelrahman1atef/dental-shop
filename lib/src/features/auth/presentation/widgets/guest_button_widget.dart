@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../../core/common/widgets/buttons/custom_button.dart';
+import '../../../../../core/localization/locale_keys.g.dart';
 import '../../../../../core/theme/app_colors.dart';
 
 class GuestButtonWidget extends StatelessWidget {
@@ -12,7 +13,7 @@ class GuestButtonWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return CustomButton(
-      text: 'auth.login.continue_as_guest'.tr(),
+      text: LocaleKeys.auth_login_continue_as_guest.tr(),
       variant: CustomButtonVariant.ghost,
       textColor: AppColors.primary,
       onPressed: onTap,

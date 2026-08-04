@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../../core/common/widgets/sheets/sheet_handle.dart';
+import '../../../../../core/localization/locale_keys.g.dart';
 import '../../../../../core/locator/service_locator.dart';
 import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/theme/app_spacing.dart';
@@ -62,7 +63,7 @@ class LanguageBottomSheet extends StatelessWidget {
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: Text(
-                  'intro.choose_language'.tr(),
+                  LocaleKeys.intro_choose_language.tr(),
                   style: AppStyles.s22ExtraBold.copyWith(
                     color: AppColors.textPrimary,
                     fontWeight: FontWeight.bold,

@@ -1,30 +1,32 @@
 import 'package:easy_localization/easy_localization.dart';
 
+import '../localization/locale_keys.g.dart';
+
 class FormValidator {
   static String? validateName(String? value) {
     if (value == null || value.trim().isEmpty) {
-      return 'validation.required'.tr();
+      return LocaleKeys.validation_required.tr();
     }
     return null;
   }
 
   static String? validatePhone(String? value) {
     if (value == null || value.trim().isEmpty) {
-      return 'validation.required_phone'.tr();
+      return LocaleKeys.validation_required_phone.tr();
     }
     if (value.length < 8) {
-      return 'validation.invalid_phone'.tr();
+      return LocaleKeys.validation_invalid_phone.tr();
     }
     return null;
   }
 
   static String? validateEmail(String? value) {
     if (value == null || value.trim().isEmpty) {
-      return 'validation.required_email'.tr();
+      return LocaleKeys.validation_required_email.tr();
     }
     final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
     if (!emailRegex.hasMatch(value)) {
-      return 'validation.invalid_email'.tr();
+      return LocaleKeys.validation_invalid_email.tr();
     }
     return null;
   }
@@ -38,20 +40,20 @@ class FormValidator {
 
   static String? validatePassword(String? value) {
     if (value == null || value.isEmpty) {
-      return 'validation.required_password'.tr();
+      return LocaleKeys.validation_required_password.tr();
     }
     if (value.length < 6) {
-      return 'validation.password_too_short'.tr();
+      return LocaleKeys.validation_password_too_short.tr();
     }
     return null;
   }
 
   static String? validateConfirmPassword(String? value, String? password) {
     if (value == null || value.isEmpty) {
-      return 'validation.required_confirm_password'.tr();
+      return LocaleKeys.validation_required_confirm_password.tr();
     }
     if (value != password) {
-      return 'validation.passwords_do_not_match'.tr();
+      return LocaleKeys.validation_passwords_do_not_match.tr();
     }
     return null;
   }

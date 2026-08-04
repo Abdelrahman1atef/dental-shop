@@ -2,6 +2,7 @@ import '../common/widgets/feedback/custom_toast_widget.dart';
 import 'package:bot_toast/bot_toast.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import '../localization/locale_keys.g.dart';
 import '../theme/app_colors.dart';
 
 enum SnackState { success, failed }
@@ -87,13 +88,13 @@ class Alerts {
             onPressed: () {
               Navigator.pop(context, false);
             },
-            child: Text('common.no'.tr()),
+            child: Text(LocaleKeys.common_no.tr()),
           ),
           TextButton(
             onPressed: () {
               Navigator.pop(context, true);
             },
-            child: Text('common.yes'.tr()),
+            child: Text(LocaleKeys.common_yes.tr()),
           ),
         ],
       )),

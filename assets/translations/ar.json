@@ -3,22 +3,6 @@
     "name": "المصادر",
     "tagline": "القاعدة الأساسية لتطبيقات الشركة"
   },
-  "intro": {
-    "choose_language": "اختر اللغة",
-    "choose_language_hint": "يمكنك تغيير اللغة لاحقًا من الإعدادات",
-    "continue_btn": "متابعة",
-    "onboarding": {
-      "skip": "تخطي",
-      "next": "التالي",
-      "start": "ابدأ الآن",
-      "page1_title": "انطلق بسرعة",
-      "page1_subtitle": "قاعدة جاهزة بمعمارية نظيفة تساعدك تبدأ مشروعك في دقائق",
-      "page2_title": "جودة موثوقة",
-      "page2_subtitle": "مكونات مجربة وأنماط موحدة لكل مشاريع الشركة",
-      "page3_title": "دعم متكامل",
-      "page3_subtitle": "إشعارات، لغات، ثيمات، وشبكة جاهزة من اليوم الأول"
-    }
-  },
   "auth": {
     "login": {
       "title": "مرحبًا بعودتك",
@@ -56,17 +40,6 @@
       "cancel": "لاحقًا"
     }
   },
-  "home": {
-    "welcome": "أهلًا {name} 👋",
-    "guest": "زائرنا العزيز",
-    "items_title": "خدماتنا"
-  },
-  "map": {
-    "pick_title": "تحديد العنوان",
-    "pick_subtitle": "قم بتحديد موقعك على الخريطة",
-    "confirm": "تأكيد العنوان",
-    "skip": "التحديد لاحقًا"
-  },
   "common": {
     "yes": "نعم",
     "no": "لا",
@@ -77,52 +50,8 @@
     "no_images_selected": "لم يتم اختيار صور",
     "no_results": "لا توجد نتائج",
     "search_hint": "ابحث هنا...",
-    "select_option": "اختر"
-  },
-  "more": {
-    "choose_theme": "اختر المظهر",
-    "logout": "تسجيل الخروج",
-    "logout_confirm_title": "تسجيل الخروج",
-    "logout_confirm_message": "هل أنت متأكد أنك تريد تسجيل الخروج؟",
-    "share_body": "حمّل تطبيق {app} الآن!",
-    "theme_light": "فاتح",
-    "theme_light_hint": "مظهر فاتح دائمًا",
-    "theme_dark": "داكن",
-    "theme_dark_hint": "مظهر داكن دائمًا",
-    "theme_system": "تلقائي",
-    "theme_system_hint": "يتبع إعدادات الجهاز"
-  },
-  "profile": {
-    "delete_confirm_title": "حذف الحساب",
-    "delete_confirm_message": "سيتم حذف حسابك وجميع بياناتك نهائيًا. هل أنت متأكد؟"
-  },
-  "payment": {
-    "pay": "ادفع"
-  },
-  "wallet": {
-    "no_transactions": "لا توجد عمليات بعد"
-  },
-  "address": {
-    "city": "المدينة"
-  },
-  "static": {
-    "last_update_date": "آخر تحديث"
-  },
-  "router": {
-    "page_not_found": "الصفحة غير موجودة"
-  },
-  "validation": {
-    "required": "هذا الحقل مطلوب",
-    "too_short": "القيمة قصيرة جدًا",
-    "required_phone": "رقم الجوال مطلوب",
-    "invalid_phone": "رقم الجوال غير صحيح",
-    "phone_short": "رقم الجوال قصير جدًا",
-    "required_email": "البريد الإلكتروني مطلوب",
-    "invalid_email": "البريد الإلكتروني غير صحيح",
-    "required_password": "كلمة المرور مطلوبة",
-    "password_too_short": "كلمة المرور قصيرة جدًا",
-    "required_confirm_password": "تأكيد كلمة المرور مطلوب",
-    "passwords_do_not_match": "كلمتا المرور غير متطابقتين"
+    "select_option": "اختر",
+    "share_body": "حمّل تطبيق {app} الآن!"
   },
   "errors": {
     "title": "حدث خطأ",
@@ -148,5 +77,57 @@
     "bad_certificate": "شهادة الاتصال غير صالحة",
     "data_format": "صيغة البيانات غير صحيحة",
     "cache": "خطأ في التخزين المحلي"
+  },
+  "home": {
+    "welcome": "أهلًا {name} 👋",
+    "guest": "زائرنا العزيز",
+    "items_title": "خدماتنا"
+  },
+  "intro": {
+    "choose_language": "اختر اللغة",
+    "choose_language_hint": "يمكنك تغيير اللغة لاحقًا من الإعدادات",
+    "continue_btn": "متابعة",
+    "onboarding": {
+      "skip": "تخطي",
+      "next": "التالي",
+      "start": "ابدأ الآن",
+      "page1_title": "انطلق بسرعة",
+      "page1_subtitle": "قاعدة جاهزة بمعمارية نظيفة تساعدك تبدأ مشروعك في دقائق",
+      "page2_title": "جودة موثوقة",
+      "page2_subtitle": "مكونات مجربة وأنماط موحدة لكل مشاريع الشركة",
+      "page3_title": "دعم متكامل",
+      "page3_subtitle": "إشعارات، لغات، ثيمات، وشبكة جاهزة من اليوم الأول"
+    }
+  },
+  "map": {
+    "pick_title": "تحديد العنوان",
+    "pick_subtitle": "قم بتحديد موقعك على الخريطة",
+    "confirm": "تأكيد العنوان",
+    "skip": "التحديد لاحقًا"
+  },
+  "router": {
+    "page_not_found": "الصفحة غير موجودة"
+  },
+  "theme": {
+    "choose": "اختر المظهر",
+    "system": "تلقائي",
+    "light": "فاتح",
+    "dark": "داكن",
+    "system_hint": "يتبع إعدادات الجهاز",
+    "light_hint": "مظهر فاتح دائمًا",
+    "dark_hint": "مظهر داكن دائمًا"
+  },
+  "validation": {
+    "required": "هذا الحقل مطلوب",
+    "too_short": "القيمة قصيرة جدًا",
+    "required_phone": "رقم الجوال مطلوب",
+    "invalid_phone": "رقم الجوال غير صحيح",
+    "phone_short": "رقم الجوال قصير جدًا",
+    "required_email": "البريد الإلكتروني مطلوب",
+    "invalid_email": "البريد الإلكتروني غير صحيح",
+    "required_password": "كلمة المرور مطلوبة",
+    "password_too_short": "كلمة المرور قصيرة جدًا",
+    "required_confirm_password": "تأكيد كلمة المرور مطلوب",
+    "passwords_do_not_match": "كلمتا المرور غير متطابقتين"
   }
 }

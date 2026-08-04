@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
+import '../../../localization/locale_keys.g.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_typography.dart';
@@ -13,9 +14,9 @@ import '../buttons/custom_button.dart';
 /// ```dart
 /// final ok = await ConfirmDialog.show(
 ///   context,
-///   title: 'more.logout_confirm_title'.tr(),
-///   message: 'more.logout_confirm_message'.tr(),
-///   confirmLabel: 'more.logout'.tr(),
+///   title: LocaleKeys.common_delete.tr(),
+///   message: LocaleKeys.common_delete.tr(),
+///   confirmLabel: LocaleKeys.common_yes.tr(),
 ///   isDestructive: true,
 /// );
 /// ```
@@ -103,7 +104,7 @@ class ConfirmDialog extends StatelessWidget {
               children: [
                 Expanded(
                   child: CustomButton(
-                    text: cancelLabel ?? 'common.cancel'.tr(),
+                    text: cancelLabel ?? LocaleKeys.common_cancel.tr(),
                     variant: CustomButtonVariant.ghost,
                     backgroundColor: AppColors.black.withValues(alpha: .05),
                     textColor: AppColors.textSecondary,
