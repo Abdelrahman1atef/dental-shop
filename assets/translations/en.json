@@ -1,0 +1,152 @@
+{
+  "app": {
+    "name": "Almasader",
+    "tagline": "The company's app foundation"
+  },
+  "intro": {
+    "choose_language": "Choose Language",
+    "choose_language_hint": "You can change the language later from settings",
+    "continue_btn": "Continue",
+    "onboarding": {
+      "skip": "Skip",
+      "next": "Next",
+      "start": "Get Started",
+      "page1_title": "Launch Fast",
+      "page1_subtitle": "A ready base with clean architecture to start your project in minutes",
+      "page2_title": "Trusted Quality",
+      "page2_subtitle": "Battle-tested components and unified patterns across company projects",
+      "page3_title": "Full Support",
+      "page3_subtitle": "Notifications, languages, themes, and networking ready from day one"
+    }
+  },
+  "auth": {
+    "login": {
+      "title": "Welcome back",
+      "subtitle": "Sign in with your phone number and we'll send you a verification code",
+      "phone_label": "Phone number",
+      "phone_hint": "5xxxxxxxx",
+      "send_otp": "Send verification code",
+      "no_account": "Don't have an account?",
+      "create_account": "Create account",
+      "continue_as_guest": "Continue as guest"
+    },
+    "register": {
+      "title": "Create account",
+      "subtitle": "Enter your details and we'll send a verification code to your phone",
+      "name_label": "Name",
+      "name_hint": "Your full name",
+      "phone_label": "Phone number",
+      "phone_hint": "5xxxxxxxx",
+      "submit": "Create account",
+      "have_account": "Already have an account?",
+      "login": "Sign in"
+    },
+    "otp": {
+      "title": "Verification code",
+      "subtitle": "Enter the code sent to",
+      "verify": "Verify",
+      "resend": "Resend code",
+      "resend_in": "You can resend in {seconds}s",
+      "invalid": "Invalid verification code"
+    },
+    "require_auth": {
+      "title": "Sign in required",
+      "subtitle": "Sign in to enjoy all the app features",
+      "continue_btn": "Sign in",
+      "cancel": "Later"
+    }
+  },
+  "home": {
+    "welcome": "Hello {name} 👋",
+    "guest": "dear guest",
+    "placeholder_hint": "This is a placeholder screen — replace it with your project's home"
+  },
+  "map": {
+    "pick_title": "Set your address",
+    "pick_subtitle": "Pick your location on the map",
+    "confirm": "Confirm address",
+    "skip": "Pick later"
+  },
+  "common": {
+    "yes": "Yes",
+    "no": "No",
+    "camera": "Camera",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "gallery": "Gallery",
+    "no_images_selected": "No images selected",
+    "no_results": "No results",
+    "search_hint": "Search here...",
+    "select_option": "Select"
+  },
+  "more": {
+    "choose_theme": "Choose theme",
+    "logout": "Log out",
+    "logout_confirm_title": "Log out",
+    "logout_confirm_message": "Are you sure you want to log out?",
+    "share_body": "Download the {app} app now!",
+    "theme_light": "Light",
+    "theme_light_hint": "Always light appearance",
+    "theme_dark": "Dark",
+    "theme_dark_hint": "Always dark appearance",
+    "theme_system": "Auto",
+    "theme_system_hint": "Follows device settings"
+  },
+  "profile": {
+    "delete_confirm_title": "Delete account",
+    "delete_confirm_message": "Your account and all your data will be permanently deleted. Are you sure?"
+  },
+  "payment": {
+    "pay": "Pay"
+  },
+  "wallet": {
+    "no_transactions": "No transactions yet"
+  },
+  "address": {
+    "city": "City"
+  },
+  "static": {
+    "last_update_date": "Last updated"
+  },
+  "router": {
+    "page_not_found": "Page not found"
+  },
+  "validation": {
+    "required": "This field is required",
+    "too_short": "Value is too short",
+    "required_phone": "Phone number is required",
+    "invalid_phone": "Invalid phone number",
+    "phone_short": "Phone number is too short",
+    "required_email": "Email is required",
+    "invalid_email": "Invalid email address",
+    "required_password": "Password is required",
+    "password_too_short": "Password is too short",
+    "required_confirm_password": "Password confirmation is required",
+    "passwords_do_not_match": "Passwords do not match"
+  },
+  "errors": {
+    "title": "Something went wrong",
+    "generic": "An unexpected error occurred",
+    "unexpected": "An unexpected error occurred, please try again",
+    "retry": "Retry",
+    "no_data": "No data available",
+    "no_internet": "No internet connection",
+    "check_internet": "Check your internet connection and try again",
+    "network": "Network connection error",
+    "timeout": "Connection timed out, please try again",
+    "server": "Server error",
+    "server_try_later": "Server error, please try again later",
+    "bad_request": "Invalid request",
+    "unauthorized": "You are not authorized",
+    "login_again": "Please sign in again",
+    "forbidden": "You don't have permission for this action",
+    "not_found": "The requested content was not found",
+    "invalid_input": "The entered data is invalid",
+    "check_input": "Check the entered data",
+    "too_many_requests": "Too many requests, try again shortly",
+    "request_cancelled": "Request was cancelled",
+    "bad_certificate": "Invalid connection certificate",
+    "data_format": "Invalid data format",
+    "cache": "Local storage error"
+  }
+}
