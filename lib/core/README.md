@@ -7,7 +7,7 @@ in `router/route_names.dart`, and anything feature-specific belongs in the featu
 | Folder | What lives here |
 |---|---|
 | `base/` | `MyBlocObserver` (bloc logging) |
-| `cache/` | `CacheHelper` (SharedPreferences), `HiveService`, `SecureStorage` (token) |
+| `cache/` | `CacheConsumer` (unified async storage contract) → `AppCacheConsumer` (Hive envelope + TTL, `secure: true` routes to `SecureStorage`), `CacheKeys` (no hardcoded key strings), `CachePolicy` (`networkFirst`/`cacheFirst` for repositories); `CacheHelper` = synchronous startup flags only (read before `runApp`) |
 | `config/` | `RemoteConfigService` — base URL + force update via Firebase Remote Config, with a local `defaultBaseUrl` fallback so the app runs before Firebase is wired |
 | `error/` | `Failure` hierarchy + `DioFailureMapper` (the live HTTP error path), `Result<T> = Either<Failure, T>` (dartz) in `result_extensions.dart` — the type data sources, repositories, and cubits speak; minimal `AppException`s for local layers |
 | `extensions/` | `extensions.dart` barrel: string/num/date/list/context/widget helpers (`16.ph`, `'logo'.png()`, …) |
@@ -15,7 +15,7 @@ in `router/route_names.dart`, and anything feature-specific belongs in the featu
 | `network/` | `ApiConsumer`/`ApiResult` contract (boundary only — data sources convert to `Result<T>`), `DioConsumer`, interceptors (auth 401 events, retry), `NetworkConfig`, `setupAuthListener()` (wired in `main.dart`) |
 | `router/` | `AppRouter` (GoRouter), `RouteNames` (paths shared between core and features), 404 page |
 | `services/` | `Alerts` (dialogs/sheets/toasts), `MediaService` (+ picker sheet), FCM stack (dormant until `flutterfire configure`), `PusherService` (public key only — private channels authorize through the backend) |
-| `session/` | `UserSession` — token + user + guest mode, persisted via Hive/SecureStorage |
+| `session/` | `UserSession` — token + user + guest mode, persisted via `CacheConsumer` (secure token + user payload) |
 | `theme/` | `AppPalette` (light/dark), `AppColors`, `AppStyles`, `AppSizes`, `AppTheme`, `AppThemeManager` |
 | `utils/` | `Log`, `ParseUtils` (Arabic-digit aware), `GeneralConstants` (incl. `useFakeData`), `LauncherHelper`, `ShareHelper` |
 | `validation/` | `FormValidator` — the single source of form validation rules |

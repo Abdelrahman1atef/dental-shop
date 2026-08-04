@@ -37,9 +37,9 @@ flutter run
 ```
 
 Flow on first run: **Splash → Language (ar/en) → Onboarding (3 pages) →
-Login**. Enter any phone → OTP `1234` → **Home placeholder**. Or tap
-"continue as guest". On restart an authenticated session goes straight to
-Home.
+Login**. Enter any phone → OTP `1234` → **Home** (example feature with mock
+data). Or tap "continue as guest". On restart an authenticated session goes
+straight to Home.
 
 No Firebase project, no backend, and no Pusher key are required to run.
 
@@ -82,7 +82,7 @@ Feature-first Clean Architecture with a strict **two-layer result rule**:
 │  speaks Result<T>                    │   effects. Never calls APIs directly.
 └──────────────────┬───────────────────┘
 ┌──────────────────▼───────────────────┐
-│  Data source (abstract + remote/mock)│   Converts ApiResult → Result here,
+│  Data source (abstract, remote/local)│   Converts ApiResult → Result here,
 │  ApiResult<T> → Result<T>            │   and nowhere else.
 └──────────────────┬───────────────────┘
 ┌──────────────────▼───────────────────┐
@@ -106,7 +106,7 @@ lib/
 ├── core/                      # app-agnostic infrastructure (never imports features)
 │   ├── base/                  # MyBlocObserver
 │   ├── bootstrap/             # FirebaseBootstrap (one-step activation)
-│   ├── cache/                 # CacheHelper (prefs) · HiveService · SecureStorage
+│   ├── cache/                 # CacheConsumer contract · CacheKeys · CachePolicy · impls
 │   ├── common/
 │   │   ├── functions/         # location_helper
 │   │   └── widgets/           # design system — see “Widget library”
@@ -123,10 +123,11 @@ lib/
 │   └── validation/            # FormValidator
 └── src/
     ├── app.dart               # MaterialApp.router + theme + localization wiring
-    ├── features/
-    │   ├── intro/             # splash → language → onboarding
-    │   └── auth/              # phone + OTP (passwordless) + guest mode
-    └── shared/                # home placeholder (replace per project)
+    └── features/
+        ├── intro/             # splash → language → onboarding
+        ├── auth/              # phone + OTP (passwordless) + guest mode
+        └── home/              # example feature: remote/mock/local + CachePolicy
+                               #   (replace its content with the real home)
 ```
 
 Every feature follows the same skeleton:
@@ -158,7 +159,7 @@ feature_name/
 1. `EasyLocalization.ensureInitialized()`
 2. `Bloc.observer = MyBlocObserver()`
 3. `AppThemeManager.instance.initialize()` — restores persisted theme before first frame
-4. `ServiceLocator.init()` — Hive → CacheHelper → `UserSession.getUser()` → core registrations → every feature's `XDI.setup()`
+4. `ServiceLocator.init()` — Hive → CacheHelper → cache registrations (`HiveService`, `CacheConsumer`) → `UserSession.getUser()` → remaining core registrations → every feature's `XDI.setup()`
 5. `setupAuthListener()` — any 401 clears the session and returns to login
 6. `FirebaseBootstrap.init()` — no-op until `flutterfire configure` (see below)
 7. `runApp` wrapped in `EasyLocalization` (ar default, persisted choice restored)
@@ -322,9 +323,34 @@ All user-facing strings go through `.tr()` — including every `Failure`
 message. The chosen locale is persisted and restored before `runApp`.
 
 ### Cache (`core/cache/`)
-Three layers: `CacheHelper` (SharedPreferences — flags/simple values),
-`HiveService` (structured payloads like the cached user), `SecureStorage`
-(tokens only).
+One async entry point: the `CacheConsumer` contract, implemented by
+`AppCacheConsumer` (Hive-backed). Regular entries are stored as an envelope
+`{'v': value, 'savedAt': …, 'maxAge': …}` so reads enforce an optional TTL;
+`secure: true` routes the value to `SecureStorage` (tokens — no TTL there).
+Keys live in `CacheKeys` (mirrors the endpoints-file pattern — no hardcoded
+key strings at call sites). `CacheHelper` (SharedPreferences) remains ONLY
+for synchronous startup flags read before `runApp` (language, onboarding,
+isLoggedIn); everything else goes through `sl<CacheConsumer>()`.
+
+#### Offline-first
+Repositories merge remote and cached data with `CachePolicy`
+(`networkFirst` / `cacheFirst`):
+
+```dart
+@override
+Future<Result<EmployeesResponse>> getEmployees() {
+  return CachePolicy.networkFirst(
+    network: _remoteDataSource.getEmployees,
+    cache: _localDataSource.getEmployees,
+    save: _localDataSource.saveEmployees,
+  );
+}
+```
+
+The feature's `XLocalDataSource` is a 4-line wrapper over `CacheConsumer`:
+`get` with a `parser` (`XResponse.fromJson`) and `put` with `value:
+response.toJson()` plus an optional `maxAge` — never raw Hive or
+SharedPreferences inside a feature.
 
 ### Mock mode
 `GeneralConstants.useFakeData` (default `true`) — each feature's DI binds the
@@ -404,7 +430,7 @@ Services that pair with them: `Alerts` (snackbars/dialogs/sheets),
 6. Set `ShareHelper.iosAppId` if share-to-store is used.
 7. Point the auth endpoints (`features/auth/data/data_source/remote/endpoints.dart`) at the real backend.
 8. Flip `GeneralConstants.useFakeData` → `false`.
-9. Replace `src/shared/` home placeholder with the real home/layout feature.
+9. Replace the example home feature's content (`src/features/home/`) with the project's real home.
 10. Optional: enable dark mode (`AppThemeManager.supportsDarkMode = true`).
 
 > iOS minimum deployment target is **15.0** (required by Firebase); already set

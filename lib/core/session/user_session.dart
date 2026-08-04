@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import '../cache/cache_consumer.dart';
 import '../cache/cache_helper.dart';
-import '../cache/hive_service.dart';
-import '../cache/secure_storage.dart';
-import '../utils/general_constants.dart';
+import '../cache/cache_keys.dart';
+import '../error/result_extensions.dart';
+import '../locator/service_locator.dart';
 import '../services/notifications/fcm_token_manager.dart';
 
 import '../../src/features/auth/data/model/responses/user_model.dart';
@@ -74,14 +75,14 @@ class UserSession {
       }
     }
 
-    await HiveService().put(
-      GeneralConstants.hiveUserBox,
-      GeneralConstants.hiveUserKey,
-      response,
-    );
+    await sl<CacheConsumer>().put(key: CacheKeys.userData, value: response);
 
     if (token.isNotEmpty) {
-      await SecureStorage.saveToken(token);
+      await sl<CacheConsumer>().put(
+        key: CacheKeys.authToken,
+        value: token,
+        secure: true,
+      );
       // Ensure CacheHelper also knows we are logged in for IntroCubit
       await CacheHelper.saveBool('isLoggedIn', true);
     }
@@ -103,48 +104,28 @@ class UserSession {
     setGuest(false);
     authNotifier.value = false;
     userNotifier.value = null;
-    await HiveService().delete(
-      GeneralConstants.hiveUserBox,
-      GeneralConstants.hiveUserKey,
-    );
-    await SecureStorage.deleteToken();
+    await sl<CacheConsumer>().delete(CacheKeys.userData);
+    await sl<CacheConsumer>().delete(CacheKeys.authToken, secure: true);
     await CacheHelper.saveBool('isLoggedIn', false);
   }
 
-  /// Get user data from Hive
+  /// Restore the persisted session (token + user payload) from the cache
   static Future<dynamic> getUser() async {
-    final response = await HiveService().get(
-      GeneralConstants.hiveUserBox,
-      GeneralConstants.hiveUserKey,
+    final tokenResult = await sl<CacheConsumer>().get<String>(
+      key: CacheKeys.authToken,
+      secure: true,
     );
-
-    var savedToken = await SecureStorage.getToken();
-
-    // Migration logic: If no token in SecureStorage, check Hive (old way)
-    if (savedToken == null) {
-      final hiveToken = await HiveService().get(
-        GeneralConstants.hiveUserBox,
-        GeneralConstants.hiveAuthTokenKey,
-      );
-      if (hiveToken != null) {
-        savedToken = hiveToken.toString();
-        // Migrate to SecureStorage
-        await SecureStorage.saveToken(savedToken);
-        // Clean up Hive
-        await HiveService().delete(
-          GeneralConstants.hiveUserBox,
-          GeneralConstants.hiveAuthTokenKey,
-        );
-      }
-    }
-
+    final savedToken = tokenResult.successValue;
     if (savedToken != null) {
       token = savedToken;
     }
 
-    if (response != null && response is Map) {
-      final Map<String, dynamic> data = Map<String, dynamic>.from(response);
+    final userResult = await sl<CacheConsumer>().get<Map<String, dynamic>>(
+      key: CacheKeys.userData,
+    );
+    final data = userResult.successValue;
 
+    if (data != null) {
       Map<String, dynamic> userData = {};
       if (data.containsKey("user")) {
         userData = Map<String, dynamic>.from(data["user"]);

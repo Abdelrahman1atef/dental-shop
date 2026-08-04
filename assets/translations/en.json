@@ -59,7 +59,7 @@
   "home": {
     "welcome": "Hello {name} 👋",
     "guest": "dear guest",
-    "placeholder_hint": "This is a placeholder screen — replace it with your project's home"
+    "items_title": "Our services"
   },
   "map": {
     "pick_title": "Set your address",

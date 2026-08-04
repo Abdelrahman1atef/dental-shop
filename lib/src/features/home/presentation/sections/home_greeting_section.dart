@@ -1,12 +1,12 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
-import '../../../core/session/user_session.dart';
-import '../../features/auth/data/model/responses/user_model.dart';
-import '../widgets/home_placeholder_content_widget.dart';
+import '../../../../../core/session/user_session.dart';
+import '../../../auth/data/model/responses/user_model.dart';
+import '../widgets/home_greeting_widget.dart';
 
 /// Resolves the greeting name from the session (user name or guest label)
-/// and hands it to the placeholder content widget.
+/// and hands it to the greeting widget.
 class HomeGreetingSection extends StatelessWidget {
   const HomeGreetingSection({super.key});
 
@@ -18,7 +18,7 @@ class HomeGreetingSection extends StatelessWidget {
         final String name = (user?.name?.isNotEmpty ?? false)
             ? user!.name!
             : 'home.guest'.tr();
-        return HomePlaceholderContentWidget(name: name);
+        return HomeGreetingWidget(name: name);
       },
     );
   }

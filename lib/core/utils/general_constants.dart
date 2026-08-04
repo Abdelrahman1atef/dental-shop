@@ -15,10 +15,9 @@ class GeneralConstants {
   /// اسم صندوق Hive للتطبيق
   static const String appBoxName = "APP-Box";
 
-  /// اسم صندوق Hive للمستخدم
-  static const String hiveUserBox = "USER-Box";
-  static const String hiveUserKey = "user-data";
-  static const String hiveAuthTokenKey = "auth-token";
+  /// اسم صندوق Hive لكاش التطبيق الموحد
+  /// Hive box backing the unified [CacheConsumer] cache.
+  static const String appCacheBox = 'app_cache';
 
   /// اسم صندوق Hive للإعدادات
   static const String settingsBoxName = "SETTINGS-Box";
