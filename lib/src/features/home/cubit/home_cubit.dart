@@ -9,9 +9,22 @@ class HomeCubit extends Cubit<HomeStates> {
   HomeCubit({required this.repository}) : super(HomeInitial());
 
   Future<void> getHomeData() async {
-    emit(HomeLoading());
+    emit(HomeLoading()); // visible only when no cache exists
 
-    final result = await repository.getHomeData();
+    await for (final result in repository.watchHomeData()) {
+      if (isClosed) return;
+      result.fold(
+        (failure) => emit(HomeError(failure.message)),
+        (homeResponse) => emit(HomeSuccess(homeResponse)),
+      );
+    }
+  }
+
+  /// Pull-to-refresh: no loading state — the list stays visible while the
+  /// fresh payload is fetched.
+  Future<void> refreshHomeData() async {
+    final result = await repository.refreshHomeData();
+    if (isClosed) return;
 
     result.fold(
       (failure) => emit(HomeError(failure.message)),

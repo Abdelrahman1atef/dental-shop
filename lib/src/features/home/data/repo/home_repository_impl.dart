@@ -16,10 +16,18 @@ class HomeRepositoryImpl implements HomeRepository {
        _localDataSource = localDataSource;
 
   @override
-  Future<Result<HomeResponse>> getHomeData() {
-    return CachePolicy.networkFirst(
-      network: _remoteDataSource.getHomeData,
+  Stream<Result<HomeResponse>> watchHomeData() {
+    return CachePolicy.cacheThenNetwork(
       cache: _localDataSource.getHomeData,
+      network: _remoteDataSource.getHomeData,
+      save: _localDataSource.saveHomeData,
+    );
+  }
+
+  @override
+  Future<Result<HomeResponse>> refreshHomeData() {
+    return CachePolicy.networkOnly(
+      network: _remoteDataSource.getHomeData,
       save: _localDataSource.saveHomeData,
     );
   }

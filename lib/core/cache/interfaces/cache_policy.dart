@@ -5,7 +5,20 @@ import '../../error/result_extensions.dart';
 
 /// Static strategies for merging remote and cached data inside repositories.
 ///
-/// Canonical repository usage:
+/// Scenario → policy:
+///
+/// | Scenario | Policy | Returns |
+/// |---|---|---|
+/// | Fresh data required, cache as offline fallback | [networkFirst] | Future |
+/// | Valid cache skips the network entirely | [cacheFirst] | Future |
+/// | Instant cache, silent background refresh (SWR) | [cacheThenNetwork] | Stream |
+/// | Force refresh (pull-to-refresh), always persist | [networkOnly] | Future |
+/// | Offline mode / read stored value only | [cacheOnly] | Future |
+///
+/// Expiry (TTL via `maxAge`) and invalidation (`delete`/`clear`) are the
+/// `CacheConsumer`'s job, not a policy.
+///
+/// Canonical Future-policy usage:
 ///
 /// ```dart
 /// @override
@@ -15,6 +28,23 @@ import '../../error/result_extensions.dart';
 ///     cache: _localDataSource.getEmployees,
 ///     save: _localDataSource.saveEmployees,
 ///   );
+/// }
+/// ```
+///
+/// Canonical Stream-policy (SWR) usage — repository exposes `watchX()` and
+/// the cubit consumes it with `await for` + an `isClosed` guard:
+///
+/// ```dart
+/// Future<void> getEmployees() async {
+///   emit(EmployeesLoading()); // visible only when no cache exists
+///
+///   await for (final result in repository.watchEmployees()) {
+///     if (isClosed) return;
+///     result.fold(
+///       (failure) => emit(EmployeesError(failure.message)),
+///       (employees) => emit(EmployeesSuccess(employees)),
+///     );
+///   }
 /// }
 /// ```
 abstract class CachePolicy {
@@ -54,6 +84,42 @@ abstract class CachePolicy {
     final cachedResult = await cache();
     if (cachedResult.isRight()) return cachedResult;
 
+    return networkOnly(network: network, save: save);
+  }
+
+  /// Stale-while-revalidate: emit the cached value immediately (if any),
+  /// then fetch from the network, persist via [save], and emit the fresh
+  /// value — the UI updates silently, no loading state in between.
+  ///
+  /// Emissions: cache hit + network ok → 2 (cached, fresh); cache hit +
+  /// network fail → 1 (cached only — the refresh failure is silent); cache
+  /// miss + network ok → 1 (fresh); cache miss + network fail → 1 (failure).
+  static Stream<Result<T>> cacheThenNetwork<T>({
+    required Future<Result<T>> Function() cache,
+    required Future<Result<T>> Function() network,
+    Future<void> Function(T data)? save,
+  }) async* {
+    final cachedResult = await cache();
+    final bool hasCache = cachedResult.isRight();
+    if (hasCache) yield cachedResult;
+
+    final networkResult = await network();
+    if (networkResult.isRight()) {
+      await save?.call(networkResult.successValue as T);
+      yield networkResult;
+    } else if (!hasCache) {
+      yield networkResult;
+    }
+    // Cache was shown and the refresh failed: stay silent — the user keeps
+    // seeing the cached data.
+  }
+
+  /// Always hit the network (pull-to-refresh / force refresh), persisting a
+  /// success via [save]. The cache is never read.
+  static Future<Result<T>> networkOnly<T>({
+    required Future<Result<T>> Function() network,
+    Future<void> Function(T data)? save,
+  }) async {
     final networkResult = await network();
 
     return networkResult.fold((failure) async => Left<Failure, T>(failure), (
@@ -62,5 +128,13 @@ abstract class CachePolicy {
       await save?.call(data);
       return Right<Failure, T>(data);
     });
+  }
+
+  /// Read the stored value only — offline mode. Thin passthrough kept for
+  /// symmetry so repository call sites read as a policy choice.
+  static Future<Result<T>> cacheOnly<T>({
+    required Future<Result<T>> Function() cache,
+  }) {
+    return cache();
   }
 }

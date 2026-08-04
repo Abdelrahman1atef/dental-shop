@@ -343,8 +343,19 @@ for synchronous startup flags read before `runApp` (language, onboarding,
 isLoggedIn); everything else goes through `sl<CacheConsumer>()`.
 
 #### Offline-first
-Repositories merge remote and cached data with `CachePolicy`
-(`networkFirst` / `cacheFirst`):
+Repositories merge remote and cached data with `CachePolicy` — one policy per
+scenario:
+
+| Scenario | Policy | Returns |
+|---|---|---|
+| Fresh data required, cache as offline fallback | `networkFirst` | `Future<Result<T>>` |
+| Valid cache skips the network entirely | `cacheFirst` | `Future<Result<T>>` |
+| Instant cache, silent background refresh (SWR) | `cacheThenNetwork` | `Stream<Result<T>>` |
+| Force refresh (pull-to-refresh), always persist | `networkOnly` | `Future<Result<T>>` |
+| Offline mode / read stored value only | `cacheOnly` | `Future<Result<T>>` |
+
+Expiry (`maxAge` TTL) and invalidation (`delete`/`clear`) belong to
+`CacheConsumer`, not to a policy.
 
 ```dart
 @override
@@ -356,6 +367,28 @@ Future<Result<EmployeesResponse>> getEmployees() {
   );
 }
 ```
+
+The stale-while-revalidate flow (`cacheThenNetwork`) shows cached data
+instantly and swaps in the fresh payload without the user noticing — the
+cubit consumes the stream:
+
+```dart
+Future<void> getHomeData() async {
+  emit(HomeLoading()); // visible only when no cache exists
+
+  await for (final result in repository.watchHomeData()) {
+    if (isClosed) return;
+    result.fold(
+      (failure) => emit(HomeError(failure.message)),
+      (homeResponse) => emit(HomeSuccess(homeResponse)),
+    );
+  }
+}
+```
+
+The home example feature uses exactly this: `watchHomeData()`
+(`cacheThenNetwork`) for the initial load and `refreshHomeData()`
+(`networkOnly`) behind a `RefreshIndicator`.
 
 The feature's `XLocalDataSource` is a 4-line wrapper over `CacheConsumer`:
 `get` with a `parser` (`XResponse.fromJson`) and `put` with `value:

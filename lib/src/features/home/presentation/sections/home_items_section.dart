@@ -29,11 +29,15 @@ class HomeItemsSection extends StatelessWidget {
         }
         if (state is HomeSuccess) {
           final items = state.homeResponse.items;
-          return ListView.builder(
-            itemCount: items.length,
-            itemBuilder: (context, index) => HomeItemCard(
-              title: items[index].title ?? '',
-              subtitle: items[index].subtitle ?? '',
+          return RefreshIndicator(
+            onRefresh: () => context.read<HomeCubit>().refreshHomeData(),
+            child: ListView.builder(
+              physics: const AlwaysScrollableScrollPhysics(),
+              itemCount: items.length,
+              itemBuilder: (context, index) => HomeItemCard(
+                title: items[index].title ?? '',
+                subtitle: items[index].subtitle ?? '',
+              ),
             ),
           );
         }

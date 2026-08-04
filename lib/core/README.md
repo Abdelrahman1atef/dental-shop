@@ -7,7 +7,7 @@ in `router/route_names.dart`, and anything feature-specific belongs in the featu
 | Folder | What lives here |
 |---|---|
 | `base/` | `MyBlocObserver` (bloc logging) |
-| `cache/` | `CacheConsumer` (unified async storage contract) → `AppCacheConsumer` (Hive envelope + TTL, `secure: true` routes to `SecureStorage`), `CacheKeys` (no hardcoded key strings), `CachePolicy` (`networkFirst`/`cacheFirst` for repositories); `CacheHelper` = synchronous startup flags only (read before `runApp`) |
+| `cache/` | `CacheConsumer` (unified async storage contract) → `AppCacheConsumer` (Hive envelope + TTL, `secure: true` routes to `SecureStorage`), `CacheKeys` (no hardcoded key strings), `CachePolicy` (`networkFirst`/`cacheFirst`/`cacheThenNetwork` SWR-stream/`networkOnly`/`cacheOnly` for repositories); `CacheHelper` = synchronous startup flags only (read before `runApp`) |
 | `config/` | `RemoteConfigService` — base URL + force update via Firebase Remote Config, with a local `defaultBaseUrl` fallback so the app runs before Firebase is wired |
 | `error/` | `Failure` hierarchy + `DioFailureMapper` (the live HTTP error path), `Result<T> = Either<Failure, T>` (dartz) in `result_extensions.dart` — the type data sources, repositories, and cubits speak; minimal `AppException`s for local layers |
 | `extensions/` | `extensions.dart` barrel: string/num/date/list/context/widget helpers (`16.ph`, `'logo'.png()`, …) |
