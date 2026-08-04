@@ -32,8 +32,8 @@ class AppCacheConsumer implements CacheConsumer {
     required String key,
     T Function(Map<String, dynamic> json)? parser,
     bool secure = false,
-  }) async {
-    try {
+  }) {
+    return _guard('read', () async {
       final value = secure ? await _readSecure(key) : await _readEnvelope(key);
       if (value == null) {
         return Left(NoDataFailure(message: 'No cached data for key: $key'));
@@ -45,17 +45,15 @@ class AppCacheConsumer implements CacheConsumer {
         return Right(Map<String, dynamic>.from(value) as T);
       }
       return Right(value as T);
-    } catch (e) {
-      return Left(CacheFailure(message: 'Cache read failed: $e'));
-    }
+    });
   }
 
   @override
   Future<Result<List<T>>> getList<T>({
     required String key,
     required T Function(Map<String, dynamic> json) parser,
-  }) async {
-    try {
+  }) {
+    return _guard('list read', () async {
       final value = await _readEnvelope(key);
       if (value == null) {
         return Left(NoDataFailure(message: 'No cached data for key: $key'));
@@ -64,9 +62,7 @@ class AppCacheConsumer implements CacheConsumer {
           .map((item) => parser(Map<String, dynamic>.from(item as Map)))
           .toList();
       return Right(items);
-    } catch (e) {
-      return Left(CacheFailure(message: 'Cache list read failed: $e'));
-    }
+    });
   }
 
   @override
@@ -75,8 +71,8 @@ class AppCacheConsumer implements CacheConsumer {
     required Object? value,
     Duration? maxAge,
     bool secure = false,
-  }) async {
-    try {
+  }) {
+    return _guard('write', () async {
       if (secure) {
         await SecureStorage.write(key, jsonEncode(value));
         return const Right(null);
@@ -88,37 +84,30 @@ class AppCacheConsumer implements CacheConsumer {
       };
       await _hiveService.put(GeneralConstants.appCacheBox, key, envelope);
       return const Right(null);
-    } catch (e) {
-      return Left(CacheFailure(message: 'Cache write failed: $e'));
-    }
+    });
   }
 
   @override
-  Future<Result<void>> delete(String key, {bool secure = false}) async {
-    try {
+  Future<Result<void>> delete(String key, {bool secure = false}) {
+    return _guard('delete', () async {
       if (secure) {
         await SecureStorage.delete(key);
       } else {
         await _hiveService.delete(GeneralConstants.appCacheBox, key);
       }
       return const Right(null);
-    } catch (e) {
-      return Left(CacheFailure(message: 'Cache delete failed: $e'));
-    }
+    });
   }
 
   @override
-  Future<Result<void>> clear({bool includeSecure = false}) async {
-    try {
-      final box = await _hiveService.openBox(GeneralConstants.appCacheBox);
-      await box.clear();
+  Future<Result<void>> clear({bool includeSecure = false}) {
+    return _guard('clear', () async {
+      await _hiveService.clearBox(GeneralConstants.appCacheBox);
       if (includeSecure) {
         await SecureStorage.deleteAll();
       }
       return const Right(null);
-    } catch (e) {
-      return Left(CacheFailure(message: 'Cache clear failed: $e'));
-    }
+    });
   }
 
   @override
@@ -130,6 +119,19 @@ class AppCacheConsumer implements CacheConsumer {
       return await _readEnvelope(key) != null;
     } catch (_) {
       return false;
+    }
+  }
+
+  /// Runs [action], converting any thrown error into `Left(CacheFailure)`
+  /// tagged with the failing [operation].
+  Future<Result<T>> _guard<T>(
+    String operation,
+    Future<Result<T>> Function() action,
+  ) async {
+    try {
+      return await action();
+    } catch (e) {
+      return Left(CacheFailure(message: 'Cache $operation failed: $e'));
     }
   }
 

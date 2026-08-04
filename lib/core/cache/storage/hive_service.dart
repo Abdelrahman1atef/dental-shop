@@ -64,6 +64,11 @@ class HiveService {
     await box.delete(key);
   }
 
+  Future<void> clearBox(String boxName) async {
+    final box = await openBox(boxName);
+    await box.clear();
+  }
+
   Future<void> closeBox(String boxName) async {
     try {
       if (Hive.isBoxOpen(boxName)) {
