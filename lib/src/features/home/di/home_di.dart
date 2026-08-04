@@ -1,4 +1,4 @@
-import '../../../../core/cache/cache_consumer.dart';
+import '../../../../core/cache/interfaces/cache_consumer.dart';
 import '../../../../core/locator/service_locator.dart';
 import '../../../../core/network/interfaces/api_consumer.dart';
 import '../../../../core/utils/general_constants.dart';

@@ -1,5 +1,5 @@
-import '../../../../../../core/cache/cache_consumer.dart';
-import '../../../../../../core/cache/cache_keys.dart';
+import '../../../../../../core/cache/interfaces/cache_consumer.dart';
+import '../../../../../../core/cache/interfaces/cache_keys.dart';
 import '../../../../../../core/error/result_extensions.dart';
 import '../../model/responses/home_response.dart';
 

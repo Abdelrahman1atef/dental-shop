@@ -1,7 +1,7 @@
 import 'package:dartz/dartz.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:almasader_base/core/cache/cache_policy.dart';
+import 'package:almasader_base/core/cache/interfaces/cache_policy.dart';
 import 'package:almasader_base/core/error/failures.dart';
 
 void main() {

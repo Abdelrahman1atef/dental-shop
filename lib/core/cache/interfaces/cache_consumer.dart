@@ -1,4 +1,4 @@
-import '../error/result_extensions.dart';
+import '../../error/result_extensions.dart';
 
 /// Abstract cache consumer interface — the ONLY entry point for asynchronous
 /// local storage. All cache implementations should implement this interface.

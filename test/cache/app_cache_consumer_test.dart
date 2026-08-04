@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
-import 'package:almasader_base/core/cache/hive_service.dart';
+import 'package:almasader_base/core/cache/storage/hive_service.dart';
 import 'package:almasader_base/core/cache/impl/app_cache_consumer.dart';
 import 'package:almasader_base/core/error/failures.dart';
 import 'package:almasader_base/core/utils/general_constants.dart';

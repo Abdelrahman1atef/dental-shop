@@ -1,4 +1,4 @@
-import '../../../../../core/cache/cache_policy.dart';
+import '../../../../../core/cache/interfaces/cache_policy.dart';
 import '../../../../../core/error/result_extensions.dart';
 import '../data_source/home_data_source.dart';
 import '../data_source/local/home_local_data_source.dart';

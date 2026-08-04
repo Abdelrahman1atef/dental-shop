@@ -5,9 +5,9 @@ import 'package:dartz/dartz.dart';
 import '../../error/failures.dart';
 import '../../error/result_extensions.dart';
 import '../../utils/general_constants.dart';
-import '../cache_consumer.dart';
-import '../hive_service.dart';
-import '../secure_storage.dart';
+import '../interfaces/cache_consumer.dart';
+import '../storage/hive_service.dart';
+import '../storage/secure_storage.dart';
 
 /// [CacheConsumer] implementation backed by Hive (regular entries) and
 /// [SecureStorage] (secure entries).

@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:path_provider/path_provider.dart';
 
-import '../utils/log.dart';
+import '../../utils/log.dart';
 
 class HiveService {
   static final HiveService _instance = HiveService._internal();

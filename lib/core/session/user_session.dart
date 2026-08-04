@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import '../cache/cache_consumer.dart';
-import '../cache/cache_helper.dart';
-import '../cache/cache_keys.dart';
+import '../cache/interfaces/cache_consumer.dart';
+import '../cache/storage/cache_helper.dart';
+import '../cache/interfaces/cache_keys.dart';
 import '../error/result_extensions.dart';
 import '../locator/service_locator.dart';
 import '../services/notifications/fcm_token_manager.dart';

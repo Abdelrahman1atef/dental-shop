@@ -1,7 +1,7 @@
 import 'package:dartz/dartz.dart';
 
-import '../error/failures.dart';
-import '../error/result_extensions.dart';
+import '../../error/failures.dart';
+import '../../error/result_extensions.dart';
 
 /// Static strategies for merging remote and cached data inside repositories.
 ///

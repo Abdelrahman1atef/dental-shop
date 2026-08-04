@@ -1,5 +1,5 @@
 import 'package:shared_preferences/shared_preferences.dart';
-import '../error/exceptions.dart';
+import '../../error/exceptions.dart';
 
 /// Helper class for managing simple cache using SharedPreferences
 class CacheHelper {

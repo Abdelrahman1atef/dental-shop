@@ -5,7 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'core/base/bloc_observer.dart';
 import 'core/bootstrap/firebase_bootstrap.dart';
-import 'core/cache/cache_helper.dart';
+import 'core/cache/storage/cache_helper.dart';
 import 'core/locator/service_locator.dart';
 import 'core/network/util/auth_listener.dart';
 import 'core/theme/theme_manager.dart';
