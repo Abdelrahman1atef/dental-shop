@@ -33,3 +33,21 @@ Environment: Windows, PHP 8.3.36, Composer 2, Node 24.12.0, npm 11.8.0, Python 3
 | N/A | Business API acceptance and provider sandbox tests | No F01–F14 operations or provider adapters were implemented in this task. Review the [existing gates](../governance/foundation-registers.md) before scheduling affected work. |
 
 The React unit tests use synthetic MSW fixtures. Local checks cover shared mechanics. Live customer/admin cookie isolation, session transitions and the Flutter consumer contract require separate evidence under the affected gates.
+
+## FOUNDATION-02 — Verified remote baseline
+
+[Foundation run 47522894299](https://github.com/Abdelrahman1atef/dental-shop/actions/runs/47522894299) for `9a828daa6db8f5cddc33846fe0745cbe20495410` completed successfully. PASS: backend PHP 8.3.36 and 8.4 with isolated MySQL integration, customer-web and admin-web including Playwright, and contracts. This completes the pending baseline remote and PHP 8.4 checks above.
+
+## FOUNDATION-03 — Correction branch
+
+| Result | Command or check | Observed evidence |
+| --- | --- | --- |
+| PASS | `php vendor/bin/pint --test`; `DENTAL_MYSQL_TEST=1 php artisan test` | Pint passed. 15 tests, 53 assertions on local PHP 8.3.36. |
+| PASS | `docker compose -f compose.foundation.yml up -d --wait --wait-timeout 100 testing`; `DENTAL_MYSQL_TEST=1 php artisan test --filter MySqlFoundationTest` | Dedicated real MySQL service healthy, 1 test and 8 assertions. Service stopped after verification. |
+| PASS | Both apps: `npm ci`, `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`, `npm run build`, `npm run test:e2e` | 13 tests per app and one Playwright smoke per app with pinned Chromium. Clean installs reported no vulnerabilities. Existing ESLint deprecation and Zod Rollup warnings remained. |
+| PASS | `python docs/audit/validate_foundation.py`, `python docs/audit/test_openapi_coverage.py`, `python -m openapi_spec_validator docs/architecture/openapi-draft.json` | Canonical registry parity, local documentation and agent references, six fixtures, and valid OpenAPI structure. Design coverage 2/274, both authored operations gated for release. |
+| PASS | Staged Git diff and recursive secret-pattern scan | Scope and ignored paths checked. No credential or database dump signatures in the staged snapshot. |
+| BLOCKED | GitHub protected-main API | main is unprotected. Private-repository controls returned HTTP 403 under the current plan. |
+| NOT RUN | F14/F01 business acceptance, actual session isolation, Flutter consumer fixtures | Preparation only. CSRF shell and foundation checks supply no session isolation evidence. |
+
+Use the GitHub PR checks for the latest remote results associated with the correction branch SHA.

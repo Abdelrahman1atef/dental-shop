@@ -114,3 +114,75 @@ it("bounds retries to eligible reads within the interactive wait budget", () => 
   expect(shouldRetryRead(0, new ApiError("http", "POST", 503))).toBe(false);
   expect(shouldRetryRead(0, new ApiError("cancelled", "GET"))).toBe(false);
 });
+
+it("projects only known envelope, item, and pagination fields", async () => {
+  server.use(
+    http.get("*/api/v1/compatible", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [{ id: "customer-id", addedItemField: true }],
+        addedEnvelopeField: "ignore",
+        pagination: {
+          current_page: 1,
+          per_page: 20,
+          last_page: 1,
+          total: 1,
+          has_more: false,
+          addedPaginationField: "ignore",
+        },
+      }),
+    ),
+  );
+
+  const result = await api.list(
+    "/compatible",
+    paginated(z.object({ id: z.string() })),
+  );
+  expect(result.body).toEqual({
+    status: true,
+    message: "",
+    data: [{ id: "customer-id" }],
+    pagination: {
+      current_page: 1,
+      per_page: 20,
+      last_page: 1,
+      total: 1,
+      has_more: false,
+    },
+  });
+});
+
+it.each([
+  ["missing message", { status: true, data: "id" }],
+  ["missing data", { status: true, message: "" }],
+  ["incorrect message type", { status: true, message: 1, data: "id" }],
+])(
+  "rejects %s even when the HTTP status is successful",
+  async (_label, body) => {
+    server.use(http.get("*/api/v1/invalid", () => HttpResponse.json(body)));
+
+    await expect(api.get("/invalid", schema)).rejects.toMatchObject({
+      kind: "contract",
+    });
+  },
+);
+
+it.each([
+  { page: 1, per_page: 20, last_page: 1, total: 0, has_more: false },
+  { current_page: 1, per_page: 101, last_page: 1, total: 0, has_more: false },
+  { current_page: 1, per_page: 20, last_page: 1, total: 21, has_more: false },
+  { current_page: 1, per_page: 20, last_page: 1, total: 0, has_more: true },
+])("rejects invalid pagination %j", async (pagination) => {
+  server.use(
+    http.get("*/api/v1/invalid-list", () =>
+      HttpResponse.json({ status: true, message: "", data: [], pagination }),
+    ),
+  );
+
+  await expect(
+    api.list("/invalid-list", paginated(z.string())),
+  ).rejects.toMatchObject({
+    kind: "contract",
+  });
+});

@@ -5,13 +5,15 @@ from pathlib import Path
 import re
 from urllib.parse import unquote, urlsplit
 
+from validate_openapi_coverage import unique_keys, validate_coverage
+
 ROOT = Path(__file__).resolve().parents[2]
 ARCH = ROOT / "docs/architecture"
 s01 = ROOT / "docs/01_Database_Design_and_Rules_PROPOSED.md"
 assert hashlib.sha256(s01.read_bytes()).hexdigest() == (
     "a88d704b08ab0fe44e4930afaa47f1ec0bff86a2329748ea19dfc1ba012dd437"
 )
-index = json.loads((ARCH / "api-operation-index.json").read_text(encoding="utf-8"))
+index = json.loads((ARCH / "api-operation-index.json").read_text(encoding="utf-8"), object_pairs_hook=unique_keys)
 source = (ROOT / "docs" / index["source"]).read_text(encoding="utf-8-sig")
 pattern = (
     r"^\| (F\d\d-API-\d+) " + chr(96) + r"([A-Z]+) (\S+)" + chr(96)
@@ -51,6 +53,11 @@ for path in paths:
             assert (path.parent / unquote(link.path)).exists(), (path, target)
             local_links += 1
 print(f"PASS: {local_links} local link targets across {len(paths)} Markdown files and S01 source digest")
-draft = json.loads((ARCH / "openapi-draft.json").read_text(encoding="utf-8"))
-assert draft["openapi"] == "3.1.0" and draft["paths"] == {}
+draft = json.loads((ARCH / "openapi-draft.json").read_text(encoding="utf-8"), object_pairs_hook=unique_keys)
+defined, missing, gated_missing = validate_coverage(draft, records)
+print(f"OpenAPI design coverage: {len(defined)}/{len(records)} defined, {len(missing)} incomplete "
+      f"({len(gated_missing)} carry the S02 G flag). Runtime coverage is not measured here.")
+for operation_id, release_gates in sorted(defined.items()):
+    if release_gates:
+        print(f"BLOCKED release {operation_id}: {', '.join(release_gates)}")
 print("PASS: 274 source operations, 144 requirements and rules, 90 test references, agent catalog, foundation navigation, draft JSON")
