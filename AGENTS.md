@@ -79,7 +79,7 @@ Disclose all remaining blockers and limitations.
 
 Start with [docs/README.md](docs/README.md), the owner decisions, relevant F01–F14 source and S01–S05. Use the effective S01 v1.2 correction chain. Read the closest scoped AGENTS.md and applicable global and application rules. Explicitly read .agents/skills/<name>/SKILL.md and .agents/workflows/<name>.md when native discovery is unavailable.
 
-Use the simple monorepo and Laravel monolith with one MySQL database and independent React applications. Use English for engineering and routine Codex updates. Deliver the owner review handoff in Arabic. Validate through automated checks. Preserve Flutter source, dependencies, rules and configuration.
+Use the simple monorepo and Laravel monolith with one MySQL database and independent React applications. Use Arabic for all progress updates, questions, and owner-facing communication. Use English for technical engineering instructions. Validate through automated checks. Preserve Flutter source, dependencies, rules and configuration.
 
 ## Task review and Git handoff
 

@@ -30,3 +30,9 @@ Use short-lived `feature/`, `fix/` or `docs/` branches, concise imperative commi
 ### Review handoff
 
 Provide the task ID and title, private repository URL, task branch, actual base and head commit SHAs, and pull request URL when available. Link the GitHub Files changed view or the list of staged files for a pre-commit candidate. Summarize the changed scope, affected requirements and decisions, executed validation commands and results, blockers, limitations and items for independent review. Report missing commits or PRs explicitly. Update [project status](PROJECT_STATUS.md), [task status](TASK_REGISTER.md) and [test evidence](TEST_EVIDENCE.md) before handoff.
+
+## Git governance
+
+S05-D08 and S05-D09 require protected main, short-lived branches, a PR with independent authorized human review, required Foundation checks and no direct push or force push. When available and authorized, enable rule enforcement for main, require a PR and approval, require all five Foundation job checks, and block force pushes and bypass of required reviews and checks. High or critical findings block merge. Keep the repository private.
+
+FOUNDATION-03 queried GitHub: main reports protected=false and both the protection and effective rules endpoints returned HTTP 403 stating the private repository needs GitHub Pro. Enforcement remains pending plan availability and explicit owner authorization. Use PR review without merging while this remains unresolved.

@@ -62,7 +62,7 @@ export interface PaginatedSuccess<T> extends ApiSuccess<T[]> {
 }
 
 export function success<T>(data: z.ZodType<T>) {
-  return z.strictObject({
+  return z.object({
     status: z.literal(true),
     message: z.string(),
     data,

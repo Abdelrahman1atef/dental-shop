@@ -3,36 +3,364 @@
   "info": {
     "title": "Dental Shop Egypt contract draft",
     "version": "0.0.0",
-    "description": "Incomplete. Use S02 and the operation index. Routes require schema and gate reconciliation."
+    "description": "Progressive S02 design coverage. Release gates apply independently of schema coverage. This document does not establish deployed routes."
   },
-  "paths": {},
+  "paths": {
+    "/me": {
+      "get": {
+        "operationId": "F01-API-005",
+        "summary": "Read the current customer",
+        "x-release-gates": [
+          "DEP-022",
+          "S02-V02",
+          "S02-V03",
+          "S03-G03",
+          "S03-G04",
+          "S04-G03"
+        ],
+        "security": [
+          {
+            "CustomerWebSession": []
+          },
+          {
+            "CustomerMobileBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read the current customer",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Customer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/admin/me": {
+      "get": {
+        "operationId": "F14-API-003",
+        "summary": "Read the current admin session",
+        "x-release-gates": [
+          "DEP-018",
+          "S02-V03",
+          "S03-G03",
+          "S04-G01",
+          "S04-G03"
+        ],
+        "security": [
+          {
+            "AdminWebSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read the current admin session",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AdminSession"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    }
+  },
   "components": {
     "schemas": {
       "ApiError": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["status", "message", "code", "data"],
+        "required": [
+          "status",
+          "message",
+          "code",
+          "data"
+        ],
         "properties": {
-          "status": { "const": false },
-          "message": { "type": "string" },
-          "code": { "type": "string" },
-          "data": { "type": "null" },
+          "status": {
+            "const": false
+          },
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "data": {
+            "type": "null"
+          },
           "errors": {
             "type": "object",
-            "additionalProperties": { "type": "array", "items": { "type": "string" } }
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
           }
         },
-        "examples": [{ "status": false, "message": "Resource not found.", "code": "RESOURCE_NOT_FOUND", "data": null }]
+        "examples": [
+          {
+            "status": false,
+            "message": "Resource not found.",
+            "code": "RESOURCE_NOT_FOUND",
+            "data": null
+          }
+        ]
       },
       "Pagination": {
         "type": "object",
-        "required": ["page", "per_page", "total", "last_page", "has_more"],
+        "required": [
+          "current_page",
+          "per_page",
+          "total",
+          "last_page",
+          "has_more"
+        ],
         "properties": {
-          "page": { "type": "integer", "minimum": 1 },
-          "per_page": { "type": "integer", "minimum": 1, "maximum": 100 },
-          "total": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
-          "last_page": { "type": "integer", "minimum": 1 },
-          "has_more": { "type": "boolean" }
+          "current_page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "last_page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "has_more": {
+            "type": "boolean"
+          }
+        },
+        "description": "last_page is max(1, ceil(total / per_page)). has_more is current_page < last_page. Requests past the end receive an empty data array."
+      },
+      "Customer": {
+        "type": "object",
+        "required": [
+          "id",
+          "mobile",
+          "email",
+          "display_name",
+          "locale",
+          "status",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 26,
+            "maxLength": 26
+          },
+          "mobile": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20,
+            "pattern": "^\\+201[0125][0-9]{8}$"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 254,
+            "format": "email"
+          },
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 150
+          },
+          "locale": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "ar",
+              "en",
+              null
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "disabled"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4294967295
+          }
+        }
+      },
+      "AdminUser": {
+        "type": "object",
+        "required": [
+          "id",
+          "username",
+          "display_name",
+          "status",
+          "version",
+          "role_codes"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$",
+            "description": "Decimal string, maximum 18446744073709551615."
+          },
+          "username": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "display_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 150
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "disabled"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4294967295
+          },
+          "role_codes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Role identifiers only. Effective permissions are enforced server-side."
+          }
+        }
+      },
+      "AdminSession": {
+        "type": "object",
+        "required": [
+          "user",
+          "mfa_required",
+          "mfa_verified"
+        ],
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/AdminUser"
+          },
+          "mfa_required": {
+            "type": "boolean"
+          },
+          "mfa_verified": {
+            "type": "boolean"
+          }
         }
       }
     },
@@ -40,12 +368,157 @@
       "ResourceNotFound": {
         "description": "Missing or out-of-scope resource",
         "headers": {
-          "X-Request-ID": { "schema": { "type": "string" } }
+          "X-Request-ID": {
+            "schema": {
+              "type": "string"
+            }
+          }
         },
         "content": {
-          "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } }
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
+        }
+      },
+      "BadRequest": {
+        "description": "The request is malformed",
+        "headers": {
+          "X-Request-ID": {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
+        }
+      },
+      "Unauthenticated": {
+        "description": "Authentication required",
+        "headers": {
+          "X-Request-ID": {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Access denied",
+        "headers": {
+          "X-Request-ID": {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
+        }
+      },
+      "RateLimited": {
+        "description": "Rate limit exceeded",
+        "headers": {
+          "X-Request-ID": {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "Retry-After": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
+        }
+      },
+      "InternalError": {
+        "description": "Unexpected error",
+        "headers": {
+          "X-Request-ID": {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
+        }
+      },
+      "ServiceUnavailable": {
+        "description": "Service unavailable",
+        "headers": {
+          "X-Request-ID": {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
         }
       }
+    },
+    "securitySchemes": {
+      "CustomerWebSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__draft_customer_cookie__",
+        "description": "Symbolic name in this design draft. The deployment cookie name and isolation are subject to S03-G03 and S04-G03."
+      },
+      "AdminWebSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__draft_admin_cookie__",
+        "description": "Symbolic name in this design draft. The deployment cookie name and isolation are subject to S03-G03 and S04-G03."
+      },
+      "CustomerMobileBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Customer-only credential channel. Issuance remains gated by DEP-022."
+      }
     }
-  }
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ]
 }
