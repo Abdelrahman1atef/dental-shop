@@ -52,5 +52,18 @@ dump-*.sql
 !/docs/archive/legacy-visual-design.zip
 !/docs/audit/source-review-evidence.zip
 
-# Independent Flutter checkout
-/customer-mobile
+# Mobile SDK outputs and local signing material
+/customer-mobile/.pub-cache/
+/customer-mobile/.pub/
+/customer-mobile/.fvm/
+/customer-mobile/.flutter-plugins
+/customer-mobile/.flutter-plugins-dependencies
+/customer-mobile/coverage/
+/customer-mobile/**/local.properties
+/customer-mobile/**/key.properties
+/customer-mobile/**/keystore.properties
+/customer-mobile/**/*.jks
+/customer-mobile/**/*.keystore
+/customer-mobile/**/*.p8
+/customer-mobile/**/*.mobileprovision
+/customer-mobile/android/.gradle/

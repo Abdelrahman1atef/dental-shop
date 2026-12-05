@@ -67,3 +67,11 @@ Root and scoped AGENTS.md files provide explicit instructions to read the applic
 - OPEN — Customer/admin auth, verification and recovery, MFA, permission mapping, contract replay/ETags, inventory and financial integrity, legal eligibility and retention, provider and restore evidence. See the [gate register](../governance/foundation-registers.md).
 
 The next approved implementation sequence begins with F14/F01 after the affected gates and foundation checks are addressed. No business feature development or deployment was performed.
+
+## FOUNDATION-04 mobile stabilization follow-up
+
+The existing Flutter checkout and its history-preserving merge candidate were retained. The Android debug build remains blocked by an invalid application ID in the original user edits. See the [Flutter environment](MOBILE_COMPATIBILITY.md) and [executed checks](TEST_EVIDENCE.md#foundation-04--toolchain-stabilization). The existing identity, security and API consumer gates remain open. iOS build verification is deferred to macOS.
+
+### Android identity and integration completion
+
+The Flutter application is tracked under `customer-mobile/`. Its original seven-commit history is retained as the merge's second parent. The approved Android application ID and namespace are `com.dentalshop.customer`. Android debug APK and Flutter verification are recorded in [test evidence](TEST_EVIDENCE.md#foundation-04--android-identity-and-integration). Independent review and the existing business gates remain open.

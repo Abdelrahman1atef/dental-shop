@@ -1,0 +1,133 @@
+{
+  "app": {
+    "name": "المصادر",
+    "tagline": "القاعدة الأساسية لتطبيقات الشركة"
+  },
+  "auth": {
+    "login": {
+      "title": "مرحبًا بعودتك",
+      "subtitle": "سجّل دخولك برقم جوالك وسنرسل لك رمز التحقق",
+      "phone_label": "رقم الجوال",
+      "phone_hint": "5xxxxxxxx",
+      "send_otp": "إرسال رمز التحقق",
+      "no_account": "ليس لديك حساب؟",
+      "create_account": "إنشاء حساب",
+      "continue_as_guest": "المتابعة كزائر"
+    },
+    "register": {
+      "title": "إنشاء حساب",
+      "subtitle": "أدخل بياناتك وسنرسل رمز التحقق إلى جوالك",
+      "name_label": "الاسم",
+      "name_hint": "اسمك الكامل",
+      "phone_label": "رقم الجوال",
+      "phone_hint": "5xxxxxxxx",
+      "submit": "إنشاء الحساب",
+      "have_account": "لديك حساب بالفعل؟",
+      "login": "تسجيل الدخول"
+    },
+    "otp": {
+      "title": "رمز التحقق",
+      "subtitle": "أدخل الرمز المرسل إلى",
+      "verify": "تحقق",
+      "resend": "إعادة إرسال الرمز",
+      "resend_in": "يمكنك إعادة الإرسال خلال {seconds} ثانية",
+      "invalid": "رمز التحقق غير صحيح"
+    },
+    "require_auth": {
+      "title": "تسجيل الدخول مطلوب",
+      "subtitle": "سجّل دخولك للاستفادة من جميع مزايا التطبيق",
+      "continue_btn": "تسجيل الدخول",
+      "cancel": "لاحقًا"
+    }
+  },
+  "common": {
+    "yes": "نعم",
+    "no": "لا",
+    "camera": "الكاميرا",
+    "cancel": "إلغاء",
+    "delete": "حذف",
+    "gallery": "المعرض",
+    "no_images_selected": "لم يتم اختيار صور",
+    "no_results": "لا توجد نتائج",
+    "search_hint": "ابحث هنا...",
+    "select_option": "اختر",
+    "share_body": "حمّل تطبيق {app} الآن!"
+  },
+  "errors": {
+    "title": "حدث خطأ",
+    "generic": "حدث خطأ غير متوقع",
+    "unexpected": "حدث خطأ غير متوقع، حاول مرة أخرى",
+    "retry": "إعادة المحاولة",
+    "no_data": "لا توجد بيانات",
+    "no_internet": "لا يوجد اتصال بالإنترنت",
+    "check_internet": "تحقق من اتصالك بالإنترنت وحاول مرة أخرى",
+    "network": "خطأ في الاتصال بالشبكة",
+    "timeout": "انتهت مهلة الاتصال، حاول مرة أخرى",
+    "server": "خطأ في الخادم",
+    "server_try_later": "خطأ في الخادم، حاول لاحقًا",
+    "bad_request": "طلب غير صالح",
+    "unauthorized": "غير مصرح لك بالدخول",
+    "login_again": "يرجى تسجيل الدخول مرة أخرى",
+    "forbidden": "ليس لديك صلاحية لهذا الإجراء",
+    "not_found": "المحتوى المطلوب غير موجود",
+    "invalid_input": "البيانات المدخلة غير صحيحة",
+    "check_input": "تحقق من البيانات المدخلة",
+    "too_many_requests": "طلبات كثيرة، حاول بعد قليل",
+    "request_cancelled": "تم إلغاء الطلب",
+    "bad_certificate": "شهادة الاتصال غير صالحة",
+    "data_format": "صيغة البيانات غير صحيحة",
+    "cache": "خطأ في التخزين المحلي"
+  },
+  "home": {
+    "welcome": "أهلًا {name} 👋",
+    "guest": "زائرنا العزيز",
+    "items_title": "خدماتنا"
+  },
+  "intro": {
+    "choose_language": "اختر اللغة",
+    "choose_language_hint": "يمكنك تغيير اللغة لاحقًا من الإعدادات",
+    "continue_btn": "متابعة",
+    "onboarding": {
+      "skip": "تخطي",
+      "next": "التالي",
+      "start": "ابدأ الآن",
+      "page1_title": "انطلق بسرعة",
+      "page1_subtitle": "قاعدة جاهزة بمعمارية نظيفة تساعدك تبدأ مشروعك في دقائق",
+      "page2_title": "جودة موثوقة",
+      "page2_subtitle": "مكونات مجربة وأنماط موحدة لكل مشاريع الشركة",
+      "page3_title": "دعم متكامل",
+      "page3_subtitle": "إشعارات، لغات، ثيمات، وشبكة جاهزة من اليوم الأول"
+    }
+  },
+  "map": {
+    "pick_title": "تحديد العنوان",
+    "pick_subtitle": "قم بتحديد موقعك على الخريطة",
+    "confirm": "تأكيد العنوان",
+    "skip": "التحديد لاحقًا"
+  },
+  "router": {
+    "page_not_found": "الصفحة غير موجودة"
+  },
+  "theme": {
+    "choose": "اختر المظهر",
+    "system": "تلقائي",
+    "light": "فاتح",
+    "dark": "داكن",
+    "system_hint": "يتبع إعدادات الجهاز",
+    "light_hint": "مظهر فاتح دائمًا",
+    "dark_hint": "مظهر داكن دائمًا"
+  },
+  "validation": {
+    "required": "هذا الحقل مطلوب",
+    "too_short": "القيمة قصيرة جدًا",
+    "required_phone": "رقم الجوال مطلوب",
+    "invalid_phone": "رقم الجوال غير صحيح",
+    "phone_short": "رقم الجوال قصير جدًا",
+    "required_email": "البريد الإلكتروني مطلوب",
+    "invalid_email": "البريد الإلكتروني غير صحيح",
+    "required_password": "كلمة المرور مطلوبة",
+    "password_too_short": "كلمة المرور قصيرة جدًا",
+    "required_confirm_password": "تأكيد كلمة المرور مطلوب",
+    "passwords_do_not_match": "كلمتا المرور غير متطابقتين"
+  }
+}

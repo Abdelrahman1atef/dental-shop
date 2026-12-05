@@ -15,7 +15,7 @@
 | FA-09 | The [slice gate plan](IMPLEMENTATION_ROADMAP.md#decisions-and-build-evidence) details design decisions and required implementation evidence. |
 | FA-10 | [Flutter](MOBILE_COMPATIBILITY.md) remains an independent checkout temporarily excluded from the root index. |
 
-Independent acceptance of FOUNDATION-03 is pending. Record decisions and gate changes in the [authoritative registers](../governance/foundation-registers.md).
+The initial FOUNDATION-03 submission awaited independent acceptance. The subsequent owner disposition is recorded below. Record decisions and gate changes in the [authoritative registers](../governance/foundation-registers.md).
 
 ## Agent discovery in this session
 
@@ -23,4 +23,21 @@ The root instructions were provided in the task context, and the project skills 
 
 ## Owner disposition — 2026-12-05
 
-FOUNDATION-03 was accepted for Flutter integration. PR #1 was merged at the authorized head. The former protected-main and mandatory PR requirement is superseded by the [controlled workflow override](../governance/foundation-registers.md#controlled-override--2026-12-05). FA-11, FA-12, FA-13 and FA-14 remain open before the affected F14/F01 implementation. The owner instruction identifies these findings by ID; their detailed review text was not supplied in this task.
+FOUNDATION-03 was accepted for Flutter integration. PR #1 was merged at the authorized head. The former protected-main and mandatory PR requirement is superseded by the [controlled workflow override](../governance/foundation-registers.md#controlled-override--2026-12-05). The independent review of workflow commit `6aee5148b811562beec560e0dcfc150f7cf34b4d` is complete.
+
+| ID | Status | Required closure |
+| --- | --- | --- |
+| FA-11 | OPEN | Enforce exact customer/admin security scheme separation in the OpenAPI validator. |
+| FA-12 | OPEN | Add negative contract tests for crossed customer/admin credential schemes. |
+| FA-13 | OPEN | Complete operation-specific DTO and error-code validation. |
+| FA-14 | OPEN | Complete effective physical schema definitions, including nullability, defaults, constraints and indexes, before affected migrations. |
+
+These findings gate the affected F14/F01 implementation. FOUNDATION-04 repository integration has separate verification requirements.
+
+## FOUNDATION-04 Android build finding
+
+The user-edited Android application ID `com.example.customer-mobile` contains a hyphen. After correcting the separate Java namespace in the isolated candidate, the original ID still fails Android package validation. The historical `com.example.almasader_base` passes the isolated package-name check. Choosing an application ID for the debug baseline requires explicit owner authorization. See the [stabilization evidence](TEST_EVIDENCE.md#foundation-04--toolchain-stabilization).
+
+### Android build finding disposition
+
+The owner approved `com.dentalshop.customer`. The final APK and its merged manifest verify this application ID. The historical finding above records the invalid pre-correction ID. FA-11 through FA-14 and the existing identity, security and consumer gates remain open. [Final verification](TEST_EVIDENCE.md#foundation-04--android-identity-and-integration).

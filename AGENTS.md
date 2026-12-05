@@ -84,3 +84,7 @@ Use the simple monorepo and Laravel monolith with one MySQL database and indepen
 ## Task review and Git handoff
 
 Apply the [global task workflow](.agents/rules/global/01-agent-workflow.md). Start with the [status](docs/development/PROJECT_STATUS.md), [task register](docs/development/TASK_REGISTER.md) and [review findings](docs/development/REVIEW_FINDINGS.md). The delivery handoff for the project owner is Arabic. Use English for code, identifiers, comments and technical instructions. Work directly on main under the [owner-approved workflow](docs/governance/foundation-registers.md#controlled-override--2026-12-05). Use branches or pull requests only when explicitly requested by the owner. Verify CI, report the exact commit and stop for independent review before the next assigned task.
+
+## Flutter instruction scope
+
+For `customer-mobile/`, read the existing [Flutter rules](customer-mobile/.agents/rules/00_global_rules.md), relevant Flutter skills and workflows, then apply the global project rules and shared API contracts. Use Flutter-specific instructions for implementation decisions inside Flutter. The Laravel and React rule sets apply within their own applications. Read the Flutter catalog explicitly when the coding client does not auto-discover nested agent files.

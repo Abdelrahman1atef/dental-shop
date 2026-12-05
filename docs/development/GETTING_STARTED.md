@@ -25,7 +25,7 @@ Work directly on main under the [approved workflow](../governance/foundation-reg
 
 ### Flutter checkout
 
-`customer-mobile/` remains an independent checkout and is ignored by the root Git repository. Preserve the nested history and local changes. Continue root reviews with the mobile compatibility record while the owner decides where Flutter history should live. For eventual inclusion in the Simple Monorepo, review a non-destructive history import into a separate branch using an isolated copy of the Flutter repository, reconcile the local working changes there with owner approval, and verify the final source and test inventory before replacing the root ignore. The current checkout remains the source for mobile work until an arrangement is approved.
+`customer-mobile/` is a normal tracked directory. The original standalone checkout and verified recovery bundle were retained outside the monorepo. The [Flutter compatibility record](MOBILE_COMPATIBILITY.md) records the pinned SDK and Android build settings. From the mobile checkout, use the documented SDK to run `flutter doctor -v`, `flutter pub get`, `flutter pub get --enforce-lockfile`, `flutter analyze`, `flutter test` and `flutter build apk --debug`.
 
 ### Review handoff
 
