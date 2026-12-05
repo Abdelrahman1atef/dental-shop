@@ -20,3 +20,7 @@ Independent acceptance of FOUNDATION-03 is pending. Record decisions and gate ch
 ## Agent discovery in this session
 
 The root instructions were provided in the task context, and the project skills appeared in the native skill catalog. This establishes availability, with skill execution confirmed by explicitly opening the selected SKILL.md files. The backend and two React AGENTS.md files were located and read explicitly. Automatic scoped AGENTS.md injection was not observable in this root-scoped session. Rules and workflows were explicitly opened through the linked paths. The foundation script verifies the 17 rules, 21 skill files and 15 workflows plus local Markdown links. Other clients were not tested.
+
+## Owner disposition — 2026-12-05
+
+FOUNDATION-03 was accepted for Flutter integration. PR #1 was merged at the authorized head. The former protected-main and mandatory PR requirement is superseded by the [controlled workflow override](../governance/foundation-registers.md#controlled-override--2026-12-05). FA-11, FA-12, FA-13 and FA-14 remain open before the affected F14/F01 implementation. The owner instruction identifies these findings by ID; their detailed review text was not supplied in this task.

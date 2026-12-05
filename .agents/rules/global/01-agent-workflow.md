@@ -11,8 +11,8 @@ Authority: S05 §7 and the scoped sources listed in docs/README.md.
 
 1. Read the [authoritative documentation](../../../docs/README.md), the [active task](../../../docs/development/TASK_REGISTER.md), and [review findings](../../../docs/development/REVIEW_FINDINGS.md).
 2. Inspect scoped source and instructions, then implement the assigned scope.
-3. Execute applicable automated tests and inspect the actual Git diff.
+3. Execute applicable automated tests, inspect the actual Git diff and scan for secrets.
 4. Update affected documentation and traceability. Record executed commands and results in [test evidence](../../../docs/development/TEST_EVIDENCE.md).
-5. Commit the reviewed changes to the task branch. An unborn root baseline requires owner approval before committing. Use GitHub Flow with reviewed PRs into main once the baseline is accepted. Initial remote main setup requires explicit approval. Force pushes and destructive history changes are forbidden.
-6. Push the task branch and create or update the PR when authorized. Record the actual base and head SHAs and PR link.
+5. Commit the reviewed changes directly on main with a descriptive message. The [owner-approved workflow](../../../docs/governance/foundation-registers.md#controlled-override--2026-12-05) supersedes the original S05-D08 branch and PR requirements. Preserve existing user changes and history.
+6. Push main directly and verify GitHub Actions for the exact commit. Branches and pull requests require explicit owner direction. Do not force-push or publish known failing changes. Record the previous and new SHAs and actual CI results.
 7. Give the owner the [review handoff](../../../docs/development/GETTING_STARTED.md#review-handoff) in Arabic and stop for independent review. Approval and DONE require evidence of acceptance.

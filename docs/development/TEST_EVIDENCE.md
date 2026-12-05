@@ -51,3 +51,10 @@ The React unit tests use synthetic MSW fixtures. Local checks cover shared mecha
 | NOT RUN | F14/F01 business acceptance, actual session isolation, Flutter consumer fixtures | Preparation only. CSRF shell and foundation checks supply no session isolation evidence. |
 
 Use the GitHub PR checks for the latest remote results associated with the correction branch SHA.
+
+## FOUNDATION-04 — Workflow and pre-integration checks
+
+- PASS — The reviewed FOUNDATION-03 commit was merged as `da8bca49a19162df4ff5a1e4a250577d9c887dcf` and local main was fast-forwarded. All five jobs in [Foundation run 47526380445](https://github.com/Abdelrahman1atef/dental-shop/actions/runs/47526380445) passed.
+- PASS — The Flutter recovery ZIP was read-tested and restored outside the repository. Restored SHA-256 hashes, HEAD, refs and full Git status matched; `git fsck --full --no-dangling` and `git bundle verify` passed. Historical and snapshot scans found no matches for checked key, credential, dump and sensitive file patterns across seven commits and 322 source candidates.
+- PASS — In a separate snapshot, `flutter --version`, `dart --version` and `flutter doctor -v` confirmed Flutter 3.47.0, Dart 3.13.0 and an available Android toolchain.
+- FAIL (pre-existing) — `flutter pub get --enforce-lockfile` exited 65 before any import. The current `pubspec.yaml` package name `customer-mobile` contains a hyphen and is rejected as a Dart identifier. This file is preserved. Dependency resolution and publish eligibility remain blocked.

@@ -17,3 +17,5 @@
 - Items to verify
 - Remaining blockers and known limitations
 - Acceptance pending independent review
+
+Use this template when the owner explicitly requests a pull request. The default review handoff records the main commit and its CI results.

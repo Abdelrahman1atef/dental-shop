@@ -14,14 +14,14 @@ Stop the app processes with Ctrl+C and stop the optional databases with `docker 
 
 ## Git and deployment
 
-Use short-lived `feature/`, `fix/` or `docs/` branches, concise imperative commit subjects and reviewed pull requests into main. Record approved source IDs and executed checks in the PR. See S05 §4 for the pilot deployment and backup/recovery topology. Validate clean and upgrade migrations, isolated restore, secrets and rollback before any separately authorized deployment.
+Work directly on main under the [approved workflow](../governance/foundation-registers.md#controlled-override--2026-12-05). Record source IDs, executed checks and the exact commit in the review handoff. See S05 §4 for the pilot deployment and backup/recovery topology. Validate clean and upgrade migrations, isolated restore, secrets and rollback before any separately authorized deployment.
 
 ### Private GitHub onboarding
 
 1. In the intended owner or organization account on GitHub, check for a private repository named `dental-shop`. If absent, create `dental-shop` with visibility **Private** and keep the repository empty (leave README, license and gitignore initialization unchecked).
 2. Provide the HTTPS repository URL without credentials, grant the active GitHub account access if necessary, and explicitly approve the staged initial commit and initial push to `main`. The two approvals can be given together.
 3. Verify the repository is private and confirm its branches before adding `origin`. If the remote already contains commits, reconcile the branch plan before synchronization. Use the authenticated GitHub CLI or secure Git credential helper.
-4. For subsequent tasks, branch from accepted `main` using `feature/`, `fix/`, `refactor/` or `docs/`. Submit authorized changes by pull request and require independent review before merge. Privately authorize the reviewer's GitHub connection to access the repository. Share the PR and exact head SHA in the reviewer handoff.
+4. For subsequent tasks, work on `main`, run checks, review the diff and secret scan, update evidence, commit and push. Verify CI for that SHA. Privately authorize the reviewer's GitHub access and stop for independent review before the next task. Use a branch or PR only if explicitly requested by the owner.
 
 ### Flutter checkout
 
@@ -29,10 +29,8 @@ Use short-lived `feature/`, `fix/` or `docs/` branches, concise imperative commi
 
 ### Review handoff
 
-Provide the task ID and title, private repository URL, task branch, actual base and head commit SHAs, and pull request URL when available. Link the GitHub Files changed view or the list of staged files for a pre-commit candidate. Summarize the changed scope, affected requirements and decisions, executed validation commands and results, blockers, limitations and items for independent review. Report missing commits or PRs explicitly. Update [project status](PROJECT_STATUS.md), [task status](TASK_REGISTER.md) and [test evidence](TEST_EVIDENCE.md) before handoff.
+Provide the task ID and title, private repository URL, branch, and exact previous and submitted SHAs. Link the commit diff and CI runs. Include the PR URL when a PR was requested. Summarize the changed scope, affected requirements and decisions, executed validation commands and results, blockers, limitations and items for independent review. Report missing commits or PRs explicitly. Update [project status](PROJECT_STATUS.md), [task status](TASK_REGISTER.md) and [test evidence](TEST_EVIDENCE.md) before handoff.
 
 ## Git governance
 
-S05-D08 and S05-D09 require protected main, short-lived branches, a PR with independent authorized human review, required Foundation checks and no direct push or force push. When available and authorized, enable rule enforcement for main, require a PR and approval, require all five Foundation job checks, and block force pushes and bypass of required reviews and checks. High or critical findings block merge. Keep the repository private.
-
-FOUNDATION-03 queried GitHub: main reports protected=false and both the protection and effective rules endpoints returned HTTP 403 stating the private repository needs GitHub Pro. Enforcement remains pending plan availability and explicit owner authorization. Use PR review without merging while this remains unresolved.
+The [owner-approved workflow](../governance/foundation-registers.md#controlled-override--2026-12-05) supersedes S05-D08 mandatory branch protection and PRs. Keep the repository private, protect secrets and user changes, and verify applicable Foundation checks for the exact pushed commit. Review remains independent and precedes the next assigned task.

@@ -1,11 +1,11 @@
 ---
 name: code-review
-description: "Review PR/diff."
+description: "Review the commit and diff."
 ---
 
 # Code Review
 
-Trigger: Review PR/diff. Required reading: global/07-definition-of-done.
+Trigger: Review the commit and diff. Required reading: global/07-definition-of-done.
 
 Steps: Inspect actual diff, scope, contract, permissions, locks, financial/stock invariants, UI states and tests; classify findings; block unresolved high/critical.
 

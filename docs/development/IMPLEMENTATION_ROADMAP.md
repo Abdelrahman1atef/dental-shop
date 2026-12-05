@@ -1,6 +1,6 @@
 # Implementation roadmap
 
-Use S05-D24 and the [cross-layer traceability index](../architecture/cross-layer-traceability.md). Each slice starts with its Fxx source requirements and the [operation registry](../architecture/api-operation-index.json). Use S05 Appendix C to identify DB entities, backend owner, web owner, scenarios and tests for the affected IDs. Check the [gate register](../governance/foundation-registers.md) before scheduling implementation. Record exact IDs and validation evidence in the slice PR.
+Use S05-D24 and the [cross-layer traceability index](../architecture/cross-layer-traceability.md). Each slice starts with its Fxx source requirements and the [operation registry](../architecture/api-operation-index.json). Use S05 Appendix C to identify DB entities, backend owner, web owner, scenarios and tests for the affected IDs. Check the [gate register](../governance/foundation-registers.md) before scheduling implementation. Record exact IDs and validation evidence in the review handoff for the slice commit.
 
 | Sequence | Slice | Dependencies to reconcile |
 | --- | --- | --- |

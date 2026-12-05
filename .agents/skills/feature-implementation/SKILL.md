@@ -9,7 +9,7 @@ Trigger: Approved vertical slice. Required reading: global/01-agent-workflow.
 
 Steps: Verify authority, plan DB/API/BE/Web/test changes; implement only unaffected scope; run regression and review diff; update traceability.
 
-Deliverable: PR-ready slice; actual evidence, remaining gates; no full DONE if blocked.
+Deliverable: review-ready slice with the exact commit SHA; actual evidence, remaining gates; no full DONE if blocked.
 
 ## Inputs
 

@@ -11,3 +11,8 @@
 - Corrected the Pagination response and added progressive OpenAPI registry checks.
 - Added the two gated F14/F01 current-principal read contracts and compatible React response fixtures.
 - Synchronized baseline CI evidence and recorded the branch protection and agent discovery findings.
+
+## FOUNDATION-04 — Solo Git workflow
+
+- Recorded the 2026-12-05 owner override for direct main commits, CI verification and independent SHA-based review.
+- Recorded verified recovery and Flutter pre-integration evidence. The existing package name blocks dependency resolution and publication of the mobile candidate.
