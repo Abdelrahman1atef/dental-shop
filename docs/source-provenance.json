@@ -1,0 +1,1125 @@
+{
+  "release": "Dental Shop Business Documentation Baseline v1.0",
+  "status": "CANDIDATE FOR OWNER ACCEPTANCE; independent review pending",
+  "date": "2026-12-04",
+  "authority": "docs/governance/authority.md",
+  "traceability": "docs/audit/requirements-traceability.json",
+  "files": [
+    {
+      "path": "docs/architecture/contracts.md",
+      "bytes": 13709,
+      "sha256": "a5656eca049cb279d6581415531597574187eae3ed90ccf2d7547320c29bdbd5",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [],
+      "derivation": "Existing consolidated baseline corrected against v1.1 SRS, workbook cell evidence, v39 governance, approved addenda and current owner design reset; see requirement/test traceability and validation report."
+    },
+    {
+      "path": "docs/architecture/non-functional.md",
+      "bytes": 3589,
+      "sha256": "cbc853ead68aabe79b4db67c70da0dda11481a5026890bc686bbca5f74e1f116",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [],
+      "derivation": "Existing consolidated baseline corrected against v1.1 SRS, workbook cell evidence, v39 governance, approved addenda and current owner design reset; see requirement/test traceability and validation report."
+    },
+    {
+      "path": "docs/architecture/permissions.md",
+      "bytes": 17818,
+      "sha256": "3c02e368ea48be2fcc3cb3a61611c4a329f26966f40471674f604ced23298ced",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [],
+      "derivation": "Existing consolidated baseline corrected against v1.1 SRS, workbook cell evidence, v39 governance, approved addenda and current owner design reset; see requirement/test traceability and validation report."
+    },
+    {
+      "path": "docs/architecture/relationships.json",
+      "bytes": 12237,
+      "sha256": "903bcccf5e184bc95ea7d42f10ef235ffbc0d05c769f4b266212b20b6d12b14c",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [
+        "architecture/relationships.json"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/architecture/representation-policy.md",
+      "bytes": 3893,
+      "sha256": "af4530691cc5a047d87cb8c14b0d0d501e1bf2d889f0dc3355a4293b6a615590",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [],
+      "derivation": "Existing consolidated baseline corrected against v1.1 SRS, workbook cell evidence, v39 governance, approved addenda and current owner design reset; see requirement/test traceability and validation report."
+    },
+    {
+      "path": "docs/architecture/supporting/02_Stakeholder_and_User_Roles.xlsx",
+      "bytes": 19173,
+      "sha256": "a0834218578f223e113e6b9c87662bf573b9e9c3067ff6db3023ab9eda47169d",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "sources/handoff-v1.1/Dental_Pilot_Design_Ready_Documentation_v1_1_2026-11-22/Development_Documentation_v1_1/02_Stakeholder_and_User_Roles.xlsx"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/architecture/supporting/03_Process_Flows_and_User_Journeys.drawio",
+      "bytes": 109450,
+      "sha256": "a8a4174e7e3e011e78c6a6e5d1d39afa59bc4e3d03f03af3225effce036a1b4f",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "sources/handoff-v1.1/Dental_Pilot_Design_Ready_Documentation_v1_1_2026-11-22/Development_Documentation_v1_1/03_Process_Flows_and_User_Journeys.drawio"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/architecture/supporting/03_Process_Flows_and_User_Journeys.pdf",
+      "bytes": 59237,
+      "sha256": "d6687600189489df20a7c06d22586b648d0e8996303ef546d967427298e7b452",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "sources/handoff-v1.1/Dental_Pilot_Design_Ready_Documentation_v1_1_2026-11-22/Development_Documentation_v1_1/03_Process_Flows_and_User_Journeys.pdf"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/architecture/supporting/04_Software_Requirements_Specification_SOURCE.md",
+      "bytes": 46235,
+      "sha256": "9a417077f541663ff12200d2843c99651bc041710fc9b1222643aec812b8fbd4",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "sources/handoff-v1.1/Dental_Pilot_Design_Ready_Documentation_v1_1_2026-11-22/Development_Documentation_v1_1/04_Software_Requirements_Specification.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/architecture/supporting/05_Business_Rules_and_Permissions.xlsx",
+      "bytes": 27914,
+      "sha256": "0fdce56c41e07afa61c9590983b58c48c6d8653a21f44401dc315b6983cbbfda",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "sources/handoff-v1.1/Dental_Pilot_Design_Ready_Documentation_v1_1_2026-11-22/Development_Documentation_v1_1/05_Business_Rules_and_Permissions.xlsx"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/architecture/supporting/06_Data_Dictionary_and_ERD.xlsx",
+      "bytes": 42861,
+      "sha256": "a9b691de0852f663e24147fa7dafef6fce8baeb941f9bec97d256bb6990b0f78",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "sources/handoff-v1.1/Dental_Pilot_Design_Ready_Documentation_v1_1_2026-11-22/Development_Documentation_v1_1/06_Data_Dictionary_and_ERD.xlsx"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/architecture/supporting/06_ERD_Delta_C02_COD.svg",
+      "bytes": 3155,
+      "sha256": "c33b536307dd4c26f252baeacf2dc536685f94721d36043bb73bb0c1390c2bd9",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "sources/handoff-v1.1/Dental_Pilot_Design_Ready_Documentation_v1_1_2026-11-22/Development_Documentation_v1_1/06_ERD_Delta_C02_COD.svg"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/architecture/supporting/06_ERD_Diagram.pdf",
+      "bytes": 248924,
+      "sha256": "5190323f5f9e48ef638633ffb4fa152c93280bdb6e4baaa2d154ec5eec6586fe",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "sources/handoff-v1.1/Dental_Pilot_Design_Ready_Documentation_v1_1_2026-11-22/Development_Documentation_v1_1/06_ERD_Diagram.pdf"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/architecture/supporting/06_ERD_Diagram.svg",
+      "bytes": 23737,
+      "sha256": "368d70d1ea2930c76382bccceddd59e3702e681886ad88968dbc0a2a92dcde21",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "sources/handoff-v1.1/Dental_Pilot_Design_Ready_Documentation_v1_1_2026-11-22/Development_Documentation_v1_1/06_ERD_Diagram.svg",
+        "_extract_devdocs/Dental_Pilot_Development_Documentation_v1_2026-11-22/06_ERD_Diagram.svg"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/architecture/supporting/08_API_Integration_Specs.md",
+      "bytes": 17342,
+      "sha256": "5fa21b8e79dd147101bec63e40e3821de567b243ff9d776b2e4b976836177780",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [],
+      "derivation": "Existing consolidated baseline corrected against v1.1 SRS, workbook cell evidence, v39 governance, approved addenda and current owner design reset; see requirement/test traceability and validation report."
+    },
+    {
+      "path": "docs/architecture/supporting/09_Requirements_Traceability_Matrix.xlsx",
+      "bytes": 75852,
+      "sha256": "35a245235c79cb3e07549e372f30838e3cfc494a327683ea892aa4338daf184c",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "sources/handoff-v1.1/Dental_Pilot_Design_Ready_Documentation_v1_1_2026-11-22/Development_Documentation_v1_1/09_Requirements_Traceability_Matrix.xlsx"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/architecture/supporting/Design_Gates_After_C02_2026-11-22.md",
+      "bytes": 10635,
+      "sha256": "5c609792b40d01a436dcdcde1a774a2a02031c3c4cca020b4929c66692e84d12",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "sources/handoff-v1.1/Dental_Pilot_Design_Ready_Documentation_v1_1_2026-11-22/Approved_Owner_Decisions_After_v39/Dental_Pilot_Design_Readiness_and_Business_Gates_After_C02_2026-11-22.md",
+        "sources/handoff-v1.1/Dental_Pilot_Design_Ready_Documentation_v1_1_2026-11-22/Development_Documentation_v1_1/Design_Gates_After_C02_2026-11-22.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/architecture/supporting/model.json",
+      "bytes": 302677,
+      "sha256": "07e76644044bcff1eaa7b790ee4dfc88677e99daf3a14a80b70ec83947c1676f",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "sources/handoff-v1.1/Dental_Pilot_Design_Ready_Documentation_v1_1_2026-11-22/Development_Documentation_v1_1/_data/model.json"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/audit/final-business-validation.json",
+      "bytes": 5137,
+      "sha256": "dde0d7b06359d5177667b16e866e0f92a5e2a726989f61cd6910bf4b5ffa3333",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [],
+      "derivation": "Existing consolidated baseline corrected against v1.1 SRS, workbook cell evidence, v39 governance, approved addenda and current owner design reset; see requirement/test traceability and validation report."
+    },
+    {
+      "path": "docs/audit/final-validation-report.md",
+      "bytes": 6752,
+      "sha256": "ffd53484bf9530188c08d4e79d03dfdbc9fc4881df52d0af18237a97e124a550",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [],
+      "derivation": "Existing consolidated baseline corrected against v1.1 SRS, workbook cell evidence, v39 governance, approved addenda and current owner design reset; see requirement/test traceability and validation report."
+    },
+    {
+      "path": "docs/audit/requirement-ownership.json",
+      "bytes": 4932,
+      "sha256": "ee55dec4fe2c3dfdeb588fc2af1cc29e36dea1923faba82634f62e927881634b",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [],
+      "derivation": "Existing consolidated baseline corrected against v1.1 SRS, workbook cell evidence, v39 governance, approved addenda and current owner design reset; see requirement/test traceability and validation report."
+    },
+    {
+      "path": "docs/audit/requirements-traceability.json",
+      "bytes": 152090,
+      "sha256": "fa25a784e071e9ecf5f4b5341a212bf8c6c0665675767c2ba2b9a57ec957f5a4",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [],
+      "derivation": "Existing consolidated baseline corrected against v1.1 SRS, workbook cell evidence, v39 governance, approved addenda and current owner design reset; see requirement/test traceability and validation report."
+    },
+    {
+      "path": "docs/audit/test-traceability.json",
+      "bytes": 62989,
+      "sha256": "a4d57afc0ce40dafa503bae8ca3cbf8fe73b4e726ca54004f4fe198f699a8c10",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [],
+      "derivation": "Existing consolidated baseline corrected against v1.1 SRS, workbook cell evidence, v39 governance, approved addenda and current owner design reset; see requirement/test traceability and validation report."
+    },
+    {
+      "path": "docs/business/product.md",
+      "bytes": 1205,
+      "sha256": "688cbedbea3cc3c556f8b35ab7290b63010e0fb452ad7a810496a7c60ee06942",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [],
+      "derivation": "Existing consolidated baseline corrected against v1.1 SRS, workbook cell evidence, v39 governance, approved addenda and current owner design reset; see requirement/test traceability and validation report."
+    },
+    {
+      "path": "docs/delivery/dependencies.md",
+      "bytes": 18248,
+      "sha256": "72e1aedcf21657f16d09ec50329d4e7e2ddb2531d63098320b2e8fb38b09b981",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [
+        "delivery/dependencies.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/delivery/open-decisions.json",
+      "bytes": 31552,
+      "sha256": "eeb8fc9a18cb00059823024ee6ba69d217580313041e8ec0191a4c3da3f5b6ea",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [],
+      "derivation": "Existing consolidated baseline corrected against v1.1 SRS, workbook cell evidence, v39 governance, approved addenda and current owner design reset; see requirement/test traceability and validation report."
+    },
+    {
+      "path": "docs/delivery/proposal-reconciliation.json",
+      "bytes": 35482,
+      "sha256": "681fa14c1a8f0f1903c62e957ed679a9e7baaef7854dfe0525a96e0aba12427e",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [
+        "delivery/proposal-reconciliation.json"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/delivery/readiness-matrix.json",
+      "bytes": 38307,
+      "sha256": "5160b1fbf8539188813078328155681c9c8b0fea36d4a432c5cb5a7edd0e8d25",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [],
+      "derivation": "Existing consolidated baseline corrected against v1.1 SRS, workbook cell evidence, v39 governance, approved addenda and current owner design reset; see requirement/test traceability and validation report."
+    },
+    {
+      "path": "docs/delivery/readiness-matrix.md",
+      "bytes": 5244,
+      "sha256": "2739aa7f1075288157faecee6da751c98e981d87114cf8d26ba8467fe3e7364d",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [],
+      "derivation": "Existing consolidated baseline corrected against v1.1 SRS, workbook cell evidence, v39 governance, approved addenda and current owner design reset; see requirement/test traceability and validation report."
+    },
+    {
+      "path": "docs/design/README.md",
+      "bytes": 1603,
+      "sha256": "f900a33cb81a5c18e07489a304e83c02e51e1d9ef3994cbf0a8738c26214d6cd",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [],
+      "derivation": "Existing consolidated baseline corrected against v1.1 SRS, workbook cell evidence, v39 governance, approved addenda and current owner design reset; see requirement/test traceability and validation report."
+    },
+    {
+      "path": "docs/features/F01.md",
+      "bytes": 16696,
+      "sha256": "ec170215734c1517a348157d6c39e705847b975a20fb1c5d7f1685f463229e09",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [],
+      "derivation": "Existing consolidated baseline corrected against v1.1 SRS, workbook cell evidence, v39 governance, approved addenda and current owner design reset; see requirement/test traceability and validation report."
+    },
+    {
+      "path": "docs/features/F02.md",
+      "bytes": 23790,
+      "sha256": "24a76250729b8c2af40d3266796bcf75ee3e114287ec3a187d5e7a2a0a374b2a",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [],
+      "derivation": "Existing consolidated baseline corrected against v1.1 SRS, workbook cell evidence, v39 governance, approved addenda and current owner design reset; see requirement/test traceability and validation report."
+    },
+    {
+      "path": "docs/features/F03.md",
+      "bytes": 34431,
+      "sha256": "193681e40961a6c80ac4f6a4a6632b58349fb22f0a3e5cf0fc1c32a26f5f5633",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [],
+      "derivation": "Existing consolidated baseline corrected against v1.1 SRS, workbook cell evidence, v39 governance, approved addenda and current owner design reset; see requirement/test traceability and validation report."
+    },
+    {
+      "path": "docs/features/F04.md",
+      "bytes": 18346,
+      "sha256": "286019a54b723eb451b86f137b8dd06e4eedf4048a1893a57b01ab30b68cea7e",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [],
+      "derivation": "Existing consolidated baseline corrected against v1.1 SRS, workbook cell evidence, v39 governance, approved addenda and current owner design reset; see requirement/test traceability and validation report."
+    },
+    {
+      "path": "docs/features/F05.md",
+      "bytes": 20980,
+      "sha256": "db6b27280a66050a5a31858d6c11bc0fcc071a7061b4294715515cc8805cedf5",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [],
+      "derivation": "Existing consolidated baseline corrected against v1.1 SRS, workbook cell evidence, v39 governance, approved addenda and current owner design reset; see requirement/test traceability and validation report."
+    },
+    {
+      "path": "docs/features/F06.md",
+      "bytes": 30959,
+      "sha256": "fbd00cc9c43c24a3f65e534a3fdce24a26e185aa167eedba84b1d29ddbd60c80",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [],
+      "derivation": "Existing consolidated baseline corrected against v1.1 SRS, workbook cell evidence, v39 governance, approved addenda and current owner design reset; see requirement/test traceability and validation report."
+    },
+    {
+      "path": "docs/features/F07.md",
+      "bytes": 24622,
+      "sha256": "84794a5fba7b655d14ab996f4cdb7b5ba3fb33cbd3825a207b9f8cddc59dcd53",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [],
+      "derivation": "Existing consolidated baseline corrected against v1.1 SRS, workbook cell evidence, v39 governance, approved addenda and current owner design reset; see requirement/test traceability and validation report."
+    },
+    {
+      "path": "docs/features/F08.md",
+      "bytes": 39531,
+      "sha256": "64735694d2150d0a33bf12468c6a6fd2d2663988e9e226a5b86b19302c18cd0a",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [],
+      "derivation": "Existing consolidated baseline corrected against v1.1 SRS, workbook cell evidence, v39 governance, approved addenda and current owner design reset; see requirement/test traceability and validation report."
+    },
+    {
+      "path": "docs/features/F09.md",
+      "bytes": 28765,
+      "sha256": "15841381925bd3b799a7b75969dd054c04d794fa9759ec03b2873ac1b4b102aa",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [],
+      "derivation": "Existing consolidated baseline corrected against v1.1 SRS, workbook cell evidence, v39 governance, approved addenda and current owner design reset; see requirement/test traceability and validation report."
+    },
+    {
+      "path": "docs/features/F10.md",
+      "bytes": 21183,
+      "sha256": "44c0353b01be4e49fa7c5aa2863c2a1d4f83ebecfc78f99a829366726e56b5eb",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [],
+      "derivation": "Existing consolidated baseline corrected against v1.1 SRS, workbook cell evidence, v39 governance, approved addenda and current owner design reset; see requirement/test traceability and validation report."
+    },
+    {
+      "path": "docs/features/F11.md",
+      "bytes": 22725,
+      "sha256": "27db9b0c9f35106569dcc1db7c4566fd70c2f4730e2f5739edb32b4f758929fb",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [],
+      "derivation": "Existing consolidated baseline corrected against v1.1 SRS, workbook cell evidence, v39 governance, approved addenda and current owner design reset; see requirement/test traceability and validation report."
+    },
+    {
+      "path": "docs/features/F12.md",
+      "bytes": 13864,
+      "sha256": "4c83d75cbc2c2c05830189152c33bb01b8f70909395b804a8ec9d277ebbd3f7b",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [],
+      "derivation": "Existing consolidated baseline corrected against v1.1 SRS, workbook cell evidence, v39 governance, approved addenda and current owner design reset; see requirement/test traceability and validation report."
+    },
+    {
+      "path": "docs/features/F13.md",
+      "bytes": 19037,
+      "sha256": "bf5f8322521a86b7ee9403c7fe0486f5f68c85c538b14a7a21d5e5c1e3085790",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [],
+      "derivation": "Existing consolidated baseline corrected against v1.1 SRS, workbook cell evidence, v39 governance, approved addenda and current owner design reset; see requirement/test traceability and validation report."
+    },
+    {
+      "path": "docs/features/F14.md",
+      "bytes": 28501,
+      "sha256": "4e16bdd817e4e3ac473f8718b6dacd693089a830efb38b3012f8c4af6fda8cc0",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [],
+      "derivation": "Existing consolidated baseline corrected against v1.1 SRS, workbook cell evidence, v39 governance, approved addenda and current owner design reset; see requirement/test traceability and validation report."
+    },
+    {
+      "path": "docs/features/README.md",
+      "bytes": 636,
+      "sha256": "c33522c0bbf7efec1b453906c90a544fdffa01ec5a8d46896329e465d1f950ba",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [
+        "features/README.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/approvals/Dental_Pilot_Decision_DR-C02-CONTACT-001_2026-11-22.md",
+      "bytes": 8536,
+      "sha256": "fec73e7ca88c966ed0c1fdc1c3b0b5c7bfb432a2f05fa570461f73a818aabd57",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "sources/handoff-v1.1/Dental_Pilot_Design_Ready_Documentation_v1_1_2026-11-22/Approved_Owner_Decisions_After_v39/Dental_Pilot_Decision_DR-C02-CONTACT-001_2026-11-22.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/approvals/Dental_Pilot_Decision_DR-GAP14-COD-001_2026-11-22.md",
+      "bytes": 9434,
+      "sha256": "fbe7afc8f2bbd9cd6dada62576f40fb9e5c257d9c3a6c10bb2bd7ad84b4926a4",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "sources/handoff-v1.1/Dental_Pilot_Design_Ready_Documentation_v1_1_2026-11-22/Approved_Owner_Decisions_After_v39/Dental_Pilot_Decision_DR-GAP14-COD-001_2026-11-22.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/approvals/Dental_Pilot_Design_Readiness_and_Business_Gates_After_C02_2026-11-22.md",
+      "bytes": 10635,
+      "sha256": "5c609792b40d01a436dcdcde1a774a2a02031c3c4cca020b4929c66692e84d12",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "sources/handoff-v1.1/Dental_Pilot_Design_Ready_Documentation_v1_1_2026-11-22/Approved_Owner_Decisions_After_v39/Dental_Pilot_Design_Readiness_and_Business_Gates_After_C02_2026-11-22.md",
+        "sources/handoff-v1.1/Dental_Pilot_Design_Ready_Documentation_v1_1_2026-11-22/Development_Documentation_v1_1/Design_Gates_After_C02_2026-11-22.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/approvals/Dental_Pilot_Gap_Triage_After_C02_2026-11-22.xlsx",
+      "bytes": 26659,
+      "sha256": "112c65138ef47484bb999c79e3f5111f173dd7841782722628c9e55f73f4ce17",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "sources/handoff-v1.1/Dental_Pilot_Design_Ready_Documentation_v1_1_2026-11-22/Approved_Owner_Decisions_After_v39/Dental_Pilot_Gap_Triage_After_C02_2026-11-22.xlsx"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/approvals/Dental_Pilot_Owner_Decisions_and_Review_Closure_2026-11-22.md",
+      "bytes": 6071,
+      "sha256": "284b4b88aaa183916b054a7bdea0cf84a5d72106e789aa792924b894f119cbe6",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "sources/handoff-v1.1/Dental_Pilot_Design_Ready_Documentation_v1_1_2026-11-22/Approved_Owner_Decisions_After_v39/Dental_Pilot_Owner_Decisions_and_Review_Closure_2026-11-22.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/approvals/Governance_v39_Original_UNMODIFIED.zip",
+      "bytes": 3210602,
+      "sha256": "9708c837fdf57e1cbe8a679a3d6601a7f60726623ca70a9525ba1320929c739b",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "Dental_Pilot_Decisions_GAP17_Q20_Updated_2026-11-22.zip",
+        "sources/handoff-v1.1/Dental_Pilot_Design_Ready_Documentation_v1_1_2026-11-22/Governance_v39_Original_UNMODIFIED.zip"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/approvals/LATEST_OWNER_DECISIONS_REGISTER_2026-11-22.md",
+      "bytes": 3672,
+      "sha256": "64d721f1e221afafc0e0a3995d51657702a93a4539ef2982b7946d5b8b4bdbd7",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "sources/handoff-v1.1/Dental_Pilot_Design_Ready_Documentation_v1_1_2026-11-22/Approved_Owner_Decisions_After_v39/LATEST_OWNER_DECISIONS_REGISTER_2026-11-22.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/authority.md",
+      "bytes": 2048,
+      "sha256": "c14b9ba97081f0b98da067d3ff8f8f8bc18ed1cc92b1feb088cf03c82a552027",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [],
+      "derivation": "Existing consolidated baseline corrected against v1.1 SRS, workbook cell evidence, v39 governance, approved addenda and current owner design reset; see requirement/test traceability and validation report."
+    },
+    {
+      "path": "docs/governance/business-rules.md",
+      "bytes": 10615,
+      "sha256": "268495c76d2b1efed58e204d9ec2c8f3822cb8f026bdf4fbdc8f7d4470add0c0",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [],
+      "derivation": "Existing consolidated baseline corrected against v1.1 SRS, workbook cell evidence, v39 governance, approved addenda and current owner design reset; see requirement/test traceability and validation report."
+    },
+    {
+      "path": "docs/governance/clause-index.json",
+      "bytes": 261015,
+      "sha256": "66e4e4183e5071cc641709873f9b439848eb16af30d3870c301499ce1de0b43f",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [],
+      "derivation": "Existing consolidated baseline corrected against v1.1 SRS, workbook cell evidence, v39 governance, approved addenda and current owner design reset; see requirement/test traceability and validation report."
+    },
+    {
+      "path": "docs/governance/evidence-v39/00_START_HERE_SESSION_HANDOFF.md",
+      "bytes": 4295,
+      "sha256": "9166b89eadfc982d9d51e6cad037124c18d9e55d5a6fceb98583a199a6e95b20",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/00_START_HERE_SESSION_HANDOFF.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/evidence-v39/01_scope_and_approved_decisions.md",
+      "bytes": 123995,
+      "sha256": "b04ad233009fcf0bf88fb26a0eee9c9c8d944b97da8f3cce81f8614881dd8fd4",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/01_scope_and_approved_decisions.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/evidence-v39/02_open_items_and_launch_gates.md",
+      "bytes": 64646,
+      "sha256": "a2ad0b16205ec4608ac96f21bb0b5e811dfc079643a84ab0f965dc2e0f57f929",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/02_open_items_and_launch_gates.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/evidence-v39/03_gap17_financial_reconciliation_and_next_question.md",
+      "bytes": 14867,
+      "sha256": "8290192fe554e02e14fabcf445d0fe7d2ac0a9993725830e83ebf3b1d18d807b",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/03_gap17_financial_reconciliation_and_next_question.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP18_Q1_bilingual_approval/03_gap17_financial_reconciliation_and_next_question.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP19_Q1_B_manual_COD_approval/03_gap17_financial_reconciliation_and_next_question.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP20_Q1_A_24x7_order_intake_approval/03_gap17_financial_reconciliation_and_next_question.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP21_Q1_A_account_required_approval/03_gap17_financial_reconciliation_and_next_question.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP22_Q1_C_admin_bilingual_approval/03_gap17_financial_reconciliation_and_next_question.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP23_Q1_C_restock_interest_approval/03_gap17_financial_reconciliation_and_next_question.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP24_Q1_A_manual_order_amendment_approval/03_gap17_financial_reconciliation_and_next_question.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP25_Q1_A_one_consolidated_dispatch_approval/03_gap17_financial_reconciliation_and_next_question.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP26_Q1_B_reorder_approved/03_gap17_financial_reconciliation_and_next_question.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP27_Q1_A_assistant_delegation_postpilot/03_gap17_financial_reconciliation_and_next_question.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP28_Q1_B_optional_mobile_order_status_push/03_gap17_financial_reconciliation_and_next_question.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP29_Q1_B_merged_visual_and_proactive_expiry_alerts/03_gap17_financial_reconciliation_and_next_question.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP30_Q1_A_per_order_delivery_address/03_gap17_financial_reconciliation_and_next_question.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP31_Q1_C_detailed_delivery_region_dashboard/03_gap17_financial_reconciliation_and_next_question.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP32_Q1_C_SKU_category_profit_analytics/03_gap17_financial_reconciliation_and_next_question.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP33_Q1_C_visible_and_proactive_low_stock_alerts/03_gap17_financial_reconciliation_and_next_question.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP34_Q1_C_detailed_supplier_claims_and_credits/03_gap17_financial_reconciliation_and_next_question.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP35_Q1_C_bundles_and_campaign_management/03_gap17_financial_reconciliation_and_next_question.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP36_Q1_B_distributor_comparison/03_gap17_financial_reconciliation_and_next_question.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP37_Q1_A_purchase_analytics_excluded/03_gap17_financial_reconciliation_and_next_question.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/evidence-v39/04_GAP_CLOSURE_TRACKER_WORKING.md",
+      "bytes": 57526,
+      "sha256": "2fd2fb02dcbf05a95ea999eb6a5af70ea3c96f246d90de8061f8640560116487",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/04_GAP_CLOSURE_TRACKER_WORKING.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/evidence-v39/05_GAP_CLOSURE_AUDIT_WORKING_2026-11-22.md",
+      "bytes": 54220,
+      "sha256": "d0df169f0d0acab4a6d0761707c1a49ab3124cc3588b840f63163774b6dd704e",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/05_GAP_CLOSURE_AUDIT_WORKING_2026-11-22.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP18_Q1_bilingual_approval/05_GAP_CLOSURE_AUDIT_WORKING_2026-11-22.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP19_Q1_B_manual_COD_approval/05_GAP_CLOSURE_AUDIT_WORKING_2026-11-22.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP20_Q1_A_24x7_order_intake_approval/05_GAP_CLOSURE_AUDIT_WORKING_2026-11-22.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP21_Q1_A_account_required_approval/05_GAP_CLOSURE_AUDIT_WORKING_2026-11-22.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP22_Q1_C_admin_bilingual_approval/05_GAP_CLOSURE_AUDIT_WORKING_2026-11-22.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP23_Q1_C_restock_interest_approval/05_GAP_CLOSURE_AUDIT_WORKING_2026-11-22.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP24_Q1_A_manual_order_amendment_approval/05_GAP_CLOSURE_AUDIT_WORKING_2026-11-22.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP25_Q1_A_one_consolidated_dispatch_approval/05_GAP_CLOSURE_AUDIT_WORKING_2026-11-22.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP26_Q1_B_reorder_approved/05_GAP_CLOSURE_AUDIT_WORKING_2026-11-22.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP27_Q1_A_assistant_delegation_postpilot/05_GAP_CLOSURE_AUDIT_WORKING_2026-11-22.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP28_Q1_B_optional_mobile_order_status_push/05_GAP_CLOSURE_AUDIT_WORKING_2026-11-22.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP29_Q1_B_merged_visual_and_proactive_expiry_alerts/05_GAP_CLOSURE_AUDIT_WORKING_2026-11-22.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP30_Q1_A_per_order_delivery_address/05_GAP_CLOSURE_AUDIT_WORKING_2026-11-22.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP31_Q1_C_detailed_delivery_region_dashboard/05_GAP_CLOSURE_AUDIT_WORKING_2026-11-22.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP32_Q1_C_SKU_category_profit_analytics/05_GAP_CLOSURE_AUDIT_WORKING_2026-11-22.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP33_Q1_C_visible_and_proactive_low_stock_alerts/05_GAP_CLOSURE_AUDIT_WORKING_2026-11-22.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP34_Q1_C_detailed_supplier_claims_and_credits/05_GAP_CLOSURE_AUDIT_WORKING_2026-11-22.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP35_Q1_C_bundles_and_campaign_management/05_GAP_CLOSURE_AUDIT_WORKING_2026-11-22.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP36_Q1_B_distributor_comparison/05_GAP_CLOSURE_AUDIT_WORKING_2026-11-22.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP37_Q1_A_purchase_analytics_excluded/05_GAP_CLOSURE_AUDIT_WORKING_2026-11-22.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/evidence-v39/06_NFR_SEC_DR_01_WORKING.md",
+      "bytes": 5754,
+      "sha256": "a869934d641f2f46e935d3b7f6adc4d9d4a4c1133be052d857eadd4179dfd9ab",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/06_NFR_SEC_DR_01_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP18_Q1_bilingual_approval/06_NFR_SEC_DR_01_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP19_Q1_B_manual_COD_approval/06_NFR_SEC_DR_01_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP20_Q1_A_24x7_order_intake_approval/06_NFR_SEC_DR_01_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP21_Q1_A_account_required_approval/06_NFR_SEC_DR_01_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP22_Q1_C_admin_bilingual_approval/06_NFR_SEC_DR_01_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP23_Q1_C_restock_interest_approval/06_NFR_SEC_DR_01_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP24_Q1_A_manual_order_amendment_approval/06_NFR_SEC_DR_01_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP25_Q1_A_one_consolidated_dispatch_approval/06_NFR_SEC_DR_01_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP26_Q1_B_reorder_approved/06_NFR_SEC_DR_01_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP27_Q1_A_assistant_delegation_postpilot/06_NFR_SEC_DR_01_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP28_Q1_B_optional_mobile_order_status_push/06_NFR_SEC_DR_01_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP29_Q1_B_merged_visual_and_proactive_expiry_alerts/06_NFR_SEC_DR_01_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP30_Q1_A_per_order_delivery_address/06_NFR_SEC_DR_01_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP31_Q1_C_detailed_delivery_region_dashboard/06_NFR_SEC_DR_01_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP32_Q1_C_SKU_category_profit_analytics/06_NFR_SEC_DR_01_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP33_Q1_C_visible_and_proactive_low_stock_alerts/06_NFR_SEC_DR_01_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP34_Q1_C_detailed_supplier_claims_and_credits/06_NFR_SEC_DR_01_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP35_Q1_C_bundles_and_campaign_management/06_NFR_SEC_DR_01_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP36_Q1_B_distributor_comparison/06_NFR_SEC_DR_01_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP37_Q1_A_purchase_analytics_excluded/06_NFR_SEC_DR_01_WORKING.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/evidence-v39/07_GAP_RECONFIRMATION_LOG.md",
+      "bytes": 4039,
+      "sha256": "9f7b34960c2a875be883a290e5f2a8f507207e5f34fd34fe648ca5490797d6de",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/07_GAP_RECONFIRMATION_LOG.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP18_Q1_bilingual_approval/07_GAP_RECONFIRMATION_LOG.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP19_Q1_B_manual_COD_approval/07_GAP_RECONFIRMATION_LOG.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP20_Q1_A_24x7_order_intake_approval/07_GAP_RECONFIRMATION_LOG.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP21_Q1_A_account_required_approval/07_GAP_RECONFIRMATION_LOG.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP22_Q1_C_admin_bilingual_approval/07_GAP_RECONFIRMATION_LOG.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP23_Q1_C_restock_interest_approval/07_GAP_RECONFIRMATION_LOG.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP24_Q1_A_manual_order_amendment_approval/07_GAP_RECONFIRMATION_LOG.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP25_Q1_A_one_consolidated_dispatch_approval/07_GAP_RECONFIRMATION_LOG.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP26_Q1_B_reorder_approved/07_GAP_RECONFIRMATION_LOG.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP27_Q1_A_assistant_delegation_postpilot/07_GAP_RECONFIRMATION_LOG.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP28_Q1_B_optional_mobile_order_status_push/07_GAP_RECONFIRMATION_LOG.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP29_Q1_B_merged_visual_and_proactive_expiry_alerts/07_GAP_RECONFIRMATION_LOG.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP30_Q1_A_per_order_delivery_address/07_GAP_RECONFIRMATION_LOG.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP31_Q1_C_detailed_delivery_region_dashboard/07_GAP_RECONFIRMATION_LOG.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP32_Q1_C_SKU_category_profit_analytics/07_GAP_RECONFIRMATION_LOG.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP33_Q1_C_visible_and_proactive_low_stock_alerts/07_GAP_RECONFIRMATION_LOG.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP34_Q1_C_detailed_supplier_claims_and_credits/07_GAP_RECONFIRMATION_LOG.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP35_Q1_C_bundles_and_campaign_management/07_GAP_RECONFIRMATION_LOG.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP36_Q1_B_distributor_comparison/07_GAP_RECONFIRMATION_LOG.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP37_Q1_A_purchase_analytics_excluded/07_GAP_RECONFIRMATION_LOG.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/evidence-v39/08_GAP18_LANGUAGE_DECISION_WORKING.md",
+      "bytes": 4228,
+      "sha256": "49998dd256bc09354e99b45f3247e1804d9075f63e222e959b14fdbf3c45e776",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/08_GAP18_LANGUAGE_DECISION_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP19_Q1_B_manual_COD_approval/08_GAP18_LANGUAGE_DECISION_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP20_Q1_A_24x7_order_intake_approval/08_GAP18_LANGUAGE_DECISION_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP21_Q1_A_account_required_approval/08_GAP18_LANGUAGE_DECISION_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP22_Q1_C_admin_bilingual_approval/08_GAP18_LANGUAGE_DECISION_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP23_Q1_C_restock_interest_approval/08_GAP18_LANGUAGE_DECISION_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP24_Q1_A_manual_order_amendment_approval/08_GAP18_LANGUAGE_DECISION_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP25_Q1_A_one_consolidated_dispatch_approval/08_GAP18_LANGUAGE_DECISION_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP26_Q1_B_reorder_approved/08_GAP18_LANGUAGE_DECISION_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP27_Q1_A_assistant_delegation_postpilot/08_GAP18_LANGUAGE_DECISION_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP28_Q1_B_optional_mobile_order_status_push/08_GAP18_LANGUAGE_DECISION_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP29_Q1_B_merged_visual_and_proactive_expiry_alerts/08_GAP18_LANGUAGE_DECISION_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP30_Q1_A_per_order_delivery_address/08_GAP18_LANGUAGE_DECISION_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP31_Q1_C_detailed_delivery_region_dashboard/08_GAP18_LANGUAGE_DECISION_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP32_Q1_C_SKU_category_profit_analytics/08_GAP18_LANGUAGE_DECISION_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP33_Q1_C_visible_and_proactive_low_stock_alerts/08_GAP18_LANGUAGE_DECISION_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP34_Q1_C_detailed_supplier_claims_and_credits/08_GAP18_LANGUAGE_DECISION_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP35_Q1_C_bundles_and_campaign_management/08_GAP18_LANGUAGE_DECISION_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP36_Q1_B_distributor_comparison/08_GAP18_LANGUAGE_DECISION_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP37_Q1_A_purchase_analytics_excluded/08_GAP18_LANGUAGE_DECISION_WORKING.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/evidence-v39/09_GAP19_COD_REFUSAL_WORKING.md",
+      "bytes": 5752,
+      "sha256": "b8ef7a84cea21be288e9eb8cd337534209e281bbb8f435b32f5c0dec8e62409b",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/09_GAP19_COD_REFUSAL_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP20_Q1_A_24x7_order_intake_approval/09_GAP19_COD_REFUSAL_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP21_Q1_A_account_required_approval/09_GAP19_COD_REFUSAL_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP22_Q1_C_admin_bilingual_approval/09_GAP19_COD_REFUSAL_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP23_Q1_C_restock_interest_approval/09_GAP19_COD_REFUSAL_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP24_Q1_A_manual_order_amendment_approval/09_GAP19_COD_REFUSAL_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP25_Q1_A_one_consolidated_dispatch_approval/09_GAP19_COD_REFUSAL_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP26_Q1_B_reorder_approved/09_GAP19_COD_REFUSAL_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP27_Q1_A_assistant_delegation_postpilot/09_GAP19_COD_REFUSAL_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP28_Q1_B_optional_mobile_order_status_push/09_GAP19_COD_REFUSAL_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP29_Q1_B_merged_visual_and_proactive_expiry_alerts/09_GAP19_COD_REFUSAL_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP30_Q1_A_per_order_delivery_address/09_GAP19_COD_REFUSAL_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP31_Q1_C_detailed_delivery_region_dashboard/09_GAP19_COD_REFUSAL_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP32_Q1_C_SKU_category_profit_analytics/09_GAP19_COD_REFUSAL_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP33_Q1_C_visible_and_proactive_low_stock_alerts/09_GAP19_COD_REFUSAL_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP34_Q1_C_detailed_supplier_claims_and_credits/09_GAP19_COD_REFUSAL_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP35_Q1_C_bundles_and_campaign_management/09_GAP19_COD_REFUSAL_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP36_Q1_B_distributor_comparison/09_GAP19_COD_REFUSAL_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP37_Q1_A_purchase_analytics_excluded/09_GAP19_COD_REFUSAL_WORKING.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/evidence-v39/10_GAP20_ORDER_INTAKE_HOURS_WORKING.md",
+      "bytes": 4931,
+      "sha256": "b93c378a5ad5ca0a44900d26b6ba10e46625b8f1f7a3d907896da4225bea8c31",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/10_GAP20_ORDER_INTAKE_HOURS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP21_Q1_A_account_required_approval/10_GAP20_ORDER_INTAKE_HOURS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP22_Q1_C_admin_bilingual_approval/10_GAP20_ORDER_INTAKE_HOURS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP23_Q1_C_restock_interest_approval/10_GAP20_ORDER_INTAKE_HOURS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP24_Q1_A_manual_order_amendment_approval/10_GAP20_ORDER_INTAKE_HOURS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP25_Q1_A_one_consolidated_dispatch_approval/10_GAP20_ORDER_INTAKE_HOURS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP26_Q1_B_reorder_approved/10_GAP20_ORDER_INTAKE_HOURS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP27_Q1_A_assistant_delegation_postpilot/10_GAP20_ORDER_INTAKE_HOURS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP28_Q1_B_optional_mobile_order_status_push/10_GAP20_ORDER_INTAKE_HOURS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP29_Q1_B_merged_visual_and_proactive_expiry_alerts/10_GAP20_ORDER_INTAKE_HOURS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP30_Q1_A_per_order_delivery_address/10_GAP20_ORDER_INTAKE_HOURS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP31_Q1_C_detailed_delivery_region_dashboard/10_GAP20_ORDER_INTAKE_HOURS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP32_Q1_C_SKU_category_profit_analytics/10_GAP20_ORDER_INTAKE_HOURS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP33_Q1_C_visible_and_proactive_low_stock_alerts/10_GAP20_ORDER_INTAKE_HOURS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP34_Q1_C_detailed_supplier_claims_and_credits/10_GAP20_ORDER_INTAKE_HOURS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP35_Q1_C_bundles_and_campaign_management/10_GAP20_ORDER_INTAKE_HOURS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP36_Q1_B_distributor_comparison/10_GAP20_ORDER_INTAKE_HOURS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP37_Q1_A_purchase_analytics_excluded/10_GAP20_ORDER_INTAKE_HOURS_WORKING.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/evidence-v39/11_GAP21_GUEST_CHECKOUT_WORKING.md",
+      "bytes": 5289,
+      "sha256": "4db74a9c8777b8f513e8e2a25f22173c89e384fffd20153d9c2b2f1ed70e2bd7",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/11_GAP21_GUEST_CHECKOUT_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP22_Q1_C_admin_bilingual_approval/11_GAP21_GUEST_CHECKOUT_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP23_Q1_C_restock_interest_approval/11_GAP21_GUEST_CHECKOUT_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP24_Q1_A_manual_order_amendment_approval/11_GAP21_GUEST_CHECKOUT_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP25_Q1_A_one_consolidated_dispatch_approval/11_GAP21_GUEST_CHECKOUT_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP26_Q1_B_reorder_approved/11_GAP21_GUEST_CHECKOUT_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP27_Q1_A_assistant_delegation_postpilot/11_GAP21_GUEST_CHECKOUT_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP28_Q1_B_optional_mobile_order_status_push/11_GAP21_GUEST_CHECKOUT_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP29_Q1_B_merged_visual_and_proactive_expiry_alerts/11_GAP21_GUEST_CHECKOUT_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP30_Q1_A_per_order_delivery_address/11_GAP21_GUEST_CHECKOUT_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP31_Q1_C_detailed_delivery_region_dashboard/11_GAP21_GUEST_CHECKOUT_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP32_Q1_C_SKU_category_profit_analytics/11_GAP21_GUEST_CHECKOUT_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP33_Q1_C_visible_and_proactive_low_stock_alerts/11_GAP21_GUEST_CHECKOUT_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP34_Q1_C_detailed_supplier_claims_and_credits/11_GAP21_GUEST_CHECKOUT_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP35_Q1_C_bundles_and_campaign_management/11_GAP21_GUEST_CHECKOUT_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP36_Q1_B_distributor_comparison/11_GAP21_GUEST_CHECKOUT_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP37_Q1_A_purchase_analytics_excluded/11_GAP21_GUEST_CHECKOUT_WORKING.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/evidence-v39/12_GAP22_SUPER_ADMIN_LANGUAGE_WORKING.md",
+      "bytes": 2922,
+      "sha256": "386fc29d36fc9c1a925e9d075000c49f4cc76ffdf11202231c0a57c504d968f9",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/12_GAP22_SUPER_ADMIN_LANGUAGE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP23_Q1_C_restock_interest_approval/12_GAP22_SUPER_ADMIN_LANGUAGE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP24_Q1_A_manual_order_amendment_approval/12_GAP22_SUPER_ADMIN_LANGUAGE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP25_Q1_A_one_consolidated_dispatch_approval/12_GAP22_SUPER_ADMIN_LANGUAGE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP26_Q1_B_reorder_approved/12_GAP22_SUPER_ADMIN_LANGUAGE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP27_Q1_A_assistant_delegation_postpilot/12_GAP22_SUPER_ADMIN_LANGUAGE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP28_Q1_B_optional_mobile_order_status_push/12_GAP22_SUPER_ADMIN_LANGUAGE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP29_Q1_B_merged_visual_and_proactive_expiry_alerts/12_GAP22_SUPER_ADMIN_LANGUAGE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP30_Q1_A_per_order_delivery_address/12_GAP22_SUPER_ADMIN_LANGUAGE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP31_Q1_C_detailed_delivery_region_dashboard/12_GAP22_SUPER_ADMIN_LANGUAGE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP32_Q1_C_SKU_category_profit_analytics/12_GAP22_SUPER_ADMIN_LANGUAGE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP33_Q1_C_visible_and_proactive_low_stock_alerts/12_GAP22_SUPER_ADMIN_LANGUAGE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP34_Q1_C_detailed_supplier_claims_and_credits/12_GAP22_SUPER_ADMIN_LANGUAGE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP35_Q1_C_bundles_and_campaign_management/12_GAP22_SUPER_ADMIN_LANGUAGE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP36_Q1_B_distributor_comparison/12_GAP22_SUPER_ADMIN_LANGUAGE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP37_Q1_A_purchase_analytics_excluded/12_GAP22_SUPER_ADMIN_LANGUAGE_WORKING.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/evidence-v39/13_GAP23_OUT_OF_STOCK_VISIBILITY_WORKING.md",
+      "bytes": 5724,
+      "sha256": "83161ab105e6eb08486f1605544bff9248bb9fd182962eb89db17a2041bccc50",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/13_GAP23_OUT_OF_STOCK_VISIBILITY_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP24_Q1_A_manual_order_amendment_approval/13_GAP23_OUT_OF_STOCK_VISIBILITY_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP25_Q1_A_one_consolidated_dispatch_approval/13_GAP23_OUT_OF_STOCK_VISIBILITY_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP26_Q1_B_reorder_approved/13_GAP23_OUT_OF_STOCK_VISIBILITY_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP27_Q1_A_assistant_delegation_postpilot/13_GAP23_OUT_OF_STOCK_VISIBILITY_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP28_Q1_B_optional_mobile_order_status_push/13_GAP23_OUT_OF_STOCK_VISIBILITY_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP29_Q1_B_merged_visual_and_proactive_expiry_alerts/13_GAP23_OUT_OF_STOCK_VISIBILITY_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP30_Q1_A_per_order_delivery_address/13_GAP23_OUT_OF_STOCK_VISIBILITY_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP31_Q1_C_detailed_delivery_region_dashboard/13_GAP23_OUT_OF_STOCK_VISIBILITY_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP32_Q1_C_SKU_category_profit_analytics/13_GAP23_OUT_OF_STOCK_VISIBILITY_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP33_Q1_C_visible_and_proactive_low_stock_alerts/13_GAP23_OUT_OF_STOCK_VISIBILITY_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP34_Q1_C_detailed_supplier_claims_and_credits/13_GAP23_OUT_OF_STOCK_VISIBILITY_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP35_Q1_C_bundles_and_campaign_management/13_GAP23_OUT_OF_STOCK_VISIBILITY_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP36_Q1_B_distributor_comparison/13_GAP23_OUT_OF_STOCK_VISIBILITY_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP37_Q1_A_purchase_analytics_excluded/13_GAP23_OUT_OF_STOCK_VISIBILITY_WORKING.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/evidence-v39/14_GAP24_CONFIRMED_ORDER_AMENDMENTS_WORKING.md",
+      "bytes": 6693,
+      "sha256": "95cb00ad7cf6461a5e43134134bb57b87a2e8c17a495d9fe8c8f1ea38971e3ec",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/14_GAP24_CONFIRMED_ORDER_AMENDMENTS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP25_Q1_A_one_consolidated_dispatch_approval/14_GAP24_CONFIRMED_ORDER_AMENDMENTS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP26_Q1_B_reorder_approved/14_GAP24_CONFIRMED_ORDER_AMENDMENTS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP27_Q1_A_assistant_delegation_postpilot/14_GAP24_CONFIRMED_ORDER_AMENDMENTS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP28_Q1_B_optional_mobile_order_status_push/14_GAP24_CONFIRMED_ORDER_AMENDMENTS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP29_Q1_B_merged_visual_and_proactive_expiry_alerts/14_GAP24_CONFIRMED_ORDER_AMENDMENTS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP30_Q1_A_per_order_delivery_address/14_GAP24_CONFIRMED_ORDER_AMENDMENTS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP31_Q1_C_detailed_delivery_region_dashboard/14_GAP24_CONFIRMED_ORDER_AMENDMENTS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP32_Q1_C_SKU_category_profit_analytics/14_GAP24_CONFIRMED_ORDER_AMENDMENTS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP33_Q1_C_visible_and_proactive_low_stock_alerts/14_GAP24_CONFIRMED_ORDER_AMENDMENTS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP34_Q1_C_detailed_supplier_claims_and_credits/14_GAP24_CONFIRMED_ORDER_AMENDMENTS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP35_Q1_C_bundles_and_campaign_management/14_GAP24_CONFIRMED_ORDER_AMENDMENTS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP36_Q1_B_distributor_comparison/14_GAP24_CONFIRMED_ORDER_AMENDMENTS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP37_Q1_A_purchase_analytics_excluded/14_GAP24_CONFIRMED_ORDER_AMENDMENTS_WORKING.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/evidence-v39/15_GAP25_SPLIT_SHIPMENT_WORKING.md",
+      "bytes": 6162,
+      "sha256": "f199880a2a647a4cd2b0993a35b7c497fc343aad1b908f8db77571700e8a7d3d",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/15_GAP25_SPLIT_SHIPMENT_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP26_Q1_B_reorder_approved/15_GAP25_SPLIT_SHIPMENT_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP27_Q1_A_assistant_delegation_postpilot/15_GAP25_SPLIT_SHIPMENT_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP28_Q1_B_optional_mobile_order_status_push/15_GAP25_SPLIT_SHIPMENT_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP29_Q1_B_merged_visual_and_proactive_expiry_alerts/15_GAP25_SPLIT_SHIPMENT_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP30_Q1_A_per_order_delivery_address/15_GAP25_SPLIT_SHIPMENT_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP31_Q1_C_detailed_delivery_region_dashboard/15_GAP25_SPLIT_SHIPMENT_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP32_Q1_C_SKU_category_profit_analytics/15_GAP25_SPLIT_SHIPMENT_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP33_Q1_C_visible_and_proactive_low_stock_alerts/15_GAP25_SPLIT_SHIPMENT_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP34_Q1_C_detailed_supplier_claims_and_credits/15_GAP25_SPLIT_SHIPMENT_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP35_Q1_C_bundles_and_campaign_management/15_GAP25_SPLIT_SHIPMENT_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP36_Q1_B_distributor_comparison/15_GAP25_SPLIT_SHIPMENT_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP37_Q1_A_purchase_analytics_excluded/15_GAP25_SPLIT_SHIPMENT_WORKING.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/evidence-v39/16_GAP26_REPEAT_ORDER_SCOPE_WORKING.md",
+      "bytes": 5197,
+      "sha256": "8b646c39770bce969f74dc58dcec899160798b124cb544a896c16e85cd24edef",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/16_GAP26_REPEAT_ORDER_SCOPE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP27_Q1_A_assistant_delegation_postpilot/16_GAP26_REPEAT_ORDER_SCOPE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP28_Q1_B_optional_mobile_order_status_push/16_GAP26_REPEAT_ORDER_SCOPE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP29_Q1_B_merged_visual_and_proactive_expiry_alerts/16_GAP26_REPEAT_ORDER_SCOPE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP30_Q1_A_per_order_delivery_address/16_GAP26_REPEAT_ORDER_SCOPE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP31_Q1_C_detailed_delivery_region_dashboard/16_GAP26_REPEAT_ORDER_SCOPE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP32_Q1_C_SKU_category_profit_analytics/16_GAP26_REPEAT_ORDER_SCOPE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP33_Q1_C_visible_and_proactive_low_stock_alerts/16_GAP26_REPEAT_ORDER_SCOPE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP34_Q1_C_detailed_supplier_claims_and_credits/16_GAP26_REPEAT_ORDER_SCOPE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP35_Q1_C_bundles_and_campaign_management/16_GAP26_REPEAT_ORDER_SCOPE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP36_Q1_B_distributor_comparison/16_GAP26_REPEAT_ORDER_SCOPE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP37_Q1_A_purchase_analytics_excluded/16_GAP26_REPEAT_ORDER_SCOPE_WORKING.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/evidence-v39/17_GAP27_ASSISTANT_DRAFT_DELEGATION_WORKING.md",
+      "bytes": 5483,
+      "sha256": "368d501b05d92c5f3e1729ff8193cd886343d3d6fcbb39342c4e84e9b7c09471",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/17_GAP27_ASSISTANT_DRAFT_DELEGATION_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP28_Q1_B_optional_mobile_order_status_push/17_GAP27_ASSISTANT_DRAFT_DELEGATION_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP29_Q1_B_merged_visual_and_proactive_expiry_alerts/17_GAP27_ASSISTANT_DRAFT_DELEGATION_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP30_Q1_A_per_order_delivery_address/17_GAP27_ASSISTANT_DRAFT_DELEGATION_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP31_Q1_C_detailed_delivery_region_dashboard/17_GAP27_ASSISTANT_DRAFT_DELEGATION_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP32_Q1_C_SKU_category_profit_analytics/17_GAP27_ASSISTANT_DRAFT_DELEGATION_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP33_Q1_C_visible_and_proactive_low_stock_alerts/17_GAP27_ASSISTANT_DRAFT_DELEGATION_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP34_Q1_C_detailed_supplier_claims_and_credits/17_GAP27_ASSISTANT_DRAFT_DELEGATION_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP35_Q1_C_bundles_and_campaign_management/17_GAP27_ASSISTANT_DRAFT_DELEGATION_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP36_Q1_B_distributor_comparison/17_GAP27_ASSISTANT_DRAFT_DELEGATION_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP37_Q1_A_purchase_analytics_excluded/17_GAP27_ASSISTANT_DRAFT_DELEGATION_WORKING.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/evidence-v39/18_GAP28_ORDER_STATUS_PUSH_NOTIFICATIONS_WORKING.md",
+      "bytes": 5278,
+      "sha256": "4681445522fb3968d734d87f699b460d5db8f829aa1f6a00e74670d292735485",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/18_GAP28_ORDER_STATUS_PUSH_NOTIFICATIONS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP29_Q1_B_merged_visual_and_proactive_expiry_alerts/18_GAP28_ORDER_STATUS_PUSH_NOTIFICATIONS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP30_Q1_A_per_order_delivery_address/18_GAP28_ORDER_STATUS_PUSH_NOTIFICATIONS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP31_Q1_C_detailed_delivery_region_dashboard/18_GAP28_ORDER_STATUS_PUSH_NOTIFICATIONS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP32_Q1_C_SKU_category_profit_analytics/18_GAP28_ORDER_STATUS_PUSH_NOTIFICATIONS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP33_Q1_C_visible_and_proactive_low_stock_alerts/18_GAP28_ORDER_STATUS_PUSH_NOTIFICATIONS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP34_Q1_C_detailed_supplier_claims_and_credits/18_GAP28_ORDER_STATUS_PUSH_NOTIFICATIONS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP35_Q1_C_bundles_and_campaign_management/18_GAP28_ORDER_STATUS_PUSH_NOTIFICATIONS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP36_Q1_B_distributor_comparison/18_GAP28_ORDER_STATUS_PUSH_NOTIFICATIONS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP37_Q1_A_purchase_analytics_excluded/18_GAP28_ORDER_STATUS_PUSH_NOTIFICATIONS_WORKING.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/evidence-v39/19_GAP29_EXPIRY_WARNING_SCOPE_WORKING.md",
+      "bytes": 6451,
+      "sha256": "1dc412d7c60ee0fa295d4485f8d8a3efedf71c45a70e34eb6bb0b87f7ce0c2f1",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/19_GAP29_EXPIRY_WARNING_SCOPE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP30_Q1_A_per_order_delivery_address/19_GAP29_EXPIRY_WARNING_SCOPE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP31_Q1_C_detailed_delivery_region_dashboard/19_GAP29_EXPIRY_WARNING_SCOPE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP32_Q1_C_SKU_category_profit_analytics/19_GAP29_EXPIRY_WARNING_SCOPE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP33_Q1_C_visible_and_proactive_low_stock_alerts/19_GAP29_EXPIRY_WARNING_SCOPE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP34_Q1_C_detailed_supplier_claims_and_credits/19_GAP29_EXPIRY_WARNING_SCOPE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP35_Q1_C_bundles_and_campaign_management/19_GAP29_EXPIRY_WARNING_SCOPE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP36_Q1_B_distributor_comparison/19_GAP29_EXPIRY_WARNING_SCOPE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP37_Q1_A_purchase_analytics_excluded/19_GAP29_EXPIRY_WARNING_SCOPE_WORKING.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/evidence-v39/20_GAP30_CUSTOMER_MULTIPLE_ADDRESSES_BRANCH_PROFILES_WORKING.md",
+      "bytes": 3678,
+      "sha256": "d459076144e507929b21ac37847a2d0997cfc3d816a6f4abd54210a9f6606d08",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/20_GAP30_CUSTOMER_MULTIPLE_ADDRESSES_BRANCH_PROFILES_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP31_Q1_C_detailed_delivery_region_dashboard/20_GAP30_CUSTOMER_MULTIPLE_ADDRESSES_BRANCH_PROFILES_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP32_Q1_C_SKU_category_profit_analytics/20_GAP30_CUSTOMER_MULTIPLE_ADDRESSES_BRANCH_PROFILES_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP33_Q1_C_visible_and_proactive_low_stock_alerts/20_GAP30_CUSTOMER_MULTIPLE_ADDRESSES_BRANCH_PROFILES_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP34_Q1_C_detailed_supplier_claims_and_credits/20_GAP30_CUSTOMER_MULTIPLE_ADDRESSES_BRANCH_PROFILES_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP35_Q1_C_bundles_and_campaign_management/20_GAP30_CUSTOMER_MULTIPLE_ADDRESSES_BRANCH_PROFILES_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP36_Q1_B_distributor_comparison/20_GAP30_CUSTOMER_MULTIPLE_ADDRESSES_BRANCH_PROFILES_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP37_Q1_A_purchase_analytics_excluded/20_GAP30_CUSTOMER_MULTIPLE_ADDRESSES_BRANCH_PROFILES_WORKING.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/evidence-v39/21_GAP31_DELIVERY_AREA_COST_REPORT_SCOPE_WORKING.md",
+      "bytes": 6096,
+      "sha256": "746fa849b1d36a8cbc8693ae8874d93cf76ca0bbf8084ced0ed580209cebd938",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/21_GAP31_DELIVERY_AREA_COST_REPORT_SCOPE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP32_Q1_C_SKU_category_profit_analytics/21_GAP31_DELIVERY_AREA_COST_REPORT_SCOPE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP33_Q1_C_visible_and_proactive_low_stock_alerts/21_GAP31_DELIVERY_AREA_COST_REPORT_SCOPE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP34_Q1_C_detailed_supplier_claims_and_credits/21_GAP31_DELIVERY_AREA_COST_REPORT_SCOPE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP35_Q1_C_bundles_and_campaign_management/21_GAP31_DELIVERY_AREA_COST_REPORT_SCOPE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP36_Q1_B_distributor_comparison/21_GAP31_DELIVERY_AREA_COST_REPORT_SCOPE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP37_Q1_A_purchase_analytics_excluded/21_GAP31_DELIVERY_AREA_COST_REPORT_SCOPE_WORKING.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/evidence-v39/22_GAP32_SKU_CATEGORY_MARGIN_ANALYTICS_SCOPE_WORKING.md",
+      "bytes": 3598,
+      "sha256": "a785a3a2769529717d4825031d0dde903d0975855862a2c786754e048d675eca",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/22_GAP32_SKU_CATEGORY_MARGIN_ANALYTICS_SCOPE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP33_Q1_C_visible_and_proactive_low_stock_alerts/22_GAP32_SKU_CATEGORY_MARGIN_ANALYTICS_SCOPE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP34_Q1_C_detailed_supplier_claims_and_credits/22_GAP32_SKU_CATEGORY_MARGIN_ANALYTICS_SCOPE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP35_Q1_C_bundles_and_campaign_management/22_GAP32_SKU_CATEGORY_MARGIN_ANALYTICS_SCOPE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP36_Q1_B_distributor_comparison/22_GAP32_SKU_CATEGORY_MARGIN_ANALYTICS_SCOPE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP37_Q1_A_purchase_analytics_excluded/22_GAP32_SKU_CATEGORY_MARGIN_ANALYTICS_SCOPE_WORKING.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/evidence-v39/23_GAP33_LOW_STOCK_REPLENISHMENT_ALERTS_WORKING.md",
+      "bytes": 3213,
+      "sha256": "fc6bf52a4766e0f12e5e86c6403da855a7370a1cb6a46c36de9c0f5244ec4b9b",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/23_GAP33_LOW_STOCK_REPLENISHMENT_ALERTS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP34_Q1_C_detailed_supplier_claims_and_credits/23_GAP33_LOW_STOCK_REPLENISHMENT_ALERTS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP35_Q1_C_bundles_and_campaign_management/23_GAP33_LOW_STOCK_REPLENISHMENT_ALERTS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP36_Q1_B_distributor_comparison/23_GAP33_LOW_STOCK_REPLENISHMENT_ALERTS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP37_Q1_A_purchase_analytics_excluded/23_GAP33_LOW_STOCK_REPLENISHMENT_ALERTS_WORKING.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/evidence-v39/24_GAP34_SUPPLIER_RETURNS_CREDIT_CLAIMS_WORKING.md",
+      "bytes": 4600,
+      "sha256": "48f9ba98186740953d718c890bd013d34c3ee3af8e77cd6cc24a845c50a53ceb",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/24_GAP34_SUPPLIER_RETURNS_CREDIT_CLAIMS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP35_Q1_C_bundles_and_campaign_management/24_GAP34_SUPPLIER_RETURNS_CREDIT_CLAIMS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP36_Q1_B_distributor_comparison/24_GAP34_SUPPLIER_RETURNS_CREDIT_CLAIMS_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP37_Q1_A_purchase_analytics_excluded/24_GAP34_SUPPLIER_RETURNS_CREDIT_CLAIMS_WORKING.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/evidence-v39/25_GAP35_BUNDLES_CAMPAIGNS_SCOPE_WORKING.md",
+      "bytes": 6335,
+      "sha256": "f20f3d0ada01cd700f6d92b1be695f995dda85f9121ca6a8fc721793889bf60b",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/25_GAP35_BUNDLES_CAMPAIGNS_SCOPE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP36_Q1_B_distributor_comparison/25_GAP35_BUNDLES_CAMPAIGNS_SCOPE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP37_Q1_A_purchase_analytics_excluded/25_GAP35_BUNDLES_CAMPAIGNS_SCOPE_WORKING.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/evidence-v39/26_GAP36_DISTRIBUTOR_COMPARISON_PLANNING_SCOPE_WORKING.md",
+      "bytes": 6278,
+      "sha256": "908e89e0acddbbcd522cc77463d15a2790f6276e4140d3c7e9336c061f9b007c",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/26_GAP36_DISTRIBUTOR_COMPARISON_PLANNING_SCOPE_WORKING.md",
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/Archive/2026-11-22_pre_GAP37_Q1_A_purchase_analytics_excluded/26_GAP36_DISTRIBUTOR_COMPARISON_PLANNING_SCOPE_WORKING.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/evidence-v39/27_GAP37_CUSTOMER_PURCHASE_ANALYTICS_SCOPE_WORKING.md",
+      "bytes": 3735,
+      "sha256": "0f268e1da7cfd9a5e34d7299458e4a02cf33ba7ebf301333a72da47607ce72e1",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/27_GAP37_CUSTOMER_PURCHASE_ANALYTICS_SCOPE_WORKING.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/evidence-v39/28_REQUIREMENTS_P0_ALIGNMENT_WORKING.md",
+      "bytes": 3133,
+      "sha256": "254613326811e227f092a68725c723da092560487fe68fdd604195aa06594d20",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/28_REQUIREMENTS_P0_ALIGNMENT_WORKING.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/evidence-v39/CHANGELOG.md",
+      "bytes": 54748,
+      "sha256": "d2383448be1d7c979d0c5c3a28e0dc31caeb3d1ff16dfaa3c606e67cb3cbc843",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/CHANGELOG.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/evidence-v39/MANIFEST.json",
+      "bytes": 112959,
+      "sha256": "c725edc56de1717099f78e8360cc12211a828cc2ffbe31d194f1024007628077",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/MANIFEST.json"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/evidence-v39/README.md",
+      "bytes": 2818,
+      "sha256": "d8854c40ed1b5090a8628c18b24b7e59f7cca72b5f2358ffd16d90e537a253e2",
+      "role": "frozen original functional/governance evidence",
+      "original_source_paths": [
+        "_extract_decisions/Dental_ecomm_Pilot_Governance_2026-11-22_v39_GAP37_Approved/README.md"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/gap-decisions.json",
+      "bytes": 8737,
+      "sha256": "b501905d01517fac75f375d64cc005690b7c6d0b997d3764b16d66bd70a9ef5e",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [
+        "governance/gap-decisions.json"
+      ],
+      "derivation": null
+    },
+    {
+      "path": "docs/governance/gates.md",
+      "bytes": 1331,
+      "sha256": "260e08f313659ba6870cf58f3ee5f62a4eb7090893b7337a005b361818abc684",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [],
+      "derivation": "Existing consolidated baseline corrected against v1.1 SRS, workbook cell evidence, v39 governance, approved addenda and current owner design reset; see requirement/test traceability and validation report."
+    },
+    {
+      "path": "docs/README.md",
+      "bytes": 2355,
+      "sha256": "293374a0acab43b766cb37e69d0c41da18b053c2afe4c3f5da526d9c5c13ed62",
+      "role": "maintained candidate specification / validation",
+      "original_source_paths": [],
+      "derivation": "Existing consolidated baseline corrected against v1.1 SRS, workbook cell evidence, v39 governance, approved addenda and current owner design reset; see requirement/test traceability and validation report."
+    }
+  ],
+  "source_srs": {
+    "recovery_archive": "Dental_Shop_Legacy_Design_Archive.zip!/archive/consolidation-recovery.zip",
+    "original_member": "sources/handoff-v1.1/Dental_Pilot_Design_Ready_Documentation_v1_1_2026-11-22/Development_Documentation_v1_1/04_Software_Requirements_Specification.md"
+  },
+  "legacy_package": {
+    "name": "Dental_Shop_Legacy_Design_Archive.zip",
+    "sha256": "9396a2604fd5220b54b318c2dbd9d8a58ac177354776a159670e1229a1055162"
+  },
+  "exclusions": "All application/plugin source, prior visual files, design inventories and generators. Mixed immutable evidence may retain historical aliases; no visual authority.",
+  "validation_limit": "Record preservation and specified behavioral assertions pass; independent semantic review/acceptance and actual product verification remain outstanding."
+}

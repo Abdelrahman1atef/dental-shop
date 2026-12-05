@@ -1,0 +1,402 @@
+[
+  {
+    "from_entity": "CustomerAccount",
+    "to_entity": "BuyerEligibility",
+    "cardinality": "1:N",
+    "relationship": "eligible evidence",
+    "source": "GAP-06",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "CustomerAccount",
+    "to_entity": "Order",
+    "cardinality": "1:N",
+    "relationship": "places",
+    "source": "GAP-21",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "CustomerAccount",
+    "to_entity": "Cart",
+    "cardinality": "1:N",
+    "relationship": "owns",
+    "source": "GAP-26",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "CustomerAccount",
+    "to_entity": "RestockInterest",
+    "cardinality": "1:N",
+    "relationship": "expresses",
+    "source": "GAP-23",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "CustomerAccount",
+    "to_entity": "PushSubscription",
+    "cardinality": "1:N",
+    "relationship": "mobile device",
+    "source": "GAP-28",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "SKU",
+    "to_entity": "Lot",
+    "cardinality": "1:N",
+    "relationship": "has lots",
+    "source": "GAP-14",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "Category",
+    "to_entity": "SKU",
+    "cardinality": "1:N",
+    "relationship": "contains",
+    "source": "GAP-03",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "SKU",
+    "to_entity": "ProductDocument",
+    "cardinality": "1:N",
+    "relationship": "publication evidence",
+    "source": "GAP-06",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "SKU",
+    "to_entity": "StockBalance",
+    "cardinality": "1:N",
+    "relationship": "per location/lot",
+    "source": "GAP-14",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "SKU",
+    "to_entity": "DistributorQuote",
+    "cardinality": "1:N",
+    "relationship": "supplier comparisons",
+    "source": "GAP-36",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "Distributor",
+    "to_entity": "DistributorQuote",
+    "cardinality": "1:N",
+    "relationship": "provides",
+    "source": "GAP-36",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "Distributor",
+    "to_entity": "PurchaseOrder",
+    "cardinality": "1:N",
+    "relationship": "has purchase orders",
+    "source": "GAP-15",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "PurchaseOrder",
+    "to_entity": "POLine",
+    "cardinality": "1:N",
+    "relationship": "contains",
+    "source": "GAP-15",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "PurchaseOrder",
+    "to_entity": "GoodsReceipt",
+    "cardinality": "1:N",
+    "relationship": "partial arrivals",
+    "source": "GAP-15",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "POLine",
+    "to_entity": "ReceiptLine",
+    "cardinality": "1:N",
+    "relationship": "actual received",
+    "source": "GAP-15",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "GoodsReceipt",
+    "to_entity": "ReceiptLine",
+    "cardinality": "1:N",
+    "relationship": "receive lines",
+    "source": "GAP-15",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "ReceiptLine",
+    "to_entity": "Lot",
+    "cardinality": "N:1",
+    "relationship": "batch inventory",
+    "source": "GAP-14",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "Lot",
+    "to_entity": "StockMovement",
+    "cardinality": "1:N",
+    "relationship": "ledger history",
+    "source": "GAP-14",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "StockCount",
+    "to_entity": "StockAdjustment",
+    "cardinality": "1:N",
+    "relationship": "corrective entries",
+    "source": "GAP-14",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "Order",
+    "to_entity": "OrderLine",
+    "cardinality": "1:N",
+    "relationship": "confirmed line snapshots",
+    "source": "GAP-14",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "Order",
+    "to_entity": "DeliveryAddress",
+    "cardinality": "1:1",
+    "relationship": "per-order address",
+    "source": "GAP-30",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "Order",
+    "to_entity": "Reservation",
+    "cardinality": "1:N",
+    "relationship": "holds",
+    "source": "GAP-14",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "Order",
+    "to_entity": "Shipment",
+    "cardinality": "1:1",
+    "relationship": "one consolidated dispatch",
+    "source": "GAP-25",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "Shipment",
+    "to_entity": "DeliveryAttempt",
+    "cardinality": "1:2",
+    "relationship": "up to two attempts",
+    "source": "GAP-12",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "Order",
+    "to_entity": "OrderAmendment",
+    "cardinality": "1:N",
+    "relationship": "manual change requests",
+    "source": "GAP-24",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "Order",
+    "to_entity": "PaymentAttempt",
+    "cardinality": "1:N",
+    "relationship": "retries idempotent",
+    "source": "GAP-17",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "PaymentAttempt",
+    "to_entity": "Refund",
+    "cardinality": "1:N",
+    "relationship": "must prevent double refund",
+    "source": "GAP-17",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "PaymentAttempt",
+    "to_entity": "Chargeback",
+    "cardinality": "1:N",
+    "relationship": "disputes",
+    "source": "GAP-17",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "PaymentAttempt",
+    "to_entity": "UnappliedReceipt",
+    "cardinality": "0:N",
+    "relationship": "orphan/unknown receipts",
+    "source": "GAP-17",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "Shipment",
+    "to_entity": "CODCollection",
+    "cardinality": "0:1",
+    "relationship": "COD custody",
+    "source": "GAP-17",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "Reconciliation",
+    "to_entity": "FinanceVariance",
+    "cardinality": "1:N",
+    "relationship": "open variances",
+    "source": "GAP-17",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "Refund",
+    "to_entity": "FinanceEntry",
+    "cardinality": "1:N",
+    "relationship": "money events",
+    "source": "GAP-17",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "PurchaseOrder",
+    "to_entity": "DistributorClaim",
+    "cardinality": "1:N",
+    "relationship": "external claim",
+    "source": "GAP-34",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "DistributorClaim",
+    "to_entity": "CreditNote",
+    "cardinality": "1:N",
+    "relationship": "verified supplier credits",
+    "source": "GAP-34",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "Order",
+    "to_entity": "ReturnCase",
+    "cardinality": "1:N",
+    "relationship": "customer returns",
+    "source": "GAP-13",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "ReturnCase",
+    "to_entity": "QCRecord",
+    "cardinality": "1:N",
+    "relationship": "quarantine QC",
+    "source": "GAP-13",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "Bundle",
+    "to_entity": "BundleLine",
+    "cardinality": "1:N",
+    "relationship": "components",
+    "source": "GAP-35",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "Order",
+    "to_entity": "OrderContribution",
+    "cardinality": "1:1",
+    "relationship": "order contribution",
+    "source": "GAP-16",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "Shipment",
+    "to_entity": "LogisticsCost",
+    "cardinality": "1:N",
+    "relationship": "delivery costs",
+    "source": "GAP-31",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "SKU",
+    "to_entity": "AdminAlert",
+    "cardinality": "1:N",
+    "relationship": "low stock/expiry warnings",
+    "source": "GAP-29/GAP-33",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "AdminUser",
+    "to_entity": "Approval",
+    "cardinality": "1:N",
+    "relationship": "owner/checker approvals",
+    "source": "GAP-17",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "AdminUser",
+    "to_entity": "AuditEvent",
+    "cardinality": "1:N",
+    "relationship": "activity",
+    "source": "GAP-17",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "AdminUser",
+    "to_entity": "SecurityReview",
+    "cardinality": "1:N",
+    "relationship": "daily audit review",
+    "source": "GAP-17",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "AdminUser",
+    "to_entity": "AdminRoleAssignment",
+    "cardinality": "1:N",
+    "relationship": "RBAC",
+    "source": "GAP-17",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "AdminRole",
+    "to_entity": "AdminRoleAssignment",
+    "cardinality": "1:N",
+    "relationship": "RBAC",
+    "source": "GAP-17",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "Order",
+    "to_entity": "Cart",
+    "cardinality": "0:N",
+    "relationship": "source order for reorder",
+    "source": "GAP-26",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "Refund",
+    "to_entity": "Approval",
+    "cardinality": "N:1",
+    "relationship": "owner signoff",
+    "source": "GAP-17",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "PurchaseOrder",
+    "to_entity": "Approval",
+    "cardinality": "N:1",
+    "relationship": "owner signoff",
+    "source": "GAP-15",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "StockAdjustment",
+    "to_entity": "Approval",
+    "cardinality": "N:1",
+    "relationship": "independent second checker",
+    "source": "GAP-14",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  },
+  {
+    "from_entity": "BackupJob",
+    "to_entity": "RestoreTest",
+    "cardinality": "1:N",
+    "relationship": "recoverability proof",
+    "source": "GOV-001",
+    "design_guard": "Candidate FK; on-delete restrict/history-preserving"
+  }
+]

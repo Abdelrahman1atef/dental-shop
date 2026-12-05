@@ -1,0 +1,65 @@
+name: Foundation
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.3.36', '8.4']
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: bcmath, pdo_mysql, mbstring, gd, intl
+      - run: composer install --no-interaction --prefer-dist
+      - run: composer check-platform-reqs
+      - run: composer audit
+      - run: vendor/bin/pint --test
+      - run: php artisan test
+      - name: Isolated MySQL integration
+        run: |
+          docker compose -f ../compose.foundation.yml up -d --wait --wait-timeout 100 testing
+          DENTAL_MYSQL_TEST=1 php artisan test --filter MySqlFoundationTest
+  web:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [customer-web, admin-web]
+    defaults:
+      run:
+        working-directory: ${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.12.0'
+      - run: npm install --global npm@11.8.0
+      - run: npm ci
+      - run: npm audit
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run test:e2e
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - run: python docs/audit/validate_foundation.py
+      - run: python -m pip install openapi-spec-validator==0.9.0
+      - run: python -m openapi_spec_validator docs/architecture/openapi-draft.json

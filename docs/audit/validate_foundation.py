@@ -1,0 +1,56 @@
+"""Verify the extracted API index and materialized agent catalog."""
+import hashlib
+import json
+from pathlib import Path
+import re
+from urllib.parse import unquote, urlsplit
+
+ROOT = Path(__file__).resolve().parents[2]
+ARCH = ROOT / "docs/architecture"
+s01 = ROOT / "docs/01_Database_Design_and_Rules_PROPOSED.md"
+assert hashlib.sha256(s01.read_bytes()).hexdigest() == (
+    "a88d704b08ab0fe44e4930afaa47f1ec0bff86a2329748ea19dfc1ba012dd437"
+)
+index = json.loads((ARCH / "api-operation-index.json").read_text(encoding="utf-8"))
+source = (ROOT / "docs" / index["source"]).read_text(encoding="utf-8-sig")
+pattern = (
+    r"^\| (F\d\d-API-\d+) " + chr(96) + r"([A-Z]+) (\S+)" + chr(96)
+    + r" \| (.*?) \| (.*?) \| (.*?) \| (.*?) \|$"
+)
+rows = re.findall(pattern, source, re.M)
+records = index["operations"]
+columns = ("operationId", "method", "path", "flags", "request", "response", "guardsAndTraceability")
+assert rows == [tuple(row[column] for column in columns) for row in records]
+assert len(rows) == len({row[0] for row in rows}) == len({row[1:3] for row in rows}) == 274
+assert len(list((ROOT / ".agents/rules").rglob("*.md"))) == 17
+assert len(list((ROOT / ".agents/skills").rglob("SKILL.md"))) == 21
+assert len(list((ROOT / ".agents/workflows").glob("*.md"))) == 15
+requirements = json.loads((ROOT / "docs/audit/requirements-traceability.json").read_text(encoding="utf-8"))
+requirement_ids = {row["id"] for row in requirements}
+assert len(requirements) == len(requirement_ids) == 144
+assert sum(value.startswith("FR-") for value in requirement_ids) == 75
+assert sum(value.startswith("BR-") for value in requirement_ids) == 69
+tests = json.loads((ROOT / "docs/audit/test-traceability.json").read_text(encoding="utf-8"))
+assert len(tests) == len({row["id"] for row in tests}) == 90
+s05 = next((ROOT / "docs").glob("05_*.md")).read_text(encoding="utf-8-sig")
+checks = s05.split("## Appendix A.", 1)[1].split("## Appendix B.", 1)[0]
+scenarios = s05.split("## Appendix B.", 1)[1].split("## Appendix C.", 1)[0]
+assert len(set(re.findall(r"^- \*\*((?:DB|API|BE|WEB)-\d{2})\*\*", checks, re.M))) == 158
+assert len(set(re.findall(r"^## (SC-\d{2})$", scenarios, re.M))) == 40
+gates = s05.split("## 6. Open business and technical gates", 1)[1].split("## 7.", 1)[0]
+assert len(set(re.findall(r"^\| (DEP-\d{3}|CS-01) \|", gates, re.M))) == 41
+paths = [ROOT / "README.md", ROOT / "AGENTS.md"]
+paths.extend((ROOT / ".agents").rglob("*.md"))
+paths.extend((ROOT / "docs").rglob("*.md"))
+paths.extend(ROOT / app / "AGENTS.md" for app in ("backend", "customer-web", "admin-web"))
+local_links = 0
+for path in paths:
+    for target in re.findall(r"\]\(([^)\n]+)\)", path.read_text(encoding="utf-8-sig")):
+        link = urlsplit(target.strip("<>"))
+        if not link.scheme and not link.netloc and link.path:
+            assert (path.parent / unquote(link.path)).exists(), (path, target)
+            local_links += 1
+print(f"PASS: {local_links} local link targets across {len(paths)} Markdown files and S01 source digest")
+draft = json.loads((ARCH / "openapi-draft.json").read_text(encoding="utf-8"))
+assert draft["openapi"] == "3.1.0" and draft["paths"] == {}
+print("PASS: 274 source operations, 144 requirements and rules, 90 test references, agent catalog, foundation navigation, draft JSON")

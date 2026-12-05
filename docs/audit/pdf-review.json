@@ -1,0 +1,74 @@
+[
+  {
+    "path": "Dental_Pilot_Development_Documentation_v1_2026-11-22.zip!/Dental_Pilot_Development_Documentation_v1_2026-11-22/03_Process_Flows_and_User_Journeys.pdf",
+    "sha256": "d24785b9c9d57e52aa293374f563d49ff0a44d048cc5537703b902b9c3bc163a",
+    "aliases": [
+      "Dental_Pilot_Development_Documentation_v1_2026-11-22.zip!/Dental_Pilot_Development_Documentation_v1_2026-11-22/03_Process_Flows_and_User_Journeys.pdf",
+      "_extract_devdocs/Dental_Pilot_Development_Documentation_v1_2026-11-22/03_Process_Flows_and_User_Journeys.pdf"
+    ],
+    "visual_review": "PENDING",
+    "pages": 11,
+    "text_characters": 5922,
+    "extraction": "PASS; not semantic acceptance"
+  },
+  {
+    "path": "Dental_Pilot_Development_Documentation_v1_2026-11-22.zip!/Dental_Pilot_Development_Documentation_v1_2026-11-22/06_ERD_Diagram.pdf",
+    "sha256": "d498a325458040b7d116148a04e7f9e39c8d02b1ed731263b46bb5ac6cfb5120",
+    "aliases": [
+      "Dental_Pilot_Development_Documentation_v1_2026-11-22.zip!/Dental_Pilot_Development_Documentation_v1_2026-11-22/06_ERD_Diagram.pdf",
+      "_extract_devdocs/Dental_Pilot_Development_Documentation_v1_2026-11-22/06_ERD_Diagram.pdf"
+    ],
+    "visual_review": "PENDING",
+    "pages": 6,
+    "text_characters": 6094,
+    "extraction": "PASS; not semantic acceptance"
+  },
+  {
+    "path": "Dental_Pilot_Development_Documentation_v1_2026-11-22.zip!/Dental_Pilot_Development_Documentation_v1_2026-11-22/07_Wireframes_and_UI_Prototype.pdf",
+    "sha256": "08a2da2d3285c98030ba7b5c288b3151c49101e1322772090948730c1b29e21c",
+    "aliases": [
+      "Dental_Pilot_Development_Documentation_v1_2026-11-22.zip!/Dental_Pilot_Development_Documentation_v1_2026-11-22/07_Wireframes_and_UI_Prototype.pdf",
+      "_extract_devdocs/Dental_Pilot_Development_Documentation_v1_2026-11-22/07_Wireframes_and_UI_Prototype.pdf"
+    ],
+    "visual_review": "PENDING",
+    "pages": 17,
+    "text_characters": 14376,
+    "extraction": "PASS; not semantic acceptance"
+  },
+  {
+    "path": "Dental_Pilot_Project_Files_Design_Handoff_v1_1_2026-11-22.zip!/Dental_Pilot_Design_Ready_Documentation_v1_1_2026-11-22/Development_Documentation_v1_1/03_Process_Flows_and_User_Journeys.pdf",
+    "sha256": "d6687600189489df20a7c06d22586b648d0e8996303ef546d967427298e7b452",
+    "aliases": [
+      "Dental_Pilot_Project_Files_Design_Handoff_v1_1_2026-11-22.zip!/Dental_Pilot_Design_Ready_Documentation_v1_1_2026-11-22/Development_Documentation_v1_1/03_Process_Flows_and_User_Journeys.pdf",
+      "sources/handoff-v1.1/Dental_Pilot_Design_Ready_Documentation_v1_1_2026-11-22/Development_Documentation_v1_1/03_Process_Flows_and_User_Journeys.pdf"
+    ],
+    "visual_review": "PENDING",
+    "pages": 13,
+    "text_characters": 8257,
+    "extraction": "PASS; not semantic acceptance"
+  },
+  {
+    "path": "Dental_Pilot_Project_Files_Design_Handoff_v1_1_2026-11-22.zip!/Dental_Pilot_Design_Ready_Documentation_v1_1_2026-11-22/Development_Documentation_v1_1/06_ERD_Diagram.pdf",
+    "sha256": "5190323f5f9e48ef638633ffb4fa152c93280bdb6e4baaa2d154ec5eec6586fe",
+    "aliases": [
+      "Dental_Pilot_Project_Files_Design_Handoff_v1_1_2026-11-22.zip!/Dental_Pilot_Design_Ready_Documentation_v1_1_2026-11-22/Development_Documentation_v1_1/06_ERD_Diagram.pdf",
+      "sources/handoff-v1.1/Dental_Pilot_Design_Ready_Documentation_v1_1_2026-11-22/Development_Documentation_v1_1/06_ERD_Diagram.pdf"
+    ],
+    "visual_review": "PENDING",
+    "pages": 7,
+    "text_characters": 7673,
+    "extraction": "PASS; not semantic acceptance"
+  },
+  {
+    "path": "Dental_Pilot_Project_Files_Design_Handoff_v1_1_2026-11-22.zip!/Dental_Pilot_Design_Ready_Documentation_v1_1_2026-11-22/Development_Documentation_v1_1/07_Wireframes_and_UI_Prototype.pdf",
+    "sha256": "6cdd3bf9badae2916293f9b71123f789e55d25dbbff2ab219e85feaed4671c9c",
+    "aliases": [
+      "Dental_Pilot_Project_Files_Design_Handoff_v1_1_2026-11-22.zip!/Dental_Pilot_Design_Ready_Documentation_v1_1_2026-11-22/Development_Documentation_v1_1/07_Wireframes_and_UI_Prototype.pdf",
+      "sources/handoff-v1.1/Dental_Pilot_Design_Ready_Documentation_v1_1_2026-11-22/Development_Documentation_v1_1/07_Wireframes_and_UI_Prototype.pdf"
+    ],
+    "visual_review": "PENDING",
+    "pages": 19,
+    "text_characters": 17400,
+    "extraction": "PASS; not semantic acceptance"
+  }
+]

@@ -1,0 +1,200 @@
+{
+  "status": "PASS",
+  "checks": {
+    "14_feature_specs": {
+      "pass": true,
+      "detail": null
+    },
+    "fr_unique_ownership": {
+      "pass": true,
+      "detail": 75
+    },
+    "fr_attribute_preservation": {
+      "pass": true,
+      "detail": []
+    },
+    "br_unique_ownership": {
+      "pass": true,
+      "detail": 69
+    },
+    "br_attribute_preservation": {
+      "pass": true,
+      "detail": []
+    },
+    "64_entities_353_fields_all_attributes": {
+      "pass": true,
+      "detail": []
+    },
+    "50_relationships_exact": {
+      "pass": true,
+      "detail": null
+    },
+    "relationship_endpoints_exist": {
+      "pass": true,
+      "detail": null
+    },
+    "37_decisions_exact": {
+      "pass": true,
+      "detail": null
+    },
+    "40_dependency_attributes": {
+      "pass": true,
+      "detail": null
+    },
+    "90_source_scenarios_all_attributes": {
+      "pass": true,
+      "detail": []
+    },
+    "nine_nfr_criteria_and_approval_boundaries_exact": {
+      "pass": true,
+      "detail": [
+        "NFR-SEC-01",
+        "NFR-SEC-02",
+        "NFR-SEC-03",
+        "NFR-SEC-DR-01",
+        "NFR-REL-01",
+        "NFR-LOC-01",
+        "NFR-PERF-01",
+        "NFR-DATA-01",
+        "NFR-OPS-01"
+      ]
+    },
+    "governance_clause_text_and_hashes": {
+      "pass": true,
+      "detail": {
+        "clauses": 294,
+        "errors": []
+      }
+    },
+    "144_requirements_exact_source_rows_and_clauses": {
+      "pass": true,
+      "detail": null
+    },
+    "all_75_normalized_requirement_contracts_resolve": {
+      "pass": true,
+      "detail": []
+    },
+    "all_37_governance_sections_mapped": {
+      "pass": true,
+      "detail": null
+    },
+    "application_figma_source_unchanged": {
+      "pass": true,
+      "detail": 15
+    },
+    "v39_governance_evidence_byte_preserved": {
+      "pass": true,
+      "detail": []
+    },
+    "owner_addenda_and_review_evidence_unchanged": {
+      "pass": true,
+      "detail": []
+    },
+    "all_original_539_payloads_recoverable": {
+      "pass": true,
+      "detail": []
+    },
+    "14_domain_semantic_contract_checks": {
+      "pass": true,
+      "detail": {
+        "cod_single_confirmation_stock_price_clock": {
+          "feature": "F03",
+          "missing": []
+        },
+        "online_hold_release_and_late_money": {
+          "feature": "F03",
+          "missing": []
+        },
+        "mobile_required_email_optional_no_otp": {
+          "feature": "F01",
+          "missing": []
+        },
+        "cancellation_boundary_and_shortage": {
+          "feature": "F04",
+          "missing": []
+        },
+        "delivery_single_dispatch_and_prior_notice": {
+          "feature": "F05",
+          "missing": []
+        },
+        "stock_independent_checker_and_rejection": {
+          "feature": "F06",
+          "missing": []
+        },
+        "supplier_po_cost_and_partial_receipt": {
+          "feature": "F07",
+          "missing": []
+        },
+        "money_custody_variance_chargeback_correction": {
+          "feature": "F08",
+          "missing": []
+        },
+        "return_quarantine_qc_and_unknown_refund": {
+          "feature": "F09",
+          "missing": []
+        },
+        "promotions_loss_budget_and_policy": {
+          "feature": "F10",
+          "missing": []
+        },
+        "reports_targets_cost_incompleteness": {
+          "feature": "F11",
+          "missing": []
+        },
+        "service_minimum_access_no_implicit_refund": {
+          "feature": "F12",
+          "missing": []
+        },
+        "localization_and_push_truth": {
+          "feature": "F13",
+          "missing": []
+        },
+        "security_revocation_and_q21": {
+          "feature": "F14",
+          "missing": []
+        }
+      }
+    },
+    "feature_semantic_section_coverage": {
+      "pass": true,
+      "detail": null
+    },
+    "order_cancel_not_refund_and_rejected_adjustment_no_post": {
+      "pass": true,
+      "detail": null
+    },
+    "40_dependencies_plus_CS01_classified": {
+      "pass": true,
+      "detail": null
+    },
+    "14_features_independent_stage_readiness": {
+      "pass": true,
+      "detail": null
+    },
+    "exported_navigation_targets_and_anchors": {
+      "pass": true,
+      "detail": []
+    }
+  },
+  "approved_or_documented_source_deltas": [
+    {
+      "id": "TC-X005",
+      "source_values": [
+        "FR-CMP-001"
+      ],
+      "reason": "Campaign/analytics requirement alias corrected by scenario intent"
+    },
+    {
+      "id": "TC-X006",
+      "source_values": [
+        "FR-OUT-003"
+      ],
+      "reason": "Campaign/analytics requirement alias corrected by scenario intent"
+    }
+  ],
+  "limits": [
+    "Automated semantic assertions confirm specified clauses; they are not independent business approval.",
+    "Source commerce scenarios and six new service scenarios remain NOT RUN.",
+    "No exhaustive superseded visual reconciliation or production/provider verification performed."
+  ]
+}

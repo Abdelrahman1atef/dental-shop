@@ -1,0 +1,2 @@
+# Preserve the approved S01 source digest across platforms.
+/docs/01_Database_Design_and_Rules_PROPOSED.md -text

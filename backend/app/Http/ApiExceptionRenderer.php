@@ -1,0 +1,65 @@
+<?php
+
+namespace App\Http;
+
+use Illuminate\Auth\AuthenticationException;
+use Illuminate\Http\Exceptions\OriginMismatchException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Throwable;
+
+final class ApiExceptionRenderer
+{
+    public static function render(Throwable $exception, Request $request): ?JsonResponse
+    {
+        if (! $request->is('api/*')) {
+            return null;
+        }
+
+        $status = match (true) {
+            $exception instanceof AuthenticationException => 401,
+            $exception instanceof ValidationException => 422,
+            $exception instanceof HttpExceptionInterface => $exception->getStatusCode(),
+            default => 500,
+        };
+
+        $code = match ($status) {
+            400 => 'BAD_REQUEST',
+            401 => 'UNAUTHENTICATED',
+            403 => $exception->getPrevious() instanceof OriginMismatchException ? 'CSRF_FAILED' : 'FORBIDDEN',
+            404 => 'RESOURCE_NOT_FOUND',
+            405 => 'METHOD_NOT_ALLOWED',
+            412 => 'VERSION_CONFLICT',
+            413 => 'FILE_TOO_LARGE',
+            415 => 'UNSUPPORTED_MEDIA_TYPE',
+            419 => 'CSRF_FAILED',
+            422 => 'VALIDATION_ERROR',
+            428 => 'PRECONDITION_REQUIRED',
+            429 => 'RATE_LIMIT_EXCEEDED',
+            503 => 'SERVICE_UNAVAILABLE',
+            default => 'INTERNAL_ERROR',
+        };
+
+        $body = [
+            'status' => false,
+            'message' => __("api.$code"),
+            'code' => $code,
+            'data' => null,
+        ];
+
+        if ($exception instanceof ValidationException) {
+            $body['errors'] = (object) $exception->errors();
+        }
+
+        $headers = $exception instanceof HttpExceptionInterface ? $exception->getHeaders() : [];
+        $publicHeaders = array_intersect_key(array_change_key_case($headers), array_flip([
+            'allow', 'retry-after', 'www-authenticate',
+        ]));
+
+        return response()->json($body, $status === 419 ? 403 : $status, $publicHeaders)
+            ->header('X-Request-ID', $request->attributes->get('requestId') ?? (string) Str::uuid());
+    }
+}

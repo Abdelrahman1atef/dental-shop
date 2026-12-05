@@ -1,0 +1,56 @@
+# Local secrets and credential material
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.testing.example
+**/auth.json
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Dependencies and generated output
+node_modules/
+vendor/
+dist/
+build/
+.dart_tool/
+__pycache__/
+*.log
+playwright-report/
+test-results/
+.phpunit.cache/
+.phpunit.result.cache
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+/output/
+
+# Local database files and delivery archives
+*.sqlite
+*.sqlite3
+*.dump
+*.dump.sql
+*-dump.sql
+dump-*.sql
+*.mysqldump
+*.bak
+*.sql.gz
+*.sql.zip
+/dumps/
+*.zip
+*.rar
+*.7z
+*.tar
+*.tgz
+*.tar.gz
+!/docs/governance/approvals/Governance_v39_Original_UNMODIFIED.zip
+!/docs/archive/pre-restructure-backup.zip
+!/docs/archive/business-baseline-input-snapshot.zip
+!/docs/archive/consolidation-recovery.zip
+!/docs/archive/legacy-visual-design.zip
+!/docs/audit/source-review-evidence.zip
+
+# Independent Flutter checkout
+/customer-mobile

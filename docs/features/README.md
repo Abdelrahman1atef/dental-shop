@@ -1,0 +1,16 @@
+# Feature specifications
+
+- [F01 - Identity and Customer Eligibility](F01.md)
+- [F02 - Product Catalog](F02.md)
+- [F03 - Cart and Checkout](F03.md)
+- [F04 - Order Management](F04.md)
+- [F05 - Fulfillment and Delivery](F05.md)
+- [F06 - Inventory and Quality Control](F06.md)
+- [F07 - Purchasing and Distributors](F07.md)
+- [F08 - Payments and Finance](F08.md)
+- [F09 - Returns Refunds and Claims](F09.md)
+- [F10 - Pricing Bundles and Campaigns](F10.md)
+- [F11 - Reports and Analytics](F11.md)
+- [F12 - Customer Service](F12.md)
+- [F13 - Notifications and Localization](F13.md)
+- [F14 - Security Audit and Recovery](F14.md)

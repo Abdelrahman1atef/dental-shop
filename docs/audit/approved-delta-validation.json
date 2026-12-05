@@ -1,0 +1,16 @@
+[
+  {
+    "id": "TC-X005",
+    "source_values": [
+      "FR-CMP-001"
+    ],
+    "reason": "Campaign/analytics requirement alias corrected by scenario intent"
+  },
+  {
+    "id": "TC-X006",
+    "source_values": [
+      "FR-OUT-003"
+    ],
+    "reason": "Campaign/analytics requirement alias corrected by scenario intent"
+  }
+]

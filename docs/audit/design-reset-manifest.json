@@ -1,0 +1,27 @@
+{
+  "classification": "LEGACY / SUPERSEDED",
+  "files": [
+    {
+      "original_path": "design/screen-plan.md",
+      "sha256": "be471c38c81c245b64a3149b20ad973f64f347f0ec0c33aaae678a889c77d7ec",
+      "classification": "LEGACY / SUPERSEDED",
+      "authority": "none for new visual design; functional requirements remain in feature owners"
+    },
+    {
+      "original_path": "design/screen-ownership.md",
+      "sha256": "90422c63e8351bfa121cdc28dc3d89acbc5808a03afc611066e8934eda494220",
+      "classification": "LEGACY / SUPERSEDED",
+      "authority": "none for new visual design; functional requirements remain in feature owners"
+    },
+    {
+      "original_path": "architecture/supporting/07_Wireframes_and_UI_Prototype.pdf",
+      "sha256": "6cdd3bf9badae2916293f9b71123f789e55d25dbbff2ab219e85feaed4671c9c",
+      "classification": "LEGACY / SUPERSEDED",
+      "authority": "none for new visual design; functional requirements remain in feature owners"
+    }
+  ],
+  "original_figma": "untouched; no Figma tool invoked",
+  "old_count_target": "retired",
+  "functional_requirements": "preserved",
+  "business_gates": "preserved"
+}

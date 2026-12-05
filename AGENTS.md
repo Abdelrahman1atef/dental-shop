@@ -1,0 +1,86 @@
+# Dental Shop — Project Agent Instructions
+
+## 1. Project Scope
+
+Dental e-commerce single-seller pilot.
+
+Applications:
+- Customer Web: React
+- Super Admin: React
+- Customer Mobile: Flutter
+- Backend: Laravel
+- Database: MySQL
+
+No marketplace or supplier dashboard in the pilot.
+
+## 2. Source of Truth
+
+Read the latest approved owner decisions,
+Governance v39 and applicable feature specifications.
+
+Use the effective approved technical baseline.
+
+Proposals and historical references are not approvals.
+
+## 3. Mandatory Engineering Rules
+
+Read the relevant rules under .agents/rules/.
+
+Respect the approved architecture.
+Inspect existing code before making changes.
+Reuse or extend before creating new abstractions.
+
+Do not change Flutter architecture.
+
+## 4. Development Process
+
+Discover
+Analyze
+Plan
+Implement
+Test
+Review
+Document
+
+Use the relevant skill and workflow.
+
+## 5. Business and Security Constraints
+
+Never invent business rules.
+Never bypass authorization, inventory controls,
+financial approvals or audit requirements.
+
+Do not implement unresolved gated behavior
+as a production capability.
+
+## 6. API and Database
+
+Use approved API operations and schemas.
+Follow the effective database design.
+Preserve money precision and historical records.
+Handle concurrency and idempotency safely.
+
+## 7. Testing
+
+Run relevant tests.
+Report actual results.
+Never mark an unexecuted test as passed.
+
+## 8. Change Control
+
+Business or architecture changes require approval.
+Record technical deltas and affected requirements.
+
+## 9. Definition of Done
+
+Apply the project Definition of Done.
+Disclose all remaining blockers and limitations.
+## Mandatory reading and discovery
+
+Start with [docs/README.md](docs/README.md), the owner decisions, relevant F01–F14 source and S01–S05. Use the effective S01 v1.2 correction chain. Read the closest scoped AGENTS.md and applicable global and application rules. Explicitly read .agents/skills/<name>/SKILL.md and .agents/workflows/<name>.md when native discovery is unavailable.
+
+Use the simple monorepo and Laravel monolith with one MySQL database and independent React applications. Use English for engineering and routine Codex updates. Deliver the owner review handoff in Arabic. Validate through automated checks. Preserve Flutter source, dependencies, rules and configuration.
+
+## Task review and Git handoff
+
+Apply the [global task workflow](.agents/rules/global/01-agent-workflow.md). Start with the [status](docs/development/PROJECT_STATUS.md), [task register](docs/development/TASK_REGISTER.md) and [review findings](docs/development/REVIEW_FINDINGS.md). The delivery handoff for the project owner is Arabic. Use English for code, identifiers, comments and technical instructions. Await independent acceptance before approval or starting the next business feature.

@@ -1,0 +1,17 @@
+{
+  "name": "Dental Shop Builder",
+  "id": "dental-shop-builder-local-dev",
+  "api": "1.0.0",
+  "main": "code.js",
+  "editorType": ["figma"],
+  "documentAccess": "dynamic-page",
+  "networkAccess": { "allowedDomains": ["none"] },
+  "menu": [
+    { "name": "1. Foundations and components", "command": "foundations" },
+    { "name": "3. Customer Web, 16 screens", "command": "web" },
+    { "name": "4. Customer Mobile, 16 screens", "command": "mobile" },
+    { "name": "5. Super Admin, 32 screens", "command": "admin" },
+    { "name": "Dark mode for selected screens", "command": "dark" },
+    { "name": "Light mode for selected screens", "command": "light" }
+  ]
+}

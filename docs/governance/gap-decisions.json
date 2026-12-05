@@ -1,0 +1,261 @@
+[
+  [
+    "GAP-01",
+    "Legal entity and tax",
+    "No commercial/tax registration currently; research-stage, no trading clearance",
+    "Business registration, tax advice and applicable licensing",
+    "PRE-LAUNCH DECISION REQUIRED"
+  ],
+  [
+    "GAP-02",
+    "Storage",
+    "No facility or approved model",
+    "Lawful storage model, premises/controls and validation",
+    "PRE-LAUNCH DECISION REQUIRED"
+  ],
+  [
+    "GAP-03",
+    "Product mix",
+    "Gradual product categories; first pilot assortment not selected",
+    "20–40 approved SKUs, per-category regulatory review",
+    "PRE-BUILD DECISION REQUIRED"
+  ],
+  [
+    "GAP-04",
+    "Geography",
+    "Launch limited geographically; actual locality undecided",
+    "Eligible service zones and supporting delivery economics",
+    "PRE-BUILD DECISION REQUIRED"
+  ],
+  [
+    "GAP-05",
+    "Procurement sourcing",
+    "1P wholesale purchasing off-platform; actual distributors unselected",
+    "Due diligence, contracts and verified source/product documents",
+    "PRE-LAUNCH DECISION REQUIRED"
+  ],
+  [
+    "GAP-06",
+    "Buyer eligibility",
+    "Dentists, clinics, students, individuals may be targeted; access restricted per SKU",
+    "SKU × buyer class eligibility and evidence",
+    "PRE-BUILD DECISION REQUIRED"
+  ],
+  [
+    "GAP-07",
+    "Payments",
+    "Online immediate charge after inventory hold plus COD in principle",
+    "PSP, capture lifecycle, webhook/refund route, COD collector",
+    "PRE-INTEGRATION DECISION REQUIRED"
+  ],
+  [
+    "GAP-08",
+    "Logistics",
+    "Carrier versus internal versus hybrid undecided",
+    "Provider, coverage, delivery/COD/returns agreements",
+    "PRE-INTEGRATION DECISION REQUIRED"
+  ],
+  [
+    "GAP-09",
+    "Working capital",
+    "Opening stock and operating cash budgets not approved",
+    "Investment cap and liquidity model",
+    "PRE-LAUNCH DECISION REQUIRED"
+  ],
+  [
+    "GAP-10",
+    "Pilot volume",
+    "20–40 SKUs; 10–20 distinct paying buyers; 20–30 delivered+paid orders; six operating weeks",
+    "Actual measurement/evidence, not a new target decision",
+    "CAN BE DEFERRED"
+  ],
+  [
+    "GAP-11",
+    "Team",
+    "Founder plus one or two staff; separation of duties where possible",
+    "Named users, independent inventory approver and cash checks",
+    "PRE-LAUNCH DECISION REQUIRED"
+  ],
+  [
+    "GAP-12",
+    "Cancellation/delivery failure",
+    "Self-cancel <=30 min after confirmation; max two attempts, notify before second, then return",
+    "Failure-charge payer, notice channel/carrier SOP",
+    "PRE-INTEGRATION DECISION REQUIRED"
+  ],
+  [
+    "GAP-13",
+    "Returns/refunds",
+    "Class-specific policy; quarantine; QC within 3 business days; owner approvals",
+    "Legal return windows, refund timing, SKU policy and provider support",
+    "PRE-BUILD DECISION REQUIRED"
+  ],
+  [
+    "GAP-14",
+    "Inventory/reservation",
+    "Lot/expiry as applicable; FEFO; weekly physical count; independent variance approval; 15-min online hold; COD Checkout confirms once; no 24h expiry due to missing second confirmation (DR-GAP14-COD-001); confirmed price snapshot",
+    "SKU remaining shelf-life limits and actual parameters",
+    "PRE-BUILD DECISION REQUIRED"
+  ],
+  [
+    "GAP-15",
+    "Distributor PO/landed costs",
+    "Owner approves EVERY PO before commitment; partial receiving + QC; documented actual and allocated cost",
+    "Shared-cost allocation, vendor contract/payment terms, owner-created PO check",
+    "PRE-BUILD DECISION REQUIRED"
+  ],
+  [
+    "GAP-16",
+    "Pricing/three-tier margin",
+    "Owner approves every price/discount; no loss sale until approved loss budget; pilot total order contribution > 0",
+    "Actual price floor/margin and funded promo/loss limits",
+    "PRE-BUILD DECISION REQUIRED"
+  ],
+  [
+    "GAP-17",
+    "Finance/security",
+    "Q1–Q20 approved; daily review/weekly full reconciliation, evidence-led cash/refund/chargeback; owner approves sensitive changes",
+    "Provider settlement data; Q21 DR policy remains unanswered",
+    "TECHNICAL DESIGN TBD"
+  ],
+  [
+    "GAP-18",
+    "Customer languages",
+    "Arabic + English Web & Mobile from pilot launch",
+    "Translated product/legal copy quality assurance",
+    "PRE-LAUNCH DECISION REQUIRED"
+  ],
+  [
+    "GAP-19",
+    "Repeated COD refusals",
+    "Manual reason investigation, contact, owner-reviewed per-case COD restriction; no automatic threshold",
+    "Legal review and actual incident data",
+    "PRE-LAUNCH DECISION REQUIRED"
+  ],
+  [
+    "GAP-20",
+    "Order intake hours",
+    "24/7 purchase/payment intake; processing/dispatch during published staff hours",
+    "Actual processing hours and disclosure wording",
+    "PRE-LAUNCH DECISION REQUIRED"
+  ],
+  [
+    "GAP-21",
+    "Account requirement",
+    "Sign-in and customer account mandatory to order; browsing anonymous where lawful",
+    "Login mechanism, verification/identity security",
+    "TECHNICAL DESIGN TBD"
+  ],
+  [
+    "GAP-22",
+    "Admin languages",
+    "Arabic + English Super Admin, user-switchable",
+    "Translation/RTL QA and workflow preservation",
+    "TECHNICAL DESIGN TBD"
+  ],
+  [
+    "GAP-23",
+    "OOS listing/restock interest",
+    "Out-of-stock visible, nonbinding restock interest; no add to cart or payment",
+    "Privacy consent, storage, messaging channel",
+    "PRE-BUILD DECISION REQUIRED"
+  ],
+  [
+    "GAP-24",
+    "Post-confirmation amendment",
+    "Manual support request before carrier handover only; feasibility/finance review and customer agreement",
+    "Payment/carrier change feasibility and SOP",
+    "PRE-INTEGRATION DECISION REQUIRED"
+  ],
+  [
+    "GAP-25",
+    "Shipping consolidation",
+    "ONE consolidated dispatch per order; no silent split/substitution",
+    "Carrier consignment details and handover format",
+    "PRE-INTEGRATION DECISION REQUIRED"
+  ],
+  [
+    "GAP-26",
+    "Reorder",
+    "Reorder from history creates fresh cart, new validations and explicit checkout; no auto payment",
+    "Product substitution display and UX details",
+    "TECHNICAL DESIGN TBD"
+  ],
+  [
+    "GAP-27",
+    "Delegated purchasing",
+    "Clinic assistant draft-cart delegation EXCLUDED from pilot",
+    "None for excluded feature",
+    "CAN BE DEFERRED"
+  ],
+  [
+    "GAP-28",
+    "Mobile order push",
+    "Optional Customer Mobile status push INCLUDED; no marketing/guaranteed delivery",
+    "Consent, device/provider, event list/fallback",
+    "PRE-INTEGRATION DECISION REQUIRED"
+  ],
+  [
+    "GAP-29",
+    "Near-expiry alerts",
+    "Both visible inventory warning AND proactive Super Admin in-app alert",
+    "SKU thresholds, timing and acknowledgement",
+    "PRE-BUILD DECISION REQUIRED"
+  ],
+  [
+    "GAP-30",
+    "Delivery address",
+    "Per-order address input; no saved addresses or branch profiles",
+    "Actual fields, service zone and privacy policy",
+    "PRE-BUILD DECISION REQUIRED"
+  ],
+  [
+    "GAP-31",
+    "Delivery analytics",
+    "Detailed Super Admin delivery cost/attempt/outcome by area dashboard INCLUDED",
+    "Metric formulas, regional definitions, actual costs",
+    "PRE-BUILD DECISION REQUIRED"
+  ],
+  [
+    "GAP-32",
+    "Margin analytics",
+    "Detailed Super Admin SKU/category margin comparisons with discount/return impacts INCLUDED",
+    "Finance-approved calculations and cost data",
+    "PRE-BUILD DECISION REQUIRED"
+  ],
+  [
+    "GAP-33",
+    "Low-stock alerts",
+    "Visible inventory warning and proactive internal Super Admin replenishment alert INCLUDED",
+    "SKU reorder trigger, alert cadence and operation",
+    "PRE-BUILD DECISION REQUIRED"
+  ],
+  [
+    "GAP-34",
+    "Distributor claims",
+    "Detailed internal distributor return/credit/dispute/delay tracking and analysis INCLUDED",
+    "Real contracts, claim reasons, accounting treatment",
+    "PRE-BUILD DECISION REQUIRED"
+  ],
+  [
+    "GAP-35",
+    "Bundles & campaigns",
+    "Super Admin bundle and promotional campaign management INCLUDED, not preapproved promotions",
+    "Bundle composition/discount/stacking/return rules and loss budget",
+    "PRE-BUILD DECISION REQUIRED"
+  ],
+  [
+    "GAP-36",
+    "Distributor quote comparison",
+    "Basic internal comparison of documented price, terms, quality INCLUDED; no auto selection/purchasing",
+    "Real offer comparability and quality evidence",
+    "PRE-BUILD DECISION REQUIRED"
+  ],
+  [
+    "GAP-37",
+    "Customer purchase analytics",
+    "Separate Customer Web personal purchase analytics EXCLUDED; history & reorder retained",
+    "None for excluded screen",
+    "CAN BE DEFERRED"
+  ]
+]

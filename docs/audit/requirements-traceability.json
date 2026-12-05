@@ -1,0 +1,5148 @@
+[
+  {
+    "id": "FR-WEB-SS01",
+    "owner": "features/F02.md",
+    "source_decisions": "GAP-03/GAP-06/GAP-14/GAP-23",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      2
+    ],
+    "source_clauses": [
+      "GAP-03:L54",
+      "GAP-03:L55",
+      "GAP-06:L76",
+      "GAP-06:L77",
+      "GAP-06:L78",
+      "GAP-14:L148",
+      "GAP-14:L149",
+      "GAP-14:L150",
+      "GAP-14:L151",
+      "GAP-14:L152",
+      "GAP-14:L153",
+      "GAP-14:L154",
+      "GAP-14:L155",
+      "GAP-14:L156",
+      "GAP-23:L325",
+      "GAP-23:L326",
+      "GAP-23:L327",
+      "GAP-23:L328",
+      "GAP-23:L329",
+      "GAP-23:L330",
+      "GAP-23:L331",
+      "GAP-23:L332",
+      "GAP-23:L333",
+      "GAP-23:L334"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "SUPPORTED WITH CONDITIONS",
+    "maintained_api_contracts": [
+      "GET /catalog/skus"
+    ],
+    "maintained_entities": [
+      "SKU",
+      "StockBalance"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-WEB-SS02",
+    "owner": "features/F02.md",
+    "source_decisions": "GAP-06/GAP-14/GAP-18",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      3
+    ],
+    "source_clauses": [
+      "GAP-06:L76",
+      "GAP-06:L77",
+      "GAP-06:L78",
+      "GAP-14:L148",
+      "GAP-14:L149",
+      "GAP-14:L150",
+      "GAP-14:L151",
+      "GAP-14:L152",
+      "GAP-14:L153",
+      "GAP-14:L154",
+      "GAP-14:L155",
+      "GAP-14:L156",
+      "GAP-18:L260",
+      "GAP-18:L261",
+      "GAP-18:L262",
+      "GAP-18:L263",
+      "GAP-18:L264",
+      "GAP-18:L265",
+      "GAP-18:L266",
+      "GAP-18:L267",
+      "GAP-18:L268",
+      "GAP-18:L269"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "SUPPORTED WITH CONDITIONS",
+    "maintained_api_contracts": [
+      "GET /catalog/skus/{skuId}"
+    ],
+    "maintained_entities": [
+      "SKU",
+      "ProductDocument",
+      "Lot"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-WEB-SS03",
+    "owner": "features/F03.md",
+    "source_decisions": "GAP-06/GAP-21/GAP-30",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      4
+    ],
+    "source_clauses": [
+      "GAP-06:L76",
+      "GAP-06:L77",
+      "GAP-06:L78",
+      "GAP-21:L301",
+      "GAP-21:L302",
+      "GAP-21:L303",
+      "GAP-21:L304",
+      "GAP-21:L305",
+      "GAP-21:L306",
+      "GAP-21:L307",
+      "GAP-21:L308",
+      "GAP-21:L309",
+      "GAP-30:L421",
+      "GAP-30:L422",
+      "GAP-30:L423",
+      "GAP-30:L424",
+      "GAP-30:L425",
+      "GAP-30:L426",
+      "GAP-30:L427",
+      "GAP-30:L428",
+      "GAP-30:L429"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "GAP-21 ADDITION REQUIRED",
+    "maintained_api_contracts": [
+      "POST /auth/register",
+      "POST /orders"
+    ],
+    "maintained_entities": [
+      "CustomerAccount",
+      "BuyerEligibility",
+      "DeliveryAddress",
+      "Order"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-WEB-SS04",
+    "owner": "features/F03.md",
+    "source_decisions": "GAP-07/GAP-14/GAP-16/GAP-35",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      5
+    ],
+    "source_clauses": [
+      "GAP-07:L84",
+      "GAP-07:L85",
+      "GAP-07:L86",
+      "GAP-14:L148",
+      "GAP-14:L149",
+      "GAP-14:L150",
+      "GAP-14:L151",
+      "GAP-14:L152",
+      "GAP-14:L153",
+      "GAP-14:L154",
+      "GAP-14:L155",
+      "GAP-14:L156",
+      "GAP-16:L176",
+      "GAP-16:L177",
+      "GAP-16:L178",
+      "GAP-16:L179",
+      "GAP-16:L180",
+      "GAP-16:L181",
+      "GAP-16:L182",
+      "GAP-16:L184",
+      "GAP-35:L489",
+      "GAP-35:L490",
+      "GAP-35:L491",
+      "GAP-35:L492",
+      "GAP-35:L493",
+      "GAP-35:L494",
+      "GAP-35:L495",
+      "GAP-35:L496",
+      "GAP-35:L497",
+      "GAP-35:L498"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "NUMERIC EXAMPLE NOT APPROVED",
+    "maintained_api_contracts": [
+      "POST /orders"
+    ],
+    "maintained_entities": [
+      "Cart",
+      "CartLine",
+      "OrderLine",
+      "DeliveryAddress"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-WEB-SS05",
+    "owner": "features/F03.md",
+    "source_decisions": "GAP-07/GAP-14/GAP-17",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      6
+    ],
+    "source_clauses": [
+      "GAP-07:L84",
+      "GAP-07:L85",
+      "GAP-07:L86",
+      "GAP-14:L148",
+      "GAP-14:L149",
+      "GAP-14:L150",
+      "GAP-14:L151",
+      "GAP-14:L152",
+      "GAP-14:L153",
+      "GAP-14:L154",
+      "GAP-14:L155",
+      "GAP-14:L156",
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "PROVIDER DEPENDENCY",
+    "maintained_api_contracts": [
+      "POST /checkout/holds",
+      "POST /orders",
+      "POST /webhooks/payment"
+    ],
+    "maintained_entities": [
+      "Order",
+      "Reservation",
+      "PaymentAttempt"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-WEB-SS06",
+    "owner": "features/F12.md",
+    "source_decisions": "GAP-12/GAP-13/GAP-19/GAP-24",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      7
+    ],
+    "source_clauses": [
+      "GAP-12:L124",
+      "GAP-12:L125",
+      "GAP-12:L126",
+      "GAP-12:L127",
+      "GAP-13:L133",
+      "GAP-13:L134",
+      "GAP-13:L135",
+      "GAP-13:L136",
+      "GAP-13:L137",
+      "GAP-13:L138",
+      "GAP-13:L139",
+      "GAP-13:L140",
+      "GAP-13:L141",
+      "GAP-13:L142",
+      "GAP-19:L274",
+      "GAP-19:L275",
+      "GAP-19:L276",
+      "GAP-19:L277",
+      "GAP-19:L278",
+      "GAP-19:L279",
+      "GAP-19:L280",
+      "GAP-19:L281",
+      "GAP-19:L282",
+      "GAP-19:L283",
+      "GAP-19:L284",
+      "GAP-24:L339",
+      "GAP-24:L340",
+      "GAP-24:L341",
+      "GAP-24:L342",
+      "GAP-24:L343",
+      "GAP-24:L344",
+      "GAP-24:L345",
+      "GAP-24:L346",
+      "GAP-24:L347",
+      "GAP-24:L348",
+      "GAP-24:L349"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "SLA NOT APPROVED",
+    "maintained_api_contracts": [
+      "GET /orders/{id}",
+      "POST /orders/{id}/cancel",
+      "POST /returns",
+      "POST /support-cases",
+      "GET /support-cases/{id}"
+    ],
+    "maintained_entities": [
+      "Order",
+      "ReturnCase",
+      "Refund",
+      "SupportCase",
+      "CaseEvent"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-MOB-SS01",
+    "owner": "features/F02.md",
+    "source_decisions": "GAP-06/GAP-14/GAP-18/GAP-23",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      8
+    ],
+    "source_clauses": [
+      "GAP-06:L76",
+      "GAP-06:L77",
+      "GAP-06:L78",
+      "GAP-14:L148",
+      "GAP-14:L149",
+      "GAP-14:L150",
+      "GAP-14:L151",
+      "GAP-14:L152",
+      "GAP-14:L153",
+      "GAP-14:L154",
+      "GAP-14:L155",
+      "GAP-14:L156",
+      "GAP-18:L260",
+      "GAP-18:L261",
+      "GAP-18:L262",
+      "GAP-18:L263",
+      "GAP-18:L264",
+      "GAP-18:L265",
+      "GAP-18:L266",
+      "GAP-18:L267",
+      "GAP-18:L268",
+      "GAP-18:L269",
+      "GAP-23:L325",
+      "GAP-23:L326",
+      "GAP-23:L327",
+      "GAP-23:L328",
+      "GAP-23:L329",
+      "GAP-23:L330",
+      "GAP-23:L331",
+      "GAP-23:L332",
+      "GAP-23:L333",
+      "GAP-23:L334"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "SUPPORTED WITH CONDITIONS",
+    "maintained_api_contracts": [
+      "GET /catalog/skus",
+      "GET /catalog/skus/{skuId}"
+    ],
+    "maintained_entities": [
+      "SKU",
+      "StockBalance",
+      "ProductDocument"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-MOB-SS02",
+    "owner": "features/F03.md",
+    "source_decisions": "GAP-07/GAP-14/GAP-17/GAP-21/GAP-30",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      9
+    ],
+    "source_clauses": [
+      "GAP-07:L84",
+      "GAP-07:L85",
+      "GAP-07:L86",
+      "GAP-14:L148",
+      "GAP-14:L149",
+      "GAP-14:L150",
+      "GAP-14:L151",
+      "GAP-14:L152",
+      "GAP-14:L153",
+      "GAP-14:L154",
+      "GAP-14:L155",
+      "GAP-14:L156",
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224",
+      "GAP-21:L301",
+      "GAP-21:L302",
+      "GAP-21:L303",
+      "GAP-21:L304",
+      "GAP-21:L305",
+      "GAP-21:L306",
+      "GAP-21:L307",
+      "GAP-21:L308",
+      "GAP-21:L309",
+      "GAP-30:L421",
+      "GAP-30:L422",
+      "GAP-30:L423",
+      "GAP-30:L424",
+      "GAP-30:L425",
+      "GAP-30:L426",
+      "GAP-30:L427",
+      "GAP-30:L428",
+      "GAP-30:L429"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "PROVIDER DEPENDENCY",
+    "maintained_api_contracts": [
+      "POST /checkout/holds",
+      "POST /orders",
+      "POST /webhooks/payment"
+    ],
+    "maintained_entities": [
+      "CustomerAccount",
+      "Cart",
+      "Order",
+      "Reservation",
+      "PaymentAttempt",
+      "DeliveryAddress"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-MOB-SS03",
+    "owner": "features/F12.md",
+    "source_decisions": "GAP-12/GAP-13/GAP-24/GAP-28",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      10
+    ],
+    "source_clauses": [
+      "GAP-12:L124",
+      "GAP-12:L125",
+      "GAP-12:L126",
+      "GAP-12:L127",
+      "GAP-13:L133",
+      "GAP-13:L134",
+      "GAP-13:L135",
+      "GAP-13:L136",
+      "GAP-13:L137",
+      "GAP-13:L138",
+      "GAP-13:L139",
+      "GAP-13:L140",
+      "GAP-13:L141",
+      "GAP-13:L142",
+      "GAP-24:L339",
+      "GAP-24:L340",
+      "GAP-24:L341",
+      "GAP-24:L342",
+      "GAP-24:L343",
+      "GAP-24:L344",
+      "GAP-24:L345",
+      "GAP-24:L346",
+      "GAP-24:L347",
+      "GAP-24:L348",
+      "GAP-24:L349",
+      "GAP-28:L394",
+      "GAP-28:L395",
+      "GAP-28:L396",
+      "GAP-28:L397",
+      "GAP-28:L398",
+      "GAP-28:L399",
+      "GAP-28:L400",
+      "GAP-28:L401",
+      "GAP-28:L402"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "SUPPORTED WITH CONDITIONS",
+    "maintained_api_contracts": [
+      "GET /orders/{id}",
+      "POST /orders/{id}/cancel",
+      "POST /returns",
+      "POST /support-cases",
+      "GET /support-cases/{id}"
+    ],
+    "maintained_entities": [
+      "Order",
+      "ReturnCase",
+      "Refund",
+      "SupportCase",
+      "CaseEvent"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-ADM-SS01",
+    "owner": "features/F07.md",
+    "source_decisions": "GAP-05/GAP-15",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      11
+    ],
+    "source_clauses": [
+      "GAP-05:L68",
+      "GAP-05:L69",
+      "GAP-05:L70",
+      "GAP-15:L162",
+      "GAP-15:L163",
+      "GAP-15:L164",
+      "GAP-15:L165",
+      "GAP-15:L166",
+      "GAP-15:L167",
+      "GAP-15:L168",
+      "GAP-15:L169",
+      "GAP-15:L170"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "MANUAL ALLOWED CONDITIONALLY",
+    "maintained_api_contracts": [
+      "POST /admin/purchase-orders",
+      "POST /admin/purchase-orders/{id}/approve"
+    ],
+    "maintained_entities": [
+      "PurchaseOrder",
+      "DistributorQuote",
+      "Approval"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-ADM-SS02",
+    "owner": "features/F06.md",
+    "source_decisions": "GAP-14/GAP-15",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      12
+    ],
+    "source_clauses": [
+      "GAP-14:L148",
+      "GAP-14:L149",
+      "GAP-14:L150",
+      "GAP-14:L151",
+      "GAP-14:L152",
+      "GAP-14:L153",
+      "GAP-14:L154",
+      "GAP-14:L155",
+      "GAP-14:L156",
+      "GAP-15:L162",
+      "GAP-15:L163",
+      "GAP-15:L164",
+      "GAP-15:L165",
+      "GAP-15:L166",
+      "GAP-15:L167",
+      "GAP-15:L168",
+      "GAP-15:L169",
+      "GAP-15:L170"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "SUPPORTED WITH CONDITIONS",
+    "maintained_api_contracts": [
+      "POST /admin/receipts"
+    ],
+    "maintained_entities": [
+      "GoodsReceipt",
+      "ReceiptLine",
+      "Lot",
+      "QCRecord"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-ADM-SS03",
+    "owner": "features/F06.md",
+    "source_decisions": "GAP-14",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      13
+    ],
+    "source_clauses": [
+      "GAP-14:L148",
+      "GAP-14:L149",
+      "GAP-14:L150",
+      "GAP-14:L151",
+      "GAP-14:L152",
+      "GAP-14:L153",
+      "GAP-14:L154",
+      "GAP-14:L155",
+      "GAP-14:L156"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "PROPOSED AC CONFLICT",
+    "maintained_api_contracts": [
+      "POST /admin/stock-adjustments/{id}/approve"
+    ],
+    "maintained_entities": [
+      "StockBalance",
+      "StockCount",
+      "StockAdjustment",
+      "StockMovement"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-ADM-SS04",
+    "owner": "features/F02.md",
+    "source_decisions": "GAP-03/GAP-06/GAP-15",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      14
+    ],
+    "source_clauses": [
+      "GAP-03:L54",
+      "GAP-03:L55",
+      "GAP-06:L76",
+      "GAP-06:L77",
+      "GAP-06:L78",
+      "GAP-15:L162",
+      "GAP-15:L163",
+      "GAP-15:L164",
+      "GAP-15:L165",
+      "GAP-15:L166",
+      "GAP-15:L167",
+      "GAP-15:L168",
+      "GAP-15:L169",
+      "GAP-15:L170"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "PROPOSED TIER NOT LEGAL",
+    "maintained_api_contracts": [
+      "POST /admin/skus/{id}/publish"
+    ],
+    "maintained_entities": [
+      "SKU",
+      "ProductDocument",
+      "QCRecord"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-ADM-SS05",
+    "owner": "features/F10.md",
+    "source_decisions": "GAP-14/GAP-16",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      15
+    ],
+    "source_clauses": [
+      "GAP-14:L148",
+      "GAP-14:L149",
+      "GAP-14:L150",
+      "GAP-14:L151",
+      "GAP-14:L152",
+      "GAP-14:L153",
+      "GAP-14:L154",
+      "GAP-14:L155",
+      "GAP-14:L156",
+      "GAP-16:L176",
+      "GAP-16:L177",
+      "GAP-16:L178",
+      "GAP-16:L179",
+      "GAP-16:L180",
+      "GAP-16:L181",
+      "GAP-16:L182",
+      "GAP-16:L184"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER APPROVAL MISSING",
+    "maintained_api_contracts": [
+      "POST /admin/prices/{id}/approve"
+    ],
+    "maintained_entities": [
+      "PriceChange",
+      "LandedCostAllocation",
+      "Approval"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-ADM-SS06",
+    "owner": "features/F05.md",
+    "source_decisions": "GAP-14/GAP-25/GAP-12",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      16
+    ],
+    "source_clauses": [
+      "GAP-12:L124",
+      "GAP-12:L125",
+      "GAP-12:L126",
+      "GAP-12:L127",
+      "GAP-14:L148",
+      "GAP-14:L149",
+      "GAP-14:L150",
+      "GAP-14:L151",
+      "GAP-14:L152",
+      "GAP-14:L153",
+      "GAP-14:L154",
+      "GAP-14:L155",
+      "GAP-14:L156",
+      "GAP-25:L354",
+      "GAP-25:L355",
+      "GAP-25:L356",
+      "GAP-25:L357",
+      "GAP-25:L358",
+      "GAP-25:L359",
+      "GAP-25:L360",
+      "GAP-25:L361",
+      "GAP-25:L362"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "SUPPORTED WITH CONDITIONS",
+    "maintained_api_contracts": [
+      "POST /admin/picks",
+      "POST /admin/orders/{id}/dispatch"
+    ],
+    "maintained_entities": [
+      "Order",
+      "PickPack",
+      "Lot",
+      "Shipment"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-ADM-SS07",
+    "owner": "features/F05.md",
+    "source_decisions": "GAP-08/GAP-12/GAP-25",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      17
+    ],
+    "source_clauses": [
+      "GAP-08:L92",
+      "GAP-08:L93",
+      "GAP-12:L124",
+      "GAP-12:L125",
+      "GAP-12:L126",
+      "GAP-12:L127",
+      "GAP-25:L354",
+      "GAP-25:L355",
+      "GAP-25:L356",
+      "GAP-25:L357",
+      "GAP-25:L358",
+      "GAP-25:L359",
+      "GAP-25:L360",
+      "GAP-25:L361",
+      "GAP-25:L362"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "MANUAL ALLOWED CONDITIONALLY",
+    "maintained_api_contracts": [
+      "POST /admin/shipments/{id}/attempts"
+    ],
+    "maintained_entities": [
+      "Shipment",
+      "DeliveryAttempt",
+      "NotificationEvent"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-ADM-SS08",
+    "owner": "features/F08.md",
+    "source_decisions": "GAP-07/GAP-17",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      18
+    ],
+    "source_clauses": [
+      "GAP-07:L84",
+      "GAP-07:L85",
+      "GAP-07:L86",
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "STATUS SEPARATION REQUIRED",
+    "maintained_api_contracts": [
+      "POST /webhooks/payment",
+      "POST /admin/reconciliations"
+    ],
+    "maintained_entities": [
+      "PaymentAttempt",
+      "CODCollection",
+      "Settlement",
+      "FinanceEntry"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-ADM-SS09",
+    "owner": "features/F08.md",
+    "source_decisions": "GAP-17 Q1–Q20",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      19
+    ],
+    "source_clauses": [
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "MANUAL ALLOWED CONDITIONALLY",
+    "maintained_api_contracts": [
+      "POST /admin/reconciliations"
+    ],
+    "maintained_entities": [
+      "Reconciliation",
+      "FinanceVariance",
+      "Settlement",
+      "CODCollection"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-ADM-SS10",
+    "owner": "features/F09.md",
+    "source_decisions": "GAP-13/GAP-17/GAP-34",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      20
+    ],
+    "source_clauses": [
+      "GAP-13:L133",
+      "GAP-13:L134",
+      "GAP-13:L135",
+      "GAP-13:L136",
+      "GAP-13:L137",
+      "GAP-13:L138",
+      "GAP-13:L139",
+      "GAP-13:L140",
+      "GAP-13:L141",
+      "GAP-13:L142",
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224",
+      "GAP-34:L474",
+      "GAP-34:L475",
+      "GAP-34:L476",
+      "GAP-34:L477",
+      "GAP-34:L478",
+      "GAP-34:L479",
+      "GAP-34:L480",
+      "GAP-34:L481",
+      "GAP-34:L482",
+      "GAP-34:L483",
+      "GAP-34:L484"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "EXPAND RETURNS CLASSES",
+    "maintained_api_contracts": [
+      "POST /returns",
+      "POST /admin/returns/{id}/qc",
+      "POST /admin/refunds",
+      "POST /admin/distributor-claims"
+    ],
+    "maintained_entities": [
+      "ReturnCase",
+      "Refund",
+      "DistributorClaim",
+      "CreditNote"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-ADM-SS11",
+    "owner": "features/F14.md",
+    "source_decisions": "GAP-11/GAP-14/GAP-15/GAP-17",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      21
+    ],
+    "source_clauses": [
+      "GAP-11:L116",
+      "GAP-11:L117",
+      "GAP-11:L118",
+      "GAP-14:L148",
+      "GAP-14:L149",
+      "GAP-14:L150",
+      "GAP-14:L151",
+      "GAP-14:L152",
+      "GAP-14:L153",
+      "GAP-14:L154",
+      "GAP-14:L155",
+      "GAP-14:L156",
+      "GAP-15:L162",
+      "GAP-15:L163",
+      "GAP-15:L164",
+      "GAP-15:L165",
+      "GAP-15:L166",
+      "GAP-15:L167",
+      "GAP-15:L168",
+      "GAP-15:L169",
+      "GAP-15:L170",
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "PROPOSED THRESHOLD NOT APPROVED",
+    "maintained_api_contracts": [
+      "POST /admin/auth/login",
+      "POST /admin/approvals/{id}/approve",
+      "GET /admin/audit-events"
+    ],
+    "maintained_entities": [
+      "AdminUser",
+      "AdminRoleAssignment",
+      "Approval",
+      "AuditEvent"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-ADM-SS12",
+    "owner": "features/F11.md",
+    "source_decisions": "GAP-10/GAP-16/GAP-17",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      22
+    ],
+    "source_clauses": [
+      "GAP-10:L106",
+      "GAP-10:L107",
+      "GAP-10:L108",
+      "GAP-10:L109",
+      "GAP-10:L110",
+      "GAP-16:L176",
+      "GAP-16:L177",
+      "GAP-16:L178",
+      "GAP-16:L179",
+      "GAP-16:L180",
+      "GAP-16:L181",
+      "GAP-16:L182",
+      "GAP-16:L184",
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "MANUAL ALLOWED CONDITIONALLY",
+    "maintained_api_contracts": [
+      "GET /admin/reports/pilot"
+    ],
+    "maintained_entities": [
+      "OrderContribution",
+      "Order",
+      "FinanceEntry",
+      "StockCount",
+      "Shipment"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-ACC-001",
+    "owner": "features/F01.md",
+    "source_decisions": "GAP-21/GAP-06",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      23
+    ],
+    "source_clauses": [
+      "GAP-06:L76",
+      "GAP-06:L77",
+      "GAP-06:L78",
+      "GAP-21:L301",
+      "GAP-21:L302",
+      "GAP-21:L303",
+      "GAP-21:L304",
+      "GAP-21:L305",
+      "GAP-21:L306",
+      "GAP-21:L307",
+      "GAP-21:L308",
+      "GAP-21:L309"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /auth/session",
+      "POST /orders"
+    ],
+    "maintained_entities": [
+      "CustomerAccount",
+      "BuyerEligibility"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-ACC-002",
+    "owner": "features/F03.md",
+    "source_decisions": "GAP-30",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      24
+    ],
+    "source_clauses": [
+      "GAP-30:L421",
+      "GAP-30:L422",
+      "GAP-30:L423",
+      "GAP-30:L424",
+      "GAP-30:L425",
+      "GAP-30:L426",
+      "GAP-30:L427",
+      "GAP-30:L428",
+      "GAP-30:L429"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /orders"
+    ],
+    "maintained_entities": [
+      "DeliveryAddress",
+      "Order"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-ACC-003",
+    "owner": "features/F13.md",
+    "source_decisions": "GAP-18",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      25
+    ],
+    "source_clauses": [
+      "GAP-18:L260",
+      "GAP-18:L261",
+      "GAP-18:L262",
+      "GAP-18:L263",
+      "GAP-18:L264",
+      "GAP-18:L265",
+      "GAP-18:L266",
+      "GAP-18:L267",
+      "GAP-18:L268",
+      "GAP-18:L269"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [],
+    "maintained_entities": [],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-ACC-004",
+    "owner": "features/F13.md",
+    "source_decisions": "GAP-22",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      26
+    ],
+    "source_clauses": [
+      "GAP-22:L314",
+      "GAP-22:L315",
+      "GAP-22:L316",
+      "GAP-22:L317",
+      "GAP-22:L318",
+      "GAP-22:L319",
+      "GAP-22:L320"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [],
+    "maintained_entities": [],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-CAT-001",
+    "owner": "features/F02.md",
+    "source_decisions": "GAP-23/GAP-14",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      27
+    ],
+    "source_clauses": [
+      "GAP-14:L148",
+      "GAP-14:L149",
+      "GAP-14:L150",
+      "GAP-14:L151",
+      "GAP-14:L152",
+      "GAP-14:L153",
+      "GAP-14:L154",
+      "GAP-14:L155",
+      "GAP-14:L156",
+      "GAP-23:L325",
+      "GAP-23:L326",
+      "GAP-23:L327",
+      "GAP-23:L328",
+      "GAP-23:L329",
+      "GAP-23:L330",
+      "GAP-23:L331",
+      "GAP-23:L332",
+      "GAP-23:L333",
+      "GAP-23:L334"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "GET /catalog/skus"
+    ],
+    "maintained_entities": [
+      "SKU",
+      "StockBalance"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-CAT-002",
+    "owner": "features/F02.md",
+    "source_decisions": "GAP-23",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      28
+    ],
+    "source_clauses": [
+      "GAP-23:L325",
+      "GAP-23:L326",
+      "GAP-23:L327",
+      "GAP-23:L328",
+      "GAP-23:L329",
+      "GAP-23:L330",
+      "GAP-23:L331",
+      "GAP-23:L332",
+      "GAP-23:L333",
+      "GAP-23:L334"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /restock-interests"
+    ],
+    "maintained_entities": [
+      "RestockInterest"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-CAT-003",
+    "owner": "features/F02.md",
+    "source_decisions": "GAP-03/GAP-06/GAP-15",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      29
+    ],
+    "source_clauses": [
+      "GAP-03:L54",
+      "GAP-03:L55",
+      "GAP-06:L76",
+      "GAP-06:L77",
+      "GAP-06:L78",
+      "GAP-15:L162",
+      "GAP-15:L163",
+      "GAP-15:L164",
+      "GAP-15:L165",
+      "GAP-15:L166",
+      "GAP-15:L167",
+      "GAP-15:L168",
+      "GAP-15:L169",
+      "GAP-15:L170"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /admin/skus/{id}/publish"
+    ],
+    "maintained_entities": [
+      "SKU",
+      "ProductDocument"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-ORD-001",
+    "owner": "features/F04.md",
+    "source_decisions": "GAP-12",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      30
+    ],
+    "source_clauses": [
+      "GAP-12:L124",
+      "GAP-12:L125",
+      "GAP-12:L126",
+      "GAP-12:L127"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /orders/{id}/cancel"
+    ],
+    "maintained_entities": [
+      "Order"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-ORD-002",
+    "owner": "features/F04.md",
+    "source_decisions": "GAP-24",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      31
+    ],
+    "source_clauses": [
+      "GAP-24:L339",
+      "GAP-24:L340",
+      "GAP-24:L341",
+      "GAP-24:L342",
+      "GAP-24:L343",
+      "GAP-24:L344",
+      "GAP-24:L345",
+      "GAP-24:L346",
+      "GAP-24:L347",
+      "GAP-24:L348",
+      "GAP-24:L349"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /orders/{id}/amendment-requests"
+    ],
+    "maintained_entities": [
+      "OrderAmendment",
+      "Order"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-ORD-003",
+    "owner": "features/F05.md",
+    "source_decisions": "GAP-25",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      32
+    ],
+    "source_clauses": [
+      "GAP-25:L354",
+      "GAP-25:L355",
+      "GAP-25:L356",
+      "GAP-25:L357",
+      "GAP-25:L358",
+      "GAP-25:L359",
+      "GAP-25:L360",
+      "GAP-25:L361",
+      "GAP-25:L362"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /admin/orders/{id}/dispatch"
+    ],
+    "maintained_entities": [
+      "Shipment",
+      "PickPack"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-ORD-004",
+    "owner": "features/F04.md",
+    "source_decisions": "GAP-26/GAP-37",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      33
+    ],
+    "source_clauses": [
+      "GAP-26:L367",
+      "GAP-26:L368",
+      "GAP-26:L369",
+      "GAP-26:L370",
+      "GAP-26:L371",
+      "GAP-26:L372",
+      "GAP-26:L373",
+      "GAP-26:L374",
+      "GAP-26:L375",
+      "GAP-26:L376",
+      "GAP-37:L515",
+      "GAP-37:L516",
+      "GAP-37:L517",
+      "GAP-37:L518",
+      "GAP-37:L519",
+      "GAP-37:L520",
+      "GAP-37:L521",
+      "GAP-37:L522"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /orders/{id}/reorder-cart"
+    ],
+    "maintained_entities": [
+      "Cart",
+      "Order"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-ORD-005",
+    "owner": "features/F03.md",
+    "source_decisions": "GAP-20",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      34
+    ],
+    "source_clauses": [
+      "GAP-20:L289",
+      "GAP-20:L290",
+      "GAP-20:L291",
+      "GAP-20:L292",
+      "GAP-20:L293",
+      "GAP-20:L294",
+      "GAP-20:L295",
+      "GAP-20:L296",
+      "GAP-20:L297"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /orders"
+    ],
+    "maintained_entities": [
+      "Order",
+      "OperatingHours"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-ORD-006",
+    "owner": "features/F03.md",
+    "source_decisions": "GAP-14",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      35
+    ],
+    "source_clauses": [
+      "GAP-14:L148",
+      "GAP-14:L149",
+      "GAP-14:L150",
+      "GAP-14:L151",
+      "GAP-14:L152",
+      "GAP-14:L153",
+      "GAP-14:L154",
+      "GAP-14:L155",
+      "GAP-14:L156"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /orders"
+    ],
+    "maintained_entities": [
+      "Order",
+      "Reservation"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-ORD-007",
+    "owner": "features/F03.md",
+    "source_decisions": "GAP-14/GAP-16",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      36
+    ],
+    "source_clauses": [
+      "GAP-14:L148",
+      "GAP-14:L149",
+      "GAP-14:L150",
+      "GAP-14:L151",
+      "GAP-14:L152",
+      "GAP-14:L153",
+      "GAP-14:L154",
+      "GAP-14:L155",
+      "GAP-14:L156",
+      "GAP-16:L176",
+      "GAP-16:L177",
+      "GAP-16:L178",
+      "GAP-16:L179",
+      "GAP-16:L180",
+      "GAP-16:L181",
+      "GAP-16:L182",
+      "GAP-16:L184"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /orders"
+    ],
+    "maintained_entities": [
+      "CartLine",
+      "OrderLine",
+      "Cart"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-ORD-008",
+    "owner": "features/F03.md",
+    "source_decisions": "GAP-14/GAP-17",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      37
+    ],
+    "source_clauses": [
+      "GAP-14:L148",
+      "GAP-14:L149",
+      "GAP-14:L150",
+      "GAP-14:L151",
+      "GAP-14:L152",
+      "GAP-14:L153",
+      "GAP-14:L154",
+      "GAP-14:L155",
+      "GAP-14:L156",
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /checkout/holds"
+    ],
+    "maintained_entities": [
+      "Reservation",
+      "PaymentAttempt"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-PAY-001",
+    "owner": "features/F08.md",
+    "source_decisions": "GAP-17 Q14",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      38
+    ],
+    "source_clauses": [
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /webhooks/payment"
+    ],
+    "maintained_entities": [
+      "PaymentAttempt",
+      "UnappliedReceipt"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-PAY-002",
+    "owner": "features/F08.md",
+    "source_decisions": "GAP-17 Q15",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      39
+    ],
+    "source_clauses": [
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /webhooks/payment"
+    ],
+    "maintained_entities": [
+      "PaymentAttempt",
+      "Reservation",
+      "Refund"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-PAY-003",
+    "owner": "features/F09.md",
+    "source_decisions": "GAP-13/GAP-17 Q9–Q11",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      40
+    ],
+    "source_clauses": [
+      "GAP-13:L133",
+      "GAP-13:L134",
+      "GAP-13:L135",
+      "GAP-13:L136",
+      "GAP-13:L137",
+      "GAP-13:L138",
+      "GAP-13:L139",
+      "GAP-13:L140",
+      "GAP-13:L141",
+      "GAP-13:L142",
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /admin/refunds/{id}/approve"
+    ],
+    "maintained_entities": [
+      "Refund",
+      "Approval",
+      "PaymentAttempt"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-PAY-004",
+    "owner": "features/F08.md",
+    "source_decisions": "GAP-17 Q12–Q13",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      41
+    ],
+    "source_clauses": [
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /admin/chargebacks"
+    ],
+    "maintained_entities": [
+      "Chargeback",
+      "FinanceEntry"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-PAY-005",
+    "owner": "features/F08.md",
+    "source_decisions": "GAP-17 Q5–Q7",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      42
+    ],
+    "source_clauses": [
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /admin/reconciliations"
+    ],
+    "maintained_entities": [
+      "CODCollection",
+      "Settlement"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-PAY-006",
+    "owner": "features/F08.md",
+    "source_decisions": "GAP-17 Q1–Q4",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      43
+    ],
+    "source_clauses": [
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /admin/reconciliations"
+    ],
+    "maintained_entities": [
+      "Reconciliation",
+      "FinanceVariance"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-PAY-007",
+    "owner": "features/F08.md",
+    "source_decisions": "GAP-17 Q16",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      44
+    ],
+    "source_clauses": [
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /admin/finance-adjustments"
+    ],
+    "maintained_entities": [
+      "FinanceEntry",
+      "Approval",
+      "AuditEvent"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-INV-001",
+    "owner": "features/F06.md",
+    "source_decisions": "GAP-14/GAP-15",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      45
+    ],
+    "source_clauses": [
+      "GAP-14:L148",
+      "GAP-14:L149",
+      "GAP-14:L150",
+      "GAP-14:L151",
+      "GAP-14:L152",
+      "GAP-14:L153",
+      "GAP-14:L154",
+      "GAP-14:L155",
+      "GAP-14:L156",
+      "GAP-15:L162",
+      "GAP-15:L163",
+      "GAP-15:L164",
+      "GAP-15:L165",
+      "GAP-15:L166",
+      "GAP-15:L167",
+      "GAP-15:L168",
+      "GAP-15:L169",
+      "GAP-15:L170"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /admin/receipts"
+    ],
+    "maintained_entities": [
+      "GoodsReceipt",
+      "Lot",
+      "QCRecord"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-INV-002",
+    "owner": "features/F06.md",
+    "source_decisions": "GAP-14",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      46
+    ],
+    "source_clauses": [
+      "GAP-14:L148",
+      "GAP-14:L149",
+      "GAP-14:L150",
+      "GAP-14:L151",
+      "GAP-14:L152",
+      "GAP-14:L153",
+      "GAP-14:L154",
+      "GAP-14:L155",
+      "GAP-14:L156"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /admin/picks"
+    ],
+    "maintained_entities": [
+      "Lot",
+      "Reservation"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-INV-003",
+    "owner": "features/F06.md",
+    "source_decisions": "GAP-14",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      47
+    ],
+    "source_clauses": [
+      "GAP-14:L148",
+      "GAP-14:L149",
+      "GAP-14:L150",
+      "GAP-14:L151",
+      "GAP-14:L152",
+      "GAP-14:L153",
+      "GAP-14:L154",
+      "GAP-14:L155",
+      "GAP-14:L156"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /admin/stock-adjustments/{id}/approve"
+    ],
+    "maintained_entities": [
+      "StockCount",
+      "StockAdjustment"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-INV-004",
+    "owner": "features/F06.md",
+    "source_decisions": "GAP-29",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      48
+    ],
+    "source_clauses": [
+      "GAP-29:L407",
+      "GAP-29:L408",
+      "GAP-29:L409",
+      "GAP-29:L410",
+      "GAP-29:L411",
+      "GAP-29:L412",
+      "GAP-29:L413",
+      "GAP-29:L414",
+      "GAP-29:L415",
+      "GAP-29:L416"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "GET /admin/alerts"
+    ],
+    "maintained_entities": [
+      "Lot",
+      "AdminAlert"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-INV-005",
+    "owner": "features/F06.md",
+    "source_decisions": "GAP-33",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      49
+    ],
+    "source_clauses": [
+      "GAP-33:L461",
+      "GAP-33:L463",
+      "GAP-33:L464",
+      "GAP-33:L465",
+      "GAP-33:L466",
+      "GAP-33:L467",
+      "GAP-33:L468",
+      "GAP-33:L469"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "GET /admin/alerts"
+    ],
+    "maintained_entities": [
+      "StockBalance",
+      "AdminAlert"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-PUR-001",
+    "owner": "features/F07.md",
+    "source_decisions": "GAP-15",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      50
+    ],
+    "source_clauses": [
+      "GAP-15:L162",
+      "GAP-15:L163",
+      "GAP-15:L164",
+      "GAP-15:L165",
+      "GAP-15:L166",
+      "GAP-15:L167",
+      "GAP-15:L168",
+      "GAP-15:L169",
+      "GAP-15:L170"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /admin/purchase-orders/{id}/approve"
+    ],
+    "maintained_entities": [
+      "PurchaseOrder",
+      "Approval"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-PUR-002",
+    "owner": "features/F07.md",
+    "source_decisions": "GAP-36",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      51
+    ],
+    "source_clauses": [
+      "GAP-36:L502",
+      "GAP-36:L503",
+      "GAP-36:L504",
+      "GAP-36:L505",
+      "GAP-36:L506",
+      "GAP-36:L507",
+      "GAP-36:L508",
+      "GAP-36:L509",
+      "GAP-36:L510",
+      "GAP-36:L511"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "GET /admin/distributor-quotes/compare"
+    ],
+    "maintained_entities": [
+      "DistributorQuote"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-PUR-003",
+    "owner": "features/F09.md",
+    "source_decisions": "GAP-34",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      52
+    ],
+    "source_clauses": [
+      "GAP-34:L474",
+      "GAP-34:L475",
+      "GAP-34:L476",
+      "GAP-34:L477",
+      "GAP-34:L478",
+      "GAP-34:L479",
+      "GAP-34:L480",
+      "GAP-34:L481",
+      "GAP-34:L482",
+      "GAP-34:L483",
+      "GAP-34:L484"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /admin/distributor-claims"
+    ],
+    "maintained_entities": [
+      "DistributorClaim",
+      "CreditNote"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-PUR-004",
+    "owner": "features/F07.md",
+    "source_decisions": "GAP-15",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      53
+    ],
+    "source_clauses": [
+      "GAP-15:L162",
+      "GAP-15:L163",
+      "GAP-15:L164",
+      "GAP-15:L165",
+      "GAP-15:L166",
+      "GAP-15:L167",
+      "GAP-15:L168",
+      "GAP-15:L169",
+      "GAP-15:L170"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /admin/landed-costs"
+    ],
+    "maintained_entities": [
+      "LandedCostAllocation",
+      "GoodsReceipt"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-RET-001",
+    "owner": "features/F09.md",
+    "source_decisions": "GAP-13",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      54
+    ],
+    "source_clauses": [
+      "GAP-13:L133",
+      "GAP-13:L134",
+      "GAP-13:L135",
+      "GAP-13:L136",
+      "GAP-13:L137",
+      "GAP-13:L138",
+      "GAP-13:L139",
+      "GAP-13:L140",
+      "GAP-13:L141",
+      "GAP-13:L142"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /admin/returns/{id}/qc"
+    ],
+    "maintained_entities": [
+      "ReturnCase",
+      "QCRecord",
+      "Lot"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-RET-002",
+    "owner": "features/F09.md",
+    "source_decisions": "GAP-13",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      55
+    ],
+    "source_clauses": [
+      "GAP-13:L133",
+      "GAP-13:L134",
+      "GAP-13:L135",
+      "GAP-13:L136",
+      "GAP-13:L137",
+      "GAP-13:L138",
+      "GAP-13:L139",
+      "GAP-13:L140",
+      "GAP-13:L141",
+      "GAP-13:L142"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /returns"
+    ],
+    "maintained_entities": [
+      "ReturnPolicy",
+      "ReturnCase"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-RET-003",
+    "owner": "features/F09.md",
+    "source_decisions": "GAP-13/GAP-34/GAP-17",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      56
+    ],
+    "source_clauses": [
+      "GAP-13:L133",
+      "GAP-13:L134",
+      "GAP-13:L135",
+      "GAP-13:L136",
+      "GAP-13:L137",
+      "GAP-13:L138",
+      "GAP-13:L139",
+      "GAP-13:L140",
+      "GAP-13:L141",
+      "GAP-13:L142",
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224",
+      "GAP-34:L474",
+      "GAP-34:L475",
+      "GAP-34:L476",
+      "GAP-34:L477",
+      "GAP-34:L478",
+      "GAP-34:L479",
+      "GAP-34:L480",
+      "GAP-34:L481",
+      "GAP-34:L482",
+      "GAP-34:L483",
+      "GAP-34:L484"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /admin/distributor-claims"
+    ],
+    "maintained_entities": [
+      "DistributorClaim",
+      "Refund"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-PRC-001",
+    "owner": "features/F10.md",
+    "source_decisions": "GAP-16",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      57
+    ],
+    "source_clauses": [
+      "GAP-16:L176",
+      "GAP-16:L177",
+      "GAP-16:L178",
+      "GAP-16:L179",
+      "GAP-16:L180",
+      "GAP-16:L181",
+      "GAP-16:L182",
+      "GAP-16:L184"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /admin/prices/{id}/approve"
+    ],
+    "maintained_entities": [
+      "PriceChange",
+      "Approval"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-PRC-002",
+    "owner": "features/F10.md",
+    "source_decisions": "GAP-16",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      58
+    ],
+    "source_clauses": [
+      "GAP-16:L176",
+      "GAP-16:L177",
+      "GAP-16:L178",
+      "GAP-16:L179",
+      "GAP-16:L180",
+      "GAP-16:L181",
+      "GAP-16:L182",
+      "GAP-16:L184"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /admin/promotions/{id}/approve"
+    ],
+    "maintained_entities": [
+      "PriceChange",
+      "Campaign"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-PRC-003",
+    "owner": "features/F10.md",
+    "source_decisions": "GAP-35",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      59
+    ],
+    "source_clauses": [
+      "GAP-35:L489",
+      "GAP-35:L490",
+      "GAP-35:L491",
+      "GAP-35:L492",
+      "GAP-35:L493",
+      "GAP-35:L494",
+      "GAP-35:L495",
+      "GAP-35:L496",
+      "GAP-35:L497",
+      "GAP-35:L498"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /admin/bundles"
+    ],
+    "maintained_entities": [
+      "Bundle",
+      "BundleLine"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-PRC-004",
+    "owner": "features/F10.md",
+    "source_decisions": "GAP-35/GAP-16",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      60
+    ],
+    "source_clauses": [
+      "GAP-16:L176",
+      "GAP-16:L177",
+      "GAP-16:L178",
+      "GAP-16:L179",
+      "GAP-16:L180",
+      "GAP-16:L181",
+      "GAP-16:L182",
+      "GAP-16:L184",
+      "GAP-35:L489",
+      "GAP-35:L490",
+      "GAP-35:L491",
+      "GAP-35:L492",
+      "GAP-35:L493",
+      "GAP-35:L494",
+      "GAP-35:L495",
+      "GAP-35:L496",
+      "GAP-35:L497",
+      "GAP-35:L498"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /admin/campaigns"
+    ],
+    "maintained_entities": [
+      "Campaign",
+      "Approval"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-ANL-001",
+    "owner": "features/F11.md",
+    "source_decisions": "GAP-16",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      61
+    ],
+    "source_clauses": [
+      "GAP-16:L176",
+      "GAP-16:L177",
+      "GAP-16:L178",
+      "GAP-16:L179",
+      "GAP-16:L180",
+      "GAP-16:L181",
+      "GAP-16:L182",
+      "GAP-16:L184"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "GET /admin/reports/pilot"
+    ],
+    "maintained_entities": [
+      "OrderContribution",
+      "LandedCostAllocation"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-ANL-002",
+    "owner": "features/F11.md",
+    "source_decisions": "GAP-10",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      62
+    ],
+    "source_clauses": [
+      "GAP-10:L106",
+      "GAP-10:L107",
+      "GAP-10:L108",
+      "GAP-10:L109",
+      "GAP-10:L110"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "GET /admin/reports/pilot"
+    ],
+    "maintained_entities": [
+      "Order",
+      "CustomerAccount"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-ANL-003",
+    "owner": "features/F11.md",
+    "source_decisions": "GAP-31",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      63
+    ],
+    "source_clauses": [
+      "GAP-31:L434",
+      "GAP-31:L435",
+      "GAP-31:L436",
+      "GAP-31:L437",
+      "GAP-31:L438",
+      "GAP-31:L439",
+      "GAP-31:L440",
+      "GAP-31:L441",
+      "GAP-31:L442"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "GET /admin/reports/delivery"
+    ],
+    "maintained_entities": [
+      "Shipment",
+      "DeliveryAttempt",
+      "LogisticsCost"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-ANL-004",
+    "owner": "features/F11.md",
+    "source_decisions": "GAP-32/GAP-16",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      64
+    ],
+    "source_clauses": [
+      "GAP-16:L176",
+      "GAP-16:L177",
+      "GAP-16:L178",
+      "GAP-16:L179",
+      "GAP-16:L180",
+      "GAP-16:L181",
+      "GAP-16:L182",
+      "GAP-16:L184",
+      "GAP-32:L447",
+      "GAP-32:L448",
+      "GAP-32:L449",
+      "GAP-32:L450",
+      "GAP-32:L451",
+      "GAP-32:L452",
+      "GAP-32:L453",
+      "GAP-32:L454",
+      "GAP-32:L455",
+      "GAP-32:L456"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "GET /admin/reports/margins"
+    ],
+    "maintained_entities": [
+      "OrderContribution",
+      "SKU",
+      "ReturnCase"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-AUD-001",
+    "owner": "features/F14.md",
+    "source_decisions": "GAP-17 Q17–Q19",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      65
+    ],
+    "source_clauses": [
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /admin/auth/login"
+    ],
+    "maintained_entities": [
+      "AdminUser",
+      "AuthFactor",
+      "AuditEvent"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-AUD-002",
+    "owner": "features/F14.md",
+    "source_decisions": "GAP-17 Q20",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      66
+    ],
+    "source_clauses": [
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "GET /admin/audit-events"
+    ],
+    "maintained_entities": [
+      "AuditEvent",
+      "SecurityReview"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-AUD-003",
+    "owner": "features/F14.md",
+    "source_decisions": "GOV-001/GAP-17 Q21",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      67
+    ],
+    "source_clauses": [
+      "GOV-001:L17",
+      "GOV-001:L18",
+      "GOV-001:L19",
+      "GOV-001:L20",
+      "GOV-001:L21",
+      "GOV-001:L22",
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [],
+    "maintained_entities": [
+      "BackupJob",
+      "RestoreTest"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-AUD-004",
+    "owner": "features/F14.md",
+    "source_decisions": "GAP-17/GAP-15",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      68
+    ],
+    "source_clauses": [
+      "GAP-15:L162",
+      "GAP-15:L163",
+      "GAP-15:L164",
+      "GAP-15:L165",
+      "GAP-15:L166",
+      "GAP-15:L167",
+      "GAP-15:L168",
+      "GAP-15:L169",
+      "GAP-15:L170",
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /admin/approvals/{id}/approve"
+    ],
+    "maintained_entities": [
+      "Approval",
+      "AdminUser"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-NTF-001",
+    "owner": "features/F13.md",
+    "source_decisions": "GAP-28",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      69
+    ],
+    "source_clauses": [
+      "GAP-28:L394",
+      "GAP-28:L395",
+      "GAP-28:L396",
+      "GAP-28:L397",
+      "GAP-28:L398",
+      "GAP-28:L399",
+      "GAP-28:L400",
+      "GAP-28:L401",
+      "GAP-28:L402"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /mobile/push-subscriptions"
+    ],
+    "maintained_entities": [
+      "PushSubscription",
+      "NotificationEvent"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-NTF-002",
+    "owner": "features/F13.md",
+    "source_decisions": "GAP-12",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      70
+    ],
+    "source_clauses": [
+      "GAP-12:L124",
+      "GAP-12:L125",
+      "GAP-12:L126",
+      "GAP-12:L127"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /admin/shipments/{id}/attempts"
+    ],
+    "maintained_entities": [
+      "NotificationEvent",
+      "DeliveryAttempt"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-NTF-003",
+    "owner": "features/F13.md",
+    "source_decisions": "GAP-17 Q10–Q11",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      71
+    ],
+    "source_clauses": [
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /admin/refunds"
+    ],
+    "maintained_entities": [
+      "Refund",
+      "NotificationEvent"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-COD-001",
+    "owner": "features/F05.md",
+    "source_decisions": "GAP-19",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      72
+    ],
+    "source_clauses": [
+      "GAP-19:L274",
+      "GAP-19:L275",
+      "GAP-19:L276",
+      "GAP-19:L277",
+      "GAP-19:L278",
+      "GAP-19:L279",
+      "GAP-19:L280",
+      "GAP-19:L281",
+      "GAP-19:L282",
+      "GAP-19:L283",
+      "GAP-19:L284"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /admin/cod-reviews/{id}/approve"
+    ],
+    "maintained_entities": [
+      "CODReviewCase",
+      "Approval"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-OUT-001",
+    "owner": "features/F01.md",
+    "source_decisions": "GAP-27",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      73
+    ],
+    "source_clauses": [
+      "GAP-27:L381",
+      "GAP-27:L382",
+      "GAP-27:L383",
+      "GAP-27:L384",
+      "GAP-27:L385",
+      "GAP-27:L386",
+      "GAP-27:L387",
+      "GAP-27:L388",
+      "GAP-27:L389"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "APPROVED SCOPE EXCLUSION",
+    "maintained_api_contracts": [],
+    "maintained_entities": [],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-OUT-002",
+    "owner": "features/F11.md",
+    "source_decisions": "GAP-37",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      74
+    ],
+    "source_clauses": [
+      "GAP-37:L515",
+      "GAP-37:L516",
+      "GAP-37:L517",
+      "GAP-37:L518",
+      "GAP-37:L519",
+      "GAP-37:L520",
+      "GAP-37:L521",
+      "GAP-37:L522"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "APPROVED SCOPE EXCLUSION",
+    "maintained_api_contracts": [
+      "GET /orders"
+    ],
+    "maintained_entities": [
+      "Order"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-OUT-003",
+    "owner": "features/F07.md",
+    "source_decisions": "GAP-00/SCOPE",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      75
+    ],
+    "source_clauses": [
+      "SCOPE:L26",
+      "SCOPE:L27",
+      "SCOPE:L28",
+      "SCOPE:L29",
+      "SCOPE:L30"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "APPROVED SCOPE EXCLUSION",
+    "maintained_api_contracts": [],
+    "maintained_entities": [],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "FR-ACC-005",
+    "owner": "features/F01.md",
+    "source_decisions": "DR-C02-CONTACT-001/GAP-21",
+    "original_workbook": "09_Requirements_Traceability_Matrix.xlsx",
+    "sheet": "FR_Traceability",
+    "rows": [
+      76
+    ],
+    "source_clauses": [
+      "GAP-21:L301",
+      "GAP-21:L302",
+      "GAP-21:L303",
+      "GAP-21:L304",
+      "GAP-21:L305",
+      "GAP-21:L306",
+      "GAP-21:L307",
+      "GAP-21:L308",
+      "GAP-21:L309"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "OWNER POLICY APPROVED; DESIGN NOT YET SIGNED",
+    "maintained_api_contracts": [
+      "POST /auth/register"
+    ],
+    "maintained_entities": [
+      "CustomerAccount"
+    ],
+    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-001",
+    "owner": "features/F07.md",
+    "source_decisions": "SCOPE",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      2
+    ],
+    "source_clauses": [
+      "SCOPE:L26",
+      "SCOPE:L27",
+      "SCOPE:L28",
+      "SCOPE:L29",
+      "SCOPE:L30"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-OUT-003"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-002",
+    "owner": "features/F01.md",
+    "source_decisions": "GAP-21",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      3
+    ],
+    "source_clauses": [
+      "GAP-21:L301",
+      "GAP-21:L302",
+      "GAP-21:L303",
+      "GAP-21:L304",
+      "GAP-21:L305",
+      "GAP-21:L306",
+      "GAP-21:L307",
+      "GAP-21:L308",
+      "GAP-21:L309"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-ACC-001"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-003",
+    "owner": "features/F01.md",
+    "source_decisions": "GAP-06",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      4
+    ],
+    "source_clauses": [
+      "GAP-06:L76",
+      "GAP-06:L77",
+      "GAP-06:L78"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-CAT-003"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-004",
+    "owner": "features/F02.md",
+    "source_decisions": "GAP-03/GAP-15",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      5
+    ],
+    "source_clauses": [
+      "GAP-03:L54",
+      "GAP-03:L55",
+      "GAP-15:L162",
+      "GAP-15:L163",
+      "GAP-15:L164",
+      "GAP-15:L165",
+      "GAP-15:L166",
+      "GAP-15:L167",
+      "GAP-15:L168",
+      "GAP-15:L169",
+      "GAP-15:L170"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-CAT-003"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-005",
+    "owner": "features/F02.md",
+    "source_decisions": "GAP-23",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      6
+    ],
+    "source_clauses": [
+      "GAP-23:L325",
+      "GAP-23:L326",
+      "GAP-23:L327",
+      "GAP-23:L328",
+      "GAP-23:L329",
+      "GAP-23:L330",
+      "GAP-23:L331",
+      "GAP-23:L332",
+      "GAP-23:L333",
+      "GAP-23:L334"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-CAT-001"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-006",
+    "owner": "features/F02.md",
+    "source_decisions": "GAP-23",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      7
+    ],
+    "source_clauses": [
+      "GAP-23:L325",
+      "GAP-23:L326",
+      "GAP-23:L327",
+      "GAP-23:L328",
+      "GAP-23:L329",
+      "GAP-23:L330",
+      "GAP-23:L331",
+      "GAP-23:L332",
+      "GAP-23:L333",
+      "GAP-23:L334"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-CAT-002"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-007",
+    "owner": "features/F03.md",
+    "source_decisions": "GAP-30",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      8
+    ],
+    "source_clauses": [
+      "GAP-30:L421",
+      "GAP-30:L422",
+      "GAP-30:L423",
+      "GAP-30:L424",
+      "GAP-30:L425",
+      "GAP-30:L426",
+      "GAP-30:L427",
+      "GAP-30:L428",
+      "GAP-30:L429"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-ACC-002"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-008",
+    "owner": "features/F13.md",
+    "source_decisions": "GAP-18",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      9
+    ],
+    "source_clauses": [
+      "GAP-18:L260",
+      "GAP-18:L261",
+      "GAP-18:L262",
+      "GAP-18:L263",
+      "GAP-18:L264",
+      "GAP-18:L265",
+      "GAP-18:L266",
+      "GAP-18:L267",
+      "GAP-18:L268",
+      "GAP-18:L269"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-ACC-003"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-009",
+    "owner": "features/F13.md",
+    "source_decisions": "GAP-22",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      10
+    ],
+    "source_clauses": [
+      "GAP-22:L314",
+      "GAP-22:L315",
+      "GAP-22:L316",
+      "GAP-22:L317",
+      "GAP-22:L318",
+      "GAP-22:L319",
+      "GAP-22:L320"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-ACC-004"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-010",
+    "owner": "features/F03.md",
+    "source_decisions": "GAP-20",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      11
+    ],
+    "source_clauses": [
+      "GAP-20:L289",
+      "GAP-20:L290",
+      "GAP-20:L291",
+      "GAP-20:L292",
+      "GAP-20:L293",
+      "GAP-20:L294",
+      "GAP-20:L295",
+      "GAP-20:L296",
+      "GAP-20:L297"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-ORD-005"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-011",
+    "owner": "features/F03.md",
+    "source_decisions": "GAP-14",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      12
+    ],
+    "source_clauses": [
+      "GAP-14:L148",
+      "GAP-14:L149",
+      "GAP-14:L150",
+      "GAP-14:L151",
+      "GAP-14:L152",
+      "GAP-14:L153",
+      "GAP-14:L154",
+      "GAP-14:L155",
+      "GAP-14:L156"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-ORD-007"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-012",
+    "owner": "features/F03.md",
+    "source_decisions": "GAP-14",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      13
+    ],
+    "source_clauses": [
+      "GAP-14:L148",
+      "GAP-14:L149",
+      "GAP-14:L150",
+      "GAP-14:L151",
+      "GAP-14:L152",
+      "GAP-14:L153",
+      "GAP-14:L154",
+      "GAP-14:L155",
+      "GAP-14:L156"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-ORD-007"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-013",
+    "owner": "features/F03.md",
+    "source_decisions": "GAP-14",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      14
+    ],
+    "source_clauses": [
+      "GAP-14:L148",
+      "GAP-14:L149",
+      "GAP-14:L150",
+      "GAP-14:L151",
+      "GAP-14:L152",
+      "GAP-14:L153",
+      "GAP-14:L154",
+      "GAP-14:L155",
+      "GAP-14:L156"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-ORD-008"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-014",
+    "owner": "features/F03.md",
+    "source_decisions": "GAP-07",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      15
+    ],
+    "source_clauses": [
+      "GAP-07:L84",
+      "GAP-07:L85",
+      "GAP-07:L86"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-PAY-001"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-015",
+    "owner": "features/F03.md",
+    "source_decisions": "GAP-14",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      16
+    ],
+    "source_clauses": [
+      "GAP-14:L148",
+      "GAP-14:L149",
+      "GAP-14:L150",
+      "GAP-14:L151",
+      "GAP-14:L152",
+      "GAP-14:L153",
+      "GAP-14:L154",
+      "GAP-14:L155",
+      "GAP-14:L156"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-ORD-006"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-016",
+    "owner": "features/F04.md",
+    "source_decisions": "GAP-12",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      17
+    ],
+    "source_clauses": [
+      "GAP-12:L124",
+      "GAP-12:L125",
+      "GAP-12:L126",
+      "GAP-12:L127"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-ORD-001"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-017",
+    "owner": "features/F04.md",
+    "source_decisions": "GAP-24",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      18
+    ],
+    "source_clauses": [
+      "GAP-24:L339",
+      "GAP-24:L340",
+      "GAP-24:L341",
+      "GAP-24:L342",
+      "GAP-24:L343",
+      "GAP-24:L344",
+      "GAP-24:L345",
+      "GAP-24:L346",
+      "GAP-24:L347",
+      "GAP-24:L348",
+      "GAP-24:L349"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-ORD-002"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-018",
+    "owner": "features/F04.md",
+    "source_decisions": "GAP-24/GAP-25",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      19
+    ],
+    "source_clauses": [
+      "GAP-24:L339",
+      "GAP-24:L340",
+      "GAP-24:L341",
+      "GAP-24:L342",
+      "GAP-24:L343",
+      "GAP-24:L344",
+      "GAP-24:L345",
+      "GAP-24:L346",
+      "GAP-24:L347",
+      "GAP-24:L348",
+      "GAP-24:L349",
+      "GAP-25:L354",
+      "GAP-25:L355",
+      "GAP-25:L356",
+      "GAP-25:L357",
+      "GAP-25:L358",
+      "GAP-25:L359",
+      "GAP-25:L360",
+      "GAP-25:L361",
+      "GAP-25:L362"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-ORD-002"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-019",
+    "owner": "features/F05.md",
+    "source_decisions": "GAP-25",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      20
+    ],
+    "source_clauses": [
+      "GAP-25:L354",
+      "GAP-25:L355",
+      "GAP-25:L356",
+      "GAP-25:L357",
+      "GAP-25:L358",
+      "GAP-25:L359",
+      "GAP-25:L360",
+      "GAP-25:L361",
+      "GAP-25:L362"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-ORD-003"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-020",
+    "owner": "features/F05.md",
+    "source_decisions": "GAP-12",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      21
+    ],
+    "source_clauses": [
+      "GAP-12:L124",
+      "GAP-12:L125",
+      "GAP-12:L126",
+      "GAP-12:L127"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-NTF-002"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-021",
+    "owner": "features/F05.md",
+    "source_decisions": "GAP-12",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      22
+    ],
+    "source_clauses": [
+      "GAP-12:L124",
+      "GAP-12:L125",
+      "GAP-12:L126",
+      "GAP-12:L127"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-ORD-003"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-022",
+    "owner": "features/F05.md",
+    "source_decisions": "GAP-19",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      23
+    ],
+    "source_clauses": [
+      "GAP-19:L274",
+      "GAP-19:L275",
+      "GAP-19:L276",
+      "GAP-19:L277",
+      "GAP-19:L278",
+      "GAP-19:L279",
+      "GAP-19:L280",
+      "GAP-19:L281",
+      "GAP-19:L282",
+      "GAP-19:L283",
+      "GAP-19:L284"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-COD-001"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-023",
+    "owner": "features/F04.md",
+    "source_decisions": "GAP-26",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      24
+    ],
+    "source_clauses": [
+      "GAP-26:L367",
+      "GAP-26:L368",
+      "GAP-26:L369",
+      "GAP-26:L370",
+      "GAP-26:L371",
+      "GAP-26:L372",
+      "GAP-26:L373",
+      "GAP-26:L374",
+      "GAP-26:L375",
+      "GAP-26:L376"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-ORD-004"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-024",
+    "owner": "features/F07.md",
+    "source_decisions": "GAP-15",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      25
+    ],
+    "source_clauses": [
+      "GAP-15:L162",
+      "GAP-15:L163",
+      "GAP-15:L164",
+      "GAP-15:L165",
+      "GAP-15:L166",
+      "GAP-15:L167",
+      "GAP-15:L168",
+      "GAP-15:L169",
+      "GAP-15:L170"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-PUR-001"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-025",
+    "owner": "features/F06.md",
+    "source_decisions": "GAP-15",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      26
+    ],
+    "source_clauses": [
+      "GAP-15:L162",
+      "GAP-15:L163",
+      "GAP-15:L164",
+      "GAP-15:L165",
+      "GAP-15:L166",
+      "GAP-15:L167",
+      "GAP-15:L168",
+      "GAP-15:L169",
+      "GAP-15:L170"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-INV-001"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-026",
+    "owner": "features/F06.md",
+    "source_decisions": "GAP-15",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      27
+    ],
+    "source_clauses": [
+      "GAP-15:L162",
+      "GAP-15:L163",
+      "GAP-15:L164",
+      "GAP-15:L165",
+      "GAP-15:L166",
+      "GAP-15:L167",
+      "GAP-15:L168",
+      "GAP-15:L169",
+      "GAP-15:L170"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-INV-001"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-027",
+    "owner": "features/F07.md",
+    "source_decisions": "GAP-15",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      28
+    ],
+    "source_clauses": [
+      "GAP-15:L162",
+      "GAP-15:L163",
+      "GAP-15:L164",
+      "GAP-15:L165",
+      "GAP-15:L166",
+      "GAP-15:L167",
+      "GAP-15:L168",
+      "GAP-15:L169",
+      "GAP-15:L170"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-PUR-004"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-028",
+    "owner": "features/F07.md",
+    "source_decisions": "GAP-15",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      29
+    ],
+    "source_clauses": [
+      "GAP-15:L162",
+      "GAP-15:L163",
+      "GAP-15:L164",
+      "GAP-15:L165",
+      "GAP-15:L166",
+      "GAP-15:L167",
+      "GAP-15:L168",
+      "GAP-15:L169",
+      "GAP-15:L170"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-PUR-001"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-029",
+    "owner": "features/F06.md",
+    "source_decisions": "GAP-14",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      30
+    ],
+    "source_clauses": [
+      "GAP-14:L148",
+      "GAP-14:L149",
+      "GAP-14:L150",
+      "GAP-14:L151",
+      "GAP-14:L152",
+      "GAP-14:L153",
+      "GAP-14:L154",
+      "GAP-14:L155",
+      "GAP-14:L156"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-INV-002"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-030",
+    "owner": "features/F06.md",
+    "source_decisions": "GAP-14",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      31
+    ],
+    "source_clauses": [
+      "GAP-14:L148",
+      "GAP-14:L149",
+      "GAP-14:L150",
+      "GAP-14:L151",
+      "GAP-14:L152",
+      "GAP-14:L153",
+      "GAP-14:L154",
+      "GAP-14:L155",
+      "GAP-14:L156"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-INV-003"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-031",
+    "owner": "features/F06.md",
+    "source_decisions": "GAP-14",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      32
+    ],
+    "source_clauses": [
+      "GAP-14:L148",
+      "GAP-14:L149",
+      "GAP-14:L150",
+      "GAP-14:L151",
+      "GAP-14:L152",
+      "GAP-14:L153",
+      "GAP-14:L154",
+      "GAP-14:L155",
+      "GAP-14:L156"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-INV-003"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-032",
+    "owner": "features/F06.md",
+    "source_decisions": "GAP-29",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      33
+    ],
+    "source_clauses": [
+      "GAP-29:L407",
+      "GAP-29:L408",
+      "GAP-29:L409",
+      "GAP-29:L410",
+      "GAP-29:L411",
+      "GAP-29:L412",
+      "GAP-29:L413",
+      "GAP-29:L414",
+      "GAP-29:L415",
+      "GAP-29:L416"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-INV-004"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-033",
+    "owner": "features/F06.md",
+    "source_decisions": "GAP-33",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      34
+    ],
+    "source_clauses": [
+      "GAP-33:L461",
+      "GAP-33:L463",
+      "GAP-33:L464",
+      "GAP-33:L465",
+      "GAP-33:L466",
+      "GAP-33:L467",
+      "GAP-33:L468",
+      "GAP-33:L469"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-INV-005"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-034",
+    "owner": "features/F10.md",
+    "source_decisions": "GAP-16",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      35
+    ],
+    "source_clauses": [
+      "GAP-16:L176",
+      "GAP-16:L177",
+      "GAP-16:L178",
+      "GAP-16:L179",
+      "GAP-16:L180",
+      "GAP-16:L181",
+      "GAP-16:L182",
+      "GAP-16:L184"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-PRC-001"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-035",
+    "owner": "features/F10.md",
+    "source_decisions": "GAP-16",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      36
+    ],
+    "source_clauses": [
+      "GAP-16:L176",
+      "GAP-16:L177",
+      "GAP-16:L178",
+      "GAP-16:L179",
+      "GAP-16:L180",
+      "GAP-16:L181",
+      "GAP-16:L182",
+      "GAP-16:L184"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-PRC-002"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-036",
+    "owner": "features/F11.md",
+    "source_decisions": "GAP-16",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      37
+    ],
+    "source_clauses": [
+      "GAP-16:L176",
+      "GAP-16:L177",
+      "GAP-16:L178",
+      "GAP-16:L179",
+      "GAP-16:L180",
+      "GAP-16:L181",
+      "GAP-16:L182",
+      "GAP-16:L184"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-ANL-001"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-037",
+    "owner": "features/F11.md",
+    "source_decisions": "GAP-16",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      38
+    ],
+    "source_clauses": [
+      "GAP-16:L176",
+      "GAP-16:L177",
+      "GAP-16:L178",
+      "GAP-16:L179",
+      "GAP-16:L180",
+      "GAP-16:L181",
+      "GAP-16:L182",
+      "GAP-16:L184"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-ANL-001"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-038",
+    "owner": "features/F11.md",
+    "source_decisions": "GAP-10",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      39
+    ],
+    "source_clauses": [
+      "GAP-10:L106",
+      "GAP-10:L107",
+      "GAP-10:L108",
+      "GAP-10:L109",
+      "GAP-10:L110"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-ANL-002"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-039",
+    "owner": "features/F09.md",
+    "source_decisions": "GAP-13",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      40
+    ],
+    "source_clauses": [
+      "GAP-13:L133",
+      "GAP-13:L134",
+      "GAP-13:L135",
+      "GAP-13:L136",
+      "GAP-13:L137",
+      "GAP-13:L138",
+      "GAP-13:L139",
+      "GAP-13:L140",
+      "GAP-13:L141",
+      "GAP-13:L142"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-RET-002"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-040",
+    "owner": "features/F09.md",
+    "source_decisions": "GAP-13",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      41
+    ],
+    "source_clauses": [
+      "GAP-13:L133",
+      "GAP-13:L134",
+      "GAP-13:L135",
+      "GAP-13:L136",
+      "GAP-13:L137",
+      "GAP-13:L138",
+      "GAP-13:L139",
+      "GAP-13:L140",
+      "GAP-13:L141",
+      "GAP-13:L142"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-RET-001"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-041",
+    "owner": "features/F09.md",
+    "source_decisions": "GAP-13",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      42
+    ],
+    "source_clauses": [
+      "GAP-13:L133",
+      "GAP-13:L134",
+      "GAP-13:L135",
+      "GAP-13:L136",
+      "GAP-13:L137",
+      "GAP-13:L138",
+      "GAP-13:L139",
+      "GAP-13:L140",
+      "GAP-13:L141",
+      "GAP-13:L142"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-RET-002"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-042",
+    "owner": "features/F09.md",
+    "source_decisions": "GAP-17 Q9–Q11",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      43
+    ],
+    "source_clauses": [
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-PAY-003"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-043",
+    "owner": "features/F09.md",
+    "source_decisions": "GAP-13",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      44
+    ],
+    "source_clauses": [
+      "GAP-13:L133",
+      "GAP-13:L134",
+      "GAP-13:L135",
+      "GAP-13:L136",
+      "GAP-13:L137",
+      "GAP-13:L138",
+      "GAP-13:L139",
+      "GAP-13:L140",
+      "GAP-13:L141",
+      "GAP-13:L142"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-PAY-003"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-044",
+    "owner": "features/F08.md",
+    "source_decisions": "GAP-17 Q1–Q2",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      45
+    ],
+    "source_clauses": [
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-PAY-006"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-045",
+    "owner": "features/F08.md",
+    "source_decisions": "GAP-17 Q3–Q4",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      46
+    ],
+    "source_clauses": [
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-PAY-006"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-046",
+    "owner": "features/F08.md",
+    "source_decisions": "GAP-17 Q5",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      47
+    ],
+    "source_clauses": [
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-PAY-005"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-047",
+    "owner": "features/F08.md",
+    "source_decisions": "GAP-17 Q6",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      48
+    ],
+    "source_clauses": [
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-PAY-005"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-048",
+    "owner": "features/F08.md",
+    "source_decisions": "GAP-17 Q7",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      49
+    ],
+    "source_clauses": [
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-PAY-005"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-049",
+    "owner": "features/F08.md",
+    "source_decisions": "GAP-17 Q8",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      50
+    ],
+    "source_clauses": [
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-PAY-001"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-050",
+    "owner": "features/F08.md",
+    "source_decisions": "GAP-17 Q9",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      51
+    ],
+    "source_clauses": [
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-PAY-003"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-051",
+    "owner": "features/F09.md",
+    "source_decisions": "GAP-17 Q10–Q11",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      52
+    ],
+    "source_clauses": [
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-PAY-003"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-052",
+    "owner": "features/F08.md",
+    "source_decisions": "GAP-17 Q12–Q13",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      53
+    ],
+    "source_clauses": [
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-PAY-004"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-053",
+    "owner": "features/F08.md",
+    "source_decisions": "GAP-17 Q14",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      54
+    ],
+    "source_clauses": [
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-PAY-001"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-054",
+    "owner": "features/F08.md",
+    "source_decisions": "GAP-17 Q15",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      55
+    ],
+    "source_clauses": [
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-PAY-002"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-055",
+    "owner": "features/F08.md",
+    "source_decisions": "GAP-17 Q16",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      56
+    ],
+    "source_clauses": [
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-PAY-007"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-056",
+    "owner": "features/F14.md",
+    "source_decisions": "GAP-17 Q17–Q18",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      57
+    ],
+    "source_clauses": [
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-AUD-001"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-057",
+    "owner": "features/F14.md",
+    "source_decisions": "GAP-17 Q19",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      58
+    ],
+    "source_clauses": [
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-AUD-001"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-058",
+    "owner": "features/F14.md",
+    "source_decisions": "GAP-17 Q20",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      59
+    ],
+    "source_clauses": [
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-AUD-002"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-059",
+    "owner": "features/F14.md",
+    "source_decisions": "GOV-001/GAP-17 Q21",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      60
+    ],
+    "source_clauses": [
+      "GOV-001:L17",
+      "GOV-001:L18",
+      "GOV-001:L19",
+      "GOV-001:L20",
+      "GOV-001:L21",
+      "GOV-001:L22",
+      "GAP-17:L190",
+      "GAP-17:L191",
+      "GAP-17:L192",
+      "GAP-17:L193",
+      "GAP-17:L194",
+      "GAP-17:L195",
+      "GAP-17:L196",
+      "GAP-17:L197",
+      "GAP-17:L199",
+      "GAP-17:L201",
+      "GAP-17:L203",
+      "GAP-17:L206",
+      "GAP-17:L208",
+      "GAP-17:L210",
+      "GAP-17:L212",
+      "GAP-17:L214",
+      "GAP-17:L216",
+      "GAP-17:L218",
+      "GAP-17:L220",
+      "GAP-17:L222",
+      "GAP-17:L224"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-AUD-003"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-060",
+    "owner": "features/F09.md",
+    "source_decisions": "GAP-34",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      61
+    ],
+    "source_clauses": [
+      "GAP-34:L474",
+      "GAP-34:L475",
+      "GAP-34:L476",
+      "GAP-34:L477",
+      "GAP-34:L478",
+      "GAP-34:L479",
+      "GAP-34:L480",
+      "GAP-34:L481",
+      "GAP-34:L482",
+      "GAP-34:L483",
+      "GAP-34:L484"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-PUR-003"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-061",
+    "owner": "features/F07.md",
+    "source_decisions": "GAP-36",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      62
+    ],
+    "source_clauses": [
+      "GAP-36:L502",
+      "GAP-36:L503",
+      "GAP-36:L504",
+      "GAP-36:L505",
+      "GAP-36:L506",
+      "GAP-36:L507",
+      "GAP-36:L508",
+      "GAP-36:L509",
+      "GAP-36:L510",
+      "GAP-36:L511"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-PUR-002"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-062",
+    "owner": "features/F10.md",
+    "source_decisions": "GAP-35/GAP-16",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      63
+    ],
+    "source_clauses": [
+      "GAP-16:L176",
+      "GAP-16:L177",
+      "GAP-16:L178",
+      "GAP-16:L179",
+      "GAP-16:L180",
+      "GAP-16:L181",
+      "GAP-16:L182",
+      "GAP-16:L184",
+      "GAP-35:L489",
+      "GAP-35:L490",
+      "GAP-35:L491",
+      "GAP-35:L492",
+      "GAP-35:L493",
+      "GAP-35:L494",
+      "GAP-35:L495",
+      "GAP-35:L496",
+      "GAP-35:L497",
+      "GAP-35:L498"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-PRC-003",
+      "FR-PRC-004"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-063",
+    "owner": "features/F11.md",
+    "source_decisions": "GAP-31",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      64
+    ],
+    "source_clauses": [
+      "GAP-31:L434",
+      "GAP-31:L435",
+      "GAP-31:L436",
+      "GAP-31:L437",
+      "GAP-31:L438",
+      "GAP-31:L439",
+      "GAP-31:L440",
+      "GAP-31:L441",
+      "GAP-31:L442"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-ANL-003"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-064",
+    "owner": "features/F11.md",
+    "source_decisions": "GAP-32",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      65
+    ],
+    "source_clauses": [
+      "GAP-32:L447",
+      "GAP-32:L448",
+      "GAP-32:L449",
+      "GAP-32:L450",
+      "GAP-32:L451",
+      "GAP-32:L452",
+      "GAP-32:L453",
+      "GAP-32:L454",
+      "GAP-32:L455",
+      "GAP-32:L456"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-ANL-004"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-065",
+    "owner": "features/F13.md",
+    "source_decisions": "GAP-28",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      66
+    ],
+    "source_clauses": [
+      "GAP-28:L394",
+      "GAP-28:L395",
+      "GAP-28:L396",
+      "GAP-28:L397",
+      "GAP-28:L398",
+      "GAP-28:L399",
+      "GAP-28:L400",
+      "GAP-28:L401",
+      "GAP-28:L402"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-NTF-001"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-066",
+    "owner": "features/F01.md",
+    "source_decisions": "GAP-27",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      67
+    ],
+    "source_clauses": [
+      "GAP-27:L381",
+      "GAP-27:L382",
+      "GAP-27:L383",
+      "GAP-27:L384",
+      "GAP-27:L385",
+      "GAP-27:L386",
+      "GAP-27:L387",
+      "GAP-27:L388",
+      "GAP-27:L389"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-OUT-001"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-067",
+    "owner": "features/F11.md",
+    "source_decisions": "GAP-37",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      68
+    ],
+    "source_clauses": [
+      "GAP-37:L515",
+      "GAP-37:L516",
+      "GAP-37:L517",
+      "GAP-37:L518",
+      "GAP-37:L519",
+      "GAP-37:L520",
+      "GAP-37:L521",
+      "GAP-37:L522"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-OUT-002"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-068",
+    "owner": "features/F07.md",
+    "source_decisions": "SCOPE",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      69
+    ],
+    "source_clauses": [
+      "SCOPE:L26",
+      "SCOPE:L27",
+      "SCOPE:L28",
+      "SCOPE:L29",
+      "SCOPE:L30"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-OUT-003"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  },
+  {
+    "id": "BR-069",
+    "owner": "features/F01.md",
+    "source_decisions": "DR-C02-CONTACT-001/GAP-21",
+    "original_workbook": "05_Business_Rules_and_Permissions.xlsx",
+    "sheet": "BR_Register",
+    "rows": [
+      70
+    ],
+    "source_clauses": [
+      "GAP-21:L301",
+      "GAP-21:L302",
+      "GAP-21:L303",
+      "GAP-21:L304",
+      "GAP-21:L305",
+      "GAP-21:L306",
+      "GAP-21:L307",
+      "GAP-21:L308",
+      "GAP-21:L309"
+    ],
+    "precedence": "latest owner addenda; see governance/authority.md",
+    "record_status": "UNVERIFIED",
+    "maintained_fr_consumers": [
+      "FR-ACC-005"
+    ],
+    "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
+  }
+]
