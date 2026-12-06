@@ -135,3 +135,147 @@ Use a local common and known-compromised password blocklist. Do not impose
 mandatory character classes or periodic rotation. Require a change on evidence
 of compromise. Apply the same policy to owner provisioning, employee activation
 and later password changes. Customer passwords are outside this decision.
+
+## Remaining decisions and delivery gates
+
+1. **Admin password policy and forgotten-password boundary.** Confirm the
+   proposed password rules above as one policy. A user who knows their current
+   password may change it after reauthentication. An existing TOTP factor or
+   either type of recovery code alone does not authorize password replacement.
+   Propose deferring forgotten-password reset for this slice. A locked-out
+   employee stays blocked and may be disabled through the existing controlled
+   owner operation. Loss of the sole owner's password stays blocked pending
+   an approved identity-proofing procedure. No bootstrap, operator or database
+   reset path is included.
+2. **Affected DEP-017 records decision.** Legal/Privacy, Security and Finance
+   must approve the minimum auth and recovery audit fields, readers, retention
+   and disposal or hold rules for this slice. This is an existing pre-build
+   dependency for durable identifiable audit storage; isolated synthetic tests and other unaffected work can be assessed separately.
+   Use no real-account pilot data before the applicable approval. No new
+   financial retention policy, legal assertion or duration is proposed here.
+
+The integrated design still requires explicit approval. DEP-018 also requires
+the threat model, chosen factor and recovery SOP below. Existing validation
+gates retain their evidence requirements. Do not close S03-G03 or S04-G03
+without isolated session/CSRF evidence. For S04-G01, use only an explicitly
+reviewed projection of the existing owner security operations; do not expose
+business menus from role names or implement finance roles in this slice.
+Unrelated financial role mapping, customer authentication, general retention
+and notification-provider selection remain outside the slice.
+
+## Integrated technical design — DRAFT FOR REVIEW
+
+### Scope and authority
+
+Primary requirements: [F14](../features/F14.md), FR-AUD-001/004,
+BR-056/057 and [PERM-21](../architecture/permissions.md), with the effective
+S01 definitions and S02–S05. Only named owner administration, named staff
+onboarding, password sign-in, required MFA, session isolation, revocation and
+recovery are in scope. Maker-checker protection remains structural: staff
+cannot turn credential or role management into authorization of an owner-only
+finance action. Apply the approved permissions on the server, deny by default
+and never use an owner wildcard. Leave unapproved grant assignments disabled.
+
+### Threat model
+
+| Threat or failure | Control and verification |
+| --- | --- |
+| Online guessing, credential stuffing and account enumeration | One generic login denial for wrong, unknown, disabled or pending accounts. Apply S02 login throttling per identity/IP and aggregate IP. Separate bounded attempt controls for activation, MFA and recovery. Exercise the same response shape and throttling for unknown identities. |
+| Forged or replayed activation, TOTP and recovery proof | Bind proofs to purpose, account, and session/authorization version where applicable. Server-side expiry, single-use transitions and transactional locking. Reject TOTP reuse across sessions for the same factor, even if a new challenge is created. |
+| Stolen session, fixation or cross-app credential confusion | Rotate the session ID at sign-in and privilege transitions. Scope admin provider, session and CSRF cookies independently; check active state, authorization version and permission server-side. No admin bearer or persistent browser token. |
+| TOTP phishing, secret disclosure or insider misuse | TOTP remains susceptible to real-time phishing. Encrypt unique factor secrets with application-managed keys, protect enrollment channels, require recent MFA for owner security mutations, redact logs and prevent credentials in URLs or replay stores. Separate code custody from ordinary login. Audit and notify on recovery. |
+| Concurrent first-owner setup, privilege escalation and stale grants | Database-enforced singleton bootstrap marker, transactional audit, last-owner guard, explicit grants and protected state rechecks. Test concurrent provisioning, reissue, redemption and grant change against stale sessions. |
+| Lost credentials, audit outage and key loss | Recovery SOP below. Roll back security mutations when the required audit write fails. Keep runtime secrets and encryption keys out of the repository and test backups/restores with synthetic material. A lost key or missing proof leaves protected access blocked. |
+
+### Database and transactional boundaries
+
+| Record | Candidate physical design and invariant |
+| --- | --- |
+| Admin users and grants | Extend the effective S01 identity tables. Keep named account IDs and public Admin DTO identifiers as lossless decimal strings. Admin staff pending activation has nullable password hash under the approved controlled delta; a bootstrapped owner must have a hash. Keep status vocabulary and independent `version` and `auth_version`. Maintain FK restrictions, active-assignment uniqueness and last-owner invariant. |
+| Owner bootstrap marker | One fixed primary-key row, created in the transaction with the owner, authorized assignment and audit event. Use database uniqueness to serialize concurrent first creation even when no accounts exist. An existing marker blocks any repeat. |
+| TOTP factor | Account FK, encrypted secret, pending/active lifecycle timestamps and last accepted time-step. One active factor per account and tightly scoped pending factor; consume a time-step with a locked conditional write. Destroy unusable secret material under the approved lifecycle. |
+| Admin security proofs | Account FK, explicit purpose, hash for secret-bearing proofs, issued/expiry/consumed/revoked timestamps, session and authorization-version bindings where applicable. Index account/purpose and expiry. Serialize issuance, reissue and consumption per account. Only one current activation code; distinct purpose for regular and owner emergency recovery. Never store raw activation/recovery proofs. |
+| Admin session and MFA proof | Isolated server-side store. Record account, version, issue time, last qualifying activity and MFA verification time. Use approved limits and purge transient expired data through the reviewed lifecycle. MFA proof is session state, never returned as a portable credential. |
+| Audit event | Stable actor/subject references, action, UTC time, outcome, safe reason and request correlation as needed. Exclude passwords, codes, factor secrets and raw session material. Successful security mutations and audit writes commit together. Failed attempts use bounded, secret-free logging. Durable retention and access follow the affected DEP-017 approval. |
+
+Add indexes and named foreign keys with effective S01 casing/collation and key
+types. Use the admin account as the serialization boundary for competing
+security operations. Revalidate actor permission and relevant proof before
+effects. Verify constraints and rollback on isolated MySQL before submission.
+
+### API and Admin Web
+
+| Contract | Draft design |
+| --- | --- |
+| F14-API-001 login | `{username,password}` through the isolated admin cookie and CSRF flow. Return the approved AdminSession projection. Pending activation or invalid credentials return a generic `401 UNAUTHENTICATED`. A password-verified session gains no privileges requiring MFA. |
+| F14-API-002 / 003 logout and bootstrap | Retain current-session isolation and AdminSession projection. Logout clears only admin session/MFA/CSRF. Add reviewed session-stage metadata only if needed to distinguish enrollment-required, verification-required and recovery-only UI without exposing secrets. |
+| F14-API-004 / 005 challenge and verify | Issue a short-lived single-use challenge for the current account, session and auth version. Submit TOTP as a string to preserve leading zeros. Verification binds proof server-side; use canonical safe 401/403/429 responses according to failed precondition. No bearer, implicit business grant or reusable proof. |
+| F14-API-006 enrollment and confirmation | A restricted enrollment state can read a short-lived provisioning value through a non-cacheable response, then confirm using TOTP. Specify the initiation operation separately from confirmation because it creates a pending secret and has a different response. Display recovery material once after confirmation. No route ID or OpenAPI registration until the controlled contract is approved. |
+| F14-API-009 staff creation and activation | Apply the recorded controlled change. Initial successful creation returns one-time activation material outside the normal AdminUser projection. Authorized idempotent replay returns only the safe recorded creation result. Add separately justified redeem and cancel/reissue operations to the design. Redeem makes the first password effective without issuing a session. |
+| Emergency recovery and password change | Separate operation purposes: authorize/revoke staff recovery, redeem a recovery proof, and change a known password. Staff authorization requires current owner permission and MFA within five minutes. Recovery verifies the password and appropriate independent proof and returns only a restricted enrollment session. Password change verifies current credentials, applies the password policy and invalidates sessions. No self-service forgotten-password route in this draft. |
+
+Use S02 success/error envelopes and correlation headers, strict request schemas
+and allowlisted response projections. Mark any secret-bearing response
+non-cacheable. Retain required version/idempotency semantics for applicable
+management commands, never replay secrets and reject stale credentials before
+process or replay. Document final paths, shapes and status/code cases before
+any registry change. Use same-origin proxy routing in Admin Web, independent
+host-scoped admin cookies and separate scoped CSRF bootstrap and credential
+names from Customer Web. Validate concrete origins per environment from
+deployment configuration. The client renders restrictive enrollment/recovery
+states from verified session state, clears protected data on expiry or denial
+and does not silently replay blocked mutations.
+
+### Recovery SOP
+
+1. Verify the current password and the correct purpose-specific recovery
+   proof. For an employee who lost both proofs, the named owner verifies identity
+   over the established channel and authorizes the staff recovery with fresh
+   MFA. An undisputed identity check and current MFA are prerequisites.
+2. Consume the proof and revoke the old factor, codes and sessions atomically.
+   Record the event with no secrets and notify through the established channel.
+   Return a short-lived enrollment-only session. If it expires before
+   completion, keep protected access blocked. For staff, issue a new
+   authorization after repeating the owner checks. For the sole owner, a
+   browser interruption can resume only with the same still-valid restricted
+   session. Preserve the one-use rule and withhold new recovery codes until
+   successful replacement. Test interrupted sole-owner recovery explicitly.
+3. Confirm possession of the replacement with a valid TOTP, issue new recovery
+   material and require a fresh sign-in before protected access. Keep unavailable,
+   expired, replayed or mismatched proof cases blocked. The initial bootstrap
+   and direct database edits are never recovery procedures.
+
+If the sole owner's restricted session is lost or expires after consuming the
+last usable proof, access stays blocked. This follows the already-approved
+one-use and fail-closed policy. Include that outcome in operator instructions
+before initiating recovery.
+
+### Acceptance cases
+
+- Bootstrap succeeds once with an atomic audit event. Duplicate/concurrent
+  attempts, existing owner, audit write failure and unavailable secret input
+  fail without account/session creation.
+- Authorized staff creation has no grants. Activation succeeds once and
+  establishes only the credential; wrong-account, expired, canceled, disabled,
+  concurrently submitted and replayed codes fail. Reissuing invalidates the
+  predecessor. Creation replay cannot disclose a code.
+- Correct login, generic wrong/unknown/pending/disabled cases, rate limiting,
+  CSRF mismatch, session fixation and admin/customer coexistence. Verify
+  independent sign-out and stale callback handling.
+- First TOTP enrollment, valid and invalid code, leading zero, expiry/window
+  boundary, cross-account/session proof rejection, replay across two sessions,
+  simultaneous verification, expired MFA and five-minute freshness boundaries.
+- Recovery with each approved proof, password and owner authority failure,
+  missing or stale MFA, expiry, revoked token, repeat recovery, interrupted
+  enrollment, audit rollback, prior session revocation and no pre-verification
+  protected access. Verify replacement codes and no bootstrap bypass.
+- Server-controlled idle/absolute expiry and non-renewal by polling. Revoke on
+  disable, grant/credential change and logout. Stale or in-flight protected
+  commands must reauthorize; verify no replay after MFA refresh.
+- Positive and negative PERM-21 tests and maker-checker denial for staff.
+  Preserve audit attribution without showing credential data.
+- Run local contract validation, Laravel isolated MySQL and feature suites,
+  Admin Web unit/type/lint checks and automated isolated session acceptance
+  consistent with the project test policy. Evidence from synthetic fixtures
+  is distinct from deployment and actual recovery acceptance. GitHub Actions
+  remain manual and are not needed for this design update.
