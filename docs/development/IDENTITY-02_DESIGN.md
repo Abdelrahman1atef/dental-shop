@@ -403,6 +403,6 @@ status and logical outcome are retained. The client keeps safe intent and
 precondition in memory until an explicit resolution, and never redraws codes
 from an outcome-resolution request. The original request inputs and version
 precondition are sent only after explicit owner action with
-\`X-Idempotency-Recovery: 1\`. The authorized lookup returns the recorded
+`X-Idempotency-Recovery: 1`. The authorized lookup returns the recorded
 redacted receipt or 404 if absent, and cannot initiate an effect. Code
 replacement or rotation remains explicit.

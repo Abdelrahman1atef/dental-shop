@@ -110,7 +110,7 @@ independent review and operational evidence.
 ## IDENTITY-02 — independent review corrections FA-29–FA-35
 
 The reviewer returned **CHANGES_REQUIRED** for
-\`8ad832145dd328b171ed8ac3298d77a500d7db20\`. The approved business and
+`8ad832145dd328b171ed8ac3298d77a500d7db20`. The approved business and
 security design and synthetic-only boundary remain in force.
 
 | ID | Correction and closure evidence |
