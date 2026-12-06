@@ -6,15 +6,16 @@
 4. Previous visual design artifacts, including design system and screen inventory v0.1: LEGACY / SUPERSEDED under the latest owner reset; no authority for new design. Functional requirements embedded in historical sources remain subject to levels 1–3.
 5. Earlier development documentation, BA proposals and historical snapshots.
 
-[Original owner register](approvals/LATEST_OWNER_DECISIONS_REGISTER_2026-11-22.md). [Unmodified v39](approvals/Governance_v39_Original_UNMODIFIED.zip).
+[Original owner register](approvals/LATEST_OWNER_DECISIONS_REGISTER_2026-11-22.md). [2026-12-06 communications approval](approvals/OWNER_DECISIONS_2026-12-06_COMMUNICATIONS.md). [Unmodified v39](approvals/Governance_v39_Original_UNMODIFIED.zip).
 
 | Decision | Approved effect |
 |---|---|
 | DR-CLOSE-001 | Single Seller 1P: Customer Web, Customer Mobile, Super Admin. Supplier Dashboard/self-service and marketplace excluded. No automatic future authorization. |
 | DR-CLOSE-002 | 62-finding review TRIAGED / ACTIONS TRANSFERRED. Outstanding actions/evidence remain; no implementation or launch approval. |
 | DR-GAP14-COD-001 | Successful COD Checkout confirms once, reserves stock, locks price and starts 30-minute self-cancellation. No second confirmation or 24-hour expiry for its absence. Electronic 15-minute hold unchanged. |
-| DR-C02-CONTACT-001 | Egyptian mobile mandatory for account/operational contact; email optional. No implied OTP/provider/marketing consent. Restricted-SKU eligibility separate. |
+| DR-C02-CONTACT-001 | Historical contact decision: Egyptian mobile mandatory; optional-email/authentication wording superseded by the owner's approved 2026-12-06 IDENTITY-03 Firebase design. No implied marketing consent. Restricted-SKU eligibility separate. |
+| DR-F13-COMMS-001 | Gmail API initial operational email provider; FCM for existing optional mobile order-status push. Preserve approved IDENTITY-03; provider direction only, no implementation or operational gate closure. See [decision](approvals/OWNER_DECISIONS_2026-12-06_COMMUNICATIONS.md). |
 
-B-01/B-02 and C-02 are resolved business-policy decisions. Their historical questions must not be reopened. Account verification/recovery/security and C-14 notification evidence remain independent open matters. Preserve all other cancellation, inventory, finance, review and release controls.
+B-01/B-02 and C-02 are resolved business-policy decisions. Their historical questions must not be reopened. IDENTITY-03's approved Firebase design controls customer verification/recovery; its controlled implementation and runtime evidence remain separate. C-14 notification evidence remains open. Preserve all other cancellation, inventory, finance, review and release controls.
 
 The latest [design baseline reset](../design/README.md) supersedes all prior visual planning and screen-count targets. It preserves approved functional UI requirements and business gates. No new Figma design work during business/technical documentation correction.

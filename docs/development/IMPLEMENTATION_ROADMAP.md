@@ -12,10 +12,14 @@ Use S05-D24 and the [cross-layer traceability index](../architecture/cross-layer
 | 6 | F03/F04/F08 Cart, Checkout, Orders and Payment Foundations | Inventory and price snapshots, reservations, idempotency and PSP guards |
 | 7 | F05/F08 Fulfillment and Finance | Verified handover, payment state, approvals and reconciliation |
 | 8 | F09/F12 Returns and Customer Service | Historical order evidence, return decisions and refund controls |
-| 9 | F13/F11 Notifications and Reports | Approved events, provider and reporting scope |
+| 9 | F13/F11 Notifications and Reports | [Communications plan](F13_COMMUNICATIONS_PLAN.md): approved initial Gmail API and mobile FCM provider direction; event/channel/consent, privacy, runtime and reporting gates remain open |
 | 10 | Integrated acceptance | Actual end-to-end evidence and applicable launch gates |
 
 F14/F01 is the first implementation slice after foundation blockers are addressed and the owner authorizes business implementation. Apply localization and security from the start.
+
+## F13 communications — approved provider direction (2026-12-06)
+
+[DR-F13-COMMS-001](../governance/approvals/OWNER_DECISIONS_2026-12-06_COMMUNICATIONS.md) approves Gmail API for operational email and FCM for existing optional mobile order-status push. Follow [F13 communications plan](F13_COMMUNICATIONS_PLAN.md). Preserve Firebase Auth native email verification/reset and Admin TOTP. Keep F13 at sequence 9; earlier owning slices prepare minimal source-event contracts and mandatory C-14/refund communication controls at the appropriate stages. No new feature scope, live provider configuration, implementation authorization or gate closure. Current priority remains IDENTITY-03; the earlier SMS-first design below is historical pending its assigned controlled documentation update.
 
 ## IDENTITY-03 staged delivery
 

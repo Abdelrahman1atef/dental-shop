@@ -55,3 +55,8 @@
   boundary, Flutter token lifecycle and staged implementation plan. Owner
   approval is requested; session topology, permission mapping, provider choice,
   real-data use and operational gates remain separate stages.
+
+
+## 2026-12-06 — F13 communications provider decision
+
+- Recorded DR-F13-COMMS-001 and scheduled Gmail API operational email and optional mobile FCM within existing F13/F11 sequence; no new feature scope. DEP-026 provider direction selected, remaining gates open. Documentation only; no implementation, configuration, tests, CI or deployment. Preserve approved Firebase IDENTITY-03 and its assigned controlled reconciliation.
