@@ -338,7 +338,13 @@ final class CustomerIdentityController
             $updated = DB::transaction(function () use ($customer, $data, $ifMatch, $principal, $request): object {
                 $current = DB::table('customers')->where('id', $customer->id)->lockForUpdate()->first();
                 abort_unless($current && $current->status === 'active', 403);
-                $authorized = $this->policy->resolve($principal, session: $request->attributes->get('customerSession'), lock: true);
+                $authorized = $this->policy->resolve(
+                    $principal,
+                    session: $request->attributes->get('customerSession'),
+                    lock: true,
+                    request: $request,
+                    lockSession: true,
+                );
                 abort_unless($authorized && (int) $authorized->id === (int) $current->id, 401);
                 abort_unless(hash_equals($this->etag($current), $ifMatch), 412);
                 $changes = [];
@@ -392,7 +398,8 @@ final class CustomerIdentityController
         try {
             $updated = DB::transaction(function () use ($customer, $principal, $request): array {
                 $current = $this->policy->resolve($principal, allowLocalEmailMismatch: true,
-                    session: $request->attributes->get('customerSession'), lock: true);
+                    session: $request->attributes->get('customerSession'), lock: true,
+                    request: $request, lockSession: true);
                 abort_unless($current && (int) $current->id === (int) $customer->id, 403);
                 $owner = DB::table('customers')->where('email', $principal->email)->where('id', '<>', $current->id)->lockForUpdate()->first();
                 abort_if($owner !== null, 409);
@@ -442,12 +449,131 @@ final class CustomerIdentityController
 
     private function strictInput(Request $request, array $allowed): array
     {
-        $body = $request->json()->all();
-        if (! is_array($body) || array_diff(array_keys($body), $allowed) !== []) {
+        $raw = $request->getContent();
+        try {
+            $decoded = json_decode($raw, false, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            CustomerIdentityResponse::fail($request, 422, 'VALIDATION_ERROR');
+        }
+        if (! $request->isJson() || ! $decoded instanceof \stdClass || $request->query->count() > 0
+            || $this->hasDuplicateTopLevelKeys($raw)) {
+            CustomerIdentityResponse::fail($request, 422, 'VALIDATION_ERROR');
+        }
+        $body = get_object_vars($decoded);
+        if (array_diff(array_keys($body), $allowed) !== []) {
             CustomerIdentityResponse::fail($request, 422, 'VALIDATION_ERROR');
         }
 
         return $body;
+    }
+
+    private function hasDuplicateTopLevelKeys(string $json): bool
+    {
+        $length = strlen($json);
+        $index = 0;
+        $skipWhitespace = static function () use (&$index, $length, $json): void {
+            while ($index < $length && str_contains(" \t\r\n", $json[$index])) {
+                $index++;
+            }
+        };
+        $readString = static function () use (&$index, $length, $json): ?string {
+            $start = $index;
+            if ($index >= $length || $json[$index] !== '"') {
+                return null;
+            }
+            $index++;
+            while ($index < $length) {
+                if ($json[$index] === '\\') {
+                    $index += 2;
+
+                    continue;
+                }
+                if ($json[$index++] === '"') {
+                    try {
+                        return json_decode(substr($json, $start, $index - $start), true, 512, JSON_THROW_ON_ERROR);
+                    } catch (\JsonException) {
+                        return null;
+                    }
+                }
+            }
+
+            return null;
+        };
+
+        $skipWhitespace();
+        if ($index >= $length || $json[$index++] !== '{') {
+            return false;
+        }
+        $keys = [];
+        $skipWhitespace();
+        while ($index < $length && $json[$index] !== '}') {
+            $key = $readString();
+            if ($key === null) {
+                return false;
+            }
+            if (isset($keys[$key])) {
+                return true;
+            }
+            $keys[$key] = true;
+            $skipWhitespace();
+            if ($index >= $length || $json[$index++] !== ':') {
+                return false;
+            }
+            $skipWhitespace();
+            if ($index >= $length) {
+                return false;
+            }
+            if ($json[$index] === '"') {
+                if ($readString() === null) {
+                    return false;
+                }
+            } elseif ($json[$index] === '{' || $json[$index] === '[') {
+                $stack = [$json[$index] === '{' ? '}' : ']'];
+                $index++;
+                $inString = false;
+                $escaped = false;
+                while ($index < $length && $stack !== []) {
+                    $character = $json[$index++];
+                    if ($inString) {
+                        if ($escaped) {
+                            $escaped = false;
+                        } elseif ($character === '\\') {
+                            $escaped = true;
+                        } elseif ($character === '"') {
+                            $inString = false;
+                        }
+
+                        continue;
+                    }
+                    if ($character === '"') {
+                        $inString = true;
+                    } elseif ($character === '{') {
+                        $stack[] = '}';
+                    } elseif ($character === '[') {
+                        $stack[] = ']';
+                    } elseif ($character === '}' || $character === ']') {
+                        array_pop($stack);
+                    }
+                }
+                if ($stack !== []) {
+                    return false;
+                }
+            } else {
+                while ($index < $length && $json[$index] !== ',' && $json[$index] !== '}') {
+                    $index++;
+                }
+            }
+            $skipWhitespace();
+            if ($index < $length && $json[$index] === ',') {
+                $index++;
+                $skipWhitespace();
+
+                continue;
+            }
+            break;
+        }
+
+        return false;
     }
 
     private function validateProfile(array $data, bool $registration): array

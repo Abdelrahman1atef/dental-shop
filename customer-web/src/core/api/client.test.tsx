@@ -5,6 +5,7 @@ import {
   api,
   ApiError,
   paginated,
+  runCustomerCookieMutation,
   shouldRetryRead,
   success,
 } from "@/core/api/client";
@@ -99,6 +100,51 @@ it("rejects untrusted paths and bootstraps CSRF separately", async () => {
       kind: "contract",
     });
   }
+});
+
+it("orders cookie mutations and suppresses an obsolete queued operation", async () => {
+  const events: string[] = [];
+  let current = true;
+  let releaseFirst!: () => void;
+  let notifyFirstStarted!: () => void;
+  const firstStarted = new Promise<void>((resolve) => {
+    notifyFirstStarted = resolve;
+  });
+  const firstGate = new Promise<void>((resolve) => {
+    releaseFirst = resolve;
+  });
+  const first = runCustomerCookieMutation(
+    () => current,
+    async () => {
+      events.push("first-start");
+      notifyFirstStarted();
+      await firstGate;
+      events.push("first-cookie");
+      return "old-session";
+    },
+  );
+  const obsolete = runCustomerCookieMutation(
+    () => current,
+    async () => {
+      events.push("obsolete-cookie");
+      return "obsolete-session";
+    },
+  );
+  await firstStarted;
+  current = false;
+  const next = runCustomerCookieMutation(
+    () => true,
+    async () => {
+      events.push("next-cookie");
+      return "new-session";
+    },
+  );
+  releaseFirst();
+
+  await expect(first).resolves.toBe("old-session");
+  await expect(obsolete).resolves.toBeUndefined();
+  await expect(next).resolves.toBe("new-session");
+  expect(events).toEqual(["first-start", "first-cookie", "next-cookie"]);
 });
 
 it("bounds retries to eligible reads within the interactive wait budget", () => {

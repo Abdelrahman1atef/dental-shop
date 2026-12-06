@@ -5,6 +5,23 @@ import { localization } from "@/core/localization";
 const prefix = "/api/v1";
 const csrfPath = "/sanctum/customer/csrf-cookie";
 const timeout = 30_000;
+let customerCookieMutationQueue: Promise<void> = Promise.resolve();
+
+/** Serializes customer requests whose responses can set or clear session cookies. */
+export function runCustomerCookieMutation<T>(
+  isCurrent: () => boolean,
+  operation: () => Promise<T>,
+): Promise<T | undefined> {
+  const result = customerCookieMutationQueue.then(async () => {
+    if (!isCurrent()) return undefined;
+    return operation();
+  });
+  customerCookieMutationQueue = result.then(
+    () => undefined,
+    () => undefined,
+  );
+  return result;
+}
 
 const transport = axios.create({
   timeout,

@@ -9,6 +9,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use Tests\Support\ConcurrentCustomerFirebaseAuth;
 use Tests\Support\FakeCustomerFirebaseAuth;
 use Tests\TestCase;
@@ -116,6 +117,36 @@ final class CustomerIdentityMySqlTest extends TestCase
             ->assertCreated();
         $this->assertSame(2, DB::table('customers')->where('mobile', '+201012345678')
             ->whereIn('firebase_uid', $this->uids)->count());
+    }
+
+    public function test_strict_customer_input_rejects_non_object_malformed_duplicate_keys_and_query_ambiguity(): void
+    {
+        $principal = $this->identity();
+        $token = $this->firebase->issue($principal);
+        $key = (string) Str::uuid();
+        $server = [
+            'HTTP_ACCEPT' => 'application/json',
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_AUTHORIZATION' => 'Bearer '.$token,
+            'HTTP_IDEMPOTENCY_KEY' => $key,
+        ];
+
+        $this->call('POST', '/api/v1/auth/register', [], [], [], $server, '[]')
+            ->assertUnprocessable()->assertJsonPath('code', 'VALIDATION_ERROR');
+        $this->call('POST', '/api/v1/auth/register', [], [], [], $server, '{"mobile":')
+            ->assertUnprocessable()->assertJsonPath('code', 'VALIDATION_ERROR');
+        $this->call('POST', '/api/v1/auth/register', [], [], [], $server,
+            '{"mobile":"01012345678","mobile":"01112345678"}')
+            ->assertUnprocessable()->assertJsonPath('code', 'VALIDATION_ERROR');
+        $this->call('POST', '/api/v1/auth/register', [], [], [], $server,
+            '{"mobile":["01012345678","01112345678"],"mobile":"01012345678"}')
+            ->assertUnprocessable()->assertJsonPath('code', 'VALIDATION_ERROR');
+        $this->call('POST', '/api/v1/auth/register?locale=en', [], [], [], $server,
+            '{"mobile":"01012345678"}')
+            ->assertUnprocessable()->assertJsonPath('code', 'VALIDATION_ERROR');
+
+        $this->assertSame(0, DB::table('customers')->where('firebase_uid', $principal->uid)->count());
+        $this->assertSame(0, DB::table('customer_identity_idempotency')->where('firebase_uid', $principal->uid)->count());
     }
 
     public function test_registration_conflicts_do_not_reassign_or_overwrite_an_identity(): void
@@ -387,7 +418,7 @@ final class CustomerIdentityMySqlTest extends TestCase
         $csrf = str_repeat('C', 44);
         $response = $this->withCredentials()->withUnencryptedCookie('__Host-dental-customer-csrf', $csrf)
             ->withHeader('Origin', 'http://127.0.0.1:5175')->withHeader('X-Customer-CSRF', $csrf)
-            ->withHeader('Authorization', 'Bearer '.$token)->postJson('/api/v1/auth/session', []);
+            ->withHeader('Authorization', 'Bearer '.$token)->postEmptyJsonObject('/api/v1/auth/session');
         $response->assertOk($response->content())->assertJsonPath('data.user.email', $principal->email);
         $body = json_encode($response->json(), JSON_THROW_ON_ERROR);
         $this->assertStringNotContainsString($token, $body);
@@ -433,7 +464,7 @@ final class CustomerIdentityMySqlTest extends TestCase
         $initialCsrf = str_repeat('R', 44);
         $sessionResponse = $this->withCredentials()->withUnencryptedCookie('__Host-dental-customer-csrf', $initialCsrf)
             ->withHeader('Origin', 'http://127.0.0.1:5175')->withHeader('X-Customer-CSRF', $initialCsrf)
-            ->withHeader('Authorization', 'Bearer '.$token)->postJson('/api/v1/auth/session', []);
+            ->withHeader('Authorization', 'Bearer '.$token)->postEmptyJsonObject('/api/v1/auth/session');
         $sessionResponse->assertOk();
         $session = $sessionResponse->getCookie('__Host-dental-customer', false)->getValue();
         $csrf = $sessionResponse->getCookie('__Host-dental-customer-csrf', false)->getValue();
@@ -473,7 +504,7 @@ final class CustomerIdentityMySqlTest extends TestCase
         $csrf = str_repeat('T', 44);
         $response = $this->withCredentials()->withUnencryptedCookie('__Host-dental-customer-csrf', $csrf)
             ->withHeader('Origin', 'http://127.0.0.1:5175')->withHeader('X-Customer-CSRF', $csrf)
-            ->withHeader('Authorization', 'Bearer '.$token)->postJson('/api/v1/auth/session', [])->assertOk();
+            ->withHeader('Authorization', 'Bearer '.$token)->postEmptyJsonObject('/api/v1/auth/session')->assertOk();
         $session = rawurldecode($response->getCookie('__Host-dental-customer', false)->getValue());
         $csrf = $response->getCookie('__Host-dental-customer-csrf', false)->getValue();
         $headers = $this->withoutHeader('Authorization')->withCredentials()->withUnencryptedCookie('__Host-dental-customer', $session)
@@ -489,6 +520,70 @@ final class CustomerIdentityMySqlTest extends TestCase
         }
     }
 
+    public function test_profile_write_rejects_web_session_revoked_before_the_lock_time_check(): void
+    {
+        $principal = $this->identity();
+        $token = $this->firebase->issue($principal);
+        $this->postJson('/api/v1/auth/register', ['mobile' => '+201012345678'],
+            $this->identityHeaders($token) + ['Idempotency-Key' => (string) Str::uuid()])->assertCreated();
+        $csrf = str_repeat('V', 44);
+        $sessionResponse = $this->withCredentials()->withUnencryptedCookie('__Host-dental-customer-csrf', $csrf)
+            ->withHeader('Origin', 'http://127.0.0.1:5175')->withHeader('X-Customer-CSRF', $csrf)
+            ->withHeader('Authorization', 'Bearer '.$token)->postEmptyJsonObject('/api/v1/auth/session')->assertOk();
+        $handle = rawurldecode($sessionResponse->getCookie('__Host-dental-customer', false)->getValue());
+        $boundCsrf = $sessionResponse->getCookie('__Host-dental-customer-csrf', false)->getValue();
+        $etag = $sessionResponse->headers->get('ETag');
+        $armed = true;
+        DB::connection()->beforeExecuting(function (string $query) use (&$armed, $handle): void {
+            if ($armed && str_contains(strtolower($query), 'from `customer_web_sessions`')
+                && str_contains(strtolower($query), 'for update')) {
+                $armed = false;
+                DB::table('customer_web_sessions')->where('handle_hash', hash('sha256', $handle))
+                    ->update(['revoked_at' => now()]);
+            }
+        });
+
+        $this->withoutHeader('Authorization')->withUnencryptedCookie('__Host-dental-customer', $handle)
+            ->withUnencryptedCookie('__Host-dental-customer-csrf', $boundCsrf)
+            ->withHeader('Origin', 'http://127.0.0.1:5175')->withHeader('X-Customer-CSRF', $boundCsrf)
+            ->withHeader('If-Match', $etag)->patchJson('/api/v1/me', ['display_name' => 'Must not apply'])
+            ->assertUnauthorized()->assertJsonPath('code', 'UNAUTHENTICATED');
+
+        $this->assertNull(DB::table('customers')->where('firebase_uid', $principal->uid)->value('display_name'));
+    }
+
+    public function test_profile_write_rejects_web_session_expired_before_the_lock_time_check(): void
+    {
+        $principal = $this->identity();
+        $token = $this->firebase->issue($principal);
+        $this->postJson('/api/v1/auth/register', ['mobile' => '+201012345678'],
+            $this->identityHeaders($token) + ['Idempotency-Key' => (string) Str::uuid()])->assertCreated();
+        $csrf = str_repeat('E', 44);
+        $sessionResponse = $this->withCredentials()->withUnencryptedCookie('__Host-dental-customer-csrf', $csrf)
+            ->withHeader('Origin', 'http://127.0.0.1:5175')->withHeader('X-Customer-CSRF', $csrf)
+            ->withHeader('Authorization', 'Bearer '.$token)->postEmptyJsonObject('/api/v1/auth/session')->assertOk();
+        $handle = rawurldecode($sessionResponse->getCookie('__Host-dental-customer', false)->getValue());
+        $boundCsrf = $sessionResponse->getCookie('__Host-dental-customer-csrf', false)->getValue();
+        $etag = $sessionResponse->headers->get('ETag');
+        $armed = true;
+        DB::connection()->beforeExecuting(function (string $query) use (&$armed, $handle): void {
+            if ($armed && str_contains(strtolower($query), 'from `customer_web_sessions`')
+                && str_contains(strtolower($query), 'for update')) {
+                $armed = false;
+                DB::table('customer_web_sessions')->where('handle_hash', hash('sha256', $handle))
+                    ->update(['expires_at' => now()->subSecond()]);
+            }
+        });
+
+        $this->withoutHeader('Authorization')->withUnencryptedCookie('__Host-dental-customer', $handle)
+            ->withUnencryptedCookie('__Host-dental-customer-csrf', $boundCsrf)
+            ->withHeader('Origin', 'http://127.0.0.1:5175')->withHeader('X-Customer-CSRF', $boundCsrf)
+            ->withHeader('If-Match', $etag)->patchJson('/api/v1/me', ['display_name' => 'Must not apply'])
+            ->assertUnauthorized()->assertJsonPath('code', 'UNAUTHENTICATED');
+
+        $this->assertNull(DB::table('customers')->where('firebase_uid', $principal->uid)->value('display_name'));
+    }
+
     public function test_web_session_exchange_rejects_stale_auth_and_bad_csrf(): void
     {
         $principal = $this->identity(authTime: now()->subMinutes(6)->timestamp);
@@ -497,12 +592,12 @@ final class CustomerIdentityMySqlTest extends TestCase
         $csrf = str_repeat('D', 44);
         $base = $this->withCredentials()->withUnencryptedCookie('__Host-dental-customer-csrf', $csrf)->withHeader('Origin', 'http://127.0.0.1:5175')
             ->withHeader('X-Customer-CSRF', $csrf)->withHeader('Authorization', 'Bearer '.$token);
-        $base->postJson('/api/v1/auth/session', [])->assertForbidden()->assertJsonPath('code', 'REAUTHENTICATION_REQUIRED');
+        $base->postEmptyJsonObject('/api/v1/auth/session')->assertForbidden()->assertJsonPath('code', 'REAUTHENTICATION_REQUIRED');
 
         $freshToken = $this->firebase->issue($this->identity($principal->uid, authTime: now()->timestamp));
         $this->withCredentials()->withUnencryptedCookie('__Host-dental-customer-csrf', $csrf)->withHeader('Origin', 'http://127.0.0.1:5175')
             ->withHeader('X-Customer-CSRF', str_repeat('X', 44))->withHeader('Authorization', 'Bearer '.$freshToken)
-            ->postJson('/api/v1/auth/session', [])->assertForbidden()->assertJsonPath('code', 'CSRF_FAILED');
+            ->postEmptyJsonObject('/api/v1/auth/session')->assertForbidden()->assertJsonPath('code', 'CSRF_FAILED');
     }
 
     public function test_identity_sync_updates_only_verified_email_for_existing_uid_and_preserves_customer_id(): void
@@ -514,17 +609,17 @@ final class CustomerIdentityMySqlTest extends TestCase
 
         $staleClaims = new FirebasePrincipal($original->projectId, $original->uid, 'changed@example.test', $original->email, true, false, 'password', now()->timestamp, now()->timestamp);
         $staleToken = $this->firebase->issue($staleClaims);
-        $this->withHeader('Authorization', 'Bearer '.$staleToken)->postJson('/api/v1/auth/identity-sync', [])
+        $this->withHeader('Authorization', 'Bearer '.$staleToken)->postEmptyJsonObject('/api/v1/auth/identity-sync')
             ->assertConflict()->assertJsonPath('code', 'IDENTITY_SYNC_REQUIRED');
         $this->assertSame($before->email, DB::table('customers')->where('firebase_uid', $original->uid)->value('email'));
 
         $changed = new FirebasePrincipal($original->projectId, $original->uid, 'changed@example.test', 'changed@example.test', true, false, 'password', now()->timestamp, now()->timestamp);
         $changedToken = $this->firebase->issue($changed);
-        $sync = $this->withHeader('Authorization', 'Bearer '.$changedToken)->postJson('/api/v1/auth/identity-sync', [])->assertOk();
+        $sync = $this->withHeader('Authorization', 'Bearer '.$changedToken)->postEmptyJsonObject('/api/v1/auth/identity-sync')->assertOk();
         $this->assertSame($before->public_id, $sync->json('data.id'));
         $this->assertSame('changed@example.test', $sync->json('data.email'));
         $version = $sync->json('data.version');
-        $this->withHeader('Authorization', 'Bearer '.$changedToken)->postJson('/api/v1/auth/identity-sync', [])->assertOk()->assertJsonPath('data.version', $version);
+        $this->withHeader('Authorization', 'Bearer '.$changedToken)->postEmptyJsonObject('/api/v1/auth/identity-sync')->assertOk()->assertJsonPath('data.version', $version);
         $this->assertSame(1, DB::table('customers')->where('firebase_uid', $original->uid)->count());
     }
 
@@ -536,7 +631,7 @@ final class CustomerIdentityMySqlTest extends TestCase
         $csrf = str_repeat('W', 44);
         $sessionResponse = $this->withCredentials()->withUnencryptedCookie('__Host-dental-customer-csrf', $csrf)
             ->withHeader('Origin', 'http://127.0.0.1:5175')->withHeader('X-Customer-CSRF', $csrf)
-            ->withHeader('Authorization', 'Bearer '.$token)->postJson('/api/v1/auth/session', [])->assertOk();
+            ->withHeader('Authorization', 'Bearer '.$token)->postEmptyJsonObject('/api/v1/auth/session')->assertOk();
         $handle = rawurldecode($sessionResponse->getCookie('__Host-dental-customer', false)->getValue());
         $boundCsrf = $sessionResponse->getCookie('__Host-dental-customer-csrf', false)->getValue();
         $changed = new FirebasePrincipal($original->projectId, $original->uid, 'changed@example.test', 'changed@example.test', true, false, 'password', now()->timestamp, now()->timestamp);
@@ -548,7 +643,7 @@ final class CustomerIdentityMySqlTest extends TestCase
             ->withHeader('Origin', 'http://127.0.0.1:5175')
             ->withHeader('X-Customer-CSRF', $boundCsrf)
             ->withHeader('Authorization', 'Bearer '.$freshToken)
-            ->postJson('/api/v1/auth/identity-sync', [])->assertOk();
+            ->postEmptyJsonObject('/api/v1/auth/identity-sync')->assertOk();
 
         $this->assertNotNull(DB::table('customer_web_sessions')->where('handle_hash', hash('sha256', $handle))->value('revoked_at'));
         $this->assertSame('', $sync->getCookie('__Host-dental-customer', false)->getValue());
@@ -632,6 +727,23 @@ final class CustomerIdentityMySqlTest extends TestCase
             ->patchJson('/api/v1/me', ['display_name' => 'Must not apply'])
             ->assertUnauthorized()->assertJsonPath('code', 'UNAUTHENTICATED');
         $this->assertNull(DB::table('customers')->where('id', $customer->id)->value('display_name'));
+    }
+
+    private function postEmptyJsonObject(string $uri): TestResponse
+    {
+        return $this->call(
+            'POST',
+            $uri,
+            [],
+            $this->prepareCookiesForJsonRequest(),
+            [],
+            $this->transformHeadersToServerVars([
+                'CONTENT_LENGTH' => '2',
+                'CONTENT_TYPE' => 'application/json',
+                'Accept' => 'application/json',
+            ]),
+            '{}',
+        );
     }
 
     private function identity(?string $uid = null, bool $emailVerified = true, ?int $authTime = null): FirebasePrincipal

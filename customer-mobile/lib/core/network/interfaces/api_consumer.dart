@@ -1,6 +1,20 @@
 import 'api_result.dart';
 export 'api_result.dart';
 
+/// Immutable customer ownership captured when one logical API operation starts.
+/// Dio retries carry this same value and must never bind to a later Firebase user.
+class CustomerRequestIdentity {
+  const CustomerRequestIdentity({
+    required this.epoch,
+    required this.uid,
+    this.protected = true,
+  });
+
+  final int epoch;
+  final String uid;
+  final bool protected;
+}
+
 /// Abstract API consumer interface
 /// All network implementations should implement this interface
 abstract class ApiConsumer {
@@ -11,6 +25,7 @@ abstract class ApiConsumer {
     Map<String, dynamic>? headers,
     T Function(Map<String, dynamic>)? parser,
     bool showLoading = false,
+    CustomerRequestIdentity? customerIdentity,
   });
 
   /// POST request
@@ -22,6 +37,7 @@ abstract class ApiConsumer {
     T Function(Map<String, dynamic>)? parser,
     bool isFormData = false,
     bool showLoading = false,
+    CustomerRequestIdentity? customerIdentity,
   });
 
   /// PUT request
@@ -33,6 +49,7 @@ abstract class ApiConsumer {
     T Function(Map<String, dynamic>)? parser,
     bool isFormData = false,
     bool showLoading = false,
+    CustomerRequestIdentity? customerIdentity,
   });
 
   /// PATCH request
@@ -44,6 +61,7 @@ abstract class ApiConsumer {
     T Function(Map<String, dynamic>)? parser,
     bool isFormData = false,
     bool showLoading = false,
+    CustomerRequestIdentity? customerIdentity,
   });
 
   /// DELETE request
@@ -53,6 +71,7 @@ abstract class ApiConsumer {
     Map<String, dynamic>? headers,
     T Function(Map<String, dynamic>)? parser,
     bool showLoading = false,
+    CustomerRequestIdentity? customerIdentity,
   });
 
   /// Upload file
@@ -64,6 +83,7 @@ abstract class ApiConsumer {
     T Function(Map<String, dynamic>)? parser,
     void Function(int sent, int total)? onProgress,
     bool showLoading = false,
+    CustomerRequestIdentity? customerIdentity,
   });
 
   /// Download file
@@ -74,5 +94,6 @@ abstract class ApiConsumer {
     Map<String, dynamic>? headers,
     void Function(int received, int total)? onProgress,
     bool showLoading = false,
+    CustomerRequestIdentity? customerIdentity,
   });
 }

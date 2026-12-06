@@ -23,16 +23,16 @@ F14/F01 is the first implementation slice after foundation blockers are addresse
 
 ## IDENTITY-03 implementation status
 
-The Firebase authentication design was approved on 2026-12-06 and local synthetic implementation is authorized. The current slice is **IN_PROGRESS**: backend/MySQL, Customer Web, Flutter authentication and profile identity journeys, Admin Web FA-30 regression, and controlled contracts have implementation evidence. Barrier-synchronized independent-connection MySQL races and server-level synthetic Admin/customer session coexistence/logout isolation now pass. Web/Cubit deferred-response regressions pass. FlutterFire native/device integration and deeper repository cache/epoch and app-restart regressions remain open; real provider, browser/device and operational checks remain gated or unavailable. See [implementation findings](REVIEW_FINDINGS.md#identity-03-implementation-review) and [test evidence](TEST_EVIDENCE.md#identity-03-implementation-evidence).
+The Firebase authentication design was approved on 2026-12-06 and local synthetic implementation is authorized. The current slice is **READY_FOR_REVIEW** after the 2026-12-07 final synthetic correction cycle, subject to the recorded final checks and commit. Backend/MySQL, Customer Web, Flutter authentication and profile identity journeys, Admin Web FA-30 regression, and controlled contracts have implementation evidence. Barrier-synchronized MySQL races, Admin/customer session coexistence/logout isolation, stale request ownership, Flutter cache-operation ordering, and Web cookie mutation ordering have deterministic coverage. FlutterFire native/device and live-provider integration remain open operational evidence; no production configuration was activated. See [implementation findings](REVIEW_FINDINGS.md#identity-03-implementation-review) and [test evidence](TEST_EVIDENCE.md#identity-03-implementation-evidence).
 
 Continue only this authorized IDENTITY-03 scope. Do not start F02 or activate live Firebase. Operational, privacy, restore, topology, restricted-product, and deployment gates remain open regardless of synthetic test results.
 
 | Work area | Status | Evidence or remaining work |
 | --- | --- | --- |
 | Approved design and controlled schema/API deltas | PASS LOCAL | Decision `DR-CUSTOMER-AUTH-001`; migration and contracts documented. |
-| Backend identity boundary and MySQL | PASS LOCAL, PARTIAL | MySQL 8.4 tests and Auth Emulator test pass; independent-connection concurrency race test remains. |
-| Customer Web | PASS LOCAL, PARTIAL | UI, provider exchange, cookie session, and local checks; browser-level end-to-end session isolation remains. |
-| Customer Mobile | PASS LOCAL, PARTIAL | Firebase Auth login/register/Google, token lifecycle, provider link and profile identity-change journeys implemented. Automated unit/model tests and Android debug build pass; emulator journey integration and production provider verification remain open. |
+| Backend identity boundary and MySQL | PASS LOCAL | MySQL 8.4 tests include lock-time reread after session revocation, malformed/non-object/duplicate-key/query-ambiguous payload rejection, and the previously passing independent-connection race matrix. |
+| Customer Web | PASS LOCAL | Cookie-mutating requests are serialized and queued stale exchanges are dropped; React tests, lint, typecheck, and build pass. Browser-topology evidence remains open. |
+| Customer Mobile | PASS LOCAL | Request identity is pinned through token acquisition/retry; cache operations serialize and recover after failures; whole-app tests, analyzer, and Android debug build pass. Native Firebase device integration and production provider verification remain open. |
 | FA-30 | PASS LOCAL | Busy-state correction and requested invalidation regressions run in Admin Web tests. |
 | Operational integration | OPEN | Provider configuration, privacy/legal, restore, browser/device, and deployment gates remain open. |
 

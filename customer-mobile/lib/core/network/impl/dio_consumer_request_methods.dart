@@ -18,6 +18,7 @@ mixin DioConsumerRequestMethods implements ApiConsumer {
     Map<String, dynamic>? headers,
     T Function(Map<String, dynamic>)? parser,
     bool showLoading = false,
+    CustomerRequestIdentity? customerIdentity,
   }) {
     _updateHeaders(method: 'GET');
     final mergedHeaders = <String, dynamic>{
@@ -28,7 +29,10 @@ mixin DioConsumerRequestMethods implements ApiConsumer {
       request: () => _dio.get(
         path,
         queryParameters: queryParameters,
-        options: Options(headers: mergedHeaders),
+        options: Options(
+          headers: mergedHeaders,
+          extra: _identityExtra(customerIdentity),
+        ),
       ),
       parser: parser,
       showLoading: showLoading,
@@ -44,6 +48,7 @@ mixin DioConsumerRequestMethods implements ApiConsumer {
     T Function(Map<String, dynamic>)? parser,
     bool isFormData = false,
     bool showLoading = false,
+    CustomerRequestIdentity? customerIdentity,
   }) {
     _updateHeaders(method: 'POST', isFile: isFormData);
     return _handleRequest<T>(
@@ -51,7 +56,10 @@ mixin DioConsumerRequestMethods implements ApiConsumer {
         path,
         data: isFormData ? FormData.fromMap(body ?? {}) : body,
         queryParameters: queryParameters,
-        options: Options(headers: headers),
+        options: Options(
+          headers: headers,
+          extra: _identityExtra(customerIdentity),
+        ),
       ),
       parser: parser,
       showLoading: showLoading,
@@ -67,6 +75,7 @@ mixin DioConsumerRequestMethods implements ApiConsumer {
     T Function(Map<String, dynamic>)? parser,
     bool isFormData = false,
     bool showLoading = false,
+    CustomerRequestIdentity? customerIdentity,
   }) {
     _updateHeaders(method: 'PUT', isFile: isFormData);
     return _handleRequest<T>(
@@ -74,7 +83,10 @@ mixin DioConsumerRequestMethods implements ApiConsumer {
         path,
         data: isFormData ? FormData.fromMap(body ?? {}) : body,
         queryParameters: queryParameters,
-        options: Options(headers: headers),
+        options: Options(
+          headers: headers,
+          extra: _identityExtra(customerIdentity),
+        ),
       ),
       parser: parser,
       showLoading: showLoading,
@@ -90,6 +102,7 @@ mixin DioConsumerRequestMethods implements ApiConsumer {
     T Function(Map<String, dynamic>)? parser,
     bool isFormData = false,
     bool showLoading = false,
+    CustomerRequestIdentity? customerIdentity,
   }) {
     _updateHeaders(method: 'PATCH', isFile: isFormData);
     return _handleRequest<T>(
@@ -97,7 +110,10 @@ mixin DioConsumerRequestMethods implements ApiConsumer {
         path,
         data: isFormData ? FormData.fromMap(body ?? {}) : body,
         queryParameters: queryParameters,
-        options: Options(headers: headers),
+        options: Options(
+          headers: headers,
+          extra: _identityExtra(customerIdentity),
+        ),
       ),
       parser: parser,
       showLoading: showLoading,
@@ -111,13 +127,17 @@ mixin DioConsumerRequestMethods implements ApiConsumer {
     Map<String, dynamic>? headers,
     T Function(Map<String, dynamic>)? parser,
     bool showLoading = false,
+    CustomerRequestIdentity? customerIdentity,
   }) {
     _updateHeaders(method: 'DELETE');
     return _handleRequest<T>(
       request: () => _dio.delete(
         path,
         queryParameters: queryParameters,
-        options: Options(headers: headers),
+        options: Options(
+          headers: headers,
+          extra: _identityExtra(customerIdentity),
+        ),
       ),
       parser: parser,
       showLoading: showLoading,
@@ -133,6 +153,7 @@ mixin DioConsumerRequestMethods implements ApiConsumer {
     T Function(Map<String, dynamic>)? parser,
     void Function(int sent, int total)? onProgress,
     bool showLoading = false,
+    CustomerRequestIdentity? customerIdentity,
   }) {
     _updateHeaders(method: 'POST', isFile: true);
     return _handleRequest<T>(
@@ -140,7 +161,10 @@ mixin DioConsumerRequestMethods implements ApiConsumer {
         path,
         data: FormData.fromMap(data),
         queryParameters: queryParameters,
-        options: Options(headers: headers),
+        options: Options(
+          headers: headers,
+          extra: _identityExtra(customerIdentity),
+        ),
         onSendProgress: onProgress,
       ),
       parser: parser,
@@ -156,6 +180,7 @@ mixin DioConsumerRequestMethods implements ApiConsumer {
     Map<String, dynamic>? headers,
     void Function(int received, int total)? onProgress,
     bool showLoading = false,
+    CustomerRequestIdentity? customerIdentity,
   }) async {
     if (showLoading) CustomLoading.show();
     try {
@@ -164,7 +189,10 @@ mixin DioConsumerRequestMethods implements ApiConsumer {
         path,
         savePath,
         queryParameters: queryParameters,
-        options: Options(headers: headers),
+        options: Options(
+          headers: headers,
+          extra: _identityExtra(customerIdentity),
+        ),
         onReceiveProgress: onProgress,
       );
       if (showLoading) CustomLoading.dismiss();
@@ -183,4 +211,7 @@ mixin DioConsumerRequestMethods implements ApiConsumer {
       );
     }
   }
+
+  Map<String, dynamic> _identityExtra(CustomerRequestIdentity? identity) =>
+      identity == null ? const {} : {'customerRequestIdentity': identity};
 }

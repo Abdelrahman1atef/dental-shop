@@ -7,6 +7,7 @@ import '../data/repo/customer_auth_operations.dart';
 import '../data/model/responses/user_model.dart';
 
 enum CustomerAuthStatus {
+  initializing,
   signedOut,
   busy,
   verificationRequired,
@@ -26,13 +27,16 @@ class CustomerAuthState {
 
 class FirebaseCustomerAuthCubit extends Cubit<CustomerAuthState> {
   FirebaseCustomerAuthCubit(this._repository)
-    : super(const CustomerAuthState(CustomerAuthStatus.signedOut));
+    : super(const CustomerAuthState(CustomerAuthStatus.initializing));
   final CustomerAuthOperations _repository;
   int _operationEpoch = 0;
 
   Future<void> restore() async {
     final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return;
+    if (user == null) {
+      emit(const CustomerAuthState(CustomerAuthStatus.signedOut));
+      return;
+    }
     if (!user.emailVerified) {
       emit(const CustomerAuthState(CustomerAuthStatus.verificationRequired));
       return;

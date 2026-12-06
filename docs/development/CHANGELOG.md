@@ -80,3 +80,22 @@
   app-restart regressions open; recorded precise evidence and limitations.
 - Retained IDENTITY-03 IN_PROGRESS and all operational gates. No F13
   implementation, CI dispatch, real provider activation or deployment.
+
+## 2026-12-07 — IDENTITY-03 final synthetic corrections
+
+- Pinned immutable customer UID/session epochs through Flutter API dispatch,
+  token refresh and eligible retries; serialized local customer projection
+  saves/clears and protected restore on current `/me`.
+- Serialized Customer Web cookie-setting and logout operations and suppressed
+  queued stale-identity requests. Added safe bound-CSRF bootstrap recovery for
+  logout when the browser CSRF cookie is missing.
+- Revalidated the current Web session/CSRF binding after acquiring the business
+  transaction lock and rejected malformed, non-object, duplicate-key and
+  query-ambiguous customer JSON input.
+- Added deterministic Flutter, Web and actual MySQL regression tests; all
+  current app suites and documented local checks are in
+  [TEST_EVIDENCE](TEST_EVIDENCE.md#identity-03--final-synthetic-corrections-2026-12-07).
+- Registered Web and Android client app records in the owner-provided Firebase
+  project without enabling Auth providers, live registration, OAuth, email, or
+  production configuration. F13 documentation was preserved and operational
+  gates remain open.

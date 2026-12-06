@@ -13,6 +13,7 @@ import {
   api,
   getReadRetryDelay,
   readCustomerCsrfCookie,
+  runCustomerCookieMutation,
   shouldRetryRead,
   success,
 } from "@/core/api/client";
@@ -102,24 +103,37 @@ export function AppProviders({ children }: PropsWithChildren) {
     void refresh();
   }, [refresh]); // Restore only from the server cookie and canonical /me.
   const signOut = useCallback(async () => {
-    const csrf = readCustomerCsrfCookie();
     setLogoutPending(true);
     currentEpoch.current += 1;
     const logoutEpoch = currentEpoch.current;
     currentCustomerId.current = null;
     setState({ status: "signed-out" });
     queryClient.clear();
-    if (!csrf) {
-      setState({ status: "logout-unconfirmed" });
-      return false;
-    }
     try {
-      await api.mutate(
-        "DELETE",
-        "/auth/session",
-        success(z.object({ revoked: z.boolean() })),
-        { customerCsrf: csrf },
+      const result = await runCustomerCookieMutation(
+        () => logoutEpoch === currentEpoch.current,
+        async () => {
+          let csrf = readCustomerCsrfCookie();
+          if (!csrf) {
+            await api.bootstrapCsrf();
+            if (logoutEpoch !== currentEpoch.current) return undefined;
+            csrf = readCustomerCsrfCookie();
+          }
+          if (!csrf) return false;
+          return api.mutate(
+            "DELETE",
+            "/auth/session",
+            success(z.object({ revoked: z.boolean() })),
+            { customerCsrf: csrf },
+          );
+        },
       );
+      if (result === undefined) return false;
+      if (result === false) {
+        if (logoutEpoch === currentEpoch.current)
+          setState({ status: "logout-unconfirmed" });
+        return false;
+      }
       if (logoutEpoch !== currentEpoch.current) return false;
       setLogoutPending(false);
       setState({ status: "signed-out" });

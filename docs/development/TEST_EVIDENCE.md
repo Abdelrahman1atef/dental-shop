@@ -358,6 +358,40 @@ race matrix now pass. FlutterFire native emulator/device journeys and deeper
 repository/cache-epoch and app-restart regressions remain open. Preserve FA-30 within its
 accepted tracked follow-up and retain all operational gates as OPEN.
 
+### IDENTITY-03 — final synthetic corrections (2026-12-07)
+
+The local continuation began from clean `main` at `83996af8f151a386c9d8455f870e8e369b1b0a93`,
+equal to `origin/main`. All identities and data were synthetic. The tests below
+were executed locally; no browser automation, CI, deployment, or production
+provider operation was performed.
+
+| Command / scenario | Actual result |
+| --- | --- |
+| Backend MySQL: `$env:APP_ENV='testing'; $env:ADMIN_IDENTITY_SYNTHETIC='true'; $env:DB_CONNECTION='mysql'; $env:DB_HOST='127.0.0.1'; $env:DB_PORT='3308'; $env:DB_DATABASE='dental_shop_test'; $env:DB_USERNAME='dental_test'; $env:DB_PASSWORD='synthetic-local-test'; $env:DENTAL_MYSQL_TEST='1'; php artisan test --filter='CustomerIdentityMySqlTest|AdminIdentityMySqlTest'` | PASS LOCAL. Actual isolated MySQL 8.4, 46 tests, 773 assertions. Includes revoke and expiry before lock-time authorization, malformed JSON, array input, top-level duplicate keys including a nested-value evasive form, query ambiguity, plus the customer/Admin MySQL suites. |
+| Backend Auth Emulator: `$env:APP_ENV='testing'; $env:ADMIN_IDENTITY_SYNTHETIC='true'; $env:FIREBASE_AUTH_EMULATOR_HOST='127.0.0.1:9099'; $env:DENTAL_FIREBASE_AUTH_EMULATOR='1'; php artisan test --filter='CustomerFirebaseAuthEmulatorTest'` | PASS LOCAL. 1 test, 7 assertions against the local Auth Emulator. This does not establish production signature, Google, email delivery or revocation behavior. |
+| Customer Web `npm test -- --run` | PASS LOCAL. 5 files, 26 tests. Includes ordered cookie-setting operations, suppression of an obsolete queued operation, and safe bound-CSRF bootstrap before retrying logout when the CSRF cookie is missing. |
+| Customer Web `npm run lint`, `npm run typecheck`, `npm run build` | PASS LOCAL. Vite build succeeded. Existing Zod annotation notices and 620.18 kB minified chunk warning remain. No browser E2E was run. |
+| Admin Web `npm test -- --run` (FA-30 tracked regressions; no Admin source modified in this continuation) | PASS LOCAL. 5 files, 41 tests, including FA-30 pending/busy invalidation, stale-response suppression, and rotation-receipt continuity regressions. |
+| Customer Mobile `flutter test` | PASS LOCAL. 59 tests across the complete app suite, including immutable identity through token acquisition, forced refresh and backoff, unsafe mutation suppression, public/stale 401 handling, transient provider and forced-request 503 handling without false logout, delayed cache save/delete ordering, A-to-B writes, cleanup error reporting/recovery, repository account-switch cancellation, shared provider-operation serialization, profile/sync-required restore errors, and `/me`-gated restart restoration. |
+| Customer Mobile `flutter analyze` | PASS LOCAL. `No issues found!` (84.7 seconds) after final test additions. The analyzer's auto-added generated-path exclusions in `analysis_options.yaml` were restored after execution. |
+| Customer Mobile `dart format --output=none --set-exit-if-changed <changed Dart files>` | PASS LOCAL. Final check formatted 13 changed Dart files with zero changes. |
+| Android `cd customer-mobile/android; .\gradlew.bat assembleDebug --no-daemon --max-workers=1 '-Pkotlin.compiler.execution.strategy=in-process' '-Pkotlin.incremental=false'` | PASS LOCAL for the final source/test set. `BUILD SUCCESSFUL` in 2m 30s (16 tasks executed, 764 up-to-date). The first default parallel invocation failed after 210 seconds with Kotlin incremental-cache close errors; serialized in-process retries completed, including the last Flutter lifecycle changes. Flutter/Kotlin/Gradle/plugin deprecation notices remain. Synthetic debug build only; not a signed release or device test. |
+| Backend `composer audit`; `composer check-platform-reqs` | PASS LOCAL. No advisories; current PHP 8.3.36 runtime platform requirements pass. |
+| Final changed-file credential-pattern scan | PASS LOCAL. No Firebase API key/private-key/client-secret/token signature patterns found in reviewed changed source and documentation. No provider credentials or real identity data were added. |
+| Backend `composer validate --no-check-publish`; `vendor/bin/pint --test` | PASS LOCAL. Manifest valid with the existing exact Laravel version constraint warning; Pint passed. |
+| Repository `git -c core.whitespace=cr-at-eol diff --check` | PASS LOCAL at review time; expected CRLF treatment in Flutter is specified by the repository `.gitattributes`. |
+| `python docs/audit/validate_foundation.py`; `python -m openapi_spec_validator docs/architecture/openapi-draft.json` | PASS LOCAL after documentation edits. 669 local Markdown link targets across 160 Markdown files and unchanged S01 source digest; 274 source operations, 144 requirements/rules and 90 test references validate. OpenAPI draft validates. Existing design-only coverage remains 27/284; runtime coverage is not measured. The validator correctly reports release gates blocked/open; synthetic completion does not close them. |
+| Real Firebase project authentication, production email/Google, browser/device integration, GitHub Actions, and deployment | NOT RUN / NOT AUTHORIZED. Two client app registrations exist in the owner-provided project; no providers/domains/email/OAuth configuration were enabled. |
+
+The earlier 2026-12-06 row and status below this section are historical evidence
+for that earlier checkpoint. This 2026-12-07 section supersedes its listed
+pending synthetic cache/request-epoch/cookie-ordering defects. FA-30 remains in
+its accepted tracked correction scope; no Admin Web source was changed in this
+continuation. All operational gates remain OPEN.
+
+**Submission status: READY_FOR_REVIEW** after final diff/secret review and
+publication of the authorized commit. This is not independent acceptance.
+
 ## Prior IDENTITY-03 design validation (historical)
 
 | Check | Result |

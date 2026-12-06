@@ -14,6 +14,10 @@ const mocks = vi.hoisted(() => ({
   sendVerification: vi.fn(),
   bootstrapCsrf: vi.fn(),
   exchange: vi.fn(),
+  runCookieMutation: vi.fn(
+    async (current: () => boolean, operation: () => Promise<unknown>) =>
+      current() ? operation() : undefined,
+  ),
 }));
 
 vi.mock("@/features/identity/firebase", () => ({
@@ -40,6 +44,7 @@ vi.mock("@/core/api/client", () => ({
   ApiError: class extends Error {},
   api: { bootstrapCsrf: mocks.bootstrapCsrf },
   exchangeIdentity: mocks.exchange,
+  runCustomerCookieMutation: mocks.runCookieMutation,
   readCustomerCsrfCookie: vi.fn(() => undefined),
   success: (schema: unknown) => schema,
 }));

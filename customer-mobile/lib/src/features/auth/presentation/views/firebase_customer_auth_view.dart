@@ -60,6 +60,9 @@ class _FirebaseCustomerAuthViewState extends State<FirebaseCustomerAuthView> {
               const SizedBox(height: AppSizes.s24),
               BlocBuilder<FirebaseCustomerAuthCubit, CustomerAuthState>(
                 builder: (context, state) {
+                  if (state.status == CustomerAuthStatus.initializing) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
                   if (state.status == CustomerAuthStatus.verificationRequired) {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,

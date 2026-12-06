@@ -95,6 +95,56 @@ it("ignores a late logout completion after a newer customer session is restored"
   );
 });
 
+it("restores the bound CSRF proof before retrying logout when its cookie is missing", async () => {
+  document.cookie =
+    "__Host-dental-customer-csrf=; Path=/; Max-Age=0; Secure; SameSite=Lax";
+  setLogoutPending(false);
+  let bootstrapCalls = 0;
+  let logoutCsrf: string | null = null;
+  server.use(
+    http.get("*/api/v1/me", () =>
+      HttpResponse.json(
+        {
+          status: false,
+          message: "Unauthenticated",
+          code: "UNAUTHENTICATED",
+          data: null,
+        },
+        { status: 401 },
+      ),
+    ),
+    http.get("*/sanctum/customer/csrf-cookie", () => {
+      bootstrapCalls += 1;
+      document.cookie =
+        "__Host-dental-customer-csrf=restored-bound-proof; Path=/; Secure; SameSite=Lax";
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.delete("*/api/v1/auth/session", ({ request }) => {
+      logoutCsrf = request.headers.get("X-Customer-CSRF");
+      return HttpResponse.json({
+        status: true,
+        message: "ok",
+        data: { revoked: true },
+      });
+    }),
+  );
+
+  render(
+    <AppProviders>
+      <Probe />
+    </AppProviders>,
+  );
+  await waitFor(() =>
+    expect(screen.getByTestId("status").textContent).toBe("signed-out"),
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "logout" }));
+  await waitFor(() => expect(bootstrapCalls).toBe(1));
+  await waitFor(() => expect(logoutCsrf).toBe("restored-bound-proof"));
+  expect(document.cookie).not.toContain("dental_logout_pending=1");
+  expect(screen.getByTestId("status").textContent).toBe("signed-out");
+});
+
 it("ignores a late /me response after a newer customer identity is restored", async () => {
   setLogoutPending(false);
   let releaseOldResponse!: () => void;

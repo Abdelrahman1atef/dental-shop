@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -7,6 +9,7 @@ import '../cache/interfaces/cache_keys.dart';
 import '../cache/storage/cache_helper.dart';
 import '../locator/service_locator.dart';
 import '../network/interfaces/api_consumer.dart';
+import 'customer_identity_source.dart';
 
 /// Holds only the current in-memory Firebase ID token and verified local projection.
 /// Firebase SDK persistence remains the sole credential persistence mechanism.
@@ -23,6 +26,9 @@ class UserSession {
   static bool _isGuest = false;
   static String? _identityUid;
   static Future<void> _cacheMutations = Future<void>.value();
+  static Future<void> _lastCacheMutation = Future<void>.value();
+  static bool Function(int epoch, String uid)? _identityValidatorForTesting;
+  static CustomerFirebaseIdentitySource? _identitySourceForTesting;
   static final ValueNotifier<bool> guestNotifier = ValueNotifier(false);
 
   static bool get isAuthenticated => token.isNotEmpty && userModel != null;
@@ -35,18 +41,33 @@ class UserSession {
     guestNotifier.value = value;
   }
 
-  static Future<void> saveCustomer(
+  static Future<bool> saveCustomer(
     UserModel customer, {
     required String token,
     String etag = '',
     required int expectedEpoch,
     required String expectedUid,
   }) async {
-    if (!isCurrent(expectedEpoch, expectedUid)) return;
+    if (!isCurrent(expectedEpoch, expectedUid)) return false;
     if (_identityUid != null && _identityUid != expectedUid) {
       await clearLocalState();
-      return;
+      return false;
     }
+    // Only the allow-listed non-credential customer projection may be cached.
+    await _enqueueCacheMutation(() async {
+      if (!isCurrent(expectedEpoch, expectedUid)) return;
+      final written = await sl<CacheConsumer>().put(
+        key: CacheKeys.userData,
+        value: customer.toJson(),
+      );
+      written.fold((failure) => throw StateError(failure.message), (_) {});
+      final purged = await sl<CacheConsumer>().delete(
+        CacheKeys.authToken,
+        secure: true,
+      );
+      purged.fold((failure) => throw StateError(failure.message), (_) {});
+    });
+    if (!isCurrent(expectedEpoch, expectedUid)) return false;
     _identityUid = expectedUid;
     userModel = customer;
     UserSession.token = token;
@@ -54,19 +75,30 @@ class UserSession {
     setGuest(false);
     authNotifier.value = true;
     userNotifier.value = customer;
-    // Only the allow-listed non-credential customer projection may be cached.
-    await _enqueueCacheMutation(() async {
-      if (!isCurrent(expectedEpoch, expectedUid)) return;
-      await sl<CacheConsumer>().put(
-        key: CacheKeys.userData,
-        value: customer.toJson(),
-      );
-      await sl<CacheConsumer>().delete(CacheKeys.authToken, secure: true);
-    });
+    return true;
   }
 
   static bool isCurrent(int epoch, String uid) =>
-      epoch == sessionEpoch && FirebaseAuth.instance.currentUser?.uid == uid;
+      epoch == sessionEpoch &&
+      (_identityValidatorForTesting?.call(epoch, uid) ??
+          identitySource.currentUser?.uid == uid);
+
+  static CustomerFirebaseIdentitySource get identitySource =>
+      _identitySourceForTesting ?? FirebaseCustomerIdentitySource();
+
+  @visibleForTesting
+  static void setIdentityValidatorForTesting(
+    bool Function(int epoch, String uid)? validator,
+  ) {
+    _identityValidatorForTesting = validator;
+  }
+
+  @visibleForTesting
+  static void setIdentitySourceForTesting(
+    CustomerFirebaseIdentitySource? source,
+  ) {
+    _identitySourceForTesting = source;
+  }
 
   /// Invalidates in-flight requests before any asynchronous provider sign-out.
   static int beginIdentityTransition() {
@@ -78,18 +110,45 @@ class UserSession {
     setGuest(false);
     authNotifier.value = false;
     userNotifier.value = null;
-    _enqueueCacheMutation(() async {
-      if (!sl.isRegistered<CacheConsumer>()) return;
-      await sl<CacheConsumer>().delete(CacheKeys.userData);
-      await sl<CacheConsumer>().delete(CacheKeys.authToken, secure: true);
-      await CacheHelper.saveBool('isLoggedIn', false);
-    });
+    unawaited(
+      _enqueueCacheMutation(() async {
+        if (!sl.isRegistered<CacheConsumer>()) return;
+        Object? failure;
+        try {
+          (await sl<CacheConsumer>().delete(
+            CacheKeys.userData,
+          )).fold((error) => failure ??= error, (_) {});
+        } catch (error) {
+          failure ??= error;
+        }
+        try {
+          (await sl<CacheConsumer>().delete(
+            CacheKeys.authToken,
+            secure: true,
+          )).fold((error) => failure ??= error, (_) {});
+        } catch (error) {
+          failure ??= error;
+        }
+        try {
+          if (!await CacheHelper.saveBool('isLoggedIn', false)) {
+            failure ??= StateError('Unable to clear legacy login state.');
+          }
+        } catch (error) {
+          failure ??= error;
+        }
+        if (failure != null) throw StateError('Customer cache cleanup failed.');
+      }).catchError((Object _) {}),
+    );
     return sessionEpoch;
   }
 
   static Future<void> _enqueueCacheMutation(Future<void> Function() action) {
-    _cacheMutations = _cacheMutations.then((_) => action());
-    return _cacheMutations;
+    final operation = _cacheMutations.then((_) => action());
+    _lastCacheMutation = operation;
+    // Keep the public operation's error observable while recovering the queue
+    // tail so one storage failure cannot suppress later logout or account writes.
+    _cacheMutations = operation.catchError((Object _) {});
+    return operation;
   }
 
   /// Legacy method kept for source compatibility; credential-bearing responses are discarded.
@@ -100,8 +159,10 @@ class UserSession {
 
   static Future<void> clearLocalState() async {
     beginIdentityTransition();
-    await _cacheMutations;
+    await waitForCacheMutations();
   }
+
+  static Future<void> waitForCacheMutations() => _lastCacheMutation;
 
   static Future<void> logout() async {
     final clear = clearLocalState();
@@ -118,11 +179,12 @@ class UserSession {
     final epoch =
         beginIdentityTransition(); // Remove credentials from the inherited cache format.
     try {
-      final user = FirebaseAuth.instance.currentUser;
+      await waitForCacheMutations();
+      final user = identitySource.currentUser;
       if (user == null) return null;
       final uid = user.uid;
       await user.reload();
-      final current = FirebaseAuth.instance.currentUser;
+      final current = identitySource.currentUser;
       if (current == null ||
           current.uid != uid ||
           !current.emailVerified ||
@@ -139,6 +201,7 @@ class UserSession {
       final response = await sl<ApiConsumer>().get<Map<String, dynamic>>(
         path: '/me',
         headers: {'Authorization': 'Bearer $idToken'},
+        customerIdentity: CustomerRequestIdentity(epoch: epoch, uid: uid),
         parser: (json) => Map<String, dynamic>.from(json['data'] as Map),
       );
       final projection = response.fold(
@@ -147,16 +210,24 @@ class UserSession {
       );
       if (projection == null) return null;
       if (!isCurrent(epoch, uid)) return null;
-      await saveCustomer(
+      final saved = await saveCustomer(
         projection,
         token: idToken,
         etag: response.headers['etag'] ?? '',
         expectedEpoch: epoch,
         expectedUid: uid,
       );
+      if (!saved) return null;
       return projection;
     } catch (_) {
-      if (epoch == sessionEpoch) await clearLocalState();
+      if (epoch == sessionEpoch) {
+        beginIdentityTransition();
+        try {
+          await waitForCacheMutations();
+        } catch (_) {
+          // Private state stays unavailable; a later explicit cleanup can retry.
+        }
+      }
       return null;
     }
   }

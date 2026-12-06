@@ -1,4 +1,8 @@
 import 'package:dio/dio.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+import '../interfaces/api_consumer.dart';
+import '../../session/user_session.dart';
 
 /// Interceptor for automatic retry on failed requests.
 ///
@@ -8,24 +12,43 @@ class RetryInterceptor extends Interceptor {
   final Dio dio;
   final int maxRetries;
   final Duration retryDelay;
+  final Future<void> Function(Duration delay) waitBeforeRetry;
   final List<int> retryStatusCodes;
+  final bool Function(RequestOptions options) isRequestCurrent;
 
   RetryInterceptor({
     required this.dio,
     this.maxRetries = 3,
     this.retryDelay = const Duration(seconds: 1),
+    Future<void> Function(Duration delay)? waitBeforeRetry,
     this.retryStatusCodes = const [500, 502, 503, 504],
-  });
+    bool Function(RequestOptions options)? isRequestCurrent,
+  }) : waitBeforeRetry = waitBeforeRetry ?? Future<void>.delayed,
+       isRequestCurrent = isRequestCurrent ?? _defaultIdentityCheck;
+
+  static bool _defaultIdentityCheck(RequestOptions options) {
+    final identity = options.extra['customerRequestIdentity'];
+    if (identity is! CustomerRequestIdentity) return true;
+    return identity.epoch == UserSession.sessionEpoch &&
+        identity.uid == FirebaseAuth.instance.currentUser?.uid;
+  }
 
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) async {
     final shouldRetry = _shouldRetry(err);
     final requestOptions = err.requestOptions;
 
-    if (shouldRetry && _getRetryCount(requestOptions) < maxRetries) {
+    if (shouldRetry &&
+        isRequestCurrent(requestOptions) &&
+        _getRetryCount(requestOptions) < maxRetries) {
       _incrementRetryCount(requestOptions);
 
-      await Future.delayed(retryDelay);
+      await waitBeforeRetry(retryDelay);
+
+      if (!isRequestCurrent(requestOptions)) {
+        handler.next(err);
+        return;
+      }
 
       try {
         final response = await dio.fetch(requestOptions);

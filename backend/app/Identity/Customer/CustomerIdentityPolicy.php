@@ -2,6 +2,7 @@
 
 namespace App\Identity\Customer;
 
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -13,6 +14,8 @@ final class CustomerIdentityPolicy
         bool $allowLocalEmailMismatch = false,
         ?object $session = null,
         bool $lock = false,
+        ?Request $request = null,
+        bool $lockSession = false,
     ): ?object {
         $now = now()->timestamp;
         if ($principal->disabled) {
@@ -49,6 +52,30 @@ final class CustomerIdentityPolicy
         if ($session !== null && ((int) $session->customer_id !== (int) $customer->id
             || (int) $session->auth_version !== (int) $customer->auth_version)) {
             abort(401, 'UNAUTHENTICATED');
+        }
+        if ($session !== null && $lockSession) {
+            $currentSessionQuery = DB::table('customer_web_sessions')
+                ->where('handle_hash', $session->handle_hash)
+                ->where('customer_id', $customer->id)
+                ->whereNull('revoked_at')
+                ->where('expires_at', '>', now());
+            if ($lock) {
+                $currentSessionQuery->lockForUpdate();
+            }
+            $currentSession = $currentSessionQuery->first();
+            if (! $currentSession
+                || (int) $currentSession->auth_version !== (int) $customer->auth_version) {
+                abort(401, 'UNAUTHENTICATED');
+            }
+            if ($request !== null) {
+                $cookie = $request->cookie(config('customer_identity.csrf_cookie'));
+                $header = $request->header('X-Customer-CSRF');
+                if (! is_string($cookie) || ! is_string($header)
+                    || ! hash_equals($cookie, $header)
+                    || ! hash_equals($currentSession->csrf_hash, hash('sha256', $cookie))) {
+                    abort(403, 'CSRF_FAILED');
+                }
+            }
         }
         if ($this->beforeOrAtAuthCutoff($customer->auth_valid_after, $principal->authTime)) {
             abort(401, 'UNAUTHENTICATED');

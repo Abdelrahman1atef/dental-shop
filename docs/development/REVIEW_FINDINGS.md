@@ -219,11 +219,43 @@ email delivery remain unverified. Native device execution was unavailable
 is prohibited by local project rules). C08 evidence is updated in
 [TEST_EVIDENCE](TEST_EVIDENCE.md#identity-03-implementation-evidence).
 
-**Status: IN_PROGRESS.** The changes are not submitted for independent
-acceptance while native FlutterFire/device integration and deeper repository
-cache/epoch and application-restart regressions remain open. These are distinct
-from the synthetic server and Cubit evidence. FA-30 remains within its accepted tracked
-follow-up and was not reopened by this correction cycle. F13 documentation is
-preserved without F13 implementation. DEP-016/017/018/022, DG-06,
-S03-G03/S04-G03, S04-G01/F14-API-013, provider/privacy and deployment gates
-remain open.
+**Status at the 2026-12-06 handoff: IN_PROGRESS.** The cache/session race and
+request-identity gaps named here were addressed in the consolidated
+2026-12-07 synthetic correction below. Native FlutterFire/device integration
+remains separate operational evidence. FA-30 remains within its accepted
+tracked follow-up and was not reopened. F13 documentation is preserved without
+F13 implementation. DEP-016/017/018/022, DG-06, S03-G03/S04-G03,
+S04-G01/F14-API-013, provider/privacy and deployment gates remain open.
+
+### Final synthetic corrections — 2026-12-07
+
+F-SYN-01 through F-SYN-03 were addressed in the authorized working tree:
+
+- Flutter captures immutable UID/session-epoch identity in each protected
+  request and carries it through token acquisition, forced refresh, and queued
+  safe-read retry. Stale operations cannot dispatch or invalidate a newer
+  identity. Unsafe mutations are not retried.
+- Flutter customer projection writes and cache invalidation share a recovering
+  serialization queue; state is exposed only after successful persistence and
+  credential cleanup. Restore clears legacy state and requires current `/me`.
+- Web cookie-setting and clearing operations use one serialized queue, with
+  epoch checks before queued dispatch and after response handling. Logout
+  safely bootstraps the bound CSRF proof within that queue when its cookie is
+  missing; failed or superseded logout remains explicitly unconfirmed.
+- Backend profile writes and identity synchronization lock and reread the
+  current Web session and CSRF binding inside the transaction. Customer JSON
+  bodies reject malformed JSON, arrays/scalars, duplicate top-level keys, and
+  query-string ambiguity.
+- Actual isolated MySQL tests verify lock-time revocation and strict-body
+  rejection. Web, Flutter repository/cache/interceptor tests cover identity
+  switches, delayed operations, failures, stale responses, restart restoration,
+  retry safety and queued cookie mutations.
+
+The 2026-12-07 automated local suite passed (details in
+[TEST_EVIDENCE](TEST_EVIDENCE.md#identity-03--final-synthetic-corrections-2026-12-07)).
+The task is submitted as READY_FOR_REVIEW after the committed diff is published;
+this is not owner or independent-review acceptance. Firebase client app records
+were created in the owner-provided project only. Auth providers and production
+configuration remain disabled/open. Do not infer native device, browser
+topology, production Google OAuth, email delivery, production signing/revocation,
+CI, or deployment verification from synthetic/local evidence.

@@ -39,7 +39,7 @@ placeholder Firebase client options deliberately do not activate a project.
 
 `DR-C02-CONTACT-001` is partially superseded: email becomes mandatory and verified for identity; Egyptian mobile remains mandatory contact. No marketing consent is inferred. Historical `TC-C02-EMAIL-OPTIONAL` remains traceable but is superseded. Operational authorization, privacy/retention, provider configuration, and deployment remain gated.
 
-### Future Firebase project configuration checklist (OPEN / NOT CONFIGURED)
+### Firebase project configuration checklist (OPEN / NOT ACTIVATED)
 
 - Enable Email/Password and Google only. Disable Phone, Anonymous, and
   passwordless Email Link sign-in.
@@ -55,8 +55,20 @@ placeholder Firebase client options deliberately do not activate a project.
 - Do not enable Firestore, Realtime Database, Storage, Cloud Functions, Phone
   Auth, or additional providers for this slice.
 
-This checklist is future configuration work. No Firebase project was activated
-or configured as part of synthetic implementation.
+Owner-directed Firebase app registration (2026-12-07) was performed in project
+`dental-shop-1f31a`:
+
+| App | Firebase app ID | Platform identifier |
+| --- | --- | --- |
+| Dental Shop Customer Web | `1:603405248810:web:e70ebcd8b038163f3bd653` | Web |
+| Dental Shop Customer Android | `1:603405248810:android:04135b0d00979bbc3bd653` | `com.dentalshop.customer` |
+
+These are app registrations only. No authentication provider, authorized
+domain, OAuth credential, email template, production identity, or real
+customer-registration capability was enabled. No service credential or client
+configuration secret was downloaded or committed. iOS registration was not
+created because the checked-in bundle ID remains a placeholder. The checklist
+above remains OPEN and production/live authentication is not activated.
 
 ## Historical SMS-first proposal (SUPERSEDED)
 
