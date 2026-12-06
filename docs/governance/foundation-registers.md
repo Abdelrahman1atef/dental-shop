@@ -66,3 +66,19 @@ This delta is scoped to named staff under PERM-21 and DEP-018. The original
   response, password establishment without session creation, absent default
   grants and redaction. Detailed SQL and route contracts are part of the
   integrated design review. No DDL or runtime route is authorized here.
+
+## IDENTITY-02 — admin passwords and limited identity retention
+
+**Owner-approved engineering decisions, 2026-12-06.** Apply the
+[admin password policy](../development/IDENTITY-02_DESIGN.md#admin-password-policy--approved)
+to the affected S02 admin credential operations. Defer forgotten-password
+recovery. Apply the [limited identity retention schedule](../development/IDENTITY-02_DESIGN.md#affected-dep-017-engineering-baseline--approved)
+to the affected security data only. The original S02 and S01 remain baseline
+evidence. Final legal review and runtime security evidence remain required
+before real-account use; DEP-017 is not fully closed.
+
+The proposed [concrete API overlay](../development/IDENTITY-02_DESIGN.md#concrete-api-contracts-for-final-review)
+and [physical definitions](../development/IDENTITY-02_DESIGN.md#physical-definitions-for-the-affected-migration-slice)
+are submitted with the final design. The existing operation registry and
+OpenAPI remain at the previously approved baseline pending final design
+approval and the corresponding implementation change.

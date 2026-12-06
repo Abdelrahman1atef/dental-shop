@@ -235,8 +235,8 @@ Source stage classifications preserved; later design gates govern stage-specific
 - **evidence:** Approved records schedule, data rights and disposal model
 - **stage:** PRE-BUILD DECISION REQUIRED
 - **impact:** Storage, immutable logs, data deletion
-- **baseline:** Not specified
-- **decision status:** TBD
+- **baseline:** Limited admin identity engineering schedule approved only for scoped design and synthetic implementation. See [IDENTITY-02 retention](../development/IDENTITY-02_DESIGN.md#affected-dep-017-engineering-baseline--approved).
+- **decision status:** Limited engineering baseline approved. Legal review and operational authorization remain open; no global schedule or compliance determination.
 - **implementation status:** UNVERIFIED
 - **gate:** CONDITIONAL
 
@@ -250,7 +250,7 @@ Source stage classifications preserved; later design gates govern stage-specific
 - **stage:** TECHNICAL DESIGN TBD
 - **impact:** Financial admin access and audit logging
 - **baseline:** Requirement and RFC 6238 TOTP factor approved for the pilot.
-- **decision status:** First-owner provisioning, TOTP, enrollment, ordinary recovery, emergency recovery and session policy approved. Initial staff activation and its controlled contract scope are approved. The integrated design and recovery SOP remain pending. See [IDENTITY-02 design](../development/IDENTITY-02_DESIGN.md).
+- **decision status:** First-owner provisioning, TOTP, enrollment, ordinary recovery, emergency recovery and session policy approved. Staff activation and its controlled contract scope, admin password policy and the limited retention engineering baseline are approved. Integrated design and recovery SOP are submitted for final approval; implementation and operational evidence remain open. See [IDENTITY-02 design](../development/IDENTITY-02_DESIGN.md).
 - **implementation status:** UNVERIFIED
 - **gate:** CONDITIONAL
 
