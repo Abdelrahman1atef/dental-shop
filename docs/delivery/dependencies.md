@@ -373,10 +373,10 @@ not close DEP-016/017/018, customer Web/Mobile runtime evidence, or deployment.
 - **evidence:** Notification permission, event truth, token handling, provider
 - **stage:** PRE-INTEGRATION DECISION REQUIRED
 - **impact:** Push integration and privacy
-- **baseline:** No channel provider selected
-- **decision status:** TBD
-- **implementation status:** UNVERIFIED
-- **gate:** BLOCKING
+- **baseline:** FCM selected for existing optional own-order mobile status push by [DR-F13-COMMS-001](../governance/approvals/OWNER_DECISIONS_2026-12-06_COMMUNICATIONS.md). Gmail API is selected for operational email direction only; event/channel mapping not implied.
+- **decision status:** PARTIALLY DECIDED — provider direction approved; platform, consent, event catalogue, token handling, privacy and actual delivery evidence OPEN.
+- **implementation status:** UNVERIFIED / TODO at F13; [communications plan](../development/F13_COMMUNICATIONS_PLAN.md).
+- **gate:** BLOCKING for affected integration; independent work unaffected.
 
 ## DEP-027
 
