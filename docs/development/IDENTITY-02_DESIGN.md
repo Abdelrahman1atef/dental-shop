@@ -81,22 +81,46 @@ without secrets. Notify the account holder through an established trusted
 channel, with no new provider assumed and no paid external service. Missing
 required recovery proofs leave the account blocked.
 
-## Session lifetime, MFA freshness and revocation — PROPOSED
+## Session lifetime, MFA freshness and revocation — APPROVED
 
-- Admin sessions: 15 minutes of inactivity, with an absolute 8-hour lifetime
-  from sign-in. Background polling does not renew inactivity. Either expiry
-  requires a fresh sign-in.
-- MFA proof: 15 minutes from successful TOTP verification, bound to the
-  current admin session and authorization version. Activity does not extend
-  proof. If the session remains valid, require fresh TOTP for affected
-  protected access. Do not automatically replay the blocked command.
-- Restricted enrollment and recovery sessions: 10-minute absolute lifetime
-  with no protected access.
-- Logout revokes the current admin session, MFA proof and CSRF context.
-  Disablement, grant changes, password changes and factor changes or recovery
-  invalidate existing admin sessions and proof through a server-side
-  authorization version check. Protected requests and replays check current
-  state. Sensitive mutations recheck under the approved locking boundary.
-  Customer sessions are isolated. Admin Web hides and clears affected protected
-  data when proof expires or invalidation is detected, and revalidates on
-  focus/reconnect and protected entry.
+Owner decision, 2026-12-06.
+
+| Control | Approved limit |
+| --- | --- |
+| Admin session idle timeout | 30 minutes |
+| Admin session absolute lifetime | 8 hours from sign-in |
+| MFA verification lifetime | 60 minutes from successful verification |
+| Restricted enrollment or recovery session lifetime | 10 minutes |
+| Fresh MFA for highly sensitive security operations | Successful verification within the last 5 minutes |
+
+Enforce expiry on the server. Background activity does not renew the idle
+window. Bind MFA proof to the current admin session and authorization
+version. Activity does not extend proof. Require fresh sign-in after session
+expiry. If only MFA proof expires, require fresh verification for protected
+access without automatically replaying a rejected command. Do not rely on
+browser timers as enforcement. Keep the limits centrally configurable on the
+server without an admin settings screen. No admin Remember Me in the pilot.
+
+Logout revokes the current admin session, MFA proof and CSRF context.
+Disablement, grant changes, credential changes and recovery invalidate admin
+sessions and proofs through current server-side authorization state and
+version checks. Check protected requests and replays; recheck sensitive
+mutations under the approved locking boundary. Isolate admin sessions from
+customer sessions. Admin Web hides and clears affected protected data on MFA
+expiry or detected invalidation and revalidates on focus, reconnect and
+protected entry.
+
+## Initial staff credential delivery — PROPOSED
+
+The owner creates a named account pending activation under PERM-21 with no
+default grants. Propose a random, expiring, account-bound, single-use
+activation code shown once to the owner for in-person handoff or delivery
+through a pre-established trusted channel. Store only its hash. The employee
+redeems it to set a private password. Completing that step does not create a
+protected session. Use the approved sign-in and required MFA enrollment
+before protected access, with privileges granted only by approved assignments.
+
+F14-API-009 currently specifies a password in its create-staff payload and
+gates initial credential delivery. This proposal requires an explicit
+controlled contract delta for credential activation. Provider, runtime and
+implementation decisions remain gated.
