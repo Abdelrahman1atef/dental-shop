@@ -1,23 +1,42 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { I18nextProvider } from "react-i18next";
-import { useCallback, useEffect, useRef, useState, type PropsWithChildren } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type PropsWithChildren,
+} from "react";
 import { z } from "zod";
-import { ApiError, api, getReadRetryDelay, readCustomerCsrfCookie, shouldRetryRead, success } from "@/core/api/client";
+import {
+  ApiError,
+  api,
+  getReadRetryDelay,
+  readCustomerCsrfCookie,
+  shouldRetryRead,
+  success,
+} from "@/core/api/client";
 import { localization } from "@/core/localization";
 import { AuthContext, type AuthState } from "./AuthContext";
 
 const customerSchema = z.object({
-  id: z.string(), mobile: z.string(), email: z.string().email(),
-  display_name: z.string().nullable(), locale: z.enum(["ar", "en"]).nullable(),
-  status: z.enum(["active", "disabled"]), version: z.number().int().positive(),
+  id: z.string(),
+  mobile: z.string(),
+  email: z.string().email(),
+  display_name: z.string().nullable(),
+  locale: z.enum(["ar", "en"]).nullable(),
+  status: z.enum(["active", "disabled"]),
+  version: z.number().int().positive(),
 });
 
 function logoutPending() {
-  return document.cookie.split(';').some((item) => item.trim() === 'dental_logout_pending=1');
+  return document.cookie
+    .split(";")
+    .some((item) => item.trim() === "dental_logout_pending=1");
 }
 
 function setLogoutPending(value: boolean) {
-  const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+  const secure = window.location.protocol === "https:" ? "; Secure" : "";
   document.cookie = value
     ? `dental_logout_pending=1; Path=/; Max-Age=604800; SameSite=Strict${secure}`
     : `dental_logout_pending=; Path=/; Max-Age=0; SameSite=Strict${secure}`;
@@ -47,38 +66,67 @@ export function AppProviders({ children }: PropsWithChildren) {
   const currentCustomerId = useRef<string | null>(null);
   const refresh = useCallback(async () => {
     const current = ++currentEpoch.current;
-    if (logoutPending()) { setState({ status: "logout-unconfirmed" }); return; }
+    if (logoutPending()) {
+      setState({ status: "logout-unconfirmed" });
+      return;
+    }
     try {
       const result = await api.get("/me", success(customerSchema));
       if (current !== currentEpoch.current) return;
-      if (currentCustomerId.current !== null && currentCustomerId.current !== result.body.data.id) queryClient.clear();
+      if (
+        currentCustomerId.current !== null &&
+        currentCustomerId.current !== result.body.data.id
+      )
+        queryClient.clear();
       currentCustomerId.current = result.body.data.id;
-      setState({ status: "authenticated", customer: result.body.data, etag: result.etag });
+      setState({
+        status: "authenticated",
+        customer: result.body.data,
+        etag: result.etag,
+      });
     } catch (error) {
       if (current !== currentEpoch.current) return;
       currentCustomerId.current = null;
       queryClient.clear();
-      if (error instanceof ApiError && error.status === 401) setState({ status: "signed-out" });
-      else if (error instanceof ApiError && [403, 409].includes(error.status ?? 0)) setState({ status: "denied" });
+      if (error instanceof ApiError && error.status === 401)
+        setState({ status: "signed-out" });
+      else if (
+        error instanceof ApiError &&
+        [403, 409].includes(error.status ?? 0)
+      )
+        setState({ status: "denied" });
       else setState({ status: "unavailable" });
     }
   }, [queryClient]);
-  useEffect(() => { void refresh(); }, [refresh]); // Restore only from the server cookie and canonical /me.
+  useEffect(() => {
+    void refresh();
+  }, [refresh]); // Restore only from the server cookie and canonical /me.
   const signOut = useCallback(async () => {
     const csrf = readCustomerCsrfCookie();
     setLogoutPending(true);
     currentEpoch.current += 1;
+    const logoutEpoch = currentEpoch.current;
     currentCustomerId.current = null;
     setState({ status: "signed-out" });
     queryClient.clear();
-    if (!csrf) { setState({ status: "logout-unconfirmed" }); return false; }
+    if (!csrf) {
+      setState({ status: "logout-unconfirmed" });
+      return false;
+    }
     try {
-      await api.mutate("DELETE", "/auth/session", success(z.object({ revoked: z.boolean() })), { customerCsrf: csrf });
+      await api.mutate(
+        "DELETE",
+        "/auth/session",
+        success(z.object({ revoked: z.boolean() })),
+        { customerCsrf: csrf },
+      );
+      if (logoutEpoch !== currentEpoch.current) return false;
       setLogoutPending(false);
       setState({ status: "signed-out" });
       return true;
     } catch {
-      setState({ status: "logout-unconfirmed" });
+      if (logoutEpoch === currentEpoch.current)
+        setState({ status: "logout-unconfirmed" });
       return false;
     }
   }, [queryClient]);

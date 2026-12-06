@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   createUserWithEmailAndPassword,
@@ -60,6 +60,10 @@ export default function App() {
   const [pendingUser, setPendingUser] = useState<
     import("firebase/auth").User | null
   >(null);
+  const authFlowEpoch = useRef(0);
+  const registrationIntent = useRef<{ signature: string; key: string } | null>(
+    null,
+  );
   const language = i18n.resolvedLanguage ?? "ar";
   useEffect(() => {
     document.documentElement.lang = language;
@@ -115,19 +119,36 @@ export default function App() {
           linkGoogle: "Link Google account",
         };
 
-  async function establish(user: import("firebase/auth").User) {
+  async function establish(user: import("firebase/auth").User, epoch: number) {
     await user.reload();
+    if (
+      epoch !== authFlowEpoch.current ||
+      firebaseAuth?.currentUser?.uid !== user.uid
+    )
+      return;
     if (!user.emailVerified) {
       setPendingUser(user);
       setNotice(text.verification);
       return;
     }
     const token = await user.getIdToken(true);
-    if (!readCustomerCsrfCookie()) await api.bootstrapCsrf();
+    if (
+      epoch !== authFlowEpoch.current ||
+      firebaseAuth?.currentUser?.uid !== user.uid
+    )
+      return;
+    // Always let the server restore a valid session-bound CSRF proof or clear
+    // an expired/revoked local session cookie before exchanging a fresh ID token.
+    await api.bootstrapCsrf();
     try {
       await exchangeIdentity("/auth/session", success(sessionSchema), token, {
         customerCsrf: readCustomerCsrfCookie(),
       });
+      if (
+        epoch !== authFlowEpoch.current ||
+        firebaseAuth?.currentUser?.uid !== user.uid
+      )
+        return;
       setLogoutPending(false);
       if (firebaseAuth) await firebaseSignOut(firebaseAuth);
       await auth?.refresh();
@@ -149,9 +170,19 @@ export default function App() {
           token,
           { customerCsrf: readCustomerCsrfCookie() },
         );
+        if (
+          epoch !== authFlowEpoch.current ||
+          firebaseAuth?.currentUser?.uid !== user.uid
+        )
+          return;
         await exchangeIdentity("/auth/session", success(sessionSchema), token, {
           customerCsrf: readCustomerCsrfCookie(),
         });
+        if (
+          epoch !== authFlowEpoch.current ||
+          firebaseAuth?.currentUser?.uid !== user.uid
+        )
+          return;
         setLogoutPending(false);
         if (firebaseAuth) await firebaseSignOut(firebaseAuth);
         await auth?.refresh();
@@ -173,30 +204,48 @@ export default function App() {
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const epoch = ++authFlowEpoch.current;
     setBusy(true);
     setNotice("");
     try {
       const instance = await configureFirebaseAuth();
       if (!instance) throw new Error("Firebase is not configured");
       if (mode === "complete") {
-        if (!pendingUser?.emailVerified)
+        if (!pendingUser) throw new Error("Email verification is required");
+        await pendingUser.reload();
+        if (
+          epoch !== authFlowEpoch.current ||
+          firebaseAuth?.currentUser?.uid !== pendingUser.uid ||
+          !firebaseAuth.currentUser.emailVerified
+        )
           throw new Error("Email verification is required");
+        const profile = {
+          mobile,
+          ...(displayName ? { display_name: displayName } : {}),
+          locale: language,
+        };
+        const signature = `${pendingUser.uid}:${JSON.stringify(profile)}`;
+        if (registrationIntent.current?.signature !== signature) {
+          registrationIntent.current = { signature, key: crypto.randomUUID() };
+        }
         await api.bootstrapCsrf();
         await exchangeIdentity(
           "/auth/register",
           success(customerSchema),
-          await pendingUser.getIdToken(true),
+          await firebaseAuth.currentUser.getIdToken(true),
           {
             customerCsrf: readCustomerCsrfCookie(),
-            idempotencyKey: crypto.randomUUID(),
-            body: {
-              mobile,
-              ...(displayName ? { display_name: displayName } : {}),
-              locale: language,
-            },
+            idempotencyKey: registrationIntent.current.key,
+            body: profile,
           },
         );
-        await establish(pendingUser);
+        if (
+          epoch !== authFlowEpoch.current ||
+          firebaseAuth?.currentUser?.uid !== pendingUser.uid
+        )
+          return;
+        registrationIntent.current = null;
+        await establish(pendingUser, epoch);
       } else {
         const credential =
           mode === "register"
@@ -213,17 +262,21 @@ export default function App() {
         if (mode === "register") {
           await sendEmailVerification(credential.user, emailActionSettings);
           setPendingUser(credential.user);
-          setNotice(text.verification);
-        } else await establish(credential.user);
+          if (epoch === authFlowEpoch.current) setNotice(text.verification);
+        } else await establish(credential.user, epoch);
       }
     } catch (error) {
-      setNotice(providerConflict(error) ? text.providerConflict : text.generic);
+      if (epoch === authFlowEpoch.current)
+        setNotice(
+          providerConflict(error) ? text.providerConflict : text.generic,
+        );
     } finally {
-      setBusy(false);
+      if (epoch === authFlowEpoch.current) setBusy(false);
     }
   }
 
   async function google() {
+    const epoch = ++authFlowEpoch.current;
     setBusy(true);
     setNotice("");
     try {
@@ -231,11 +284,15 @@ export default function App() {
       if (!instance) throw new Error();
       await establish(
         (await signInWithPopup(instance, new GoogleAuthProvider())).user,
+        epoch,
       );
     } catch (error) {
-      setNotice(providerConflict(error) ? text.providerConflict : text.generic);
+      if (epoch === authFlowEpoch.current)
+        setNotice(
+          providerConflict(error) ? text.providerConflict : text.generic,
+        );
     } finally {
-      setBusy(false);
+      if (epoch === authFlowEpoch.current) setBusy(false);
     }
   }
   async function resetPassword() {
@@ -399,6 +456,7 @@ export default function App() {
     }
   }
   async function logout() {
+    authFlowEpoch.current++;
     const confirmed = await auth?.signOut();
     if (!confirmed)
       setNotice(

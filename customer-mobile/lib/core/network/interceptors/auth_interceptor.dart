@@ -35,11 +35,17 @@ class AuthInterceptor extends Interceptor {
     final isAuthExchange = target.path.startsWith('/api/v1/auth/');
     options.extra['customerProtected'] = !isAuthExchange;
     options.extra['customerSessionEpoch'] = UserSession.sessionEpoch;
+    final epoch = UserSession.sessionEpoch;
     try {
       final user = FirebaseAuth.instance.currentUser;
       if (user != null) {
+        final uid = user.uid;
+        options.extra['customerUid'] = uid;
         final token = await user.getIdToken();
-        if (token != null && token.isNotEmpty) {
+        if (token != null &&
+            token.isNotEmpty &&
+            epoch == UserSession.sessionEpoch &&
+            FirebaseAuth.instance.currentUser?.uid == uid) {
           options.headers['Authorization'] = 'Bearer $token';
         }
       }
@@ -57,6 +63,8 @@ class AuthInterceptor extends Interceptor {
         options.method.toUpperCase() == 'GET' &&
         options.extra['customerProtected'] == true &&
         options.extra['customerSessionEpoch'] == UserSession.sessionEpoch &&
+        options.extra['customerUid'] ==
+            FirebaseAuth.instance.currentUser?.uid &&
         options.extra['forcedCustomerTokenRefresh'] != true &&
         err.response?.statusCode == 401 &&
         body is Map &&
@@ -67,7 +75,9 @@ class AuthInterceptor extends Interceptor {
         final token = await user?.getIdToken(true);
         if (token != null &&
             token.isNotEmpty &&
-            options.extra['customerSessionEpoch'] == UserSession.sessionEpoch) {
+            options.extra['customerSessionEpoch'] == UserSession.sessionEpoch &&
+            options.extra['customerUid'] == user?.uid &&
+            FirebaseAuth.instance.currentUser?.uid == user?.uid) {
           final retry = options.copyWith(
             headers: {...options.headers, 'Authorization': 'Bearer $token'},
             extra: {...options.extra, 'forcedCustomerTokenRefresh': true},
@@ -81,7 +91,10 @@ class AuthInterceptor extends Interceptor {
     }
     if (err.response?.statusCode == 401 &&
         options.extra['customerProtected'] == true &&
-        options.extra['customerSessionEpoch'] == UserSession.sessionEpoch) {
+        options.extra['customerSessionEpoch'] == UserSession.sessionEpoch &&
+        options.extra['customerUid'] ==
+            FirebaseAuth.instance.currentUser?.uid &&
+        options.headers['Authorization'] is String) {
       _unauthorizedController.add(null);
     }
     handler.next(err);

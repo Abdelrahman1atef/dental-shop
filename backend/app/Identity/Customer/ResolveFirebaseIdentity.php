@@ -4,6 +4,7 @@ namespace App\Identity\Customer;
 
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
@@ -36,10 +37,32 @@ final class ResolveFirebaseIdentity
             $session = DB::table('customer_web_sessions as s')
                 ->join('customers as c', 'c.id', '=', 's.customer_id')
                 ->where('s.handle_hash', hash('sha256', $sessionHandle))->whereNull('s.revoked_at')
-                ->where('s.expires_at', '>', now())->first(['s.csrf_hash', 's.customer_id', 'c.firebase_project_id', 'c.firebase_uid']);
+                ->where('s.expires_at', '>', now())->first([
+                    's.handle_hash', 's.csrf_hash', 's.customer_id', 's.auth_version',
+                    's.firebase_session_cookie_ciphertext', 'c.firebase_project_id', 'c.firebase_uid',
+                    'c.auth_version as customer_auth_version', 'c.status',
+                ]);
             if (! $session || ! $this->csrfMatches($request)
                 || ! hash_equals($session->csrf_hash, hash('sha256', (string) $request->cookie(config('customer_identity.csrf_cookie'))))) {
                 return CustomerIdentityResponse::fail($request, 403, 'CSRF_FAILED');
+            }
+            if ($session->status !== 'active' || (int) $session->auth_version !== (int) $session->customer_auth_version) {
+                return CustomerIdentityResponse::fail($request, 401, 'UNAUTHENTICATED');
+            }
+            try {
+                $sessionPrincipal = $this->firebase->verifySessionCookie(Crypt::decryptString($session->firebase_session_cookie_ciphertext));
+            } catch (FirebaseIdentityRejected) {
+                DB::table('customer_web_sessions')->where('handle_hash', $session->handle_hash)->whereNull('revoked_at')->update(['revoked_at' => now()]);
+
+                return CustomerIdentityResponse::fail($request, 401, 'UNAUTHENTICATED');
+            } catch (FirebaseIdentityUnavailable) {
+                return CustomerIdentityResponse::fail($request, 503, 'SERVICE_UNAVAILABLE');
+            } catch (Throwable) {
+                return CustomerIdentityResponse::fail($request, 503, 'SERVICE_UNAVAILABLE');
+            }
+            if (! hash_equals($sessionPrincipal->projectId, $session->firebase_project_id)
+                || ! hash_equals($sessionPrincipal->uid, $session->firebase_uid)) {
+                return CustomerIdentityResponse::fail($request, 401, 'UNAUTHENTICATED');
             }
             $request->attributes->set('customerSession', $session);
         }

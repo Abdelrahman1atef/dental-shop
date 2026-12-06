@@ -332,6 +332,32 @@ when absent. Passing fake-verifier or MySQL tests is not evidence of Firebase
 signature verification against production keys, provider behavior, email
 delivery, Google OAuth, deployed cookie topology, or production revocation.
 
+### IDENTITY-03 — consolidated completion/correction cycle (2026-12-06)
+
+Repository reference: `343cb623b874c728e4139da04c458d78bb186901` on `main`.
+The following evidence is synthetic and local. It does not close provider,
+privacy, topology, operational or deployment gates.
+
+| Command / scenario | Actual result |
+| --- | --- |
+| `$env:APP_ENV='testing'; $env:ADMIN_IDENTITY_SYNTHETIC='true'; $env:DB_CONNECTION='mysql'; ...; $env:DENTAL_MYSQL_TEST='1'; php artisan test --filter='CustomerIdentityMySqlTest|AdminIdentityMySqlTest'` against isolated MySQL 8.4 at `127.0.0.1:3308/dental_shop_test` | PASS LOCAL. 43 tests, 742 assertions. Customer subset: 23 tests / 267 assertions; Admin subset: 20 tests / 475 assertions. Covers routed CSRF 204/origin/no-store, bound CSRF restoration/rotation and stale-session cookie clearing, seven-day absolute cookie/server deadline, identity sync, cutoff boundary and lock-time invalidation, duplicate/replay/idempotency, rollback on audit failure, case-sensitive UID mapping, shared mobile, and independent-connection races for same key/same UID, same UID with distinct keys, changed payload conflicts, canonical-email conflict across UIDs, and shared-mobile customers. Server isolation creates a real synthetic Firebase-backed customer Web session and Admin password/TOTP session together, verifies each principal projection, denies crossed credentials, and verifies each logout leaves the other session usable. This is server-level HTTP integration, not browser-topology evidence. |
+| `$env:FIREBASE_AUTH_EMULATOR_HOST='127.0.0.1:9099'; $env:DENTAL_FIREBASE_AUTH_EMULATOR='1'; php artisan test --filter=CustomerFirebaseAuthEmulatorTest` | PASS LOCAL. 1 test, 7 assertions against Auth Emulator. Covers synthetic email/password identity, verified state, ID Token, Session Cookie and disabled identity rejection. Does not cover FlutterFire native journeys, recovery/linking/email-change, Google OAuth, email delivery or production signature/revocation behavior. |
+| `php vendor/bin/pint <changed backend PHP files>`; `php vendor/bin/pint --test` | PASS LOCAL after formatting. |
+| `composer validate --no-check-publish`; `composer check-platform-reqs`; `composer audit` | PASS LOCAL. Composer manifest valid with the existing exact Laravel version constraint warning; PHP 8.3.36 platform requirements pass; no reported dependency advisories. |
+| Customer Web `npm run lint`, `npm run typecheck`, `npm test -- --run`, `npm run build` | PASS LOCAL. 5 test files / 24 tests pass, including deferred stale logout and `/me` responses after a newer customer state. Build passes with existing Zod annotation notices and a 617.34 kB chunk warning. No browser E2E was run. |
+| Flutter `dart format`, `flutter analyze`, and `flutter test` | PASS LOCAL. Analyzer: no issues found (108.2 seconds); 37 tests pass, including deterministic Cubit stale success/failure after logout/new auth, identity-sync recovery state, and transient Firebase network classification. The analyzer's generated platform exclusions in `analysis_options.yaml` were restored. |
+| Android `cd customer-mobile/android; .\gradlew.bat assembleDebug --no-daemon --max-workers=1 '-Pkotlin.compiler.execution.strategy=in-process' '-Pkotlin.incremental=false'` | PASS LOCAL. `BUILD SUCCESSFUL` in 2m 57s; synthetic debug build only. Existing Android Gradle Plugin/Kotlin plugin and Gradle deprecation warnings remain. |
+| `python docs/audit/validate_foundation.py`; `python -m openapi_spec_validator docs/architecture/openapi-draft.json` | PASS LOCAL. 667 local Markdown links across 159 Markdown files; source operation/requirement/test-reference checks and draft JSON validation pass. OpenAPI draft validates. The validator reports design coverage 27/284 (257 incomplete, 67 S02-G flagged); it does not measure runtime coverage. |
+| Full Laravel suite without gated integration flags | PASS LOCAL. 60 tests discovered: 15 passed, 45 skipped; 51 assertions. MySQL and Auth Emulator suites require their explicit isolated environment flags and were run separately above. |
+| FlutterFire native emulator/device journeys | NOT RUN. `flutter devices` lists Windows, Chrome and Edge only; `adb` is unavailable and project instructions prohibit browser automation. The deterministic Cubit tests above are not native SDK integration evidence. |
+| Real device/browser provider integration, GitHub Actions, live Firebase, real email/Google OAuth, production deployment | NOT RUN / NOT AUTHORIZED. |
+
+**Submission status: IN_PROGRESS, not READY_FOR_REVIEW.** Deterministic Cubit
+and Web provider stale-response tests and a broad independent-connection MySQL
+race matrix now pass. FlutterFire native emulator/device journeys and deeper
+repository/cache-epoch and app-restart regressions remain open. Preserve FA-30 within its
+accepted tracked follow-up and retain all operational gates as OPEN.
+
 ## Prior IDENTITY-03 design validation (historical)
 
 | Check | Result |

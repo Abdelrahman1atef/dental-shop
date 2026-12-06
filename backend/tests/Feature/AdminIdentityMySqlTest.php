@@ -3,7 +3,10 @@
 namespace Tests\Feature;
 
 use App\Identity\AdminIdentity;
+use App\Identity\Customer\CustomerFirebaseAuth;
+use App\Identity\Customer\FirebasePrincipal;
 use App\Identity\IdentityRetention;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -13,6 +16,7 @@ use PDO;
 use PDOException;
 use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
+use Tests\Support\FakeCustomerFirebaseAuth;
 use Tests\TestCase;
 
 final class AdminIdentityMySqlTest extends TestCase
@@ -166,11 +170,67 @@ final class AdminIdentityMySqlTest extends TestCase
         $this->owner();
         $this->assertSame($customer[$customerSession], $this->jar[$customerSession]);
         $this->assertSame($customer['XSRF-TOKEN'], $this->jar['XSRF-TOKEN']);
-        $this->exchange('GET', '/api/v1/me')->assertNotFound();
+        $this->exchange('GET', '/api/v1/me')->assertUnauthorized();
         $this->exchange('POST', self::BASE.'/auth/logout')->assertOk();
         $this->assertSame($customer[$customerSession], $this->jar[$customerSession]);
         $this->assertSame($customer['XSRF-TOKEN'], $this->jar['XSRF-TOKEN']);
         $this->assertArrayNotHasKey(AdminIdentity::COOKIE, $this->jar);
+    }
+
+    public function test_real_customer_and_admin_sessions_coexist_and_logout_independently(): void
+    {
+        config([
+            'customer_identity.enabled' => true,
+            'customer_identity.project_id' => 'synthetic-dental-project',
+            'customer_identity.secure_cookies' => false,
+            'customer_identity.web_origin' => 'http://127.0.0.1:5175',
+        ]);
+        if (! DB::getSchemaBuilder()->hasTable('customers')) {
+            Artisan::call('migrate', ['--database' => 'mysql', '--path' => 'database/migrations/2026_12_06_000001_create_customer_identity_tables.php', '--force' => true]);
+        }
+        if (! DB::getSchemaBuilder()->hasColumn('customer_identity_idempotency', 'response_status')) {
+            Artisan::call('migrate', ['--database' => 'mysql', '--path' => 'database/migrations/2026_12_06_000002_add_customer_identity_replay_status.php', '--force' => true]);
+        }
+        $firebase = new FakeCustomerFirebaseAuth;
+        $this->app->instance(CustomerFirebaseAuth::class, $firebase);
+        $principal = new FirebasePrincipal('synthetic-dental-project', 'coexisting-customer', 'coexist@example.test',
+            'coexist@example.test', true, false, 'password', now()->timestamp, now()->timestamp);
+        $token = $firebase->issue($principal);
+
+        $this->customerExchange('GET', '/sanctum/customer/csrf-cookie')->assertNoContent();
+        $this->customerExchange('POST', '/api/v1/auth/register', ['mobile' => '+201012345678'], [
+            'HTTP_AUTHORIZATION' => 'Bearer '.$token,
+            'HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString(),
+        ])->assertCreated();
+        $this->customerExchange('POST', '/api/v1/auth/session', [], ['HTTP_AUTHORIZATION' => 'Bearer '.$token])
+            ->assertOk()->assertJsonPath('data.user.id', DB::table('customers')->where('firebase_uid', $principal->uid)->value('public_id'));
+        $customerCookies = [
+            config('customer_identity.session_cookie') => $this->jar[config('customer_identity.session_cookie')],
+            config('customer_identity.csrf_cookie') => $this->jar[config('customer_identity.csrf_cookie')],
+        ];
+
+        $this->owner();
+        $this->assertArrayHasKey(AdminIdentity::COOKIE, $this->jar);
+        $this->exchange('GET', self::BASE.'/me')->assertOk()->assertJsonPath('data.user.username', 'synthetic-owner');
+        $this->customerExchange('GET', '/api/v1/me')->assertOk()->assertJsonPath('data.email', $principal->email);
+        $this->exchange('GET', self::BASE.'/me', extra: ['HTTP_AUTHORIZATION' => 'Bearer '.$token])->assertUnauthorized();
+
+        $adminOnlyJar = $this->jar;
+        unset($this->jar[config('customer_identity.session_cookie')], $this->jar[config('customer_identity.csrf_cookie')]);
+        $this->customerExchange('GET', '/api/v1/me')->assertUnauthorized();
+        $this->jar = $adminOnlyJar;
+
+        $this->customerExchange('DELETE', '/api/v1/auth/session')->assertOk()->assertJsonPath('data.revoked', true);
+        $this->assertArrayNotHasKey(config('customer_identity.session_cookie'), $this->jar);
+        $this->assertSame($this->jar[AdminIdentity::COOKIE] ?? null, $adminOnlyJar[AdminIdentity::COOKIE] ?? null);
+        $this->exchange('GET', self::BASE.'/me')->assertOk();
+
+        $this->customerExchange('GET', '/sanctum/customer/csrf-cookie')->assertNoContent();
+        $this->customerExchange('POST', '/api/v1/auth/session', [], ['HTTP_AUTHORIZATION' => 'Bearer '.$token])->assertOk();
+        $this->customerExchange('GET', '/api/v1/me')->assertOk();
+        $this->exchange('POST', self::BASE.'/auth/logout')->assertOk();
+        $this->assertArrayNotHasKey(AdminIdentity::COOKIE, $this->jar);
+        $this->customerExchange('GET', '/api/v1/me')->assertOk();
     }
 
     public function test_bootstrap_rolls_back_if_audit_fails_and_rejects_repeat(): void
@@ -528,6 +588,27 @@ final class AdminIdentityMySqlTest extends TestCase
             'HTTP_X_ADMIN_CSRF' => $this->jar[AdminIdentity::CSRF] ?? '', 'CONTENT_TYPE' => 'application/json'];
         $response = $this->call($method, $path, [], $this->jar, [], $server,
             $method === 'GET' ? null : json_encode((object) $data, JSON_THROW_ON_ERROR));
+        foreach ($response->headers->getCookies() as $cookie) {
+            if ($cookie->getValue() === null || $cookie->getValue() === '') {
+                unset($this->jar[$cookie->getName()]);
+            } else {
+                $this->jar[$cookie->getName()] = $cookie->getValue();
+            }
+        }
+
+        return $response;
+    }
+
+    private function customerExchange(string $method, string $path, array $data = [], array $extra = []): TestResponse
+    {
+        $server = $extra + [
+            'HTTP_ORIGIN' => config('customer_identity.web_origin'),
+            'HTTP_ACCEPT' => 'application/json',
+            'HTTP_X_CUSTOMER_CSRF' => $this->jar[config('customer_identity.csrf_cookie')] ?? '',
+            'CONTENT_TYPE' => 'application/json',
+        ];
+        $response = $this->call($method, $path, [], $this->jar, [], $server,
+            in_array($method, ['GET', 'HEAD'], true) ? null : json_encode((object) $data, JSON_THROW_ON_ERROR));
         foreach ($response->headers->getCookies() as $cookie) {
             if ($cookie->getValue() === null || $cookie->getValue() === '') {
                 unset($this->jar[$cookie->getName()]);

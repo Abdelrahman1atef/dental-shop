@@ -4,15 +4,18 @@ namespace App\Identity\Customer;
 
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Throwable;
 
 final class AuthenticateCustomer
 {
-    public function __construct(private readonly CustomerFirebaseAuth $firebase) {}
+    public function __construct(
+        private readonly CustomerFirebaseAuth $firebase,
+        private readonly CustomerIdentityPolicy $policy,
+    ) {}
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -100,29 +103,20 @@ final class AuthenticateCustomer
             return CustomerIdentityResponse::fail($request, 401, 'UNAUTHENTICATED');
         }
 
-        if (! $principal->emailVerified || $principal->disabled) {
-            return CustomerIdentityResponse::fail($request, 403, 'EMAIL_VERIFICATION_REQUIRED');
-        }
-        if ($principal->tokenEmail !== $principal->email) {
-            return CustomerIdentityResponse::fail($request, 409, 'IDENTITY_SYNC_REQUIRED');
-        }
+        try {
+            $session = $request->attributes->get('customerSession');
+            $customer = $this->policy->resolve($principal, session: $session);
+        } catch (HttpException $exception) {
+            $code = match ($exception->getStatusCode()) {
+                409 => 'IDENTITY_SYNC_REQUIRED',
+                403 => $exception->getMessage() === 'EMAIL_VERIFICATION_REQUIRED' ? 'EMAIL_VERIFICATION_REQUIRED' : 'FORBIDDEN',
+                default => 'UNAUTHENTICATED',
+            };
 
-        $customer = DB::table('customers')->where('firebase_project_id', $principal->projectId)
-            ->where('firebase_uid', $principal->uid)->first();
+            return CustomerIdentityResponse::fail($request, $exception->getStatusCode(), $code);
+        }
         if (! $customer) {
             return CustomerIdentityResponse::fail($request, 409, 'PROFILE_REQUIRED');
-        }
-        if ($customer->status !== 'active') {
-            return CustomerIdentityResponse::fail($request, 403, 'FORBIDDEN');
-        }
-        if (mb_strtolower($customer->email) !== $principal->email) {
-            return CustomerIdentityResponse::fail($request, 409, 'IDENTITY_SYNC_REQUIRED');
-        }
-        if ((int) $customer->auth_version !== (int) ($request->attributes->get('customerSession')->auth_version ?? $customer->auth_version)) {
-            return CustomerIdentityResponse::fail($request, 401, 'UNAUTHENTICATED');
-        }
-        if ($this->beforeAuthCutoff($customer->auth_valid_after, $principal->authTime)) {
-            return CustomerIdentityResponse::fail($request, 401, 'UNAUTHENTICATED');
         }
 
         $request->attributes->set('firebasePrincipal', $principal);
@@ -146,16 +140,5 @@ final class AuthenticateCustomer
 
         return is_string($cookie) && is_string($header) && hash_equals($cookie, $header)
             && hash_equals($expectedHash, hash('sha256', $cookie));
-    }
-
-    private function beforeAuthCutoff(?string $cutoff, int $authTime): bool
-    {
-        if ($cutoff === null) {
-            return false;
-        }
-        $instant = Carbon::parse($cutoff, 'UTC');
-        $minimumAuthTime = $instant->timestamp + ((int) $instant->format('u') > 0 ? 1 : 0);
-
-        return $authTime < $minimumAuthTime;
     }
 }

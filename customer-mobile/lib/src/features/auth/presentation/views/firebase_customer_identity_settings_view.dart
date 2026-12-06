@@ -134,7 +134,7 @@ class _FirebaseCustomerIdentitySettingsViewState
                     ? null
                     : () => context
                           .read<FirebaseCustomerAuthCubit>()
-                          .syncVerifiedEmailChange(),
+                          .syncVerifiedEmailChange(_currentPassword.text),
                 child: Text(
                   tr('I verified the new email', 'تحققت من البريد الجديد'),
                 ),

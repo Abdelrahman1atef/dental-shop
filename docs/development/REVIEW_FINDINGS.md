@@ -157,7 +157,7 @@ suppression. Admin Web's 41-test suite, lint, typecheck, and build pass locally.
 This is not an FA-30 reopening or independent acceptance; see exact evidence in
 [TEST_EVIDENCE](TEST_EVIDENCE.md#identity-03-implementation-evidence).
 
-## IDENTITY-03 — Customer Authentication & Runtime Identity Integration Design
+## IDENTITY-03 implementation review
 
 The approved Firebase design is recorded in [IDENTITY-03](IDENTITY-03_DESIGN.md)
 under `DR-CUSTOMER-AUTH-001` (2026-12-06). The authorized synthetic work does
@@ -180,4 +180,50 @@ them.
 
 ### Implementation limitations to review
 
-Firebase Auth Emulator integration passes for synthetic email/password identity, verification state, ID Token and Session Cookie verification, and disabled-user rejection. Flutter account linking and email/mobile change journeys are implemented, but provider-specific Flutter integration tests were not run. Actual Google OAuth, email delivery, real-browser or device integration were not run. An independent-connection MySQL registration race test and some cross-application boundary scenarios remain incomplete; do not infer PASS for them. See exact evidence in [TEST_EVIDENCE](TEST_EVIDENCE.md#identity-03-implementation-evidence).
+Firebase Auth Emulator integration passes for synthetic email/password identity, verification state, ID Token and Session Cookie verification, and disabled-user rejection. Flutter customer journeys are implemented with existing Cubit/Bloc architecture and deterministic stale-response tests; native FlutterFire SDK journeys were not run because no Android/iOS device is available and browser automation is prohibited by local project rules. Google OAuth, email delivery and production crypto/revocation remain unverified. Independent-connection MySQL registration races and a full server-level Admin/customer session crossover/logout test now pass. See exact evidence in [TEST_EVIDENCE](TEST_EVIDENCE.md#identity-03-implementation-evidence).
+
+### Consolidated corrections — 2026-12-06
+
+Correction evidence is local synthetic evidence only; C01–C08 are prompt-local
+groupings and are not new FA identifiers. C01 is addressed for the actual CSRF
+route, no-store/Origin behavior, bound-CSRF restoration/rotation, stale-session
+cookie clearing, seven-day absolute expiry, and same-UID email-sync cookie
+clearing. Web session establishment always bootstraps CSRF so the server can
+restore a bound proof or clear an expired/revoked handle before exchange. C02 now shares current
+provider/local authorization checks across protected customer operations,
+rechecks transaction state after provider calls, rejects stale token email
+claims, and rejects authentication at or before the local cutoff second. C03
+preserves the first 201 response on same-key replay, validates UUID v4,
+rejects empty PATCH, and preserves no-op versions; Web and Flutter retain the
+same key for an unchanged in-memory profile intent.
+
+C04 and C05 have epoch and UID ownership guards in the Flutter repository,
+interceptor, Cubit, Web auth flow, and Web logout completion. Deterministic
+tests now discard late Cubit profile success/failure after logout or a newer
+sign-in and stale Web logout and `/me` responses after a newer customer state.
+Repository cache-write ordering, native Firebase restart and the full account
+switch matrix have not been exercised end to end. C06 now covers actual
+two-process barrier-synchronized MySQL races for identical idempotent replay,
+same-UID distinct-key same/different profiles, same-key changed profile,
+canonical email conflict across distinct UIDs, concurrent shared mobile,
+rollback on audit failure, and case-sensitive UIDs. A same-process locked
+profile update test injects authorization cutoff between middleware and the
+transaction lock. A server-level HTTP test uses a real synthetic customer
+Firebase session plus an Admin password/TOTP session in the same cookie jar,
+verifies crossed access denial, and proves logout isolation in each direction.
+C07 was rerun through Kreait against the local Auth Emulator for ID token,
+session-cookie, and disabled-user behavior. FlutterFire native SDK journeys,
+password recovery/linking/email-change emulator journeys, Google OAuth, and
+email delivery remain unverified. Native device execution was unavailable
+(`flutter devices` listed desktop and browser targets only; browser automation
+is prohibited by local project rules). C08 evidence is updated in
+[TEST_EVIDENCE](TEST_EVIDENCE.md#identity-03-implementation-evidence).
+
+**Status: IN_PROGRESS.** The changes are not submitted for independent
+acceptance while native FlutterFire/device integration and deeper repository
+cache/epoch and application-restart regressions remain open. These are distinct
+from the synthetic server and Cubit evidence. FA-30 remains within its accepted tracked
+follow-up and was not reopened by this correction cycle. F13 documentation is
+preserved without F13 implementation. DEP-016/017/018/022, DG-06,
+S03-G03/S04-G03, S04-G01/F14-API-013, provider/privacy and deployment gates
+remain open.

@@ -1,30 +1,41 @@
+import 'dart:convert';
+import 'dart:math';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import 'dart:math';
 
 import '../../../../../core/error/failures.dart';
 import '../../../../../core/network/interfaces/api_consumer.dart';
 import '../../../../../core/session/user_session.dart';
 import '../model/responses/user_model.dart';
+import 'customer_auth_operations.dart';
 
 /// Customer identity operations backed by Firebase and the existing Laravel API.
-class FirebaseCustomerAuthRepository {
+class FirebaseCustomerAuthRepository implements CustomerAuthOperations {
   FirebaseCustomerAuthRepository({required ApiConsumer api}) : _api = api;
   final ApiConsumer _api;
   final GoogleSignIn _google = GoogleSignIn.instance;
   bool _googleInitialized = false;
+  String? _registrationIntent;
+  String? _registrationKey;
 
   FirebaseAuth get _auth => FirebaseAuth.instance;
 
+  @override
   Future<void> signIn(String email, String password) async {
+    final epoch = UserSession.beginIdentityTransition();
     await _auth.signInWithEmailAndPassword(
       email: email.trim(),
       password: password,
     );
-    await _continueIdentity();
+    final uid = _auth.currentUser?.uid;
+    if (uid == null || !UserSession.isCurrent(epoch, uid)) return;
+    await _continueIdentity(epoch: epoch, uid: uid);
   }
 
+  @override
   Future<void> register(String email, String password) async {
+    UserSession.beginIdentityTransition();
     if (password.length < 12) {
       throw const FormatException('Password must have at least 12 characters.');
     }
@@ -35,19 +46,26 @@ class FirebaseCustomerAuthRepository {
     await credential.user!.sendEmailVerification();
   }
 
+  @override
   Future<void> signInWithGoogle() async {
+    final epoch = UserSession.beginIdentityTransition();
     if (!_googleInitialized) {
       await _google.initialize();
       _googleInitialized = true;
     }
     final credential = await _freshGoogleCredential();
     await _auth.signInWithCredential(credential);
-    await _continueIdentity();
+    final uid = _auth.currentUser?.uid;
+    if (uid == null || !UserSession.isCurrent(epoch, uid)) return;
+    await _continueIdentity(epoch: epoch, uid: uid);
   }
 
+  @override
   Future<void> linkGoogleProvider({required String currentPassword}) async {
     final user = _auth.currentUser;
     if (user == null) throw const FormatException('Sign in is required.');
+    final epoch = UserSession.sessionEpoch;
+    final uid = user.uid;
     if (user.providerData.any((item) => item.providerId == 'google.com')) {
       return;
     }
@@ -55,7 +73,6 @@ class FirebaseCustomerAuthRepository {
     if (email == null || currentPassword.isEmpty) {
       throw const FormatException('Fresh account authentication is required.');
     }
-    final uid = user.uid;
     await user.reauthenticateWithCredential(
       EmailAuthProvider.credential(email: email, password: currentPassword),
     );
@@ -65,9 +82,10 @@ class FirebaseCustomerAuthRepository {
       await logout();
       throw const FormatException('The provider identity could not be linked.');
     }
-    await currentCustomer();
+    await currentCustomer(expectedEpoch: epoch, expectedUid: uid);
   }
 
+  @override
   Future<void> linkPasswordProvider({required String password}) async {
     if (password.length < 12) {
       throw const FormatException('Password must have at least 12 characters.');
@@ -82,6 +100,7 @@ class FirebaseCustomerAuthRepository {
       return;
     }
     final uid = user.uid;
+    final epoch = UserSession.sessionEpoch;
     await user.reauthenticateWithCredential(await _freshGoogleCredential());
     final linked = await user.linkWithCredential(
       EmailAuthProvider.credential(email: email, password: password),
@@ -90,9 +109,10 @@ class FirebaseCustomerAuthRepository {
       await logout();
       throw const FormatException('The provider identity could not be linked.');
     }
-    await currentCustomer();
+    await currentCustomer(expectedEpoch: epoch, expectedUid: uid);
   }
 
+  @override
   Future<void> requestEmailChange({
     required String newEmail,
     String? currentPassword,
@@ -101,12 +121,18 @@ class FirebaseCustomerAuthRepository {
     await user.verifyBeforeUpdateEmail(newEmail.trim());
   }
 
-  Future<UserModel> syncVerifiedEmailChange() async {
+  @override
+  Future<UserModel> syncVerifiedEmailChange({String? currentPassword}) async {
     final user = _auth.currentUser;
     if (user == null) throw const FormatException('Sign in is required.');
+    final epoch = UserSession.sessionEpoch;
+    final uid = user.uid;
     await user.reload();
-    final current = _auth.currentUser;
-    if (current == null || !current.emailVerified) {
+    final current = await _reauthenticateCurrentUser(password: currentPassword);
+    if (current.uid != uid || !UserSession.isCurrent(epoch, uid)) {
+      throw const FormatException('The customer identity changed.');
+    }
+    if (!current.emailVerified) {
       throw const FormatException('Verified email is required.');
     }
     final token = await current.getIdToken(true);
@@ -123,14 +149,20 @@ class FirebaseCustomerAuthRepository {
       onSuccess: UserModel.fromCustomerJson,
       onFailure: (failure) => throw FirebaseCustomerApiException(failure),
     );
+    if (!UserSession.isCurrent(epoch, uid)) {
+      throw const FormatException('The customer identity changed.');
+    }
     await UserSession.saveCustomer(
       customer,
       token: token,
       etag: result.headers['etag'] ?? '',
+      expectedEpoch: epoch,
+      expectedUid: uid,
     );
     return customer;
   }
 
+  @override
   Future<UserModel> updateMobile({
     required String mobile,
     String? currentPassword,
@@ -138,6 +170,9 @@ class FirebaseCustomerAuthRepository {
     if (!RegExp(r'^\+201[0125][0-9]{8}$').hasMatch(mobile)) {
       throw const FormatException('Enter a normalized Egyptian mobile number.');
     }
+    final epoch = UserSession.sessionEpoch;
+    final initialUid = _auth.currentUser?.uid;
+    if (initialUid == null) throw const FormatException('Sign in is required.');
     if (UserSession.etag.isEmpty) await currentCustomer();
     final etag = UserSession.etag;
     if (etag.isEmpty) {
@@ -158,14 +193,20 @@ class FirebaseCustomerAuthRepository {
       onSuccess: UserModel.fromCustomerJson,
       onFailure: (failure) => throw FirebaseCustomerApiException(failure),
     );
+    if (!UserSession.isCurrent(epoch, initialUid)) {
+      throw const FormatException('The customer identity changed.');
+    }
     await UserSession.saveCustomer(
       customer,
       token: token,
       etag: result.headers['etag'] ?? '',
+      expectedEpoch: epoch,
+      expectedUid: initialUid,
     );
     return customer;
   }
 
+  @override
   Future<void> sendPasswordReset(String email) async {
     try {
       await _auth.sendPasswordResetEmail(email: email.trim());
@@ -174,10 +215,12 @@ class FirebaseCustomerAuthRepository {
     }
   }
 
+  @override
   Future<void> resendVerification() async {
     await _auth.currentUser?.sendEmailVerification();
   }
 
+  @override
   Future<UserModel> completeProfile({
     required String mobile,
     String? displayName,
@@ -185,6 +228,8 @@ class FirebaseCustomerAuthRepository {
   }) async {
     final user = _auth.currentUser;
     if (user == null) throw const FormatException('Sign in is required.');
+    final epoch = UserSession.sessionEpoch;
+    final uid = user.uid;
     await user.reload();
     if (!(_auth.currentUser?.emailVerified ?? false)) {
       throw const FormatException('Email verification is required.');
@@ -193,17 +238,23 @@ class FirebaseCustomerAuthRepository {
     if (token == null || token.isEmpty) {
       throw const FormatException('Firebase identity token is unavailable.');
     }
+    final payload = <String, dynamic>{
+      'mobile': mobile,
+      if (displayName?.trim().isNotEmpty == true)
+        'display_name': displayName!.trim(),
+      'locale': locale,
+    };
+    final intent = '$uid:${jsonEncode(payload)}';
+    if (_registrationIntent != intent) {
+      _registrationIntent = intent;
+      _registrationKey = _newIdempotencyKey();
+    }
     final result = await _api.post<Map<String, dynamic>>(
       path: '/auth/register',
-      body: {
-        'mobile': mobile,
-        if (displayName?.trim().isNotEmpty == true)
-          'display_name': displayName!.trim(),
-        'locale': locale,
-      },
+      body: payload,
       headers: {
         'Authorization': 'Bearer $token',
-        'Idempotency-Key': _newIdempotencyKey(),
+        'Idempotency-Key': _registrationKey!,
       },
       parser: (json) => Map<String, dynamic>.from(json['data'] as Map),
     );
@@ -211,19 +262,38 @@ class FirebaseCustomerAuthRepository {
       onSuccess: UserModel.fromCustomerJson,
       onFailure: (failure) => throw FirebaseCustomerApiException(failure),
     );
+    if (!UserSession.isCurrent(epoch, uid)) {
+      throw const FormatException('The customer identity changed.');
+    }
+    _registrationIntent = null;
+    _registrationKey = null;
     await UserSession.saveCustomer(
       model,
       token: token,
       etag: result.headers['etag'] ?? '',
+      expectedEpoch: epoch,
+      expectedUid: uid,
     );
     return model;
   }
 
-  Future<UserModel> currentCustomer() async {
+  @override
+  Future<UserModel> currentCustomer({
+    int? expectedEpoch,
+    String? expectedUid,
+  }) async {
     final user = _auth.currentUser;
     if (user == null) throw const FormatException('Sign in is required.');
+    final epoch = expectedEpoch ?? UserSession.sessionEpoch;
+    final uid = expectedUid ?? user.uid;
+    if (uid != user.uid || !UserSession.isCurrent(epoch, uid)) {
+      throw const FormatException('The customer identity changed.');
+    }
     await user.reload();
     final current = _auth.currentUser!;
+    if (current.uid != uid || !UserSession.isCurrent(epoch, uid)) {
+      throw const FormatException('The customer identity changed.');
+    }
     if (!current.emailVerified) {
       throw const FormatException('Email verification is required.');
     }
@@ -240,34 +310,52 @@ class FirebaseCustomerAuthRepository {
       onSuccess: UserModel.fromCustomerJson,
       onFailure: (failure) => throw FirebaseCustomerApiException(failure),
     );
+    if (!UserSession.isCurrent(epoch, uid)) {
+      throw const FormatException('The customer identity changed.');
+    }
     await UserSession.saveCustomer(
       model,
       token: token,
       etag: result.headers['etag'] ?? '',
+      expectedEpoch: epoch,
+      expectedUid: uid,
     );
     return model;
   }
 
+  @override
   Future<void> refreshCurrentCustomer() => currentCustomer().then((_) {});
 
+  @override
   Future<void> logout() async {
+    final clear = UserSession.clearLocalState();
     try {
       await _auth.signOut();
     } finally {
-      await UserSession.clearLocalState();
+      await clear;
     }
   }
 
-  Future<void> _continueIdentity() async {
+  Future<void> _continueIdentity({
+    required int epoch,
+    required String uid,
+  }) async {
     final user = _auth.currentUser;
-    if (user == null) throw const FormatException('Sign in is required.');
+    if (user == null || user.uid != uid || !UserSession.isCurrent(epoch, uid)) {
+      throw const FormatException('Sign in is required.');
+    }
     await user.reload();
-    final current = _auth.currentUser!;
+    final current = _auth.currentUser;
+    if (current == null ||
+        current.uid != uid ||
+        !UserSession.isCurrent(epoch, uid)) {
+      return;
+    }
     if (!current.emailVerified) {
       await current.sendEmailVerification();
       throw const FirebaseEmailVerificationRequired();
     }
-    await currentCustomer();
+    await currentCustomer(expectedEpoch: epoch, expectedUid: uid);
   }
 
   Future<User> _reauthenticateCurrentUser({String? password}) async {

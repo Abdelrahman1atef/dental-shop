@@ -93,6 +93,43 @@ class _FirebaseCustomerAuthViewState extends State<FirebaseCustomerAuthView> {
                       ],
                     );
                   }
+                  if (state.status == CustomerAuthStatus.identitySyncRequired) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          tr(
+                            'Your verified Firebase email changed. Reauthenticate with the same account to synchronize your customer identity.',
+                            'تم تغيير البريد الموثق في Firebase. أعد المصادقة بالحساب نفسه لمزامنة هوية العميل.',
+                          ),
+                        ),
+                        const SizedBox(height: AppSizes.s16),
+                        TextField(
+                          controller: _password,
+                          obscureText: true,
+                          decoration: InputDecoration(
+                            labelText: tr(
+                              'Current password (Google users can leave this blank)',
+                              'كلمة المرور الحالية (يمكن لمستخدمي Google تركها فارغة)',
+                            ),
+                          ),
+                        ),
+                        FilledButton(
+                          onPressed: state.status == CustomerAuthStatus.busy
+                              ? null
+                              : () => context
+                                    .read<FirebaseCustomerAuthCubit>()
+                                    .syncVerifiedEmailChange(_password.text),
+                          child: Text(
+                            tr(
+                              'Reauthenticate and synchronize',
+                              'أعد المصادقة والمزامنة',
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  }
                   final profile =
                       _profileRequired ||
                       state.status == CustomerAuthStatus.profileRequired;

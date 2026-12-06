@@ -10,35 +10,75 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\Cookie;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 final class CustomerIdentityController
 {
     private const array PROFILE_FIELDS = ['mobile', 'display_name', 'locale'];
 
-    public function __construct(private readonly CustomerFirebaseAuth $firebase) {}
+    public function __construct(
+        private readonly CustomerFirebaseAuth $firebase,
+        private readonly CustomerIdentityPolicy $policy,
+    ) {}
 
-    public function csrfCookie(Request $request): JsonResponse
+    public function csrfCookie(Request $request): Response
     {
         $this->limitIp($request, 'customer-csrf');
         if ($request->headers->has('Origin')
             && ! hash_equals(rtrim((string) config('customer_identity.web_origin'), '/'), rtrim((string) $request->header('Origin'), '/'))) {
             CustomerIdentityResponse::fail($request, 403, 'FORBIDDEN');
         }
-        $csrf = $this->secret();
+        $sessionHandle = $request->cookie(config('customer_identity.session_cookie'));
+        if (is_string($sessionHandle) && preg_match('/\A[a-f0-9]{64}\z/', $sessionHandle)) {
+            $session = DB::table('customer_web_sessions as s')->join('customers as c', 'c.id', '=', 's.customer_id')
+                ->where('s.handle_hash', hash('sha256', $sessionHandle))->whereNull('s.revoked_at')
+                ->first(['s.handle_hash', 's.customer_id', 's.auth_version', 's.csrf_hash', 's.firebase_session_cookie_ciphertext', 's.expires_at', 'c.firebase_project_id', 'c.firebase_uid', 'c.auth_valid_after', 'c.auth_version as customer_auth_version']);
+            if ($session && now()->lt($session->expires_at)) {
+                if (! $this->trustedSessionBootstrap($request)) {
+                    CustomerIdentityResponse::fail($request, 403, 'FORBIDDEN');
+                }
+                try {
+                    $principal = $this->firebase->verifySessionCookie(Crypt::decryptString($session->firebase_session_cookie_ciphertext));
+                    if (! hash_equals($principal->projectId, $session->firebase_project_id)
+                        || ! hash_equals($principal->uid, $session->firebase_uid)) {
+                        throw new FirebaseIdentityRejected;
+                    }
+                    $this->policy->resolve($principal, session: $session);
+                } catch (FirebaseIdentityUnavailable) {
+                    CustomerIdentityResponse::fail($request, 503, 'SERVICE_UNAVAILABLE');
+                } catch (\Throwable) {
+                    DB::table('customer_web_sessions')->where('handle_hash', $session->handle_hash)->whereNull('revoked_at')->update(['revoked_at' => now()]);
 
-        return response()->noContent()
-            ->withCookie($this->cookie(config('customer_identity.csrf_cookie'), $csrf, 10, false));
+                    return $this->csrfBootstrapResponse($request, $this->secret(), clearSession: true);
+                }
+
+                $csrf = $request->cookie(config('customer_identity.csrf_cookie'));
+                if (is_string($csrf) && hash_equals($session->csrf_hash, hash('sha256', $csrf))) {
+                    return $this->emptyNoStore()->withCookie($this->cookie(config('customer_identity.csrf_cookie'), $csrf, Carbon::parse($session->expires_at, 'UTC'), false));
+                }
+                $csrf = $this->secret();
+                DB::table('customer_web_sessions')->where('handle_hash', $session->handle_hash)->whereNull('revoked_at')->update(['csrf_hash' => hash('sha256', $csrf)]);
+
+                return $this->emptyNoStore()->withCookie($this->cookie(config('customer_identity.csrf_cookie'), $csrf, Carbon::parse($session->expires_at, 'UTC'), false));
+            }
+
+            return $this->csrfBootstrapResponse($request, $this->secret(), clearSession: true);
+        }
+
+        return $this->csrfBootstrapResponse($request, $this->secret(), clearSession: $sessionHandle !== null);
     }
 
     public function register(Request $request): JsonResponse
     {
         $principal = $this->principal($request);
         $this->requireVerified($request, $principal);
+        $this->assertTokenEmailCurrent($request, $principal);
         $data = $this->strictInput($request, self::PROFILE_FIELDS);
         $data = $this->validateProfile($data, true);
         $key = $request->header('Idempotency-Key');
-        if (! is_string($key) || ! Str::isUuid($key)) {
+        if (! is_string($key) || ! preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/i', $key)) {
             CustomerIdentityResponse::fail($request, 422, 'VALIDATION_ERROR', ['Idempotency-Key' => [__('api.VALIDATION_ERROR')]]);
         }
         $this->limitRegistration($request, $principal);
@@ -51,20 +91,20 @@ final class CustomerIdentityController
         ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
 
         try {
-            [$customer, $created] = DB::transaction(function () use ($principal, $data, $key, $hash, $email, $request): array {
+            [$customer, $created, $responseStatus] = DB::transaction(function () use ($principal, $data, $key, $hash, $email, $request): array {
                 $replay = DB::table('customer_identity_idempotency')
                     ->where('firebase_project_id', $principal->projectId)->where('firebase_uid', $principal->uid)
                     ->where('operation', 'F01-API-001')->where('request_key', strtolower($key))->lockForUpdate()->first();
+                $identity = $this->policy->resolve($principal, lock: true);
                 if ($replay) {
                     abort_unless(hash_equals($replay->request_hash, $hash), 409);
                     $customer = DB::table('customers')->where('id', $replay->customer_id)->first();
-                    abort_unless($customer && $customer->status === 'active', 403);
+                    abort_unless($customer && $identity && (int) $customer->id === (int) $identity->id
+                        && $customer->status === 'active', 403);
 
-                    return [$customer, false];
+                    return [$customer, false, (int) $replay->response_status];
                 }
 
-                $identity = DB::table('customers')->where('firebase_project_id', $principal->projectId)
-                    ->where('firebase_uid', $principal->uid)->lockForUpdate()->first();
                 $emailOwner = DB::table('customers')->where('email', $email)->lockForUpdate()->first();
                 if ($identity) {
                     abort_unless($identity->status === 'active', 403);
@@ -96,6 +136,8 @@ final class CustomerIdentityController
                     $this->audit('customer.profile_created', (int) $customerId, $request, ['provider' => $principal->provider]);
                 }
 
+                $created = ! $identity;
+                $status = $created ? 201 : 200;
                 DB::table('customer_identity_idempotency')->insert([
                     'firebase_project_id' => $principal->projectId,
                     'firebase_uid' => $principal->uid,
@@ -103,10 +145,11 @@ final class CustomerIdentityController
                     'request_key' => strtolower($key),
                     'request_hash' => $hash,
                     'customer_id' => $customerId,
+                    'response_status' => $status,
                     'created_at' => now(),
                 ]);
 
-                return [$customer, ! $identity];
+                return [$customer, $created, $status];
             }, 3);
         } catch (QueryException $exception) {
             if (! in_array((int) ($exception->errorInfo[1] ?? 0), [1062], true)) {
@@ -116,13 +159,15 @@ final class CustomerIdentityController
                 $replay = DB::table('customer_identity_idempotency')->where('firebase_project_id', $principal->projectId)
                     ->where('firebase_uid', $principal->uid)->where('operation', 'F01-API-001')
                     ->where('request_key', strtolower($key))->lockForUpdate()->first();
+                $identity = $this->policy->resolve($principal, lock: true);
                 if ($replay) {
                     if (! hash_equals($replay->request_hash, $hash)) {
                         return null;
                     }
                     $customer = DB::table('customers')->where('id', $replay->customer_id)->first();
 
-                    return $customer && $customer->status === 'active' ? [$customer, false] : null;
+                    return $customer && $identity && (int) $customer->id === (int) $identity->id && $customer->status === 'active'
+                        ? [$customer, false, (int) $replay->response_status] : null;
                 }
 
                 $customer = DB::table('customers')->where('firebase_project_id', $principal->projectId)
@@ -142,16 +187,17 @@ final class CustomerIdentityController
                     'request_key' => strtolower($key),
                     'request_hash' => $hash,
                     'customer_id' => $customer->id,
+                    'response_status' => 200,
                     'created_at' => now(),
                 ]);
 
-                return [$customer, false];
+                return [$customer, false, 200];
             }, 3);
             if ($recovered === null) {
                 $this->audit('customer.identity_conflict', null, $request, ['provider' => $principal->provider]);
                 CustomerIdentityResponse::fail($request, 409, 'IDENTITY_CONFLICT');
             }
-            [$customer, $created] = $recovered;
+            [$customer, $created, $responseStatus] = $recovered;
         } catch (HttpException $exception) {
             if ($exception->getStatusCode() === 409) {
                 $this->audit('customer.identity_conflict', null, $request, ['provider' => $principal->provider]);
@@ -163,7 +209,7 @@ final class CustomerIdentityController
             throw $exception;
         }
 
-        return CustomerIdentityResponse::success($request, $this->project($customer), $created ? 201 : 200, ['ETag' => $this->etag($customer)]);
+        return CustomerIdentityResponse::success($request, $this->project($customer), $responseStatus ?? ($created ? 201 : 200), ['ETag' => $this->etag($customer)]);
     }
 
     public function exchangeWebSession(Request $request): JsonResponse
@@ -176,19 +222,15 @@ final class CustomerIdentityController
             CustomerIdentityResponse::fail($request, 403, 'CSRF_FAILED');
         }
         $this->strictInput($request, []);
-        $customer = $this->customerForIdentity($request, $principal);
+        try {
+            $customer = $this->policy->resolve($principal);
+        } catch (HttpException $exception) {
+            $this->failPolicy($request, $exception);
+        }
         if (! $customer) {
             CustomerIdentityResponse::fail($request, 409, 'PROFILE_REQUIRED');
         }
-        if ($customer->status !== 'active') {
-            CustomerIdentityResponse::fail($request, 403, 'FORBIDDEN');
-        }
-        if ($customer->email !== $principal->email || $principal->tokenEmail !== $principal->email) {
-            CustomerIdentityResponse::fail($request, 409, 'IDENTITY_SYNC_REQUIRED');
-        }
-        if ($this->beforeAuthCutoff($customer->auth_valid_after, $principal->authTime)) {
-            CustomerIdentityResponse::fail($request, 401, 'UNAUTHENTICATED');
-        }
+        $initialAuthVersion = (int) $customer->auth_version;
 
         $bearer = substr((string) $request->header('Authorization'), 7);
         try {
@@ -201,24 +243,35 @@ final class CustomerIdentityController
 
         $handle = bin2hex(random_bytes(32));
         $csrf = $this->secret();
-        $createdAt = now();
-        $expiresAt = $createdAt->copy()->addSeconds((int) config('customer_identity.session_lifetime_seconds'));
-        DB::table('customer_web_sessions')->insert([
-            'handle_hash' => hash('sha256', $handle),
-            'customer_id' => $customer->id,
-            'firebase_session_cookie_ciphertext' => Crypt::encryptString($firebaseCookie),
-            'csrf_hash' => hash('sha256', $csrf),
-            'auth_version' => $customer->auth_version,
-            'created_at' => $createdAt,
-            'expires_at' => $expiresAt,
-            'revoked_at' => null,
-        ]);
+        try {
+            [$customer, $expiresAt] = DB::transaction(function () use ($principal, $customer, $initialAuthVersion, $firebaseCookie, $handle, $csrf): array {
+                $current = $this->policy->resolve($principal, lock: true);
+                abort_unless($current && (int) $current->id === (int) $customer->id
+                    && (int) $current->auth_version === $initialAuthVersion, 401);
+                $createdAt = now();
+                $expiresAt = $createdAt->copy()->addSeconds((int) config('customer_identity.session_lifetime_seconds'));
+                DB::table('customer_web_sessions')->insert([
+                    'handle_hash' => hash('sha256', $handle),
+                    'customer_id' => $current->id,
+                    'firebase_session_cookie_ciphertext' => Crypt::encryptString($firebaseCookie),
+                    'csrf_hash' => hash('sha256', $csrf),
+                    'auth_version' => $current->auth_version,
+                    'created_at' => $createdAt,
+                    'expires_at' => $expiresAt,
+                    'revoked_at' => null,
+                ]);
+
+                return [$current, $expiresAt];
+            }, 3);
+        } catch (HttpException $exception) {
+            $this->failPolicy($request, $exception);
+        }
         $this->audit('customer.web_session_created', (int) $customer->id, $request, []);
 
         return CustomerIdentityResponse::success($request, ['user' => $this->project($customer)])
             ->header('ETag', $this->etag($customer))
-            ->withCookie($this->cookie(config('customer_identity.session_cookie'), $handle, 7, true))
-            ->withCookie($this->cookie(config('customer_identity.csrf_cookie'), $csrf, 7, false));
+            ->withCookie($this->cookie(config('customer_identity.session_cookie'), $handle, $expiresAt, true))
+            ->withCookie($this->cookie(config('customer_identity.csrf_cookie'), $csrf, $expiresAt, false));
     }
 
     public function logout(Request $request): JsonResponse
@@ -246,14 +299,14 @@ final class CustomerIdentityController
         }
 
         return CustomerIdentityResponse::success($request, ['revoked' => $handle !== null])
-            ->withCookie($this->cookie(config('customer_identity.session_cookie'), '', -1, true))
-            ->withCookie($this->cookie(config('customer_identity.csrf_cookie'), '', -1, false));
+            ->withCookie($this->cookie(config('customer_identity.session_cookie'), '', now()->subYear(), true))
+            ->withCookie($this->cookie(config('customer_identity.csrf_cookie'), '', now()->subYear(), false));
     }
 
     public function me(Request $request): JsonResponse
     {
         $customer = $request->attributes->get('customer');
-        $this->limitIdentity($request, $this->principal($request), 'customer-profile-update', 20);
+        $this->limitIdentity($request, $this->principal($request), 'customer-profile-read', 120);
 
         return CustomerIdentityResponse::success($request, $this->project($customer), 200, ['ETag' => $this->etag($customer)]);
     }
@@ -262,6 +315,9 @@ final class CustomerIdentityController
     {
         $customer = $request->attributes->get('customer');
         $data = $this->strictInput($request, self::PROFILE_FIELDS);
+        if ($data === []) {
+            CustomerIdentityResponse::fail($request, 422, 'VALIDATION_ERROR');
+        }
         $data = $this->validateProfile($data, false);
         $ifMatch = $request->header('If-Match');
         if (! is_string($ifMatch) || $ifMatch === '') {
@@ -279,9 +335,11 @@ final class CustomerIdentityController
         }
 
         try {
-            $updated = DB::transaction(function () use ($customer, $data, $ifMatch): object {
+            $updated = DB::transaction(function () use ($customer, $data, $ifMatch, $principal, $request): object {
                 $current = DB::table('customers')->where('id', $customer->id)->lockForUpdate()->first();
                 abort_unless($current && $current->status === 'active', 403);
+                $authorized = $this->policy->resolve($principal, session: $request->attributes->get('customerSession'), lock: true);
+                abort_unless($authorized && (int) $authorized->id === (int) $current->id, 401);
                 abort_unless(hash_equals($this->etag($current), $ifMatch), 412);
                 $changes = [];
                 foreach (self::PROFILE_FIELDS as $field) {
@@ -298,7 +356,10 @@ final class CustomerIdentityController
                 return DB::table('customers')->where('id', $current->id)->first();
             }, 3);
         } catch (HttpException $exception) {
-            CustomerIdentityResponse::fail($request, $exception->getStatusCode(), $exception->getStatusCode() === 412 ? 'VERSION_CONFLICT' : 'FORBIDDEN');
+            if ($exception->getStatusCode() === 412) {
+                CustomerIdentityResponse::fail($request, 412, 'VERSION_CONFLICT');
+            }
+            $this->failPolicy($request, $exception);
         }
 
         return CustomerIdentityResponse::success($request, $this->project($updated), 200, ['ETag' => $this->etag($updated)]);
@@ -311,12 +372,14 @@ final class CustomerIdentityController
         $this->requireFresh($request, $principal);
         $this->limitIdentity($request, $principal, 'customer-identity-sync', 20);
         $this->strictInput($request, []);
-        $customer = $this->customerForIdentity($request, $principal);
+        try {
+            $customer = $this->policy->resolve($principal, allowLocalEmailMismatch: true,
+                session: $request->attributes->get('customerSession'));
+        } catch (HttpException $exception) {
+            $this->failPolicy($request, $exception);
+        }
         if (! $customer) {
             CustomerIdentityResponse::fail($request, 401, 'UNAUTHENTICATED');
-        }
-        if ($customer->status !== 'active') {
-            CustomerIdentityResponse::fail($request, 403, 'FORBIDDEN');
         }
         $requestCustomerCookie = $request->cookie(config('customer_identity.session_cookie'));
         if ($requestCustomerCookie !== null) {
@@ -327,12 +390,14 @@ final class CustomerIdentityController
         }
 
         try {
-            $updated = DB::transaction(function () use ($customer, $principal, $request): object {
-                $current = DB::table('customers')->where('id', $customer->id)->lockForUpdate()->first();
-                abort_unless($current && $current->status === 'active', 403);
+            $updated = DB::transaction(function () use ($customer, $principal, $request): array {
+                $current = $this->policy->resolve($principal, allowLocalEmailMismatch: true,
+                    session: $request->attributes->get('customerSession'), lock: true);
+                abort_unless($current && (int) $current->id === (int) $customer->id, 403);
                 $owner = DB::table('customers')->where('email', $principal->email)->where('id', '<>', $current->id)->lockForUpdate()->first();
                 abort_if($owner !== null, 409);
-                if ($current->email !== $principal->email) {
+                $changed = $current->email !== $principal->email;
+                if ($changed) {
                     DB::table('customers')->where('id', $current->id)->update([
                         'email' => $principal->email,
                         'version' => $current->version + 1,
@@ -343,7 +408,7 @@ final class CustomerIdentityController
                     $this->audit('customer.identity_synchronized', (int) $current->id, $request, []);
                 }
 
-                return DB::table('customers')->where('id', $current->id)->first();
+                return [DB::table('customers')->where('id', $current->id)->first(), $changed];
             }, 3);
         } catch (QueryException $exception) {
             if ((int) ($exception->errorInfo[1] ?? 0) === 1062) {
@@ -351,10 +416,20 @@ final class CustomerIdentityController
             }
             throw $exception;
         } catch (HttpException $exception) {
-            CustomerIdentityResponse::fail($request, $exception->getStatusCode(), $exception->getStatusCode() === 409 ? 'IDENTITY_CONFLICT' : 'FORBIDDEN');
+            if ($exception->getStatusCode() === 409) {
+                CustomerIdentityResponse::fail($request, 409, 'IDENTITY_CONFLICT');
+            }
+            $this->failPolicy($request, $exception);
         }
 
-        return CustomerIdentityResponse::success($request, $this->project($updated), 200, ['ETag' => $this->etag($updated)]);
+        [$updated, $changed] = $updated;
+        $response = CustomerIdentityResponse::success($request, $this->project($updated), 200, ['ETag' => $this->etag($updated)]);
+        if ($changed && $request->attributes->get('customerSession')) {
+            $response = $response->withCookie($this->cookie(config('customer_identity.session_cookie'), '', now()->subYear(), true));
+            $response = $response->withCookie($this->cookie(config('customer_identity.csrf_cookie'), $this->secret(), now()->addMinutes(10), false));
+        }
+
+        return $response;
     }
 
     private function principal(Request $request): FirebasePrincipal
@@ -401,6 +476,23 @@ final class CustomerIdentityController
         }
     }
 
+    private function assertTokenEmailCurrent(Request $request, FirebasePrincipal $principal): void
+    {
+        if ($principal->tokenEmail !== $principal->email) {
+            CustomerIdentityResponse::fail($request, 409, 'IDENTITY_SYNC_REQUIRED');
+        }
+    }
+
+    private function failPolicy(Request $request, HttpException $exception): never
+    {
+        $code = match ($exception->getStatusCode()) {
+            409 => 'IDENTITY_SYNC_REQUIRED',
+            403 => $exception->getMessage() === 'EMAIL_VERIFICATION_REQUIRED' ? 'EMAIL_VERIFICATION_REQUIRED' : 'FORBIDDEN',
+            default => 'UNAUTHENTICATED',
+        };
+        CustomerIdentityResponse::fail($request, $exception->getStatusCode(), $code);
+    }
+
     private function requireFresh(Request $request, FirebasePrincipal $principal): void
     {
         $now = now()->timestamp;
@@ -434,12 +526,6 @@ final class CustomerIdentityController
         RateLimiter::hit($key, 60);
     }
 
-    private function customerForIdentity(Request $request, FirebasePrincipal $principal): ?object
-    {
-        return DB::table('customers')->where('firebase_project_id', $principal->projectId)
-            ->where('firebase_uid', $principal->uid)->first();
-    }
-
     private function project(object $customer): array
     {
         return [
@@ -469,9 +555,38 @@ final class CustomerIdentityController
             && is_string($cookie) && is_string($header) && hash_equals($cookie, $header);
     }
 
-    private function cookie(string $name, string $value, int $minutes, bool $httpOnly)
+    private function trustedSessionBootstrap(Request $request): bool
     {
-        return cookie($name, $value, $minutes, '/', null, (bool) config('customer_identity.secure_cookies'), $httpOnly, false, 'lax');
+        $origin = $request->header('Origin');
+        if (is_string($origin) && hash_equals(rtrim((string) config('customer_identity.web_origin'), '/'), rtrim($origin, '/'))) {
+            return true;
+        }
+        $referer = $request->header('Referer');
+
+        return $request->header('Sec-Fetch-Site') === 'same-origin' && is_string($referer)
+            && hash_equals(rtrim((string) config('customer_identity.web_origin'), '/'), rtrim((string) parse_url($referer, PHP_URL_SCHEME).'://'.parse_url($referer, PHP_URL_HOST).(parse_url($referer, PHP_URL_PORT) ? ':'.parse_url($referer, PHP_URL_PORT) : ''), '/'));
+    }
+
+    private function csrfBootstrapResponse(Request $request, string $csrf, bool $clearSession = false): Response
+    {
+        $response = $this->emptyNoStore()
+            ->withCookie($this->cookie(config('customer_identity.csrf_cookie'), $csrf, now()->addMinutes(10), false));
+        if ($clearSession) {
+            $response = $response->withCookie($this->cookie(config('customer_identity.session_cookie'), '', now()->subYear(), true));
+        }
+
+        return $response;
+    }
+
+    private function emptyNoStore(): Response
+    {
+        return response()->noContent()->header('Cache-Control', 'no-store, private');
+    }
+
+    private function cookie(string $name, string $value, \DateTimeInterface $expiresAt, bool $httpOnly): Cookie
+    {
+        return Cookie::create($name, $value, $expiresAt, '/', null,
+            (bool) config('customer_identity.secure_cookies'), $httpOnly, false, 'lax');
     }
 
     private function secret(): string
@@ -490,16 +605,6 @@ final class CustomerIdentityController
         }
 
         return null;
-    }
-
-    private function beforeAuthCutoff(?string $cutoff, int $authTime): bool
-    {
-        if ($cutoff === null) {
-            return false;
-        }
-        $instant = Carbon::parse($cutoff, 'UTC');
-
-        return $authTime < $instant->timestamp + ((int) $instant->format('u') > 0 ? 1 : 0);
     }
 
     private function audit(string $event, ?int $customerId, Request $request, array $metadata): void

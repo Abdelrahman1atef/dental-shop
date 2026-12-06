@@ -62,3 +62,21 @@
 ## 2026-12-06 — F13 communications provider decision
 
 - Recorded DR-F13-COMMS-001 and scheduled Gmail API operational email and optional mobile FCM within existing F13/F11 sequence; no new feature scope. DEP-026 provider direction selected, remaining gates open. Documentation only; no implementation, configuration, tests, CI or deployment. Preserve approved Firebase IDENTITY-03 and its assigned controlled reconciliation.
+
+## 2026-12-06 — IDENTITY-03 consolidated corrections
+
+- Corrected customer CSRF bootstrap transport and bound-session recovery,
+  absolute seven-day browser cookie expiry, stale-email synchronization
+  invalidation, shared local authorization checks and PATCH preconditions.
+- Preserved original registration replay status and same-intent idempotency
+  keys in Web and Flutter; added an actual two-process isolated MySQL race.
+- Added request epoch and UID guards to customer Web/Flutter async identity
+  flows, with deterministic stale Web logout/`/me` and Flutter Cubit success/
+  failure regressions. Expanded actual MySQL races across idempotency, UID,
+  profile, canonical email, shared mobile, rollback and opaque UID comparison.
+- Verified simultaneous synthetic customer Firebase and Admin password/TOTP
+  sessions, crossed-request denial and independent logout in both directions.
+- Kept FlutterFire native/device journeys and deeper repository cache/epoch and
+  app-restart regressions open; recorded precise evidence and limitations.
+- Retained IDENTITY-03 IN_PROGRESS and all operational gates. No F13
+  implementation, CI dispatch, real provider activation or deployment.

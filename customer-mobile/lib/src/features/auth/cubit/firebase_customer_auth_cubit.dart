@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/session/user_session.dart';
 import '../data/repo/firebase_customer_auth_repository.dart';
+import '../data/repo/customer_auth_operations.dart';
 import '../data/model/responses/user_model.dart';
 
 enum CustomerAuthStatus {
@@ -10,6 +11,7 @@ enum CustomerAuthStatus {
   busy,
   verificationRequired,
   profileRequired,
+  identitySyncRequired,
   authenticated,
   unavailable,
   denied,
@@ -25,11 +27,17 @@ class CustomerAuthState {
 class FirebaseCustomerAuthCubit extends Cubit<CustomerAuthState> {
   FirebaseCustomerAuthCubit(this._repository)
     : super(const CustomerAuthState(CustomerAuthStatus.signedOut));
-  final FirebaseCustomerAuthRepository _repository;
+  final CustomerAuthOperations _repository;
+  int _operationEpoch = 0;
 
   Future<void> restore() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    if (!user.emailVerified) {
+      emit(const CustomerAuthState(CustomerAuthStatus.verificationRequired));
+      return;
+    }
     try {
-      if (FirebaseAuth.instance.currentUser == null) return;
       await _run(_repository.refreshCurrentCustomer);
     } catch (_) {
       emit(
@@ -69,9 +77,12 @@ class FirebaseCustomerAuthCubit extends Cubit<CustomerAuthState> {
         'Follow the Firebase verification link, then return to sync your email.',
   );
 
-  Future<void> syncVerifiedEmailChange() => _runProfileAction(() async {
-    await _repository.syncVerifiedEmailChange();
-  }, successMessage: 'Verified email synchronized.');
+  Future<void> syncVerifiedEmailChange([String currentPassword = '']) =>
+      _runProfileAction(() async {
+        await _repository.syncVerifiedEmailChange(
+          currentPassword: currentPassword,
+        );
+      }, successMessage: 'Verified email synchronized.');
 
   Future<void> updateMobile(String mobile, String currentPassword) =>
       _runProfileAction(() async {
@@ -85,6 +96,7 @@ class FirebaseCustomerAuthCubit extends Cubit<CustomerAuthState> {
     String? displayName,
     required String locale,
   }) async {
+    final epoch = ++_operationEpoch;
     emit(const CustomerAuthState(CustomerAuthStatus.busy));
     try {
       final customer = await _repository.completeProfile(
@@ -92,12 +104,15 @@ class FirebaseCustomerAuthCubit extends Cubit<CustomerAuthState> {
         displayName: displayName,
         locale: locale,
       );
+      if (isClosed || epoch != _operationEpoch) return;
       emit(
         CustomerAuthState(CustomerAuthStatus.authenticated, customer: customer),
       );
     } on FirebaseCustomerApiException catch (error) {
+      if (isClosed || epoch != _operationEpoch) return;
       emit(CustomerAuthState(_classify(error), message: error.failure.message));
     } catch (_) {
+      if (isClosed || epoch != _operationEpoch) return;
       emit(
         const CustomerAuthState(
           CustomerAuthStatus.denied,
@@ -110,8 +125,11 @@ class FirebaseCustomerAuthCubit extends Cubit<CustomerAuthState> {
   Future<void> refreshVerification() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
+    final epoch = ++_operationEpoch;
+    final uid = user.uid;
     await user.reload();
     final current = FirebaseAuth.instance.currentUser;
+    if (isClosed || epoch != _operationEpoch || current?.uid != uid) return;
     if (current?.emailVerified != true) {
       emit(const CustomerAuthState(CustomerAuthStatus.verificationRequired));
       return;
@@ -120,11 +138,13 @@ class FirebaseCustomerAuthCubit extends Cubit<CustomerAuthState> {
   }
 
   Future<void> resendVerification() async {
+    final epoch = ++_operationEpoch;
     try {
       await _repository.resendVerification();
     } catch (_) {
       /* Generic response. */
     }
+    if (isClosed || epoch != _operationEpoch) return;
     emit(
       const CustomerAuthState(
         CustomerAuthStatus.verificationRequired,
@@ -134,7 +154,9 @@ class FirebaseCustomerAuthCubit extends Cubit<CustomerAuthState> {
   }
 
   Future<void> resetPassword(String email) async {
+    final epoch = ++_operationEpoch;
     await _repository.sendPasswordReset(email);
+    if (isClosed || epoch != _operationEpoch) return;
     emit(
       const CustomerAuthState(
         CustomerAuthStatus.signedOut,
@@ -144,17 +166,22 @@ class FirebaseCustomerAuthCubit extends Cubit<CustomerAuthState> {
   }
 
   Future<void> logout() async {
+    final epoch = ++_operationEpoch;
     await _repository.logout();
-    emit(const CustomerAuthState(CustomerAuthStatus.signedOut));
+    if (!isClosed && epoch == _operationEpoch) {
+      emit(const CustomerAuthState(CustomerAuthStatus.signedOut));
+    }
   }
 
   Future<void> _run(
     Future<void> Function() operation, {
     bool verification = false,
   }) async {
+    final epoch = ++_operationEpoch;
     emit(const CustomerAuthState(CustomerAuthStatus.busy));
     try {
       await operation();
+      if (isClosed || epoch != _operationEpoch) return;
       if (verification) {
         emit(const CustomerAuthState(CustomerAuthStatus.verificationRequired));
       } else {
@@ -166,10 +193,22 @@ class FirebaseCustomerAuthCubit extends Cubit<CustomerAuthState> {
         );
       }
     } on FirebaseEmailVerificationRequired {
+      if (isClosed || epoch != _operationEpoch) return;
       emit(const CustomerAuthState(CustomerAuthStatus.verificationRequired));
     } on FirebaseCustomerApiException catch (error) {
+      if (isClosed || epoch != _operationEpoch) return;
       emit(CustomerAuthState(_classify(error), message: error.failure.message));
     } on FirebaseAuthException catch (error) {
+      if (isClosed || epoch != _operationEpoch) return;
+      if (_isTransientAuthError(error)) {
+        emit(
+          const CustomerAuthState(
+            CustomerAuthStatus.unavailable,
+            message: 'Service is temporarily unavailable.',
+          ),
+        );
+        return;
+      }
       final conflictCodes = {
         'account-exists-with-different-credential',
         'credential-already-in-use',
@@ -180,6 +219,7 @@ class FirebaseCustomerAuthCubit extends Cubit<CustomerAuthState> {
           : 'Authentication could not be completed.';
       emit(CustomerAuthState(CustomerAuthStatus.denied, message: message));
     } catch (_) {
+      if (isClosed || epoch != _operationEpoch) return;
       emit(
         const CustomerAuthState(
           CustomerAuthStatus.unavailable,
@@ -193,9 +233,11 @@ class FirebaseCustomerAuthCubit extends Cubit<CustomerAuthState> {
     Future<void> Function() operation, {
     required String successMessage,
   }) async {
+    final epoch = ++_operationEpoch;
     emit(const CustomerAuthState(CustomerAuthStatus.busy));
     try {
       await operation();
+      if (isClosed || epoch != _operationEpoch) return;
       emit(
         CustomerAuthState(
           CustomerAuthStatus.authenticated,
@@ -204,15 +246,13 @@ class FirebaseCustomerAuthCubit extends Cubit<CustomerAuthState> {
         ),
       );
     } on FirebaseCustomerApiException catch (error) {
+      if (isClosed || epoch != _operationEpoch) return;
       emit(CustomerAuthState(_classify(error), message: error.failure.message));
-    } on FirebaseAuthException {
-      emit(
-        const CustomerAuthState(
-          CustomerAuthStatus.denied,
-          message: 'Authentication could not be completed.',
-        ),
-      );
+    } on FirebaseAuthException catch (error) {
+      if (isClosed || epoch != _operationEpoch) return;
+      emit(_firebaseErrorState(error));
     } catch (_) {
+      if (isClosed || epoch != _operationEpoch) return;
       emit(
         const CustomerAuthState(
           CustomerAuthStatus.denied,
@@ -228,6 +268,12 @@ class FirebaseCustomerAuthCubit extends Cubit<CustomerAuthState> {
     if (error.failure.code == 'PROFILE_REQUIRED') {
       return CustomerAuthStatus.profileRequired;
     }
+    if (error.failure.code == 'IDENTITY_SYNC_REQUIRED') {
+      return CustomerAuthStatus.identitySyncRequired;
+    }
+    if (error.failure.code == 'EMAIL_VERIFICATION_REQUIRED') {
+      return CustomerAuthStatus.verificationRequired;
+    }
     if (error.failure.code == 'SERVICE_UNAVAILABLE') {
       return CustomerAuthStatus.unavailable;
     }
@@ -237,4 +283,20 @@ class FirebaseCustomerAuthCubit extends Cubit<CustomerAuthState> {
     }
     return CustomerAuthStatus.signedOut;
   }
+
+  bool _isTransientAuthError(FirebaseAuthException error) => const {
+    'network-request-failed',
+    'too-many-requests',
+    'internal-error',
+  }.contains(error.code);
+
+  CustomerAuthState _firebaseErrorState(FirebaseAuthException error) =>
+      CustomerAuthState(
+        _isTransientAuthError(error)
+            ? CustomerAuthStatus.unavailable
+            : CustomerAuthStatus.denied,
+        message: _isTransientAuthError(error)
+            ? 'Service is temporarily unavailable.'
+            : 'Authentication could not be completed.',
+      );
 }

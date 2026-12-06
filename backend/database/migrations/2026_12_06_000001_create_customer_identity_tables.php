@@ -63,6 +63,7 @@ return new class extends Migration
             $table->string('operation', 64)->charset('ascii')->collation('ascii_bin');
             $table->char('request_key', 36)->charset('ascii')->collation('ascii_bin');
             $table->char('request_hash', 64)->charset('ascii')->collation('ascii_bin');
+            $table->unsignedSmallInteger('response_status')->default(201);
             $table->foreignId('customer_id')->constrained('customers')->restrictOnDelete();
             $table->dateTime('created_at', 6);
             $table->unique(['firebase_project_id', 'firebase_uid', 'operation', 'request_key'], 'customer_identity_idempotency_intent_unique');
@@ -76,6 +77,9 @@ return new class extends Migration
 
     public function down(): void
     {
+        if (Schema::hasTable('customers') && DB::table('customers')->exists()) {
+            throw new RuntimeException('Customer identity tables contain records and cannot be rolled back destructively.');
+        }
         if (Schema::hasTable('audit_events')) {
             DB::statement('ALTER TABLE audit_events DROP FOREIGN KEY audit_events_customer_actor_fk');
         }
