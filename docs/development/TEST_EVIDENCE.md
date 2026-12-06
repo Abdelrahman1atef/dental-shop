@@ -132,7 +132,7 @@ Baseline: `c6ed9152c3778a2ad36a102fc909a46729b42fe2`. GitHub Actions:
 | `python -m openapi_spec_validator docs/architecture/openapi-draft.json` (0.9.0) | PASS. |
 | `python docs/audit/test_openapi_coverage.py` | PASS. 15 tests covering security alternatives, DTO constraints, response headers, error code and registry checks. |
 | Local `actionlint` 1.7.7 and parsed dispatch scope evaluation | PASS. Only workflow_dispatch exists. All selects backend, web and contracts. Each individual selection enables exactly its named job. |
-| `npm run lint`, `npm run typecheck`, `npm test` in both React apps | PASS. 13 tests in each app. |
+| `npm run lint`, `npm run typecheck`, `npm test` in both React apps | PASS for 13 discovered tests in each app. FA-24 later confirmed that these runs excluded `identity.test.ts`. |
 | Prettier check of each changed React test | PASS. Repository-wide `npm run format:check` flagged the pre-existing, untouched `src/core/api/client.ts` and `src/core/api/client.test.tsx` in both apps. |
 | Flutter 3.44.0 `flutter pub get --enforce-lockfile` | PASS with the existing lock. |
 | Flutter 3.44.0 `flutter test --no-pub test/auth_models_test.dart` and `flutter test --no-pub` | PASS. 6 focused tests and 29 total tests. |
@@ -152,3 +152,24 @@ AT-X11/X12 and AT-F01-API-005-01..06 / AT-F14-API-003-01..06 have partial
 contract evidence only. Synthetic 401/403 responses do not verify runtime
 credential rejection, session separation, CSRF, invalidation, MFA or grants.
 DEP-017, DEP-018 and DEP-022 remain open.
+
+## IDENTITY-01 — independent review correction evidence
+
+Reviewed baseline: `73a9d3bb9269a0d3ea810aec501fcc099f317157`.
+GitHub Actions: **NOT RUN**. Production builds and APK builds: **NOT REQUIRED**.
+Changes affect test discovery, test fixtures, static contracts and Flutter model decoding.
+
+| Check | Result |
+| --- | --- |
+| `npm test -- --reporter=verbose`, discovery fix only | PASS. The runs list `src/core/api/identity.test.ts` in each app. Customer Web 19, Admin Web 20. |
+| `npm test -- --reporter=verbose`, final suites | PASS. Customer Web 21 across 3 files, including 8 identity tests. Admin Web 22 across 3 files, including 9 identity tests. Both runs explicitly list `src/core/api/identity.test.ts`. |
+| `npm run lint`, `npm run typecheck`, and Prettier check of `vite.config.ts` and `src/core/api/identity.test.ts` in both apps | PASS. Prior app-wide formatting findings in untouched `client.ts` and `client.test.tsx` remain outside this correction. |
+| `python docs/audit/validate_foundation.py` and `python -m openapi_spec_validator docs/architecture/openapi-draft.json` | PASS. The draft still covers 2 of 274 registered operations. Both remain release-gated. |
+| `python docs/audit/test_openapi_coverage.py` | PASS. 21 tests, including targeted DTO, strong ETag, error, header and release metadata mutations. |
+| Flutter 3.44.0 `flutter test --no-pub test/auth_models_test.dart` and `flutter test --no-pub` | PASS. 6 focused and 29 total. Strict decoder fixtures include missing keys and legacy-shaped payloads. |
+| Flutter 3.44.0 `flutter analyze --no-pub` and SDK `dart format --output=none --set-exit-if-changed` on the two changed Dart files | PASS. Analyzer reported no issues. |
+| `git -c core.whitespace=cr-at-eol diff --cached --check` and staged secret-signature scan | PASS. |
+
+Flutter has no GET /me consumer. These tests cover model decoding only.
+Runtime ETag binding, session isolation, authentication, MFA, authorization,
+and DEP-017, DEP-018 and DEP-022 remain gated.

@@ -61,15 +61,68 @@ IDENTITY_ERRORS = {
     "400": "BAD_REQUEST", "401": "UNAUTHENTICATED", "403": "FORBIDDEN",
     "429": "RATE_LIMIT_EXCEEDED", "500": "INTERNAL_ERROR", "503": "SERVICE_UNAVAILABLE",
 }
-IDENTITY_FIELDS = {
-    "Customer": "id mobile email display_name locale status version",
-    "AdminSession": "user mfa_required mfa_verified",
-    "AdminUser": "id username display_name status version role_codes",
+# S02 identity DTOs, S03-G01/G05 and existing operation release gates.
+IDENTITY_GATES = {
+    "F01-API-005": {"DEP-022", "S02-V02", "S02-V03", "S03-G03", "S03-G04",
+                    "S03-G05", "S04-G03"},
+    "F14-API-003": {"DEP-018", "S02-V03", "S03-G03", "S04-G01", "S04-G03"},
+}
+STRONG_ETAG = r'^"v[1-9][0-9]*-[^\x00-\x20"\x7f]+"(?![\s\S])'
+# Decimal prefixes at or below the unsigned BIGINT maximum.
+ADMIN_ID_PATTERN = (
+    r'^(?:[1-9][0-9]{0,18}|'
+    r'18446744073709551615|'
+    r'1[0-7][0-9]{18}|'
+    r'18[0-3][0-9]{17}|'
+    r'184[0-3][0-9]{16}|'
+    r'1844[0-5][0-9]{15}|'
+    r'18446[0-6][0-9]{14}|'
+    r'184467[0-3][0-9]{13}|'
+    r'1844674[0-3][0-9]{12}|'
+    r'184467440[0-6][0-9]{10}|'
+    r'1844674407[0-2][0-9]{9}|'
+    r'18446744073[0-6][0-9]{8}|'
+    r'1844674407370[0-8][0-9]{6}|'
+    r'18446744073709[0-4][0-9]{5}|'
+    r'184467440737095[0-4][0-9]{4}|'
+    r'1844674407370955[0-0][0-9]{3}|'
+    r'18446744073709551[0-5][0-9]{2}|'
+    r'184467440737095516[0-0][0-9]{1}|'
+    r'1844674407370955161[0-4])(?![\s\S])'
+)
+IDENTITY_STATUS = {"type": "string", "enum": ["active", "disabled"]}
+IDENTITY_VERSION = {"type": "integer", "minimum": 1, "maximum": 4294967295}
+IDENTITY_PROPERTIES = {
+    "Customer": {
+        "id": {"type": "string", "minLength": 26, "maxLength": 26},
+        "mobile": {"type": "string", "minLength": 1, "maxLength": 20,
+                   "pattern": r"^\+201[0125][0-9]{8}$"},
+        "email": {"type": ["string", "null"], "minLength": 1, "maxLength": 254, "format": "email"},
+        "display_name": {"type": ["string", "null"], "minLength": 1, "maxLength": 150},
+        "locale": {"type": ["string", "null"], "enum": ["ar", "en", None]},
+        "status": IDENTITY_STATUS,
+        "version": IDENTITY_VERSION,
+    },
+    "AdminUser": {
+        "id": {"type": "string", "pattern": ADMIN_ID_PATTERN},
+        "username": {"type": "string", "minLength": 1, "maxLength": 120},
+        "display_name": {"type": "string", "minLength": 1, "maxLength": 150},
+        "status": IDENTITY_STATUS,
+        "version": IDENTITY_VERSION,
+        "role_codes": {"type": "array", "items": {"type": "string"}},
+    },
+    "AdminSession": {
+        "user": {"$ref": "#/components/schemas/AdminUser"},
+        "mfa_required": {"type": "boolean"},
+        "mfa_verified": {"type": "boolean"},
+    },
 }
 
 
 def validate_identity(document, operation_id, path_item, operation):
     dto, channels = IDENTITY_CONTRACTS[operation_id]
+    require(IDENTITY_GATES[operation_id] <= set(operation.get("x-release-gates", [])),
+            f"{operation_id}: missing identity release gates")
     security = operation.get("security", [])
     expected = [{name: []} for name in channels]
     require(len(security) == len(expected) and all(item in security for item in expected),
@@ -89,12 +142,14 @@ def validate_identity(document, operation_id, path_item, operation):
     require(not path_item.get("parameters") and not operation.get("parameters"),
             f"{operation_id}: identity reads have no request selectors")
 
-    responses = operation["responses"]
+    responses = operation.get("responses", {})
     require(set(responses) == {"200", *IDENTITY_ERRORS}, f"{operation_id}: incorrect response statuses")
     for status, entry in responses.items():
         response = contract_object(document, entry)
         headers = {key.lower(): contract_object(document, value)
                    for key, value in response.get("headers", {}).items()}
+        require(len(headers) == len(response.get("headers", {})),
+                f"{operation_id}: duplicate {status} headers")
         expected_headers = {"x-request-id": {"required": True, "schema": {"type": "string", "format": "uuid"}}}
         if status == "429":
             expected_headers["retry-after"] = {"required": True, "schema": {"type": "string"}}
@@ -103,7 +158,7 @@ def validate_identity(document, operation_id, path_item, operation):
         if status == "200" and dto == "Customer":
             expected_headers["etag"] = {
                 "required": True,
-                "schema": {"type": "string", "pattern": '^"v[1-9][0-9]*(?:-[^"]+)?"$'},
+                "schema": {"type": "string", "pattern": STRONG_ETAG},
             }
         actual_headers = {key: {k: v for k, v in value.items() if k != "description"}
                           for key, value in headers.items()}
@@ -122,13 +177,16 @@ def validate_identity(document, operation_id, path_item, operation):
                     f"{operation_id}: incorrect {status} error contract")
 
     schemas = document["components"]["schemas"]
-    for name, fields in IDENTITY_FIELDS.items():
+    for name, expected in IDENTITY_PROPERTIES.items():
         schema = schemas[name]
-        expected_fields = set(fields.split())
+        properties = schema.get("properties", {})
         require(schema.get("type") == "object" and schema.get("additionalProperties") is False
-                and set(schema.get("required", [])) == expected_fields
-                and set(schema.get("properties", {})) == expected_fields,
+                and sorted(schema.get("required", [])) == sorted(expected)
+                and set(properties) == set(expected),
                 f"{operation_id}: incorrect {name} projection")
+        for field, contract in expected.items():
+            shape = {key: value for key, value in properties[field].items() if key != "description"}
+            require(shape == contract, f"{operation_id}: incorrect {name}.{field} contract")
     error = schemas["ApiError"]
     require(error.get("type") == "object" and error.get("additionalProperties") is False
             and set(error.get("required", [])) == {"status", "message", "code", "data"}

@@ -8,7 +8,7 @@ const path = "/me";
 const requestId = "123e4567-e89b-42d3-a456-426614174000";
 const headers = { "X-Request-ID": requestId };
 const schema = success(
-  z.strictObject({
+  z.object({
     id: z.string().length(26),
     mobile: z.string().regex(/^\+201[0125][0-9]{8}$/),
     email: z.email().nullable(),
@@ -33,7 +33,10 @@ function serve(body: Parameters<typeof HttpResponse.json>[0], status = 200) {
     http.get(`*/api/v1${path}`, () =>
       HttpResponse.json(body, {
         status,
-        headers: status === 200 ? { ...headers, ETag: '"v1"' } : headers,
+        headers:
+          status === 200
+            ? { ...headers, ETag: '"v1-synthetic-representation"' }
+            : headers,
       }),
     ),
   );
@@ -44,15 +47,27 @@ it("decodes the current identity through the API client", async () => {
   await expect(api.get(path, schema)).resolves.toMatchObject({
     status: 200,
     requestId,
-    etag: '"v1"',
+    etag: '"v1-synthetic-representation"',
     body: { status: true, message: "تم", data: identity },
   });
 });
 
+it("discards additive and unexpected sensitive response fields", async () => {
+  serve({
+    status: true,
+    message: "",
+    metadata: "fixture",
+    data: { ...identity, future_label: "Fixture", password_hash: "fixture" },
+  });
+  const result = await api.get(path, schema);
+  expect(result.body).toEqual({ status: true, message: "", data: identity });
+});
+
 it.each([
   { ...identity, id: 1 },
-  { ...identity, password_hash: "fixture" },
-  { user: identity },
+  { ...identity, email: undefined },
+  { ...identity, locale: "fr" },
+  { user: identity, mfa_required: true, mfa_verified: false },
 ])("rejects an invalid identity projection", async (data) => {
   serve({ status: true, message: "", data });
   await expect(api.get(path, schema)).rejects.toMatchObject({

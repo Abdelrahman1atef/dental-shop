@@ -8,8 +8,8 @@ const path = "/admin/me";
 const requestId = "123e4567-e89b-42d3-a456-426614174000";
 const headers = { "X-Request-ID": requestId };
 const schema = success(
-  z.strictObject({
-    user: z.strictObject({
+  z.object({
+    user: z.object({
       id: z
         .string()
         .regex(/^[1-9][0-9]{0,19}$/)
@@ -54,11 +54,39 @@ it("decodes the current identity through the API client", async () => {
   });
 });
 
+it("discards additive and unexpected sensitive response fields", async () => {
+  serve({
+    status: true,
+    message: "",
+    metadata: "fixture",
+    data: {
+      ...identity,
+      token: "fixture",
+      user: {
+        ...identity.user,
+        future_label: "Fixture",
+        password_hash: "fixture",
+      },
+    },
+  });
+  const result = await api.get(path, schema);
+  expect(result.body).toEqual({ status: true, message: "", data: identity });
+});
+
 it.each([
   { ...identity, user: { ...identity.user, id: 1 } },
   { ...identity, user: { ...identity.user, id: "18446744073709551616" } },
-  { ...identity, token: "fixture" },
-  identity.user,
+  { ...identity, mfa_verified: undefined },
+  { ...identity, user: { ...identity.user, role_codes: [1] } },
+  {
+    id: "00000000000000000000000001",
+    mobile: "+201000000000",
+    email: null,
+    display_name: null,
+    locale: null,
+    status: "active",
+    version: 1,
+  },
 ])("rejects an invalid identity projection", async (data) => {
   serve({ status: true, message: "", data });
   await expect(api.get(path, schema)).rejects.toMatchObject({

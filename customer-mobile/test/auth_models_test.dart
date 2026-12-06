@@ -35,7 +35,7 @@ void main() {
     };
 
     test('round trips the opaque string ID and explicit nulls', () {
-      final UserModel user = UserModel.fromJson(customer);
+      final UserModel user = UserModel.fromCustomerJson(customer);
       expect(user.id, customer['id']);
       expect(user.toJson(), customer);
     });
@@ -46,8 +46,18 @@ void main() {
         {...customer, 'password_hash': 'fixture'},
         {...customer, 'version': 0},
         {...customer}..remove('email'),
+        {...customer}..remove('display_name'),
+        {...customer}..remove('version'),
+        {...customer, 'id': '7'}
+          ..remove('display_name')
+          ..remove('version'),
+        {'id': 7, 'name': 'Legacy fixture'},
+        {'user': customer},
       ]) {
-        expect(() => UserModel.fromJson(invalid), throwsFormatException);
+        expect(
+          () => UserModel.fromCustomerJson(invalid),
+          throwsFormatException,
+        );
       }
     });
   });

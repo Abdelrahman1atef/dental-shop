@@ -61,3 +61,21 @@ The owner approved `com.dentalshop.customer`. The final APK and its merged manif
 - FA-11 and FA-12: The validator checks the exact customer and admin security alternatives and the scheme transports. Regression cases cover crossed credentials, anonymous fallback and invalid schemes.
 - FA-13: Both operations have explicit envelopes, response projections and status/code mappings. Correlation is required on all documented responses; the mobile bearer challenge applies on relevant customer 401s; 429 carries Retry-After. The customer versioned aggregate GET carries a strong ETag for F01-API-006. The admin session bootstrap has no published aggregate precondition. Exact deployment behavior for credential selection and authorization remains gated.
 - FA-14: The affected four physical definitions are documented. MySQL constraint and upgrade evidence is deferred to the applicable migration review. See the [effective physical definitions](../architecture/effective-database.md#identity-01-physical-definitions).
+
+## IDENTITY-01 — independent review corrections FA-24 through FA-28
+
+The independent review of `73a9d3bb9269a0d3ea810aec501fcc099f317157` returned
+**CHANGES_REQUIRED**. Foundation acceptance, local-first policy, manual-only
+GitHub Actions, physical definitions and exact security alternatives were
+accepted within their reviewed scope.
+
+| ID | Correction submitted for independent review | Evidence and residual gates |
+| --- | --- | --- |
+| FA-24 | Both Vitest configs discover .test.ts and .test.tsx. | Verbose baseline and final runs list identity.test.ts in both apps. Earlier runs omitted these files. |
+| FA-25 | S04 response fixtures validate known fields and strip additive and unexpected sensitive fields through the existing React clients. | Positive and negative fixture tests verify the returned projection, required fields, known values and wrong-audience rejection. Producer OpenAPI projections remain explicitly allowlisted. Outgoing validation is unchanged. |
+| FA-26 | The customer read declares a strong representation-bound ETag under S03-G05. | Static tests reject weak, bare, empty-variant and otherwise malformed tags. React preserves the opaque header. Runtime generation, locking and cross-resource comparison remain gated. |
+| FA-27 | The Flutter model exposes an explicit strict `fromCustomerJson` decoder. Legacy call sites continue to select `fromJson`. | Focused fixtures reject malformed, numeric-ID, missing-key and legacy-shaped canonical inputs. There is no Flutter GET /me consumer yet. Integration remains gated and this is model-only evidence. |
+| FA-28 | Identity validation enforces required keys, property constraints, response status/code and headers, and required gate metadata. | Targeted schema and gate mutations fail. Both GETs retain 401 UNAUTHENTICATED and 403 FORBIDDEN. The customer 401 advertises the conditional bearer challenge. Admin bootstrap exposes MFA state; MFA_REQUIRED and CSRF_FAILED are outside these GET contracts. |
+
+See the [local verification results](TEST_EVIDENCE.md#identity-01--independent-review-correction-evidence).
+DEP-017, DEP-018 and DEP-022 and the applicable runtime gates remain open.
