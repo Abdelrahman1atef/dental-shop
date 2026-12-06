@@ -1,29 +1,11 @@
 import { http, HttpResponse } from "msw";
 import { expect, it } from "vitest";
-import { z } from "zod";
-import { api, success } from "@/core/api/client";
+import { identityApi } from "@/features/identity/identityApi";
 import { server } from "@/test/setup";
 
 const path = "/admin/me";
 const requestId = "123e4567-e89b-42d3-a456-426614174000";
 const headers = { "X-Request-ID": requestId };
-const schema = success(
-  z.object({
-    user: z.object({
-      id: z
-        .string()
-        .regex(/^[1-9][0-9]{0,19}$/)
-        .refine((id) => id.length < 20 || id <= "18446744073709551615"),
-      username: z.string().min(1).max(120),
-      display_name: z.string().min(1).max(150),
-      status: z.enum(["active", "disabled"]),
-      version: z.int().min(1).max(4294967295),
-      role_codes: z.array(z.string()),
-    }),
-    mfa_required: z.boolean(),
-    mfa_verified: z.boolean(),
-  }),
-);
 const identity = {
   user: {
     id: "18446744073709551615",
@@ -35,6 +17,12 @@ const identity = {
   },
   mfa_required: true,
   mfa_verified: false,
+  stage: "mfa_required",
+  owner_security_access: {
+    staff_onboarding: false,
+    staff_recovery: false,
+    staff_security_management: false,
+  },
 };
 
 function serve(body: Parameters<typeof HttpResponse.json>[0], status = 200) {
@@ -47,7 +35,7 @@ function serve(body: Parameters<typeof HttpResponse.json>[0], status = 200) {
 
 it("decodes the current identity through the API client", async () => {
   serve({ status: true, message: "تم", data: identity });
-  await expect(api.get(path, schema)).resolves.toMatchObject({
+  await expect(identityApi.me()).resolves.toMatchObject({
     status: 200,
     requestId,
     body: { status: true, message: "تم", data: identity },
@@ -69,7 +57,7 @@ it("discards additive and unexpected sensitive response fields", async () => {
       },
     },
   });
-  const result = await api.get(path, schema);
+  const result = await identityApi.me();
   expect(result.body).toEqual({ status: true, message: "", data: identity });
 });
 
@@ -77,6 +65,7 @@ it.each([
   { ...identity, user: { ...identity.user, id: 1 } },
   { ...identity, user: { ...identity.user, id: "18446744073709551616" } },
   { ...identity, mfa_verified: undefined },
+  { ...identity, stage: "invalid" },
   { ...identity, user: { ...identity.user, role_codes: [1] } },
   {
     id: "00000000000000000000000001",
@@ -89,7 +78,7 @@ it.each([
   },
 ])("rejects an invalid identity projection", async (data) => {
   serve({ status: true, message: "", data });
-  await expect(api.get(path, schema)).rejects.toMatchObject({
+  await expect(identityApi.me()).rejects.toMatchObject({
     kind: "contract",
     requestId,
   });
@@ -105,7 +94,7 @@ it.each([
       { status: false, message: "Access denied", code, data: null },
       status,
     );
-    await expect(api.get(path, schema)).rejects.toMatchObject({
+    await expect(identityApi.me()).rejects.toMatchObject({
       kind: "http",
       status,
       code,
@@ -113,3 +102,27 @@ it.each([
     });
   },
 );
+
+it("keeps activation separate from sign-in and validates outgoing keys", async () => {
+  const input = {
+    username: "fixture",
+    activation_code: "a".repeat(43),
+    password: "long fixture phrase",
+  };
+  expect(() =>
+    identityApi.activate({ ...input, role_codes: ["owner"] }),
+  ).toThrow();
+  server.use(
+    http.post("*/api/v1/admin/auth/activate", async ({ request }) => {
+      expect(await request.json()).toEqual(input);
+      return HttpResponse.json({
+        status: true,
+        message: "",
+        data: { activated: true },
+      });
+    }),
+  );
+  await expect(identityApi.activate(input)).resolves.toMatchObject({
+    body: { data: { activated: true } },
+  });
+});

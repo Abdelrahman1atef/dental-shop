@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { IdentityPanel } from "@/features/identity/IdentityPanel";
 
 export default function App() {
   const { t, i18n } = useTranslation();
@@ -21,6 +22,9 @@ export default function App() {
           <option value="ar">العربية</option>
         </select>
       </label>
+      {import.meta.env.VITE_ADMIN_IDENTITY_SYNTHETIC === "true" && (
+        <IdentityPanel />
+      )}
     </main>
   );
 }

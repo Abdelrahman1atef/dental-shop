@@ -22,3 +22,15 @@
 - Recorded FOUNDATION-04 approval and the Local-first Testing override. Foundation workflow execution is available through manual dispatch with scope selection.
 - Audited the two current-principal contracts and exercised synthetic response fixtures through both React clients and the Flutter user decoder.
 - Consolidated four identity table definitions and recorded the independent findings and their required timing.
+
+
+## IDENTITY-02 — synthetic admin authentication
+
+- Registered approved F14 authentication and recovery contract additions
+  while retaining historical S02 IDs and existing release gates.
+- Added isolated MySQL identity schema and opt-in Laravel/Artisan flows for
+  named admin provisioning, activation, credentials, MFA, recovery, sessions
+  and identity audit. The Admin Web panel is separately opt-in.
+- Added local route and MySQL evidence for activation, replay, session and
+  recovery boundaries. Operational identity, customer authentication and
+  deployment remain outside the delivery.

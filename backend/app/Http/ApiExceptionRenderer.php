@@ -3,6 +3,7 @@
 namespace App\Http;
 
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Exceptions\OriginMismatchException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,6 +18,10 @@ final class ApiExceptionRenderer
     {
         if (! $request->is('api/*')) {
             return null;
+        }
+
+        if ($exception instanceof HttpResponseException && $exception->getResponse() instanceof JsonResponse) {
+            return $exception->getResponse()->header('X-Request-ID', $request->attributes->get('requestId') ?? (string) Str::uuid());
         }
 
         $status = match (true) {

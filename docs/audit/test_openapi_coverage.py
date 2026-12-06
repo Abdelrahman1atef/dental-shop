@@ -37,8 +37,8 @@ class ContractTests(unittest.TestCase):
         self.assertTrue(defined["F01-API-005"])
         self.assertTrue(defined["F14-API-003"])
         self.assertIn("F01-API-001", gated_missing)
-        self.assertEqual(len(defined), 2)
-        self.assertEqual(len(self.records), 274)
+        self.assertEqual(len(defined), 23)
+        self.assertEqual(len(self.records), 283)
         self.assertEqual(len(defined) + len(missing), len(self.records))
 
     def test_invented_operation_and_alias_are_rejected(self):
@@ -113,7 +113,9 @@ class ContractTests(unittest.TestCase):
             ("/me", customer, (dict(id=1), dict(id="short"), dict(mobile="010"),
                               dict(locale="fr"), dict(email="bad"), dict(version=0),
                               dict(version=2 ** 32), dict(password_hash="fixture"))),
-            ("/admin/me", dict(user=admin, mfa_required=True, mfa_verified=False),
+            ("/admin/me", dict(user=admin, mfa_required=True, mfa_verified=False, stage="mfa_required",
+                              owner_security_access=dict(staff_onboarding=False, staff_recovery=False,
+                                                         staff_security_management=False)),
              (dict(user=admin | dict(id=1)), dict(user=admin | dict(id="18446744073709551616")),
               dict(user=admin | dict(id="1\n")), dict(mfa_verified=1), dict(token="fixture"))),
         ):
@@ -194,8 +196,8 @@ class ContractTests(unittest.TestCase):
             validate_coverage(self.draft, self.records)
 
     def test_required_identity_release_gates_are_preserved(self):
-        for path, item in self.draft["paths"].items():
-            for gate in item["get"]["x-release-gates"]:
+        for path in ("/me", "/admin/me"):
+            for gate in self.draft["paths"][path]["get"]["x-release-gates"]:
                 with self.subTest(path=path, gate=gate):
                     draft = deepcopy(self.draft)
                     draft["paths"][path]["get"]["x-release-gates"].remove(gate)

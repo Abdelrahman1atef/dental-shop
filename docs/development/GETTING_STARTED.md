@@ -34,3 +34,23 @@ Provide the task ID and title, private repository URL, branch, and exact previou
 ## Git governance
 
 The [owner-approved workflow](../governance/foundation-registers.md#controlled-override--2026-12-05) supersedes S05-D08 mandatory branch protection and PRs. Keep the repository private, protect secrets and user changes, and record applicable local checks and any authorized manual Foundation runs for the exact pushed commit. Manual Foundation dispatch accepts all, backend, web or contracts. Review remains independent and precedes the next assigned task.
+
+
+## IDENTITY-02 synthetic verification
+
+Start only the documented isolated `testing` MySQL service. The admin identity
+routes, commands and migration require `APP_ENV=testing`,
+`ADMIN_IDENTITY_SYNTHETIC=true`, and the MySQL test database at
+`127.0.0.1:3308/dental_shop_test`. Use the synthetic database account from
+`compose.foundation.yml` and a local synthetic encryption key. Do not carry
+these settings into an operational environment. Keep the database URL unset
+when using the isolated test connection. In Admin Web, enable the isolated
+panel with `VITE_ADMIN_IDENTITY_SYNTHETIC=true`; the synthetic admin client
+uses its dedicated CSRF endpoint through the existing proxy.
+
+Run the isolated migration with the test environment set before Laravel boots,
+then run the Laravel suite with `DENTAL_MYSQL_TEST=1`. The admin MySQL tests
+use real request dispatch and roll back their synthetic account fixtures.
+Keep this work separate from Customer Authentication. No operational recovery
+delivery, legal retention acceptance, deployment or real account use belongs
+to this setup.

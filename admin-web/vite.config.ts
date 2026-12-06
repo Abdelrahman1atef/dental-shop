@@ -12,7 +12,7 @@ export default defineConfig(({ mode }) => ({
     port: 5174,
     strictPort: true,
     proxy: {
-      "^/(?:api/v1(?:/|$)|sanctum/csrf-cookie$)": {
+      "^/(?:api/v1(?:/|$)|sanctum/admin/csrf-cookie$)": {
         target:
           loadEnv(mode, process.cwd(), "API_PROXY_").API_PROXY_TARGET ??
           "http://127.0.0.1:8000",

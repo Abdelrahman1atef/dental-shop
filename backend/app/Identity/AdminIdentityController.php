@@ -1,0 +1,689 @@
+<?php
+
+namespace App\Identity;
+
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use stdClass;
+use Symfony\Component\HttpFoundation\Cookie;
+use Symfony\Component\HttpFoundation\Response;
+
+final class AdminIdentityController
+{
+    public function __construct(private readonly AdminIdentity $identity) {}
+
+    public function transport(Request $request): Response
+    {
+        $this->identity->ensureSynthetic();
+        $origin = $request->headers->get('Origin');
+        abort_if($origin !== null && $origin !== config('admin_identity.origin'), 403);
+        abort_if($request->headers->get('Sec-Fetch-Site') === 'cross-site', 403);
+        $session = $this->identity->session($request);
+        $cookies = $session !== null
+            ? [$request->cookie(AdminIdentity::COOKIE), Crypt::decryptString($session->csrf_state)]
+            : $this->identity->newSession(null, 'transport');
+
+        return $this->cookies(response()->noContent()->header('Cache-Control', 'no-store'), $cookies);
+    }
+
+    public function login(Request $request): Response
+    {
+        $this->identity->ensureSynthetic();
+        $data = $this->input($request, ['username' => 'required|string|max:120', 'password' => 'present|string|max:128']);
+        $this->identity->limit($request, 'login', $data['username']);
+        $result = DB::transaction(function () use ($request, $data): ?array {
+            $session = $this->transportSession($request);
+            $user = $this->byUsername($data['username']);
+            if (! $this->identity->validPassword($user, $data['password'])) {
+                $this->identity->audit('login_attempt', null, null, $request, 'denied', 'invalid_credentials');
+
+                return null;
+            }
+            $factor = $this->activeFactor($user);
+            $requires = $this->identity->owner($user) || $user->mfa_initialized_at !== null;
+            abort_if($requires && $user->mfa_initialized_at !== null && ! $factor, 401);
+            $stage = ! $requires ? 'active' : ($factor ? 'mfa_required' : 'enrollment_required');
+            $cookies = $this->identity->newSession($user, $stage, $session);
+            DB::table('admin_users')->where('id', $user->id)->update(['last_login_at' => now()]);
+            $this->identity->audit('login_attempt', $user, (string) $user->id, $request);
+            $next = DB::table('admin_sessions')->where('handle_hash', $this->identity->digest('session', $cookies[0]))->first();
+
+            return [$this->identity->sessionProjection($user, $next), $cookies];
+        }, 3);
+        abort_if($result === null, 401);
+
+        return $this->cookies($this->ok($result[0]), $result[1]);
+    }
+
+    public function me(Request $request): Response
+    {
+        $this->identity->ensureSynthetic();
+        abort_if($request->query() !== [] || $request->getContent() !== '', 400);
+        $session = $this->identity->session($request);
+        abort_unless($session, 401);
+
+        return $this->ok($this->identity->sessionProjection($this->identity->user($session), $session));
+    }
+
+    public function logout(Request $request): Response
+    {
+        return $this->command($request, function ($session) use ($request): Response {
+            $this->input($request, []);
+            DB::table('admin_sessions')->where('handle_hash', $session->handle_hash)->update(['revoked_at' => now()]);
+
+            return $this->clearCookies($this->ok(['revoked' => true]));
+        });
+    }
+
+    public function startEnrollment(Request $request): Response
+    {
+        return $this->command($request, function ($session, $user) use ($request): Response {
+            $this->input($request, []);
+            $this->requireEnrollment($session, $user);
+            DB::table('auth_factors')->where('admin_user_id', $user->id)->where('enrollment_state', 'pending')
+                ->update(['enrollment_state' => 'revoked', 'secret_ciphertext' => null, 'revoked_at' => now(), 'updated_at' => now()]);
+            $seed = random_bytes(20);
+            DB::table('auth_factors')->insert([
+                'admin_user_id' => $user->id, 'factor_type' => 'totp', 'enrollment_state' => 'pending',
+                'secret_ciphertext' => Crypt::encryptString(base64_encode($seed)),
+                'enrollment_binding' => $session->handle_hash, 'enrollment_expires_at' => $session->absolute_expires_at,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $uri = 'otpauth://totp/'.rawurlencode('Dental Shop:'.$user->username).'?secret='.$this->base32($seed)
+                .'&issuer=Dental%20Shop&algorithm=SHA1&digits=6&period=30';
+
+            return $this->ok(['provisioning_uri' => $uri, 'expires_at' => Carbon::parse($session->absolute_expires_at)->toISOString()]);
+        });
+    }
+
+    public function enrollment(Request $request): Response
+    {
+        $this->identity->ensureSynthetic();
+        $this->identity->limit($request, 'enrollment', '');
+
+        return $this->command($request, function ($session, $user) use ($request): Response {
+            $data = $this->input($request, ['proof' => 'required|string|regex:/\A[0-9]{6}\z/']);
+            $this->requireEnrollment($session, $user);
+            $factor = DB::table('auth_factors')->where('admin_user_id', $user->id)->where('enrollment_state', 'pending')
+                ->where('enrollment_binding', $session->handle_hash)->lockForUpdate()->first();
+            abort_unless($factor && Carbon::parse($factor->enrollment_expires_at)->gt(now()), 401);
+            $step = $this->totpStep($factor, $data['proof']);
+            if ($step === null) {
+                return $this->mfaFailure($user, $request);
+            }
+            DB::table('auth_factors')->where('id', $factor->id)->update([
+                'enrollment_state' => 'active', 'last_accepted_step' => $step, 'verified_at' => now(),
+                'updated_at' => now(), 'enrollment_binding' => null, 'enrollment_expires_at' => null,
+            ]);
+            DB::table('admin_users')->where('id', $user->id)->update(['mfa_initialized_at' => $user->mfa_initialized_at ?? now()]);
+            $this->identity->revokeAccess($user);
+            $codes = $this->recoveryCodes($user);
+            $this->identity->audit('mfa_enrolled', $user, (string) $user->id, $request);
+
+            return $this->clearCookies($this->ok(['mfa_verified' => false] + $codes));
+        });
+    }
+
+    public function challenge(Request $request): Response
+    {
+        return $this->command($request, function ($session, $user) use ($request): Response {
+            $this->input($request, []);
+            abort_unless(in_array($session->stage, ['active', 'mfa_required'], true) && $this->activeFactor($user), 403);
+            $this->identity->limit($request, 'mfa-challenge', (string) $user->id);
+            $this->identity->currentProof($user, 'totp_challenge')->update(['revoked_at' => now()]);
+            $expires = now()->addSeconds(config('admin_identity.challenge'))->min(Carbon::parse($session->absolute_expires_at));
+            $id = DB::table('admin_security_proofs')->insertGetId([
+                'admin_user_id' => $user->id, 'purpose' => 'totp_challenge', 'auth_version' => $user->auth_version,
+                'session_binding' => $session->handle_hash, 'issued_at' => now(), 'expires_at' => $expires,
+            ]);
+
+            return $this->ok(['challenge_id' => (string) $id, 'expires_at' => $expires->toISOString(), 'method' => 'totp']);
+        });
+    }
+
+    public function verify(Request $request, string $id): Response
+    {
+        $this->identity->ensureSynthetic();
+        $this->identity->limit($request, 'mfa-verify', (string) ($this->identity->session($request)?->admin_user_id ?? 'unknown'));
+
+        return $this->command($request, function ($session, $user) use ($request, $id): Response {
+            $data = $this->input($request, ['proof' => 'required|string|regex:/\A[0-9]{6}\z/']);
+            $challenge = $this->identity->currentProof($user, 'totp_challenge')->where('id', $this->id($id))
+                ->where('auth_version', $user->auth_version)->where('session_binding', $session->handle_hash)
+                ->lockForUpdate()->first();
+            $factor = $this->activeFactor($user);
+            abort_unless($challenge && $factor && Carbon::parse($challenge->expires_at)->gt(now()), 401);
+            $step = $this->totpStep($factor, $data['proof']);
+            if ($step === null) {
+                return $this->mfaFailure($user, $request);
+            }
+            DB::table('admin_security_proofs')->where('id', $challenge->id)->update(['consumed_at' => now()]);
+            DB::table('auth_factors')->where('id', $factor->id)->update(['last_accepted_step' => $step, 'updated_at' => now()]);
+            $cookies = $this->identity->newSession($user, 'active', $session, true);
+            $this->identity->audit('mfa_attempt', $user, (string) $user->id, $request);
+
+            return $this->cookies($this->ok(['mfa_verified' => true]), $cookies);
+        });
+    }
+
+    public function activate(Request $request): Response
+    {
+        $this->identity->ensureSynthetic();
+        $data = $this->input($request, ['username' => 'required|string|max:120',
+            'activation_code' => $this->codeRule(), 'password' => 'present|string|max:128']);
+        $this->identity->limit($request, 'activation', $data['username']);
+
+        return DB::transaction(function () use ($request, $data): Response {
+            $this->transportSession($request);
+            $user = $this->byUsername($data['username']);
+            abort_unless($user && $user->status === 'active' && $user->password_hash === null, 401);
+            $this->identity->consume($user, 'activation', $data['activation_code']);
+            DB::table('admin_users')->where('id', $user->id)->increment('version', 1, [
+                'password_hash' => $this->identity->password($data['password']), 'updated_at' => now(),
+            ]);
+            $this->identity->audit('staff_activated', $user, (string) $user->id, $request);
+
+            return $this->ok(['activated' => true]);
+        }, 3);
+    }
+
+    public function recover(Request $request): Response
+    {
+        $this->identity->ensureSynthetic();
+        $data = $this->input($request, ['username' => 'required|string|max:120', 'password' => 'present|string|max:128',
+            'method' => 'required|in:recovery_code,owner_emergency,staff_recovery', 'code' => $this->codeRule()]);
+        $this->identity->limit($request, 'recovery', $data['username']);
+
+        return DB::transaction(function () use ($request, $data): Response {
+            $session = $this->transportSession($request);
+            $user = $this->byUsername($data['username']);
+            abort_unless($this->identity->validPassword($user, $data['password']) && $user->mfa_initialized_at !== null, 401);
+            $owner = $this->identity->owner($user);
+            abort_if(($owner && $data['method'] === 'staff_recovery') || (! $owner && $data['method'] === 'owner_emergency'), 401);
+            $this->identity->consume($user, $data['method'], $data['code']);
+            DB::table('auth_factors')->where('admin_user_id', $user->id)->whereIn('enrollment_state', ['active', 'pending'])->update([
+                'enrollment_state' => 'revoked', 'secret_ciphertext' => null, 'revoked_at' => now(), 'updated_at' => now(),
+            ]);
+            DB::table('admin_security_proofs')->where('admin_user_id', $user->id)->whereNull('consumed_at')->whereNull('revoked_at')
+                ->update(['revoked_at' => now()]);
+            $this->identity->revokeAccess($user);
+            $expires = now()->addSeconds(config('admin_identity.restricted'));
+            DB::table('admin_sessions')->where('handle_hash', $session->handle_hash)->update([
+                'admin_user_id' => $user->id, 'auth_version' => $user->auth_version + 1, 'stage' => 'recovery_enrollment',
+                'issued_at' => now(), 'last_activity_at' => now(), 'absolute_expires_at' => $expires,
+            ]);
+            $this->identity->audit('recovery_started', $user, (string) $user->id, $request, reason: $data['method']);
+
+            return $this->ok(['stage' => 'recovery_enrollment', 'expires_at' => $expires->toISOString()]);
+        }, 3);
+    }
+
+    public function changePassword(Request $request): Response
+    {
+        return $this->command($request, function ($session, $user) use ($request): Response {
+            $data = $this->input($request, ['current_password' => 'present|string|max:128', 'new_password' => 'present|string|max:128']);
+            abort_unless($session->stage === 'active' || $session->stage === 'mfa_required', 403);
+            if (($this->identity->owner($user) || $user->mfa_initialized_at) && ! $this->identity->proof($session, 'fresh')) {
+                $this->identity->mfaRequired();
+            }
+            abort_unless($this->identity->validPassword($user, $data['current_password']), 401);
+            DB::table('admin_users')->where('id', $user->id)->increment('version', 1, [
+                'password_hash' => $this->identity->password($data['new_password']), 'updated_at' => now(),
+            ]);
+            $this->identity->revokeAccess($user);
+            $this->identity->audit('password_changed', $user, (string) $user->id, $request);
+
+            return $this->clearCookies($this->ok(['changed' => true]));
+        });
+    }
+
+    public function createStaff(Request $request): Response
+    {
+        return $this->command($request, function ($session, $owner) use ($request): Response {
+            $this->identity->requireOwner($owner, $session);
+            $data = $this->input($request, ['username' => 'required|string|max:120|regex:/\A[a-zA-Z0-9_.-]+\z/',
+                'display_name' => 'required|string|max:150']);
+
+            return $this->idempotent($request, $owner, 'create-staff', $data, 201, function () use ($data, $owner, $request): array {
+                if (DB::table('admin_users')->where('username', $data['username'])->exists()) {
+                    $this->conflict('INVALID_STATE_TRANSITION');
+                }
+                $id = (string) DB::table('admin_users')->insertGetId($data + [
+                    'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
+                ]);
+                $staff = $this->staff($id, true);
+                [$code, $expiry] = $this->identity->issue($staff, 'activation', config('admin_identity.activation'), $owner);
+                $this->identity->audit('staff_created', $owner, $id, $request);
+
+                return ['user' => $this->identity->projection($staff), 'activation_code' => $code, 'expires_at' => $expiry];
+            });
+        });
+    }
+
+    public function staffList(Request $request): Response
+    {
+        $this->identity->ensureSynthetic();
+        [$owner, $session] = $this->reader($request);
+        $this->identity->requireOwner($owner, $session, false);
+        $this->countInteractiveRead($session);
+        $data = $this->input($request, [
+            'page' => 'sometimes|integer|min:1', 'per_page' => 'sometimes|integer|min:1|max:100',
+            'status' => 'sometimes|in:active,disabled', 'search' => 'sometimes|string|max:100',
+            'sort_by' => 'sometimes|in:id,username',
+        ]);
+        $query = DB::table('admin_users')->when(isset($data['status']), fn ($q) => $q->where('status', $data['status']))
+            ->when(isset($data['search']), fn ($q) => $q->where('username', 'like', '%'.$data['search'].'%'))
+            ->orderBy($data['sort_by'] ?? 'id')->orderBy('id');
+        $page = $query->paginate((int) ($data['per_page'] ?? 20), page: (int) ($data['page'] ?? 1));
+
+        return $this->paginated($page, fn ($staff) => $this->staffProjection($staff));
+    }
+
+    public function staffDetail(Request $request, string $id): Response
+    {
+        $this->identity->ensureSynthetic();
+        [$owner, $session] = $this->reader($request);
+        $this->identity->requireOwner($owner, $session, false);
+        $this->countInteractiveRead($session);
+        $staff = $this->staff($id);
+
+        return $this->ok($this->staffProjection($staff))->header('ETag', $this->etag($staff, $owner));
+    }
+
+    public function issueActivation(Request $request, string $id): Response
+    {
+        return $this->staffProof($request, $id, 'activation', true);
+    }
+
+    public function revokeActivation(Request $request, string $id): Response
+    {
+        return $this->staffProof($request, $id, 'activation', false);
+    }
+
+    public function issueRecovery(Request $request, string $id): Response
+    {
+        return $this->staffProof($request, $id, 'staff_recovery', true);
+    }
+
+    public function revokeRecovery(Request $request, string $id): Response
+    {
+        return $this->staffProof($request, $id, 'staff_recovery', false);
+    }
+
+    public function disable(Request $request, string $id): Response
+    {
+        return $this->command($request, function ($session, $owner) use ($request, $id): Response {
+            $this->identity->requireOwner($owner, $session);
+            $data = $this->input($request, ['reason' => 'required|string|max:500']);
+
+            return $this->idempotent($request, $owner, 'disable:'.$id, $data, 200, function () use ($request, $owner, $id): array {
+                $staff = $this->staff($id, true);
+                $this->precondition($request, $staff, $owner);
+                if ($this->identity->owner($staff) || $staff->status !== 'active') {
+                    $this->conflict('INVALID_STATE_TRANSITION');
+                }
+                DB::table('admin_users')->where('id', $id)->increment('version', 1, ['status' => 'disabled', 'updated_at' => now()]);
+                DB::table('admin_security_proofs')->where('admin_user_id', $id)->whereNull('revoked_at')->whereNull('consumed_at')
+                    ->update(['revoked_at' => now()]);
+                DB::table('auth_factors')->where('admin_user_id', $id)->whereIn('enrollment_state', ['active', 'pending'])
+                    ->update(['enrollment_state' => 'revoked', 'secret_ciphertext' => null, 'revoked_at' => now(), 'updated_at' => now()]);
+                $this->identity->revokeAccess($staff);
+                $this->identity->audit('staff_disabled', $owner, $id, $request);
+
+                return $this->identity->projection($this->staff($id));
+            }, $id);
+        });
+    }
+
+    public function rotateRecovery(Request $request): Response
+    {
+        return $this->command($request, function ($session, $user) use ($request): Response {
+            $data = $this->input($request, ['current_password' => 'present|string|max:128']);
+            abort_unless($this->activeFactor($user), 403);
+            if (! $this->identity->proof($session, 'fresh')) {
+                $this->identity->mfaRequired();
+            }
+            abort_unless($this->identity->validPassword($user, $data['current_password']), 401);
+
+            return $this->idempotent($request, $user, 'rotate-recovery', [], 200, function () use ($user, $request): array {
+                $codes = $this->recoveryCodes($user);
+                $this->identity->audit('recovery_codes_rotated', $user, (string) $user->id, $request);
+
+                return $codes;
+            });
+        });
+    }
+
+    public function auditList(Request $request): Response
+    {
+        $this->identity->ensureSynthetic();
+        [$owner, $session] = $this->reader($request);
+        $this->identity->requireOwner($owner, $session, false, 'PERM-20');
+        $this->countInteractiveRead($session);
+        $data = $this->input($request, [
+            'page' => 'sometimes|integer|min:1', 'per_page' => 'sometimes|integer|min:1|max:100',
+            'event_type' => 'sometimes|string|max:80', 'actor_admin_id' => 'sometimes|string',
+            'subject_type' => 'sometimes|in:admin', 'subject_id' => 'sometimes|string',
+            'from' => 'sometimes|date_format:Y-m-d', 'to' => 'sometimes|date_format:Y-m-d',
+            'sort_by' => 'sometimes|in:id,occurred_at',
+        ]);
+        $query = DB::table('audit_events')->where('event_type', 'like', 'identity.%');
+        foreach (['event_type', 'actor_admin_id', 'subject_type', 'subject_id'] as $field) {
+            if (isset($data[$field])) {
+                $query->where($field, in_array($field, ['actor_admin_id', 'subject_id'], true) ? $this->id($data[$field]) : $data[$field]);
+            }
+        }
+        if (isset($data['from'])) {
+            $query->where('occurred_at', '>=', $data['from']);
+        }
+        if (isset($data['to'])) {
+            $query->where('occurred_at', '<', Carbon::parse($data['to'])->addDay());
+        }
+        $page = $query->orderBy($data['sort_by'] ?? 'occurred_at', 'desc')->orderByDesc('id')
+            ->paginate((int) ($data['per_page'] ?? 20), page: (int) ($data['page'] ?? 1));
+
+        return $this->paginated($page, $this->auditProjection(...));
+    }
+
+    public function auditDetail(Request $request, string $id): Response
+    {
+        $this->identity->ensureSynthetic();
+        [$owner, $session] = $this->reader($request);
+        $this->identity->requireOwner($owner, $session, false, 'PERM-20');
+        $this->countInteractiveRead($session);
+        $event = DB::table('audit_events')->where('event_type', 'like', 'identity.%')->where('id', $this->id($id))->first();
+        abort_unless($event, 404);
+
+        return $this->ok($this->auditProjection($event));
+    }
+
+    private function staffProof(Request $request, string $id, string $purpose, bool $issue): Response
+    {
+        return $this->command($request, function ($session, $owner) use ($request, $id, $purpose, $issue): Response {
+            $this->identity->requireOwner($owner, $session);
+            $data = $this->input($request, $issue && $purpose === 'staff_recovery'
+                ? ['reason_code' => 'required|in:PHONE_AND_CODE_LOST'] : []);
+            $action = function () use ($request, $owner, $id, $purpose, $issue, $data): array {
+                $staff = $this->staff($id, true);
+                $this->precondition($request, $staff, $owner);
+                abort_if($this->identity->owner($staff) || $staff->status !== 'active'
+                    || ($purpose === 'activation') !== ($staff->password_hash === null)
+                    || ($purpose === 'staff_recovery' && $staff->mfa_initialized_at === null), 403);
+                if ($issue) {
+                    [$code, $expiry] = $this->identity->issue($staff, $purpose, config("admin_identity.$purpose"), $owner, $data['reason_code'] ?? null);
+                    $result = [($purpose === 'activation' ? 'activation_code' : 'recovery_code') => $code, 'expires_at' => $expiry];
+                } else {
+                    $result = ['revoked' => $this->identity->currentProof($staff, $purpose)->update(['revoked_at' => now()]) > 0];
+                }
+                DB::table('admin_users')->where('id', $id)->increment('version', 1, ['updated_at' => now()]);
+                $this->identity->audit($purpose.($issue ? '_issued' : '_revoked'), $owner, $id, $request,
+                    reason: $data['reason_code'] ?? null);
+
+                return $result;
+            };
+            if ($issue) {
+                return $this->idempotent($request, $owner, "$purpose:$id", $data, 200, $action, $id);
+            }
+
+            return $this->ok($action())->header('ETag', $this->etag($this->staff($id), $owner));
+        });
+    }
+
+    private function idempotent(Request $request, stdClass $actor, string $operation, array $input, int $status, callable $effect, ?string $staffId = null): Response
+    {
+        $key = $request->header('Idempotency-Key');
+        abort_unless(is_string($key) && preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/i', $key), 400);
+        ksort($input);
+        $hash = hash('sha256', json_encode([$input, $request->header('If-Match')], JSON_THROW_ON_ERROR));
+        $query = DB::table('admin_identity_replays')->where('actor_id', $actor->id)->where('operation', $operation)
+            ->where('request_key', strtolower($key));
+        $stored = $query->first();
+        if ($stored) {
+            if (! hash_equals($stored->request_hash, $hash)) {
+                $this->conflict('IDEMPOTENCY_CONFLICT');
+            }
+            $data = json_decode($stored->safe_result, true, flags: JSON_THROW_ON_ERROR);
+            if (isset($data['user_id'])) {
+                $data['user'] = $this->identity->projection($this->staff($data['user_id']));
+                unset($data['user_id']);
+            }
+        } else {
+            $data = $effect();
+            $safe = $data;
+            if (isset($safe['user'])) {
+                $safe['user_id'] = $safe['user']['id'];
+                unset($safe['user']);
+            }
+            foreach (['activation_code', 'recovery_code', 'emergency_code', 'expires_at'] as $field) {
+                if (array_key_exists($field, $safe)) {
+                    $safe[$field] = null;
+                }
+            }
+            DB::table('admin_identity_replays')->insert([
+                'actor_id' => $actor->id, 'operation' => $operation, 'request_key' => strtolower($key),
+                'request_hash' => $hash, 'safe_result' => json_encode($safe, JSON_THROW_ON_ERROR),
+                'created_at' => now(),
+            ]);
+        }
+        $response = $this->ok($data, $status);
+        if ($staffId !== null) {
+            $response->header('ETag', $this->etag($this->staff($staffId), $actor));
+        }
+
+        return $response;
+    }
+
+    private function staff(string $id, bool $lock = false): stdClass
+    {
+        $staff = DB::table('admin_users')->where('id', $this->id($id))
+            ->when($lock, fn ($query) => $query->lockForUpdate())->first();
+        abort_unless($staff, 404);
+
+        return $staff;
+    }
+
+    private function staffProjection(stdClass $staff): array
+    {
+        return $this->identity->projection($staff) + ['activation_pending' => $staff->password_hash === null];
+    }
+
+    private function etag(stdClass $staff, stdClass $owner): string
+    {
+        $variant = hash('sha256', json_encode([
+            'staff-detail', (string) $owner->id, app()->getLocale(), $this->staffProjection($staff),
+        ], JSON_THROW_ON_ERROR));
+
+        return '"v'.$staff->version.'-'.$variant.'"';
+    }
+
+    private function precondition(Request $request, stdClass $staff, stdClass $owner): void
+    {
+        $header = $request->header('If-Match');
+        abort_unless(is_string($header), 428);
+        abort_unless(hash_equals($this->etag($staff, $owner), $header), 412);
+    }
+
+    private function countInteractiveRead(stdClass $session): void
+    {
+        DB::table('admin_sessions')->where('handle_hash', $session->handle_hash)->whereNull('revoked_at')
+            ->update(['last_activity_at' => now()]);
+    }
+
+    private function reader(Request $request): array
+    {
+        $session = $this->identity->session($request);
+        abort_unless($session, 401);
+
+        return [$this->identity->user($session), $session];
+    }
+
+    private function auditProjection(stdClass $event): array
+    {
+        $safe = json_decode($event->safe_metadata ?? '{}', true);
+
+        return ['id' => (string) $event->id, 'actor_admin_id' => $event->actor_admin_id === null ? null : (string) $event->actor_admin_id,
+            'event_type' => $event->event_type, 'subject_id' => $event->subject_id === null ? null : (string) $event->subject_id,
+            'occurred_at' => Carbon::parse($event->occurred_at)->toISOString(), 'correlation_id' => $event->correlation_id,
+            'outcome' => $safe['outcome'] ?? 'success', 'reason_code' => $safe['reason_code'] ?? null];
+    }
+
+    private function paginated($page, callable $projection): JsonResponse
+    {
+        return response()->json(['status' => true, 'message' => '', 'data' => array_map($projection, $page->items()),
+            'pagination' => ['current_page' => $page->currentPage(), 'per_page' => $page->perPage(), 'last_page' => $page->lastPage(),
+                'total' => $page->total(), 'has_more' => $page->hasMorePages()]])->header('Cache-Control', 'no-store');
+    }
+
+    private function command(Request $request, callable $handle): Response
+    {
+        $this->identity->ensureSynthetic();
+
+        return DB::transaction(function () use ($request, $handle): Response {
+            $current = $this->identity->session($request);
+            abort_unless($current, 401);
+            $this->identity->csrf($request, $current);
+            $user = $this->identity->user($current, true);
+            $session = $this->identity->session($request, true);
+            abort_unless($session && (string) $session->auth_version === (string) $user->auth_version, 401);
+            $response = $handle($session, $user);
+            DB::table('admin_sessions')->where('handle_hash', $session->handle_hash)->whereNull('revoked_at')
+                ->update(['last_activity_at' => now()]);
+
+            return $response;
+        }, 3);
+    }
+
+    private function transportSession(Request $request): stdClass
+    {
+        $session = $this->identity->session($request, true);
+        abort_unless($session && $session->stage === 'transport', 401);
+        $this->identity->csrf($request, $session);
+
+        return $session;
+    }
+
+    private function byUsername(string $username): ?stdClass
+    {
+        return DB::table('admin_users')->where('username', $username)->lockForUpdate()->first();
+    }
+
+    private function requireEnrollment(stdClass $session, stdClass $user): void
+    {
+        abort_unless($session->stage === 'recovery_enrollment'
+            || ($session->stage === 'enrollment_required' && $user->mfa_initialized_at === null), 403);
+        abort_if($this->activeFactor($user) !== null, 403);
+    }
+
+    private function activeFactor(stdClass $user): ?stdClass
+    {
+        return DB::table('auth_factors')->where('admin_user_id', $user->id)->where('enrollment_state', 'active')->first();
+    }
+
+    private function recoveryCodes(stdClass $user): array
+    {
+        return [
+            'recovery_code' => $this->identity->issue($user, 'recovery_code', null)[0],
+            'emergency_code' => $this->identity->owner($user) ? $this->identity->issue($user, 'owner_emergency', null)[0] : null,
+        ];
+    }
+
+    private function totpStep(stdClass $factor, string $proof): ?int
+    {
+        $seed = base64_decode(Crypt::decryptString($factor->secret_ciphertext), true);
+        $current = intdiv(now()->timestamp, 30);
+        foreach ([$current, $current - 1, $current + 1] as $step) {
+            if ($factor->last_accepted_step !== null && $step <= (int) $factor->last_accepted_step) {
+                continue;
+            }
+            $hash = hash_hmac('sha1', pack('J', $step), $seed, true);
+            $offset = ord($hash[19]) & 15;
+            $number = (unpack('N', substr($hash, $offset, 4))[1] & 0x7FFFFFFF) % 1000000;
+            if (hash_equals(sprintf('%06d', $number), $proof)) {
+                return $step;
+            }
+        }
+
+        return null;
+    }
+
+    private function base32(string $raw): string
+    {
+        $bits = implode('', array_map(fn ($byte) => sprintf('%08b', ord($byte)), str_split($raw)));
+        $alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+
+        return implode('', array_map(fn ($part) => $alphabet[bindec(str_pad($part, 5, '0'))], str_split($bits, 5)));
+    }
+
+    private function mfaFailure(stdClass $user, Request $request): JsonResponse
+    {
+        $this->identity->audit('mfa_attempt', $user, (string) $user->id, $request, 'denied', 'invalid_proof');
+
+        return response()->json(['status' => false, 'message' => 'Invalid credentials.', 'code' => 'UNAUTHENTICATED', 'data' => null], 401)
+            ->header('Cache-Control', 'no-store');
+    }
+
+    private function input(Request $request, array $rules): array
+    {
+        if (! $request->isMethodSafe() && $request->getContent() !== '') {
+            abort_unless($request->isJson(), 415);
+            try {
+                $body = json_decode($request->getContent(), flags: JSON_THROW_ON_ERROR);
+            } catch (\JsonException) {
+                abort(400);
+            }
+            abort_unless($body instanceof stdClass, 400);
+        }
+        if (array_diff(array_keys($request->all()), array_keys($rules)) !== []) {
+            throw ValidationException::withMessages(['request' => ['Unexpected input.']]);
+        }
+
+        return $request->validate($rules);
+    }
+
+    private function codeRule(): string
+    {
+        return 'required|string|regex:/\A[A-Za-z0-9_-]{43}\z/';
+    }
+
+    private function id(string $id): string
+    {
+        abort_unless(preg_match('/\A[1-9][0-9]{0,19}\z/', $id)
+            && (strlen($id) < 20 || strcmp($id, '18446744073709551615') <= 0), 404);
+
+        return $id;
+    }
+
+    private function conflict(string $code): never
+    {
+        throw new HttpResponseException(response()->json([
+            'status' => false, 'message' => 'The request conflicts with current state.', 'code' => $code, 'data' => null,
+        ], 409)->header('Cache-Control', 'no-store'));
+    }
+
+    private function ok(array $data, int $status = 200): JsonResponse
+    {
+        return response()->json(['status' => true, 'message' => '', 'data' => $data], $status)
+            ->header('Cache-Control', 'no-store');
+    }
+
+    private function cookies(Response $response, array $values): Response
+    {
+        $response->headers->setCookie(Cookie::create(AdminIdentity::COOKIE, $values[0], secure: true));
+        $response->headers->setCookie(Cookie::create(AdminIdentity::CSRF, $values[1], secure: true, httpOnly: false));
+
+        return $response;
+    }
+
+    private function clearCookies(Response $response): Response
+    {
+        $response->headers->setCookie(Cookie::create(AdminIdentity::COOKIE, '', expire: 1, secure: true));
+        $response->headers->setCookie(Cookie::create(AdminIdentity::CSRF, '', expire: 1, secure: true, httpOnly: false));
+
+        return $response;
+    }
+}

@@ -173,3 +173,40 @@ Changes affect test discovery, test fixtures, static contracts and Flutter model
 Flutter has no GET /me consumer. These tests cover model decoding only.
 Runtime ETag binding, session isolation, authentication, MFA, authorization,
 and DEP-017, DEP-018 and DEP-022 remain gated.
+
+
+## IDENTITY-02 implementation verification
+
+Approved design and implementation base:
+`9c27afea225e99b1d1566111f474d0019cd352c7`. Verification used the isolated
+synthetic MySQL 8.4 testing service at `127.0.0.1:3308/dental_shop_test`.
+The working base, app environment and test-only opt-in were checked before
+applying the admin migration. No deployment or real accounts were used.
+
+| Command | Result |
+| --- | --- |
+| `python docs/audit/validate_foundation.py` | PASS. Historical 274 operations preserved, 9 approved additions, 23 authored of 283. Release gates retained. |
+| `python -m openapi_spec_validator docs/architecture/openapi-draft.json` and `python docs/audit/test_openapi_coverage.py` | PASS. OpenAPI 3.1 validation and 21 contract regression tests. |
+| `docker compose -f compose.foundation.yml up -d --wait --wait-timeout 100 testing` | PASS. Only the isolated testing service was started and became healthy. |
+| Isolated `php artisan migrate --force`, then scoped `migrate:rollback --step=1 --path=database/migrations/2026_12_06_000003_create_admin_identity_tables.php --force`, and `migrate --force` | PASS. Created on the test baseline, verified zero admin rows before the rollback, and reapplied the migration. No rollback against other environments was attempted. |
+| `php vendor/bin/pint --test` and full `php artisan test` with `DENTAL_MYSQL_TEST=1` | PASS. 30 tests and 404 assertions. |
+| Default `php artisan route:list --path=admin`, then explicit testing opt-in | PASS. No matching routes in default configuration; 22 admin/framework routes in isolated mode. |
+| Admin Web scoped Prettier, `npm run lint`, `npm run typecheck`, and `npm test` | PASS. 25 tests in 4 files, including the actual admin identity client and recovery-panel fixture. |
+| Admin Web `npm run build` with `VITE_ADMIN_IDENTITY_SYNTHETIC=true` | PASS. Existing Zod pure-annotation messages and a 507.05 kB chunk-size warning were reported. No unrelated application was built. |
+| `git diff --cached --check` and staged signature scan | PASS. No whitespace failures or matches for common provider-token/private-key/URL credential signatures. |
+| GitHub Actions, deployment and real-account/browser integration | NOT RUN. Owner requires local verification, and operational gates remain open. |
+
+Laravel exercised real middleware/route dispatch and isolated MySQL, including
+cookie and CSRF coexistence with the Laravel customer framework bootstrap in
+one cookie jar, wrong admin bearer/customer-cookie and CSRF rejection,
+scoped owner/staff access, password tail sensitivity beyond bcrypt-style
+lengths, transactional bootstrap/audit rollback, independent competing MySQL
+connections, activation reissue/replay, 24-hour activation/staff authorization,
+2-minute challenges, 30-minute idle, 8-hour absolute, 60-minute MFA, five-minute
+freshness and 10-minute restricted recovery limits. Ordinary and emergency
+recovery, lost redemption response, consumed proof, cross-session TOTP reuse
+and hold-aware audit disposal run with synthetic fixtures. The customer
+principal, real application origins, browser session deployment and real
+notification delivery remain outside this evidence. F14-API-013 remains gated
+for unresolved grant mappings. Keep DEP-017/018 and applicable security and
+integration evidence open for operational acceptance.

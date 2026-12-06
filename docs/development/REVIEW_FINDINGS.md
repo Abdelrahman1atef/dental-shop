@@ -85,3 +85,23 @@ DEP-017, DEP-018 and DEP-022 and the applicable runtime gates remain open.
 The owner approved `ffeeb4ca1748ff4ffb5916ff725c54af8b31fba4` following
 independent review. FA-24 through FA-28 are accepted within the contract and
 synthetic-test scope. Runtime implementation and integration gates remain open.
+
+
+## IDENTITY-02 — synthetic implementation review
+
+The owner approved design `9c27afea225e99b1d1566111f474d0019cd352c7`
+for synthetic environments only. The route guard and migration require the
+explicit test opt-in and the documented loopback MySQL testing connection.
+Client visibility also requires explicit synthetic opt-in.
+
+Independent review should check recovery transport continuity, atomic
+revocation, last-proof loss, CSRF cookie and credential isolation, correctly
+scoped owner grants, and rollback/lock evidence. The local HTTP tests use real
+Laravel routes and the framework customer CSRF bootstrap in a shared cookie
+jar. F01 routes remain unavailable, and no browser/deployment acceptance or
+actual customer session integration is claimed. F14-API-013 stays gated for
+unresolved grant mappings. Review real audit readers, notification procedure,
+disposal/hold handling, backup restores and applicable legal/financial retention
+before real-account use. DEP-017 is partially decided, not legally closed.
+DEP-018 and applicable security and consumer runtime gates remain open for
+independent review and operational evidence.

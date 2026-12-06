@@ -79,6 +79,9 @@ before real-account use; DEP-017 is not fully closed.
 
 The proposed [concrete API overlay](../development/IDENTITY-02_DESIGN.md#concrete-api-contracts-for-final-review)
 and [physical definitions](../development/IDENTITY-02_DESIGN.md#physical-definitions-for-the-affected-migration-slice)
-are submitted with the final design. The existing operation registry and
-OpenAPI remain at the previously approved baseline pending final design
-approval and the corresponding implementation change.
+were approved at `9c27afea225e99b1d1566111f474d0019cd352c7` for synthetic
+implementation only. The controlled registry extension assigns
+F14-API-025 through F14-API-033 in design order, preserving the 274 extracted
+S02 baseline operations and existing IDs. Do not register the isolated
+framework CSRF endpoint as a business operation. F14-API-013 remains gated
+where staff grant mappings are unresolved.

@@ -115,6 +115,8 @@ IDENTITY_PROPERTIES = {
         "user": {"$ref": "#/components/schemas/AdminUser"},
         "mfa_required": {"type": "boolean"},
         "mfa_verified": {"type": "boolean"},
+        "stage": {"type": "string", "enum": ["active", "enrollment_required", "mfa_required", "recovery_enrollment"]},
+        "owner_security_access": {"$ref": "#/components/schemas/OwnerSecurityAccess"},
     },
 }
 
@@ -224,6 +226,17 @@ def validate_controls(document, record, path_item, operation):
                     contract_object(document, schemes[key]).get("scheme", "").lower() != "bearer"
                     for key in alternative
                 ), f"{operation_id}: admin access cannot use bearer credentials")
+
+    if operation_id.startswith("F14-") and operation_id != "F14-API-003":
+        require({"DEP-018", "S03-G03", "S04-G03"} <= set(gates),
+                f"{operation_id}: missing admin authentication gates")
+        transport = operation_id in {"F14-API-001", "F14-API-028", "F14-API-031"}
+        require(operation.get("security") == [{"AdminTransport" if transport else "AdminWebSession": []}],
+                f"{operation_id}: incorrect admin credential channel")
+        if record["method"] != "GET":
+            require(any(entry.get("in") == "header" and entry.get("name") == "X-Admin-CSRF"
+                        and entry.get("required") is True for entry in operation.get("parameters", [])),
+                    f"{operation_id}: missing admin CSRF binding")
 
     if operation_id in IDENTITY_CONTRACTS:
         validate_identity(document, operation_id, path_item, operation)

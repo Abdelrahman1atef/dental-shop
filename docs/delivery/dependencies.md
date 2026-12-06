@@ -250,7 +250,7 @@ Source stage classifications preserved; later design gates govern stage-specific
 - **stage:** TECHNICAL DESIGN TBD
 - **impact:** Financial admin access and audit logging
 - **baseline:** Requirement and RFC 6238 TOTP factor approved for the pilot.
-- **decision status:** First-owner provisioning, TOTP, enrollment, ordinary recovery, emergency recovery and session policy approved. Staff activation and its controlled contract scope, admin password policy and the limited retention engineering baseline are approved. Integrated design and recovery SOP are submitted for final approval; implementation and operational evidence remain open. See [IDENTITY-02 design](../development/IDENTITY-02_DESIGN.md).
+- **decision status:** First-owner provisioning, TOTP, enrollment, ordinary recovery, emergency recovery and session policy approved. Staff activation and its controlled contract scope, admin password policy and the limited retention engineering baseline are approved. Integrated design and recovery SOP approved at `9c27afea225e99b1d1566111f474d0019cd352c7` for synthetic implementation only. Implementation and operational evidence remain open. See [IDENTITY-02 design](../development/IDENTITY-02_DESIGN.md).
 - **implementation status:** UNVERIFIED
 - **gate:** CONDITIONAL
 

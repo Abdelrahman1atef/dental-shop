@@ -3,15 +3,15 @@ import { z } from "zod";
 import { localization } from "@/core/localization";
 
 const prefix = "/api/v1";
-const csrfPath = "/sanctum/csrf-cookie";
+const csrfPath = "/sanctum/admin/csrf-cookie";
 const timeout = 30_000;
 
 const transport = axios.create({
   timeout,
   withCredentials: true,
   withXSRFToken: true,
-  xsrfCookieName: "XSRF-TOKEN",
-  xsrfHeaderName: "X-XSRF-TOKEN",
+  xsrfCookieName: "__Host-dental-admin-csrf",
+  xsrfHeaderName: "X-Admin-CSRF",
   headers: { Accept: "application/json" },
 });
 

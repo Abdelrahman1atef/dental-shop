@@ -2,11 +2,13 @@
 
 use App\Http\ApiExceptionRenderer;
 use App\Http\Middleware\RequestContext;
+use App\Identity\AdminIdentityController;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Route;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -14,9 +16,15 @@ return Application::configure(basePath: dirname(__DIR__))
         apiPrefix: 'api/v1',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
+        then: function (): void {
+            if (app()->environment('testing') && config('admin_identity.enabled')) {
+                Route::get('/sanctum/admin/csrf-cookie', [AdminIdentityController::class, 'transport']);
+            }
+        },
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->prepend(RequestContext::class);
+        $middleware->trimStrings(except: [fn (Request $request) => $request->is('api/v1/admin/*')]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

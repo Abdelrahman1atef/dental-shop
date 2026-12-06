@@ -1,0 +1,16 @@
+<?php
+
+return [
+    'enabled' => env('ADMIN_IDENTITY_SYNTHETIC', false),
+    'origin' => env('ADMIN_IDENTITY_ORIGIN', 'http://127.0.0.1:5174'),
+    'idle' => 30 * 60,
+    'absolute' => 8 * 3600,
+    'mfa' => 60 * 60,
+    'restricted' => 10 * 60,
+    'fresh' => 5 * 60,
+    'challenge' => 2 * 60,
+    'activation' => 24 * 3600,
+    'staff_recovery' => 24 * 3600,
+    'retention_attempt_days' => (int) env('ADMIN_IDENTITY_ATTEMPT_DAYS', 180),
+    'retention_lifecycle_months' => (int) env('ADMIN_IDENTITY_LIFECYCLE_MONTHS', 12),
+];

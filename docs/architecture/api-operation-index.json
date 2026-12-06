@@ -3014,6 +3014,105 @@
       "response": "`binary` — 200",
       "guardsAndTraceability": "authorize source and finance MFA where needed on every download; Content-Disposition attachment; no public URL; audit; FR-AUD-002; DEP-017",
       "sourceLine": 592
+    },
+    {
+      "operationId": "F14-API-025",
+      "feature": "F14",
+      "method": "POST",
+      "path": "/admin/auth/mfa/enrollment/start",
+      "flags": "A; G",
+      "request": "See the approved IDENTITY-02 overlay",
+      "response": "See IDENTITY-02 — 200",
+      "guardsAndTraceability": "DEP-018; approved IDENTITY-02 concrete API contracts",
+      "controlledSource": "development/IDENTITY-02_DESIGN.md"
+    },
+    {
+      "operationId": "F14-API-026",
+      "feature": "F14",
+      "method": "POST",
+      "path": "/admin/users/{id}/activation-code",
+      "flags": "A; I,V,G",
+      "request": "See the approved IDENTITY-02 overlay",
+      "response": "See IDENTITY-02 — 200",
+      "guardsAndTraceability": "DEP-018; approved IDENTITY-02 concrete API contracts",
+      "controlledSource": "development/IDENTITY-02_DESIGN.md"
+    },
+    {
+      "operationId": "F14-API-027",
+      "feature": "F14",
+      "method": "DELETE",
+      "path": "/admin/users/{id}/activation-code",
+      "flags": "A; V,G",
+      "request": "See the approved IDENTITY-02 overlay",
+      "response": "See IDENTITY-02 — 200",
+      "guardsAndTraceability": "DEP-018; approved IDENTITY-02 concrete API contracts",
+      "controlledSource": "development/IDENTITY-02_DESIGN.md"
+    },
+    {
+      "operationId": "F14-API-028",
+      "feature": "F14",
+      "method": "POST",
+      "path": "/admin/auth/activate",
+      "flags": "P; G",
+      "request": "See the approved IDENTITY-02 overlay",
+      "response": "See IDENTITY-02 — 200",
+      "guardsAndTraceability": "DEP-018; approved IDENTITY-02 concrete API contracts",
+      "controlledSource": "development/IDENTITY-02_DESIGN.md"
+    },
+    {
+      "operationId": "F14-API-029",
+      "feature": "F14",
+      "method": "POST",
+      "path": "/admin/users/{id}/recovery-authorizations",
+      "flags": "A; I,V,G",
+      "request": "See the approved IDENTITY-02 overlay",
+      "response": "See IDENTITY-02 — 200",
+      "guardsAndTraceability": "DEP-018; approved IDENTITY-02 concrete API contracts",
+      "controlledSource": "development/IDENTITY-02_DESIGN.md"
+    },
+    {
+      "operationId": "F14-API-030",
+      "feature": "F14",
+      "method": "DELETE",
+      "path": "/admin/users/{id}/recovery-authorizations/current",
+      "flags": "A; V,G",
+      "request": "See the approved IDENTITY-02 overlay",
+      "response": "See IDENTITY-02 — 200",
+      "guardsAndTraceability": "DEP-018; approved IDENTITY-02 concrete API contracts",
+      "controlledSource": "development/IDENTITY-02_DESIGN.md"
+    },
+    {
+      "operationId": "F14-API-031",
+      "feature": "F14",
+      "method": "POST",
+      "path": "/admin/auth/recovery",
+      "flags": "P; G",
+      "request": "See the approved IDENTITY-02 overlay",
+      "response": "See IDENTITY-02 — 200",
+      "guardsAndTraceability": "DEP-018; approved IDENTITY-02 concrete API contracts",
+      "controlledSource": "development/IDENTITY-02_DESIGN.md"
+    },
+    {
+      "operationId": "F14-API-032",
+      "feature": "F14",
+      "method": "POST",
+      "path": "/admin/auth/recovery-codes/rotate",
+      "flags": "A; I,G",
+      "request": "See the approved IDENTITY-02 overlay",
+      "response": "See IDENTITY-02 — 200",
+      "guardsAndTraceability": "DEP-018; approved IDENTITY-02 concrete API contracts",
+      "controlledSource": "development/IDENTITY-02_DESIGN.md"
+    },
+    {
+      "operationId": "F14-API-033",
+      "feature": "F14",
+      "method": "POST",
+      "path": "/admin/auth/password/change",
+      "flags": "A; G",
+      "request": "See the approved IDENTITY-02 overlay",
+      "response": "See IDENTITY-02 — 200",
+      "guardsAndTraceability": "DEP-018; approved IDENTITY-02 concrete API contracts",
+      "controlledSource": "development/IDENTITY-02_DESIGN.md"
     }
   ]
 }

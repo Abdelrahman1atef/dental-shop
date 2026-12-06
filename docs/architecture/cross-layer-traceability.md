@@ -5,3 +5,10 @@ Join [authority](../governance/authority.md) and [GAP decisions](../governance/g
 This mapping is structural. Slice delivery must attach executed test evidence to the affected identifiers.
 
 [FOUNDATION-01](../development/TASK_REGISTER.md) records S02 transport, S03 exception handling and S04 web foundation evidence. Its fixtures cover shared mechanics only. Operation-specific DTO, route and consumer evidence remains open at the affected gates.
+
+
+[IDENTITY-02](../development/IDENTITY-02_DESIGN.md) maps FR-AUD-001/004,
+BR-056/057 and PERM-21 to the admin MySQL slice, Laravel identity boundary,
+Admin Web client and [synthetic acceptance evidence](../development/TEST_EVIDENCE.md#identity-02-implementation-verification).
+The effective registry preserves the original F14 operation IDs and adds
+F14-API-025–033 under the approved design delta. F14-API-013 remains gated.
