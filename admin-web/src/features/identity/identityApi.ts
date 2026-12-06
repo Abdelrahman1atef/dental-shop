@@ -148,13 +148,14 @@ export const identityApi = {
       success(z.object({ mfa_verified: z.literal(true) })),
       { body: { proof: totp.parse(proof) } },
     ),
-  rotate: (currentPassword: string, key: string) =>
+  rotate: (currentPassword: string, key: string, receiptOnly = false) =>
     api.mutate(
       "POST",
       "/admin/auth/recovery-codes/rotate",
       success(savedCodes),
       {
         idempotencyKey: key,
+        receiptOnly,
         body: { current_password: password.parse(currentPassword) },
       },
     ),

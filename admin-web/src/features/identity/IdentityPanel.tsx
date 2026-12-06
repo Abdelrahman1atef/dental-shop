@@ -12,6 +12,8 @@ type DisplayCode = {
 type PendingOutcome = {
   resolve?: () => Promise<unknown>;
   verify?: () => Promise<boolean>;
+  rotationKey?: string;
+  receiptState?: "unknown" | "absent" | "denied";
   principal?: string;
   reviewed: boolean;
 };
@@ -75,7 +77,36 @@ export function IdentityPanel() {
       const { body } = await identityApi.me(call.signal);
       if (epoch.current !== expected) return false;
       const previous = activeSession.current;
-      const next = body.data;
+      const response = body.data;
+      const now = Date.now();
+      if (Date.parse(response.expires_at) <= now) {
+        invalidate();
+        clear();
+        setSession(null);
+        return false;
+      }
+      const mfaExpired =
+        !!response.mfa_expires_at && Date.parse(response.mfa_expires_at) <= now;
+      const freshMfaExpired =
+        !!response.fresh_mfa_expires_at &&
+        Date.parse(response.fresh_mfa_expires_at) <= now;
+      const next: AdminSession =
+        mfaExpired || freshMfaExpired
+          ? {
+              ...response,
+              stage:
+                mfaExpired && response.stage === "active"
+                  ? "mfa_required"
+                  : response.stage,
+              mfa_verified: mfaExpired ? false : response.mfa_verified,
+              owner_security_access: {
+                staff_onboarding: false,
+                staff_recovery: false,
+                staff_security_management: false,
+              },
+            }
+          : response;
+      if (mfaExpired || freshMfaExpired) clearProtected();
       if (
         previous?.session_context !== next.session_context ||
         previous.user.id !== next.user.id
@@ -109,7 +140,7 @@ export function IdentityPanel() {
       setSession(null);
       return anonymous;
     }
-  }, [clear, clearProtected, setSession]);
+  }, [clear, clearProtected, invalidate, setSession]);
 
   useEffect(() => {
     if (!session) return;
@@ -126,8 +157,10 @@ export function IdentityPanel() {
       () => {
         if (activeSession.current !== session) return;
         const now = Date.now();
+        // Invalidate every callback that began under the authorization window
+        // which just ended, including MFA and fresh-MFA windows.
+        invalidate();
         if (Date.parse(session.expires_at) <= now) {
-          invalidate();
           clear();
           setSession(null);
         } else {
@@ -200,24 +233,29 @@ export function IdentityPanel() {
   }, [refresh, clear, invalidate, setSession]);
 
   type Effect = () => void;
-  type Operation = (
-    retain: (resolve: () => Promise<unknown>, readOnly?: boolean) => void,
-  ) => Promise<Effect | void>;
+  type Retain = (
+    resolve: () => Promise<unknown>,
+    readOnly?: boolean,
+    safeRotationKey?: string,
+  ) => void;
+  type Operation = (retain: Retain) => Promise<Effect | void>;
 
   function run(operation: Operation, mutation = true) {
-    if (pending.current || outcome || secrets.length > 0) return;
+    if (pending.current || (outcome && mutation) || secrets.length > 0) return;
     pending.current = true;
     const expected = ++epoch.current;
     const principal = activeSession.current?.user.id;
     let recover: (() => Promise<unknown>) | undefined;
     let verify: (() => Promise<boolean>) | undefined;
+    let rotationKey: string | undefined;
     current.current?.abort();
     setBusy(true);
     setFeedback(undefined);
     void (async () => {
       try {
-        const apply = await operation((resolve, readOnly) => {
+        const apply = await operation((resolve, readOnly, safeKey) => {
           if (readOnly) verify = async () => (await resolve()) === true;
+          else if (safeKey) rotationKey = safeKey;
           else recover = resolve;
         });
         if (epoch.current === expected) apply?.();
@@ -229,9 +267,15 @@ export function IdentityPanel() {
             error.kind,
           ) ||
             (error.status ?? 0) >= 500);
-        if (uncertain)
-          setOutcome({ resolve: recover, verify, principal, reviewed: false });
         if (epoch.current !== expected) return;
+        if (uncertain)
+          setOutcome({
+            resolve: recover,
+            verify,
+            rotationKey,
+            principal,
+            reviewed: false,
+          });
         if (
           error instanceof ApiError &&
           [401, 403].includes(error.status ?? 0)
@@ -254,10 +298,27 @@ export function IdentityPanel() {
     })();
   }
 
-  async function recoverOutcome() {
+  async function recoverOutcome(currentPassword?: string) {
     if (!outcome || pending.current) return;
     if (!(await refresh())) return;
-    const check = outcome.resolve ?? outcome.verify;
+    if (outcome.rotationKey && !currentPassword) return;
+    if (
+      outcome.rotationKey &&
+      (!activeSession.current?.mfa_verified ||
+        !activeSession.current.fresh_mfa_expires_at ||
+        Date.parse(activeSession.current.fresh_mfa_expires_at) <= Date.now())
+    ) {
+      setFeedback(
+        t(
+          "Complete MFA step-up, then check the receipt with your current password.",
+          "أكمل التحقق الإضافي ثم افحص الإيصال بكلمة مرورك الحالية.",
+        ),
+      );
+      return;
+    }
+    const check = outcome.rotationKey
+      ? () => identityApi.rotate(currentPassword!, outcome.rotationKey!, true)
+      : (outcome.resolve ?? outcome.verify);
     if (!check || activeSession.current?.user.id !== outcome.principal) {
       setOutcome({ ...outcome, reviewed: true });
       return;
@@ -268,7 +329,7 @@ export function IdentityPanel() {
     const expected = epoch.current;
     try {
       const result = await check();
-      if (!outcome.resolve && result !== true) {
+      if (!outcome.resolve && !outcome.rotationKey && result !== true) {
         if (epoch.current === expected)
           setOutcome({ ...outcome, reviewed: true });
         return;
@@ -282,13 +343,28 @@ export function IdentityPanel() {
           ),
         );
       }
-    } catch {
+    } catch (error) {
       if (epoch.current === expected) {
-        setOutcome({ ...outcome, reviewed: true });
+        const absent = error instanceof ApiError && error.status === 404;
+        const denied =
+          error instanceof ApiError && [401, 403].includes(error.status ?? 0);
+        setOutcome({
+          ...outcome,
+          receiptState: absent ? "absent" : denied ? "denied" : "unknown",
+          reviewed: absent || denied,
+        });
         setFeedback(
           t(
-            "The original outcome is still unconfirmed.",
-            "لا تزال نتيجة الطلب الأصلي غير مؤكدة.",
+            absent
+              ? "No receipt exists for this request. You may explicitly start a replacement operation."
+              : denied
+                ? "Receipt access was denied. Refresh access and verify your current password before checking again."
+                : "The original outcome is still unconfirmed because receipt lookup failed. Keep the intent and try again.",
+            absent
+              ? "لا يوجد إيصال لهذا الطلب. يمكنك بدء عملية بديلة صريحة."
+              : denied
+                ? "رُفض الوصول إلى الإيصال. حدّث الوصول وأدخل كلمة المرور الحالية للتحقق مجددًا."
+                : "لا تزال نتيجة الطلب غير مؤكدة لتعذر قراءة الإيصال. احتفظ بالنية وحاول مجددًا.",
           ),
         );
       }
@@ -320,15 +396,16 @@ export function IdentityPanel() {
       data: Record<string, string>,
       retain: Parameters<Operation>[0],
     ) => Promise<Effect | void>,
+    mutation = true,
   ) {
     event.preventDefault();
-    if (pending.current || outcome || secrets.length > 0) return;
+    if (pending.current || (outcome && mutation) || secrets.length > 0) return;
     const element = event.currentTarget;
     const data = Object.fromEntries(
       [...new FormData(element)].map(([key, value]) => [key, String(value)]),
     );
     element.reset();
-    run((retain) => action(data, retain));
+    run((retain) => action(data, retain), mutation);
   }
 
   const field = (
@@ -436,16 +513,43 @@ export function IdentityPanel() {
               "نتيجة الطلب غير معروفة. تحقّق من الطلب الأصلي قبل إرسال عملية جديدة.",
             )}
           </p>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void recoverOutcome()}
-          >
-            {outcome.resolve
-              ? t("Resolve original request", "حسم الطلب الأصلي")
-              : t("Check current access", "التحقق من الوصول الحالي")}
-          </button>
-          {outcome.reviewed && (
+          {outcome.rotationKey ? (
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                const formElement = event.currentTarget;
+                const password = String(
+                  new FormData(formElement).get("receipt_password") ?? "",
+                );
+                formElement.reset();
+                void recoverOutcome(password);
+              }}
+            >
+              {field(
+                "receipt_password",
+                t(
+                  "Current password for receipt check",
+                  "كلمة المرور الحالية للتحقق من الإيصال",
+                ),
+                "password",
+                "current-password",
+              )}
+              <button type="submit" disabled={busy}>
+                {t("Check rotation receipt", "التحقق من إيصال الاستبدال")}
+              </button>
+            </form>
+          ) : (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void recoverOutcome()}
+            >
+              {outcome.resolve
+                ? t("Resolve original request", "حسم الطلب الأصلي")
+                : t("Check current access", "التحقق من الوصول الحالي")}
+            </button>
+          )}
+          {outcome.rotationKey && outcome.receiptState === "absent" && (
             <button
               type="button"
               disabled={busy}
@@ -453,24 +557,39 @@ export function IdentityPanel() {
                 setOutcome(undefined);
                 setFeedback(
                   t(
-                    "Use an explicit replacement or a verified next action. A previous command may have succeeded.",
-                    "استخدم إجراء الاستبدال الصريح أو الخطوة التالية بعد التحقق. ربما نجح الطلب السابق.",
+                    "No mutation was recorded. Submit a new replacement only when you choose to.",
+                    "لم تُسجل عملية. أرسل استبدالًا جديدًا فقط عند اختيارك.",
                   ),
                 );
               }}
             >
-              {t(
-                "Acknowledge outcome may be unknown",
-                "أقرّ بأن النتيجة قد تبقى غير معروفة",
-              )}
+              {t("Start explicit replacement", "بدء استبدال صريح")}
             </button>
           )}
+          {outcome.reviewed &&
+            (!outcome.rotationKey || outcome.receiptState === "absent") && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setOutcome(undefined);
+                  setFeedback(
+                    t(
+                      "Use an explicit replacement or a verified next action. A previous command may have succeeded.",
+                      "استخدم إجراء الاستبدال الصريح أو الخطوة التالية بعد التحقق. ربما نجح الطلب السابق.",
+                    ),
+                  );
+                }}
+              >
+                {t(
+                  "Acknowledge outcome may be unknown",
+                  "أقرّ بأن النتيجة قد تبقى غير معروفة",
+                )}
+              </button>
+            )}
         </div>
       )}
-      <fieldset
-        disabled={busy || secrets.length > 0 || !!outcome}
-        className="grid gap-5"
-      >
+      <fieldset disabled={busy || secrets.length > 0} className="grid gap-5">
         {!session &&
           panel(
             <>
@@ -632,18 +751,26 @@ export function IdentityPanel() {
                           expires: body.data.expires_at,
                         });
                     },
+                    false,
                   )}
                   {challenge && (
                     <form
                       onSubmit={(e) =>
-                        form(e, async (data) => {
-                          await identityApi.verify(challenge.value, data.proof);
-                          const { body } = await identityApi.me();
-                          return () => {
-                            clear();
-                            setSession(body.data);
-                          };
-                        })
+                        form(
+                          e,
+                          async (data) => {
+                            await identityApi.verify(
+                              challenge.value,
+                              data.proof,
+                            );
+                            const { body } = await identityApi.me();
+                            return () => {
+                              clear();
+                              setSession(body.data);
+                            };
+                          },
+                          false,
+                        )
                       }
                     >
                       {field("proof", proof, "text", "one-time-code")}
@@ -684,10 +811,12 @@ export function IdentityPanel() {
                   {session.mfa_verified && (
                     <form
                       onSubmit={(e) =>
-                        form(e, async (data) => {
+                        form(e, async (data, retain) => {
+                          const key = crypto.randomUUID();
+                          retain(() => Promise.resolve(), false, key);
                           const { body } = await identityApi.rotate(
                             data.current_password,
-                            crypto.randomUUID(),
+                            key,
                           );
                           return () => presentCodes(body.data);
                         })

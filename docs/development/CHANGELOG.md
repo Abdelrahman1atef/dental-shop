@@ -34,3 +34,6 @@
 - Added local route and MySQL evidence for activation, replay, session and
   recovery boundaries. Operational identity, customer authentication and
   deployment remain outside the delivery.
+- Corrected Admin Web deadline callback invalidation and rotation receipt
+  recovery for FA-29/30. Focused evidence preserves accepted FA-31–FA-35 scope;
+  see the final correction record in [test evidence](TEST_EVIDENCE.md).

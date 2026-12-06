@@ -234,3 +234,27 @@ sequential actual Laravel requests. The tests with the shared cookie jar use
 the framework customer CSRF bootstrap only; they do not establish browser,
 deployed or authenticated customer isolation. F14-API-013 and operational
 privacy/security gates remain open.
+
+### IDENTITY-02 — final focused FA-29/FA-30 correction evidence
+
+Reviewed base: `2616c868cf04b21987631409c850c898f4d2047a`. Corrections remain
+synthetic-only and retain the accepted FA-31–FA-35 implementation and evidence.
+
+| Command | Actual result |
+| --- | --- |
+| `npm ci` in `admin-web/` | PASS. 363 packages installed; audit reported zero vulnerabilities. npm reported the existing ESLint version deprecation notice. |
+| `npm exec prettier -- --write src/features/identity/IdentityPanel.tsx src/features/identity/identityApi.ts src/features/identity/IdentityContinuity.test.tsx` | PASS. |
+| `npm run lint` | PASS. |
+| `npm run format:check` | PASS. All matched files formatted. |
+| `npm run typecheck` | PASS. |
+| `npm test` | PASS. 35 tests across five files, including delayed protected responses crossing MFA and fresh-MFA expiry; rotation receipt recovery with a re-entered password and original key; MFA step-up; and absent, denied and unresolved receipt outcomes. |
+| `$env:VITE_ADMIN_IDENTITY_SYNTHETIC='true'; npm run build` | PASS. Only Admin Web built. Existing Zod annotation notices and the 514.80 kB chunk-size warning remain. |
+| GitHub Actions, deployment, real accounts and browser acceptance | NOT RUN / NOT USED. The synthetic boundary and operational gates remain in force. |
+
+The rotation receipt intent stores only its idempotency key and principal, not
+the submitted password. Receipt lookup resends the current password only after
+the user enters it and uses the existing receipt-only request header. A 404
+enables a distinct explicit replacement action; denied access and network or
+contract failures retain the unresolved intent. FA-31–FA-35 remain accepted
+within their independently reviewed synthetic scope. DEP-017, DEP-018,
+DEP-022, F14-API-013 and other applicable operational gates remain open.
