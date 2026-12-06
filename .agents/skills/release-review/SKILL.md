@@ -7,7 +7,7 @@ description: "Release candidate."
 
 Trigger: Release candidate. Required reading: global/07-definition-of-done.
 
-Steps: Check gate register, independent review and CI for the exact commit under the active Git workflow, pinned build, migration/backup/restore, staging smoke/E2E, approved provider and security evidence; plan rollback/forward fix.
+Steps: Check gate register, independent review, local evidence and the CI disposition for the exact commit under the active Git workflow, pinned build, migration/backup/restore, staging smoke/E2E, approved provider and security evidence; plan rollback/forward fix.
 
 Deliverable: Explicit authorized release decision; no launch if gates or tests missing.
 

@@ -1,11 +1,22 @@
 name: Foundation
 on:
-  push:
-  pull_request:
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: Foundation checks to run
+        type: choice
+        required: true
+        default: all
+        options:
+          - all
+          - backend
+          - web
+          - contracts
 permissions:
   contents: read
 jobs:
   backend:
+    if: inputs.scope == 'all' || inputs.scope == 'backend'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -30,6 +41,7 @@ jobs:
           docker compose -f ../compose.foundation.yml up -d --wait --wait-timeout 100 testing
           DENTAL_MYSQL_TEST=1 php artisan test --filter MySqlFoundationTest
   web:
+    if: inputs.scope == 'all' || inputs.scope == 'web'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -54,6 +66,7 @@ jobs:
       - run: npx playwright install --with-deps --only-shell chromium
       - run: npm run test:e2e
   contracts:
+    if: inputs.scope == 'all' || inputs.scope == 'contracts'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

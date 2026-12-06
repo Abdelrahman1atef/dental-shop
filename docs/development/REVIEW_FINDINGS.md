@@ -25,14 +25,14 @@ The root instructions were provided in the task context, and the project skills 
 
 FOUNDATION-03 was accepted for Flutter integration. PR #1 was merged at the authorized head. The former protected-main and mandatory PR requirement is superseded by the [controlled workflow override](../governance/foundation-registers.md#controlled-override--2026-12-05). The independent review of workflow commit `6aee5148b811562beec560e0dcfc150f7cf34b4d` is complete.
 
-| ID | Status | Required closure |
+| ID | Status on 2026-12-05 | Required closure |
 | --- | --- | --- |
 | FA-11 | OPEN | Enforce exact customer/admin security scheme separation in the OpenAPI validator. |
 | FA-12 | OPEN | Add negative contract tests for crossed customer/admin credential schemes. |
 | FA-13 | OPEN | Complete operation-specific DTO and error-code validation. |
 | FA-14 | OPEN | Complete effective physical schema definitions, including nullability, defaults, constraints and indexes, before affected migrations. |
 
-These findings gate the affected F14/F01 implementation. FOUNDATION-04 repository integration has separate verification requirements.
+See the [IDENTITY-01 dispositions](#identity-01-dispositions-for-fa-11fa-14) for the subsequent contract and physical design work. FOUNDATION-04 repository integration has separate verification requirements.
 
 ## FOUNDATION-04 Android build finding
 
@@ -40,4 +40,24 @@ The user-edited Android application ID `com.example.customer-mobile` contains a 
 
 ### Android build finding disposition
 
-The owner approved `com.dentalshop.customer`. The final APK and its merged manifest verify this application ID. The historical finding above records the invalid pre-correction ID. FA-11 through FA-14 and the existing identity, security and consumer gates remain open. [Final verification](TEST_EVIDENCE.md#foundation-04--android-identity-and-integration).
+The owner approved `com.dentalshop.customer`. The final APK and its merged manifest verify this application ID. The historical finding above records the invalid pre-correction ID. At FOUNDATION-04 submission, FA-11 through FA-14 and the identity, security and consumer gates remained open. [Final verification](TEST_EVIDENCE.md#foundation-04--android-identity-and-integration).
+
+## IDENTITY-01 — independent findings carried forward
+
+| ID | Verified evidence and risk | Classification and timing | Disposition |
+| --- | --- | --- | --- |
+| FA-15 | Baseline Flutter `user_model.dart` used `int? id` and legacy field names. S02 requires an opaque 26-character customer ID and approved fields. | BUILD-BLOCKING before affected F01 consumer work | Customer projection correction and synthetic evidence in IDENTITY-01. Live F01 remains gated. |
+| FA-16 | `general_constants.dart` enables `useFakeData`; `auth_di.dart` and `home_di.dart` select mocks. | INTEGRATION-BLOCKING before real API integration | Open. Synthetic success cannot serve as operational authentication or business success. |
+| FA-17 | `retry_interceptor.dart` checks errors and statuses without checking the HTTP method. | INTEGRATION-BLOCKING before affected integration or mutations | Open. Apply safe-read retry and approved mutation idempotency at that stage. |
+| FA-18 | `dio_consumer.dart` enables PrettyDioLogger request headers and request/response bodies in debug. | SECURITY / INTEGRATION-BLOCKING before real auth or sensitive integration | Open. Prevent credential, token and personal-data exposure. |
+| FA-19 | Inherited auth `endpoints.dart` and OTP flow reference send-otp, verify-otp and resend-otp. | DEP-022 before actual customer authentication | Open. Inherited behavior does not authorize OTP. |
+| FA-20 | Baseline Flutter `.agents/rules/01_role_and_workflow.md` specified branch and PR conventions and dev merges. | DOCUMENTATION-FIX before next Flutter implementation | Corrected by reference to the approved solo workflow and Local-first Testing policy. |
+| FA-21 | `remote_config_service.dart` falls back to a placeholder and `network_config.dart` uses the inherited configuration. | INTEGRATION-BLOCKING before actual API integration | Open. Define approved environment URLs and trusted destinations. |
+| FA-22 | `android/app/build.gradle.kts` uses debug signing for release. | LAUNCH-BLOCKING | Open. Configure and verify production signing without committed secrets. |
+| FA-23 | `.github/workflows/foundation.yml` has backend, web and contract jobs. | NON-BLOCKING / ON-DEMAND | Flutter checks default to local. Optional manual cloud coverage needs justification and approval. |
+
+### IDENTITY-01 dispositions for FA-11–FA-14
+
+- FA-11 and FA-12: The validator checks the exact customer and admin security alternatives and the scheme transports. Regression cases cover crossed credentials, anonymous fallback and invalid schemes.
+- FA-13: Both operations have explicit envelopes, response projections and status/code mappings. Correlation is required on all documented responses; the mobile bearer challenge applies on relevant customer 401s; 429 carries Retry-After. The customer versioned aggregate GET carries a strong ETag for F01-API-006. The admin session bootstrap has no published aggregate precondition. Exact deployment behavior for credential selection and authorization remains gated.
+- FA-14: The affected four physical definitions are documented. MySQL constraint and upgrade evidence is deferred to the applicable migration review. See the [effective physical definitions](../architecture/effective-database.md#identity-01-physical-definitions).

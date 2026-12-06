@@ -120,3 +120,35 @@ Public Google Play returned HTTP 404 for the two previous IDs and the approved I
 | Snapshot checks | Imported history and staged source scanned for secrets, generated outputs and oversized files. The scan included 346 historical blob/path pairs, 657 tracked files and 7,726 archive members. The exact pre-existing local Compose password sample was confirmed synthetic and allowlisted by blob hash. Local dependency caches, build products and credentials are outside the tracked mobile tree. |
 
 Relative to the preserved candidate, the exact mobile delta consists of `android/app/build.gradle.kts`, `android/build.gradle.kts`, `android/gradle.properties`, `android/gradle/wrapper/gradle-wrapper.properties`, `android/settings.gradle.kts`, the `MainActivity.kt` move from `com/example/almasader_base/` to `com/dentalshop/customer/`, `docs/superpowers/specs/2026-08-03-base-intro-auth-design.md`, `lib/main.dart`, `pubspec.yaml`, `pubspec.lock`, `test/auth_models_test.dart`, `test/cache/app_cache_consumer_test.dart` and `test/cache/cache_policy_test.dart`. The changed paths pass Git whitespace validation against the preserved candidate. Legacy whitespace in imported files was preserved. Existing identity, security and API consumer gates, including FA-11 through FA-14, remain open.
+
+## IDENTITY-01 — local acceptance evidence
+
+Baseline: `c6ed9152c3778a2ad36a102fc909a46729b42fe2`. GitHub Actions:
+**NOT RUN by owner instruction**. No browser rounds were used.
+
+| Check | Result |
+| --- | --- |
+| `python docs/audit/validate_foundation.py` | PASS. 274 registered operations, 2 authored identity contracts, both gated. |
+| `python -m openapi_spec_validator docs/architecture/openapi-draft.json` (0.9.0) | PASS. |
+| `python docs/audit/test_openapi_coverage.py` | PASS. 15 tests covering security alternatives, DTO constraints, response headers, error code and registry checks. |
+| Local `actionlint` 1.7.7 and parsed dispatch scope evaluation | PASS. Only workflow_dispatch exists. All selects backend, web and contracts. Each individual selection enables exactly its named job. |
+| `npm run lint`, `npm run typecheck`, `npm test` in both React apps | PASS. 13 tests in each app. |
+| Prettier check of each changed React test | PASS. Repository-wide `npm run format:check` flagged the pre-existing, untouched `src/core/api/client.ts` and `src/core/api/client.test.tsx` in both apps. |
+| Flutter 3.44.0 `flutter pub get --enforce-lockfile` | PASS with the existing lock. |
+| Flutter 3.44.0 `flutter test --no-pub test/auth_models_test.dart` and `flutter test --no-pub` | PASS. 6 focused tests and 29 total tests. |
+| Flutter 3.44.0 `flutter analyze --no-pub` | PASS. The initial pass found the legacy integer return type on the session getter. The final pass reported no issues after preserving the string ID through that getter. |
+| `php artisan test --filter ApiExceptionTest` | PASS. 11 tests and 39 assertions. |
+| `git -c core.whitespace=cr-at-eol diff --cached --check` and staged secret signature scan | PASS. Existing Flutter CRLF is preserved. |
+| React production builds | NOT REQUIRED. Changes are limited to fixture tests and contributor documentation. |
+| Android APK build | NOT REQUIRED. The Dart change is confined to DTO decoding and serialization. No native configuration, dependencies, build behavior or startup wiring changed. |
+| Identity migrations, MySQL constraints, runtime session and authentication acceptance | NOT REQUIRED for this contract-only slice. Deferred to the affected authorized implementation. |
+
+A preliminary Flutter 3.47 run resolved different transitive SDK pins. Restored
+its generated changes and reran on the approved 3.44.0 toolchain.
+
+FR-ACC-001/005 and FR-AUD-001/004 have synthetic projection and envelope
+evidence. BR-069 and the relevant BR-056/057 scope are retained in the contracts.
+AT-X11/X12 and AT-F01-API-005-01..06 / AT-F14-API-003-01..06 have partial
+contract evidence only. Synthetic 401/403 responses do not verify runtime
+credential rejection, session separation, CSRF, invalidation, MFA or grants.
+DEP-017, DEP-018 and DEP-022 remain open.

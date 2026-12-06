@@ -28,10 +28,7 @@ class UserSession {
   static bool get isAuthenticated => token.isNotEmpty;
 
   /// Current user ID extracted from model
-  static int? get userId {
-    if (userModel == null) return null;
-    return userModel!.id;
-  }
+  static String? get userId => userModel?.id;
 
   /// Guest mode flag
   static bool get isGuest => _isGuest;

@@ -35,14 +35,11 @@ Follow these mandatory phases for any task involving logic changes or new UI ele
 ---
 
 ## 4. Git and Delivery
-Standardize output with these conventions:
-- **Branch**: `type/short-description` (e.g., `feat/auth-login`).
-- **Commit**: Imperative, concise (e.g., `feat: validate login form`).
-- **PR**: Summary of purpose, side effects, and key architectural choices.
-- **Never delete a branch**: after a feature branch is merged into `dev` with
-  `--no-ff`, keep it — it stays part of history and can be reopened, diffed or
-  cherry-picked from. `git branch -d` / `git push origin --delete` are
-  forbidden unless the user explicitly asks for it.
+Follow the [approved solo Git workflow](../../../docs/governance/foundation-registers.md#controlled-override--2026-12-05)
+and [Local-first Testing policy](../../../docs/governance/foundation-registers.md#controlled-override--2026-12-06).
+Work directly on main and run applicable local checks before committing.
+Use an imperative commit message. Create a branch or PR only when the owner explicitly requests it.
+Preserve history and report the submitted SHA and actual check results for independent review.
 
 ---
 

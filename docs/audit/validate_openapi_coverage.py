@@ -53,6 +53,94 @@ def contract_object(document, value):
     return value
 
 
+IDENTITY_CONTRACTS = {
+    "F01-API-005": ("Customer", ["CustomerWebSession", "CustomerMobileBearer"]),
+    "F14-API-003": ("AdminSession", ["AdminWebSession"]),
+}
+IDENTITY_ERRORS = {
+    "400": "BAD_REQUEST", "401": "UNAUTHENTICATED", "403": "FORBIDDEN",
+    "429": "RATE_LIMIT_EXCEEDED", "500": "INTERNAL_ERROR", "503": "SERVICE_UNAVAILABLE",
+}
+IDENTITY_FIELDS = {
+    "Customer": "id mobile email display_name locale status version",
+    "AdminSession": "user mfa_required mfa_verified",
+    "AdminUser": "id username display_name status version role_codes",
+}
+
+
+def validate_identity(document, operation_id, path_item, operation):
+    dto, channels = IDENTITY_CONTRACTS[operation_id]
+    security = operation.get("security", [])
+    expected = [{name: []} for name in channels]
+    require(len(security) == len(expected) and all(item in security for item in expected),
+            f"{operation_id}: incorrect identity security alternatives")
+    schemes = document["components"]["securitySchemes"]
+    cookies = []
+    for name in ("CustomerWebSession", "AdminWebSession"):
+        scheme = contract_object(document, schemes[name])
+        require(scheme.get("type") == "apiKey" and scheme.get("in") == "cookie"
+                and re.fullmatch(r"__draft_[a-z_]+_cookie__", scheme.get("name", "")),
+                f"{operation_id}: invalid symbolic cookie scheme")
+        cookies.append(scheme["name"])
+    require(cookies[0] != cookies[1], f"{operation_id}: shared cookie scheme")
+    bearer = contract_object(document, schemes["CustomerMobileBearer"])
+    require(bearer.get("type") == "http" and bearer.get("scheme") == "bearer",
+            f"{operation_id}: invalid customer bearer scheme")
+    require(not path_item.get("parameters") and not operation.get("parameters"),
+            f"{operation_id}: identity reads have no request selectors")
+
+    responses = operation["responses"]
+    require(set(responses) == {"200", *IDENTITY_ERRORS}, f"{operation_id}: incorrect response statuses")
+    for status, entry in responses.items():
+        response = contract_object(document, entry)
+        headers = {key.lower(): contract_object(document, value)
+                   for key, value in response.get("headers", {}).items()}
+        expected_headers = {"x-request-id": {"required": True, "schema": {"type": "string", "format": "uuid"}}}
+        if status == "429":
+            expected_headers["retry-after"] = {"required": True, "schema": {"type": "string"}}
+        if status == "401" and dto == "Customer":
+            expected_headers["www-authenticate"] = {"schema": {"type": "string", "pattern": "^Bearer(?: |$)"}}
+        if status == "200" and dto == "Customer":
+            expected_headers["etag"] = {
+                "required": True,
+                "schema": {"type": "string", "pattern": '^"v[1-9][0-9]*(?:-[^"]+)?"$'},
+            }
+        actual_headers = {key: {k: v for k, v in value.items() if k != "description"}
+                          for key, value in headers.items()}
+        require(actual_headers == expected_headers, f"{operation_id}: incorrect {status} headers")
+        schema = response.get("content", {}).get("application/json", {}).get("schema")
+        if status == "200":
+            require(schema == {
+                "type": "object", "required": ["status", "message", "data"],
+                "properties": {"status": {"const": True}, "message": {"type": "string"},
+                               "data": {"$ref": f"#/components/schemas/{dto}"}},
+                "additionalProperties": False,
+            }, f"{operation_id}: incorrect success envelope or DTO")
+        else:
+            require(schema == {"$ref": "#/components/schemas/ApiError",
+                               "properties": {"code": {"const": IDENTITY_ERRORS[status]}}},
+                    f"{operation_id}: incorrect {status} error contract")
+
+    schemas = document["components"]["schemas"]
+    for name, fields in IDENTITY_FIELDS.items():
+        schema = schemas[name]
+        expected_fields = set(fields.split())
+        require(schema.get("type") == "object" and schema.get("additionalProperties") is False
+                and set(schema.get("required", [])) == expected_fields
+                and set(schema.get("properties", {})) == expected_fields,
+                f"{operation_id}: incorrect {name} projection")
+    error = schemas["ApiError"]
+    require(error.get("type") == "object" and error.get("additionalProperties") is False
+            and set(error.get("required", [])) == {"status", "message", "code", "data"}
+            and error.get("properties") == {
+                "status": {"const": False}, "message": {"type": "string"},
+                "code": {"type": "string"}, "data": {"type": "null"},
+                "errors": {"type": "object", "additionalProperties": {
+                    "type": "array", "items": {"type": "string"},
+                }},
+            }, f"{operation_id}: incorrect canonical error envelope")
+
+
 def validate_controls(document, record, path_item, operation):
     operation_id = record["operationId"]
     audience, raw_flags = record["flags"].split("; ", 1)
@@ -78,6 +166,9 @@ def validate_controls(document, record, path_item, operation):
                     contract_object(document, schemes[key]).get("scheme", "").lower() != "bearer"
                     for key in alternative
                 ), f"{operation_id}: admin access cannot use bearer credentials")
+
+    if operation_id in IDENTITY_CONTRACTS:
+        validate_identity(document, operation_id, path_item, operation)
 
     parameters = {}
     for entry in (*path_item.get("parameters", []), *operation.get("parameters", [])):

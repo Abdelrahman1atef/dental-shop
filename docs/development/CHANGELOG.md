@@ -16,3 +16,9 @@
 
 - Recorded the 2026-12-05 owner override for direct main commits, CI verification and independent SHA-based review.
 - Recorded verified recovery and Flutter pre-integration evidence. The existing package name blocks dependency resolution and publication of the mobile candidate.
+
+## 2026-12-06 — IDENTITY-01
+
+- Recorded FOUNDATION-04 approval and the Local-first Testing override. Foundation workflow execution is available through manual dispatch with scope selection.
+- Audited the two current-principal contracts and exercised synthetic response fixtures through both React clients and the Flutter user decoder.
+- Consolidated four identity table definitions and recorded the independent findings and their required timing.

@@ -12,14 +12,43 @@ void main() {
         'email': 'a@a.com',
       });
 
-      expect(user.id, 7);
+      expect(user.id, '7');
       expect(user.name, 'Ahmed');
       expect(user.mobile, '512345678');
     });
 
     test('parses a string id', () {
       final user = UserModel.fromJson({'id': '12'});
-      expect(user.id, 12);
+      expect(user.id, '12');
+    });
+  });
+
+  group('Customer contract', () {
+    const Map<String, dynamic> customer = {
+      'id': '00000000000000000000000001',
+      'mobile': '+201000000000',
+      'email': null,
+      'display_name': null,
+      'locale': null,
+      'status': 'active',
+      'version': 1,
+    };
+
+    test('round trips the opaque string ID and explicit nulls', () {
+      final UserModel user = UserModel.fromJson(customer);
+      expect(user.id, customer['id']);
+      expect(user.toJson(), customer);
+    });
+
+    test('rejects malformed and overexposed projections', () {
+      for (final Map<String, dynamic> invalid in [
+        {...customer, 'id': 1},
+        {...customer, 'password_hash': 'fixture'},
+        {...customer, 'version': 0},
+        {...customer}..remove('email'),
+      ]) {
+        expect(() => UserModel.fromJson(invalid), throwsFormatException);
+      }
     });
   });
 
@@ -46,7 +75,7 @@ void main() {
       });
 
       expect(response.token, 'xyz');
-      expect(response.user.id, 3);
+      expect(response.user.id, '3');
     });
   });
 }

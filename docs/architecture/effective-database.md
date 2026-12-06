@@ -24,3 +24,34 @@ Use the field definitions, cardinalities, indexes and lifecycle constraints in S
 4. Exercise constraints, transaction boundaries and ordered concurrent locks on independent connections before approving the slice.
 
 Executable consolidated DDL remains open. Resolve contradictions through the controlled register and keep gated schema out of migrations.
+
+## IDENTITY-01 physical definitions
+
+Apply the S01 §4 physical inventory with S02 R08 and S03 G03/G04 and G01.
+This definition covers four tables. All use an unsigned BIGINT auto-increment
+primary key `id` and non-null `created_at` and `updated_at` DATETIME(6).
+Timestamps are server-supplied with no database default. Non-null fields below
+have no default unless listed. Nullable fields default to NULL unless generated.
+
+| Table | Other columns | Constraints and indexes |
+| --- | --- | --- |
+| `customers` | `mobile` VARCHAR(20) NOT NULL; `public_id` CHAR(26) NOT NULL; `email` VARCHAR(254) NULL; `display_name` VARCHAR(150) NULL; `password_hash` VARCHAR(255) NULL; `locale` VARCHAR(40) NULL; `status` VARCHAR(40) NOT NULL; `version` and `auth_version` INT UNSIGNED NOT NULL DEFAULT 1 | Unique mobile and public ID. Normalize mobile before storage. CHECK locale IN ('ar','en'), status IN ('active','disabled'), and each counter >= 1. |
+| `admin_users` | `username` VARCHAR(120), `display_name` VARCHAR(150), `password_hash` VARCHAR(255), `status` VARCHAR(40), all NOT NULL; `last_login_at` DATETIME(6) NULL; `version` and `auth_version` INT UNSIGNED NOT NULL DEFAULT 1 | Unique username. CHECK status IN ('active','disabled') and each counter >= 1. |
+| `admin_roles` | `code` VARCHAR(60), `name` VARCHAR(120) and `permission_codes` JSON, all NOT NULL; `version` INT UNSIGNED NOT NULL DEFAULT 1 | Unique code. CHECK version >= 1. Approved grants and role seed contents remain gated. |
+| `admin_role_assignments` | `admin_user_id`, `role_id`, `assigned_by` BIGINT UNSIGNED NOT NULL; `revoked_by` BIGINT UNSIGNED NULL; `assigned_at` DATETIME(6) NOT NULL; `revoked_at` DATETIME(6) NULL; `active_marker` TINYINT GENERATED ALWAYS AS (IF(revoked_at IS NULL,1,NULL)) STORED NULL | RESTRICT deletion of referenced admin user, role, assigning admin and revoking admin. Unique (admin_user_id, role_id, active_marker). Index (admin_user_id, revoked_at). MySQL supplies any required supporting FK index not covered by these keys. |
+
+Use the S01 §1 InnoDB, UTC and strict-mode rules. Preserve exact comparison for
+case-sensitive identifiers and hashes under the effective collation policy.
+The environment-wide MySQL and text-collation pins require compatibility evidence.
+Assignment FKs use MySQL's default restrictive update behavior.
+
+Create the two principals and roles before assignments. The unique key admits
+one active assignment per admin and role and multiple revoked rows with NULL
+markers. Preserve historical rows. The customer hash and display-name nullability
+come from S01 §4. Credential requirements and session storage remain gated.
+
+Before affected migrations, verify clean install and upgrade in isolated MySQL,
+unique normalized mobile and public ID, unique username and role code, missing
+defaults, allowed statuses/locales, independent positive version counters, restricted
+FKs, repeated revoke/reassign history, and lossless reads at the unsigned BIGINT
+maximum. DEP-017, DEP-018 and DEP-022 remain open.

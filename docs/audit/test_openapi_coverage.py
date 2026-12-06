@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import unittest
 
-from jsonschema import Draft202012Validator
+from jsonschema import Draft202012Validator, FormatChecker
 
 from validate_openapi_coverage import unique_keys, validate_coverage
 
@@ -63,6 +63,100 @@ class ContractTests(unittest.TestCase):
             validate_coverage(self.draft, self.records)
         operation["security"] = [{"AdminWebSession": [], "CustomerMobileBearer": []}]
         with self.assertRaisesRegex(ValueError, "cannot use bearer"):
+            validate_coverage(self.draft, self.records)
+
+    def test_exact_identity_alternatives(self):
+        for path, security in (
+            ("/admin/me", [{"CustomerWebSession": []}]),
+            ("/admin/me", [{"CustomerMobileBearer": []}]),
+            ("/me", [{"AdminWebSession": []}]),
+            ("/me", [{"CustomerWebSession": []}]),
+            ("/me", [{"CustomerWebSession": [], "CustomerMobileBearer": []}]),
+            ("/me", [{}, {"CustomerMobileBearer": []}]),
+            ("/me", [{"Other": []}]),
+        ):
+            with self.subTest(path=path, security=security):
+                operation = self.draft["paths"][path]["get"]
+                original = operation["security"]
+                operation["security"] = security
+                with self.assertRaises(ValueError):
+                    validate_coverage(self.draft, self.records)
+                operation["security"] = original
+
+    def test_wrong_transport_is_rejected(self):
+        self.draft["components"]["securitySchemes"]["CustomerMobileBearer"]["scheme"] = "basic"
+        with self.assertRaisesRegex(ValueError, "invalid customer bearer scheme"):
+            validate_coverage(self.draft, self.records)
+
+    def test_swapped_success_projection_is_rejected(self):
+        response = self.draft["paths"]["/me"]["get"]["responses"]["200"]
+        response["content"]["application/json"]["schema"]["properties"]["data"]["$ref"] = (
+            "#/components/schemas/AdminSession"
+        )
+        with self.assertRaisesRegex(ValueError, "incorrect success envelope or DTO"):
+            validate_coverage(self.draft, self.records)
+
+    def test_sensitive_projection_is_rejected(self):
+        self.draft["components"]["schemas"]["Customer"]["properties"]["password_hash"] = {}
+        with self.assertRaisesRegex(ValueError, "incorrect Customer projection"):
+            validate_coverage(self.draft, self.records)
+
+    def test_identity_response_payload_constraints(self):
+        customer = dict(id="0" * 26, mobile="+201000000000", email=None,
+                        display_name=None, locale=None, status="active", version=1)
+        admin = dict(id="18446744073709551615", username="fixture", display_name="Fixture",
+                     status="active", version=1, role_codes=[])
+        for path, payload, changes in (
+            ("/me", customer, (dict(id=1), dict(id="short"), dict(mobile="010"),
+                              dict(locale="fr"), dict(email="bad"), dict(version=0),
+                              dict(version=2 ** 32), dict(password_hash="fixture"))),
+            ("/admin/me", dict(user=admin, mfa_required=True, mfa_verified=False),
+             (dict(user=admin | dict(id=1)), dict(user=admin | dict(id="18446744073709551616")),
+              dict(mfa_verified=1), dict(token="fixture"))),
+        ):
+            schema = self.draft["paths"][path]["get"]["responses"]["200"]
+            envelope = schema["content"]["application/json"]["schema"]
+            validator = Draft202012Validator(
+                {**envelope, "components": self.draft["components"]},
+                format_checker=FormatChecker(),
+            )
+            fixture = dict(status=True, message="Fixture", data=payload)
+            self.assertTrue(validator.is_valid(fixture), path)
+            for change in changes:
+                with self.subTest(path=path, change=change):
+                    self.assertFalse(validator.is_valid(fixture | dict(data=payload | change)))
+
+    def test_wrong_error_mapping_is_rejected(self):
+        self.draft["paths"]["/me"]["get"]["responses"]["401"]["$ref"] = (
+            "#/components/responses/Forbidden"
+        )
+        with self.assertRaises(ValueError):
+            validate_coverage(self.draft, self.records)
+
+    def test_missing_correlation_is_rejected(self):
+        del self.draft["components"]["responses"]["Forbidden"]["headers"]["X-Request-ID"]
+        with self.assertRaisesRegex(ValueError, "incorrect 403 headers"):
+            validate_coverage(self.draft, self.records)
+
+    def test_identity_headers_follow_operation_and_status(self):
+        components = self.draft["components"]["responses"]
+        paths = self.draft["paths"]
+        for response, header in (
+            (components["CustomerUnauthenticated"], "WWW-Authenticate"),
+            (components["RateLimited"], "Retry-After"),
+            (paths["/me"]["get"]["responses"]["200"], "ETag"),
+        ):
+            with self.subTest(header=header):
+                removed = response["headers"].pop(header)
+                with self.assertRaisesRegex(ValueError, "incorrect .* headers"):
+                    validate_coverage(self.draft, self.records)
+                response["headers"][header] = removed
+
+    def test_identity_selector_is_rejected(self):
+        self.draft["paths"]["/me"]["parameters"] = [
+            {"name": "customer_id", "in": "query", "schema": {"type": "string"}}
+        ]
+        with self.assertRaisesRegex(ValueError, "no request selectors"):
             validate_coverage(self.draft, self.records)
 
 
