@@ -249,8 +249,8 @@ Source stage classifications preserved; later design gates govern stage-specific
 - **evidence:** Threat model, chosen 2FA solution and recovery SOP
 - **stage:** TECHNICAL DESIGN TBD
 - **impact:** Financial admin access and audit logging
-- **baseline:** Requirement approved, method TBD
-- **decision status:** TBD
+- **baseline:** Requirement and RFC 6238 TOTP factor approved for the pilot.
+- **decision status:** Factor and first-owner provisioning approved. Integrated design and recovery SOP pending. See [IDENTITY-02 design](../development/IDENTITY-02_DESIGN.md).
 - **implementation status:** UNVERIFIED
 - **gate:** CONDITIONAL
 
