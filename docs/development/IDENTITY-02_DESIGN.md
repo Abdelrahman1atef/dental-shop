@@ -55,28 +55,48 @@ factor and signing in again. Issue a new recovery code and invalidate the
 previous code. Audit enrollment and recovery without secrets. The original
 owner provisioning command must never bypass MFA or recover the account.
 
-If both the phone and recovery code are unavailable, access remains blocked
-pending approval and implementation of the emergency policy below.
+If both the phone and ordinary recovery code are unavailable, apply the
+separately approved emergency recovery policy below once implemented.
 
-## Emergency recovery for loss of both proofs — PROPOSED
+## Emergency recovery for loss of both proofs — APPROVED
 
-- Staff: The named owner with current MFA verifies the employee in person or
-  through a pre-established trusted contact and records a reason. Propose an
-  account-specific, expiring authorization for one replacement enrollment.
-  The employee must also prove the account password. Revoke the old factor,
-  sessions and recovery code. Preserve the same named account, audit history
-  and approved grants. An emergency reset capability requires explicit design
-  approval under DEP-018; PERM-21 alone does not authorize it.
-- Sole owner: After successful MFA setup, issue a separate high-entropy
-  single-use emergency code for offline custody away from both the phone and
-  ordinary recovery code. Reuse the restricted recovery flow with the existing
-  owner password and this code. Store its hash, consume it atomically and revoke
-  the old factor, sessions and ordinary recovery code. Reissue emergency and
-  ordinary recovery codes after verified replacement and fresh sign-in. Keep
-  access blocked if the emergency proof or password is unavailable. No CLI,
-  operator or database override is part of this proposal.
+Owner decision, 2026-12-06.
 
-Both paths limit access to factor enrollment until the replacement is verified
-and the user signs in again. Audit the actor, account, reason and outcome without
-secrets; define a notification procedure using a trusted channel without
-sending credentials. These paths do not restore a forgotten password.
+- Staff: Under PERM-21, the named owner may issue an emergency authorization
+  after verifying the employee's identity and presenting fresh MFA proof.
+  The authorization is account-bound, expiring, single-use and revocable.
+  It cannot change grants or replace the employee's password. On redemption,
+  revoke previous sessions, the previous factor and recovery codes.
+- Sole owner: Issue a separate high-entropy, single-use emergency code, show it
+  once, and keep it offline in a secure location separate from the phone and
+  ordinary recovery code. Store only its hash. Require the owner password and
+  consume the emergency code atomically. Revoke previous sessions, the previous
+  factor, and previous recovery codes. Issue new ordinary and emergency codes
+  after verified replacement. The Artisan bootstrap command cannot recover
+  access or bypass MFA.
+
+Restrict both paths to replacement enrollment. Protected access resumes only
+after verifying the new factor and signing in again. Audit each operation
+without secrets. Notify the account holder through an established trusted
+channel, with no new provider assumed and no paid external service. Missing
+required recovery proofs leave the account blocked.
+
+## Session lifetime, MFA freshness and revocation — PROPOSED
+
+- Admin sessions: 15 minutes of inactivity, with an absolute 8-hour lifetime
+  from sign-in. Background polling does not renew inactivity. Either expiry
+  requires a fresh sign-in.
+- MFA proof: 15 minutes from successful TOTP verification, bound to the
+  current admin session and authorization version. Activity does not extend
+  proof. If the session remains valid, require fresh TOTP for affected
+  protected access. Do not automatically replay the blocked command.
+- Restricted enrollment and recovery sessions: 10-minute absolute lifetime
+  with no protected access.
+- Logout revokes the current admin session, MFA proof and CSRF context.
+  Disablement, grant changes, password changes and factor changes or recovery
+  invalidate existing admin sessions and proof through a server-side
+  authorization version check. Protected requests and replays check current
+  state. Sensitive mutations recheck under the approved locking boundary.
+  Customer sessions are isolated. Admin Web hides and clears affected protected
+  data when proof expires or invalidation is detected, and revalidates on
+  focus/reconnect and protected entry.
