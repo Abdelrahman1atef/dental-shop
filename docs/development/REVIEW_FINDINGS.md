@@ -143,30 +143,36 @@ operational, or real-account gates.
 
 The tracked FA-30 follow-up was submitted in commit
 `78337067cc021e575c4b6ef0a4a21c6b3907207d`, directly on `main` with accepted
-base `21a1934053d03c56137768438e458f92b0fd9515`. Independent review of this
-follow-up remains pending.
+base `21a1934053d03c56137768438e458f92b0fd9515`. The owner accepted its
+independent review for synthetic scope on 2026-12-06.
 
-## IDENTITY-03 — roadmap scope and decision blockers
+### FA-30 — pending state after epoch invalidation (tracked follow-up)
 
-The roadmap's next F01/F14 identity slice includes runtime current-principal,
-authentication/session and consumer integration evidence. The currently
-approved source does not authorize operational activation or close the
-following decisions and evidence gates. Block only the affected integration
-sub-scope; synthetic contract and component work may proceed where it does not
-depend on them.
+The owner requires a regression for `pending`/`busy` state that remains set
+when an epoch is invalidated by MFA expiry or page hiding. Verify that the
+protected callback is discarded, loading state is released, and a later valid
+session can act without an old request clearing or blocking its state. Record
+the finding under FA-30; do not open a separate correction round. Complete this
+fix and test before reusing the affected Admin Web identity UI in a later
+integration. No code or test evidence for this new requirement is claimed yet.
 
-| Gate | What blocks affected implementation or acceptance |
+## IDENTITY-03 — Customer Authentication & Runtime Identity Integration Design
+
+The current deliverable is the proposed [integrated DEP-022 design](IDENTITY-03_DESIGN.md).
+Customer-auth design and isolated synthetic implementation are independent of
+operational DEP-016/017 and provider/deployment closure. The owner's requested
+sequence starts with DEP-022; following its approval, review customer Web
+session topology, Flutter token lifecycle and the affected permission mapping.
+
+| Decision or evidence gate | Scope and timing |
 | --- | --- |
-| DEP-022 | Approve customer identification, verification and recovery mechanism, including provider/channel where applicable, before customer registration, authentication, recovery or mobile-change runtime behavior. Egyptian mobile remains required and email optional; do not infer OTP. |
-| DEP-018 / S04-G01 / F14-API-013 | First-owner provisioning, TOTP and recovery design are already approved for the synthetic scope. Before operational integration, approve the final deployment session/cookie topology and exact credential behavior; approve the least-privilege grant mapping used by F14-API-013. |
-| DEP-017 | Legal/Privacy, Security and Finance approval of the applicable records schedule, data-rights and disposal model, with authorized audit access and tested hold/disposal/backup-restore procedures, before operational identity acceptance. The limited engineering baseline is not legal approval. |
-| DEP-016 | Resolve recovery targets and approve a restore plan before relying on audit/identity evidence operationally. |
+| DEP-022 | **Owner decision requested now:** approve/revise the password-first, limited-SMS-proof model and the lost-verified-mobile recovery boundary in §3 of the design. Vendor selection and live message delivery are not part of this decision. |
+| S03-G03/G04; S04-G03/G04 | Runtime evidence for Web cookie/CSRF isolation, session expiry/revocation, Mobile token lifecycle and recovery is required at the integration stage. It does not block the current design or properly isolated synthetic work. |
+| S04-G01 / F14-API-013 | Approve least-privilege affected permission mappings in the next session/permissions phase. Admin TOTP/recovery approvals from IDENTITY-02 remain unchanged. |
+| DEP-017 | Legal/Privacy, Security and Finance records schedule, data-rights/disposal model and corresponding operational procedures/evidence apply before real PII/operational acceptance. The limited engineering baseline is not legal approval. |
+| DEP-016 | Restore targets and reviewed restore plan apply before relying operationally on identity/audit evidence; not a blocker for isolated design or synthetic tests. |
 
-After those decisions, S03-G03/G04 and S04-G03/G04 still require runtime
-evidence for session/CSRF isolation, expiry/revocation, credential channel
-separation, current grants/MFA and safe consumer behavior. Synthetic
-route/fixture results do not satisfy deployed/browser integration evidence.
-
-No further owner decision is needed for the completed FA-30 code follow-up.
-Operational runtime implementation remains blocked only in the affected scopes
-above. Preserve the distinct synthetic and operational boundaries.
+IDENTITY-03 remains IN PROGRESS through the design and synthetic stages. Do not
+close integration/security/privacy/operational gates without their actual
+evidence, and do not treat this design as provider, production, or launch
+authorization.

@@ -286,3 +286,26 @@ submitted password are not retained.
 The first new regression run exposed that expiry could happen before the
 receipt outcome was recorded; the implementation was corrected and the final
 37-test run passed.
+
+### FA-30 — pending/busy after MFA or page-hide invalidation
+
+Owner-requested follow-up after independent acceptance of
+`78337067cc021e575c4b6ef0a4a21c6b3907207d`. Required regression: when the
+request epoch is invalidated by MFA expiry or page hiding, `pending`/`busy`
+must settle, the stale protected callback must remain discarded, and a later
+valid session must not be blocked or cleared by the old request finalizer.
+
+**Status: NOT RUN / NOT IMPLEMENTED.** Record and resolve this within FA-30,
+not as a separate correction round. Do not reuse the affected Admin Web
+identity UI in the next integration until the regression and fix pass. This
+follow-up does not block the current DEP-022 customer-auth design work. The
+independent review acceptance of `78337067cc021e575c4b6ef0a4a21c6b3907207d`
+for synthetic progression is recorded in [review findings](REVIEW_FINDINGS.md).
+
+## IDENTITY-03 — DEP-022 design validation
+
+| Check | Result |
+| --- | --- |
+| `python docs/audit/validate_foundation.py` | PASS. 646 local Markdown link targets across 156 files; S01 source digest unchanged; 274 source operations, 144 requirement/rule references, 90 test references, agent catalog and draft JSON valid. The validator reports the existing 23/283 OpenAPI design coverage and affected release-gated operations; runtime coverage is not measured. |
+| Customer application tests/builds | NOT RUN. This delivery changes the proposed design and traceability documents only; no F01 code or Flutter source changed. |
+| DEP-022 approval, provider delivery, real sessions/accounts, browser/device integration, deployment | NOT RUN / NOT AUTHORIZED. Owner decision and later stage gates remain open. |

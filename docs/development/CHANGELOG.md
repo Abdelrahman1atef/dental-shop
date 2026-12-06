@@ -41,6 +41,17 @@
   `21a1934053d03c56137768438e458f92b0fd9515`. Completed the tracked FA-30
   full-expiry follow-up before reusing its Admin Web path: explicit
   reauthentication retains only the original receipt key and principal while
-  stale one-time-code responses are discarded. IDENTITY-03 runtime integration
-  remains blocked by its named DEP-017/018/022, grant-mapping and session
-  evidence gates.
+  stale one-time-code responses are discarded. The owner later accepted the
+  independent review at that commit for synthetic scope; its new pending/busy
+  follow-up remains tracked under FA-30.
+
+## IDENTITY-03 — customer authentication design proposal
+
+- Recorded owner acceptance of the synthetic FA-30 review at
+  `78337067cc021e575c4b6ef0a4a21c6b3907207d` and added its new tracked
+  pending/busy-on-invalidation regression requirement without opening a
+  separate correction round.
+- Proposed the DEP-022 password-first/customer-mobile proof model, recovery
+  boundary, Flutter token lifecycle and staged implementation plan. Owner
+  approval is requested; session topology, permission mapping, provider choice,
+  real-data use and operational gates remain separate stages.

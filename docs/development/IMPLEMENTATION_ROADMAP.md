@@ -17,6 +17,24 @@ Use S05-D24 and the [cross-layer traceability index](../architecture/cross-layer
 
 F14/F01 is the first implementation slice after foundation blockers are addressed and the owner authorizes business implementation. Apply localization and security from the start.
 
+## IDENTITY-03 staged delivery
+
+IDENTITY-03 is **not globally blocked** by operational dependencies. Follow the
+applicable dependency stage and keep synthetic work separate from live
+integration. The [proposed customer-auth design](IDENTITY-03_DESIGN.md) is the
+DEP-022 decision package.
+
+| Stage | Work | Gate and evidence |
+| --- | --- | --- |
+| 1. DEP-022 design | Decide customer password, mobile proof, recovery boundary and permitted identity fields. | Owner decision plus Security/Tech/Privacy review. No provider or live route is approved. |
+| 2. Contract and synthetic implementation | Controlled API/schema delta, synthetic challenge delivery, customer Web/Mobile contract fixtures and isolated backend/client tests. | May proceed after DEP-022 policy approval; operational DEP-016/017/provider gates do not block isolated tests. |
+| 3. Session topology and permissions | Decide Web session/CSRF/expiry and Mobile token lifecycle; resolve affected least-privilege capability mapping. | Start after DEP-022 approval. S03-G03/G04 and S04-G01/G03/G04 retain their separate evidence requirements. Preserve approved admin TOTP and recovery decisions. |
+| 4. Operational integration | Provider, live origins/secrets, browser/device isolation, notifications, audit access, retention/disposal and restore procedures. | Each applicable DEP-016/017/018/026/038 and runtime gate must close on evidence before use. No real accounts or deployment under the current design task. |
+
+Before any later integration reuses the Admin Web identity UI, complete the
+tracked FA-30 pending/busy regression in [review findings](REVIEW_FINDINGS.md).
+That requirement remains within FA-30 and is not a separate correction round.
+
 ## First identity slice preparation
 
 The approved IDENTITY-01 contract-readiness scope under S05-D24 covers read-only current-principal introspection for the customer app and admin app, using only isolated synthetic identities in implementation tests until the release gates are resolved. The two GETs share a vertical acceptance criterion: each audience sees only its current valid identity and published DTO fields, with no cross-audience or privileged data. Release requires owner authorization for implementation and the evidence below.

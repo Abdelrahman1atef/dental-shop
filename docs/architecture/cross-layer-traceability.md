@@ -19,3 +19,11 @@ attach local evidence to F14 authentication, staff command and recovery contract
 S03-G05/G06/G14 and S05-R05/R06. Receipt-only recovery retains the approved
 operation IDs. It cannot initiate an effect on a missing receipt. See the
 [correction evidence](../development/TEST_EVIDENCE.md#identity-02-independent-correction-evidence).
+
+[IDENTITY-03](../development/IDENTITY-03_DESIGN.md) proposes the DEP-022
+customer-auth flow for F01 FR-ACC-001/005, BR-002/069 and F01-API-001..010,
+using the effective S01 customer schema and the existing React/Flutter
+consumers. It preserves the source F01 scenarios and operation IDs unless a
+controlled delta is approved. Runtime session/token, grant, privacy and
+restore evidence remain stage-specific; the proposal itself is not execution
+evidence.

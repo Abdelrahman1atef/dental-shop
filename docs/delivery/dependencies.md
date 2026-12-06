@@ -310,6 +310,15 @@ Source stage classifications preserved; later design gates govern stage-specific
 - **implementation status:** UNVERIFIED
 - **gate:** CONDITIONAL
 
+### IDENTITY-03 design proposal
+
+The [customer authentication design](../development/IDENTITY-03_DESIGN.md) is
+PROPOSED for owner decision. DEP-022 remains TBD until the owner approves or
+revises the two decisions in its §3. Design and properly isolated synthetic
+work are separate from provider selection and operational integration. The
+DEP-022 decision does not close DEP-016/017, customer Web/Mobile session
+evidence, or any deployment gate.
+
 ## DEP-023
 
 - **id:** DEP-023
