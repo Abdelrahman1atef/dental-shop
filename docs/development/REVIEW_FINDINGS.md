@@ -141,6 +141,11 @@ affected regression tests were completed before reusing the Admin Web identity
 path. This acceptance does not close privacy, security, consumer integration,
 operational, or real-account gates.
 
+The tracked FA-30 follow-up was submitted in commit
+`78337067cc021e575c4b6ef0a4a21c6b3907207d`, directly on `main` with accepted
+base `21a1934053d03c56137768438e458f92b0fd9515`. Independent review of this
+follow-up remains pending.
+
 ## IDENTITY-03 — roadmap scope and decision blockers
 
 The roadmap's next F01/F14 identity slice includes runtime current-principal,
