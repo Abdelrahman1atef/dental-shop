@@ -36,21 +36,47 @@ attempts, and bind MFA proof to the current session. SMS and email OTP and paid
 external providers are excluded.
 
 This settles factor choice under [DEP-018](../delivery/dependencies.md#dep-018).
-Enrollment, recovery and session decisions remain open. No runtime capability
+See the separate enrollment and recovery decisions below. No runtime capability
 or implementation evidence is authorized by this record.
 
-## Enrollment and lost-phone recovery — PROPOSED
+## Enrollment and lost-phone recovery — APPROVED
 
-First-time enrollment uses a restricted session after password verification,
-activates the pending factor only after successful TOTP confirmation, and
-displays a one-time recovery code for secure offline storage. A previously
-enrolled account cannot initiate replacement with a password alone.
+Owner decision, 2026-12-06. Restrict the first password-authenticated session
+to MFA enrollment until the account proves a valid TOTP from its pending
+factor. Activate the factor only upon successful verification. Generate a
+high-entropy random recovery code, display it once, and store only its hash.
+A previously enrolled account cannot replace its factor with a password alone.
 
-Proposed lost-phone flow: verify the current password and an unused recovery
-code held by the user. Store the code as a hash and consume it atomically.
-Invalidate the lost factor and previous sessions, record the event without
-secrets, and allow only enrollment of the replacement factor. Restore protected
-access after proving TOTP from the new factor and signing in again. Issue a new
-recovery code after successful enrollment. If both the factor and recovery
-code are unavailable, keep access blocked pending a separately approved recovery
-procedure. The Artisan bootstrap command cannot recover access.
+For a lost phone, verify the current password and unused recovery code. Consume
+the code atomically and prevent replay. Revoke the old factor and previous
+sessions on recovery. Limit the recovery session to replacement enrollment.
+Restore protected access only after binding and verifying the replacement
+factor and signing in again. Issue a new recovery code and invalidate the
+previous code. Audit enrollment and recovery without secrets. The original
+owner provisioning command must never bypass MFA or recover the account.
+
+If both the phone and recovery code are unavailable, access remains blocked
+pending approval and implementation of the emergency policy below.
+
+## Emergency recovery for loss of both proofs — PROPOSED
+
+- Staff: The named owner with current MFA verifies the employee in person or
+  through a pre-established trusted contact and records a reason. Propose an
+  account-specific, expiring authorization for one replacement enrollment.
+  The employee must also prove the account password. Revoke the old factor,
+  sessions and recovery code. Preserve the same named account, audit history
+  and approved grants. An emergency reset capability requires explicit design
+  approval under DEP-018; PERM-21 alone does not authorize it.
+- Sole owner: After successful MFA setup, issue a separate high-entropy
+  single-use emergency code for offline custody away from both the phone and
+  ordinary recovery code. Reuse the restricted recovery flow with the existing
+  owner password and this code. Store its hash, consume it atomically and revoke
+  the old factor, sessions and ordinary recovery code. Reissue emergency and
+  ordinary recovery codes after verified replacement and fresh sign-in. Keep
+  access blocked if the emergency proof or password is unavailable. No CLI,
+  operator or database override is part of this proposal.
+
+Both paths limit access to factor enrollment until the replacement is verified
+and the user signs in again. Audit the actor, account, reason and outcome without
+secrets; define a notification procedure using a trusted channel without
+sending credentials. These paths do not restore a forgotten password.

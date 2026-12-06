@@ -250,7 +250,7 @@ Source stage classifications preserved; later design gates govern stage-specific
 - **stage:** TECHNICAL DESIGN TBD
 - **impact:** Financial admin access and audit logging
 - **baseline:** Requirement and RFC 6238 TOTP factor approved for the pilot.
-- **decision status:** Factor and first-owner provisioning approved. Integrated design and recovery SOP pending. See [IDENTITY-02 design](../development/IDENTITY-02_DESIGN.md).
+- **decision status:** First-owner provisioning, TOTP, enrollment and ordinary lost-phone recovery approved. Emergency recovery, the integrated design and recovery SOP remain pending. See [IDENTITY-02 design](../development/IDENTITY-02_DESIGN.md).
 - **implementation status:** UNVERIFIED
 - **gate:** CONDITIONAL
 
