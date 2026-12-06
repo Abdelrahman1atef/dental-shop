@@ -6,7 +6,7 @@ import {
   screen,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { ApiError } from "@/core/api/client";
+import { ApiError, api } from "@/core/api/client";
 import { localization } from "@/core/localization";
 import { IdentityPanel } from "./IdentityPanel";
 import { identityApi, type AdminSession } from "./identityApi";
@@ -14,6 +14,7 @@ import { identityApi, type AdminSession } from "./identityApi";
 vi.mock("./identityApi", () => ({
   identityApi: {
     me: vi.fn(),
+    login: vi.fn(),
     enrollment: vi.fn(),
     confirm: vi.fn(),
     challenge: vi.fn(),
@@ -70,6 +71,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -316,6 +318,123 @@ it("recovers an unknown rotation using only its original key and a newly entered
   expect(calls[1][2]).toBe(true);
   expect(screen.queryByRole("status")).toBeNull();
 });
+
+it.each(["cancelled", "late-success"] as const)(
+  "requires reauthentication after full expiry and retains only the rotation receipt intent after %s",
+  async (ending) => {
+    const active: AdminSession = {
+      ...session,
+      stage: "active",
+      mfa_verified: true,
+      mfa_expires_at: "2026-12-06T10:30:00Z",
+      fresh_mfa_expires_at: "2026-12-06T10:30:00Z",
+    };
+    const reauthenticated = { ...active, expires_at: "2026-12-06T10:30:00Z" };
+    vi.mocked(identityApi.me)
+      .mockResolvedValueOnce(envelope(active))
+      .mockRejectedValueOnce(new ApiError("http", "GET", 401))
+      .mockResolvedValue(envelope(reauthenticated));
+    let finishLogin!: (
+      value: Awaited<ReturnType<typeof identityApi.login>>,
+    ) => void;
+    vi.mocked(identityApi.login).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishLogin = resolve;
+        }),
+    );
+    vi.spyOn(api, "bootstrapCsrf").mockResolvedValue({} as never);
+
+    let finishRotation!: (
+      value: Awaited<ReturnType<typeof identityApi.rotate>>,
+    ) => void;
+    let failRotation!: (error: Error) => void;
+    vi.mocked(identityApi.rotate).mockImplementation(
+      () =>
+        new Promise((resolve, reject) => {
+          finishRotation = resolve;
+          failRotation = reject;
+        }),
+    );
+
+    await act(async () => {
+      render(<IdentityPanel />);
+    });
+    fireEvent.change(screen.getAllByLabelText("Current password")[1], {
+      target: { value: "submitted-secret" },
+    });
+    fireEvent.submit(button("Replace recovery codes").closest("form")!);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const originalKey = vi.mocked(identityApi.rotate).mock.calls[0][1];
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(9 * 60_000);
+    });
+    expect(screen.getByLabelText("Username")).toBeTruthy();
+    expect(
+      screen.getByText(/Sign in again to resolve this request/),
+    ).toBeTruthy();
+    expect(
+      screen.queryByLabelText("Current password for receipt check"),
+    ).toBeNull();
+
+    fireEvent.change(screen.getByLabelText("Username"), {
+      target: { value: "fixture" },
+    });
+    fireEvent.change(screen.getAllByLabelText("Password")[0], {
+      target: { value: "newly-entered-password" },
+    });
+    await click("Continue");
+    expect(button("Continue").disabled).toBe(true);
+
+    if (ending === "cancelled") {
+      failRotation(new ApiError("cancelled", "POST"));
+    } else {
+      finishRotation(
+        envelope({
+          recovery_code: "sensitive-recovery-code",
+          emergency_code: null,
+        }),
+      );
+    }
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(screen.queryByText("sensitive-recovery-code")).toBeNull();
+    expect(screen.getByText(/The result is unknown/)).toBeTruthy();
+    expect(button("Continue").disabled).toBe(true);
+    finishLogin(envelope(reauthenticated));
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(
+      screen.getByLabelText("Current password for receipt check"),
+    ).toBeTruthy();
+
+    vi.mocked(identityApi.rotate).mockResolvedValueOnce(
+      envelope({ recovery_code: null, emergency_code: null }),
+    );
+    fireEvent.change(
+      screen.getByLabelText("Current password for receipt check"),
+      { target: { value: "receipt-password" } },
+    );
+    await click("Check rotation receipt");
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    const calls = vi.mocked(identityApi.rotate).mock.calls;
+    expect(calls).toHaveLength(2);
+    expect(calls[1][0]).toBe("receipt-password");
+    expect(calls[1][0]).not.toBe("submitted-secret");
+    expect(calls[1][1]).toBe(originalKey);
+    expect(calls[1][2]).toBe(true);
+  },
+);
 
 it("keeps an unknown rotation intent through MFA step-up without resubmitting it", async () => {
   const active: AdminSession = {

@@ -37,3 +37,10 @@
 - Corrected Admin Web deadline callback invalidation and rotation receipt
   recovery for FA-29/30. Focused evidence preserves accepted FA-31–FA-35 scope;
   see the final correction record in [test evidence](TEST_EVIDENCE.md).
+- Recorded owner acceptance of IDENTITY-02 for synthetic progression at
+  `21a1934053d03c56137768438e458f92b0fd9515`. Completed the tracked FA-30
+  full-expiry follow-up before reusing its Admin Web path: explicit
+  reauthentication retains only the original receipt key and principal while
+  stale one-time-code responses are discarded. IDENTITY-03 runtime integration
+  remains blocked by its named DEP-017/018/022, grant-mapping and session
+  evidence gates.

@@ -38,6 +38,9 @@ export function IdentityPanel() {
   const [saved, setSaved] = useState(false);
   const [outcome, setOutcome] = useState<PendingOutcome>();
   const detachedCodes = useRef(false);
+  const rotationIntent = useRef<{ key: string; principal: string } | null>(
+    null,
+  );
   const [rows, setRows] = useState<Staff[]>([]);
   const [events, setEvents] = useState<AuditEvent[]>([]);
   const [staff, setStaff] = useState<{ row: Staff; etag: string }>();
@@ -135,6 +138,12 @@ export function IdentityPanel() {
     } catch (error) {
       if (epoch.current !== expected) return false;
       const anonymous = error instanceof ApiError && error.status === 401;
+      if (activeSession.current && rotationIntent.current)
+        setOutcome({
+          rotationKey: rotationIntent.current.key,
+          principal: rotationIntent.current.principal,
+          reviewed: false,
+        });
       if (activeSession.current || !anonymous || !detachedCodes.current)
         clear();
       setSession(null);
@@ -162,6 +171,14 @@ export function IdentityPanel() {
         invalidate();
         if (Date.parse(session.expires_at) <= now) {
           clear();
+          if (rotationIntent.current)
+            setOutcome({
+              rotationKey: rotationIntent.current.key,
+              principal: rotationIntent.current.principal,
+              reviewed: false,
+            });
+          pending.current = false;
+          setBusy(false);
           setSession(null);
         } else {
           const proofExpired =
@@ -255,10 +272,19 @@ export function IdentityPanel() {
       try {
         const apply = await operation((resolve, readOnly, safeKey) => {
           if (readOnly) verify = async () => (await resolve()) === true;
-          else if (safeKey) rotationKey = safeKey;
-          else recover = resolve;
+          else if (safeKey) {
+            rotationKey = safeKey;
+            if (principal) rotationIntent.current = { key: safeKey, principal };
+          } else recover = resolve;
         });
-        if (epoch.current === expected) apply?.();
+        if (epoch.current === expected) {
+          apply?.();
+          if (rotationKey) rotationIntent.current = null;
+        } else if (mutation && rotationKey && principal) {
+          // Keep only the receipt locator when authorization expires. The
+          // stale response may contain one-time secrets and must be discarded.
+          setOutcome({ rotationKey, principal, reviewed: false });
+        }
       } catch (error) {
         const uncertain =
           mutation &&
@@ -267,12 +293,21 @@ export function IdentityPanel() {
             error.kind,
           ) ||
             (error.status ?? 0) >= 500);
-        if (epoch.current !== expected) return;
+        if (epoch.current !== expected) {
+          const intent = rotationIntent.current;
+          if (uncertain && intent)
+            setOutcome({
+              rotationKey: intent.key,
+              principal: intent.principal,
+              reviewed: false,
+            });
+          return;
+        }
         if (uncertain)
           setOutcome({
             resolve: recover,
             verify,
-            rotationKey,
+            rotationKey: rotationIntent.current?.key ?? rotationKey,
             principal,
             reviewed: false,
           });
@@ -280,6 +315,13 @@ export function IdentityPanel() {
           error instanceof ApiError &&
           [401, 403].includes(error.status ?? 0)
         ) {
+          const intent = rotationIntent.current;
+          if (mutation && intent)
+            setOutcome({
+              rotationKey: intent.key,
+              principal: intent.principal,
+              reviewed: false,
+            });
           clear();
           setSession(null);
         }
@@ -292,8 +334,10 @@ export function IdentityPanel() {
           );
         }
       } finally {
-        pending.current = false;
-        setBusy(false);
+        if (epoch.current === expected) {
+          pending.current = false;
+          setBusy(false);
+        }
       }
     })();
   }
@@ -335,6 +379,7 @@ export function IdentityPanel() {
         return;
       }
       if (epoch.current === expected) {
+        if (outcome.rotationKey) rotationIntent.current = null;
         setOutcome(undefined);
         setFeedback(
           t(
@@ -369,8 +414,10 @@ export function IdentityPanel() {
         );
       }
     } finally {
-      pending.current = false;
-      setBusy(false);
+      if (epoch.current === expected) {
+        pending.current = false;
+        setBusy(false);
+      }
     }
   }
 
@@ -514,30 +561,39 @@ export function IdentityPanel() {
             )}
           </p>
           {outcome.rotationKey ? (
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                const formElement = event.currentTarget;
-                const password = String(
-                  new FormData(formElement).get("receipt_password") ?? "",
-                );
-                formElement.reset();
-                void recoverOutcome(password);
-              }}
-            >
-              {field(
-                "receipt_password",
-                t(
-                  "Current password for receipt check",
-                  "كلمة المرور الحالية للتحقق من الإيصال",
-                ),
-                "password",
-                "current-password",
-              )}
-              <button type="submit" disabled={busy}>
-                {t("Check rotation receipt", "التحقق من إيصال الاستبدال")}
-              </button>
-            </form>
+            session ? (
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const formElement = event.currentTarget;
+                  const password = String(
+                    new FormData(formElement).get("receipt_password") ?? "",
+                  );
+                  formElement.reset();
+                  void recoverOutcome(password);
+                }}
+              >
+                {field(
+                  "receipt_password",
+                  t(
+                    "Current password for receipt check",
+                    "كلمة المرور الحالية للتحقق من الإيصال",
+                  ),
+                  "password",
+                  "current-password",
+                )}
+                <button type="submit" disabled={busy}>
+                  {t("Check rotation receipt", "التحقق من إيصال الاستبدال")}
+                </button>
+              </form>
+            ) : (
+              <p>
+                {t(
+                  "Sign in again to resolve this request. Its receipt key is retained; sensitive responses are discarded.",
+                  "سجّل الدخول مجددًا لحسم هذا الطلب. احتُفظ بمفتاح إيصال العملية وتُهمل الاستجابات الحساسة.",
+                )}
+              </p>
+            )
           ) : (
             <button
               type="button"
@@ -554,6 +610,7 @@ export function IdentityPanel() {
               type="button"
               disabled={busy}
               onClick={() => {
+                rotationIntent.current = null;
                 setOutcome(undefined);
                 setFeedback(
                   t(
@@ -615,27 +672,31 @@ export function IdentityPanel() {
                 key={mode}
                 className="grid gap-2"
                 onSubmit={(e) =>
-                  form(e, async (data) => {
-                    await api.bootstrapCsrf();
-                    if (mode === "activate") {
-                      await identityApi.activate(data);
-                      return () => {
-                        setMode("login");
-                        setFeedback(
-                          t(
-                            "Account activated. Sign in.",
-                            "تم تفعيل الحساب. سجّل الدخول.",
-                          ),
-                        );
-                      };
-                    }
-                    if (mode === "recover") await identityApi.recover(data);
-                    const result =
-                      mode === "recover"
-                        ? await identityApi.me()
-                        : await identityApi.login(data);
-                    return () => setSession(result.body.data);
-                  })
+                  form(
+                    e,
+                    async (data) => {
+                      await api.bootstrapCsrf();
+                      if (mode === "activate") {
+                        await identityApi.activate(data);
+                        return () => {
+                          setMode("login");
+                          setFeedback(
+                            t(
+                              "Account activated. Sign in.",
+                              "تم تفعيل الحساب. سجّل الدخول.",
+                            ),
+                          );
+                        };
+                      }
+                      if (mode === "recover") await identityApi.recover(data);
+                      const result =
+                        mode === "recover"
+                          ? await identityApi.me()
+                          : await identityApi.login(data);
+                      return () => setSession(result.body.data);
+                    },
+                    mode !== "login",
+                  )
                 }
               >
                 {field(

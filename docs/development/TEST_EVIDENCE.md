@@ -258,3 +258,31 @@ enables a distinct explicit replacement action; denied access and network or
 contract failures retain the unresolved intent. FA-31–FA-35 remain accepted
 within their independently reviewed synthetic scope. DEP-017, DEP-018,
 DEP-022, F14-API-013 and other applicable operational gates remain open.
+
+### IDENTITY-02 — FA-30 session-expiry follow-up
+
+Owner-accepted base: `21a1934053d03c56137768438e458f92b0fd9515`.
+This completes the tracked FA-30 follow-up before reusing the affected Admin
+Web identity path. It is part of FA-30, not a separate correction round.
+
+| Command | Actual result |
+| --- | --- |
+| `npm ci` in `admin-web/` | PASS. 363 packages installed; audit reported zero vulnerabilities. npm emitted the existing ESLint deprecation notice. |
+| `npm exec prettier -- --write src/features/identity/IdentityPanel.tsx src/features/identity/IdentityContinuity.test.tsx` | PASS. |
+| `npm run lint` | PASS. |
+| `npm run format:check` | PASS. |
+| `npm run typecheck` | PASS. |
+| `npm test` | PASS. 37 tests across five files. Two new fake-timer regressions cover cancelled and late-success rotation outcomes after full session expiry, explicit login before the stale request settles, discarding one-time codes, and receipt lookup using the original key plus a newly entered password. |
+| `$env:VITE_ADMIN_IDENTITY_SYNTHETIC='true'; npm run build` | PASS. The Admin Web bundle built. Existing Zod annotation notices and the 515.79 kB chunk-size warning remain. |
+| GitHub Actions, deployment, real accounts and browser acceptance | NOT RUN / NOT USED. Owner requires local-first checks; operational gates remain open. |
+
+The component now records only the original receipt key and principal as safe
+intent metadata when rotation begins. On complete session expiry it clears
+protected state and permits login while preserving that metadata. Receipt
+lookup remains unavailable until the user signs in again; it then requires a
+freshly entered current password. A late response cannot restore one-time
+recovery codes or clear a newer login's pending state. The response body and
+submitted password are not retained.
+The first new regression run exposed that expiry could happen before the
+receipt outcome was recorded; the implementation was corrected and the final
+37-test run passed.

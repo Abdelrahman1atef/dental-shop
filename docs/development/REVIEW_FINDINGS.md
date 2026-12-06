@@ -116,7 +116,7 @@ security design and synthetic-only boundary remain in force.
 | ID | Correction and closure evidence |
 | --- | --- |
 | FA-29 | Final focused correction: each session, MFA and fresh-MFA deadline invalidates in-flight callbacks before clearing affected protected data. A `/me` response already past its deadline is sanitized before entering state. Same-session enrollment continuity and the one-time code acknowledgement flow remain. Delayed-response fake-timer regressions cover MFA and fresh-MFA deadline crossings. |
-| FA-30 | Final focused correction: uncertain recovery-code rotation retains only its original idempotency key. Receipt lookup reuses that key with a newly entered current password, performs no new effect, and distinguishes confirmed, absent (404), denied and network/contract uncertainty. The intent survives lookup failures and MFA step-up; only an explicit action after an absent receipt permits a replacement operation. Focused component regressions cover these paths. |
+| FA-30 | Owner accepted the receipt-recovery correction with a tracked follow-up. The affected component now retains the original idempotency key and principal independently of sensitive response disposal, allows explicit sign-in after complete session expiry, and resumes receipt-only lookup with a newly entered current password. It does not retain the submitted password or display stale one-time codes. Focused regressions cover cancelled and late-success outcomes across full session expiry and reauthentication. This follow-up is recorded under FA-30 and is not a separate correction round. |
 | FA-31 | Shared admin input boundary rejects duplicate decoded JSON keys, malformed or non-object JSON, query/body mixing and unknown or invalid fields. Strict path/CSRF/idempotency/version handling and localized correlation remain. |
 | FA-32 | Verified offline aggregate of 10,898 local digests replaces the small list. Bootstrap, activation and password change share the same check and reject unavailable or corrupt bundles. [Provenance, license and update process](ADMIN_PASSWORD_BLOCKLIST.md). |
 | FA-33 | Durable bounded security-denial audit executes outside aborted business transactions, using safe reason codes and correlation. Retention classifies denied attempts and honors holds; injected hold-store failure proves disposal rollback. |
@@ -130,3 +130,38 @@ complete parallel HTTP operations, real browser/deployment isolation or
 authenticated customer acceptance are claimed. F14-API-013 remains gated.
 Operational notifications, audit access and backup/restore procedures and legal
 retention approval remain open.
+
+### Owner acceptance of IDENTITY-02
+
+On 2026-12-06 the owner accepted IDENTITY-02 at
+`21a1934053d03c56137768438e458f92b0fd9515` for **synthetic progression**.
+FA-29 and FA-31–FA-35 are accepted in the reviewed synthetic scope. FA-30 is
+accepted with the tracked session-expiry follow-up above. The follow-up and its
+affected regression tests were completed before reusing the Admin Web identity
+path. This acceptance does not close privacy, security, consumer integration,
+operational, or real-account gates.
+
+## IDENTITY-03 — roadmap scope and decision blockers
+
+The roadmap's next F01/F14 identity slice includes runtime current-principal,
+authentication/session and consumer integration evidence. The currently
+approved source does not authorize operational activation or close the
+following decisions and evidence gates. Block only the affected integration
+sub-scope; synthetic contract and component work may proceed where it does not
+depend on them.
+
+| Gate | What blocks affected implementation or acceptance |
+| --- | --- |
+| DEP-022 | Approve customer identification, verification and recovery mechanism, including provider/channel where applicable, before customer registration, authentication, recovery or mobile-change runtime behavior. Egyptian mobile remains required and email optional; do not infer OTP. |
+| DEP-018 / S04-G01 / F14-API-013 | First-owner provisioning, TOTP and recovery design are already approved for the synthetic scope. Before operational integration, approve the final deployment session/cookie topology and exact credential behavior; approve the least-privilege grant mapping used by F14-API-013. |
+| DEP-017 | Legal/Privacy, Security and Finance approval of the applicable records schedule, data-rights and disposal model, with authorized audit access and tested hold/disposal/backup-restore procedures, before operational identity acceptance. The limited engineering baseline is not legal approval. |
+| DEP-016 | Resolve recovery targets and approve a restore plan before relying on audit/identity evidence operationally. |
+
+After those decisions, S03-G03/G04 and S04-G03/G04 still require runtime
+evidence for session/CSRF isolation, expiry/revocation, credential channel
+separation, current grants/MFA and safe consumer behavior. Synthetic
+route/fixture results do not satisfy deployed/browser integration evidence.
+
+No further owner decision is needed for the completed FA-30 code follow-up.
+Operational runtime implementation remains blocked only in the affected scopes
+above. Preserve the distinct synthetic and operational boundaries.
