@@ -162,6 +162,7 @@ interface MutationOptions extends RequestOptions {
   body?: unknown;
   ifMatch?: string;
   idempotencyKey?: string;
+  receiptOnly?: boolean;
 }
 
 async function send<T>(
@@ -182,6 +183,7 @@ async function send<T>(
       headers: {
         "If-Match": options.ifMatch,
         "Idempotency-Key": options.idempotencyKey,
+        "X-Idempotency-Recovery": options.receiptOnly ? "1" : undefined,
       },
     });
   } catch (error) {

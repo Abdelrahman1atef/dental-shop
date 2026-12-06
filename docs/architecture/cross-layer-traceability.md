@@ -12,3 +12,10 @@ BR-056/057 and PERM-21 to the admin MySQL slice, Laravel identity boundary,
 Admin Web client and [synthetic acceptance evidence](../development/TEST_EVIDENCE.md#identity-02-implementation-verification).
 The effective registry preserves the original F14 operation IDs and adds
 F14-API-025–033 under the approved design delta. F14-API-013 remains gated.
+
+
+[FA-29–FA-35](../development/REVIEW_FINDINGS.md#identity-02--independent-review-corrections-fa-29fa-35)
+attach local evidence to F14 authentication, staff command and recovery contracts,
+S03-G05/G06/G14 and S05-R05/R06. Receipt-only recovery retains the approved
+operation IDs. It cannot initiate an effect on a missing receipt. See the
+[correction evidence](../development/TEST_EVIDENCE.md#identity-02-independent-correction-evidence).

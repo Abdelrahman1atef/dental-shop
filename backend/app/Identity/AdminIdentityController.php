@@ -40,7 +40,6 @@ final class AdminIdentityController
             $session = $this->transportSession($request);
             $user = $this->byUsername($data['username']);
             if (! $this->identity->validPassword($user, $data['password'])) {
-                $this->identity->audit('login_attempt', null, null, $request, 'denied', 'invalid_credentials');
 
                 return null;
             }
@@ -114,7 +113,7 @@ final class AdminIdentityController
             abort_unless($factor && Carbon::parse($factor->enrollment_expires_at)->gt(now()), 401);
             $step = $this->totpStep($factor, $data['proof']);
             if ($step === null) {
-                return $this->mfaFailure($user, $request);
+                return $this->mfaFailure();
             }
             DB::table('auth_factors')->where('id', $factor->id)->update([
                 'enrollment_state' => 'active', 'last_accepted_step' => $step, 'verified_at' => now(),
@@ -160,7 +159,7 @@ final class AdminIdentityController
             abort_unless($challenge && $factor && Carbon::parse($challenge->expires_at)->gt(now()), 401);
             $step = $this->totpStep($factor, $data['proof']);
             if ($step === null) {
-                return $this->mfaFailure($user, $request);
+                return $this->mfaFailure();
             }
             DB::table('admin_security_proofs')->where('id', $challenge->id)->update(['consumed_at' => now()]);
             DB::table('auth_factors')->where('id', $factor->id)->update(['last_accepted_step' => $step, 'updated_at' => now()]);
@@ -437,25 +436,38 @@ final class AdminIdentityController
     private function idempotent(Request $request, stdClass $actor, string $operation, array $input, int $status, callable $effect, ?string $staffId = null): Response
     {
         $key = $request->header('Idempotency-Key');
-        abort_unless(is_string($key) && preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/i', $key), 400);
+        abort_unless(count($request->headers->all('Idempotency-Key')) === 1 && is_string($key) && preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/i', $key), 400);
         ksort($input);
         $hash = hash('sha256', json_encode([$input, $request->header('If-Match')], JSON_THROW_ON_ERROR));
         $query = DB::table('admin_identity_replays')->where('actor_id', $actor->id)->where('operation', $operation)
             ->where('request_key', strtolower($key));
+        $recovery = $request->headers->all('X-Idempotency-Recovery');
+        abort_unless($recovery === [] || $recovery === ['1'], 400);
         $stored = $query->first();
+        abort_if($recovery !== [] && ! $stored, 404);
         if ($stored) {
             if (! hash_equals($stored->request_hash, $hash)) {
                 $this->conflict('IDEMPOTENCY_CONFLICT');
             }
             $data = json_decode($stored->safe_result, true, flags: JSON_THROW_ON_ERROR);
-            if (isset($data['user_id'])) {
+            $savedEtag = $data['_etag'] ?? null;
+            unset($data['_etag']);
+            if ($staffId !== null && str_starts_with($operation, 'disable:')) {
+                $data = $this->identity->projection($this->staff($staffId));
+            } elseif (isset($data['user_id'])) {
                 $data['user'] = $this->identity->projection($this->staff($data['user_id']));
                 unset($data['user_id']);
             }
         } else {
             $data = $effect();
             $safe = $data;
-            if (isset($safe['user'])) {
+            $savedEtag = $staffId === null ? null : $this->etag($this->staff($staffId), $actor);
+            if ($savedEtag !== null) {
+                $safe['_etag'] = $savedEtag;
+            }
+            if ($staffId !== null && str_starts_with($operation, 'disable:')) {
+                $safe = ['_etag' => $savedEtag, 'user_id' => $staffId];
+            } elseif (isset($safe['user'])) {
                 $safe['user_id'] = $safe['user']['id'];
                 unset($safe['user']);
             }
@@ -472,7 +484,14 @@ final class AdminIdentityController
         }
         $response = $this->ok($data, $status);
         if ($staffId !== null) {
-            $response->header('ETag', $this->etag($this->staff($staffId), $actor));
+            // A replayed entity is projected from current authorized state. A
+            // historical issuance receipt instead keeps its original validator.
+            $etag = $stored && array_key_exists('id', $data)
+                ? $this->etag($this->staff($staffId), $actor)
+                : $savedEtag;
+            if ($etag !== null) {
+                $response->header('ETag', $etag);
+            }
         }
 
         return $response;
@@ -489,7 +508,13 @@ final class AdminIdentityController
 
     private function staffProjection(stdClass $staff): array
     {
-        return $this->identity->projection($staff) + ['activation_pending' => $staff->password_hash === null];
+        return $this->identity->projection($staff) + [
+            'activation_pending' => $staff->password_hash === null,
+            'activation_code_issued' => $this->identity->currentProof($staff, 'activation')
+                ->where('expires_at', '>', now())->exists(),
+            'recovery_authorization_issued' => $this->identity->currentProof($staff, 'staff_recovery')
+                ->where('expires_at', '>', now())->exists(),
+        ];
     }
 
     private function etag(stdClass $staff, stdClass $owner): string
@@ -505,6 +530,8 @@ final class AdminIdentityController
     {
         $header = $request->header('If-Match');
         abort_unless(is_string($header), 428);
+        abort_unless(count($request->headers->all('If-Match')) === 1
+            && preg_match('/\A"v[1-9][0-9]*-[^\x00-\x20"\x7f]+"\z/', $header), 412);
         abort_unless(hash_equals($this->etag($staff, $owner), $header), 412);
     }
 
@@ -519,7 +546,10 @@ final class AdminIdentityController
         $session = $this->identity->session($request);
         abort_unless($session, 401);
 
-        return [$this->identity->user($session), $session];
+        $user = $this->identity->user($session);
+        $request->attributes->set('adminAuditActor', $user);
+
+        return [$user, $session];
     }
 
     private function auditProjection(stdClass $event): array
@@ -548,6 +578,7 @@ final class AdminIdentityController
             abort_unless($current, 401);
             $this->identity->csrf($request, $current);
             $user = $this->identity->user($current, true);
+            $request->attributes->set('adminAuditActor', $user);
             $session = $this->identity->session($request, true);
             abort_unless($session && (string) $session->auth_version === (string) $user->auth_version, 401);
             $response = $handle($session, $user);
@@ -600,10 +631,7 @@ final class AdminIdentityController
             if ($factor->last_accepted_step !== null && $step <= (int) $factor->last_accepted_step) {
                 continue;
             }
-            $hash = hash_hmac('sha1', pack('J', $step), $seed, true);
-            $offset = ord($hash[19]) & 15;
-            $number = (unpack('N', substr($hash, $offset, 4))[1] & 0x7FFFFFFF) % 1000000;
-            if (hash_equals(sprintf('%06d', $number), $proof)) {
+            if (hash_equals(AdminIdentity::totpForStep($seed, $step), $proof)) {
                 return $step;
             }
         }
@@ -619,30 +647,21 @@ final class AdminIdentityController
         return implode('', array_map(fn ($part) => $alphabet[bindec(str_pad($part, 5, '0'))], str_split($bits, 5)));
     }
 
-    private function mfaFailure(stdClass $user, Request $request): JsonResponse
+    private function mfaFailure(): JsonResponse
     {
-        $this->identity->audit('mfa_attempt', $user, (string) $user->id, $request, 'denied', 'invalid_proof');
 
-        return response()->json(['status' => false, 'message' => 'Invalid credentials.', 'code' => 'UNAUTHENTICATED', 'data' => null], 401)
+        return response()->json(['status' => false, 'message' => __('api.UNAUTHENTICATED'), 'code' => 'UNAUTHENTICATED', 'data' => null], 401)
             ->header('Cache-Control', 'no-store');
     }
 
     private function input(Request $request, array $rules): array
     {
-        if (! $request->isMethodSafe() && $request->getContent() !== '') {
-            abort_unless($request->isJson(), 415);
-            try {
-                $body = json_decode($request->getContent(), flags: JSON_THROW_ON_ERROR);
-            } catch (\JsonException) {
-                abort(400);
-            }
-            abort_unless($body instanceof stdClass, 400);
-        }
-        if (array_diff(array_keys($request->all()), array_keys($rules)) !== []) {
-            throw ValidationException::withMessages(['request' => ['Unexpected input.']]);
+        $data = IdentityInput::read($request);
+        if (array_diff(array_keys($data), array_keys($rules)) !== []) {
+            throw ValidationException::withMessages(['request' => [__('api.VALIDATION_ERROR')]]);
         }
 
-        return $request->validate($rules);
+        return validator($data, $rules)->validate();
     }
 
     private function codeRule(): string
@@ -661,7 +680,7 @@ final class AdminIdentityController
     private function conflict(string $code): never
     {
         throw new HttpResponseException(response()->json([
-            'status' => false, 'message' => 'The request conflicts with current state.', 'code' => $code, 'data' => null,
+            'status' => false, 'message' => __('api.'.$code), 'code' => $code, 'data' => null,
         ], 409)->header('Cache-Control', 'no-store'));
     }
 

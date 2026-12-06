@@ -13,7 +13,11 @@ const user = z.object({
   version: z.int().min(1).max(4294967295),
   role_codes: z.array(z.string()),
 });
-const staff = user.extend({ activation_pending: z.boolean() });
+const staff = user.extend({
+  activation_pending: z.boolean(),
+  activation_code_issued: z.boolean(),
+  recovery_authorization_issued: z.boolean(),
+});
 const session = z.object({
   user,
   mfa_required: z.boolean(),
@@ -24,6 +28,10 @@ const session = z.object({
     "mfa_required",
     "recovery_enrollment",
   ]),
+  session_context: z.string().regex(/^[0-9a-f]{64}$/),
+  expires_at: z.iso.datetime(),
+  mfa_expires_at: z.iso.datetime().nullable(),
+  fresh_mfa_expires_at: z.iso.datetime().nullable(),
   owner_security_access: z.object({
     staff_onboarding: z.boolean(),
     staff_recovery: z.boolean(),
@@ -140,13 +148,13 @@ export const identityApi = {
       success(z.object({ mfa_verified: z.literal(true) })),
       { body: { proof: totp.parse(proof) } },
     ),
-  rotate: (currentPassword: string) =>
+  rotate: (currentPassword: string, key: string) =>
     api.mutate(
       "POST",
       "/admin/auth/recovery-codes/rotate",
       success(savedCodes),
       {
-        idempotencyKey: crypto.randomUUID(),
+        idempotencyKey: key,
         body: { current_password: password.parse(currentPassword) },
       },
     ),
@@ -167,19 +175,25 @@ export const identityApi = {
   list: () => api.list("/admin/users", paginated(staff)),
   detail: (id: string) =>
     api.get(`/admin/users/${identifier.parse(id)}`, success(staff)),
-  create: (body: unknown) =>
+  create: (body: unknown, key: string, receiptOnly = false) =>
     api.mutate("POST", "/admin/users", success(issued.extend({ user })), {
-      idempotencyKey: crypto.randomUUID(),
+      idempotencyKey: key,
+      receiptOnly,
       body: z
         .strictObject({ username, display_name: z.string().min(1).max(150) })
         .parse(body),
     }),
-  issueActivation: (id: string, ifMatch: string) =>
+  issueActivation: (
+    id: string,
+    ifMatch: string,
+    key: string,
+    receiptOnly = false,
+  ) =>
     api.mutate(
       "POST",
       `/admin/users/${identifier.parse(id)}/activation-code`,
       success(issued),
-      { ifMatch, idempotencyKey: crypto.randomUUID(), body: {} },
+      { ifMatch, idempotencyKey: key, receiptOnly, body: {} },
     ),
   cancelActivation: (id: string, ifMatch: string) =>
     api.mutate(
@@ -188,7 +202,12 @@ export const identityApi = {
       success(revoked),
       { ifMatch },
     ),
-  issueRecovery: (id: string, ifMatch: string) =>
+  issueRecovery: (
+    id: string,
+    ifMatch: string,
+    key: string,
+    receiptOnly = false,
+  ) =>
     api.mutate(
       "POST",
       `/admin/users/${identifier.parse(id)}/recovery-authorizations`,
@@ -200,7 +219,8 @@ export const identityApi = {
       ),
       {
         ifMatch,
-        idempotencyKey: crypto.randomUUID(),
+        idempotencyKey: key,
+        receiptOnly,
         body: { reason_code: "PHONE_AND_CODE_LOST" },
       },
     ),
@@ -211,14 +231,21 @@ export const identityApi = {
       success(revoked),
       { ifMatch },
     ),
-  disable: (id: string, ifMatch: string, reason: string) =>
+  disable: (
+    id: string,
+    ifMatch: string,
+    reason: string,
+    key: string,
+    receiptOnly = false,
+  ) =>
     api.mutate(
       "POST",
       `/admin/users/${identifier.parse(id)}/disable`,
       success(user),
       {
         ifMatch,
-        idempotencyKey: crypto.randomUUID(),
+        idempotencyKey: key,
+        receiptOnly,
         body: { reason: z.string().min(1).max(500).parse(reason) },
       },
     ),

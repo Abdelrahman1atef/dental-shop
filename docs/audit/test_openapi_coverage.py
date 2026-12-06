@@ -114,6 +114,8 @@ class ContractTests(unittest.TestCase):
                               dict(locale="fr"), dict(email="bad"), dict(version=0),
                               dict(version=2 ** 32), dict(password_hash="fixture"))),
             ("/admin/me", dict(user=admin, mfa_required=True, mfa_verified=False, stage="mfa_required",
+                              session_context="a" * 64, expires_at="2099-01-01T00:00:00Z",
+                              mfa_expires_at=None, fresh_mfa_expires_at=None,
                               owner_security_access=dict(staff_onboarding=False, staff_recovery=False,
                                                          staff_security_management=False)),
              (dict(user=admin | dict(id=1)), dict(user=admin | dict(id="18446744073709551616")),
@@ -224,6 +226,84 @@ class ContractTests(unittest.TestCase):
         responses["404"] = responses.pop("403")
         with self.assertRaisesRegex(ValueError, "incorrect response statuses"):
             validate_coverage(self.draft, self.records)
+
+    def test_approved_admin_additions_preserve_requests_responses_and_headers(self):
+        token = "A" * 43
+        date = "2026-12-06T12:00:00Z"
+        operations = (
+            (25, "post", "/admin/auth/mfa/enrollment/start", {},
+             dict(provisioning_uri="otpauth://totp/fixture", expires_at=date), True, False, False),
+            (26, "post", "/admin/users/{id}/activation-code", {},
+             dict(activation_code=token, expires_at=date), True, True, True),
+            (27, "delete", "/admin/users/{id}/activation-code", {},
+             dict(revoked=True), False, True, False),
+            (28, "post", "/admin/auth/activate",
+             dict(username="fixture", activation_code=token, password="long synthetic phrase"),
+             dict(activated=True), False, False, False),
+            (29, "post", "/admin/users/{id}/recovery-authorizations", dict(reason_code="PHONE_AND_CODE_LOST"),
+             dict(recovery_code=token, expires_at=date), True, True, True),
+            (30, "delete", "/admin/users/{id}/recovery-authorizations/current", {},
+             dict(revoked=True), False, True, False),
+            (31, "post", "/admin/auth/recovery", dict(username="fixture", password="long synthetic phrase",
+             method="owner_emergency", code=token), dict(stage="recovery_enrollment", expires_at=date),
+             False, False, False),
+            (32, "post", "/admin/auth/recovery-codes/rotate", dict(current_password="long synthetic phrase"),
+             dict(recovery_code=None, emergency_code=None), True, False, True),
+            (33, "post", "/admin/auth/password/change",
+             dict(current_password="long synthetic phrase", new_password="another synthetic phrase"),
+             dict(changed=True), False, False, False),
+        )
+        from validate_openapi_coverage import contract_object
+        for number, method, path, payload, data, secret, versioned, idem in operations:
+            with self.subTest(number=number):
+                operation = self.draft["paths"][path][method]
+                self.assertEqual(operation["operationId"], f"F14-API-{number:03}")
+                self.assertEqual(operation["security"], [
+                    {"AdminTransport" if number in (28, 31) else "AdminWebSession": []}
+                ])
+                headers = {p["name"] for p in operation["parameters"] if p["in"] == "header" and p["required"]}
+                self.assertIn("X-Admin-CSRF", headers)
+                self.assertEqual("If-Match" in headers, versioned)
+                self.assertEqual("Idempotency-Key" in headers, idem)
+                receipt = next((p for p in operation["parameters"] if p["name"] == "X-Idempotency-Recovery"), None)
+                self.assertEqual(receipt is not None, idem)
+                if receipt is not None:
+                    self.assertEqual(receipt["schema"], {"const": "1"})
+                    self.assertFalse(receipt["required"])
+                    self.assertIn("404", operation["responses"])
+                if payload:
+                    request = operation["requestBody"]["content"]["application/json"]["schema"]
+                    validator = Draft202012Validator(request, format_checker=FormatChecker())
+                    self.assertTrue(validator.is_valid(payload))
+                    self.assertFalse(validator.is_valid(payload | dict(extra=True)))
+                    incomplete = dict(payload)
+                    incomplete.pop(next(iter(incomplete)))
+                    self.assertFalse(validator.is_valid(incomplete))
+                result = operation["responses"]["200"]
+                self.assertIn("X-Request-ID", result["headers"])
+                self.assertEqual("Cache-Control" in result["headers"], secret)
+                self.assertEqual("ETag" in result["headers"], versioned)
+                schema = result["content"]["application/json"]["schema"]
+                validator = Draft202012Validator(schema, format_checker=FormatChecker())
+                envelope = dict(status=True, message="", data=data)
+                self.assertTrue(validator.is_valid(envelope))
+                self.assertFalse(validator.is_valid(envelope | dict(data=data | dict(password_hash="fixture"))))
+                unauthorized = contract_object(self.draft, operation["responses"]["401"])
+                unauthorized_schema = unauthorized["content"]["application/json"]["schema"]
+                self.assertEqual(unauthorized_schema["properties"]["code"], {"const": "UNAUTHENTICATED"})
+                throttled = contract_object(self.draft, operation["responses"]["429"])
+                self.assertTrue(throttled["headers"]["Retry-After"]["required"])
+
+    def test_admin_mutations_reject_crossed_credentials_and_missing_csrf_header(self):
+        path = "/admin/auth/recovery"
+        draft = deepcopy(self.draft)
+        draft["paths"][path]["post"]["security"] = [{"CustomerWebSession": []}]
+        with self.assertRaisesRegex(ValueError, "incorrect admin credential channel"):
+            validate_coverage(draft, self.records)
+        draft = deepcopy(self.draft)
+        draft["paths"][path]["post"]["parameters"] = []
+        with self.assertRaisesRegex(ValueError, "missing admin CSRF binding"):
+            validate_coverage(draft, self.records)
 
     def test_identity_selector_is_rejected(self):
         self.draft["paths"]["/me"]["parameters"] = [

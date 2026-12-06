@@ -1,10 +1,11 @@
 <?php
 
 use App\Identity\AdminIdentityController;
+use App\Identity\AuditIdentityFailures;
 use Illuminate\Support\Facades\Route;
 
 if (app()->environment('testing') && config('admin_identity.enabled')) {
-    Route::prefix('admin')->controller(AdminIdentityController::class)->group(function (): void {
+    Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(AdminIdentityController::class)->group(function (): void {
         Route::post('auth/login', 'login');
         Route::post('auth/logout', 'logout');
         Route::get('me', 'me');

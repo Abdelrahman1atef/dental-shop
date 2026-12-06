@@ -385,3 +385,24 @@ bootstrap or modify the database to bypass the approved policy.
 ## Implementation handoff
 
 [Single English implementation prompt](IDENTITY-02_IMPLEMENTATION_PROMPT.md).
+
+### Independent-review compatibility corrections
+
+AdminSession adds an opaque, non-authenticating session context marker and
+server-derived expiry timestamps. They support same-session polling and
+client-side disposal. Only the server determines access and timestamps cannot
+renew the underlying clocks. The staff-detail projection exposes non-secret
+booleans for a currently usable activation code and staff recovery authorization,
+so the owner can verify cancellation through an authorized read.
+
+An issuance replay returns only the redacted original receipt and its issuance
+ETag. It does not attach a later aggregate ETag to the historical receipt.
+A replay that returns an entity instead projects current authorized state
+and derives the ETag from that same aggregate view. The original successful
+status and logical outcome are retained. The client keeps safe intent and
+precondition in memory until an explicit resolution, and never redraws codes
+from an outcome-resolution request. The original request inputs and version
+precondition are sent only after explicit owner action with
+\`X-Idempotency-Recovery: 1\`. The authorized lookup returns the recorded
+redacted receipt or 404 if absent, and cannot initiate an effect. Code
+replacement or rotation remains explicit.

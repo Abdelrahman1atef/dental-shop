@@ -15,7 +15,9 @@ final class IdentityRetention
         $attempts = ['identity.login_attempt', 'identity.mfa_attempt'];
         $lifecycle = ['identity.owner_provisioned', 'identity.staff_created', 'identity.staff_activated', 'identity.staff_disabled',
             'identity.mfa_enrolled', 'identity.password_changed', 'identity.recovery_started', 'identity.recovery_codes_rotated',
-            'identity.activation_issued', 'identity.activation_revoked', 'identity.staff_recovery_issued', 'identity.staff_recovery_revoked'];
+            'identity.activation_issued', 'identity.activation_revoked', 'identity.staff_recovery_issued', 'identity.staff_recovery_revoked',
+            'identity.activation_attempt', 'identity.recovery_attempt', 'identity.password_change_attempt',
+            'identity.security_operation_denied'];
 
         DB::transaction(function () use ($attempts, $lifecycle, $now): void {
             $events = DB::table('audit_events')->where(function ($query) use ($attempts, $lifecycle, $now): void {

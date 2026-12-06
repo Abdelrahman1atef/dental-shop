@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'ADMIN_PASSWORD_POLICY' => 'Choose a different password of 15–128 characters.',
+    'MFA_REQUIRED' => 'MFA verification required.',
+    'INVALID_STATE_TRANSITION' => 'The request conflicts with current state.',
+    'IDEMPOTENCY_CONFLICT' => 'The idempotency key was used for a different request.',
     'BAD_REQUEST' => 'Invalid request.',
     'UNAUTHENTICATED' => 'Authentication is required.',
     'FORBIDDEN' => 'Access is denied.',

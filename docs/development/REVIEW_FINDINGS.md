@@ -105,3 +105,28 @@ disposal/hold handling, backup restores and applicable legal/financial retention
 before real-account use. DEP-017 is partially decided, not legally closed.
 DEP-018 and applicable security and consumer runtime gates remain open for
 independent review and operational evidence.
+
+
+## IDENTITY-02 — independent review corrections FA-29–FA-35
+
+The reviewer returned **CHANGES_REQUIRED** for
+\`8ad832145dd328b171ed8ac3298d77a500d7db20\`. The approved business and
+security design and synthetic-only boundary remain in force.
+
+| ID | Correction and closure evidence |
+| --- | --- |
+| FA-29 | Polling checks context and stage before clearing. Same-session enrollment/challenge survives, expiry still clears affected material, and detached issuance waits for secure-save acknowledgement. Distinct labels identify ordinary and owner emergency codes. Fake-timer tests cover polling, expiration, stale callbacks and explicit dismissal. |
+| FA-30 | Safe intents keep one volatile key and original inputs/preconditions. Unknown results block new mutations. Explicit receipt recovery is read-only at the effect boundary: a missing receipt returns 404. Non-idempotent recovery uses authorized current-state reads and explicit next actions; credentials are not retained. Component fixtures test repeat attempts for both network and contract failures. |
+| FA-31 | Shared admin input boundary rejects duplicate decoded JSON keys, malformed or non-object JSON, query/body mixing and unknown or invalid fields. Strict path/CSRF/idempotency/version handling and localized correlation remain. |
+| FA-32 | Verified offline aggregate of 10,898 local digests replaces the small list. Bootstrap, activation and password change share the same check and reject unavailable or corrupt bundles. [Provenance, license and update process](ADMIN_PASSWORD_BLOCKLIST.md). |
+| FA-33 | Durable bounded security-denial audit executes outside aborted business transactions, using safe reason codes and correlation. Retention classifies denied attempts and honors holds; injected hold-store failure proves disposal rollback. |
+| FA-34 | Replay checks current authorization, original key and input. Issuance receipts keep the original strong aggregate validator and redact codes. Fresh entity projections pair with their own validator. MySQL cases exercise intervening issuance, stale precondition, changed input, and revoked authorization. |
+| FA-35 | Contract cases check nine approved operation shapes, headers and credential channels. Independent RFC 6238 SHA-1 vectors verify the production TOTP calculation. Runtime and component fixtures cover transitions and current-state recovery. Registry IDs are unchanged. |
+
+See [executed correction evidence](TEST_EVIDENCE.md#identity-02-independent-correction-evidence).
+The existing competing-PDO bootstrap and activation tests demonstrate database
+locking only. Sequential route tests cover replay and one-use effects. No
+complete parallel HTTP operations, real browser/deployment isolation or
+authenticated customer acceptance are claimed. F14-API-013 remains gated.
+Operational notifications, audit access and backup/restore procedures and legal
+retention approval remain open.

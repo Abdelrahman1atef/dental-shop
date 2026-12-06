@@ -255,6 +255,9 @@
           },
           "415": {
             "$ref": "#/components/responses/Admin415UnsupportedMediaType"
+          },
+          "413": {
+            "$ref": "#/components/responses/Admin413TooLarge"
           }
         },
         "requestBody": {
@@ -381,6 +384,9 @@
           },
           "415": {
             "$ref": "#/components/responses/Admin415UnsupportedMediaType"
+          },
+          "413": {
+            "$ref": "#/components/responses/Admin413TooLarge"
           }
         }
       }
@@ -490,6 +496,9 @@
           },
           "415": {
             "$ref": "#/components/responses/Admin415UnsupportedMediaType"
+          },
+          "413": {
+            "$ref": "#/components/responses/Admin413TooLarge"
           }
         }
       }
@@ -601,6 +610,9 @@
           },
           "415": {
             "$ref": "#/components/responses/Admin415UnsupportedMediaType"
+          },
+          "413": {
+            "$ref": "#/components/responses/Admin413TooLarge"
           }
         },
         "requestBody": {
@@ -743,6 +755,9 @@
           },
           "415": {
             "$ref": "#/components/responses/Admin415UnsupportedMediaType"
+          },
+          "413": {
+            "$ref": "#/components/responses/Admin413TooLarge"
           }
         },
         "requestBody": {
@@ -929,6 +944,15 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "X-Idempotency-Recovery",
+            "in": "header",
+            "required": false,
+            "description": "Set to 1 for authorized receipt retrieval only; absent receipt returns 404 and cannot initiate an effect.",
+            "schema": {
+              "const": "1"
+            }
           }
         ],
         "responses": {
@@ -1033,6 +1057,12 @@
           },
           "415": {
             "$ref": "#/components/responses/Admin415UnsupportedMediaType"
+          },
+          "413": {
+            "$ref": "#/components/responses/Admin413TooLarge"
+          },
+          "404": {
+            "$ref": "#/components/responses/Admin404MissingReceipt"
           }
         },
         "requestBody": {
@@ -1208,6 +1238,15 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "X-Idempotency-Recovery",
+            "in": "header",
+            "required": false,
+            "description": "Set to 1 for authorized receipt retrieval only; absent receipt returns 404 and cannot initiate an effect.",
+            "schema": {
+              "const": "1"
+            }
           }
         ],
         "responses": {
@@ -1289,6 +1328,9 @@
           },
           "415": {
             "$ref": "#/components/responses/Admin415UnsupportedMediaType"
+          },
+          "413": {
+            "$ref": "#/components/responses/Admin413TooLarge"
           }
         },
         "requestBody": {
@@ -1366,6 +1408,15 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "X-Idempotency-Recovery",
+            "in": "header",
+            "required": false,
+            "description": "Set to 1 for authorized receipt retrieval only; absent receipt returns 404 and cannot initiate an effect.",
+            "schema": {
+              "const": "1"
+            }
           }
         ],
         "responses": {
@@ -1447,6 +1498,9 @@
           },
           "415": {
             "$ref": "#/components/responses/Admin415UnsupportedMediaType"
+          },
+          "413": {
+            "$ref": "#/components/responses/Admin413TooLarge"
           }
         },
         "requestBody": {
@@ -1837,6 +1891,9 @@
           },
           "415": {
             "$ref": "#/components/responses/Admin415UnsupportedMediaType"
+          },
+          "413": {
+            "$ref": "#/components/responses/Admin413TooLarge"
           }
         }
       }
@@ -1891,6 +1948,15 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Idempotency-Recovery",
+            "in": "header",
+            "required": false,
+            "description": "Set to 1 for authorized receipt retrieval only; absent receipt returns 404 and cannot initiate an effect.",
+            "schema": {
+              "const": "1"
             }
           }
         ],
@@ -2008,6 +2074,9 @@
           },
           "415": {
             "$ref": "#/components/responses/Admin415UnsupportedMediaType"
+          },
+          "413": {
+            "$ref": "#/components/responses/Admin413TooLarge"
           }
         }
       },
@@ -2139,6 +2208,9 @@
           },
           "415": {
             "$ref": "#/components/responses/Admin415UnsupportedMediaType"
+          },
+          "413": {
+            "$ref": "#/components/responses/Admin413TooLarge"
           }
         }
       }
@@ -2238,6 +2310,9 @@
           },
           "415": {
             "$ref": "#/components/responses/Admin415UnsupportedMediaType"
+          },
+          "413": {
+            "$ref": "#/components/responses/Admin413TooLarge"
           }
         },
         "requestBody": {
@@ -2324,6 +2399,15 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Idempotency-Recovery",
+            "in": "header",
+            "required": false,
+            "description": "Set to 1 for authorized receipt retrieval only; absent receipt returns 404 and cannot initiate an effect.",
+            "schema": {
+              "const": "1"
             }
           }
         ],
@@ -2441,6 +2525,9 @@
           },
           "415": {
             "$ref": "#/components/responses/Admin415UnsupportedMediaType"
+          },
+          "413": {
+            "$ref": "#/components/responses/Admin413TooLarge"
           }
         },
         "requestBody": {
@@ -2593,6 +2680,9 @@
           },
           "415": {
             "$ref": "#/components/responses/Admin415UnsupportedMediaType"
+          },
+          "413": {
+            "$ref": "#/components/responses/Admin413TooLarge"
           }
         }
       }
@@ -2697,6 +2787,9 @@
           },
           "415": {
             "$ref": "#/components/responses/Admin415UnsupportedMediaType"
+          },
+          "413": {
+            "$ref": "#/components/responses/Admin413TooLarge"
           }
         },
         "requestBody": {
@@ -2774,6 +2867,15 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Idempotency-Recovery",
+            "in": "header",
+            "required": false,
+            "description": "Set to 1 for authorized receipt retrieval only; absent receipt returns 404 and cannot initiate an effect.",
+            "schema": {
+              "const": "1"
             }
           }
         ],
@@ -2875,6 +2977,12 @@
           },
           "415": {
             "$ref": "#/components/responses/Admin415UnsupportedMediaType"
+          },
+          "413": {
+            "$ref": "#/components/responses/Admin413TooLarge"
+          },
+          "404": {
+            "$ref": "#/components/responses/Admin404MissingReceipt"
           }
         },
         "requestBody": {
@@ -2995,6 +3103,9 @@
           },
           "415": {
             "$ref": "#/components/responses/Admin415UnsupportedMediaType"
+          },
+          "413": {
+            "$ref": "#/components/responses/Admin413TooLarge"
           }
         },
         "requestBody": {
@@ -3225,7 +3336,11 @@
           "mfa_required",
           "mfa_verified",
           "stage",
-          "owner_security_access"
+          "owner_security_access",
+          "session_context",
+          "expires_at",
+          "mfa_expires_at",
+          "fresh_mfa_expires_at"
         ],
         "properties": {
           "user": {
@@ -3248,6 +3363,28 @@
           },
           "owner_security_access": {
             "$ref": "#/components/schemas/OwnerSecurityAccess"
+          },
+          "session_context": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "mfa_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "fresh_mfa_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
           }
         },
         "additionalProperties": false
@@ -3311,6 +3448,12 @@
           },
           "activation_pending": {
             "type": "boolean"
+          },
+          "activation_code_issued": {
+            "type": "boolean"
+          },
+          "recovery_authorization_issued": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -3320,7 +3463,9 @@
           "status",
           "version",
           "role_codes",
-          "activation_pending"
+          "activation_pending",
+          "activation_code_issued",
+          "recovery_authorization_issued"
         ],
         "additionalProperties": false
       },
@@ -3973,6 +4118,54 @@
               "properties": {
                 "code": {
                   "const": "UNSUPPORTED_MEDIA_TYPE"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Admin413TooLarge": {
+        "description": "Canonical API rejection",
+        "headers": {
+          "X-Request-ID": {
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError",
+              "properties": {
+                "code": {
+                  "const": "FILE_TOO_LARGE"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Admin404MissingReceipt": {
+        "description": "No committed receipt or in-scope resource.",
+        "headers": {
+          "X-Request-ID": {
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError",
+              "properties": {
+                "code": {
+                  "const": "RESOURCE_NOT_FOUND"
                 }
               }
             }

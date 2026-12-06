@@ -28,6 +28,15 @@ final class AdminIdentity
             && ! config('database.connections.mysql.url'), 404);
     }
 
+    public static function totpForStep(string $seed, int $step): string
+    {
+        $hash = hash_hmac('sha1', pack('J', $step), $seed, true);
+        $offset = ord($hash[19]) & 15;
+        $number = (unpack('N', substr($hash, $offset, 4))[1] & 0x7FFFFFFF) % 1000000;
+
+        return sprintf('%06d', $number);
+    }
+
     public function secret(): string
     {
         return rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
@@ -44,10 +53,16 @@ final class AdminIdentity
     public function password(string $password): string
     {
         $length = mb_strlen($password);
-        $blocked = file(config_path('admin-password-blocklist.txt'), FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+        $path = config('admin_identity.blocklist_path');
+        $contents = is_string($path) && is_readable($path) ? @file_get_contents($path) : false;
+        abort_unless(is_string($contents) && hash_equals(
+            'a5b8b74b66c0ed54d90098285cb0dbe02217ae41d7c91f0c57cf4a761e14521a',
+            hash('sha256', $contents),
+        ), 503);
+        $digest = hash('sha256', mb_strtolower($password, 'UTF-8'));
         if ($length < 15 || $length > 128 || str_contains($password, "\0")
-            || in_array(mb_strtolower($password), $blocked ?: [], true)) {
-            throw ValidationException::withMessages(['password' => ['Choose a different password of 15–128 characters.']]);
+            || in_array($digest, explode("\n", $contents), true)) {
+            throw ValidationException::withMessages(['password' => [__('api.ADMIN_PASSWORD_POLICY')]]);
         }
 
         return password_hash($password, PASSWORD_ARGON2ID);
@@ -161,7 +176,7 @@ final class AdminIdentity
     {
         abort_unless($request->headers->get('Origin') === config('admin_identity.origin'), 419);
         $provided = $request->headers->get('X-Admin-CSRF');
-        abort_unless(is_string($provided) && hash_equals(Crypt::decryptString($session->csrf_state), $provided), 419);
+        abort_unless(count($request->headers->all('X-Admin-CSRF')) === 1 && is_string($provided) && hash_equals(Crypt::decryptString($session->csrf_state), $provided), 419);
     }
 
     public function newSession(?stdClass $user, string $stage, ?stdClass $previous = null, bool $verified = false): array
@@ -207,7 +222,7 @@ final class AdminIdentity
     public function mfaRequired(): never
     {
         throw new HttpResponseException(response()->json([
-            'status' => false, 'message' => 'MFA verification required.', 'code' => 'MFA_REQUIRED', 'data' => null,
+            'status' => false, 'message' => __('api.MFA_REQUIRED'), 'code' => 'MFA_REQUIRED', 'data' => null,
         ], 403));
     }
 
@@ -229,7 +244,15 @@ final class AdminIdentity
         $stage = $session->stage === 'active' && $required && ! $verified ? 'mfa_required' : $session->stage;
 
         return ['user' => $this->projection($user), 'mfa_required' => $required, 'mfa_verified' => $verified,
-            'stage' => $stage, 'owner_security_access' => ['staff_onboarding' => $permitted,
+            'stage' => $stage,
+            'session_context' => bin2hex($this->digest('ui-session-context', $session->handle_hash)),
+            'expires_at' => Carbon::parse($session->absolute_expires_at)
+                ->min(Carbon::parse($session->last_activity_at)->addSeconds(config('admin_identity.idle')))->toISOString(),
+            'mfa_expires_at' => $session->mfa_verified_at
+                ? Carbon::parse($session->mfa_verified_at)->addSeconds(config('admin_identity.mfa'))->toISOString() : null,
+            'fresh_mfa_expires_at' => $session->mfa_verified_at
+                ? Carbon::parse($session->mfa_verified_at)->addSeconds(config('admin_identity.fresh'))->toISOString() : null,
+            'owner_security_access' => ['staff_onboarding' => $permitted,
                 'staff_recovery' => $permitted, 'staff_security_management' => $permitted]];
     }
 

@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Illuminate\Validation\ValidationException;
 use PDO;
 use PDOException;
 use RuntimeException;
@@ -343,7 +344,9 @@ final class AdminIdentityMySqlTest extends TestCase
         $this->jar = [];
         $this->exchange('GET', '/sanctum/admin/csrf-cookie')->assertNoContent();
         $base = ['username' => 'synthetic-owner', 'method' => 'recovery_code', 'code' => $codes['recovery_code']];
-        $this->exchange('POST', self::BASE.'/auth/recovery', $base + ['password' => 'Lost original password'])->assertUnauthorized();
+        $denied = $this->exchange('POST', self::BASE.'/auth/recovery', $base + ['password' => 'Lost original password'])->assertUnauthorized();
+        $this->assertDatabaseHas('audit_events', ['event_type' => 'identity.recovery_attempt',
+            'actor_admin_id' => null, 'correlation_id' => $denied->headers->get('X-Request-ID')]);
         $this->exchange('POST', self::BASE.'/auth/recovery', $base + ['password' => self::PASSWORD])->assertOk();
         $new = $this->enroll();
         $this->assertNotSame($codes['recovery_code'], $new['recovery_code']);
@@ -375,6 +378,108 @@ final class AdminIdentityMySqlTest extends TestCase
         $this->exchange('POST', self::BASE.'/auth/login', ['username' => 'synthetic-recoverable', 'password' => self::PASSWORD])
             ->assertOk()->assertJsonPath('data.stage', 'mfa_required');
         $this->exchange('GET', self::BASE.'/users')->assertForbidden();
+    }
+
+    public function test_strict_json_and_failed_operations_are_audited_without_input(): void
+    {
+        $this->exchange('GET', '/sanctum/admin/csrf-cookie')->assertNoContent();
+        $path = self::BASE.'/auth/login';
+        $origin = config('admin_identity.origin');
+        $headers = ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json',
+            'HTTP_ORIGIN' => $origin, 'HTTP_X_ADMIN_CSRF' => $this->jar[AdminIdentity::CSRF]];
+        foreach (['{"username":"one","user\\u006eame":"two","password":"sensitive-fixture"}',
+            '[]', '{"username":', '{"username":"one","password":{"nested":1,"nested":2}}'] as $raw) {
+            $this->call('POST', $path, [], $this->jar, [], $headers, $raw)->assertBadRequest()
+                ->assertJsonPath('code', 'BAD_REQUEST')->assertHeader('X-Request-ID');
+        }
+        $this->call('POST', $path.'?username=other', [], $this->jar, [], $headers,
+            '{"username":"one","password":"sensitive-fixture"}')->assertBadRequest();
+        $this->exchange('POST', $path, ['username' => 123, 'password' => 'sensitive-fixture'])
+            ->assertUnprocessable();
+        $denial = $this->exchange('POST', $path, ['username' => 'unknown', 'password' => 'sensitive-fixture'])
+            ->assertUnauthorized();
+        $this->assertDatabaseHas('audit_events', [
+            'event_type' => 'identity.login_attempt', 'actor_admin_id' => null,
+            'correlation_id' => $denial->headers->get('X-Request-ID'),
+        ]);
+        $this->assertStringNotContainsString('sensitive-fixture', DB::table('audit_events')->pluck('safe_metadata')->implode(' '));
+    }
+
+    public function test_local_blocklist_is_shared_and_fails_closed(): void
+    {
+        $blocked = '123456789012345';
+        $service = $this->app->make(AdminIdentity::class);
+        try {
+            $service->bootstrap('blocked-owner', 'Blocked Owner', $blocked);
+            $this->fail('Expected password policy rejection.');
+        } catch (ValidationException) {
+            $this->assertDatabaseMissing('admin_users', ['username' => 'blocked-owner']);
+        }
+        $this->owner();
+        $creation = $this->exchange('POST', self::BASE.'/users', ['username' => 'blocked-staff', 'display_name' => 'Fixture'],
+            ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertCreated();
+        $this->exchange('POST', self::BASE.'/auth/password/change', ['current_password' => self::PASSWORD, 'new_password' => $blocked])
+            ->assertUnprocessable();
+        $this->jar = [];
+        $this->exchange('GET', '/sanctum/admin/csrf-cookie')->assertNoContent();
+        $payload = ['username' => 'blocked-staff', 'activation_code' => $creation->json('data.activation_code'), 'password' => $blocked];
+        $this->exchange('POST', self::BASE.'/auth/activate', $payload)->assertUnprocessable();
+        $this->assertDatabaseHas('admin_users', ['username' => 'blocked-staff', 'password_hash' => null]);
+        $this->assertDatabaseHas('audit_events', ['event_type' => 'identity.activation_attempt']);
+        $this->assertDatabaseHas('audit_events', ['event_type' => 'identity.password_change_attempt']);
+        config(['admin_identity.blocklist_path' => __DIR__.'/not-a-valid-blocklist']);
+        $this->exchange('POST', self::BASE.'/auth/activate', array_replace($payload, ['password' => self::PASSWORD]))
+            ->assertServiceUnavailable();
+        config(['admin_identity.blocklist_path' => config_path('admin-password-blocklist.LICENSE')]);
+        $this->exchange('POST', self::BASE.'/auth/activate', array_replace($payload, ['password' => self::PASSWORD]))
+            ->assertServiceUnavailable();
+    }
+
+    public function test_replay_keeps_original_issuance_validator_and_requires_current_authority(): void
+    {
+        $this->owner();
+        $creation = $this->exchange('POST', self::BASE.'/users', ['username' => 'receipt-staff', 'display_name' => 'Fixture'],
+            ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertCreated();
+        $id = $creation->json('data.user.id');
+        $path = self::BASE."/users/$id/activation-code";
+        $proofCount = DB::table('admin_security_proofs')->count();
+        $this->exchange('POST', $path, extra: ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString(),
+            'HTTP_X_IDEMPOTENCY_RECOVERY' => '1'])->assertNotFound();
+        $this->assertSame($proofCount, DB::table('admin_security_proofs')->count());
+
+        $base = $this->exchange('GET', self::BASE."/users/$id")->assertOk()->headers->get('ETag');
+        $intent = ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString(), 'HTTP_IF_MATCH' => $base];
+        $original = $this->exchange('POST', $path, extra: $intent)->assertOk();
+        $etag = $original->headers->get('ETag');
+        $next = $this->exchange('POST', $path, extra: ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString(), 'HTTP_IF_MATCH' => $etag])->assertOk();
+        $this->assertNotSame($etag, $next->headers->get('ETag'));
+        $this->exchange('POST', $path, extra: $intent + ['HTTP_X_IDEMPOTENCY_RECOVERY' => '1'])->assertOk()->assertHeader('ETag', $etag)
+            ->assertJsonPath('data.activation_code', null);
+        $this->exchange('POST', $path, extra: array_replace($intent, ['HTTP_IF_MATCH' => $next->headers->get('ETag')]))
+            ->assertConflict()->assertJsonPath('code', 'IDEMPOTENCY_CONFLICT');
+        DB::table('admin_role_assignments')->whereNull('revoked_at')->update(['revoked_at' => now()]);
+        $this->exchange('POST', $path, extra: $intent)->assertForbidden();
+        $this->assertDatabaseHas('audit_events', ['event_type' => 'identity.security_operation_denied']);
+    }
+
+    public function test_disposal_rolls_back_if_hold_state_cannot_be_read(): void
+    {
+        $id = DB::table('audit_events')->insertGetId([
+            'created_at' => now()->subDays(181), 'occurred_at' => now()->subDays(181),
+            'actor_type' => 'system', 'event_type' => 'identity.login_attempt', 'correlation_id' => Str::uuid()->toString(),
+        ]);
+        DB::connection()->beforeExecuting(function (string $query): void {
+            if (str_starts_with($query, 'select') && str_contains($query, 'identity_audit_holds')) {
+                throw new RuntimeException('Synthetic hold store failure');
+            }
+        });
+        try {
+            $this->app->make(IdentityRetention::class)->purge();
+            $this->fail('Expected disposal to fail closed.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('Synthetic hold store failure', $exception->getMessage());
+        }
+        $this->assertDatabaseHas('audit_events', ['id' => $id]);
     }
 
     private function owner(): array

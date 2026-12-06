@@ -210,3 +210,27 @@ principal, real application origins, browser session deployment and real
 notification delivery remain outside this evidence. F14-API-013 remains gated
 for unresolved grant mappings. Keep DEP-017/018 and applicable security and
 integration evidence open for operational acceptance.
+
+
+## IDENTITY-02 independent correction evidence
+
+Reviewed implementation: \`8ad832145dd328b171ed8ac3298d77a500d7db20\`.
+Independent review found changes required (FA-29–FA-35). The owner-approved
+design and synthetic execution boundary remain in force.
+
+| Check | Actual result |
+| --- | --- |
+| \`python docs/audit/validate_foundation.py\` and pinned \`python -m openapi_spec_validator docs/architecture/openapi-draft.json\` | PASS. Existing 274 baseline operations and nine controlled additions are identical to the reviewed registry. 23 of 283 authored operations. |
+| \`python docs/audit/test_openapi_coverage.py\` | PASS. 23 tests covering operation-specific shapes and required headers, exact channels, receipt-only lookup metadata and gate mutations. |
+| \`php vendor/bin/pint --test\`, isolated \`php artisan migrate --force\`, and \`php artisan test\` with \`DENTAL_MYSQL_TEST=1\` | PASS. Test migration was current. 35 tests and 494 assertions. Includes independently published RFC 6238 SHA-1 known answers, strict JSON, three password entry points, denied audit and retention/hold rollback, and replay after intervening state and revocation. |
+| Admin Web changed-file Prettier, \`npm run lint\`, \`npm run typecheck\`, and \`npm test\` | PASS. 29 tests in five files. Fake-timer fixtures cover same-session revalidation, challenge expiry, stale callbacks, code acknowledgement and repeat submissions after ambiguous outcomes. |
+| Admin Web \`npm run build\` with \`VITE_ADMIN_IDENTITY_SYNTHETIC=true\` | PASS for the changed client boundary and UI. The synthetic chunk size warning remains (512.23 kB), along with two Zod pure-annotation warnings. No unrelated builds. |
+| \`git diff --cached --check\` and staged secret signature scan | PASS. The credential screening corpus contains only local digests with verified bundle checksum and an upstream license notice. |
+| GitHub Actions, deployment and real data | NOT RUN / NOT USED. Synthetic-only execution. |
+
+The competing-connection tests exercise MySQL row/marker locking, rather than
+two complete parallel HTTP requests. Replay and proof consumption run through
+sequential actual Laravel requests. The tests with the shared cookie jar use
+the framework customer CSRF bootstrap only; they do not establish browser,
+deployed or authenticated customer isolation. F14-API-013 and operational
+privacy/security gates remain open.

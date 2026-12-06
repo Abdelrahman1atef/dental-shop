@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'ADMIN_PASSWORD_POLICY' => 'اختر كلمة مرور أخرى من 15 إلى 128 حرفًا.',
+    'MFA_REQUIRED' => 'يلزم التحقق متعدد العوامل.',
+    'INVALID_STATE_TRANSITION' => 'يتعارض الطلب مع الحالة الحالية.',
+    'IDEMPOTENCY_CONFLICT' => 'استُخدم مفتاح منع التكرار لطلب مختلف.',
     'BAD_REQUEST' => 'الطلب غير صالح.',
     'UNAUTHENTICATED' => 'تسجيل الدخول مطلوب.',
     'FORBIDDEN' => 'الوصول غير مسموح.',

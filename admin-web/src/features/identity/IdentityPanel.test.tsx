@@ -16,6 +16,10 @@ it("limits a recovery session to enrollment", async () => {
           stage: "recovery_enrollment",
           mfa_required: true,
           mfa_verified: false,
+          session_context: "a".repeat(64),
+          expires_at: "2099-01-01T00:00:00Z",
+          mfa_expires_at: null,
+          fresh_mfa_expires_at: null,
           owner_security_access: {
             staff_onboarding: false,
             staff_recovery: false,

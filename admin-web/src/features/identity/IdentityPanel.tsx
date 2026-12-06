@@ -5,17 +5,37 @@ import { api, ApiError } from "@/core/api/client";
 import { identityApi } from "./identityApi";
 import type { AdminSession, AuditEvent, Staff } from "./identityApi";
 
+type DisplayCode = {
+  kind: "recovery" | "emergency" | "activation" | "staff";
+  value: string;
+};
+type PendingOutcome = {
+  resolve?: () => Promise<unknown>;
+  verify?: () => Promise<boolean>;
+  principal?: string;
+  reviewed: boolean;
+};
+type ExpiringValue = { value: string; expires: string };
+
 export function IdentityPanel() {
   const { i18n } = useTranslation();
   const ar = i18n.resolvedLanguage !== "en";
   const t = (en: string, arabic: string) => (ar ? arabic : en);
-  const [session, setSession] = useState<AdminSession | null>(null);
+  const [session, updateSession] = useState<AdminSession | null>(null);
+  const activeSession = useRef<AdminSession | null>(null);
+  const setSession = useCallback((value: AdminSession | null) => {
+    activeSession.current = value;
+    updateSession(value);
+  }, []);
   const [mode, setMode] = useState<"login" | "activate" | "recover">("login");
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<string>();
-  const [provisioning, setProvisioning] = useState<string>();
-  const [challenge, setChallenge] = useState<string>();
-  const [secrets, setSecrets] = useState<string[]>([]);
+  const [provisioning, setProvisioning] = useState<ExpiringValue>();
+  const [challenge, setChallenge] = useState<ExpiringValue>();
+  const [secrets, setSecrets] = useState<DisplayCode[]>([]);
+  const [saved, setSaved] = useState(false);
+  const [outcome, setOutcome] = useState<PendingOutcome>();
+  const detachedCodes = useRef(false);
   const [rows, setRows] = useState<Staff[]>([]);
   const [events, setEvents] = useState<AuditEvent[]>([]);
   const [staff, setStaff] = useState<{ row: Staff; etag: string }>();
@@ -23,14 +43,22 @@ export function IdentityPanel() {
   const current = useRef<AbortController | null>(null);
   const pending = useRef(false);
 
-  const clear = useCallback(() => {
-    setProvisioning(undefined);
-    setChallenge(undefined);
-    setSecrets([]);
+  const clearProtected = useCallback(() => {
+    if (!detachedCodes.current) {
+      setSaved(false);
+      setSecrets([]);
+    }
     setRows([]);
     setEvents([]);
     setStaff(undefined);
   }, []);
+
+  const clear = useCallback(() => {
+    detachedCodes.current = false;
+    setProvisioning(undefined);
+    setChallenge(undefined);
+    clearProtected();
+  }, [clearProtected]);
 
   const invalidate = useCallback(() => {
     epoch.current++;
@@ -38,20 +66,113 @@ export function IdentityPanel() {
   }, []);
 
   const refresh = useCallback(async () => {
-    if (pending.current) return;
+    if (pending.current) return false;
     current.current?.abort();
     const call = new AbortController();
     current.current = call;
     const expected = ++epoch.current;
-    clear();
-    setSession(null);
     try {
-      const result = await identityApi.me(call.signal);
-      if (epoch.current === expected) setSession(result.body.data);
-    } catch {
-      if (epoch.current === expected) setSession(null);
+      const { body } = await identityApi.me(call.signal);
+      if (epoch.current !== expected) return false;
+      const previous = activeSession.current;
+      const next = body.data;
+      if (
+        previous?.session_context !== next.session_context ||
+        previous.user.id !== next.user.id
+      ) {
+        clear();
+      } else {
+        const verificationStages = ["active", "mfa_required"];
+        if (
+          previous.stage !== next.stage &&
+          !(
+            verificationStages.includes(previous.stage) &&
+            verificationStages.includes(next.stage)
+          )
+        ) {
+          clear();
+        } else if (
+          (previous.mfa_verified && !next.mfa_verified) ||
+          (previous.owner_security_access.staff_security_management &&
+            !next.owner_security_access.staff_security_management)
+        ) {
+          clearProtected();
+        }
+      }
+      setSession(next);
+      return true;
+    } catch (error) {
+      if (epoch.current !== expected) return false;
+      const anonymous = error instanceof ApiError && error.status === 401;
+      if (activeSession.current || !anonymous || !detachedCodes.current)
+        clear();
+      setSession(null);
+      return anonymous;
     }
-  }, [clear]);
+  }, [clear, clearProtected, setSession]);
+
+  useEffect(() => {
+    if (!session) return;
+    const deadlines = [
+      session.expires_at,
+      session.mfa_expires_at,
+      session.fresh_mfa_expires_at,
+    ]
+      .filter((value): value is string => value != null)
+      .map((value) => Date.parse(value))
+      .filter((time) => time > Date.now());
+    if (deadlines.length === 0) return;
+    const timer = window.setTimeout(
+      () => {
+        if (activeSession.current !== session) return;
+        const now = Date.now();
+        if (Date.parse(session.expires_at) <= now) {
+          invalidate();
+          clear();
+          setSession(null);
+        } else {
+          const proofExpired =
+            !!session.mfa_expires_at &&
+            Date.parse(session.mfa_expires_at) <= now;
+          clearProtected();
+          setSession({
+            ...session,
+            stage:
+              proofExpired && session.stage === "active"
+                ? "mfa_required"
+                : session.stage,
+            mfa_verified: !proofExpired && session.mfa_verified,
+            owner_security_access: {
+              staff_onboarding: false,
+              staff_recovery: false,
+              staff_security_management: false,
+            },
+          });
+        }
+        void refresh();
+      },
+      Math.min(2_147_483_647, Math.min(...deadlines) - Date.now()),
+    );
+    return () => window.clearTimeout(timer);
+  }, [refresh, session, clear, clearProtected, invalidate, setSession]);
+
+  useEffect(() => {
+    if (!provisioning) return;
+    const timer = window.setTimeout(
+      () => setProvisioning(undefined),
+      Math.max(0, Date.parse(provisioning.expires) - Date.now()),
+    );
+    return () => window.clearTimeout(timer);
+  }, [provisioning]);
+
+  useEffect(() => {
+    if (!challenge) return;
+    const timer = window.setTimeout(
+      () => setChallenge(undefined),
+      Math.max(0, Date.parse(challenge.expires) - Date.now()),
+    );
+    return () => window.clearTimeout(timer);
+  }, [challenge]);
 
   useEffect(() => {
     void refresh();
@@ -76,22 +197,40 @@ export function IdentityPanel() {
       window.removeEventListener("online", revalidate);
       window.removeEventListener("pageshow", revalidate);
     };
-  }, [refresh, clear, invalidate]);
+  }, [refresh, clear, invalidate, setSession]);
 
   type Effect = () => void;
-  function run(operation: () => Promise<Effect | void>) {
-    if (pending.current) return;
+  type Operation = (
+    retain: (resolve: () => Promise<unknown>, readOnly?: boolean) => void,
+  ) => Promise<Effect | void>;
+
+  function run(operation: Operation, mutation = true) {
+    if (pending.current || outcome || secrets.length > 0) return;
     pending.current = true;
     const expected = ++epoch.current;
+    const principal = activeSession.current?.user.id;
+    let recover: (() => Promise<unknown>) | undefined;
+    let verify: (() => Promise<boolean>) | undefined;
     current.current?.abort();
     setBusy(true);
     setFeedback(undefined);
-    setSecrets([]);
     void (async () => {
       try {
-        const apply = await operation();
+        const apply = await operation((resolve, readOnly) => {
+          if (readOnly) verify = async () => (await resolve()) === true;
+          else recover = resolve;
+        });
         if (epoch.current === expected) apply?.();
       } catch (error) {
+        const uncertain =
+          mutation &&
+          error instanceof ApiError &&
+          (["network", "timeout", "cancelled", "contract"].includes(
+            error.kind,
+          ) ||
+            (error.status ?? 0) >= 500);
+        if (uncertain)
+          setOutcome({ resolve: recover, verify, principal, reviewed: false });
         if (epoch.current !== expected) return;
         if (
           error instanceof ApiError &&
@@ -100,12 +239,14 @@ export function IdentityPanel() {
           clear();
           setSession(null);
         }
-        setFeedback(
-          t(
-            "Request failed. Check the details or refresh access before trying again.",
-            "تعذّر إتمام الطلب. تحقّق من البيانات أو حدّث الوصول قبل المحاولة مجددًا.",
-          ),
-        );
+        if (!uncertain) {
+          setFeedback(
+            t(
+              "Request failed. Check the details or refresh access before trying again.",
+              "تعذّر إتمام الطلب. تحقّق من البيانات أو حدّث الوصول قبل المحاولة مجددًا.",
+            ),
+          );
+        }
       } finally {
         pending.current = false;
         setBusy(false);
@@ -113,17 +254,81 @@ export function IdentityPanel() {
     })();
   }
 
+  async function recoverOutcome() {
+    if (!outcome || pending.current) return;
+    if (!(await refresh())) return;
+    const check = outcome.resolve ?? outcome.verify;
+    if (!check || activeSession.current?.user.id !== outcome.principal) {
+      setOutcome({ ...outcome, reviewed: true });
+      return;
+    }
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    const expected = epoch.current;
+    try {
+      const result = await check();
+      if (!outcome.resolve && result !== true) {
+        if (epoch.current === expected)
+          setOutcome({ ...outcome, reviewed: true });
+        return;
+      }
+      if (epoch.current === expected) {
+        setOutcome(undefined);
+        setFeedback(
+          t(
+            "The original request resolved. If a code was lost, use the explicit replacement action.",
+            "حُسم الطلب الأصلي. إذا ضاع الرمز، استخدم إجراء الاستبدال الصريح.",
+          ),
+        );
+      }
+    } catch {
+      if (epoch.current === expected) {
+        setOutcome({ ...outcome, reviewed: true });
+        setFeedback(
+          t(
+            "The original outcome is still unconfirmed.",
+            "لا تزال نتيجة الطلب الأصلي غير مؤكدة.",
+          ),
+        );
+      }
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }
+
+  function presentCodes(
+    data: { recovery_code: string | null; emergency_code: string | null },
+    detached = false,
+  ) {
+    detachedCodes.current = detached;
+    setSaved(false);
+    setSecrets([
+      ...(data.recovery_code
+        ? [{ kind: "recovery" as const, value: data.recovery_code }]
+        : []),
+      ...(data.emergency_code
+        ? [{ kind: "emergency" as const, value: data.emergency_code }]
+        : []),
+    ]);
+  }
+
   function form(
     event: FormEvent<HTMLFormElement>,
-    action: (data: Record<string, string>) => Promise<Effect | void>,
+    action: (
+      data: Record<string, string>,
+      retain: Parameters<Operation>[0],
+    ) => Promise<Effect | void>,
   ) {
     event.preventDefault();
+    if (pending.current || outcome || secrets.length > 0) return;
     const element = event.currentTarget;
     const data = Object.fromEntries(
       [...new FormData(element)].map(([key, value]) => [key, String(value)]),
     );
     element.reset();
-    run(() => action(data));
+    run((retain) => action(data, retain));
   }
 
   const field = (
@@ -148,12 +353,12 @@ export function IdentityPanel() {
       {label}
     </button>
   );
-  const action = (label: string, perform: () => Promise<Effect | void>) => (
+  const action = (label: string, perform: Operation, mutation = true) => (
     <button
       type="button"
       className="border rounded px-3 py-1"
       disabled={busy}
-      onClick={() => run(perform)}
+      onClick={() => run(perform, mutation)}
     >
       {label}
     </button>
@@ -184,239 +389,281 @@ export function IdentityPanel() {
               "احفظ هذه الرموز أو سلّمها بأمان. تُعرض مرة واحدة.",
             )}
           </p>
-          {secrets.map((secret) => (
-            <p key={secret}>
-              <code className="break-all">{secret}</code>
+          {secrets.map(({ kind, value }) => (
+            <p key={kind}>
+              {kind === "recovery"
+                ? t("Ordinary recovery code", "رمز الاسترداد العادي")
+                : kind === "emergency"
+                  ? t("Owner emergency code", "رمز طوارئ المالك")
+                  : kind === "activation"
+                    ? t("Staff activation code", "رمز تفعيل الموظف")
+                    : t(
+                        "Staff recovery authorization",
+                        "إذن استرداد الموظف",
+                      )}{" "}
+              <code className="break-all">{value}</code>
             </p>
           ))}
-          <button type="button" onClick={() => setSecrets([])}>
-            {t("Hide codes", "إخفاء الرموز")}
+          <label>
+            <input
+              type="checkbox"
+              checked={saved}
+              onChange={(event) => setSaved(event.target.checked)}
+            />{" "}
+            {t(
+              "I saved or handed off the codes securely.",
+              "حفظت الرموز أو سلّمتها بأمان.",
+            )}
+          </label>{" "}
+          <button
+            type="button"
+            disabled={!saved}
+            onClick={() => {
+              setSecrets([]);
+              detachedCodes.current = false;
+              setSaved(false);
+            }}
+          >
+            {t("Dismiss codes", "إغلاق عرض الرموز")}
           </button>
         </div>
       )}
-      {!session &&
-        panel(
-          <>
-            <label>
-              {t("Action", "الإجراء")}{" "}
-              <select
-                value={mode}
-                onChange={(event) => setMode(event.target.value as typeof mode)}
-                disabled={busy}
-              >
-                <option value="login">{t("Sign in", "تسجيل الدخول")}</option>
-                <option value="activate">
-                  {t("Activate staff account", "تفعيل حساب موظف")}
-                </option>
-                <option value="recover">
-                  {t("Recover access", "استرداد الوصول")}
-                </option>
-              </select>
-            </label>
-            <form
-              key={mode}
-              className="grid gap-2"
-              onSubmit={(e) =>
-                form(e, async (data) => {
-                  await api.bootstrapCsrf();
-                  if (mode === "activate") {
-                    await identityApi.activate(data);
-                    return () => {
-                      setMode("login");
-                      setFeedback(
-                        t(
-                          "Account activated. Sign in.",
-                          "تم تفعيل الحساب. سجّل الدخول.",
-                        ),
-                      );
-                    };
-                  }
-                  if (mode === "recover") await identityApi.recover(data);
-                  const result =
-                    mode === "recover"
-                      ? await identityApi.me()
-                      : await identityApi.login(data);
-                  return () => setSession(result.body.data);
-                })
-              }
+      {outcome && (
+        <div role="status">
+          <p>
+            {t(
+              "The result is unknown. Check the original outcome before submitting a new command.",
+              "نتيجة الطلب غير معروفة. تحقّق من الطلب الأصلي قبل إرسال عملية جديدة.",
+            )}
+          </p>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void recoverOutcome()}
+          >
+            {outcome.resolve
+              ? t("Resolve original request", "حسم الطلب الأصلي")
+              : t("Check current access", "التحقق من الوصول الحالي")}
+          </button>
+          {outcome.reviewed && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setOutcome(undefined);
+                setFeedback(
+                  t(
+                    "Use an explicit replacement or a verified next action. A previous command may have succeeded.",
+                    "استخدم إجراء الاستبدال الصريح أو الخطوة التالية بعد التحقق. ربما نجح الطلب السابق.",
+                  ),
+                );
+              }}
             >
-              {field(
-                "username",
-                t("Username", "اسم المستخدم"),
-                "text",
-                "username",
+              {t(
+                "Acknowledge outcome may be unknown",
+                "أقرّ بأن النتيجة قد تبقى غير معروفة",
               )}
-              {field(
-                "password",
-                password,
-                "password",
-                mode === "activate" ? "new-password" : "current-password",
-              )}
-              {mode === "activate" &&
-                field("activation_code", t("Activation code", "رمز التفعيل"))}
-              {mode === "recover" && (
-                <>
-                  <label>
-                    {t("Recovery method", "طريقة الاسترداد")}{" "}
-                    <select name="method">
-                      <option value="recovery_code">
-                        {t("Recovery code", "رمز الاسترداد")}
-                      </option>
-                      <option value="owner_emergency">
-                        {t("Owner emergency code", "رمز طوارئ المالك")}
-                      </option>
-                      <option value="staff_recovery">
-                        {t("Staff authorization", "إذن استرداد الموظف")}
-                      </option>
-                    </select>
-                  </label>
-                  {field("code", t("Recovery proof", "إثبات الاسترداد"))}
-                </>
-              )}
-              {submit(t("Continue", "متابعة"))}
-            </form>
-          </>,
-        )}
-      {session && (
-        <>
-          <h2>{session.user.display_name}</h2>
-          {action(t("Sign out", "تسجيل الخروج"), async () => {
-            await identityApi.logout();
-            return () => {
-              clear();
-              setSession(null);
-            };
-          })}
-          {["enrollment_required", "recovery_enrollment"].includes(
-            session.stage,
-          ) &&
-            panel(
-              <>
-                {action(
-                  t("Set up authenticator", "إعداد تطبيق المصادقة"),
-                  async () => {
-                    const result = await identityApi.enrollment();
-                    const seed = new URL(
-                      result.body.data.provisioning_uri,
-                    ).searchParams.get("secret");
-                    if (!seed || !/^[A-Z2-7]+$/.test(seed))
-                      throw new Error("Invalid provisioning secret");
-                    return () => setProvisioning(seed);
-                  },
+            </button>
+          )}
+        </div>
+      )}
+      <fieldset
+        disabled={busy || secrets.length > 0 || !!outcome}
+        className="grid gap-5"
+      >
+        {!session &&
+          panel(
+            <>
+              <label>
+                {t("Action", "الإجراء")}{" "}
+                <select
+                  value={mode}
+                  onChange={(event) =>
+                    setMode(event.target.value as typeof mode)
+                  }
+                  disabled={busy}
+                >
+                  <option value="login">{t("Sign in", "تسجيل الدخول")}</option>
+                  <option value="activate">
+                    {t("Activate staff account", "تفعيل حساب موظف")}
+                  </option>
+                  <option value="recover">
+                    {t("Recover access", "استرداد الوصول")}
+                  </option>
+                </select>
+              </label>
+              <form
+                key={mode}
+                className="grid gap-2"
+                onSubmit={(e) =>
+                  form(e, async (data) => {
+                    await api.bootstrapCsrf();
+                    if (mode === "activate") {
+                      await identityApi.activate(data);
+                      return () => {
+                        setMode("login");
+                        setFeedback(
+                          t(
+                            "Account activated. Sign in.",
+                            "تم تفعيل الحساب. سجّل الدخول.",
+                          ),
+                        );
+                      };
+                    }
+                    if (mode === "recover") await identityApi.recover(data);
+                    const result =
+                      mode === "recover"
+                        ? await identityApi.me()
+                        : await identityApi.login(data);
+                    return () => setSession(result.body.data);
+                  })
+                }
+              >
+                {field(
+                  "username",
+                  t("Username", "اسم المستخدم"),
+                  "text",
+                  "username",
                 )}
-                {provisioning && (
+                {field(
+                  "password",
+                  password,
+                  "password",
+                  mode === "activate" ? "new-password" : "current-password",
+                )}
+                {mode === "activate" &&
+                  field("activation_code", t("Activation code", "رمز التفعيل"))}
+                {mode === "recover" && (
                   <>
-                    <p>
-                      {t(
-                        "Enter this setup key in your authenticator:",
-                        "أدخل مفتاح الإعداد في تطبيق المصادقة:",
-                      )}{" "}
-                      <code>{provisioning}</code>
-                    </p>
+                    <label>
+                      {t("Recovery method", "طريقة الاسترداد")}{" "}
+                      <select name="method">
+                        <option value="recovery_code">
+                          {t("Recovery code", "رمز الاسترداد")}
+                        </option>
+                        <option value="owner_emergency">
+                          {t("Owner emergency code", "رمز طوارئ المالك")}
+                        </option>
+                        <option value="staff_recovery">
+                          {t("Staff authorization", "إذن استرداد الموظف")}
+                        </option>
+                      </select>
+                    </label>
+                    {field("code", t("Recovery proof", "إثبات الاسترداد"))}
+                  </>
+                )}
+                {submit(t("Continue", "متابعة"))}
+              </form>
+            </>,
+          )}
+        {session && (
+          <>
+            <h2>{session.user.display_name}</h2>
+            {action(t("Sign out", "تسجيل الخروج"), async () => {
+              await identityApi.logout();
+              return () => {
+                clear();
+                setSession(null);
+              };
+            })}
+            {["enrollment_required", "recovery_enrollment"].includes(
+              session.stage,
+            ) &&
+              panel(
+                <>
+                  {action(
+                    t("Set up authenticator", "إعداد تطبيق المصادقة"),
+                    async () => {
+                      const result = await identityApi.enrollment();
+                      const seed = new URL(
+                        result.body.data.provisioning_uri,
+                      ).searchParams.get("secret");
+                      if (!seed || !/^[A-Z2-7]+$/.test(seed))
+                        throw new Error("Invalid provisioning secret");
+                      return () =>
+                        setProvisioning({
+                          value: seed,
+                          expires: result.body.data.expires_at,
+                        });
+                    },
+                  )}
+                  {provisioning && (
+                    <>
+                      <p>
+                        {t(
+                          "Enter this setup key in your authenticator:",
+                          "أدخل مفتاح الإعداد في تطبيق المصادقة:",
+                        )}{" "}
+                        <code>{provisioning.value}</code>
+                      </p>
+                      <form
+                        onSubmit={(e) =>
+                          form(e, async (data) => {
+                            const { body } = await identityApi.confirm(
+                              data.proof,
+                            );
+                            return () => {
+                              clear();
+                              setSession(null);
+                              presentCodes(body.data, true);
+                              setMode("login");
+                            };
+                          })
+                        }
+                      >
+                        {field("proof", proof, "text", "one-time-code")}
+                        {submit(t("Confirm setup", "تأكيد الإعداد"))}
+                      </form>
+                    </>
+                  )}
+                </>,
+              )}
+            {["active", "mfa_required"].includes(session.stage) &&
+              session.mfa_required &&
+              panel(
+                <>
+                  {action(
+                    t("Request MFA verification", "طلب التحقق الإضافي"),
+                    async () => {
+                      const { body } = await identityApi.challenge();
+                      return () =>
+                        setChallenge({
+                          value: body.data.challenge_id,
+                          expires: body.data.expires_at,
+                        });
+                    },
+                  )}
+                  {challenge && (
                     <form
                       onSubmit={(e) =>
                         form(e, async (data) => {
-                          const { body } = await identityApi.confirm(
-                            data.proof,
-                          );
+                          await identityApi.verify(challenge.value, data.proof);
+                          const { body } = await identityApi.me();
                           return () => {
                             clear();
-                            setSession(null);
-                            setSecrets(
-                              [
-                                body.data.recovery_code,
-                                body.data.emergency_code,
-                              ].filter(
-                                (value): value is string => value !== null,
-                              ),
-                            );
-                            setMode("login");
+                            setSession(body.data);
                           };
                         })
                       }
                     >
                       {field("proof", proof, "text", "one-time-code")}
-                      {submit(t("Confirm setup", "تأكيد الإعداد"))}
+                      {submit(t("Verify", "تحقّق"))}
                     </form>
-                  </>
-                )}
-              </>,
-            )}
-          {["active", "mfa_required"].includes(session.stage) &&
-            session.mfa_required &&
-            panel(
-              <>
-                {action(
-                  t("Request MFA verification", "طلب التحقق الإضافي"),
-                  async () => {
-                    const { body } = await identityApi.challenge();
-                    return () => setChallenge(body.data.challenge_id);
-                  },
-                )}
-                {challenge && (
+                  )}
+                </>,
+              )}
+            {session.stage === "active" &&
+              panel(
+                <>
                   <form
                     onSubmit={(e) =>
                       form(e, async (data) => {
-                        await identityApi.verify(challenge, data.proof);
-                        const { body } = await identityApi.me();
+                        await identityApi.changePassword(data);
                         return () => {
                           clear();
-                          setSession(body.data);
+                          setSession(null);
+                          setMode("login");
                         };
-                      })
-                    }
-                  >
-                    {field("proof", proof, "text", "one-time-code")}
-                    {submit(t("Verify", "تحقّق"))}
-                  </form>
-                )}
-              </>,
-            )}
-          {session.stage === "active" &&
-            panel(
-              <>
-                <form
-                  onSubmit={(e) =>
-                    form(e, async (data) => {
-                      await identityApi.changePassword(data);
-                      return () => {
-                        clear();
-                        setSession(null);
-                        setMode("login");
-                      };
-                    })
-                  }
-                >
-                  {field(
-                    "current_password",
-                    t("Current password", "كلمة المرور الحالية"),
-                    "password",
-                    "current-password",
-                  )}
-                  {field(
-                    "new_password",
-                    t("New password", "كلمة المرور الجديدة"),
-                    "password",
-                    "new-password",
-                  )}
-                  {submit(t("Change password", "تغيير كلمة المرور"))}
-                </form>
-                {session.mfa_verified && (
-                  <form
-                    onSubmit={(e) =>
-                      form(e, async (data) => {
-                        const { body } = await identityApi.rotate(
-                          data.current_password,
-                        );
-                        return () =>
-                          setSecrets(
-                            [
-                              body.data.recovery_code,
-                              body.data.emergency_code,
-                            ].filter(
-                              (value): value is string => value !== null,
-                            ),
-                          );
                       })
                     }
                   >
@@ -426,128 +673,146 @@ export function IdentityPanel() {
                       "password",
                       "current-password",
                     )}
-                    {submit(
-                      t("Replace recovery codes", "استبدال رموز الاسترداد"),
+                    {field(
+                      "new_password",
+                      t("New password", "كلمة المرور الجديدة"),
+                      "password",
+                      "new-password",
                     )}
+                    {submit(t("Change password", "تغيير كلمة المرور"))}
                   </form>
-                )}
-              </>,
-            )}
-          {session.owner_security_access.staff_onboarding &&
-            panel(
-              <>
-                <form
-                  onSubmit={(e) =>
-                    form(e, async (data) => {
-                      const { body } = await identityApi.create(data);
-                      const list = await identityApi.list();
-                      return () => {
-                        setRows(list.body.data);
-                        setSecrets(
-                          body.data.activation_code
-                            ? [body.data.activation_code]
-                            : [],
-                        );
-                      };
-                    })
-                  }
-                >
-                  {field("username", t("Staff username", "اسم دخول الموظف"))}
-                  {field("display_name", t("Display name", "الاسم الظاهر"))}
-                  {submit(t("Create staff account", "إنشاء حساب موظف"))}
-                </form>
-                {action(t("List staff", "عرض الموظفين"), async () => {
-                  const { body } = await identityApi.list();
-                  return () => setRows(body.data);
-                })}
-                <ul>
-                  {rows.map((row) => (
-                    <li key={row.id}>
-                      {action(row.display_name, async () => {
-                        const result = await identityApi.detail(row.id);
-                        if (!result.etag) throw new Error("Missing ETag");
-                        const etag = result.etag;
-                        return () => setStaff({ row: result.body.data, etag });
-                      })}
-                    </li>
-                  ))}
-                </ul>
-              </>,
-            )}
-          {staff &&
-            staff.row.status === "active" &&
-            session.owner_security_access.staff_security_management &&
-            panel(
-              <>
-                <h3>{staff.row.display_name}</h3>
-                {staff.row.activation_pending && (
-                  <>
-                    {action(
-                      t("Replace activation code", "إعادة إصدار رمز التفعيل"),
-                      async () => {
-                        const { body } = await identityApi.issueActivation(
-                          staff.row.id,
-                          staff.etag,
-                        );
+                  {session.mfa_verified && (
+                    <form
+                      onSubmit={(e) =>
+                        form(e, async (data) => {
+                          const { body } = await identityApi.rotate(
+                            data.current_password,
+                            crypto.randomUUID(),
+                          );
+                          return () => presentCodes(body.data);
+                        })
+                      }
+                    >
+                      {field(
+                        "current_password",
+                        t("Current password", "كلمة المرور الحالية"),
+                        "password",
+                        "current-password",
+                      )}
+                      {submit(
+                        t("Replace recovery codes", "استبدال رموز الاسترداد"),
+                      )}
+                    </form>
+                  )}
+                </>,
+              )}
+            {session.owner_security_access.staff_onboarding &&
+              panel(
+                <>
+                  <form
+                    onSubmit={(e) =>
+                      form(e, async (data, retain) => {
+                        const key = crypto.randomUUID();
+                        const input = {
+                          username: data.username,
+                          display_name: data.display_name,
+                        };
+                        const execute = () => identityApi.create(input, key);
+                        retain(() => identityApi.create(input, key, true));
+                        const { body } = await execute();
                         return () => {
-                          setStaff(undefined);
+                          setRows([]);
                           setSecrets(
                             body.data.activation_code
-                              ? [body.data.activation_code]
+                              ? [
+                                  {
+                                    kind: "activation",
+                                    value: body.data.activation_code,
+                                  },
+                                ]
                               : [],
                           );
                         };
-                      },
-                    )}
-                    {action(
-                      t("Cancel activation code", "إلغاء رمز التفعيل"),
-                      async () => {
-                        await identityApi.cancelActivation(
-                          staff.row.id,
-                          staff.etag,
-                        );
-                        return () => setStaff(undefined);
-                      },
-                    )}
-                  </>
-                )}
-                {!staff.row.activation_pending &&
-                  session.owner_security_access.staff_recovery && (
+                      })
+                    }
+                  >
+                    {field("username", t("Staff username", "اسم دخول الموظف"))}
+                    {field("display_name", t("Display name", "الاسم الظاهر"))}
+                    {submit(t("Create staff account", "إنشاء حساب موظف"))}
+                  </form>
+                  {action(
+                    t("List staff", "عرض الموظفين"),
+                    async () => {
+                      const { body } = await identityApi.list();
+                      return () => setRows(body.data);
+                    },
+                    false,
+                  )}
+                  <ul>
+                    {rows.map((row) => (
+                      <li key={row.id}>
+                        {action(
+                          row.display_name,
+                          async () => {
+                            const result = await identityApi.detail(row.id);
+                            if (!result.etag) throw new Error("Missing ETag");
+                            const etag = result.etag;
+                            return () =>
+                              setStaff({ row: result.body.data, etag });
+                          },
+                          false,
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </>,
+              )}
+            {staff &&
+              staff.row.status === "active" &&
+              session.owner_security_access.staff_security_management &&
+              panel(
+                <>
+                  <h3>{staff.row.display_name}</h3>
+                  {staff.row.activation_pending && (
                     <>
-                      <form
-                        onSubmit={(e) =>
-                          form(e, async () => {
-                            const { body } = await identityApi.issueRecovery(
+                      {action(
+                        t("Replace activation code", "إعادة إصدار رمز التفعيل"),
+                        async (retain) => {
+                          const key = crypto.randomUUID();
+                          const execute = () =>
+                            identityApi.issueActivation(
                               staff.row.id,
                               staff.etag,
+                              key,
                             );
-                            return () => {
-                              setStaff(undefined);
-                              setSecrets(
-                                body.data.recovery_code
-                                  ? [body.data.recovery_code]
-                                  : [],
-                              );
-                            };
-                          })
-                        }
-                      >
-                        <label>
-                          <input type="checkbox" required />{" "}
-                          {t(
-                            "I verified the employee's identity.",
-                            "تحققت من هوية الموظف.",
-                          )}
-                        </label>
-                        {submit(t("Authorize recovery", "التصريح بالاسترداد"))}
-                      </form>
+                          retain(() =>
+                            identityApi.issueActivation(
+                              staff.row.id,
+                              staff.etag,
+                              key,
+                              true,
+                            ),
+                          );
+                          const { body } = await execute();
+                          return () => {
+                            setStaff(undefined);
+                            setSecrets(
+                              body.data.activation_code
+                                ? [
+                                    {
+                                      kind: "activation",
+                                      value: body.data.activation_code,
+                                    },
+                                  ]
+                                : [],
+                            );
+                          };
+                        },
+                      )}
                       {action(
-                        t(
-                          "Revoke recovery authorization",
-                          "إلغاء إذن الاسترداد",
-                        ),
+                        t("Cancel activation code", "إلغاء رمز التفعيل"),
                         async () => {
-                          await identityApi.cancelRecovery(
+                          await identityApi.cancelActivation(
                             staff.row.id,
                             staff.etag,
                           );
@@ -556,47 +821,126 @@ export function IdentityPanel() {
                       )}
                     </>
                   )}
-                <form
-                  onSubmit={(e) =>
-                    form(e, async (data) => {
-                      await identityApi.disable(
-                        staff.row.id,
-                        staff.etag,
-                        data.reason,
-                      );
-                      return () => {
-                        setStaff(undefined);
-                        setRows([]);
-                      };
-                    })
-                  }
-                >
-                  {field("reason", t("Reason for disabling", "سبب التعطيل"))}
-                  {submit(t("Disable account", "تعطيل الحساب"))}
-                </form>
-              </>,
-            )}
-          {session.owner_security_access.staff_security_management &&
-            panel(
-              <>
-                {action(
-                  t("View identity audit", "عرض سجل تدقيق الهوية"),
-                  async () => {
-                    const { body } = await identityApi.audit();
-                    return () => setEvents(body.data);
-                  },
-                )}
-                <ul>
-                  {events.map((event) => (
-                    <li key={event.id}>
-                      {event.occurred_at} {event.event_type} {event.outcome}
-                    </li>
-                  ))}
-                </ul>
-              </>,
-            )}
-        </>
-      )}
+                  {!staff.row.activation_pending &&
+                    session.owner_security_access.staff_recovery && (
+                      <>
+                        <form
+                          onSubmit={(e) =>
+                            form(e, async (_data, retain) => {
+                              const key = crypto.randomUUID();
+                              const execute = () =>
+                                identityApi.issueRecovery(
+                                  staff.row.id,
+                                  staff.etag,
+                                  key,
+                                );
+                              retain(() =>
+                                identityApi.issueRecovery(
+                                  staff.row.id,
+                                  staff.etag,
+                                  key,
+                                  true,
+                                ),
+                              );
+                              const { body } = await execute();
+                              return () => {
+                                setStaff(undefined);
+                                setSecrets(
+                                  body.data.recovery_code
+                                    ? [
+                                        {
+                                          kind: "staff",
+                                          value: body.data.recovery_code,
+                                        },
+                                      ]
+                                    : [],
+                                );
+                              };
+                            })
+                          }
+                        >
+                          <label>
+                            <input type="checkbox" required />{" "}
+                            {t(
+                              "I verified the employee's identity.",
+                              "تحققت من هوية الموظف.",
+                            )}
+                          </label>
+                          {submit(
+                            t("Authorize recovery", "التصريح بالاسترداد"),
+                          )}
+                        </form>
+                        {action(
+                          t(
+                            "Revoke recovery authorization",
+                            "إلغاء إذن الاسترداد",
+                          ),
+                          async () => {
+                            await identityApi.cancelRecovery(
+                              staff.row.id,
+                              staff.etag,
+                            );
+                            return () => setStaff(undefined);
+                          },
+                        )}
+                      </>
+                    )}
+                  <form
+                    onSubmit={(e) =>
+                      form(e, async (data, retain) => {
+                        const key = crypto.randomUUID();
+                        const reason = data.reason;
+                        const execute = () =>
+                          identityApi.disable(
+                            staff.row.id,
+                            staff.etag,
+                            reason,
+                            key,
+                          );
+                        retain(() =>
+                          identityApi.disable(
+                            staff.row.id,
+                            staff.etag,
+                            reason,
+                            key,
+                            true,
+                          ),
+                        );
+                        await execute();
+                        return () => {
+                          setStaff(undefined);
+                          setRows([]);
+                        };
+                      })
+                    }
+                  >
+                    {field("reason", t("Reason for disabling", "سبب التعطيل"))}
+                    {submit(t("Disable account", "تعطيل الحساب"))}
+                  </form>
+                </>,
+              )}
+            {session.owner_security_access.staff_security_management &&
+              panel(
+                <>
+                  {action(
+                    t("View identity audit", "عرض سجل تدقيق الهوية"),
+                    async () => {
+                      const { body } = await identityApi.audit();
+                      return () => setEvents(body.data);
+                    },
+                  )}
+                  <ul>
+                    {events.map((event) => (
+                      <li key={event.id}>
+                        {event.occurred_at} {event.event_type} {event.outcome}
+                      </li>
+                    ))}
+                  </ul>
+                </>,
+              )}
+          </>
+        )}
+      </fieldset>
     </section>
   );
 }

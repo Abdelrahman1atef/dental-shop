@@ -116,6 +116,10 @@ IDENTITY_PROPERTIES = {
         "mfa_required": {"type": "boolean"},
         "mfa_verified": {"type": "boolean"},
         "stage": {"type": "string", "enum": ["active", "enrollment_required", "mfa_required", "recovery_enrollment"]},
+        'session_context': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+        'expires_at': {'type': 'string', 'format': 'date-time'},
+        'mfa_expires_at': {'type': ['string', 'null'], 'format': 'date-time'},
+        'fresh_mfa_expires_at': {'type': ['string', 'null'], 'format': 'date-time'},
         "owner_security_access": {"$ref": "#/components/schemas/OwnerSecurityAccess"},
     },
 }
