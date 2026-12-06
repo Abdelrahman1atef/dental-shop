@@ -1,12 +1,66 @@
 # IDENTITY-03 — Customer Authentication & Runtime Identity Integration Design
 
-**Status:** PROPOSED — DEP-022 owner decision requested
-**Scope:** Customer Web and Customer Mobile authentication design; synthetic
-implementation may follow an approved DEP-022 design. This document does not
-approve a provider, production route, deployment, or operational identity use.
-**Authority:** DR-C02-CONTACT-001, Governance v39, F01, S01–S05 and the
-effective S01 v1.2 correction chain.
-**Owner decision requested:** §3 only.
+**Effective status:** APPROVED for synthetic implementation review by owner decision `DR-CUSTOMER-AUTH-001`, dated 2026-12-06. Runtime Firebase configuration, real identity use, privacy/legal review, deployment, and operational gates remain OPEN.
+
+**Authority:** The approved owner decision and implementation authorization dated 2026-12-06; Governance v39; F01/F14; effective S01 v1.2; S02-S05. This is the effective IDENTITY-03 design. The SMS-first proposal previously contained in this file is superseded and preserved only as historical evidence below. Do not implement it alongside Firebase Authentication.
+
+## Approved Firebase design (2026-12-06)
+
+- Firebase Authentication is the sole customer credential provider. Support Email/Password and Google using Firebase React and Flutter SDKs, mandatory verified email, native email verification and password reset, native provider linking, and a minimum password length of 12. Do not add Phone Auth, OTP, local Laravel passwords, or another provider.
+- Egyptian mobile is mandatory in the local customer profile and normalized to `+201[0125][0-9]{8}`. It is contact/delivery data only; no mobile ownership verification or authentication/recovery use. Duplicate mobile values are allowed.
+- Laravel verifies Firebase identity through Kreait Firebase PHP Admin SDK and a controlled verifier boundary. It maps the exact Firebase project/UID to one local customer. MySQL remains authoritative for local status, ownership, authorization, and business data. No identity creation or synchronization is hidden in GET `/me`.
+- Registration requires a verified Firebase identity, local mobile profile, and identity-scoped idempotency. Web exchanges a fresh Firebase ID Token plus CSRF context for a seven-day Firebase Session Cookie stored encrypted server-side behind an isolated host-only HttpOnly Laravel session handle. Flutter uses Firebase-native ID Tokens as customer bearer credentials. Neither client persists credentials in web storage or normal Flutter cache.
+- Firebase owns verification, password recovery, Google auth/linking, ID/refresh tokens, provider revocation, and native session-cookie lifecycle. Laravel owns local profile, account status, resource authorization, CSRF, local session revocation, and identity synchronization. Fresh authentication within five minutes is required for sensitive identity operations; a refreshed token alone does not establish freshness.
+- Keep Admin Authentication, TOTP/MFA, admin cookie, authorization, and financial controls independent. Operational and privacy gates remain open regardless of synthetic test results.
+
+### Implemented provider dependencies and local configuration
+
+| Boundary | Selected package/version | Review note |
+| --- | --- | --- |
+| Laravel verification and Firebase Admin operations | `kreait/firebase-php` `^8.7` (resolved 8.7.0) | Firebase has no official PHP Admin SDK. Kreait is a third-party SDK; Composer platform validation and advisory audit pass locally. Firebase Auth Emulator support in the selected release is exercised only with a local demo project. |
+| Customer Web Firebase Auth | Firebase JS SDK `13.4.0` | Uses Auth only in this slice; persistence is explicitly in memory. A transitive gRPC advisory was addressed with the reviewed `@grpc/grpc-js` `1.14.5` override; production dependency audit reports zero advisories. |
+| Customer Mobile Firebase Auth / Google | FlutterFire `firebase_auth 6.7.1`, `google_sign_in 7.2.0` | Integrated through the existing Cubit/DI/repository/API-client architecture. Actual platform OAuth configuration remains gated. |
+
+No production service account, OAuth secret, or project credential is in the
+repository. Runtime identity is disabled by default; the Auth Emulator is
+accepted only for local/testing environments and a loopback address. The
+placeholder Firebase client options deliberately do not activate a project.
+
+| Decision | Effective contract |
+| --- | --- |
+| F01-API-001 | Firebase-verified commercial profile completion; mandatory mobile; no email/password/UID claims in the body; identity-scoped idempotency. |
+| F01-API-002 | Fresh Firebase ID Token to isolated Customer Web cookie session exchange; no credentials in JSON. |
+| F01-API-003 | Retired; Flutter uses Firebase ID Token directly. |
+| F01-API-004 | Current Customer Web session logout only; no global provider revocation and no Admin session effect. |
+| F01-API-005/006 | Canonical customer read and ETag profile patch; email is changed only through Firebase plus F01-API-017 identity sync. |
+| F01-API-007/008 | Retired in favor of Firebase native password reset. |
+| F01-API-009/010 | Retired; mobile update is direct profile patch after fresh Firebase reauthentication, with no SMS proof. |
+| F01-API-017 | New identity synchronization operation; resolves existing UID only, changes verified email without creating or merging accounts. |
+
+`DR-C02-CONTACT-001` is partially superseded: email becomes mandatory and verified for identity; Egyptian mobile remains mandatory contact. No marketing consent is inferred. Historical `TC-C02-EMAIL-OPTIONAL` remains traceable but is superseded. Operational authorization, privacy/retention, provider configuration, and deployment remain gated.
+
+### Future Firebase project configuration checklist (OPEN / NOT CONFIGURED)
+
+- Enable Email/Password and Google only. Disable Phone, Anonymous, and
+  passwordless Email Link sign-in.
+- Set one-account-per-email behavior, enable email-enumeration protection,
+  and require the 12-character minimum with Firebase password-policy
+  enforcement.
+- Configure exact authorized Web domains, trusted verification/reset/change
+  action destinations, and Android application/Google OAuth registrations.
+- Keep development/testing and production projects separate. Restrict Google
+  OAuth clients to approved application identifiers and signing fingerprints.
+- Verify provider email templates and delivery, quotas, billing/cost controls,
+  and revocation behavior before operational activation.
+- Do not enable Firestore, Realtime Database, Storage, Cloud Functions, Phone
+  Auth, or additional providers for this slice.
+
+This checklist is future configuration work. No Firebase project was activated
+or configured as part of synthetic implementation.
+
+## Historical SMS-first proposal (SUPERSEDED)
+
+The following proposal and its owner-question sections are retained for traceability only. They are not authority for implementation.
 
 ## 1. Recommendation
 

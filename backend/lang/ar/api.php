@@ -18,5 +18,11 @@ return [
     'PRECONDITION_REQUIRED' => 'يلزم تقديم شرط مسبق للمورد.',
     'RATE_LIMIT_EXCEEDED' => 'طلبات كثيرة جدًا.',
     'SERVICE_UNAVAILABLE' => 'الخدمة غير متاحة مؤقتًا.',
+    'EMAIL_VERIFICATION_REQUIRED' => 'تحقق من بريدك الإلكتروني للمتابعة.',
+    'REAUTHENTICATION_REQUIRED' => 'سجّل الدخول مجددًا لتأكيد هذا التغيير.',
+    'PROFILE_REQUIRED' => 'أكمل ملف العميل للمتابعة.',
+    'IDENTITY_CONFLICT' => 'تعذر استخدام هذه الهوية لملف العميل.',
+    'IDENTITY_SYNC_REQUIRED' => 'حدّث الهوية الموثقة قبل المتابعة.',
+    'SUCCESS' => 'تم بنجاح.',
     'INTERNAL_ERROR' => 'حدث خطأ غير متوقع.',
 ];

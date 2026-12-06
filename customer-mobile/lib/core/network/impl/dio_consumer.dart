@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:easy_localization/easy_localization.dart';
 import '../../common/widgets/feedback/custom_loading.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
-import 'package:pretty_dio_logger/pretty_dio_logger.dart';
 import '../../router/app_router.dart';
 import '../interfaces/api_consumer.dart';
 import '../interfaces/network_info.dart';
@@ -13,8 +11,6 @@ import '../interceptors/auth_interceptor.dart';
 import '../interceptors/retry_interceptor.dart';
 import '../../error/error_handler.dart';
 import '../../error/failures.dart';
-import '../../session/user_session.dart';
-import '../../utils/log.dart';
 
 part 'dio_consumer_request_methods.dart';
 
@@ -32,6 +28,7 @@ class DioConsumer with DioConsumerRequestMethods implements ApiConsumer {
     required this.networkInfo,
   }) {
     _dio = Dio();
+    authInterceptor.bind(_dio);
     _initializeDio();
   }
 
@@ -44,8 +41,8 @@ class DioConsumer with DioConsumerRequestMethods implements ApiConsumer {
       headers: _getDefaultHeaders(),
       validateStatus: (status) =>
           status != null && (status < 400 || status == 302),
-      followRedirects: true,
       receiveDataWhenStatusError: true,
+      followRedirects: false,
     );
 
     // Add 401 handler interceptor first
@@ -62,19 +59,8 @@ class DioConsumer with DioConsumerRequestMethods implements ApiConsumer {
       );
     }
 
-    // Add logging interceptor
-    if (config.enableLogging && kDebugMode) {
-      _dio.interceptors.add(
-        PrettyDioLogger(
-          requestHeader: true,
-          requestBody: true,
-          responseBody: true,
-          error: true,
-          compact: true,
-          maxWidth: 90,
-        ),
-      );
-    }
+    // Request bodies and headers can contain identity and customer data.
+    // Network logging is intentionally disabled for every build mode.
   }
 
   Map<String, dynamic> _getDefaultHeaders() {
@@ -90,11 +76,7 @@ class DioConsumer with DioConsumerRequestMethods implements ApiConsumer {
   @override
   void _updateHeaders({required String method, bool isFile = false}) {
     final defaultHeaders = _getDefaultHeaders();
-    _dio.options.headers = {
-      ...defaultHeaders,
-      if (UserSession.token.isNotEmpty)
-        "Authorization": "Bearer ${UserSession.token}",
-    };
+    _dio.options.headers = {...defaultHeaders};
 
     // Avoid adding Content-Type for GET requests
     if (method.toUpperCase() != 'GET') {
@@ -122,9 +104,7 @@ class DioConsumer with DioConsumerRequestMethods implements ApiConsumer {
     }
 
     try {
-      Log.info('[DioConsumer] Executing request...');
       final response = await request();
-      Log.success('[DioConsumer] Request success: ${response.statusCode}');
       if (showLoading) CustomLoading.dismiss();
 
       if (parser != null) {
@@ -133,16 +113,19 @@ class DioConsumer with DioConsumerRequestMethods implements ApiConsumer {
           try {
             data = jsonDecode(data);
           } catch (e) {
-            Log.warning(
-              '[DioConsumer] Failed to decode response body as JSON: $e',
-            );
+            // Parser failure is returned through the existing failure path.
           }
         }
-        return ApiResult.success(parser(data as Map<String, dynamic>));
+        return ApiResult.success(
+          parser(data as Map<String, dynamic>),
+          headers: _responseHeaders(response),
+        );
       }
-      return ApiResult.success(response.data as T);
+      return ApiResult.success(
+        response.data as T,
+        headers: _responseHeaders(response),
+      );
     } catch (e) {
-      Log.error('[DioConsumer] Request error', e);
       if (showLoading) CustomLoading.dismiss();
       if (e is DioException) {
         return ApiResult.failure(ErrorHandler.handleDioException(e));
@@ -156,4 +139,9 @@ class DioConsumer with DioConsumerRequestMethods implements ApiConsumer {
       );
     }
   }
+
+  Map<String, String> _responseHeaders(Response<dynamic> response) => {
+    for (final entry in response.headers.map.entries)
+      entry.key.toLowerCase(): entry.value.join(','),
+  };
 }

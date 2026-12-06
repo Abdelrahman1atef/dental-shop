@@ -14,6 +14,7 @@
 | DR-CLOSE-002 | 62-finding review TRIAGED / ACTIONS TRANSFERRED. Outstanding actions/evidence remain; no implementation or launch approval. |
 | DR-GAP14-COD-001 | Successful COD Checkout confirms once, reserves stock, locks price and starts 30-minute self-cancellation. No second confirmation or 24-hour expiry for its absence. Electronic 15-minute hold unchanged. |
 | DR-C02-CONTACT-001 | Egyptian mobile mandatory for account/operational contact; email optional. No implied OTP/provider/marketing consent. Restricted-SKU eligibility separate. |
+| DR-CUSTOMER-AUTH-001 | Approved 2026-12-06: controlled partial supersession of DR-C02-CONTACT-001. Firebase Authentication is the sole customer identity provider; verified email and Egyptian mobile are mandatory. Mobile is not an authentication/recovery factor. Synthetic implementation is authorized; operational gates stay open. |
 
 B-01/B-02 and C-02 are resolved business-policy decisions. Their historical questions must not be reopened. Account verification/recovery/security and C-14 notification evidence remain independent open matters. Preserve all other cancellation, inventory, finance, review and release controls.
 

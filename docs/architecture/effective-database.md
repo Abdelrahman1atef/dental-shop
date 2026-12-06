@@ -55,3 +55,19 @@ unique normalized mobile and public ID, unique username and role code, missing
 defaults, allowed statuses/locales, independent positive version counters, restricted
 FKs, repeated revoke/reassign history, and lossless reads at the unsigned BIGINT
 maximum. DEP-017, DEP-018 and DEP-022 remain open.
+
+## IDENTITY-03 customer identity delta (approved 2026-12-06)
+
+Migration `2026_12_06_000001_create_customer_identity_tables.php` is the
+controlled implementation delta for the customer mapping and Web session
+boundary. It preserves local customer primary/public IDs and existing
+ownership references. `customers` stores required case-sensitive
+`firebase_project_id`/`firebase_uid`, a required verified identity email with
+case-insensitive canonical uniqueness, required normalized contact mobile
+with a non-unique lookup index, nullable UTC `auth_valid_after`, and existing
+status/locale/version/auth-version fields. It has no customer password storage;
+AdminUser password fields are unchanged. The migration also creates isolated
+server-side customer Web session and identity-scoped idempotency records.
+Historical customer-row upgrades remain a controlled gate; no Firebase UID is
+fabricated and existing commercial records are not reassigned. See actual
+MySQL evidence in [TEST_EVIDENCE](../development/TEST_EVIDENCE.md).

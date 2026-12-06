@@ -8,7 +8,10 @@ import '../utils/log.dart';
 class RemoteConfigService {
   /// Fallback API base URL, used until Firebase Remote Config is initialized
   /// (and as its default value). Set this once per project.
-  static const String defaultBaseUrl = "https://api.example.com/api";
+  static const String _configuredApiUrl = String.fromEnvironment(
+    'CUSTOMER_API_BASE_URL',
+  );
+  static const String defaultBaseUrl = 'http://127.0.0.1:1/api/v1';
 
   static FirebaseRemoteConfig? __remoteConfig;
 
@@ -46,12 +49,21 @@ class RemoteConfigService {
   /// The API base URL. Falls back to [defaultBaseUrl] whenever Firebase is
   /// not initialized (the base template ships without `flutterfire configure`).
   static String get baseUrl {
-    try {
-      final url = _remoteConfig.getString("base_url");
-      return url.isEmpty ? defaultBaseUrl : url;
-    } catch (_) {
+    final candidate = Uri.tryParse(_configuredApiUrl);
+    if (candidate == null ||
+        candidate.userInfo.isNotEmpty ||
+        candidate.query.isNotEmpty ||
+        candidate.fragment.isNotEmpty ||
+        !candidate.path.replaceFirst(RegExp(r'/+$'), '').endsWith('/api/v1') ||
+        (candidate.scheme != 'https' &&
+            !(candidate.scheme == 'http' &&
+                (candidate.host == '127.0.0.1' ||
+                    candidate.host == 'localhost')))) {
       return defaultBaseUrl;
     }
+    return candidate
+        .replace(path: candidate.path.replaceFirst(RegExp(r'/+$'), ''))
+        .toString();
   }
 
   static String get androidVersion =>

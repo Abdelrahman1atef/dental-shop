@@ -1,0 +1,15 @@
+<?php
+
+return [
+    'enabled' => (bool) env('CUSTOMER_IDENTITY_ENABLED', false),
+    'project_id' => env('FIREBASE_PROJECT_ID'),
+    'credentials' => env('FIREBASE_CREDENTIALS'),
+    'auth_emulator_host' => env('FIREBASE_AUTH_EMULATOR_HOST'),
+    'web_origin' => env('CUSTOMER_WEB_ORIGIN', 'http://127.0.0.1:5175'),
+    'mobile_api_origins' => array_filter(explode(',', (string) env('CUSTOMER_MOBILE_API_ORIGINS', ''))),
+    'session_cookie' => '__Host-dental-customer',
+    'csrf_cookie' => '__Host-dental-customer-csrf',
+    'session_lifetime_seconds' => 7 * 24 * 60 * 60,
+    'fresh_auth_seconds' => 5 * 60,
+    'secure_cookies' => (bool) env('CUSTOMER_IDENTITY_SECURE_COOKIES', true),
+];

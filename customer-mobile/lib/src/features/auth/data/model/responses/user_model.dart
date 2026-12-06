@@ -57,10 +57,9 @@ class UserModel {
         id.length != 26 ||
         mobile is! String ||
         !RegExp(r'^\+201[0125][0-9]{8}$').hasMatch(mobile) ||
-        (email != null &&
-            (email is! String ||
-                email.length > 254 ||
-                !RegExp(r'^[^\s@]+@[^\s@]+$').hasMatch(email))) ||
+        email is! String ||
+        email.length > 254 ||
+        !RegExp(r'^[^\s@]+@[^\s@]+$').hasMatch(email) ||
         (name != null &&
             (name is! String || name.isEmpty || name.length > 150)) ||
         (locale != null && locale != 'ar' && locale != 'en') ||

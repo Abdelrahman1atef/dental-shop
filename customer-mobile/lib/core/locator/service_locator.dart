@@ -33,9 +33,6 @@ class ServiceLocator {
       () => AppCacheConsumer(sl<HiveService>()),
     );
 
-    // Restore persisted session (token + user) from the cache
-    await UserSession.getUser();
-
     // Register network services
     sl.registerLazySingleton<NetworkConfig>(() => NetworkConfig.development);
 
@@ -64,5 +61,8 @@ class ServiceLocator {
     IntroDI.setup();
     AuthDI.setup();
     HomeDI.setup();
+
+    // Restore native Firebase state and gate private state on canonical /me.
+    await UserSession.getUser();
   }
 }

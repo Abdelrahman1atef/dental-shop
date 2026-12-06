@@ -3,7 +3,7 @@ import { z } from "zod";
 import { localization } from "@/core/localization";
 
 const prefix = "/api/v1";
-const csrfPath = "/sanctum/csrf-cookie";
+const csrfPath = "/sanctum/customer/csrf-cookie";
 const timeout = 30_000;
 
 const transport = axios.create({
@@ -162,6 +162,9 @@ interface MutationOptions extends RequestOptions {
   body?: unknown;
   ifMatch?: string;
   idempotencyKey?: string;
+  bearerToken?: string;
+  customerCsrf?: string;
+  identityProof?: string;
 }
 
 async function send<T>(
@@ -182,6 +185,9 @@ async function send<T>(
       headers: {
         "If-Match": options.ifMatch,
         "Idempotency-Key": options.idempotencyKey,
+        Authorization: options.bearerToken ? `Bearer ${options.bearerToken}` : undefined,
+        "X-Customer-CSRF": options.customerCsrf,
+        "X-Customer-Identity-Proof": options.identityProof,
       },
     });
   } catch (error) {
@@ -247,6 +253,21 @@ export const api = {
     }
   },
 };
+
+export function readCustomerCsrfCookie() {
+  const name = "__Host-dental-customer-csrf=";
+  const item = document.cookie.split(";").map((value) => value.trim()).find((value) => value.startsWith(name));
+  return item ? decodeURIComponent(item.slice(name.length)) : undefined;
+}
+
+export async function exchangeIdentity<T>(
+  path: string,
+  schema: z.ZodType<ApiSuccess<T>>,
+  token: string,
+  options: MutationOptions = {},
+) {
+  return api.mutate("POST", path, schema, { ...options, bearerToken: token });
+}
 
 export function shouldRetryRead(failureCount: number, error: unknown) {
   return (

@@ -247,7 +247,7 @@ Source stage classifications preserved; later design gates govern stage-specific
 - **name:** Admin auth/2FA/recovery technical route
 - **owner:** Security + Tech
 - **evidence:** Threat model, chosen 2FA solution and recovery SOP
-- **stage:** TECHNICAL DESIGN TBD
+- **stage:** DESIGN APPROVED; RUNTIME/OPERATIONAL INTEGRATION OPEN
 - **impact:** Financial admin access and audit logging
 - **baseline:** Requirement and RFC 6238 TOTP factor approved for the pilot.
 - **decision status:** First-owner provisioning, TOTP, enrollment, ordinary recovery, emergency recovery and session policy approved. Staff activation and its controlled contract scope, admin password policy and the limited retention engineering baseline are approved. Integrated design and recovery SOP approved at `9c27afea225e99b1d1566111f474d0019cd352c7` for synthetic implementation only. Implementation and operational evidence remain open. See [IDENTITY-02 design](../development/IDENTITY-02_DESIGN.md).
@@ -305,19 +305,22 @@ Source stage classifications preserved; later design gates govern stage-specific
 - **evidence:** Auth architecture and legal personal data fields
 - **stage:** TECHNICAL DESIGN TBD
 - **impact:** Sign-in requirement and buyer identity
-- **baseline:** No SMS/OTP choice approved
-- **decision status:** TBD
-- **implementation status:** UNVERIFIED
+- **baseline:** Firebase Authentication is the sole customer credential and identity provider under owner decision `DR-CUSTOMER-AUTH-001` dated 2026-12-06. Email/Password and Google, mandatory verified email, and mobile as contact/delivery only are approved. SMS/OTP and parallel Laravel customer credentials are not approved.
+- **decision status:** APPROVED (design only)
+- **implementation status:** IN_PROGRESS; local synthetic evidence recorded in [IDENTITY-03](../development/IDENTITY-03_DESIGN.md) and [test evidence](../development/TEST_EVIDENCE.md#identity-03-implementation-evidence)
 - **gate:** CONDITIONAL
 
-### IDENTITY-03 design proposal
+### IDENTITY-03 approved design and open integration gate
 
 The [customer authentication design](../development/IDENTITY-03_DESIGN.md) is
-PROPOSED for owner decision. DEP-022 remains TBD until the owner approves or
-revises the two decisions in its §3. Design and properly isolated synthetic
-work are separate from provider selection and operational integration. The
-DEP-022 decision does not close DEP-016/017, customer Web/Mobile session
-evidence, or any deployment gate.
+The design decision is approved; this does not mean DEP-022's runtime and
+operational gate is closed. Finish the incomplete authorized implementation
+and obtain independent review. Actual Firebase project configuration,
+authorized origins, Google OAuth/platform registration, email delivery,
+provider behavior, privacy/legal/processor review, session topology and
+deployment authorization remain OPEN. Isolated synthetic implementation may
+proceed without closing DEP-016/017 or any deployment gate. This decision does
+not close DEP-016/017/018, customer Web/Mobile runtime evidence, or deployment.
 
 ## DEP-023
 

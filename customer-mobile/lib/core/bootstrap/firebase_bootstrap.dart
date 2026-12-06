@@ -1,4 +1,6 @@
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 
 import '../../firebase_options.dart';
@@ -20,6 +22,16 @@ class FirebaseBootstrap {
   static bool isConfigured = false;
 
   static Future<void> init() async {
+    const emulator = String.fromEnvironment('FIREBASE_AUTH_EMULATOR_HOST');
+    if (emulator.isNotEmpty &&
+        (!kDebugMode ||
+            !RegExp(
+              r'\A(?:127\.0\.0\.1|10\.0\.2\.2|localhost):[0-9]{1,5}\z',
+            ).hasMatch(emulator))) {
+      throw StateError(
+        'Firebase Auth Emulator is restricted to local debug builds.',
+      );
+    }
     try {
       await Firebase.initializeApp(
         options: DefaultFirebaseOptions.currentPlatform,
@@ -34,6 +46,15 @@ class FirebaseBootstrap {
     } catch (e) {
       Log.error('Firebase initialization failed', e);
       return;
+    }
+
+    if (emulator.isNotEmpty) {
+      final parts = emulator.split(':');
+      await FirebaseAuth.instance.useAuthEmulator(
+        parts.first,
+        int.parse(parts.last),
+      );
+      return; // Emulator integration never contacts Remote Config, FCM, or production Firebase services.
     }
 
     // Must run before the first API call: NetworkConfig captures

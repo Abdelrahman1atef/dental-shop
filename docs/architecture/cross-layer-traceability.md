@@ -20,10 +20,14 @@ S03-G05/G06/G14 and S05-R05/R06. Receipt-only recovery retains the approved
 operation IDs. It cannot initiate an effect on a missing receipt. See the
 [correction evidence](../development/TEST_EVIDENCE.md#identity-02-independent-correction-evidence).
 
-[IDENTITY-03](../development/IDENTITY-03_DESIGN.md) proposes the DEP-022
-customer-auth flow for F01 FR-ACC-001/005, BR-002/069 and F01-API-001..010,
-using the effective S01 customer schema and the existing React/Flutter
-consumers. It preserves the source F01 scenarios and operation IDs unless a
-controlled delta is approved. Runtime session/token, grant, privacy and
-restore evidence remain stage-specific; the proposal itself is not execution
-evidence.
+[IDENTITY-03](../development/IDENTITY-03_DESIGN.md) implements the approved
+Firebase customer-auth design for F01 FR-ACC-001/005, BR-002/069 and
+F01-API-001..017. The controlled delta partially supersedes
+DR-C02-CONTACT-001 (email required and verified for identity, mobile remains
+contact only), supersedes historical TC-C02-EMAIL-OPTIONAL, and retains
+TC-FR-ACC-001/005, WF-10, FR-AUD-001/004 and BR-056/057 without expanding
+their business scope. F01-API-003, 007..010 are retired; 017 is identity
+synchronization. DEP-022 runtime, DEP-017 privacy, DEP-016 recovery, S03-G03,
+S04-G03, DEP-018, DG-06, S04-G01/F14-API-013 and provider/deployment gates
+remain open. See the corresponding test evidence; synthetic evidence does
+not close these gates.

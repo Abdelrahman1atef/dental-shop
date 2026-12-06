@@ -1,39 +1,31 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
-import '../cache/interfaces/cache_consumer.dart';
-import '../cache/storage/cache_helper.dart';
-import '../cache/interfaces/cache_keys.dart';
-import '../error/result_extensions.dart';
-import '../locator/service_locator.dart';
-import '../services/notifications/fcm_token_manager.dart';
 
 import '../../src/features/auth/data/model/responses/user_model.dart';
+import '../cache/interfaces/cache_consumer.dart';
+import '../cache/interfaces/cache_keys.dart';
+import '../cache/storage/cache_helper.dart';
+import '../locator/service_locator.dart';
+import '../network/interfaces/api_consumer.dart';
 
-/// Manages user session, authentication token, and persistence
+/// Holds only the current in-memory Firebase ID token and verified local projection.
+/// Firebase SDK persistence remains the sole credential persistence mechanism.
 class UserSession {
   UserSession._();
 
-  /// User access token
   static String token = '';
-
-  /// FCM Token for notifications
+  static String etag = '';
+  static int sessionEpoch = 0;
   static String fcmToken = '';
-
-  /// Current user model
   static UserModel? userModel;
-  static ValueNotifier<UserModel?> userNotifier = ValueNotifier(null);
-  static ValueNotifier<bool> authNotifier = ValueNotifier(false);
-
-  /// True when a persisted access token exists.
-  static bool get isAuthenticated => token.isNotEmpty;
-
-  /// Current user ID extracted from model
-  static String? get userId => userModel?.id;
-
-  /// Guest mode flag
-  static bool get isGuest => _isGuest;
+  static final ValueNotifier<UserModel?> userNotifier = ValueNotifier(null);
+  static final ValueNotifier<bool> authNotifier = ValueNotifier(false);
   static bool _isGuest = false;
-  static ValueNotifier<bool> guestNotifier = ValueNotifier(false);
+  static final ValueNotifier<bool> guestNotifier = ValueNotifier(false);
+
+  static bool get isAuthenticated => token.isNotEmpty && userModel != null;
+  static String? get userId => userModel?.id;
+  static bool get isGuest => _isGuest;
 
   static void setGuest(bool value) {
     if (value && isAuthenticated) return;
@@ -41,122 +33,96 @@ class UserSession {
     guestNotifier.value = value;
   }
 
-  static Future<void> saveUser(Map<String, dynamic> response) async {
-    // Determine the user data map
-    Map<String, dynamic> userData = {};
-    if (response.containsKey("user")) {
-      userData = Map<String, dynamic>.from(response["user"]);
-    } else if (response.containsKey("data") &&
-        response["data"] is Map &&
-        response["data"].containsKey("user")) {
-      userData = Map<String, dynamic>.from(response["data"]["user"]);
-    } else if (response.containsKey("id") || response.containsKey("mobile")) {
-      userData = response;
-    }
-
-    if (userData.isNotEmpty) {
-      userModel = UserModel.fromJson(userData);
-    }
-
-    // Determine the token
-    if (response.containsKey("token")) {
-      token = response["token"].toString();
-    } else if (response.containsKey("access_token")) {
-      token = response["access_token"].toString();
-    } else if (response.containsKey("data") && response["data"] is Map) {
-      final data = response["data"] as Map;
-      if (data.containsKey("token")) {
-        token = data["token"]?.toString() ?? '';
-      } else if (data.containsKey("access_token")) {
-        token = data["access_token"]?.toString() ?? '';
-      }
-    }
-
-    await sl<CacheConsumer>().put(key: CacheKeys.userData, value: response);
-
-    if (token.isNotEmpty) {
-      await sl<CacheConsumer>().put(
-        key: CacheKeys.authToken,
-        value: token,
-        secure: true,
-      );
-      // Ensure CacheHelper also knows we are logged in for IntroCubit
-      await CacheHelper.saveBool('isLoggedIn', true);
-    }
-
+  static Future<void> saveCustomer(
+    UserModel customer, {
+    required String token,
+    String etag = '',
+  }) async {
+    sessionEpoch++;
+    userModel = customer;
+    UserSession.token = token;
+    UserSession.etag = etag;
     setGuest(false);
-    authNotifier.value = isAuthenticated;
-
-    // Update notifier last to trigger GoRouter redirect with correct token state
-    userNotifier.value = userModel;
+    authNotifier.value = true;
+    userNotifier.value = customer;
+    // Only the allow-listed non-credential customer projection may be cached.
+    await sl<CacheConsumer>().put(
+      key: CacheKeys.userData,
+      value: customer.toJson(),
+    );
+    await sl<CacheConsumer>().delete(CacheKeys.authToken, secure: true);
   }
 
-  /// Logout and clear session
-  static Future<void> logout() async {
-    try {
-      await FCMTokenManager.revokeToken(FirebaseMessaging.instance);
-    } catch (_) {}
+  /// Legacy method kept for source compatibility; credential-bearing responses are discarded.
+  @Deprecated('Use saveCustomer with a strict /me customer projection.')
+  static Future<void> saveUser(Map<String, dynamic> response) async {
+    final candidate = response['data'] is Map
+        ? response['data']['user']
+        : response['user'];
+    if (candidate is Map<String, dynamic>) {
+      final customer = UserModel.fromCustomerJson(candidate);
+      await saveCustomer(customer, token: token);
+    }
+  }
+
+  static Future<void> clearLocalState() async {
+    sessionEpoch++;
     token = '';
+    etag = '';
     userModel = null;
     setGuest(false);
     authNotifier.value = false;
     userNotifier.value = null;
-    await sl<CacheConsumer>().delete(CacheKeys.userData);
-    await sl<CacheConsumer>().delete(CacheKeys.authToken, secure: true);
+    if (sl.isRegistered<CacheConsumer>()) {
+      await sl<CacheConsumer>().delete(CacheKeys.userData);
+      await sl<CacheConsumer>().delete(CacheKeys.authToken, secure: true);
+    }
     await CacheHelper.saveBool('isLoggedIn', false);
   }
 
-  /// Restore the persisted session (token + user payload) from the cache
+  static Future<void> logout() async {
+    try {
+      await FirebaseAuth.instance.signOut();
+    } catch (_) {
+      /* Local state is cleared even when Firebase is unavailable. */
+    }
+    await clearLocalState();
+  }
+
+  /// Restores native Firebase state, then requires current Laravel `/me` success.
   static Future<dynamic> getUser() async {
-    final tokenResult = await sl<CacheConsumer>().get<String>(
-      key: CacheKeys.authToken,
-      secure: true,
-    );
-    final savedToken = tokenResult.successValue;
-    if (savedToken != null) {
-      token = savedToken;
+    await clearLocalState(); // Remove credentials from the inherited cache format.
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) return null;
+      await user.reload();
+      final current = FirebaseAuth.instance.currentUser;
+      if (current == null || !current.emailVerified) return null;
+      final idToken = await current.getIdToken();
+      if (idToken == null ||
+          idToken.isEmpty ||
+          !sl.isRegistered<ApiConsumer>()) {
+        return null;
+      }
+      final response = await sl<ApiConsumer>().get<Map<String, dynamic>>(
+        path: '/me',
+        headers: {'Authorization': 'Bearer $idToken'},
+        parser: (json) => Map<String, dynamic>.from(json['data'] as Map),
+      );
+      final projection = response.fold(
+        onSuccess: UserModel.fromCustomerJson,
+        onFailure: (_) => null,
+      );
+      if (projection == null) return null;
+      await saveCustomer(
+        projection,
+        token: idToken,
+        etag: response.headers['etag'] ?? '',
+      );
+      return projection;
+    } catch (_) {
+      await clearLocalState();
+      return null;
     }
-
-    final userResult = await sl<CacheConsumer>().get<Map<String, dynamic>>(
-      key: CacheKeys.userData,
-    );
-    final data = userResult.successValue;
-
-    if (data != null) {
-      Map<String, dynamic> userData = {};
-      if (data.containsKey("user")) {
-        userData = Map<String, dynamic>.from(data["user"]);
-      } else if (data.containsKey("data") &&
-          data["data"] is Map &&
-          data["data"].containsKey("user")) {
-        userData = Map<String, dynamic>.from(data["data"]["user"]);
-      } else if (data.containsKey("id") || data.containsKey("mobile")) {
-        userData = data;
-      }
-
-      if (userData.isNotEmpty) {
-        userModel = UserModel.fromJson(userData);
-        userNotifier.value = userModel;
-      }
-
-      if (token.isEmpty) {
-        if (data.containsKey("token")) {
-          token = data["token"].toString();
-        } else if (data.containsKey("access_token")) {
-          token = data["access_token"].toString();
-        } else if (data.containsKey("data") && data["data"] is Map) {
-          final nestedData = data["data"] as Map;
-          if (nestedData.containsKey("token")) {
-            token = nestedData["token"].toString();
-          } else if (nestedData.containsKey("access_token")) {
-            token = nestedData["access_token"].toString();
-          }
-        }
-      }
-      authNotifier.value = isAuthenticated;
-      return userModel;
-    }
-    authNotifier.value = isAuthenticated;
-    return null;
   }
 }

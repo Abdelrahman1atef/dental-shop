@@ -148,31 +148,36 @@ independent review for synthetic scope on 2026-12-06.
 
 ### FA-30 — pending state after epoch invalidation (tracked follow-up)
 
-The owner requires a regression for `pending`/`busy` state that remains set
-when an epoch is invalidated by MFA expiry or page hiding. Verify that the
-protected callback is discarded, loading state is released, and a later valid
-session can act without an old request clearing or blocking its state. Record
-the finding under FA-30; do not open a separate correction round. Complete this
-fix and test before reusing the affected Admin Web identity UI in a later
-integration. No code or test evidence for this new requirement is claimed yet.
+The tracked pending/busy follow-up is implemented within FA-30 in the current
+working tree. Operation ownership ensures each invalidated operation releases
+only its own busy state; stale responses remain ignored and cannot clear a newer
+operation. Regression coverage exercises MFA expiry, fresh-MFA expiry, page hide,
+late success/failure, newer-operation overlap, receipt recovery, and stale secret
+suppression. Admin Web's 41-test suite, lint, typecheck, and build pass locally.
+This is not an FA-30 reopening or independent acceptance; see exact evidence in
+[TEST_EVIDENCE](TEST_EVIDENCE.md#identity-03-implementation-evidence).
 
 ## IDENTITY-03 — Customer Authentication & Runtime Identity Integration Design
 
-The current deliverable is the proposed [integrated DEP-022 design](IDENTITY-03_DESIGN.md).
-Customer-auth design and isolated synthetic implementation are independent of
-operational DEP-016/017 and provider/deployment closure. The owner's requested
-sequence starts with DEP-022; following its approval, review customer Web
-session topology, Flutter token lifecycle and the affected permission mapping.
+The approved Firebase design is recorded in [IDENTITY-03](IDENTITY-03_DESIGN.md)
+under `DR-CUSTOMER-AUTH-001` (2026-12-06). The authorized synthetic work does
+not close operational gates. The local implementation handoff is not an
+independent acceptance.
 
 | Decision or evidence gate | Scope and timing |
 | --- | --- |
-| DEP-022 | **Owner decision requested now:** approve/revise the password-first, limited-SMS-proof model and the lost-verified-mobile recovery boundary in §3 of the design. Vendor selection and live message delivery are not part of this decision. |
+| DR-CUSTOMER-AUTH-001 | Approved: Firebase Email/Password and Google, mandatory verified email, mobile contact only, native reset/verification/linking, and no SMS/OTP or parallel Laravel customer password. |
 | S03-G03/G04; S04-G03/G04 | Runtime evidence for Web cookie/CSRF isolation, session expiry/revocation, Mobile token lifecycle and recovery is required at the integration stage. It does not block the current design or properly isolated synthetic work. |
 | S04-G01 / F14-API-013 | Approve least-privilege affected permission mappings in the next session/permissions phase. Admin TOTP/recovery approvals from IDENTITY-02 remain unchanged. |
 | DEP-017 | Legal/Privacy, Security and Finance records schedule, data-rights/disposal model and corresponding operational procedures/evidence apply before real PII/operational acceptance. The limited engineering baseline is not legal approval. |
 | DEP-016 | Restore targets and reviewed restore plan apply before relying operationally on identity/audit evidence; not a blocker for isolated design or synthetic tests. |
 
-IDENTITY-03 remains IN PROGRESS through the design and synthetic stages. Do not
-close integration/security/privacy/operational gates without their actual
-evidence, and do not treat this design as provider, production, or launch
-authorization.
+IDENTITY-03 remains IN_PROGRESS and is not submitted for independent
+implementation review yet. Keep
+DEP-016/017/018/022 runtime evidence, DG-06, S03-G03/S04-G03, S04-G01/F14-API-013,
+provider/privacy and deployment gates open. Synthetic evidence does not close
+them.
+
+### Implementation limitations to review
+
+Firebase Auth Emulator integration passes for synthetic email/password identity, verification state, ID Token and Session Cookie verification, and disabled-user rejection. Flutter account linking and email/mobile change journeys are implemented, but provider-specific Flutter integration tests were not run. Actual Google OAuth, email delivery, real-browser or device integration were not run. An independent-connection MySQL registration race test and some cross-application boundary scenarios remain incomplete; do not infer PASS for them. See exact evidence in [TEST_EVIDENCE](TEST_EVIDENCE.md#identity-03-implementation-evidence).

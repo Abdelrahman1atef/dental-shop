@@ -10,7 +10,8 @@ class GeneralConstants {
   /// `false` → every feature's DI registers the real `XRemoteDataSourceImpl`.
   ///
   /// Nothing else in the app branches on this — the swap happens only in DI.
-  static const bool useFakeData = true;
+  /// Keep synthetic feature sources enabled unless an explicit local run opts in.
+  static const bool useFakeData = bool.fromEnvironment('CUSTOMER_USE_FAKE_DATA', defaultValue: true);
 
   /// اسم صندوق Hive للتطبيق
   static const String appBoxName = "APP-Box";

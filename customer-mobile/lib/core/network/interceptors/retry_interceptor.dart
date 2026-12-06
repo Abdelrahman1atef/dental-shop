@@ -1,7 +1,5 @@
 import 'package:dio/dio.dart';
 
-import '../../utils/log.dart';
-
 /// Interceptor for automatic retry on failed requests.
 ///
 /// [dio] must be the same configured instance this interceptor is attached
@@ -27,11 +25,6 @@ class RetryInterceptor extends Interceptor {
     if (shouldRetry && _getRetryCount(requestOptions) < maxRetries) {
       _incrementRetryCount(requestOptions);
 
-      Log.debug(
-        'Retrying request: ${requestOptions.path} '
-        '(${_getRetryCount(requestOptions)}/$maxRetries)',
-      );
-
       await Future.delayed(retryDelay);
 
       try {
@@ -47,6 +40,9 @@ class RetryInterceptor extends Interceptor {
   }
 
   bool _shouldRetry(DioException err) {
+    // Automatic replay is restricted to safe reads; mutations require their
+    // operation contract and idempotency policy to authorize a retry.
+    if (err.requestOptions.method.toUpperCase() != 'GET') return false;
     return err.type == DioExceptionType.connectionTimeout ||
         err.type == DioExceptionType.receiveTimeout ||
         err.type == DioExceptionType.connectionError ||

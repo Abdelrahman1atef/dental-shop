@@ -31,3 +31,13 @@
 - `A-02` وتطوير Supplier Marketplace لاحقًا: **HOLD / POST-PILOT**.
 
 **ملاحظة توثيقية:** ملف `Dental_Pilot_Owner_Decisions_and_Review_Closure_2026-11-22.md` السابق يحتوي سؤالًا تاريخيًا عن تأكيد COD؛ هذا السؤال **محسوم** بقرار `DR-GAP14-COD-001` الأحدث، ولا يُعاد فتحه.
+
+## Controlled owner decision — 2026-12-06
+
+### DR-CUSTOMER-AUTH-001 — APPROVED
+
+The owner approved the integrated IDENTITY-03 Firebase Authentication design and all recommendations in the implementation authorization dated 2026-12-06. Firebase Authentication is the sole customer credential and identity provider. Email is required and verified; Egyptian mobile remains required for operational contact and delivery but is not an authentication or recovery factor. Customer Web uses a Laravel-controlled, seven-day cookie session after Firebase ID-token exchange; Flutter uses native Firebase ID tokens. Google and Email/Password are the approved Firebase providers. Firebase native verification, reset, linking, revocation, and token lifecycle are used within the stated boundaries. Laravel/MySQL remain authoritative for commercial identity mapping, status, ownership, and authorization. Customer local passwords, SMS/Email OTP, local recovery challenges, and customer mobile bearer tokens are not effective customer-authentication mechanisms.
+
+This is a controlled partial supersession of `DR-C02-CONTACT-001`: Egyptian mobile remains mandatory and email becomes mandatory as the verified authentication identity. Its exclusions of marketing consent and assumed mobile ownership remain. No phone verification is implied.
+
+This decision authorizes synthetic implementation only. It does not activate a Firebase production project, authorize real customer data, deploy, purchase paid services, run GitHub Actions, or close DEP-016/017/018/022, DG-06, S03-G03, S04-G03, S04-G01/F14-API-013, provider, privacy, legal, or launch gates. The SMS-first IDENTITY-03 proposal is superseded and must not be implemented alongside this design. See [effective IDENTITY-03](../../development/IDENTITY-03_DESIGN.md#approved-firebase-design-2026-12-06).

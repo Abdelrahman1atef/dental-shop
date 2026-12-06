@@ -47,6 +47,7 @@ export function IdentityPanel() {
   const epoch = useRef(0);
   const current = useRef<AbortController | null>(null);
   const pending = useRef(false);
+  const pendingOperation = useRef<number | null>(null);
 
   const clearProtected = useCallback(() => {
     if (!detachedCodes.current) {
@@ -68,6 +69,11 @@ export function IdentityPanel() {
   const invalidate = useCallback(() => {
     epoch.current++;
     current.current?.abort();
+    if (pendingOperation.current !== null) {
+      pendingOperation.current = null;
+      pending.current = false;
+      setBusy(false);
+    }
   }, []);
 
   const refresh = useCallback(async () => {
@@ -261,6 +267,7 @@ export function IdentityPanel() {
     if (pending.current || (outcome && mutation) || secrets.length > 0) return;
     pending.current = true;
     const expected = ++epoch.current;
+    pendingOperation.current = expected;
     const principal = activeSession.current?.user.id;
     let recover: (() => Promise<unknown>) | undefined;
     let verify: (() => Promise<boolean>) | undefined;
@@ -334,7 +341,8 @@ export function IdentityPanel() {
           );
         }
       } finally {
-        if (epoch.current === expected) {
+        if (pendingOperation.current === expected) {
+          pendingOperation.current = null;
           pending.current = false;
           setBusy(false);
         }
@@ -371,6 +379,7 @@ export function IdentityPanel() {
     pending.current = true;
     setBusy(true);
     const expected = epoch.current;
+    pendingOperation.current = expected;
     try {
       const result = await check();
       if (!outcome.resolve && !outcome.rotationKey && result !== true) {
@@ -414,7 +423,8 @@ export function IdentityPanel() {
         );
       }
     } finally {
-      if (epoch.current === expected) {
+      if (pendingOperation.current === expected) {
+        pendingOperation.current = null;
         pending.current = false;
         setBusy(false);
       }

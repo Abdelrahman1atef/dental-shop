@@ -78,3 +78,14 @@ Draft role design; owner-approved financial controls remain binding. Conditional
 ## Complaint permission boundary
 
 F12's minimum intake/tracking contract requires customer ownership checks and explicitly granted staff access; the existing SUPPORT role does not imply final complaint assignment, closure, reopening or escalation powers. These remain CS-01. No complaint transition grants cancellation, refund, QC release, writeoff or approval rights. Those actions use the existing domain permissions. Corrected SOD dependency references above supersede source-sheet mislinks; original cells remain preserved in the frozen permission workbook.
+
+## IDENTITY-03 customer boundary
+
+Firebase establishes customer identity; Laravel remains authoritative for
+active status, ownership, buyer eligibility and every permission. Only an
+active mapped customer with verified email and a complete local profile may
+enter protected customer business flows, subject to existing checkout and
+restricted-product rules. Anonymous, unverified, incomplete, disabled, stale,
+revoked or provider-unverifiable identities receive no protected access.
+Customer tokens/cookies never map to an AdminUser, and no admin role is inferred
+from Firebase claims. PERM-21 and F14-API-013 remain unchanged/gated.

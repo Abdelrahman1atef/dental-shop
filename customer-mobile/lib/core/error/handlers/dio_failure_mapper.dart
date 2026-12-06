@@ -82,6 +82,7 @@ class DioFailureMapper {
       case 403:
         return PermissionFailure(
           message: parsedError.message,
+          code: parsedError.code ?? 'FORBIDDEN',
           originalError: error,
           stackTrace: error.stackTrace,
         );
@@ -94,7 +95,17 @@ class DioFailureMapper {
       case 422:
         return ValidationFailure(
           message: parsedError.message,
+          code: parsedError.code ?? 'VALIDATION_ERROR',
           errors: parsedError.validationErrors,
+          originalError: error,
+          stackTrace: error.stackTrace,
+        );
+      case 409:
+      case 412:
+      case 428:
+        return UnknownFailure(
+          message: parsedError.message ?? LocaleKeys.errors_unexpected.tr(),
+          code: parsedError.code ?? 'HTTP_$statusCode',
           originalError: error,
           stackTrace: error.stackTrace,
         );
@@ -109,6 +120,9 @@ class DioFailureMapper {
       case 504:
         return ServerFailure(
           message: parsedError.message,
+          code:
+              parsedError.code ??
+              (statusCode == 503 ? 'SERVICE_UNAVAILABLE' : 'SERVER_ERROR'),
           statusCode: statusCode,
           originalError: error,
           stackTrace: error.stackTrace,
@@ -126,9 +140,10 @@ class DioFailureMapper {
 
 class _ParsedResponseError {
   final String? message;
+  final String? code;
   final Map<String, List<String>>? validationErrors;
 
-  const _ParsedResponseError({this.message, this.validationErrors});
+  const _ParsedResponseError({this.message, this.code, this.validationErrors});
 
   factory _ParsedResponseError.from(dynamic data) {
     if (data is String && data.isNotEmpty) {
@@ -145,6 +160,7 @@ class _ParsedResponseError {
 
     return _ParsedResponseError(
       message: message,
+      code: data['code'] is String ? data['code'] as String : null,
       validationErrors: validationErrors,
     );
   }

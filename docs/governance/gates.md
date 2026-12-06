@@ -14,6 +14,17 @@ Maintain DESIGN-BLOCKING, BUILD-BLOCKING, INTEGRATION-BLOCKING, LAUNCH-BLOCKING,
 
 C-14 remains INTEGRATION-BLOCKING and operational evidence: notification before second delivery attempt. GAP-17 Q21 remains unresolved; no RPO/RTO, backup schedule, retention or provider assumed.
 
+## Customer identity — IDENTITY-03
+
+`DR-CUSTOMER-AUTH-001` was approved on 2026-12-06. This closes the DEP-022
+customer authentication **design decision only**. Runtime Firebase project and
+provider configuration, privacy/processor review, deployed Web session
+topology, actual Google/email delivery evidence, recovery evidence, and
+deployment authorization remain OPEN. Isolated synthetic implementation and
+testing may proceed; synthetic evidence does not close any operational gate.
+See [DEP-022](../delivery/dependencies.md#dep-022) and the
+[IDENTITY-03 implementation record](../development/IDENTITY-03_DESIGN.md).
+
 [Detailed gate actions](../architecture/supporting/Design_Gates_After_C02_2026-11-22.md). [Updated 62-finding triage](approvals/Dental_Pilot_Gap_Triage_After_C02_2026-11-22.xlsx). [Dependencies](../delivery/dependencies.md).
 
 Documentation completeness, business approval, design/build/integration/launch readiness and implementation/test verification are independent. Legal, capital, storage, supplier, payment, courier, staffing, privacy, recovery and acceptance evidence obligations remain intact.

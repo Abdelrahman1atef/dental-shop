@@ -97,7 +97,7 @@ IDENTITY_PROPERTIES = {
         "id": {"type": "string", "minLength": 26, "maxLength": 26},
         "mobile": {"type": "string", "minLength": 1, "maxLength": 20,
                    "pattern": r"^\+201[0125][0-9]{8}$"},
-        "email": {"type": ["string", "null"], "minLength": 1, "maxLength": 254, "format": "email"},
+        "email": {"type": "string", "minLength": 1, "maxLength": 254, "format": "email"},
         "display_name": {"type": ["string", "null"], "minLength": 1, "maxLength": 150},
         "locale": {"type": ["string", "null"], "enum": ["ar", "en", None]},
         "status": IDENTITY_STATUS,
@@ -137,8 +137,11 @@ def validate_identity(document, operation_id, path_item, operation):
     cookies = []
     for name in ("CustomerWebSession", "AdminWebSession"):
         scheme = contract_object(document, schemes[name])
+        expected_cookie = ("__Host-dental-customer" if name == "CustomerWebSession" else
+                           re.fullmatch(r"__draft_[a-z_]+_cookie__", scheme.get("name", "")))
         require(scheme.get("type") == "apiKey" and scheme.get("in") == "cookie"
-                and re.fullmatch(r"__draft_[a-z_]+_cookie__", scheme.get("name", "")),
+                and (scheme.get("name") == expected_cookie if isinstance(expected_cookie, str)
+                     else expected_cookie is not None),
                 f"{operation_id}: invalid symbolic cookie scheme")
         cookies.append(scheme["name"])
     require(cookies[0] != cookies[1], f"{operation_id}: shared cookie scheme")

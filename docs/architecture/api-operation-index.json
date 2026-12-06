@@ -6,11 +6,13 @@
       "feature": "F01",
       "method": "POST",
       "path": "/auth/register",
-      "flags": "P; G",
-      "request": "`{mobile:EgyptMobile,email?:s254&#124;null,display_name?:s150&#124;null,password:s128,password_confirmation:s128}`",
-      "response": "`Customer` — 201 (existing 200 if specified)",
-      "guardsAndTraceability": "unique normalized mobile; verification/recovery gate; never auto grant eligibility; FR-ACC-001/005; DR-C02-CONTACT-001",
-      "sourceLine": 254
+      "flags": "P; I,G",
+      "request": "`{mobile:EgyptMobile,display_name?:s150|null,locale?:enum(ar,en)|null}`",
+      "response": "`Customer` — 201 new, 200 identical retry",
+      "guardsAndTraceability": "Firebase verified ID Token; required Idempotency-Key; verified email and mobile; no email/password/UID/status/role in body; no local customer password; no duplicate commercial identity; DR-CUSTOMER-AUTH-001; FR-ACC-001/005",
+      "sourceLine": 254,
+      "disposition": "controlled",
+      "controlledSource": "development/IDENTITY-03_DESIGN.md"
     },
     {
       "operationId": "F01-API-002",
@@ -18,10 +20,12 @@
       "method": "POST",
       "path": "/auth/session",
       "flags": "P; G",
-      "request": "`{mobile:EgyptMobile,password:s128}`",
-      "response": "`Session` — 200",
-      "guardsAndTraceability": "web customer guard only; regenerate session; verification mechanism gated; FR-ACC-001",
-      "sourceLine": 255
+      "request": "`{}`",
+      "response": "`Session` — 200; credentials in cookies only",
+      "guardsAndTraceability": "Fresh Firebase ID Token and Customer Web CSRF; verified active mapped customer; seven-day absolute Firebase Session Cookie encrypted server-side; rotate isolated host-only session; no bearer fallback; DR-CUSTOMER-AUTH-001",
+      "sourceLine": 255,
+      "disposition": "controlled",
+      "controlledSource": "development/IDENTITY-03_DESIGN.md"
     },
     {
       "operationId": "F01-API-003",
@@ -29,10 +33,12 @@
       "method": "POST",
       "path": "/auth/mobile-token",
       "flags": "P; G",
-      "request": "`{mobile:EgyptMobile,password:s128,device_name:s120}`",
-      "response": "`MobileSession` — 200",
-      "guardsAndTraceability": "customer bearer only, token once, no admin; verification gate; FR-ACC-001",
-      "sourceLine": 256
+      "request": "`Retired — no request body`",
+      "response": "Retired; Flutter uses Firebase ID Token directly",
+      "guardsAndTraceability": "Retired operation retained for historical traceability; route MUST NOT exist; no Sanctum customer PAT; DR-CUSTOMER-AUTH-001",
+      "sourceLine": 256,
+      "disposition": "retired",
+      "controlledSource": "development/IDENTITY-03_DESIGN.md"
     },
     {
       "operationId": "F01-API-004",
@@ -41,9 +47,11 @@
       "path": "/auth/session",
       "flags": "C; -",
       "request": "`{}`",
-      "response": "`{revoked:bool}` — 200",
-      "guardsAndTraceability": "revoke current cookie session or bearer credential; invalidate CSRF/session; FR-ACC-001",
-      "sourceLine": 257
+      "response": "`{revoked:bool}` — 200; Customer Web session only",
+      "guardsAndTraceability": "Current Customer Web session logout; revoke local session and CSRF context; no provider-wide revocation; no Admin-session effect; mobile native sign-out is local SDK behavior",
+      "sourceLine": 257,
+      "disposition": "controlled",
+      "controlledSource": "development/IDENTITY-03_DESIGN.md"
     },
     {
       "operationId": "F01-API-005",
@@ -52,9 +60,11 @@
       "path": "/me",
       "flags": "C; -",
       "request": "`{}`",
-      "response": "`Customer` — 200",
-      "guardsAndTraceability": "current customer only; FR-ACC-001/005",
-      "sourceLine": 258
+      "response": "`Customer` — 200 with opaque ETag",
+      "guardsAndTraceability": "Read-only current mapped active customer; accepts Customer Web session or Firebase Mobile ID Token; no identity synchronization side effect; deny Admin principal",
+      "sourceLine": 258,
+      "disposition": "controlled",
+      "controlledSource": "development/IDENTITY-03_DESIGN.md"
     },
     {
       "operationId": "F01-API-006",
@@ -62,10 +72,12 @@
       "method": "PATCH",
       "path": "/me",
       "flags": "C; V",
-      "request": "`{display_name?:s150&#124;null,email?:s254&#124;null,locale?:enum(ar,en)}`",
-      "response": "`Customer` — 200",
-      "guardsAndTraceability": "no direct mobile/status/password change; validate email optional; FR-ACC-005",
-      "sourceLine": 259
+      "request": "`{mobile?:EgyptMobile,display_name?:s150|null,locale?:enum(ar,en)|null}`",
+      "response": "`Customer` — 200 with updated ETag",
+      "guardsAndTraceability": "Require If-Match; reject email/UID/password/status/role/auth fields; mobile change requires Firebase auth_time within five minutes; email changes only via F01-API-017; FR-ACC-005",
+      "sourceLine": 259,
+      "disposition": "controlled",
+      "controlledSource": "development/IDENTITY-03_DESIGN.md"
     },
     {
       "operationId": "F01-API-007",
@@ -73,10 +85,12 @@
       "method": "POST",
       "path": "/auth/recovery-requests",
       "flags": "P; G",
-      "request": "`{mobile:EgyptMobile}`",
-      "response": "`{accepted:bool}` — 200",
-      "guardsAndTraceability": "generic response; blocked until DEP-022 approved mechanism, no identity disclosure; FR-ACC-001; DEP-022",
-      "sourceLine": 260
+      "request": "`Retired — Firebase native password reset`",
+      "response": "Retired; no Laravel challenge response",
+      "guardsAndTraceability": "Firebase native password-reset email; generic client message; no Laravel recovery challenge, mobile recovery, or local password",
+      "sourceLine": 260,
+      "disposition": "retired",
+      "controlledSource": "development/IDENTITY-03_DESIGN.md"
     },
     {
       "operationId": "F01-API-008",
@@ -84,10 +98,12 @@
       "method": "POST",
       "path": "/auth/recovery-completions",
       "flags": "P; G",
-      "request": "`{challenge_id:id,proof:s4096,new_password:s128,password_confirmation:s128}`",
-      "response": "`{completed:bool}` — 200",
-      "guardsAndTraceability": "reserved contract; proof format/identity recovery gated; revoke credentials; FR-ACC-001; DEP-022",
-      "sourceLine": 261
+      "request": "`Retired — Firebase native password reset action`",
+      "response": "Retired; no Laravel completion response",
+      "guardsAndTraceability": "Firebase owns password recovery and token lifecycle; no local customer password storage or reset challenge",
+      "sourceLine": 261,
+      "disposition": "retired",
+      "controlledSource": "development/IDENTITY-03_DESIGN.md"
     },
     {
       "operationId": "F01-API-009",
@@ -95,10 +111,12 @@
       "method": "POST",
       "path": "/me/mobile-change-requests",
       "flags": "C; G",
-      "request": "`{new_mobile:EgyptMobile}`",
-      "response": "`{accepted:bool}` — 200",
-      "guardsAndTraceability": "reserve only until approved verification; no direct update; FR-ACC-005; DEP-022",
-      "sourceLine": 262
+      "request": "`Retired — direct authenticated profile patch`",
+      "response": "Retired; no SMS challenge response",
+      "guardsAndTraceability": "Mobile update is PATCH /me after fresh Firebase reauthentication; mobile is not verified for ownership and SMS OTP is prohibited",
+      "sourceLine": 262,
+      "disposition": "retired",
+      "controlledSource": "development/IDENTITY-03_DESIGN.md"
     },
     {
       "operationId": "F01-API-010",
@@ -106,10 +124,12 @@
       "method": "POST",
       "path": "/me/mobile-change-completions",
       "flags": "C; I,G",
-      "request": "`{challenge_id:id,proof:s4096}`",
-      "response": "`Customer` — 200",
-      "guardsAndTraceability": "verify ownership and uniqueness; revoke affected sessions; gated mechanism; FR-ACC-005; DEP-022",
-      "sourceLine": 263
+      "request": "`Retired — no SMS completion`",
+      "response": "Retired; no SMS completion response",
+      "guardsAndTraceability": "Do not create mobile challenges or SMS proof; preserve commercial/customer ownership during mobile update",
+      "sourceLine": 263,
+      "disposition": "retired",
+      "controlledSource": "development/IDENTITY-03_DESIGN.md"
     },
     {
       "operationId": "F01-API-011",
@@ -176,6 +196,19 @@
       "response": "`Eligibility` — 200",
       "guardsAndTraceability": "explicit grant and approved legal matrix; no arbitrary class; FR-CAT-003; DG-06",
       "sourceLine": 269
+    },
+    {
+      "operationId": "F01-API-017",
+      "feature": "F01",
+      "method": "POST",
+      "path": "/auth/identity-sync",
+      "flags": "C; G",
+      "request": "`{}`",
+      "response": "`Customer` — 200 with ETag",
+      "guardsAndTraceability": "Fresh verified Firebase identity; resolve existing UID only; Web proof bound to current customer session where present; sync verified current email atomically; no customer creation, merge, UID reassignment, or permission grant; DR-CUSTOMER-AUTH-001; DEP-022 runtime gate",
+      "sourceLine": 270,
+      "disposition": "controlled",
+      "controlledSource": "development/IDENTITY-03_DESIGN.md"
     },
     {
       "operationId": "F02-API-001",

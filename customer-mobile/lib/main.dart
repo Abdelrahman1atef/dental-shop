@@ -19,13 +19,12 @@ Future<void> main() async {
   Bloc.observer = MyBlocObserver();
 
   await AppThemeManager.instance.initialize();
+  // Firebase restores its native identity before any API/session resolution.
+  await FirebaseBootstrap.init();
   await ServiceLocator.init();
 
   // 401 responses clear the session and return the user to login.
   setupAuthListener();
-
-  // No-op until `flutterfire configure` replaces `firebase_options.dart`.
-  await FirebaseBootstrap.init();
 
   final String startLocale =
       CacheHelper.getString(IntroCubit.languageKey) ??

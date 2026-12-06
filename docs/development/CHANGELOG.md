@@ -45,13 +45,17 @@
   independent review at that commit for synthetic scope; its new pending/busy
   follow-up remains tracked under FA-30.
 
-## IDENTITY-03 — customer authentication design proposal
+## IDENTITY-03 — approved Firebase implementation (2026-12-06)
 
 - Recorded owner acceptance of the synthetic FA-30 review at
   `78337067cc021e575c4b6ef0a4a21c6b3907207d` and added its new tracked
   pending/busy-on-invalidation regression requirement without opening a
   separate correction round.
-- Proposed the DEP-022 password-first/customer-mobile proof model, recovery
-  boundary, Flutter token lifecycle and staged implementation plan. Owner
-  approval is requested; session topology, permission mapping, provider choice,
-  real-data use and operational gates remain separate stages.
+- Recorded owner approval `DR-CUSTOMER-AUTH-001` for Firebase customer
+  authentication and the controlled partial supersession of the earlier
+  SMS-first proposal. Implemented the Laravel/MySQL identity boundary, Customer
+  Web Firebase and cookie-session flow, FlutterFire email/password and Google
+  flow, API/schema contract deltas, synthetic tests, and focused FA-30 UI fix.
+  Local verification and known gaps are recorded in TEST_EVIDENCE.md. Firebase
+  project activation, privacy/legal, provider integration and deployment remain
+  gated; this entry does not claim independent acceptance.

@@ -85,3 +85,23 @@ F14-API-025 through F14-API-033 in design order, preserving the 274 extracted
 S02 baseline operations and existing IDs. Do not register the isolated
 framework CSRF endpoint as a business operation. F14-API-013 remains gated
 where staff grant mappings are unresolved.
+
+## IDENTITY-03 — customer Firebase identity controlled change
+
+**APPROVED, 2026-12-06, synthetic implementation only.** Owner decision
+`DR-CUSTOMER-AUTH-001` selects Firebase Authentication as the only customer
+credential provider, verified mandatory email, mandatory Egyptian mobile for
+operational contact, Email/Password and Google providers, native Firebase
+verification/reset/linking, Firebase Web Session Cookies behind isolated
+Laravel customer sessions, and Firebase ID Tokens for Flutter. Laravel/MySQL
+continue to own local customer mapping, status, authorization, and commercial
+ownership. `DR-C02-CONTACT-001` is partially superseded only for email
+optionality; its contact and no-marketing-consent rules remain. The SMS-first
+IDENTITY-03 proposal is historical and superseded.
+
+Synthetic implementation does not close DEP-022 runtime/provider configuration,
+DEP-017 privacy/legal/processor evidence, DEP-016 recovery evidence, DEP-018
+admin operational evidence, DG-06, S03-G03/S04-G03 topology, S04-G01/F14-API-013,
+Google OAuth, email delivery, or deployment/launch gates. Production Firebase,
+real customer data, paid billing, deployment, and GitHub Actions remain outside
+the authorization.

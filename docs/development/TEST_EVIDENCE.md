@@ -295,14 +295,43 @@ request epoch is invalidated by MFA expiry or page hiding, `pending`/`busy`
 must settle, the stale protected callback must remain discarded, and a later
 valid session must not be blocked or cleared by the old request finalizer.
 
-**Status: NOT RUN / NOT IMPLEMENTED.** Record and resolve this within FA-30,
-not as a separate correction round. Do not reuse the affected Admin Web
-identity UI in the next integration until the regression and fix pass. This
-follow-up does not block the current DEP-022 customer-auth design work. The
-independent review acceptance of `78337067cc021e575c4b6ef0a4a21c6b3907207d`
-for synthetic progression is recorded in [review findings](REVIEW_FINDINGS.md).
+**Status: PASS LOCAL.** The Admin Web identity panel now releases only the
+invalidated operation's pending state; stale callbacks remain ignored and an
+old finalizer cannot clear a newer operation. The full Admin Web suite passed
+41 tests across five files. Regressions cover MFA expiry, fresh-MFA expiry,
+page hiding, stale success/failure, overlapping operations, receipt continuity,
+and stale secret suppression. This resolves the tracked FA-30 correction for
+synthetic scope, not independent review acceptance.
 
-## IDENTITY-03 — DEP-022 design validation
+## IDENTITY-03 — implementation evidence
+
+Environment: Windows 11 local workspace, synthetic credentials/data only.
+Backend MySQL tests use isolated MySQL 8.4 on local test port 3308 and database
+`dental_shop_test`; no provider credentials or real customer data are used.
+
+| Check | Result |
+| --- | --- |
+| `DENTAL_MYSQL_TEST=1 php artisan test --filter=CustomerIdentityMySqlTest` (PowerShell: `$env:DENTAL_MYSQL_TEST='1'; php artisan test --filter=CustomerIdentityMySqlTest`) | PASS LOCAL. 8 tests, 88 assertions on actual MySQL. Covers schema constraints, fake identities, registration/profile, conflict, session exchange/logout isolation, identity sync, stale auth/profile ETag and provider outage cases included by the suite. No independent-connection concurrency test. |
+| Customer Web `npm run test` | PASS LOCAL. 4 files, 22 tests after provider-conflict handling and email/password registration test. |
+| Customer Web `npm run typecheck` / `npm run lint` | PASS LOCAL after the final customer identity UI changes. |
+| Customer Web `npm run build` / `npm audit --omit=dev` | PASS LOCAL. Build completed; existing Zod annotation notices and 616.53 kB chunk warning remain. Production dependency audit reports zero vulnerabilities. |
+| Admin Web `npm run test` | PASS LOCAL. 5 files, 41 tests, including FA-30 regressions. |
+| Admin Web `npm run lint` / `npm run typecheck` / `npm run build` | Lint and typecheck PASS LOCAL; build PASS LOCAL with existing Zod notices and 492.89 kB bundle. |
+| Flutter `flutter test` | PASS LOCAL. 33 tests after profile identity settings and opaque ETag handling changes. |
+| Flutter `flutter analyze` | PASS LOCAL. `No issues found!` (80.3 seconds). The analyzer's generated platform/build exclusions in `analysis_options.yaml` were restored. |
+| Firebase Auth Emulator — `firebase emulators:start --only auth --project demo-dental-shop --non-interactive`, then `$env:DENTAL_FIREBASE_AUTH_EMULATOR='1'; $env:FIREBASE_AUTH_EMULATOR_HOST='127.0.0.1:9099'; php artisan test --filter=CustomerFirebaseAuthEmulatorTest` | PASS LOCAL. 1 test, 7 assertions: synthetic email/password identity, verified email, ID Token, Session Cookie, disabled-user rejection. This does not prove production signing, provider behavior, Google OAuth, or production revocation. |
+| `composer validate --strict` | PASS with warning: existing exact `laravel/framework` constraint `13.45.0`; lock is current. |
+| `composer audit` / `composer check-platform-reqs` | PASS LOCAL. No advisories; PHP 8.3.36/platform requirements pass. |
+| Android debug Gradle build — `android/gradlew.bat assembleDebug --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process -Pkotlin.incremental=false` | PASS LOCAL. `BUILD SUCCESSFUL` in 2m 50s after the final Flutter identity journeys. Existing AGP/Kotlin plugin deprecation warnings remain. This is a synthetic debug build, not a signed release or device acceptance. |
+| Full Laravel `php artisan test` without gated integration env | PASS LOCAL. 44 tests discovered: 15 passed, 29 skipped (MySQL and Auth Emulator suites require their explicit isolated environment flags), 51 assertions. |
+| Actual Google OAuth, email delivery, browser/device integration, production security, CI/GitHub Actions, deployment | NOT RUN / NOT AUTHORIZED. |
+
+The fake verifier is test-only and Firebase runtime configuration fails closed
+when absent. Passing fake-verifier or MySQL tests is not evidence of Firebase
+signature verification against production keys, provider behavior, email
+delivery, Google OAuth, deployed cookie topology, or production revocation.
+
+## Prior IDENTITY-03 design validation (historical)
 
 | Check | Result |
 | --- | --- |

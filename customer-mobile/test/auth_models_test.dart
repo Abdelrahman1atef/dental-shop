@@ -26,8 +26,8 @@ void main() {
   group('Customer contract', () {
     const Map<String, dynamic> customer = {
       'id': '00000000000000000000000001',
-      'mobile': '+201000000000',
-      'email': null,
+      'mobile': '+201012345678',
+      'email': 'synthetic@example.test',
       'display_name': null,
       'locale': null,
       'status': 'active',

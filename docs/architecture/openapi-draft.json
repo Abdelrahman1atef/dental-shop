@@ -3,7 +3,7 @@
   "info": {
     "title": "Dental Shop Egypt contract draft",
     "version": "0.0.0",
-    "description": "Progressive S02 design coverage. Release gates apply independently of schema coverage. This document does not establish deployed routes."
+    "description": "Progressive S02 design coverage with the controlled synthetic IDENTITY-03 Firebase customer-authentication delta. Release/operational gates apply independently. This document does not establish deployed routes."
   },
   "paths": {
     "/me": {
@@ -91,7 +91,152 @@
             "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
-        "description": "401 UNAUTHENTICATED for missing, invalid or expired credentials. 403 FORBIDDEN for denied access. Credential handling and authorization remain gated. A Bearer challenge applies to relevant mobile bearer failures."
+        "description": "Read-only canonical customer identity. No GET side effects. Customer/admin credential channels are isolated."
+      },
+      "patch": {
+        "operationId": "F01-API-006",
+        "summary": "Update permitted customer profile fields",
+        "security": [
+          {
+            "CustomerWebSession": []
+          },
+          {
+            "CustomerMobileBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Customer-CSRF",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 32
+            },
+            "description": "Required with trusted Web Origin and paired CSRF cookie; not used as mobile authentication."
+          },
+          {
+            "name": "X-Customer-Identity-Proof",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Fresh Firebase ID Token, same UID as current Customer Web session, required for Web mobile changes."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "minProperties": 1,
+                "properties": {
+                  "mobile": {
+                    "type": "string",
+                    "pattern": "^\\+201[0125][0-9]{8}$"
+                  },
+                  "display_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 150
+                  },
+                  "locale": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "ar",
+                      "en",
+                      null
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated customer projection",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Customer"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/CustomerUnauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "412": {
+            "$ref": "#/components/responses/VersionConflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "x-release-gates": [
+          "DEP-022",
+          "S02-V02",
+          "S02-V03",
+          "S03-G03",
+          "S03-G05",
+          "S04-G03"
+        ]
       }
     },
     "/admin/me": {
@@ -3136,6 +3281,384 @@
           }
         }
       }
+    },
+    "/auth/register": {
+      "post": {
+        "operationId": "F01-API-001",
+        "summary": "Complete a verified Firebase customer profile",
+        "security": [
+          {
+            "FirebaseCustomerIdentityToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Customer-CSRF",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 32
+            },
+            "description": "Required with trusted Web Origin and paired CSRF cookie; not used as mobile authentication."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "mobile"
+                ],
+                "properties": {
+                  "mobile": {
+                    "type": "string",
+                    "pattern": "^(?:\\+201[0125][0-9]{8}|01[0125][0-9]{8})$"
+                  },
+                  "display_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 150
+                  },
+                  "locale": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "ar",
+                      "en",
+                      null
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "New local customer profile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Customer"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request correlation identifier.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Identical registration replay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Customer"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "description": "Request correlation identifier.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/CustomerUnauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "x-release-gates": [
+          "DEP-022",
+          "DEP-017",
+          "S02-V02",
+          "S02-V03",
+          "S03-G03",
+          "S03-G04",
+          "S03-G05",
+          "S04-G03"
+        ]
+      }
+    },
+    "/auth/session": {
+      "post": {
+        "operationId": "F01-API-002",
+        "summary": "Exchange Firebase identity for isolated Customer Web session",
+        "security": [
+          {
+            "FirebaseCustomerIdentityToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Customer-CSRF",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 32
+            },
+            "description": "Required with trusted Web Origin and paired CSRF cookie; not used as mobile authentication."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "maxProperties": 0
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Customer session established; credentials are cookies only",
+            "headers": {
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "user"
+                      ],
+                      "properties": {
+                        "user": {
+                          "$ref": "#/components/schemas/Customer"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/CustomerUnauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "x-release-gates": [
+          "DEP-022",
+          "DEP-017",
+          "S02-V02",
+          "S02-V03",
+          "S03-G03",
+          "S03-G04",
+          "S03-G05",
+          "S04-G03"
+        ]
+      }
+    },
+    "/auth/identity-sync": {
+      "post": {
+        "operationId": "F01-API-017",
+        "summary": "Synchronize verified Firebase email for an existing local customer",
+        "security": [
+          {
+            "FirebaseCustomerIdentityToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Customer-CSRF",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 32
+            },
+            "description": "Required with trusted Web Origin and paired CSRF cookie; not used as mobile authentication."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "maxProperties": 0
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Existing customer identity synchronized without reassignment",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Customer"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/CustomerUnauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "x-release-gates": [
+          "DEP-022",
+          "DEP-017",
+          "S02-V02",
+          "S02-V03",
+          "S03-G03",
+          "S03-G04",
+          "S03-G05",
+          "S04-G03"
+        ]
+      }
     }
   },
   "components": {
@@ -3239,13 +3762,10 @@
             "pattern": "^\\+201[0125][0-9]{8}$"
           },
           "email": {
-            "type": [
-              "string",
-              "null"
-            ],
             "minLength": 1,
             "maxLength": 254,
-            "format": "email"
+            "format": "email",
+            "type": "string"
           },
           "display_name": {
             "type": [
@@ -3279,7 +3799,8 @@
             "maximum": 4294967295
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "Canonical local customer projection. Email is a verified Firebase identity email; mobile is required operational contact data."
       },
       "AdminUser": {
         "type": "object",
@@ -4171,14 +4692,138 @@
             }
           }
         }
+      },
+      "Conflict": {
+        "description": "Identity conflict",
+        "headers": {
+          "X-Request-ID": {
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "const": "IDENTITY_CONFLICT"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "ValidationError": {
+        "description": "Validation failed",
+        "headers": {
+          "X-Request-ID": {
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "const": "VALIDATION_ERROR"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "VersionConflict": {
+        "description": "Customer representation version conflict",
+        "headers": {
+          "X-Request-ID": {
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "const": "VERSION_CONFLICT"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "PreconditionRequired": {
+        "description": "If-Match is required",
+        "headers": {
+          "X-Request-ID": {
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "const": "PRECONDITION_REQUIRED"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
       }
     },
     "securitySchemes": {
       "CustomerWebSession": {
         "type": "apiKey",
         "in": "cookie",
-        "name": "__draft_customer_cookie__",
-        "description": "Symbolic name in this design draft. The deployment cookie name and isolation are subject to S03-G03 and S04-G03."
+        "name": "__Host-dental-customer",
+        "description": "Opaque Customer Web session handle; HttpOnly, Secure under HTTPS, host-only, SameSite=Lax. Firebase Session Cookie remains encrypted in server-side storage."
       },
       "AdminWebSession": {
         "type": "apiKey",
@@ -4189,13 +4834,19 @@
       "CustomerMobileBearer": {
         "type": "http",
         "scheme": "bearer",
-        "description": "Customer-only credential channel. Issuance remains gated by DEP-022."
+        "description": "Firebase-issued customer ID Token only. No Laravel-issued mobile token; Admin endpoints reject this credential."
       },
       "AdminTransport": {
         "type": "apiKey",
         "in": "cookie",
         "name": "__draft_admin_transport_cookie__",
         "description": "Admin-only transport for CSRF binding before authentication. This cookie grants no protected access."
+      },
+      "FirebaseCustomerIdentityToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "Firebase ID Token",
+        "description": "Firebase ID Token for customer registration, Web session exchange, identity sync, or Flutter customer API calls only."
       }
     }
   },

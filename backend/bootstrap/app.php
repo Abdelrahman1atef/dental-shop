@@ -3,6 +3,7 @@
 use App\Http\ApiExceptionRenderer;
 use App\Http\Middleware\RequestContext;
 use App\Identity\AdminIdentityController;
+use App\Identity\Customer\CustomerIdentityController;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -17,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
         then: function (): void {
+            Route::get('/sanctum/customer/csrf-cookie', [CustomerIdentityController::class, 'csrfCookie']);
             if (app()->environment('testing') && config('admin_identity.enabled')) {
                 Route::get('/sanctum/admin/csrf-cookie', [AdminIdentityController::class, 'transport']);
             }
@@ -24,6 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->prepend(RequestContext::class);
+        $middleware->encryptCookies(except: ['__Host-dental-customer-csrf']);
         $middleware->trimStrings(except: [fn (Request $request) => $request->is('api/v1/admin/*')]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

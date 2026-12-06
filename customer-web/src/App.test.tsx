@@ -6,12 +6,15 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
+import { http, HttpResponse } from "msw";
+import { server } from "@/test/setup";
 import App from "./App";
 import { AppProviders } from "@/app/providers/AppProviders";
 
 afterEach(cleanup);
 
 it("starts in Arabic and switches to English with LTR layout", async () => {
+  server.use(http.get("*/api/v1/me", () => HttpResponse.json({ status: false, message: "Unauthorized", code: "UNAUTHENTICATED", data: null }, { status: 401 })));
   render(
     <AppProviders>
       <App />

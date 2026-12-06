@@ -22,13 +22,24 @@ pattern = (
 rows = re.findall(pattern, source, re.M)
 records = index["operations"]
 columns = ("operationId", "method", "path", "flags", "request", "response", "guardsAndTraceability")
-assert rows == [tuple(row[column] for column in columns) for row in records
-                if "controlledSource" not in row]
+controlled_operation_ids = {record["operationId"] for record in records
+                            if record.get("controlledSource") == "development/IDENTITY-03_DESIGN.md"}
+effective_source_rows = [row for row in rows if row[0] not in controlled_operation_ids]
+assert effective_source_rows == [tuple(row[column] for column in columns) for row in records
+                                 if "controlledSource" not in row]
 for record in records:
     if "controlledSource" in record:
-        assert record["controlledSource"] == "development/IDENTITY-02_DESIGN.md"
+        assert record["controlledSource"] in {
+            "development/IDENTITY-02_DESIGN.md",
+            "development/IDENTITY-03_DESIGN.md",
+        }
         overlay = (ROOT / "docs" / record["controlledSource"]).read_text(encoding="utf-8")
-        assert record["path"] in overlay and "9c27afea225e99b1d1566111f474d0019cd352c7" in overlay
+        if record["controlledSource"] == "development/IDENTITY-02_DESIGN.md":
+            assert record["path"] in overlay
+            assert "9c27afea225e99b1d1566111f474d0019cd352c7" in overlay
+        else:
+            assert record["operationId"] in overlay
+            assert "DR-CUSTOMER-AUTH-001" in overlay
 assert len(rows) == len({row[0] for row in rows}) == len({row[1:3] for row in rows}) == 274
 assert len(list((ROOT / ".agents/rules").rglob("*.md"))) == 17
 assert len(list((ROOT / ".agents/skills").rglob("SKILL.md"))) == 21

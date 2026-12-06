@@ -18,5 +18,11 @@ return [
     'PRECONDITION_REQUIRED' => 'A resource precondition is required.',
     'RATE_LIMIT_EXCEEDED' => 'Too many requests.',
     'SERVICE_UNAVAILABLE' => 'The service is temporarily unavailable.',
+    'EMAIL_VERIFICATION_REQUIRED' => 'Verify your email address before continuing.',
+    'REAUTHENTICATION_REQUIRED' => 'Sign in again to confirm this change.',
+    'PROFILE_REQUIRED' => 'Complete your customer profile to continue.',
+    'IDENTITY_CONFLICT' => 'This identity cannot be used for this customer profile.',
+    'IDENTITY_SYNC_REQUIRED' => 'Refresh your verified identity before continuing.',
+    'SUCCESS' => 'Success.',
     'INTERNAL_ERROR' => 'An unexpected error occurred.',
 ];

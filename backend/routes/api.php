@@ -2,7 +2,22 @@
 
 use App\Identity\AdminIdentityController;
 use App\Identity\AuditIdentityFailures;
+use App\Identity\Customer\AuthenticateCustomer;
+use App\Identity\Customer\CustomerIdentityController;
+use App\Identity\Customer\ResolveFirebaseIdentity;
 use Illuminate\Support\Facades\Route;
+
+Route::prefix('auth')->controller(CustomerIdentityController::class)->group(function (): void {
+    Route::post('register', 'register')->middleware(ResolveFirebaseIdentity::class)->name('customer.register');
+    Route::post('session', 'exchangeWebSession')->middleware(ResolveFirebaseIdentity::class)->name('customer.session.exchange');
+    Route::delete('session', 'logout')->name('customer.session.logout');
+    Route::post('identity-sync', 'synchronizeIdentity')->middleware(ResolveFirebaseIdentity::class)->name('customer.identity-sync');
+});
+
+Route::middleware(AuthenticateCustomer::class)->group(function (): void {
+    Route::get('me', [CustomerIdentityController::class, 'me'])->name('customer.me');
+    Route::patch('me', [CustomerIdentityController::class, 'updateProfile'])->name('customer.me.update');
+});
 
 if (app()->environment('testing') && config('admin_identity.enabled')) {
     Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(AdminIdentityController::class)->group(function (): void {

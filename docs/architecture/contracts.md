@@ -67,7 +67,7 @@ The arrows express candidate paths, not unrestricted state updates. Domain trans
 | WF-09 Security/DR | New role or suspicious event → review/recovery proof | Unique admin, financial 2FA, instant revocation, daily sensitive-event inspection, owner escalation, DR design | No shared password or unlogged manual financial override | Lost second factor, unauthorized attempt, restore integrity failure |
 
 
-| WF-10 Account/contact | Browse → authenticated eligible buyer | Egyptian mobile required, email optional; validate and store contact; authenticate; evaluate SKU eligibility separately | No OTP/provider implied; account recovery/privacy require DEP-022/017 | Missing/invalid mobile, duplicate identity, recovery and unauthorized evidence access |
+| WF-10 Account/contact | Browse → authenticated eligible buyer | Firebase Email/Password or Google identity with verified mandatory email; collect required normalized Egyptian mobile in the Laravel commercial profile; evaluate SKU eligibility separately | Approved IDENTITY-03 (`DR-CUSTOMER-AUTH-001`); no SMS OTP, phone login, marketing consent, or contact-based recovery; operational privacy/provider/session gates remain open | Missing/invalid mobile, unverified email, duplicate identity, disabled customer, identity conflict and unauthorized ownership access |
 | WF-11 COD one-step | Eligible cart → confirmed COD or rejected Checkout | Validate price/address/stock; one successful action atomically creates one order, reserves and freezes price; start 30-minute self-cancel clock | Existing legitimate cancellation/support controls remain | Retried/concurrent Checkout; 30:00/30:01 boundaries; no second confirmation/24h non-confirmation release |
 
 ## Contract aliases and reference corrections

@@ -160,7 +160,7 @@ class PusherService {
         parser: (json) => json,
       );
 
-      return result.fold(
+      return await result.fold(
         onSuccess: (data) {
           return data;
         },

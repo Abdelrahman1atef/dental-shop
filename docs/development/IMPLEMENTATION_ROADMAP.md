@@ -17,23 +17,20 @@ Use S05-D24 and the [cross-layer traceability index](../architecture/cross-layer
 
 F14/F01 is the first implementation slice after foundation blockers are addressed and the owner authorizes business implementation. Apply localization and security from the start.
 
-## IDENTITY-03 staged delivery
+## IDENTITY-03 implementation status
 
-IDENTITY-03 is **not globally blocked** by operational dependencies. Follow the
-applicable dependency stage and keep synthetic work separate from live
-integration. The [proposed customer-auth design](IDENTITY-03_DESIGN.md) is the
-DEP-022 decision package.
+The Firebase authentication design was approved on 2026-12-06 and local synthetic implementation is authorized. The current slice is **IN_PROGRESS**: backend/MySQL, Customer Web, Flutter authentication and profile identity journeys, Admin Web FA-30 regression, and controlled contracts have implementation evidence. Flutter provider journeys still require broader Firebase integration tests; independent-connection registration race coverage, full end-to-end browser/device coverage, and final review remain incomplete. See [implementation findings](REVIEW_FINDINGS.md#identity-03-implementation-review) and [test evidence](TEST_EVIDENCE.md#identity-03-implementation-evidence).
 
-| Stage | Work | Gate and evidence |
+Continue only this authorized IDENTITY-03 scope. Do not start F02 or activate live Firebase. Operational, privacy, restore, topology, restricted-product, and deployment gates remain open regardless of synthetic test results.
+
+| Work area | Status | Evidence or remaining work |
 | --- | --- | --- |
-| 1. DEP-022 design | Decide customer password, mobile proof, recovery boundary and permitted identity fields. | Owner decision plus Security/Tech/Privacy review. No provider or live route is approved. |
-| 2. Contract and synthetic implementation | Controlled API/schema delta, synthetic challenge delivery, customer Web/Mobile contract fixtures and isolated backend/client tests. | May proceed after DEP-022 policy approval; operational DEP-016/017/provider gates do not block isolated tests. |
-| 3. Session topology and permissions | Decide Web session/CSRF/expiry and Mobile token lifecycle; resolve affected least-privilege capability mapping. | Start after DEP-022 approval. S03-G03/G04 and S04-G01/G03/G04 retain their separate evidence requirements. Preserve approved admin TOTP and recovery decisions. |
-| 4. Operational integration | Provider, live origins/secrets, browser/device isolation, notifications, audit access, retention/disposal and restore procedures. | Each applicable DEP-016/017/018/026/038 and runtime gate must close on evidence before use. No real accounts or deployment under the current design task. |
-
-Before any later integration reuses the Admin Web identity UI, complete the
-tracked FA-30 pending/busy regression in [review findings](REVIEW_FINDINGS.md).
-That requirement remains within FA-30 and is not a separate correction round.
+| Approved design and controlled schema/API deltas | PASS LOCAL | Decision `DR-CUSTOMER-AUTH-001`; migration and contracts documented. |
+| Backend identity boundary and MySQL | PASS LOCAL, PARTIAL | MySQL 8.4 tests and Auth Emulator test pass; independent-connection concurrency race test remains. |
+| Customer Web | PASS LOCAL, PARTIAL | UI, provider exchange, cookie session, and local checks; browser-level end-to-end session isolation remains. |
+| Customer Mobile | PASS LOCAL, PARTIAL | Firebase Auth login/register/Google, token lifecycle, provider link and profile identity-change journeys implemented. Automated unit/model tests and Android debug build pass; emulator journey integration and production provider verification remain open. |
+| FA-30 | PASS LOCAL | Busy-state correction and requested invalidation regressions run in Admin Web tests. |
+| Operational integration | OPEN | Provider configuration, privacy/legal, restore, browser/device, and deployment gates remain open. |
 
 ## First identity slice preparation
 

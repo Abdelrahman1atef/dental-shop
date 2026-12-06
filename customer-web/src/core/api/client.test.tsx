@@ -83,7 +83,7 @@ it("validates paginated and nullable successes at runtime", async () => {
 it("rejects untrusted paths and bootstraps CSRF separately", async () => {
   server.use(
     http.get(
-      "*/sanctum/csrf-cookie",
+      "*/sanctum/customer/csrf-cookie",
       () => new HttpResponse(null, { status: 204 }),
     ),
   );
