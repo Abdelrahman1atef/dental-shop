@@ -30,3 +30,39 @@ GitHub Actions must not run during IDENTITY-01.
 The owner approved FOUNDATION-04 at `c6ed9152c3778a2ad36a102fc909a46729b42fe2`.
 
 **FOUNDATION READY FOR APPROVED IMPLEMENTATION SLICES**
+
+
+## IDENTITY-02 — staff activation controlled change
+
+**APPROVED scope, 2026-12-06.** The owner approved an account-bound one-time
+activation code for F14 staff activation and controlled corrections to
+F14-API-009, affected contracts and physical definitions. See the
+[activation decision](../development/IDENTITY-02_DESIGN.md#initial-staff-credential-delivery--approved).
+This delta is scoped to named staff under PERM-21 and DEP-018. The original
+[S02](../02_API_Design_and_Rules_APPROVED.md) is retained as historical evidence.
+
+- F14-API-009 creates the named account without a password in the creation
+  request. The first successful issuance can display the activation code once
+  to the authorized owner, separately from the normal AdminUser projection.
+  Idempotent replay must never return the original code or create a new one.
+  A lost issuance response is handled by explicit cancel/reissue for that
+  account. Retain the operation ID and creation idempotency.
+- The final API design must account for redemption to set the first password
+  and owner-controlled cancellation/reissue. These are distinct effects from
+  sign-in, account creation and password recovery. Specify their authorization,
+  lifecycle, response and error semantics before registering any route or
+  operation ID. Codes are never included in URLs, general DTOs or logs.
+- Keep existing admin status values. Derive pending activation from absence
+  of an established password credential for the staff account, separately
+  from enabled/disabled status. The affected physical slice must permit a
+  pending staff principal without a password hash and persist account-bound
+  code hashes with expiry and consumption/revocation evidence. Reject
+  sign-in for missing credentials and activation for disabled accounts.
+  Serialize issue/reissue/redeem on the account so only one code is usable
+  at a time. Commit password establishment and consumption together.
+  The initial owner provisioning path still requires a password hash.
+- Validate duplicate and expired codes, invalidated predecessors, wrong
+  account, disabled account, concurrent redemption and reissue, lost issuance
+  response, password establishment without session creation, absent default
+  grants and redaction. Detailed SQL and route contracts are part of the
+  integrated design review. No DDL or runtime route is authorized here.

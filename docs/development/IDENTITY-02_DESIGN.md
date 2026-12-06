@@ -110,17 +110,28 @@ customer sessions. Admin Web hides and clears affected protected data on MFA
 expiry or detected invalidation and revalidates on focus, reconnect and
 protected entry.
 
-## Initial staff credential delivery — PROPOSED
+## Initial staff credential delivery — APPROVED
 
-The owner creates a named account pending activation under PERM-21 with no
-default grants. Propose a random, expiring, account-bound, single-use
-activation code shown once to the owner for in-person handoff or delivery
-through a pre-established trusted channel. Store only its hash. The employee
-redeems it to set a private password. Completing that step does not create a
-protected session. Use the approved sign-in and required MFA enrollment
-before protected access, with privileges granted only by approved assignments.
+Owner decision, 2026-12-06. Under PERM-21 the owner creates a named staff
+account with no default grants. The employee sets their own password.
+Generate a strong random activation code bound to that account, valid for
+24 hours. Show it once through a trusted handoff, store only its hash, and
+consume it atomically. An authorized owner may cancel or replace the code
+against the same account. Invalidate the old code immediately on replacement.
+Keep sign-in blocked until activation completes and require MFA before
+protected access wherever the approved policy requires it. Audit creation,
+activation, revocation and reissue without secrets. Paid SMS and email
+delivery are excluded.
 
-F14-API-009 currently specifies a password in its create-staff payload and
-gates initial credential delivery. This proposal requires an explicit
-controlled contract delta for credential activation. Provider, runtime and
-implementation decisions remain gated.
+See the [controlled contract and physical-design delta](../governance/foundation-registers.md#identity-02--staff-activation-controlled-change).
+The new operation shapes and migration design remain gated pending integrated
+design approval.
+
+## Admin password policy — PROPOSED
+
+Use a 15-character minimum for all admin passwords and retain the S02
+128-character maximum. Permit passphrases, spaces, paste and password managers.
+Use a local common and known-compromised password blocklist. Do not impose
+mandatory character classes or periodic rotation. Require a change on evidence
+of compromise. Apply the same policy to owner provisioning, employee activation
+and later password changes. Customer passwords are outside this decision.
