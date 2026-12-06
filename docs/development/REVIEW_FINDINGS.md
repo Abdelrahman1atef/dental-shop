@@ -79,3 +79,9 @@ accepted within their reviewed scope.
 
 See the [local verification results](TEST_EVIDENCE.md#identity-01--independent-review-correction-evidence).
 DEP-017, DEP-018 and DEP-022 and the applicable runtime gates remain open.
+
+### Owner acceptance of IDENTITY-01
+
+The owner approved `ffeeb4ca1748ff4ffb5916ff725c54af8b31fba4` following
+independent review. FA-24 through FA-28 are accepted within the contract and
+synthetic-test scope. Runtime implementation and integration gates remain open.
