@@ -89,3 +89,8 @@ restricted-product rules. Anonymous, unverified, incomplete, disabled, stale,
 revoked or provider-unverifiable identities receive no protected access.
 Customer tokens/cookies never map to an AdminUser, and no admin role is inferred
 from Firebase claims. PERM-21 and F14-API-013 remain unchanged/gated.
+
+
+## F02 draft management — approved owner scope (2026-12-07)
+
+[DR-F02-DRAFT-001](../governance/approvals/OWNER_DECISIONS_2026-12-07_CATALOG_DRAFT.md) authorizes only the named OWNER for F02 draft-specific operation grants 007..015, 018, 020..023 and catalog-scoped evidence operations F14-API-022..024 if their prerequisites are satisfied. No grant to staff, no wildcard, no production grant activation, no legal/document review approval or publish/unpublish/eligibility activation authority. S04-G01 implementation evidence and F14-API-013 remain open. Exact capability projection and implementation are subject to the [draft design review](../development/F02_DRAFT_CATALOG_DESIGN_PROPOSED.md).

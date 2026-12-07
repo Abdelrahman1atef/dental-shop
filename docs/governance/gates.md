@@ -28,3 +28,8 @@ See [DEP-022](../delivery/dependencies.md#dep-022) and the
 [Detailed gate actions](../architecture/supporting/Design_Gates_After_C02_2026-11-22.md). [Updated 62-finding triage](approvals/Dental_Pilot_Gap_Triage_After_C02_2026-11-22.xlsx). [Dependencies](../delivery/dependencies.md).
 
 Documentation completeness, business approval, design/build/integration/launch readiness and implementation/test verification are independent. Legal, capital, storage, supplier, payment, courier, staffing, privacy, recovery and acceptance evidence obligations remain intact.
+
+
+## F02-DRAFT-01 — DG-01 partial decision
+
+[DR-F02-DRAFT-001](approvals/OWNER_DECISIONS_2026-12-07_CATALOG_DRAFT.md) resolves the draft-management actor decision only. Publication, document approval and legal/eligibility decisions are still OPEN. S04-G01 requires effective server capability projection, least-privilege enforcement and tests before affected UI acceptance. Evidence/media and legal dependencies apply only to their affected operations. See [design](../development/F02_DRAFT_CATALOG_DESIGN_PROPOSED.md). No operational gate closed.

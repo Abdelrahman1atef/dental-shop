@@ -16,6 +16,7 @@
 | DR-C02-CONTACT-001 | Historical contact decision: Egyptian mobile mandatory; optional-email/authentication wording superseded by the owner's approved 2026-12-06 IDENTITY-03 Firebase design. No implied marketing consent. Restricted-SKU eligibility separate. |
 | DR-CUSTOMER-AUTH-001 | Approved 2026-12-06: controlled partial supersession of DR-C02-CONTACT-001. Firebase Authentication is the sole customer identity provider; verified email and Egyptian mobile are mandatory. Mobile is not an authentication/recovery factor. Synthetic implementation is authorized; operational gates stay open. |
 | DR-F13-COMMS-001 | Gmail API initial operational email provider; FCM for existing optional mobile order-status push. Preserve approved IDENTITY-03; provider direction only, no implementation or operational gate closure. See [decision](approvals/OWNER_DECISIONS_2026-12-06_COMMUNICATIONS.md). |
+| DR-F02-DRAFT-001 | Approved 2026-12-07: named OWNER only for F02-DRAFT-01 draft management, explicit scoped grants; publication and all other gates remain open. [Decision](approvals/OWNER_DECISIONS_2026-12-07_CATALOG_DRAFT.md). |
 
 B-01/B-02 and C-02 are resolved business-policy decisions. Their historical questions must not be reopened. IDENTITY-03's approved Firebase design controls customer verification/recovery; its controlled implementation and runtime evidence remain separate. C-14 notification evidence remains open. Preserve all other cancellation, inventory, finance, review and release controls.
 

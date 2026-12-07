@@ -130,3 +130,9 @@
 
 - Owner accepted the final reviewed IDENTITY-03 baseline `c1c3a4e5fdd60f4ffce2865665c579571a68eec2` for synthetic progression; independent source review and local test evidence are distinct. All operational gates remain OPEN; no CI or deployment.
 - Started F02-DRAFT-01 design under S05-D24. Added proposed draft catalog design and explicit draft grant decision; no F02 code, role changes, publishing, or implementation approval. F13 unchanged.
+
+
+## 2026-12-07 — F02 draft authority and integrated design
+
+- Recorded approved DR-F02-DRAFT-001 owner-only draft permissions, partial DG-01 decision. No new live grants or publication authorization.
+- Completed proposed Stage A and conditional Stage B engineering design, exact affected contracts, storage and transaction controls, UI capability projection and acceptance matrix. Proposed private preview route is not registered. No implementation, CI or runtime tests. All operational gates open.

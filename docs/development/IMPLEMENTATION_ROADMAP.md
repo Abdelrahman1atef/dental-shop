@@ -25,7 +25,7 @@ F14/F01 is the first implementation slice after foundation blockers are addresse
 
 IDENTITY-03 is **APPROVED for synthetic progression** at [`c1c3a4e5fdd60f4ffce2865665c579571a68eec2`](https://github.com/Abdelrahman1atef/dental-shop/commit/c1c3a4e5fdd60f4ffce2865665c579571a68eec2) following independent source review and owner acceptance on 2026-12-07. ID03-R01 and the App/AppProviders login-to-session-to-`/me` and denied journey evidence are accepted along with F-SYN-01..03 and the tracked FA-30 follow-up. See [acceptance](REVIEW_FINDINGS.md#identity-03--owner-acceptance-for-synthetic-progression-2026-12-07). No operational or release gate closes.
 
-Begin [F02 Draft Catalog design](F02_DRAFT_CATALOG_DESIGN_PROPOSED.md) at sequence 3. Design only; the affected permission mapping and implementation approval remain open. Do not activate live Firebase or publish catalog items. Operational, privacy, restore, topology, restricted-product, and deployment gates remain open regardless of synthetic test results.
+Begin [F02 Draft Catalog design](F02_DRAFT_CATALOG_DESIGN_PROPOSED.md) at sequence 3. Design only; DR-F02-DRAFT-001 approves owner-only draft management. Stage A core 007..014 and conditional Stage B are specified for design review; implementation authorization, effective grant evidence and remaining gates stay open. Do not activate live Firebase or publish catalog items. Operational, privacy, restore, topology, restricted-product, and deployment gates remain open regardless of synthetic test results.
 
 | Work area | Status | Evidence or remaining work |
 | --- | --- | --- |
