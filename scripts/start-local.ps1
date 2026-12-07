@@ -5,6 +5,9 @@ Set-StrictMode -Version Latest
 
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $state = Join-Path $root 'output\owner-preview'
+foreach ($name in @('CATALOG_PRIVATE_ROOT','CATALOG_STORAGE_PROFILE','CATALOG_SYNTHETIC_SCANNER','CATALOG_SYNTHETIC_SCANNER_OUTCOME')) {
+    Remove-Item -Path "Env:$name" -ErrorAction SilentlyContinue
+}
 $pathHasher = [System.Security.Cryptography.SHA256]::Create()
 try {
     $pathHash = [BitConverter]::ToString($pathHasher.ComputeHash([Text.Encoding]::UTF8.GetBytes($root.ToLowerInvariant()))).Replace('-', '').Substring(0, 12).ToLowerInvariant()
@@ -170,6 +173,7 @@ try {
     $databasePassword = (Get-Content -LiteralPath $dbPasswordPath -Raw).Trim()
     if ($databasePassword -notmatch '^[0-9a-f]{64}$') { throw 'Invalid preview DB password. Do not replace it if preview data exists.' }
     $env:DENTAL_PREVIEW_DB_PASSWORD = $databasePassword
+    $catalogRoot = Join-Path $state 'catalog-private'
     $settings = [ordered]@{
         APP_NAME='DentalShopPreview'; APP_ENV='testing'; APP_KEY=$key
         APP_DEBUG='false'; APP_URL='http://127.0.0.1:8000'; APP_LOCALE='ar'; APP_FALLBACK_LOCALE='ar'
@@ -177,6 +181,7 @@ try {
         DB_USERNAME='dental_preview'; DB_PASSWORD=$databasePassword; DB_URL=''; DB_SOCKET=''
         CACHE_STORE='file'; SESSION_DRIVER='array'; QUEUE_CONNECTION='database'; MAIL_MAILER='array'
         FILESYSTEM_DISK='local'; LOG_CHANNEL='single'; LOG_LEVEL='info'
+        CATALOG_PRIVATE_ROOT=$catalogRoot; CATALOG_STORAGE_PROFILE=$project
         ADMIN_IDENTITY_SYNTHETIC='true'; ADMIN_IDENTITY_OWNER_PREVIEW='true'; ADMIN_IDENTITY_ORIGIN='http://127.0.0.1:5174'
         CUSTOMER_IDENTITY_ENABLED='true'; CUSTOMER_WEB_ORIGIN='http://127.0.0.1:5175'
         CUSTOMER_IDENTITY_SECURE_COOKIES='true'; FIREBASE_PROJECT_ID=$firebaseProject
@@ -210,6 +215,8 @@ try {
     try {
         Run 'php.exe' @('artisan','config:clear','--env=testing')
         Run 'php.exe' @('artisan','migrate','--env=testing','--force','--no-interaction')
+        Run 'php.exe' @('artisan','catalog:bind-private-storage','--env=testing','--no-interaction')
+        & (Join-Path $PSScriptRoot 'migrate-owner-catalog-storage.ps1') -SnapshotsRoot $state -StableRoot $catalogRoot
         # Check via Laravel/PDO, avoiding Windows native-command SQL quoting and
         # passwords on the mysql command line. The helper is read-only and
         # refuses any profile other than this isolated owner preview.

@@ -39,6 +39,7 @@ it("uses shared transport for private evidence, pending attachment, media upload
   }> = [];
   let evidenceRequests = 0;
   let committedEvidence = 0;
+  let attachRequests = 0;
   server.use(
     http.post("*/api/v1/admin/documents", async ({ request }) => {
       const entry = {
@@ -75,6 +76,7 @@ it("uses shared transport for private evidence, pending attachment, media upload
     http.post(
       `*/api/v1/admin/skus/${opaque}/documents`,
       async ({ request }) => {
+        attachRequests++;
         received.push({
           method: request.method,
           path: new URL(request.url).pathname,
@@ -83,6 +85,7 @@ it("uses shared transport for private evidence, pending attachment, media upload
           etag: request.headers.get("If-Match"),
           body: await request.json(),
         });
+        if (attachRequests === 1) return HttpResponse.error();
         return HttpResponse.json(
           {
             status: true,
@@ -193,24 +196,33 @@ it("uses shared transport for private evidence, pending attachment, media upload
       },
     ],
   };
-  const onUpdated = async () => undefined;
-  render(
+  const scope = `owner-${crypto.randomUUID()}:catalog-evidence`;
+  const access = {
+    read_operations: ["F14-API-023", "F14-API-024", "F02-API-026"],
+    write_operations: [
+      "F14-API-022",
+      "F02-API-018",
+      "F02-API-020",
+      "F02-API-021",
+    ],
+  };
+  let version = 1;
+  let advanceOnRefresh = false;
+  let updateView: () => void = () => {};
+  const renderPanel = () => (
     <CatalogEvidencePanel
-      sku={sku}
-      etag={`"sku-${opaque}-v1"`}
-      scope={`owner-${crypto.randomUUID()}:catalog-evidence`}
-      onUpdated={onUpdated}
-      access={{
-        read_operations: ["F14-API-023", "F14-API-024", "F02-API-026"],
-        write_operations: [
-          "F14-API-022",
-          "F02-API-018",
-          "F02-API-020",
-          "F02-API-021",
-        ],
+      sku={{ ...sku, version }}
+      etag={`"sku-${opaque}-v${version}"`}
+      scope={scope}
+      onUpdated={async () => {
+        if (advanceOnRefresh) version++;
+        updateView();
       }}
-    />,
+      access={access}
+    />
   );
+  const view = render(renderPanel());
+  updateView = () => view.rerender(renderPanel());
   fireEvent.change(screen.getByLabelText("Evidence file"), {
     target: {
       files: [new File(["%PDF-1.4"], "proof.pdf", { type: "application/pdf" })],
@@ -244,6 +256,14 @@ it("uses shared transport for private evidence, pending attachment, media upload
   fireEvent.click(
     screen.getByRole("button", { name: "Attach pending evidence" }),
   );
+  expect(
+    await screen.findByText("Outcome unknown. Retry the exact saved request."),
+  ).toBeTruthy();
+  const firstAttach = received.find((request) =>
+    request.path.endsWith(`/skus/${opaque}/documents`),
+  );
+  expect(firstAttach?.key).toMatch(/^[0-9a-f-]{36}$/i);
+  fireEvent.click(screen.getByRole("button", { name: "Retry exact request" }));
   await waitFor(() =>
     expect(
       received.some(
@@ -255,6 +275,13 @@ it("uses shared transport for private evidence, pending attachment, media upload
       ),
     ).toBe(true),
   );
+  expect(attachRequests).toBe(2);
+  const attachRequestsCaptured = received.filter((request) =>
+    request.path.endsWith(`/skus/${opaque}/documents`),
+  );
+  expect(attachRequestsCaptured[1]?.key).toBe(attachRequestsCaptured[0]?.key);
+  expect(attachRequestsCaptured[1]?.etag).toBe(attachRequestsCaptured[0]?.etag);
+  advanceOnRefresh = true;
   fireEvent.change(screen.getByLabelText("Image file"), {
     target: {
       files: [
@@ -273,6 +300,7 @@ it("uses shared transport for private evidence, pending attachment, media upload
       ),
     ).toBe(true),
   );
+  expect(await screen.findByText("Saved.")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Preview" }));
   expect(
     await screen.findByRole("img", { name: "Private catalog image preview" }),
@@ -283,9 +311,7 @@ it("uses shared transport for private evidence, pending attachment, media upload
   const evidenceRetries = received.filter(
     (request) => request.path === "/api/v1/admin/documents",
   );
-  const attach = received.find((request) =>
-    request.path.endsWith(`/skus/${opaque}/documents`),
-  );
+  const attach = attachRequestsCaptured[0];
   const media = received.find((request) =>
     request.path.endsWith(`/skus/${opaque}/media`),
   );

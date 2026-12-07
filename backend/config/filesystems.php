@@ -40,7 +40,7 @@ return [
 
         'catalog_private' => [
             'driver' => 'local',
-            'root' => storage_path('app/private/catalog'),
+            'root' => env('CATALOG_PRIVATE_ROOT', storage_path('app/private/catalog')),
             'serve' => false,
             'throw' => true,
             'report' => false,

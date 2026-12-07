@@ -12,7 +12,6 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use stdClass;
@@ -44,11 +43,16 @@ final class CatalogEvidenceController
         }
         $key = $this->idempotencyKey($request);
         $this->preflight($request, 'F14-API-022', true, true);
-        $prepared = $this->uploads->prepare($file, 'evidence');
-        $lease = $this->store('evidence', $prepared);
-        $storageKey = $lease->key;
+        $prepared = $this->uploads->prepare($file, 'evidence', false);
         $normalized = ['document_type' => self::EVIDENCE_TYPE, 'source_label' => $sourceLabel,
             'sha256' => $prepared->sha256, 'mime_type' => $prepared->mimeType, 'byte_size' => $prepared->byteSize];
+        $replay = $this->replayUploadIfPresent($request, 'F14-API-022', $key, $normalized, null);
+        if ($replay) {
+            return $replay;
+        }
+        $this->uploads->scan($prepared);
+        $lease = $this->store('evidence', $prepared);
+        $storageKey = $lease->key;
 
         return $this->write($request, 'F14-API-022', $key, $normalized, null, function (stdClass $user) use ($request, $prepared, $storageKey, $sourceLabel): array {
             DB::table('document_evidence')->insert([
@@ -95,14 +99,15 @@ final class CatalogEvidenceController
         if (! $row instanceof stdClass) {
             return $row;
         }
-        $stream = Storage::disk('catalog_private')->readStream($row->storage_key);
-        abort_unless(is_resource($stream), 503);
+        [$bytes, $sha256] = app(CatalogPrivateStorage::class)->openRead($row->storage_key, 10 * 1024 * 1024);
+        abort_unless(hash_equals((string) $row->sha256, $sha256)
+            && (string) $row->byte_size === (string) strlen($bytes), 503);
         $extension = match ($row->mime_type) {
             'application/pdf' => 'pdf', 'image/jpeg' => 'jpg', 'image/png' => 'png', default => 'bin',
         };
 
-        return $this->stream($stream, $row->mime_type, 'attachment; filename="evidence-'.$id.'.'.$extension.'"',
-            (string) $row->byte_size);
+        return $this->stream($this->memoryStream($bytes), $row->mime_type,
+            'attachment; filename="evidence-'.$id.'.'.$extension.'"', (string) strlen($bytes));
     }
 
     public function attachEvidence(Request $request, string $skuId): Response
@@ -119,6 +124,9 @@ final class CatalogEvidenceController
         return $this->write($request, 'F02-API-018', $key, ['document_id' => $documentId], $etag,
             function (stdClass $user) use ($request, $skuId, $documentId, $etag): array {
                 $sku = $this->lockedDraftSku($skuId, $etag);
+                if (DB::table('product_documents')->where('sku_id', (string) $sku->id)->count() >= 20) {
+                    $this->invalid('document_id');
+                }
                 $evidence = DB::table('document_evidence')->where('id', $documentId)->lockForUpdate()->first();
                 abort_unless($evidence && $evidence->document_type === self::EVIDENCE_TYPE, 404);
                 try {
@@ -155,15 +163,23 @@ final class CatalogEvidenceController
         $key = $this->idempotencyKey($request);
         $etag = $this->ifMatch($request);
         $this->preflight($request, 'F02-API-020', true, true);
-        $prepared = $this->uploads->prepare($file, 'media');
-        $lease = $this->store('media', $prepared);
-        $storageKey = $lease->key;
+        $prepared = $this->uploads->prepare($file, 'media', false);
         $normalized = $metadata + ['sha256' => $prepared->sha256, 'mime_type' => $prepared->mimeType,
             'byte_size' => $prepared->byteSize];
+        $replay = $this->replayUploadIfPresent($request, 'F02-API-020', $key, $normalized, $etag);
+        if ($replay) {
+            return $replay;
+        }
+        $this->uploads->scan($prepared);
+        $lease = $this->store('media', $prepared);
+        $storageKey = $lease->key;
 
         return $this->write($request, 'F02-API-020', $key, $normalized, $etag,
             function (stdClass $user) use ($request, $skuId, $etag, $storageKey, $metadata): array {
                 $sku = $this->lockedDraftSku($skuId, $etag);
+                if (DB::table('sku_media')->where('sku_id', (string) $sku->id)->whereNull('unlinked_at')->count() >= 20) {
+                    $this->invalid('file');
+                }
                 DB::table('sku_media')->insert([
                     'created_at' => now(), 'updated_at' => now(), 'sku_id' => (string) $sku->id, 'storage_key' => $storageKey,
                     'alt_ar' => $metadata['alt_ar'], 'alt_en' => $metadata['alt_en'], 'sort_order' => $metadata['sort_order'],
@@ -285,17 +301,19 @@ final class CatalogEvidenceController
                 return $response;
             }, 3);
         } catch (\Throwable $exception) {
+            $lease?->release();
             try {
                 if ($cleanup) {
                     $cleanup();
                 }
             } finally {
-                $lease?->release();
+                // The lease is released before reference-checked cleanup.
             }
             throw $exception;
         }
         try {
             if ($cleanup && $replayed) {
+                $lease?->release();
                 $cleanup();
             }
         } finally {
@@ -345,7 +363,7 @@ final class CatalogEvidenceController
     private function replayMedia(string $id, string $parentId): array
     {
         $row = DB::table('sku_media')->where('id', $id)->lockForUpdate()->first();
-        abort_unless($row && (string) $row->sku_id === $parentId, 404);
+        abort_unless($row && (string) $row->sku_id === $parentId && $row->unlinked_at === null, 404);
         $sku = DB::table('skus')->where('id', $parentId)->lockForUpdate()->first();
         abort_unless($sku, 404);
 
@@ -359,6 +377,28 @@ final class CatalogEvidenceController
             if ($uploadLimit) {
                 $this->limit($request, $user, 10);
             }
+        }, 1);
+    }
+
+    private function replayUploadIfPresent(Request $request, string $operation, string $key, array $normalized, ?string $etag): ?Response
+    {
+        $hash = hash('sha256', $this->canonical([$operation, '/'.$request->path(), $normalized, $etag]));
+
+        return DB::transaction(function () use ($request, $operation, $key, $hash): ?Response {
+            [$user] = $this->authorize($request, $operation, true);
+            $receipt = DB::table('idempotency_records')->where('actor_scope', 'admin:'.$user->id)
+                ->where('operation', $operation)->where('request_key', $key)->lockForUpdate()->first();
+            if (! $receipt) {
+                return null;
+            }
+            if (! hash_equals($receipt->request_hash, $hash)) {
+                $this->error(409, 'IDEMPOTENCY_CONFLICT');
+            }
+            if ($receipt->state !== 'completed') {
+                $this->error(409, 'REQUEST_IN_PROGRESS');
+            }
+
+            return $this->replay($receipt);
         }, 1);
     }
 
@@ -555,32 +595,30 @@ final class CatalogEvidenceController
 
     private function deleteIfUnreferenced(string $key): void
     {
-        $evidence = DB::table('document_evidence')->where('storage_key', $key)->exists();
-        $media = DB::table('sku_media')->where('storage_key', $key)->exists();
-        if (! $evidence && ! $media) {
-            Storage::disk('catalog_private')->delete($key);
-        }
+        app(CatalogPrivateStorage::class)->deleteIfUnreferenced($key);
     }
 
     /** @return array{resource,string} */
     private function openImage(string $key): array
     {
-        $file = Storage::disk('catalog_private')->readStream($key);
-        abort_unless(is_resource($file), 503);
-        try {
-            $bytes = stream_get_contents($file);
-        } finally {
-            fclose($file);
-        }
+        [$bytes] = app(CatalogPrivateStorage::class)->openRead($key, 5 * 1024 * 1024);
         $mime = is_string($bytes) ? (new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes) : false;
         abort_unless(in_array($mime, ['image/jpeg', 'image/png'], true), 503);
+        $dimensions = @getimagesizefromstring($bytes);
+        abort_unless(is_array($dimensions) && $dimensions[0] <= 4096 && $dimensions[1] <= 4096
+            && $dimensions[0] * $dimensions[1] <= 12_000_000, 503);
 
-        $stream = fopen('php://temp', 'w+b');
+        return [$this->memoryStream($bytes), $mime];
+    }
+
+    private function memoryStream(string $bytes)
+    {
+        $stream = fopen('php://temp/maxmemory:5242880', 'w+b');
         abort_unless(is_resource($stream), 503);
-        fwrite($stream, $bytes);
+        abort_unless(fwrite($stream, $bytes) === strlen($bytes), 503);
         rewind($stream);
 
-        return [$stream, $mime];
+        return $stream;
     }
 
     private function stream(mixed $stream, string $mime, string $disposition, ?string $length = null): StreamedResponse

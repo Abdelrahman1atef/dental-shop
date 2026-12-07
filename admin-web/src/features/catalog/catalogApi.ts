@@ -58,8 +58,8 @@ const sku = z.strictObject({
   current_price: z.string().nullable(),
   currency: z.literal("EGP"),
   version: z.int().min(1),
-  images: z.array(media),
-  documents: z.array(document),
+  images: z.array(media).max(20),
+  documents: z.array(document).max(20),
 });
 export type Category = z.infer<typeof category>;
 export type Sku = z.infer<typeof sku>;

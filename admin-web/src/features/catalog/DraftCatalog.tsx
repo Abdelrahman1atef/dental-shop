@@ -87,6 +87,11 @@ export function DraftCatalog({
     etag: string;
   }>();
   const [selectedSku, setSelectedSku] = useState<{ row: Sku; etag: string }>();
+  const selectedSkuRef = useRef(selectedSku);
+  selectedSkuRef.current = selectedSku;
+  const skuRefresh = useRef<
+    { controller: AbortController; generation: number } | undefined
+  >(undefined);
   const [rebasedDraft, setRebasedDraft] = useState<{
     kind: "category" | "sku";
     id: string;
@@ -265,6 +270,12 @@ export function DraftCatalog({
       ),
     retry: false,
   });
+  useEffect(() => {
+    return () => {
+      skuRefresh.current?.controller.abort();
+      skuRefresh.current = undefined;
+    };
+  }, [scope, permissionScope, selectedSku?.row.id]);
   useEffect(() => {
     if (priorAuthStamp.current !== authStamp) {
       blockedStampRef.current = undefined;
@@ -1810,15 +1821,68 @@ export function DraftCatalog({
               onAuthorizationFailure={onAuthorizationFailure}
               onUpdated={async () => {
                 const currentId = selectedSku.row.id;
-                const result = await catalogApi.sku(currentId);
-                if (selectedSku?.row.id === currentId) {
-                  setSelectedSku({
-                    row: result.body.data,
-                    etag: result.etag ?? "",
+                const stamp = authStamp;
+                const generation = (skuRefresh.current?.generation ?? 0) + 1;
+                skuRefresh.current?.controller.abort();
+                const controller = new AbortController();
+                skuRefresh.current = { controller, generation };
+                const old = selectedSkuRef.current;
+                const form = skuForm.current;
+                const currentValues =
+                  old && form ? normalizedFormBody("sku", form) : {};
+                const dirty = old
+                  ? Object.fromEntries(
+                      Object.entries(currentValues).filter(
+                        ([key, value]) =>
+                          value !==
+                          (old.row as unknown as Record<string, unknown>)[key],
+                      ),
+                    )
+                  : {};
+                try {
+                  const result = await catalogApi.sku(
+                    currentId,
+                    controller.signal,
+                  );
+                  if (
+                    controller.signal.aborted ||
+                    currentAuthStamp.current !== stamp ||
+                    selectedSkuRef.current?.row.id !== currentId ||
+                    skuRefresh.current?.generation !== generation
+                  )
+                    return;
+                  if (!result.etag) throw new ApiError("contract", "GET", 200);
+                  if (result.body.data.publication_status !== "draft") {
+                    setSelectedSku({
+                      row: result.body.data,
+                      etag: result.etag,
+                    });
+                    throw new ApiError("contract", "GET", 409);
+                  }
+                  const rebased = mergeServerAndDirty(
+                    "sku",
+                    result.body.data,
+                    dirty,
+                  );
+                  setRebasedDraft({
+                    kind: "sku",
+                    id: currentId,
+                    values: rebased,
                   });
+                  setSkuCategorySelection(
+                    String(rebased.category_id ?? result.body.data.category_id),
+                  );
+                  setSelectedSku({ row: result.body.data, etag: result.etag });
                   await queryClient.invalidateQueries({
                     queryKey: ["catalog", scope],
                   });
+                } catch (error) {
+                  if (
+                    !controller.signal.aborted &&
+                    currentAuthStamp.current === stamp &&
+                    selectedSkuRef.current?.row.id === currentId
+                  )
+                    throw error;
                 }
               }}
             />

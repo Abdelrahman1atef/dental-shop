@@ -14,9 +14,22 @@ type PendingUpload = {
   altAr: string | null;
   altEn: string | null;
   sortOrder: number;
+  ifMatch: string | null;
+  uncertain: boolean;
 };
 
 const pendingUploads = new Map<string, PendingUpload>();
+type PendingAction = {
+  principal: string;
+  skuId: string;
+  operation: "attach" | "unlink";
+  key: string;
+  ifMatch: string;
+  documentId?: string;
+  mediaId?: string;
+  uncertain: boolean;
+};
+const pendingActions = new Map<string, PendingAction>();
 const uploadKey = (
   principal: string,
   skuId: string,
@@ -26,6 +39,9 @@ const uploadKey = (
 export function clearCatalogEvidenceIntents(principal: string): void {
   for (const [key, intent] of pendingUploads) {
     if (intent.principal === principal) pendingUploads.delete(key);
+  }
+  for (const [key, intent] of pendingActions) {
+    if (intent.principal === principal) pendingActions.delete(key);
   }
 }
 
@@ -52,6 +68,11 @@ export function CatalogEvidencePanel({
   const priorIntent = pendingForSku
     .map((kind) => pendingUploads.get(uploadKey(principal, sku.id, kind)))
     .find(Boolean);
+  const pendingAction = (["attach", "unlink"] as const)
+    .map((operation) =>
+      pendingActions.get(`${principal}:${sku.id}:${operation}`),
+    )
+    .find(Boolean);
   const readEvidence = access.read_operations.includes("F14-API-023");
   const downloadEvidence = access.read_operations.includes("F14-API-024");
   const previewMedia = access.read_operations.includes("F02-API-026");
@@ -73,15 +94,21 @@ export function CatalogEvidencePanel({
   const [message, setMessage] = useState("");
   const [authBlocked, setAuthBlocked] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string>();
+  const evidenceInput = useRef<HTMLInputElement>(null);
+  const mediaInput = useRef<HTMLInputElement>(null);
   const epoch = useRef(0);
   const previewUrlRef = useRef<string | undefined>(undefined);
-  const context = `${scope}|${sku.id}|${sku.version}|${access.read_operations.slice().sort()}|${access.write_operations.slice().sort()}`;
+  const previewController = useRef<AbortController | undefined>(undefined);
+  const busyRef = useRef<object | null>(null);
+  const previewGeneration = useRef(0);
+  const context = `${scope}|${sku.id}|${access.read_operations.slice().sort()}|${access.write_operations.slice().sort()}`;
   const current = useRef(context);
   current.current = context;
 
   useEffect(
     () => () => {
       epoch.current++;
+      previewController.current?.abort();
       if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
     },
     [],
@@ -99,10 +126,18 @@ export function CatalogEvidencePanel({
       setMessage(
         tr("Access needs to be revalidated.", "يلزم إعادة التحقق من الصلاحية."),
       );
+      const fence = ++epoch.current;
+      previewGeneration.current++;
+      if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = undefined;
+      setPreviewUrl(undefined);
       setBusy(false);
+      busyRef.current = null;
       setAuthBlocked(true);
+      previewController.current?.abort();
       const valid = await onAuthorizationFailure?.();
-      if (valid && current.current === context) setAuthBlocked(false);
+      if (valid && current.current === context && epoch.current === fence)
+        setAuthBlocked(false);
       return true;
     }
     return false;
@@ -110,7 +145,8 @@ export function CatalogEvidencePanel({
   const refresh = async (captured: string, generation: number) => {
     try {
       await onUpdated();
-    } catch {
+    } catch (error) {
+      if (await denied(error)) return;
       if (authorized(captured, generation)) {
         setMessage(
           tr(
@@ -125,6 +161,9 @@ export function CatalogEvidencePanel({
     setMessage(tr("Saved.", "تم الحفظ."));
   };
   const executeUpload = async (intent: PendingUpload) => {
+    if (busyRef.current) return;
+    const operationToken = {};
+    busyRef.current = operationToken;
     const captured = current.current;
     const generation = epoch.current;
     setBusy(true);
@@ -138,6 +177,8 @@ export function CatalogEvidencePanel({
         );
         if (!authorized(captured, generation)) return;
         setDocumentId(result.body.data.id);
+        setEvidenceFile(undefined);
+        if (evidenceInput.current) evidenceInput.current.value = "";
         setMessage(
           tr(
             "Evidence uploaded privately. Attach it to this SKU when ready.",
@@ -153,12 +194,13 @@ export function CatalogEvidencePanel({
             alt_en: intent.altEn,
             sort_order: intent.sortOrder,
           },
-          etag,
+          intent.ifMatch ?? "",
           intent.key,
         );
         if (!authorized(captured, generation)) return;
         if (!result.etag) throw new ApiError("contract", "POST", result.status);
-        await refresh(captured, generation);
+        setMediaFile(undefined);
+        if (mediaInput.current) mediaInput.current.value = "";
       }
       if (!authorized(captured, generation)) return;
       const intentMapKey = uploadKey(
@@ -169,7 +211,11 @@ export function CatalogEvidencePanel({
       if (pendingUploads.get(intentMapKey) === intent)
         pendingUploads.delete(intentMapKey);
       setPending(undefined);
-      setBusy(false);
+      if (busyRef.current === operationToken) {
+        busyRef.current = null;
+        setBusy(false);
+      }
+      if (intent.kind === "media") await refresh(captured, generation);
     } catch (error) {
       if (!authorized(captured, generation)) return;
       if (await denied(error)) return;
@@ -180,7 +226,8 @@ export function CatalogEvidencePanel({
         error.kind === "contract" ||
         (error.status ?? 0) >= 500 ||
         error.code === "REQUEST_IN_PROGRESS";
-      if (!ambiguous) {
+      if (ambiguous) intent.uncertain = true;
+      if (!ambiguous && !intent.uncertain) {
         const intentMapKey = uploadKey(
           intent.principal,
           intent.skuId,
@@ -201,61 +248,187 @@ export function CatalogEvidencePanel({
               "رُفض الرفع. صحح المدخلات وابدأ رفعاً جديداً.",
             ),
       );
-      setBusy(false);
+      if (busyRef.current === operationToken) {
+        busyRef.current = null;
+        setBusy(false);
+      }
     }
   };
   const start = (
-    intent: Omit<PendingUpload, "key" | "principal" | "skuId">,
+    intent: Omit<
+      PendingUpload,
+      "key" | "principal" | "skuId" | "ifMatch" | "uncertain"
+    >,
   ) => {
-    if (busy || pending) return;
+    if (busyRef.current || pending) return;
     const frozen: PendingUpload = {
       ...intent,
       key: crypto.randomUUID(),
       principal,
       skuId: sku.id,
+      ifMatch: intent.kind === "media" ? etag : null,
+      uncertain: false,
     };
     pendingUploads.set(uploadKey(principal, sku.id, frozen.kind), frozen);
     setPending(frozen);
     void executeUpload(frozen);
   };
-  const runSimple = async (
-    operation: () => Promise<unknown>,
-    needsRefresh: boolean,
-  ) => {
-    if (busy) return;
+  const executeAction = async (intent: PendingAction) => {
+    if (busyRef.current) return;
+    const operationToken = {};
+    busyRef.current = operationToken;
     const captured = current.current;
     const generation = epoch.current;
     setBusy(true);
-    setMessage("");
     try {
-      await operation();
+      if (
+        !access.write_operations.includes(
+          intent.operation === "attach" ? "F02-API-018" : "F02-API-021",
+        ) ||
+        sku.publication_status !== "draft" ||
+        intent.principal !== principal ||
+        intent.skuId !== sku.id
+      ) {
+        throw new ApiError("contract", "POST", 403);
+      }
+      if (intent.operation === "attach") {
+        const result = await catalogApi.attachEvidence(
+          intent.skuId,
+          intent.documentId!,
+          intent.ifMatch,
+          intent.key,
+        );
+        if (!result.etag) throw new ApiError("contract", "POST", result.status);
+      } else {
+        const result = await catalogApi.unlinkMedia(
+          intent.skuId,
+          intent.mediaId!,
+          intent.ifMatch,
+          intent.key,
+        );
+        if (!result.etag)
+          throw new ApiError("contract", "DELETE", result.status);
+      }
       if (!authorized(captured, generation)) return;
-      if (needsRefresh) await refresh(captured, generation);
-      setBusy(false);
+      const mapKey = `${principal}:${sku.id}:${intent.operation}`;
+      if (pendingActions.get(mapKey) === intent) pendingActions.delete(mapKey);
+      if (busyRef.current === operationToken) {
+        busyRef.current = null;
+        setBusy(false);
+      }
+      await refresh(captured, generation);
     } catch (error) {
       if (!authorized(captured, generation)) return;
       if (await denied(error)) return;
+      const ambiguous =
+        !(error instanceof ApiError) ||
+        error.kind === "network" ||
+        error.kind === "timeout" ||
+        error.kind === "contract" ||
+        (error.status ?? 0) >= 500 ||
+        error.code === "REQUEST_IN_PROGRESS";
+      if (ambiguous) intent.uncertain = true;
+      if (!ambiguous && !intent.uncertain) {
+        const mapKey = `${principal}:${sku.id}:${intent.operation}`;
+        if (pendingActions.get(mapKey) === intent)
+          pendingActions.delete(mapKey);
+      }
+      setMessage(
+        ambiguous || intent.uncertain
+          ? tr(
+              "Outcome unknown. Retry the exact saved request.",
+              "نتيجة الطلب غير مؤكدة. أعد الطلب المحفوظ نفسه.",
+            )
+          : tr(
+              "Request rejected. Correct it and start a new intent.",
+              "رُفض الطلب. صحح البيانات وابدأ طلباً جديداً.",
+            ),
+      );
+      if (busyRef.current === operationToken) {
+        busyRef.current = null;
+        setBusy(false);
+      }
+    }
+  };
+  const startAction = (
+    operation: PendingAction["operation"],
+    value: string,
+  ) => {
+    if (busyRef.current) return;
+    const mapKey = `${principal}:${sku.id}:${operation}`;
+    const existing = pendingActions.get(mapKey);
+    if (existing) {
       setMessage(
         tr(
-          "The request failed. Review the current version and retry explicitly.",
-          "فشل الطلب. راجع النسخة الحالية ثم أعد المحاولة صراحة.",
+          "Resolve the saved request with its retry action first.",
+          "أعد الطلب المحفوظ من زر الاستعادة أولاً.",
         ),
       );
-      setBusy(false);
+      return;
+    }
+    const intent: PendingAction = {
+      principal,
+      skuId: sku.id,
+      operation,
+      key: crypto.randomUUID(),
+      ifMatch: etag,
+      ...(operation === "attach" ? { documentId: value } : { mediaId: value }),
+      uncertain: false,
+    };
+    pendingActions.set(mapKey, intent);
+    void executeAction(intent);
+  };
+  const download = async (documentIdValue: string) => {
+    const captured = current.current;
+    const generation = epoch.current;
+    try {
+      const result = await catalogApi.downloadEvidence(documentIdValue);
+      if (
+        !authorized(captured, generation) ||
+        !access.read_operations.includes("F14-API-024")
+      )
+        return;
+      const url = URL.createObjectURL(result.body);
+      const anchor = window.document.createElement("a");
+      anchor.href = url;
+      anchor.download = `evidence-${documentIdValue}`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      if (authorized(captured, generation) && !(await denied(error)))
+        setMessage(tr("Download unavailable.", "التنزيل غير متاح."));
     }
   };
   const showPreview = async (mediaId: string) => {
     const captured = current.current;
     const generation = epoch.current;
+    const previewId = ++previewGeneration.current;
+    previewController.current?.abort();
+    const controller = new AbortController();
+    previewController.current = controller;
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+    previewUrlRef.current = undefined;
+    setPreviewUrl(undefined);
     try {
-      const result = await catalogApi.previewMedia(sku.id, mediaId);
-      if (!authorized(captured, generation)) return;
+      const result = await catalogApi.previewMedia(
+        sku.id,
+        mediaId,
+        controller.signal,
+      );
+      if (
+        !authorized(captured, generation) ||
+        previewGeneration.current !== previewId
+      )
+        return;
       if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
       const url = URL.createObjectURL(result.body);
       previewUrlRef.current = url;
       setPreviewUrl(url);
     } catch (error) {
-      if (authorized(captured, generation)) {
+      if (
+        authorized(captured, generation) &&
+        previewGeneration.current === previewId
+      ) {
         if (!(await denied(error)))
           setMessage(tr("Preview unavailable.", "المعاينة غير متاحة."));
       }
@@ -291,6 +464,24 @@ export function CatalogEvidencePanel({
           {message}
         </p>
       )}
+      {pendingAction && (
+        <div className="mt-2 flex items-center gap-2" role="status">
+          <span>
+            {tr(
+              "A saved request has an unresolved outcome.",
+              "نتيجة طلب محفوظ غير محسومة.",
+            )}
+          </span>
+          <button
+            type="button"
+            disabled={busy}
+            className="underline"
+            onClick={() => void executeAction(pendingAction)}
+          >
+            {tr("Retry exact request", "إعادة الطلب المحفوظ نفسه")}
+          </button>
+        </div>
+      )}
       {readEvidence && sku.documents.length > 0 && (
         <ul aria-label={tr("Evidence", "المستندات")} className="mt-2 space-y-1">
           {sku.documents.map((doc) => (
@@ -303,19 +494,7 @@ export function CatalogEvidencePanel({
                 <button
                   type="button"
                   className="underline"
-                  onClick={() =>
-                    void runSimple(async () => {
-                      const result = await catalogApi.downloadEvidence(
-                        doc.document_id,
-                      );
-                      const url = URL.createObjectURL(result.body);
-                      const anchor = window.document.createElement("a");
-                      anchor.href = url;
-                      anchor.download = `evidence-${doc.document_id}`;
-                      anchor.click();
-                      URL.revokeObjectURL(url);
-                    }, false)
-                  }
+                  onClick={() => void download(doc.document_id)}
                 >
                   {tr("Download", "تنزيل")}
                 </button>
@@ -329,16 +508,7 @@ export function CatalogEvidencePanel({
           className="mt-3 flex flex-wrap gap-2"
           onSubmit={(event) => {
             event.preventDefault();
-            void runSimple(
-              () =>
-                catalogApi.attachEvidence(
-                  sku.id,
-                  documentId,
-                  etag,
-                  crypto.randomUUID(),
-                ),
-              true,
-            );
+            startAction("attach", documentId);
           }}
         >
           <label>
@@ -379,6 +549,7 @@ export function CatalogEvidencePanel({
             {tr("Private evidence PDF or image", "مستند خاص PDF أو صورة")}
             <input
               aria-label={tr("Evidence file", "ملف المستند")}
+              ref={evidenceInput}
               type="file"
               accept="application/pdf,image/jpeg,image/png"
               onChange={(event) => setEvidenceFile(event.target.files?.[0])}
@@ -439,6 +610,7 @@ export function CatalogEvidencePanel({
             {tr("Catalog image JPEG or PNG", "صورة كتالوج JPEG أو PNG")}
             <input
               aria-label={tr("Image file", "ملف الصورة")}
+              ref={mediaInput}
               type="file"
               accept="image/jpeg,image/png"
               onChange={(event) => setMediaFile(event.target.files?.[0])}
@@ -496,18 +668,7 @@ export function CatalogEvidencePanel({
                   type="button"
                   disabled={busy}
                   className="underline"
-                  onClick={() =>
-                    void runSimple(
-                      () =>
-                        catalogApi.unlinkMedia(
-                          sku.id,
-                          image.id,
-                          etag,
-                          crypto.randomUUID(),
-                        ),
-                      true,
-                    )
-                  }
+                  onClick={() => void startAction("unlink", image.id)}
                 >
                   {tr("Unlink", "إلغاء الربط")}
                 </button>

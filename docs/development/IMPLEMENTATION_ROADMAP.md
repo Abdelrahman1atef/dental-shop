@@ -92,4 +92,8 @@ The final focused correction preserves dirty fields and controlled selectors ove
 
 The authorized catalog-only F14-API-022/023/024, F02-API-018, F02-API-020/021 and existing F02-API-026 are implemented and submitted READY_FOR_REVIEW — SYNTHETIC for named local cases. Focused real-MySQL tests are 4/151 assertions; full backend is 78 passed/1 Firebase emulator skip/1,454 assertions; Admin Web is 62 passed. [Exact evidence and limitations](TEST_EVIDENCE.md#f02-draft-01--stage-b-private-catalog-evidence-and-media-2026-12-07). CAT-B01 is partial: independent B-specific process races and the listed session/audience/file-boundary cases remain unexecuted.
 
+## F02-DRAFT-01 — Stage B R16–R20 correction (2026-12-07)
+
+The review of `c1504464d58fb54471a5d5228f049376a4cc9a5a` requires changes. Corrections and local evidence are recorded in [TEST_EVIDENCE](TEST_EVIDENCE.md#f02-draft-01--stage-b-r16r20-bounded-independent-review-correction-2026-12-07). Stage B remains CHANGES_REQUIRED: no separate Stage B clean schema/populated A→B upgrade because the approved test account lacks CREATE DATABASE, no independent B process races, and the delayed authorization-loss UI cases are incomplete. Stage A remains accepted. Keep 015 and 022/023 policy-blocked, CAT-B02 NOT RUN, and all operational gates OPEN. No successor sequence starts.
+
 F02-API-015 stays BLOCKED pending the approved proof/tracking checklist; F02-API-022/023 stay BLOCKED pending buyer-class vocabulary. CAT-B02 is NOT RUN. Production storage/scanner/retention and operational gates remain OPEN. No successor roadmap slice is authorized before independent review and owner progression.

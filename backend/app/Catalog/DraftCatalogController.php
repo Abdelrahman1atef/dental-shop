@@ -119,7 +119,10 @@ final class DraftCatalogController
             $page = $query->orderBy($sort, $direction)->orderBy('id', $direction)
                 ->paginate((int) ($filters['per_page'] ?? 20), ['*'], 'page', (int) ($filters['page'] ?? 1));
 
-            return $this->listing($page, fn (stdClass $row): array => $this->sku($row, $includeMedia, $includeEvidence));
+            $projections = $this->skuProjections($page->items(), $includeMedia, $includeEvidence);
+            $page->setCollection(collect($projections));
+
+            return $this->listing($page, fn (array $row): array => $row);
         });
     }
 
@@ -161,7 +164,10 @@ final class DraftCatalogController
             $id = (string) $row->id;
             $this->audit($request, $user, 'F02-API-013', 'sku', $id, null, 1, array_keys($data));
 
-            return $this->created($this->sku($row), $this->etag('sku', $row), "/api/v1/admin/skus/$publicId");
+            return $this->created($this->sku($row,
+                $this->identity->currentOwnerPermission($user, 'F02-API-026'),
+                $this->identity->currentOwnerPermission($user, 'F14-API-023')),
+                $this->etag('sku', $row), "/api/v1/admin/skus/$publicId");
         }, 'sku', 201);
     }
 
@@ -198,7 +204,10 @@ final class DraftCatalogController
                 $row = DB::table('skus')->where('id', $id)->lockForUpdate()->first();
             }
 
-            return $this->resource($this->sku($row), $this->etag('sku', $row));
+            return $this->resource($this->sku($row,
+                $this->identity->currentOwnerPermission($user, 'F02-API-026'),
+                $this->identity->currentOwnerPermission($user, 'F14-API-023')),
+                $this->etag('sku', $row));
         }, 'sku');
     }
 
@@ -280,7 +289,8 @@ final class DraftCatalogController
                 }
                 $result = json_decode($receipt->safe_result, true, flags: JSON_THROW_ON_ERROR);
 
-                return $this->replayResponse($result, (int) $receipt->response_status, $receipt->result_type, (string) $receipt->result_id);
+                return $this->replayResponse($result, (int) $receipt->response_status, $receipt->result_type,
+                    (string) $receipt->result_id, $user);
             }
             DB::table('idempotency_records')->insert([
                 'actor_scope' => $scope, 'operation' => $operation, 'request_key' => $key, 'request_hash' => $hash,
@@ -580,19 +590,48 @@ final class DraftCatalogController
         }
     }
 
-    private function sku(stdClass|array $row, bool $includeMedia = false, bool $includeEvidence = false): array
+    private function skuProjections(array $rows, bool $includeMedia, bool $includeEvidence): array
+    {
+        $internalIds = array_map(static fn (stdClass $row): string => (string) $row->id, $rows);
+        $imageCounts = $includeMedia ? DB::table('sku_media')->select('sku_id', DB::raw('COUNT(*) AS child_count'))
+            ->whereIn('sku_id', $internalIds)->whereNull('unlinked_at')->groupBy('sku_id')->get()->keyBy('sku_id') : collect();
+        $documentCounts = $includeEvidence ? DB::table('product_documents as pd')->join('document_evidence as de', 'de.id', '=', 'pd.document_id')
+            ->select('pd.sku_id', DB::raw('COUNT(*) AS child_count'))->whereIn('pd.sku_id', $internalIds)
+            ->where('de.document_type', 'catalog_product_evidence')->groupBy('pd.sku_id')->get()->keyBy('sku_id') : collect();
+        foreach ($rows as $row) {
+            abort_if((int) ($imageCounts->get((string) $row->id)->child_count ?? 0) > 20
+                || (int) ($documentCounts->get((string) $row->id)->child_count ?? 0) > 20, 503);
+        }
+        $images = $includeMedia ? DB::table('sku_media')->whereIn('sku_id', $internalIds)->whereNull('unlinked_at')
+            ->orderBy('sku_id')->orderBy('sort_order')->orderBy('id')->get()->groupBy('sku_id') : collect();
+        $documents = $includeEvidence ? DB::table('product_documents as pd')->join('document_evidence as de', 'de.id', '=', 'pd.document_id')
+            ->whereIn('pd.sku_id', $internalIds)->where('de.document_type', 'catalog_product_evidence')->orderBy('pd.sku_id')->orderBy('pd.id')->get([
+                'pd.sku_id', 'pd.id', 'pd.document_id', 'pd.approval_state', 'pd.reviewed_at',
+            ])->groupBy('sku_id') : collect();
+
+        return array_map(fn (stdClass $row): array => $this->sku($row, $includeMedia, $includeEvidence,
+            $images->get((string) $row->id, collect())->all(), $documents->get((string) $row->id, collect())->all()), $rows);
+    }
+
+    private function sku(stdClass|array $row, bool $includeMedia = false, bool $includeEvidence = false,
+        ?array $projectedImages = null, ?array $projectedDocuments = null): array
     {
         if (is_array($row)) {
             $row = (object) $row;
         }
         $internalId = (string) $row->id;
         $publicId = (string) $row->public_id;
-        $images = $includeMedia ? DB::table('sku_media')->where('sku_id', $internalId)->whereNull('unlinked_at')
-            ->orderBy('sort_order')->orderBy('id')->get() : collect();
-        $documents = $includeEvidence ? DB::table('product_documents as pd')->join('document_evidence as de', 'de.id', '=', 'pd.document_id')
-            ->where('pd.sku_id', $internalId)->where('de.document_type', 'catalog_product_evidence')->orderBy('pd.id')->get([
-                'pd.id', 'pd.document_id', 'pd.approval_state', 'pd.reviewed_at',
-            ]) : collect();
+        $images = $projectedImages === null
+            ? ($includeMedia ? DB::table('sku_media')->where('sku_id', $internalId)->whereNull('unlinked_at')
+                ->orderBy('sort_order')->orderBy('id')->limit(21)->get() : collect())
+            : collect($projectedImages);
+        $documents = $projectedDocuments === null
+            ? ($includeEvidence ? DB::table('product_documents as pd')->join('document_evidence as de', 'de.id', '=', 'pd.document_id')
+                ->where('pd.sku_id', $internalId)->where('de.document_type', 'catalog_product_evidence')->orderBy('pd.id')->limit(21)->get([
+                    'pd.id', 'pd.document_id', 'pd.approval_state', 'pd.reviewed_at',
+                ]) : collect())
+            : collect($projectedDocuments);
+        abort_if($images->count() > 20 || $documents->count() > 20, 503);
 
         return ['id' => (string) $row->public_id, 'sku_code' => $row->sku_code, 'category_id' => (string) $row->category_id,
             'name_ar' => $row->name_ar, 'name_en' => $row->name_en, 'description_ar' => $row->description_ar, 'description_en' => $row->description_en,
@@ -709,7 +748,7 @@ final class DraftCatalogController
         return $response;
     }
 
-    private function replayResponse(array $receipt, int $status, ?string $type, string $internalId): JsonResponse
+    private function replayResponse(array $receipt, int $status, ?string $type, string $internalId, stdClass $user): JsonResponse
     {
         if ($type === 'category') {
             $row = DB::table('categories')->where('id', $internalId)->lockForUpdate()->first();
@@ -720,7 +759,9 @@ final class DraftCatalogController
         } elseif ($type === 'sku') {
             $row = DB::table('skus')->where('id', $internalId)->lockForUpdate()->first();
             abort_unless($row, 404);
-            $data = $this->sku($row);
+            $data = $this->sku($row,
+                $this->identity->currentOwnerPermission($user, 'F02-API-026'),
+                $this->identity->currentOwnerPermission($user, 'F14-API-023'));
             $tag = $this->etag($type, $row);
             $location = '/api/v1/admin/skus/'.$row->public_id;
         } else {
