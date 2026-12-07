@@ -473,3 +473,5 @@ Stage B dispositions: F02-API-015 deferred without an approved proof/tracking ch
 | CI, browser automation, deployment, live Firebase/providers | NOT RUN / not authorized. All operational gates remain OPEN. |
 
 During an initial combined backend run, Customer parallel tests failed because their process worker still hardcoded port 3308. The worker was corrected to use `DENTAL_MYSQL_TEST_PORT`; the complete CustomerIdentityMySqlTest then passed 26/302 and the full Laravel suite passed 66 with one skip. The owner preview service was never contacted by the test harness.
+
+Correction implementation commit: `28846140bfeb0d50fb69422686efccf8b31acfea` (pushed to `origin/main`). The independent review disposition remains CHANGES_REQUIRED; this commit does not claim READY_FOR_REVIEW or owner acceptance.
