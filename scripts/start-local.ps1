@@ -11,7 +11,7 @@ try {
 } finally { $pathHasher.Dispose() }
 $project = "dental-shop-owner-preview-$pathHash"
 $firebaseProject = 'demo-dental-owner-preview'
-$ports = @(3308, 8000, 5174, 5175, 9099)
+$ports = @(3309, 8000, 5174, 5175, 9099)
 $children = New-Object 'System.Collections.Generic.List[System.Diagnostics.Process]'
 $adb = $null
 $device = $null
@@ -87,7 +87,7 @@ try {
     if (-not $locked) { throw 'An owner preview launcher is already running. Close it first.' }
 
     foreach ($tool in @('git.exe','php.exe','composer','node.exe','npm.cmd','docker.exe','firebase')) { Require-Tool $tool }
-    # Refuse remote Docker contexts. The existing admin gate requires port 3308.
+    # Refuse remote Docker contexts. Owner preview uses 3309; agent tests retain 3308.
     if ($env:DOCKER_HOST) { throw 'Unset DOCKER_HOST and select a local Docker Desktop context before using this launcher.' }
     $context = (& docker.exe context show).Trim()
     if ($LASTEXITCODE -ne 0 -or -not $context) { throw 'Cannot determine Docker context.' }
@@ -147,11 +147,11 @@ try {
     $settings = [ordered]@{
         APP_NAME='DentalShopPreview'; APP_ENV='testing'; APP_KEY=$key
         APP_DEBUG='false'; APP_URL='http://127.0.0.1:8000'; APP_LOCALE='ar'; APP_FALLBACK_LOCALE='ar'
-        DB_CONNECTION='mysql'; DB_HOST='127.0.0.1'; DB_PORT='3308'; DB_DATABASE='dental_shop_test'
+        DB_CONNECTION='mysql'; DB_HOST='127.0.0.1'; DB_PORT='3309'; DB_DATABASE='dental_shop_test'
         DB_USERNAME='dental_preview'; DB_PASSWORD=$databasePassword; DB_URL=''; DB_SOCKET=''
         CACHE_STORE='file'; SESSION_DRIVER='array'; QUEUE_CONNECTION='database'; MAIL_MAILER='array'
         FILESYSTEM_DISK='local'; LOG_CHANNEL='single'; LOG_LEVEL='info'
-        ADMIN_IDENTITY_SYNTHETIC='true'; ADMIN_IDENTITY_ORIGIN='http://127.0.0.1:5174'
+        ADMIN_IDENTITY_SYNTHETIC='true'; ADMIN_IDENTITY_OWNER_PREVIEW='true'; ADMIN_IDENTITY_ORIGIN='http://127.0.0.1:5174'
         CUSTOMER_IDENTITY_ENABLED='true'; CUSTOMER_WEB_ORIGIN='http://127.0.0.1:5175'
         CUSTOMER_IDENTITY_SECURE_COOKIES='true'; FIREBASE_PROJECT_ID=$firebaseProject
         FIREBASE_CREDENTIALS=''; FIREBASE_AUTH_EMULATOR_HOST='127.0.0.1:9099'
@@ -176,17 +176,7 @@ try {
     Install-Once $admin '.preview-npm-ready' 'npm.cmd' @('ci','--no-audit','--no-fund')
     Install-Once $customer '.preview-npm-ready' 'npm.cmd' @('ci','--no-audit','--no-fund')
 
-    $overridePath = Join-Path $snapshot '.preview-compose.yml'
-    @'
-services:
-  testing:
-    environment:
-      MYSQL_USER: dental_preview
-      MYSQL_PASSWORD: ${DENTAL_PREVIEW_DB_PASSWORD:?Preview password required}
-    healthcheck:
-      test: ["CMD-SHELL", "mysql --protocol=TCP -h 127.0.0.1 -u$${MYSQL_USER} -p$${MYSQL_PASSWORD} $${MYSQL_DATABASE} -e 'SELECT 1'"]
-'@ | Set-Content -LiteralPath $overridePath -Encoding ASCII
-    $compose = @('--context',$context,'compose','-p',$project,'-f',(Join-Path $snapshot 'compose.foundation.yml'),'-f',$overridePath)
+    $compose = @('--context',$context,'compose','-p',$project,'-f',(Join-Path $snapshot 'compose.owner-preview.yml'))
     # Dedicated Docker project/volume; never touch the regular development or agent test database.
     $dbStarted = $true
     Run 'docker.exe' ($compose + @('up','-d','--wait','testing'))

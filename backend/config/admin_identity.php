@@ -3,6 +3,7 @@
 return [
     'blocklist_path' => config_path('admin-password-blocklist.txt'),
     'enabled' => env('ADMIN_IDENTITY_SYNTHETIC', false),
+    'owner_preview' => (bool) env('ADMIN_IDENTITY_OWNER_PREVIEW', false),
     'origin' => env('ADMIN_IDENTITY_ORIGIN', 'http://127.0.0.1:5174'),
     'idle' => 30 * 60,
     'absolute' => 8 * 3600,

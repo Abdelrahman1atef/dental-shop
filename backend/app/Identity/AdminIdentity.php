@@ -24,7 +24,15 @@ final class AdminIdentity
         abort_unless(app()->environment('testing') && config('admin_identity.enabled')
             && DB::getDriverName() === 'mysql' && DB::getDatabaseName() === 'dental_shop_test'
             && config('database.connections.mysql.host') === '127.0.0.1'
-            && (int) config('database.connections.mysql.port') === 3308
+            && (
+                (! config('admin_identity.owner_preview') && (int) config('database.connections.mysql.port') === 3308)
+                || (config('admin_identity.owner_preview') === true
+                    && (int) config('database.connections.mysql.port') === 3309
+                    && config('database.connections.mysql.username') === 'dental_preview'
+                    && is_string(config('database.connections.mysql.password'))
+                    && preg_match('/\A[0-9a-f]{64}\z/', config('database.connections.mysql.password'))
+                    && ! config('database.connections.mysql.unix_socket'))
+            )
             && ! config('database.connections.mysql.url'), 404);
     }
 
