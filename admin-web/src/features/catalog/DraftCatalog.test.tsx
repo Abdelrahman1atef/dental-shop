@@ -10,7 +10,7 @@ import { expect, it } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { localization } from "@/core/localization";
 import { server } from "@/test/setup";
-import { DraftCatalog } from "./DraftCatalog";
+import { clearDraftCatalogIntents, DraftCatalog } from "./DraftCatalog";
 
 const pagination = {
   current_page: 1,
@@ -82,6 +82,147 @@ it("fails closed when no catalog read operation is granted", () => {
     </QueryClientProvider>,
   );
   expect(screen.queryByRole("region", { name: "Draft catalog" })).toBeNull();
+});
+
+it("revalidates once and clears protected list state after an authorization failure", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  let calls = 0;
+  let revalidations = 0;
+  server.use(
+    http.get("*/api/v1/admin/categories", () => {
+      calls++;
+      return HttpResponse.json(
+        {
+          status: false,
+          message: "Denied",
+          code: "UNAUTHENTICATED",
+          data: null,
+        },
+        { status: 401 },
+      );
+    }),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <DraftCatalog
+        access={{ read_operations: ["F02-API-007"], write_operations: [] }}
+        scope="denied:session"
+        onAuthorizationFailure={async () => {
+          revalidations++;
+          return true;
+        }}
+      />
+    </QueryClientProvider>,
+  );
+  expect(
+    await screen.findByText("Your session is no longer valid. Sign in again."),
+  ).toBeTruthy();
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  expect(revalidations).toBe(1);
+  expect(calls).toBe(1);
+  expect(screen.queryByText("Category details")).toBeNull();
+});
+
+it("releases the old pending UI operation on pagehide and ignores its late success feedback", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  let release!: () => void;
+  let started!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  const requestStarted = new Promise<void>((resolve) => (started = resolve));
+  const keys: string[] = [];
+  let creates = 0;
+  server.use(
+    http.get("*/api/v1/admin/categories", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [],
+        pagination: { ...pagination, total: 0 },
+      }),
+    ),
+    http.post("*/api/v1/admin/categories", async ({ request }) => {
+      creates++;
+      keys.push(request.headers.get("Idempotency-Key") ?? "");
+      if (creates === 1) {
+        started();
+        await gate;
+      }
+      return HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: {
+            id: String(9900 + creates),
+            parent_id: null,
+            name_ar: "فئة",
+            name_en: creates === 1 ? "Hidden success" : "Visible success",
+            regulatory_class: null,
+            active: false,
+            version: 1,
+          },
+        },
+        {
+          status: 201,
+          headers: {
+            ETag: `"category-${9900 + creates}-v1"`,
+            Location: `/api/v1/admin/categories/${9900 + creates}`,
+          },
+        },
+      );
+    }),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <DraftCatalog
+        access={{
+          read_operations: ["F02-API-007"],
+          write_operations: ["F02-API-009"],
+        }}
+        scope="pagehide-user:session"
+      />
+    </QueryClientProvider>,
+  );
+  fireEvent.change(await screen.findByLabelText("Arabic name"), {
+    target: { value: "فئة" },
+  });
+  fireEvent.change(screen.getByLabelText("English name"), {
+    target: { value: "Hidden success" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save category" }));
+  await requestStarted;
+  window.dispatchEvent(new Event("pagehide"));
+  expect(
+    (screen.getByLabelText("English name") as HTMLInputElement).value,
+  ).toBe("");
+  release();
+  await waitFor(() =>
+    expect(
+      (
+        screen.getByRole("button", {
+          name: "Save category",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false),
+  );
+  fireEvent.change(screen.getByLabelText("Arabic name"), {
+    target: { value: "فئة" },
+  });
+  fireEvent.change(screen.getByLabelText("English name"), {
+    target: { value: "Visible success" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save category" }));
+  await screen.findByText("Saved.");
+  expect(creates).toBe(2);
+  expect(keys[1]).not.toBe(keys[0]);
+  expect(screen.queryByText("Hidden success")).toBeNull();
 });
 
 it("omits empty initial and cleared search values on list and parent-option transport requests", async () => {
@@ -412,6 +553,128 @@ it("releases a definitive validation rejection so corrected fields can start a n
   await waitFor(() => expect(count).toBe(2));
   expect(keys[0]).not.toBe(keys[1]);
   expect(await screen.findByText("Saved.")).toBeTruthy();
+});
+
+it("does not let a late pre-logout create response delete the new same-principal intent", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  let releaseOld!: () => void;
+  let oldStarted!: () => void;
+  const oldGate = new Promise<void>((resolve) => (releaseOld = resolve));
+  const started = new Promise<void>((resolve) => (oldStarted = resolve));
+  const keys: string[] = [];
+  let posts = 0;
+  server.use(
+    http.get("*/api/v1/admin/categories", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [],
+        pagination: { ...pagination, total: 0 },
+      }),
+    ),
+    http.post("*/api/v1/admin/categories", async ({ request }) => {
+      posts++;
+      keys.push(request.headers.get("Idempotency-Key") ?? "");
+      if (posts === 1) {
+        oldStarted();
+        await oldGate;
+        return HttpResponse.json(
+          {
+            status: true,
+            message: "",
+            data: {
+              id: "9001",
+              parent_id: null,
+              name_ar: "فئة",
+              name_en: "Old",
+              regulatory_class: null,
+              active: false,
+              version: 1,
+            },
+          },
+          {
+            status: 201,
+            headers: {
+              ETag: '"category-9001-v1"',
+              Location: "/api/v1/admin/categories/9001",
+            },
+          },
+        );
+      }
+      if (posts === 2) return HttpResponse.error();
+      return HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: {
+            id: "9002",
+            parent_id: null,
+            name_ar: "فئة",
+            name_en: "New",
+            regulatory_class: null,
+            active: false,
+            version: 1,
+          },
+        },
+        {
+          status: 201,
+          headers: {
+            ETag: '"category-9002-v1"',
+            Location: "/api/v1/admin/categories/9002",
+          },
+        },
+      );
+    }),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const access = {
+    read_operations: ["F02-API-007"],
+    write_operations: ["F02-API-009"],
+  };
+  const view = render(
+    <QueryClientProvider client={client}>
+      <DraftCatalog access={access} scope="late-owner:session-a" />
+    </QueryClientProvider>,
+  );
+  fireEvent.change(screen.getByLabelText("Arabic name"), {
+    target: { value: "فئة" },
+  });
+  fireEvent.change(screen.getByLabelText("English name"), {
+    target: { value: "Old" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save category" }));
+  await started;
+  clearDraftCatalogIntents("late-owner"); // IdentityPanel's explicit logout discard.
+  view.rerender(
+    <QueryClientProvider client={client}>
+      <DraftCatalog access={access} scope="late-owner:session-b" />
+    </QueryClientProvider>,
+  );
+  fireEvent.change(screen.getByLabelText("Arabic name"), {
+    target: { value: "فئة" },
+  });
+  fireEvent.change(screen.getByLabelText("English name"), {
+    target: { value: "New" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save category" }));
+  expect(
+    await screen.findByRole("button", { name: "Retry exact create" }),
+  ).toBeTruthy();
+  const newKey = keys[1];
+  releaseOld();
+  await waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: "Retry exact create" }),
+    ).toBeTruthy(),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Retry exact create" }));
+  await screen.findByText("Created.");
+  expect(posts).toBe(3);
+  expect(keys[2]).toBe(newKey);
+  expect(keys[0]).not.toBe(newKey);
 });
 
 it("keeps dirty category edits on 412 and explicitly reloads a fresh ETag before reapplying", async () => {
@@ -996,21 +1259,24 @@ it("edits only a draft SKU with the detail ETag through the shared PATCH transpo
     { etag: string | null; body: Record<string, unknown> } | undefined;
   let detailRequestCount = 0;
   server.use(
-    http.get("*/api/v1/admin/categories", () =>
+    http.get("*/api/v1/admin/categories", ({ request }) =>
       HttpResponse.json({
         status: true,
         message: "",
-        data: [
-          {
-            id: "1",
-            parent_id: null,
-            name_ar: "فئة",
-            name_en: "Category",
-            regulatory_class: null,
-            active: false,
-            version: 1,
-          },
-        ],
+        data:
+          new URL(request.url).searchParams.get("per_page") === "100"
+            ? []
+            : [
+                {
+                  id: "1",
+                  parent_id: null,
+                  name_ar: "فئة",
+                  name_en: "Category",
+                  regulatory_class: null,
+                  active: false,
+                  version: 1,
+                },
+              ],
         pagination,
       }),
     ),
@@ -1084,17 +1350,51 @@ it("edits only a draft SKU with the detail ETag through the shared PATCH transpo
   fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
   await waitFor(() => expect(detailRequestCount).toBe(1));
   expect(await screen.findByText("Edit draft SKU")).toBeTruthy();
+  await waitFor(() =>
+    expect(
+      (screen.getByLabelText("SKU category") as HTMLSelectElement).value,
+    ).toBe("1"),
+  );
+  expect(
+    screen.getByLabelText("SKU category").querySelector('option[value="1"]')
+      ?.textContent,
+  ).toBe("Category");
   fireEvent.change(screen.getByLabelText("English name"), {
     target: { value: "Updated tool" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Save SKU" }));
   await waitFor(() => expect(patchRequest).toBeDefined());
   expect(patchRequest?.etag).toBe('"sku-01ARZ3NDEKTSV4RRFFQ69G5FAV-v1"');
-  expect(patchRequest?.body).toMatchObject({
-    category_id: "1",
-    name_en: "Updated tool",
-    low_stock_threshold: 0,
-    pack_units: null,
-  });
+  expect(patchRequest?.body).toEqual({ name_en: "Updated tool" });
   expect(await screen.findByText("Saved.")).toBeTruthy();
+});
+
+it("renders the catalog's Arabic search, empty and keyboard-accessible controls", async () => {
+  cleanup();
+  await localization.changeLanguage("ar");
+  server.use(
+    http.get("*/api/v1/admin/categories", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [],
+        pagination: { ...pagination, total: 0 },
+      }),
+    ),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <DraftCatalog
+        access={{ read_operations: ["F02-API-007"], write_operations: [] }}
+        scope="arabic-view:session"
+      />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByRole("heading", { name: "الفئات" })).toBeTruthy();
+  const search = screen.getByLabelText("البحث في الفئات");
+  expect(search.getAttribute("aria-label")).toBe("البحث في الفئات");
+  expect(await screen.findByText("لا توجد فئات.")).toBeTruthy();
 });

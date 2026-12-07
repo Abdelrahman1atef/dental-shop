@@ -24,7 +24,8 @@ config([
     'admin_identity.enabled' => true,
     'admin_identity.owner_preview' => false,
     'admin_identity.origin' => 'http://127.0.0.1:5174',
-    'app.key' => getenv('APP_KEY'),
+    // Match the deterministic synthetic key configured by the concurrency test.
+    'app.key' => 'base64:'.base64_encode(str_repeat('r', 32)),
 ]);
 DB::purge('mysql');
 

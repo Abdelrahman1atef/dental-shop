@@ -33,7 +33,10 @@ const noAccess = {
   staff_recovery: false,
   staff_security_management: false,
 };
-const noCatalogAccess = { read_operations: [] as string[], write_operations: [] as string[] };
+const noCatalogAccess = {
+  read_operations: [] as string[],
+  write_operations: [] as string[],
+};
 const session: AdminSession = {
   user: {
     id: "1",
@@ -60,7 +63,10 @@ const envelope = <T,>(data: T) => ({
 const button = (name: string) =>
   screen.getByRole("button", { name }) as HTMLButtonElement;
 
-const render = (ui: ReactNode) => renderBase(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
+const render = (ui: ReactNode) =>
+  renderBase(
+    <QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>,
+  );
 
 async function click(name: string) {
   await act(async () => {
@@ -305,73 +311,152 @@ it.each(["mfa expiry", "fresh MFA expiry", "page hiding"] as const)(
       value: Awaited<ReturnType<typeof identityApi.create>>,
     ) => void;
     vi.mocked(identityApi.create).mockImplementation(
-      () => new Promise((resolve) => { resolveCreate = resolve; }),
+      () =>
+        new Promise((resolve) => {
+          resolveCreate = resolve;
+        }),
     );
     let resolveChallenge!: (
       value: Awaited<ReturnType<typeof identityApi.challenge>>,
     ) => void;
     vi.mocked(identityApi.challenge).mockImplementation(
-      () => new Promise((resolve) => { resolveChallenge = resolve; }),
+      () =>
+        new Promise((resolve) => {
+          resolveChallenge = resolve;
+        }),
     );
 
-    await act(async () => { render(<IdentityPanel />); });
-    fireEvent.change(screen.getByLabelText("Staff username"), { target: { value: "staff-fixture" } });
-    fireEvent.change(screen.getByLabelText("Display name"), { target: { value: "Staff Fixture" } });
+    await act(async () => {
+      render(<IdentityPanel />);
+    });
+    fireEvent.change(screen.getByLabelText("Staff username"), {
+      target: { value: "staff-fixture" },
+    });
+    fireEvent.change(screen.getByLabelText("Display name"), {
+      target: { value: "Staff Fixture" },
+    });
     fireEvent.submit(button("Create staff account").closest("form")!);
-    await act(async () => { await Promise.resolve(); });
+    await act(async () => {
+      await Promise.resolve();
+    });
     expect(button("Create staff account").disabled).toBe(true);
 
     if (reason === "page hiding") {
       let isHidden = true;
-      const hidden = vi.spyOn(document, "hidden", "get").mockImplementation(() => isHidden);
-      await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+      const hidden = vi
+        .spyOn(document, "hidden", "get")
+        .mockImplementation(() => isHidden);
+      await act(async () => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
       isHidden = false;
-      await act(async () => { document.dispatchEvent(new Event("visibilitychange")); await Promise.resolve(); });
+      await act(async () => {
+        document.dispatchEvent(new Event("visibilitychange"));
+        await Promise.resolve();
+      });
       hidden.mockRestore();
-      await act(async () => { await Promise.resolve(); });
+      await act(async () => {
+        await Promise.resolve();
+      });
     } else {
-      await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60_000);
+      });
     }
     expect(button("Request MFA verification").disabled).toBe(false);
 
     await click("Request MFA verification");
     expect(button("Request MFA verification").disabled).toBe(true);
-    resolveCreate(envelope({
-      user: active.user,
-      activation_code: "stale-activation-code",
-      expires_at: end,
-    }));
-    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    resolveCreate(
+      envelope({
+        user: active.user,
+        activation_code: "stale-activation-code",
+        expires_at: end,
+      }),
+    );
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
     expect(screen.queryByText("stale-activation-code")).toBeNull();
     expect(button("Request MFA verification").disabled).toBe(true);
 
-    resolveChallenge(envelope({ challenge_id: "fixture", method: "totp", expires_at: end }));
-    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    resolveChallenge(
+      envelope({ challenge_id: "fixture", method: "totp", expires_at: end }),
+    );
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
     expect(button("Request MFA verification").disabled).toBe(false);
     expect(screen.getByLabelText("Authenticator code")).toBeTruthy();
   },
 );
 
 it("keeps a newer operation busy when an invalidated older operation fails", async () => {
-  const active: AdminSession = { ...session, stage: "active", mfa_verified: true, mfa_expires_at: "2026-12-06T10:01:00Z", fresh_mfa_expires_at: "2026-12-06T10:01:00Z", owner_security_access: { ...noAccess, staff_onboarding: true } };
-  const needsMfa: AdminSession = { ...active, stage: "mfa_required", mfa_verified: false, owner_security_access: noAccess };
-  vi.mocked(identityApi.me).mockResolvedValueOnce(envelope(active)).mockResolvedValue(envelope(needsMfa));
+  const active: AdminSession = {
+    ...session,
+    stage: "active",
+    mfa_verified: true,
+    mfa_expires_at: "2026-12-06T10:01:00Z",
+    fresh_mfa_expires_at: "2026-12-06T10:01:00Z",
+    owner_security_access: { ...noAccess, staff_onboarding: true },
+  };
+  const needsMfa: AdminSession = {
+    ...active,
+    stage: "mfa_required",
+    mfa_verified: false,
+    owner_security_access: noAccess,
+  };
+  vi.mocked(identityApi.me)
+    .mockResolvedValueOnce(envelope(active))
+    .mockResolvedValue(envelope(needsMfa));
   let rejectCreate!: (error: Error) => void;
-  vi.mocked(identityApi.create).mockImplementation(() => new Promise((_, reject) => { rejectCreate = reject; }));
-  let resolveChallenge!: (value: Awaited<ReturnType<typeof identityApi.challenge>>) => void;
-  vi.mocked(identityApi.challenge).mockImplementation(() => new Promise((resolve) => { resolveChallenge = resolve; }));
-  await act(async () => { render(<IdentityPanel />); });
-  fireEvent.change(screen.getByLabelText("Staff username"), { target: { value: "staff-fixture" } });
-  fireEvent.change(screen.getByLabelText("Display name"), { target: { value: "Staff Fixture" } });
+  vi.mocked(identityApi.create).mockImplementation(
+    () =>
+      new Promise((_, reject) => {
+        rejectCreate = reject;
+      }),
+  );
+  let resolveChallenge!: (
+    value: Awaited<ReturnType<typeof identityApi.challenge>>,
+  ) => void;
+  vi.mocked(identityApi.challenge).mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        resolveChallenge = resolve;
+      }),
+  );
+  await act(async () => {
+    render(<IdentityPanel />);
+  });
+  fireEvent.change(screen.getByLabelText("Staff username"), {
+    target: { value: "staff-fixture" },
+  });
+  fireEvent.change(screen.getByLabelText("Display name"), {
+    target: { value: "Staff Fixture" },
+  });
   fireEvent.submit(button("Create staff account").closest("form")!);
-  await act(async () => { await Promise.resolve(); });
-  await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+  await act(async () => {
+    await Promise.resolve();
+  });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(60_000);
+  });
   await click("Request MFA verification");
   rejectCreate(new ApiError("network", "POST"));
-  await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+  await act(async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+  });
   expect(button("Request MFA verification").disabled).toBe(true);
-  resolveChallenge(envelope({ challenge_id: "fixture", method: "totp", expires_at: end }));
-  await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+  resolveChallenge(
+    envelope({ challenge_id: "fixture", method: "totp", expires_at: end }),
+  );
+  await act(async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+  });
   expect(button("Request MFA verification").disabled).toBe(false);
 });
 

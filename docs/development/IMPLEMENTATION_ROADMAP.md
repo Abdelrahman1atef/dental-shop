@@ -74,3 +74,7 @@ The correction continuation added fixes and reran full backend and Admin Web loc
 ## F02-DRAFT-01 focused final acceptance continuation (2026-12-07)
 
 R05–R09 corrections, a populated identity-schema upgrade rehearsal, and selected independent MySQL and actual Admin Web/MSW scenarios are now recorded in [TEST_EVIDENCE](TEST_EVIDENCE.md#f02-draft-01--focused-final-acceptance-continuation-2026-12-07). CAT-A01..03 remain partial and CAT-A04 incomplete; the work stays CHANGES_REQUIRED. Continue only the remaining approved F02 acceptance work and request independent review after the full applicable Stage A matrix is evidenced. Do not start F07/F06/F10/F13 or treat deferred Stage B engineering as a business blocker. All operational gates remain open.
+
+### Bounded Stage A closure (2026-12-07)
+
+The R10–R12 continuation adds identity-aware create-intent cleanup and recovery, pagehide/session fencing, selected category option retention, dirty-only reapply after 412, and representative database/request/authorization boundaries. The named local CAT-A01..04 matrix passes synthetically; task disposition is READY_FOR_REVIEW — SYNTHETIC pending independent review and owner acceptance. The Firebase emulator test remains explicitly skipped. Stage B 015 and 022/023 remain policy-blocked; authorized synthetic engineering for 018, 020/021, scoped F14-API-022..024 and F02-API-026 runtime is still deferred. Keep all operational gates open and do not start a successor feature.

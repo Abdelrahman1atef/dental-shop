@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
@@ -20,10 +20,16 @@ type Intent = {
   attempts: number;
 };
 const intents = new Map<string, Intent>();
+const intentListeners = new Set<(key: string) => void>();
+const notifyIntent = (key: string) =>
+  intentListeners.forEach((listener) => listener(key));
 
 export function clearDraftCatalogIntents(principal: string) {
   for (const key of intents.keys())
-    if (key.startsWith(`${principal}:`)) intents.delete(key);
+    if (key.startsWith(`${principal}:`)) {
+      intents.delete(key);
+      notifyIntent(key);
+    }
 }
 
 export function DraftCatalog({
@@ -60,9 +66,13 @@ export function DraftCatalog({
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
   const [pageSize, setPageSize] = useState(20);
   const [categoryOptionSearch, setCategoryOptionSearch] = useState("");
+  const [parentSelection, setParentSelection] = useState("");
+  const [skuCategorySelection, setSkuCategorySelection] = useState("");
   const [message, setMessage] = useState("");
+  const [, setIntentRevision] = useState(0);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
+  const pendingOperation = useRef<object | null>(null);
   const permissionScope =
     [...access.read_operations].sort().join(",") +
     "|" +
@@ -76,6 +86,14 @@ export function DraftCatalog({
     etag: string;
   }>();
   const [selectedSku, setSelectedSku] = useState<{ row: Sku; etag: string }>();
+  useEffect(
+    () => setParentSelection(selectedCategory?.row.parent_id ?? ""),
+    [selectedCategory],
+  );
+  useEffect(
+    () => setSkuCategorySelection(selectedSku?.row.category_id ?? ""),
+    [selectedSku],
+  );
   const [conflicted, setConflicted] = useState<"category" | "sku" | undefined>(
     undefined,
   );
@@ -83,6 +101,7 @@ export function DraftCatalog({
     { generation: number; controller: AbortController } | undefined
   >(undefined);
   const authorizationEpoch = useRef(0);
+  const [readBlockedStamp, setReadBlockedStamp] = useState<string>();
   const categoryForm = useRef<HTMLFormElement>(null);
   const skuForm = useRef<HTMLFormElement>(null);
   const canReadCategories = access.read_operations.includes("F02-API-007");
@@ -108,7 +127,7 @@ export function DraftCatalog({
       sortDirection,
       i18n.resolvedLanguage,
     ],
-    enabled: canReadCategories,
+    enabled: canReadCategories && readBlockedStamp !== authStamp,
     queryFn: ({ signal }) =>
       catalogApi.categories(
         {
@@ -139,7 +158,7 @@ export function DraftCatalog({
       sortDirection,
       i18n.resolvedLanguage,
     ],
-    enabled: canReadSkus,
+    enabled: canReadSkus && readBlockedStamp !== authStamp,
     queryFn: ({ signal }) =>
       catalogApi.skus(
         {
@@ -168,6 +187,7 @@ export function DraftCatalog({
     ],
     enabled:
       canReadCategories &&
+      readBlockedStamp !== authStamp &&
       (canCreateCategory || canEditCategory || canCreateSku || canEditSku),
     queryFn: ({ signal }) =>
       catalogApi.categories(
@@ -190,12 +210,14 @@ export function DraftCatalog({
       scope,
       permissionScope,
       "selected-parent",
-      selectedCategory?.row.parent_id,
+      parentSelection,
       i18n.resolvedLanguage,
     ],
-    enabled: canReadCategoryDetail && !!selectedCategory?.row.parent_id,
-    queryFn: ({ signal }) =>
-      catalogApi.category(selectedCategory!.row.parent_id!, signal),
+    enabled:
+      canReadCategoryDetail &&
+      !!parentSelection &&
+      readBlockedStamp !== authStamp,
+    queryFn: ({ signal }) => catalogApi.category(parentSelection, signal),
     retry: false,
   });
   const selectedSkuCategoryQuery = useQuery({
@@ -207,7 +229,10 @@ export function DraftCatalog({
       selectedSku?.row.category_id,
       i18n.resolvedLanguage,
     ],
-    enabled: canReadCategoryDetail && !!selectedSku?.row.category_id,
+    enabled:
+      canReadCategoryDetail &&
+      !!selectedSku?.row.category_id &&
+      readBlockedStamp !== authStamp,
     queryFn: ({ signal }) =>
       catalogApi.category(selectedSku!.row.category_id, signal),
     retry: false,
@@ -221,9 +246,14 @@ export function DraftCatalog({
       setSelectedCategory(undefined);
       setSelectedSku(undefined);
       setConflicted(undefined);
+      categoryForm.current?.reset();
+      skuForm.current?.reset();
+      setMessage("");
       busyRef.current = false;
+      pendingOperation.current = null;
       setBusy(false);
       priorAuthStamp.current = authStamp;
+      setReadBlockedStamp(undefined);
     }
     if (!canReadCategories && !canReadSkus) {
       void queryClient.cancelQueries({ queryKey: ["catalog", scope] });
@@ -233,6 +263,17 @@ export function DraftCatalog({
     }
   }, [authStamp, canReadCategories, canReadSkus, queryClient, scope]);
   useEffect(() => {
+    const principal = scope.split(":", 1)[0];
+    const listener = (key: string) => {
+      if (key.startsWith(`${principal}:`))
+        setIntentRevision((revision) => revision + 1);
+    };
+    intentListeners.add(listener);
+    return () => {
+      intentListeners.delete(listener);
+    };
+  }, [scope]);
+  useEffect(() => {
     const clear = () => {
       authorizationEpoch.current++;
       detailRequest.current?.controller.abort();
@@ -241,6 +282,12 @@ export function DraftCatalog({
       setSelectedCategory(undefined);
       setSelectedSku(undefined);
       setConflicted(undefined);
+      categoryForm.current?.reset();
+      skuForm.current?.reset();
+      setMessage("");
+      busyRef.current = false;
+      pendingOperation.current = null;
+      setBusy(false);
     };
     const visibility = () => {
       if (document.visibilityState === "hidden") clear();
@@ -257,10 +304,8 @@ export function DraftCatalog({
   const skus = skusQuery.data?.body.data ?? [];
   const loadedParentOptions = parentsQuery.data?.body.data ?? [];
   const parentOptions =
-    selectedCategory?.row.parent_id &&
-    !loadedParentOptions.some(
-      (row) => row.id === selectedCategory.row.parent_id,
-    )
+    parentSelection &&
+    !loadedParentOptions.some((row) => row.id === parentSelection)
       ? [
           ...loadedParentOptions,
           ...(selectedParentQuery.data
@@ -289,7 +334,6 @@ export function DraftCatalog({
         }
     }
   }
-  if (!canReadCategories && !canReadSkus) return null;
   const errorText = (error: unknown) =>
     error instanceof ApiError && error.code === "MFA_REQUIRED"
       ? tr("Verify MFA to read this data.", "تحقق من MFA لقراءة هذه البيانات.")
@@ -316,14 +360,66 @@ export function DraftCatalog({
         return `${field}: ${tr("Check this value.", "تحقق من هذه القيمة.")}`;
       })
       .join(" · ");
-  const clearProtectedProjection = () => {
+  const clearProtectedProjection = useCallback(() => {
     detailRequest.current?.controller.abort();
     void queryClient.cancelQueries({ queryKey: ["catalog", scope] });
     queryClient.removeQueries({ queryKey: ["catalog", scope] });
     setSelectedCategory(undefined);
     setSelectedSku(undefined);
     setConflicted(undefined);
-  };
+    categoryForm.current?.reset();
+    skuForm.current?.reset();
+    pendingOperation.current = null;
+    busyRef.current = false;
+    setBusy(false);
+    setMessage("");
+  }, [queryClient, scope]);
+  useEffect(() => {
+    const errors = [
+      categoriesQuery.error,
+      skusQuery.error,
+      parentsQuery.error,
+      selectedParentQuery.error,
+      selectedSkuCategoryQuery.error,
+    ];
+    const denied = errors.find(
+      (error) =>
+        error instanceof ApiError &&
+        (error.status === 401 ||
+          error.status === 403 ||
+          error.code === "MFA_REQUIRED"),
+    );
+    if (denied instanceof ApiError && readBlockedStamp !== authStamp) {
+      setReadBlockedStamp(authStamp);
+      clearProtectedProjection();
+      setMessage(
+        denied.code === "MFA_REQUIRED"
+          ? ar
+            ? "تحقق من MFA لقراءة هذه البيانات."
+            : "Verify MFA to read this data."
+          : denied.status === 401
+            ? ar
+              ? "انتهت صلاحية الجلسة. سجّل الدخول مجددًا."
+              : "Your session is no longer valid. Sign in again."
+            : ar
+              ? "هذا الإجراء غير مسموح به ضمن صلاحياتك الحالية."
+              : "This action is not permitted for your current access.",
+      );
+      void onAuthorizationFailure?.();
+    }
+  }, [
+    categoriesQuery.error,
+    skusQuery.error,
+    parentsQuery.error,
+    selectedParentQuery.error,
+    selectedSkuCategoryQuery.error,
+    clearProtectedProjection,
+    onAuthorizationFailure,
+    readBlockedStamp,
+    authStamp,
+    ar,
+  ]);
+  if (!canReadCategories && !canReadSkus) return null;
   const reloadConflict = async () => {
     const categoryId = selectedCategory?.row.id;
     const skuId = selectedSku?.row.id;
@@ -479,9 +575,11 @@ export function DraftCatalog({
     error instanceof ApiError &&
     error.kind === "http" &&
     error.status !== undefined &&
-    error.status >= 400 &&
-    error.status < 500;
+    (error.status === 422 ||
+      (error.status === 409 && error.code === "DUPLICATE_REFERENCE") ||
+      [400, 401, 403, 404, 405, 413, 415, 419, 428].includes(error.status));
   const dispatchIntent = async (intent: Intent) => {
+    const key = `${intent.principal}:${intent.kind}`;
     intent.attempts++;
     try {
       if (intent.kind === "category")
@@ -494,10 +592,18 @@ export function DraftCatalog({
           prepareSkuInput(JSON.parse(intent.body)),
           intent.key,
         );
-      intents.delete(intentStoreKey(intent.kind));
+      if (intents.get(key) === intent) {
+        intents.delete(key);
+        notifyIntent(key);
+      }
     } catch (error) {
-      if (definitiveNoEffect(error, intent.attempts))
-        intents.delete(intentStoreKey(intent.kind));
+      if (
+        definitiveNoEffect(error, intent.attempts) &&
+        intents.get(key) === intent
+      ) {
+        intents.delete(key);
+        notifyIntent(key);
+      }
       throw error;
     }
   };
@@ -511,6 +617,8 @@ export function DraftCatalog({
     if (!intent || intent.principal !== scope.split(":", 1)[0]) return;
     const stamp = authStamp;
     const epoch = authorizationEpoch.current;
+    const operation = {};
+    pendingOperation.current = operation;
     busyRef.current = true;
     setBusy(true);
     setMessage("");
@@ -581,10 +689,8 @@ export function DraftCatalog({
       )
         void onAuthorizationFailure?.();
     } finally {
-      if (
-        currentAuthStamp.current === stamp &&
-        authorizationEpoch.current === epoch
-      ) {
+      if (pendingOperation.current === operation) {
+        pendingOperation.current = null;
         busyRef.current = false;
         setBusy(false);
       }
@@ -604,6 +710,8 @@ export function DraftCatalog({
       currentAuthStamp.current === mutationStamp &&
       authorizationEpoch.current === mutationEpoch;
     if (!stillAuthorized()) return;
+    const operation = {};
+    pendingOperation.current = operation;
     busyRef.current = true;
     setBusy(true);
     setMessage("");
@@ -619,16 +727,25 @@ export function DraftCatalog({
         return current === "" ? "" : null;
       };
       if (kind === "category") {
-        const body: Record<string, unknown> = {
+        const fullBody: Record<string, unknown> = {
           name_ar: String(data.get("name_ar")).trim(),
           name_en: String(data.get("name_en")).trim(),
           regulatory_class: optionalText(
             "regulatory_class",
             selectedCategory?.row.regulatory_class,
           ),
-          parent_id: String(data.get("parent_id") || "") || null,
+          parent_id: parentSelection || null,
         };
-        if (row) body.active = data.get("active") === "on";
+        if (row) fullBody.active = data.get("active") === "on";
+        const body = row
+          ? Object.fromEntries(
+              Object.entries(fullBody).filter(
+                ([key, value]) =>
+                  value !==
+                  (row.row as unknown as Record<string, unknown>)[key],
+              ),
+            )
+          : fullBody;
         if (row) await catalogApi.updateCategory(row.row.id, body, row.etag);
         else await sendCreate("category", body);
       } else {
@@ -636,7 +753,7 @@ export function DraftCatalog({
           String(data.get(name) || "") ? Number(data.get(name)) : null;
         const body: Parameters<typeof catalogApi.createSku>[0] = {
           sku_code: String(data.get("sku_code")).trim(),
-          category_id: String(data.get("category_id")),
+          category_id: skuCategorySelection,
           name_ar: String(data.get("name_ar")).trim(),
           name_en: String(data.get("name_en")).trim(),
           description_ar: optionalText(
@@ -658,8 +775,19 @@ export function DraftCatalog({
           low_stock_threshold: nullableNumber("low_stock_threshold"),
           near_expiry_days: nullableNumber("near_expiry_days"),
         };
-        if (row) await catalogApi.updateSku(row.row.id, body, row.etag);
-        else await sendCreate("sku", body);
+        if (row) {
+          const dirty = Object.fromEntries(
+            Object.entries(body).filter(
+              ([key, value]) =>
+                value !== (row.row as unknown as Record<string, unknown>)[key],
+            ),
+          );
+          if (Object.keys(dirty).length === 0) {
+            setMessage(tr("No changes to save.", "لا توجد تغييرات للحفظ."));
+            return;
+          }
+          await catalogApi.updateSku(row.row.id, dirty, row.etag);
+        } else await sendCreate("sku", body);
       }
       committed = true;
       if (!stillAuthorized()) return;
@@ -727,7 +855,8 @@ export function DraftCatalog({
         void onAuthorizationFailure?.();
       }
     } finally {
-      if (stillAuthorized()) {
+      if (pendingOperation.current === operation) {
+        pendingOperation.current = null;
         busyRef.current = false;
         setBusy(false);
       }
@@ -752,6 +881,7 @@ export function DraftCatalog({
       attempts: 0,
     };
     intents.set(id, intent);
+    notifyIntent(id);
     await dispatchIntent(intent);
   }
   return (
@@ -936,10 +1066,27 @@ export function DraftCatalog({
                 />
                 <select
                   name="parent_id"
-                  defaultValue={selectedCategory?.row.parent_id ?? ""}
+                  value={parentSelection}
+                  onChange={(event) => setParentSelection(event.target.value)}
                   className="mt-1 block w-full rounded border p-2"
                 >
                   <option value="">—</option>
+                  {parentSelection &&
+                    !parentOptions.some(
+                      (item) => item.id === parentSelection,
+                    ) && (
+                      <option value={parentSelection}>
+                        {selectedParentQuery.isError
+                          ? tr(
+                              "Selected parent unavailable",
+                              "الفئة الأم المحددة غير متاحة",
+                            )
+                          : tr(
+                              "Loading selected parent…",
+                              "جارٍ تحميل الفئة الأم المحددة…",
+                            )}
+                      </option>
+                    )}
                   {parentOptions
                     .filter(
                       (row) =>
@@ -975,7 +1122,11 @@ export function DraftCatalog({
                 )}
                 <button
                   disabled={
-                    busy || (!selectedCategory && !!pendingIntent("category"))
+                    busy ||
+                    (!!parentSelection &&
+                      (selectedParentQuery.isLoading ||
+                        selectedParentQuery.isError)) ||
+                    (!selectedCategory && !!pendingIntent("category"))
                   }
                   className="rounded bg-blue-700 px-3 py-2 text-white"
                 >
@@ -1179,7 +1330,10 @@ export function DraftCatalog({
                   aria-label={tr("SKU category", "فئة الصنف")}
                   required
                   name="category_id"
-                  defaultValue={selectedSku?.row.category_id ?? ""}
+                  value={skuCategorySelection}
+                  onChange={(event) =>
+                    setSkuCategorySelection(event.target.value)
+                  }
                   className="mt-1 block w-full rounded border p-2"
                 >
                   {selectedSku?.row.category_id &&
@@ -1191,7 +1345,15 @@ export function DraftCatalog({
                           ? ar
                             ? loadedSelectedSkuCategory.name_ar
                             : loadedSelectedSkuCategory.name_en
-                          : `${tr("Selected category", "الفئة المحددة")} (${selectedSku.row.category_id})`}
+                          : selectedSkuCategoryQuery.isError
+                            ? tr(
+                                "Selected category unavailable",
+                                "فئة الصنف المحددة غير متاحة",
+                              )
+                            : tr(
+                                "Loading selected category…",
+                                "جارٍ تحميل فئة الصنف…",
+                              )}
                       </option>
                     )}
                   {skuCategoryOptions.map((row) => (
@@ -1301,7 +1463,9 @@ export function DraftCatalog({
                 <button
                   disabled={
                     busy ||
-                    parentOptions.length === 0 ||
+                    parentsQuery.isLoading ||
+                    (selectedSku !== undefined &&
+                      selectedSkuCategoryQuery.isLoading) ||
                     (!selectedSku && !!pendingIntent("sku"))
                   }
                   className="rounded bg-blue-700 px-3 py-2 text-white"

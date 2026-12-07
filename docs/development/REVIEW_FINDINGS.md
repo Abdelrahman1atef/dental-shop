@@ -316,3 +316,19 @@ Implemented R05–R09 corrections and added independent MySQL process barriers f
 Exact local test names and results, plus remaining acceptance gaps, are in [TEST_EVIDENCE](TEST_EVIDENCE.md#f02-draft-01--focused-final-acceptance-continuation-2026-12-07). CAT-A01..03 have named evidence but remain partial against the complete matrix; CAT-A04 remains incomplete for IdentityPanel/provider logout and principal lifecycle, hidden-page and delayed-mutation boundaries, and exhaustive locale/error coverage. Aggregate counts do not close those gaps. Disposition remains CHANGES_REQUIRED, not READY_FOR_REVIEW. The independent reviewer did not execute these checks; independent review and owner acceptance remain pending.
 
 F02-API-015 and 022/023 remain blocked only by their approved policy prerequisites. F02-API-018, 020/021, F14-API-022..024 and F02-API-026 runtime remain deferred engineering scope, not external blockers; synthetic media/evidence implementation and verification are unfinished. No B route/grant was enabled. All operational gates remain OPEN.
+
+## F02-DRAFT-01 — bounded Stage A closure (2026-12-07)
+
+### R10–R12 correction record
+
+R10 is corrected with compare-and-delete against the exact dispatched intent object, principal-keyed notification, explicit IdentityPanel logout cleanup, and in-memory same-principal frozen-body/key recovery. The actual IdentityPanel/MSW test delays a pre-logout create across logout and different-principal login while retrying the new principal's exact intent; a separate component test proves an old same-principal request cannot delete the newer intent.
+
+R11 is corrected with operation tokens: invalidation releases only the current operation and an obsolete finalizer cannot change a newer busy state. Pagehide/logout/session-scope/permission changes clear forms and projections; query authorization failures revalidate once and block refetch loops. Named component/provider tests exercise late successful creates, principal/session changes and a list 401.
+
+R12 is corrected with controlled category IDs, stable selected option insertion after detail reads, save blocking while selected detail is unresolved, and PATCH bodies containing only changed values. The SKU edit test omits the selected ID from the bounded 100-option response, loads it through detail, and asserts the minimal PATCH body to preserve concurrent untouched-field changes.
+
+### Disposition
+
+The finite named CAT-A01..04 matrix is **PASS LOCAL — SYNTHETIC** and the task is submitted **READY_FOR_REVIEW — SYNTHETIC**. This is not self-approval: independent review and owner acceptance have not occurred. Exact test methods and results, commands, counts and the Firebase emulator skip are in [TEST_EVIDENCE](TEST_EVIDENCE.md#f02-draft-01--bounded-stage-a-closure-2026-12-07).
+
+Stage B remains separate: F02-API-015 is blocked by the missing approved proof/tracking checklist; F02-API-022/023 are blocked by missing approved buyer-class vocabulary; F02-API-018, 020/021, scoped F14-API-022..024 and F02-API-026 runtime remain deferred synthetic engineering. No Stage B runtime route/grant or real evidence approval is claimed. All operational gates remain OPEN.

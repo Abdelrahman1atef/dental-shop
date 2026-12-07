@@ -161,3 +161,10 @@
 - Corrected empty optional search serialization, category/SKU filters and selectors, typed public identifiers, frozen create-intent recovery, authorization-context fencing, refresh-after-commit handling and explicit 412 reload/reapply behavior in the existing Admin Web flow.
 - Added actual MSW/shared-transport assertions and independent MySQL 8.4 process/barrier tests for opposing category moves, duplicate SKU codes, idempotent create/replay and conflict, stale PATCH and lock-time grant/session revocation. Rehearsed upgrade from a populated accepted identity schema.
 - Recorded exact CAT-A01..04 evidence and residual gaps. Local checks do not equal independent review; Stage A remains CHANGES_REQUIRED, Stage B is separately deferred/blocked per approved prerequisites, and operational gates remain open.
+
+## 2026-12-07 — F02-DRAFT-01 bounded Stage A closure
+
+- Corrected exact in-memory create intent ownership and logout/principal fencing; added actual IdentityPanel/MSW delayed-result recovery coverage.
+- Reset only the invalidated busy operation and protected editor projections; revalidate list/detail authorization failures without loops; retain selected category IDs beyond current selector pages and send dirty-only updates after explicit conflict reload.
+- Added representative MySQL schema/request/validator/rollback/session-denial tests. Final local evidence: 74 Laravel tests (73 passed/1 Firebase emulator skip) and 57 Admin Web tests; lint/format/typecheck/build and contract/docs checks passed.
+- Set F02-DRAFT-01 to READY_FOR_REVIEW — SYNTHETIC pending independent review and owner acceptance. Stage B remains separately open; no operational gates changed.

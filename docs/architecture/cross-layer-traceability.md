@@ -36,7 +36,7 @@ not close these gates.
 
 | Requirement / rule | Operations | Implemented scope | Evidence / disposition |
 | --- | --- | --- | --- |
-| FR-CAT-001, FR-CAT-003; BR-004, BR-005 | F02-API-007..014 | Synthetic category and draft SKU administration, guarded by explicit owner grants; no publication, price or stock mutation | `DraftCatalogController`, migration, MySQL feature tests and Admin Web tests; local synthetic only. CAT-A01..04 acceptance incomplete; independent review CHANGES_REQUIRED. |
+| FR-CAT-001, FR-CAT-003; BR-004, BR-005 | F02-API-007..014 | Synthetic category and draft SKU administration, guarded by explicit owner grants; no publication, price or stock mutation | `DraftCatalogController`, migration, independent-process MySQL feature tests and Admin Web/IdentityPanel transport tests. CAT-A01..04 PASS LOCAL — SYNTHETIC, submitted READY_FOR_REVIEW; independent acceptance remains pending. |
 | F02 review workflow | 015 | Blocked pending approved source-proof/tracking checklist | No runtime route or grant |
 | F02 eligibility rules | 022/023 | Blocked pending approved buyer-class vocabulary; do not activate rules | No runtime route or grant |
 | F02 media/evidence and scoped F14 preparation | 018, 020/021, F14-API-022..024 | Deferred synthetic engineering: private staging, actual scanner/decode/allowlist path, and crash-safe orphan/retry lifecycle not implemented. Approved design permits isolated fixtures; missing schema alone is not a blocker. | No runtime route or grant; not an external business blocker |
