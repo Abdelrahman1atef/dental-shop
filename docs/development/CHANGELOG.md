@@ -124,3 +124,9 @@
   customer data.
 - Test-only Firebase client settings remain synthetic and app scoped. No live
   Firebase, provider configuration, browser automation, CI or deployment.
+
+
+## 2026-12-07 — IDENTITY-03 synthetic acceptance and F02 design preparation
+
+- Owner accepted the final reviewed IDENTITY-03 baseline `c1c3a4e5fdd60f4ffce2865665c579571a68eec2` for synthetic progression; independent source review and local test evidence are distinct. All operational gates remain OPEN; no CI or deployment.
+- Started F02-DRAFT-01 design under S05-D24. Added proposed draft catalog design and explicit draft grant decision; no F02 code, role changes, publishing, or implementation approval. F13 unchanged.

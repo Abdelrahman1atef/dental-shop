@@ -275,3 +275,12 @@ The follow-up authenticated-journey acceptance test now runs the actual App and
 AppProviders with the shared API transport: successful verified login reaches
 the matching `/me` customer projection, while failed exchange keeps customer
 identity hidden. See [Customer Web journey evidence](TEST_EVIDENCE.md#identity-03--customer-web-authenticated-journey-acceptance-2026-12-07).
+
+
+## IDENTITY-03 — owner acceptance for synthetic progression (2026-12-07)
+
+Owner response: “ok go”, in response to the explicit request to accept IDENTITY-03 at `c1c3a4e5fdd60f4ffce2865665c579571a68eec2` for synthetic scope, retain all operational gates, record acceptance on GitHub and begin F02 Draft Catalog design.
+
+Independent source review accepted the submitted synthetic scope, F-SYN-01..03, ID03-R01, the final App/AppProviders authenticated and denied journeys, and the tracked FA-30 pending-state correction. The final reviewed source is [`c1c3a4e5fdd60f4ffce2865665c579571a68eec2`](https://github.com/Abdelrahman1atef/dental-shop/commit/c1c3a4e5fdd60f4ffce2865665c579571a68eec2). Local results are recorded by the implementing agent in [test evidence](TEST_EVIDENCE.md#identity-03--customer-web-authenticated-journey-acceptance-2026-12-07); the independent reviewer inspected source, diffs and tests, but did not independently execute them. No further confirmed synthetic blocker was identified in that review. APPROVED for synthetic progression, not full DONE, runtime acceptance, or launch readiness.
+
+Keep DEP-016/017/018/022, DG-06, S03-G03/S04-G03, S04-G01/F14-API-013 and all remaining provider, privacy, topology, browser/device, recovery, deployment and operational gates OPEN. CI NOT RUN. Firebase app registrations are configuration preparation only. No new Firebase service configuration or deployment authorized. F13-COMMS remains TODO. Begin only F02 draft catalog design under S05-D24; no F02 implementation authorized by this acceptance.
