@@ -71,3 +71,9 @@ server-side customer Web session and identity-scoped idempotency records.
 Historical customer-row upgrades remain a controlled gate; no Firebase UID is
 fabricated and existing commercial records are not reassigned. See actual
 MySQL evidence in [TEST_EVIDENCE](../development/TEST_EVIDENCE.md).
+
+## F02-DRAFT-01 — approved synthetic implementation delta (2026-12-07)
+
+Stage A adds `categories`, `skus` and the canonical S01 `idempotency_records` through the forward migration `2026_12_07_000001_create_catalog_draft_tables`. Category administrative projections include nullable `regulatory_class` and `version`; SKU public IDs remain opaque 26-character strings, price is unset and currency is EGP. Categories/SKUs are draft management data only. No media, evidence, eligibility or review tables are created. The migration's `down()` is a local rollback facility; production data rollback is not authorized.
+
+The migration is verified against the isolated MySQL 8.4 test database. It was exercised as an upgrade from the existing synthetic identity schema; a clean blank-database install, high unsigned key fixture and independent-connection race suite remain NOT RUN. The approved schema and constraints remain governed by S01 v1.2 and the integrated design §9; historical S01 source is unchanged.

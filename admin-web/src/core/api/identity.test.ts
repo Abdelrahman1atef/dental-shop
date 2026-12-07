@@ -27,6 +27,7 @@ const identity = {
     staff_recovery: false,
     staff_security_management: false,
   },
+  catalog_draft_access: { read_operations: [], write_operations: [] },
 };
 
 function serve(body: Parameters<typeof HttpResponse.json>[0], status = 200) {

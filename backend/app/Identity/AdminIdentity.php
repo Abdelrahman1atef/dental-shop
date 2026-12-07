@@ -107,7 +107,9 @@ final class AdminIdentity
             ]);
             DB::table('admin_owner_bootstrap')->insert(['marker' => 1, 'owner_id' => $id, 'created_at' => now()]);
             $role = DB::table('admin_roles')->insertGetId($timestamps + [
-                'code' => 'owner', 'name' => 'Owner', 'permission_codes' => json_encode(['PERM-21', 'PERM-20']),
+                'code' => 'owner', 'name' => 'Owner', 'permission_codes' => json_encode(array_merge(['PERM-21', 'PERM-20'], array_map(
+                    static fn (int $operation): string => sprintf('F02-API-%03d', $operation), range(7, 14),
+                ))),
             ]);
             DB::table('admin_role_assignments')->insert($timestamps + [
                 'admin_user_id' => $id, 'role_id' => $role, 'assigned_by' => $id, 'assigned_at' => now(),
@@ -241,6 +243,20 @@ final class AdminIdentity
         $required = $owner || $user->mfa_initialized_at !== null;
         $verified = $this->proof($session);
         $permitted = $this->ownerPermission($user, 'PERM-21') && $this->proof($session, 'fresh');
+        $catalog = $owner && $verified ? DB::table('admin_roles')->where('code', 'owner')->value('permission_codes') : null;
+        $catalogCodes = is_string($catalog) ? json_decode($catalog, true) : [];
+        $readOperations = [];
+        $writeOperations = [];
+        foreach (range(7, 14) as $operation) {
+            $code = sprintf('F02-API-%03d', $operation);
+            if (in_array($code, $catalogCodes, true)) {
+                if (in_array($operation, [7, 8, 11, 12], true)) {
+                    $readOperations[] = $code;
+                } elseif ($this->proof($session, 'fresh')) {
+                    $writeOperations[] = $code;
+                }
+            }
+        }
         $stage = $session->stage === 'active' && $required && ! $verified ? 'mfa_required' : $session->stage;
 
         return ['user' => $this->projection($user), 'mfa_required' => $required, 'mfa_verified' => $verified,
@@ -253,7 +269,8 @@ final class AdminIdentity
             'fresh_mfa_expires_at' => $session->mfa_verified_at
                 ? Carbon::parse($session->mfa_verified_at)->addSeconds(config('admin_identity.fresh'))->toISOString() : null,
             'owner_security_access' => ['staff_onboarding' => $permitted,
-                'staff_recovery' => $permitted, 'staff_security_management' => $permitted]];
+                'staff_recovery' => $permitted, 'staff_security_management' => $permitted],
+            'catalog_draft_access' => ['read_operations' => $readOperations, 'write_operations' => $writeOperations]];
     }
 
     public function revokeAccess(stdClass $user): void

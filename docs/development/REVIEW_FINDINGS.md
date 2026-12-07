@@ -294,3 +294,9 @@ Owner approved draft actor only under [DR-F02-DRAFT-001](../governance/approvals
 ## F02-DRAFT-01 — design acceptance and coding authorization (2026-12-07)
 
 Owner approved the integrated design at `444308da38c7bfc0484ee346f995e7d4d7d0e9e4` and authorized scoped synthetic coding under [DR-F02-DRAFT-002](../governance/approvals/OWNER_DECISIONS_2026-12-07_CATALOG_IMPLEMENTATION.md). Stage A required; Stage B conditional, including private preview contract. No independent implementation acceptance or test execution yet. All operational gates remain OPEN. Implementing agent uses the [single prompt](F02_DRAFT_CATALOG_IMPLEMENTATION_PROMPT.md).
+
+## F02-DRAFT-01 — implementation review submission (2026-12-07)
+
+Stage A provides the approved synthetic category/SKU vertical slice and remains subject to independent review. Current review limitations: component and API tests do not yet cover the full CAT-A matrix, separate-process race barriers, every auth/session denial boundary, lost-response retry intent preservation, or actual clean blank-schema installation. These checks must not be inferred from the passing focused suite. The approved integrated prompt's remaining applicable checks are listed as NOT RUN in test evidence.
+
+Stage B is intentionally BLOCKED/DEFERRED operation by operation in the task evidence. No route or permission grant was added for blocked behavior. F02-API-026 is contract-only. All operational gates remain OPEN. This record is a review handoff, not self-approval.

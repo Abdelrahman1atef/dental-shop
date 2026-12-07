@@ -25,6 +25,7 @@ it("limits a recovery session to enrollment", async () => {
             staff_recovery: false,
             staff_security_management: false,
           },
+          catalog_draft_access: { read_operations: [], write_operations: [] },
           user: {
             id: "1",
             username: "fixture",

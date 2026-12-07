@@ -31,3 +31,13 @@ synchronization. DEP-022 runtime, DEP-017 privacy, DEP-016 recovery, S03-G03,
 S04-G03, DEP-018, DG-06, S04-G01/F14-API-013 and provider/deployment gates
 remain open. See the corresponding test evidence; synthetic evidence does
 not close these gates.
+
+## F02-DRAFT-01 — current traceability disposition (2026-12-07)
+
+| Requirement / rule | Operations | Implemented scope | Evidence / disposition |
+| --- | --- | --- | --- |
+| FR-CAT-001, FR-CAT-003; BR-004, BR-005 | F02-API-007..014 | Synthetic category and draft SKU administration, guarded by explicit owner grants; no publication, price or stock mutation | `DraftCatalogController`, migration, MySQL feature tests and Admin Web transport/component tests; local synthetic only |
+| F02 media/evidence and review workflow | 015, 018, 020..023, F14-API-022..024 | Deferred: prerequisite evidence schema/checklist, private safe preview storage and approved buyer-class vocabulary are unavailable | No runtime route or grant; no synthetic PASS claimed |
+| Technical protected preview contract | F02-API-026 | Registry/OpenAPI contract only | Registered under DR-F02-DRAFT-002; runtime implementation deferred with media prerequisites |
+
+The operation index/OpenAPI draft describe contract coverage, not production route availability. Test evidence and remaining synthetic verification gaps are recorded in [TEST_EVIDENCE](../development/TEST_EVIDENCE.md#f02-draft-01--synthetic-implementation-2026-12-07).

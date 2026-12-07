@@ -3659,6 +3659,1097 @@
           "S04-G03"
         ]
       }
+    },
+    "/admin/categories": {
+      "get": {
+        "operationId": "F02-API-007",
+        "summary": "List draft categories",
+        "security": [
+          {
+            "AdminWebSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "sort_direction",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "default": "desc"
+            }
+          },
+          {
+            "name": "parent_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "active",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "sort_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "id",
+                "name_ar",
+                "name_en"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful catalog operation",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "status",
+                    "message",
+                    "data",
+                    "pagination"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CatalogCategory"
+                      }
+                    },
+                    "pagination": {
+                      "$ref": "#/components/schemas/Pagination"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Admin400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Admin401Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Admin403ForbiddenCsrfFailedMfaRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/Admin429RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Admin500InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Admin503ServiceUnavailable"
+          }
+        },
+        "x-release-gates": [
+          "DEP-018",
+          "S03-G03",
+          "S04-G01",
+          "S04-G03"
+        ]
+      },
+      "post": {
+        "operationId": "F02-API-009",
+        "summary": "Create an inactive category",
+        "security": [
+          {
+            "AdminWebSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Admin-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful catalog operation",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "ETag": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"[a-z]+-[^\" ]+-v[1-9][0-9]*\"$"
+                }
+              },
+              "Location": {
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "status",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CatalogCategory"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Admin400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Admin401Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Admin403ForbiddenCsrfFailedMfaRequired"
+          },
+          "409": {
+            "$ref": "#/components/responses/Admin409IdempotencyConflictRequestInProgressInvalidStateTransition"
+          },
+          "415": {
+            "$ref": "#/components/responses/Admin415UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/Admin422ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/Admin429RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Admin500InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Admin503ServiceUnavailable"
+          }
+        },
+        "x-release-gates": [
+          "DEP-018",
+          "S03-G03",
+          "S04-G01",
+          "S04-G03"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryCreate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/categories/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "F02-API-008",
+        "summary": "Read a draft category",
+        "security": [
+          {
+            "AdminWebSession": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful catalog operation",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "ETag": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"[a-z]+-[^\" ]+-v[1-9][0-9]*\"$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "status",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CatalogCategory"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Admin400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Admin401Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Admin403ForbiddenCsrfFailedMfaRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/Admin404ResourceNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/Admin429RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Admin500InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Admin503ServiceUnavailable"
+          }
+        },
+        "x-release-gates": [
+          "DEP-018",
+          "S03-G03",
+          "S04-G01",
+          "S04-G03"
+        ]
+      },
+      "patch": {
+        "operationId": "F02-API-010",
+        "summary": "Update a category",
+        "security": [
+          {
+            "AdminWebSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Admin-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful catalog operation",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "ETag": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"[a-z]+-[^\" ]+-v[1-9][0-9]*\"$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "status",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CatalogCategory"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Admin400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Admin401Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Admin403ForbiddenCsrfFailedMfaRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/Admin404ResourceNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Admin409IdempotencyConflictRequestInProgressInvalidStateTransition"
+          },
+          "412": {
+            "$ref": "#/components/responses/Admin412VersionConflict"
+          },
+          "415": {
+            "$ref": "#/components/responses/Admin415UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/Admin422ValidationError"
+          },
+          "428": {
+            "$ref": "#/components/responses/Admin428PreconditionRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/Admin429RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Admin500InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Admin503ServiceUnavailable"
+          }
+        },
+        "x-release-gates": [
+          "DEP-018",
+          "S03-G03",
+          "S04-G01",
+          "S04-G03"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryPatch"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/skus": {
+      "get": {
+        "operationId": "F02-API-011",
+        "summary": "List draft SKUs",
+        "security": [
+          {
+            "AdminWebSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "sort_direction",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "default": "desc"
+            }
+          },
+          {
+            "name": "category_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "publication_status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "review",
+                "published",
+                "disabled"
+              ]
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "sort_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "id",
+                "sku_code",
+                "name_ar"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful catalog operation",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "status",
+                    "message",
+                    "data",
+                    "pagination"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AdminSku"
+                      }
+                    },
+                    "pagination": {
+                      "$ref": "#/components/schemas/Pagination"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Admin400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Admin401Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Admin403ForbiddenCsrfFailedMfaRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/Admin429RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Admin500InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Admin503ServiceUnavailable"
+          }
+        },
+        "x-release-gates": [
+          "DEP-018",
+          "S03-G03",
+          "S04-G01",
+          "S04-G03"
+        ]
+      },
+      "post": {
+        "operationId": "F02-API-013",
+        "summary": "Create a draft SKU",
+        "security": [
+          {
+            "AdminWebSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Admin-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful catalog operation",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "ETag": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"[a-z]+-[^\" ]+-v[1-9][0-9]*\"$"
+                }
+              },
+              "Location": {
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "status",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AdminSku"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Admin400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Admin401Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Admin403ForbiddenCsrfFailedMfaRequired"
+          },
+          "409": {
+            "$ref": "#/components/responses/Admin409IdempotencyConflictRequestInProgressInvalidStateTransition"
+          },
+          "415": {
+            "$ref": "#/components/responses/Admin415UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/Admin422ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/Admin429RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Admin500InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Admin503ServiceUnavailable"
+          }
+        },
+        "x-release-gates": [
+          "DEP-018",
+          "S03-G03",
+          "S04-G01",
+          "S04-G03"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkuCreate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/skus/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "F02-API-012",
+        "summary": "Read a draft SKU",
+        "security": [
+          {
+            "AdminWebSession": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful catalog operation",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "ETag": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"[a-z]+-[^\" ]+-v[1-9][0-9]*\"$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "status",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AdminSku"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Admin400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Admin401Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Admin403ForbiddenCsrfFailedMfaRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/Admin404ResourceNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/Admin429RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Admin500InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Admin503ServiceUnavailable"
+          }
+        },
+        "x-release-gates": [
+          "DEP-018",
+          "S03-G03",
+          "S04-G01",
+          "S04-G03"
+        ]
+      },
+      "patch": {
+        "operationId": "F02-API-014",
+        "summary": "Update a draft SKU",
+        "security": [
+          {
+            "AdminWebSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Admin-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful catalog operation",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "ETag": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"[a-z]+-[^\" ]+-v[1-9][0-9]*\"$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "status",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AdminSku"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Admin400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Admin401Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Admin403ForbiddenCsrfFailedMfaRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/Admin404ResourceNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Admin409IdempotencyConflictRequestInProgressInvalidStateTransition"
+          },
+          "412": {
+            "$ref": "#/components/responses/Admin412VersionConflict"
+          },
+          "415": {
+            "$ref": "#/components/responses/Admin415UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/Admin422ValidationError"
+          },
+          "428": {
+            "$ref": "#/components/responses/Admin428PreconditionRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/Admin429RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Admin500InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Admin503ServiceUnavailable"
+          }
+        },
+        "x-release-gates": [
+          "DEP-018",
+          "S03-G03",
+          "S04-G01",
+          "S04-G03"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkuPatch"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/skus/{id}/media/{media_id}/preview": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "media_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "F02-API-026",
+        "summary": "Preview a private catalog image (deferred until media prerequisites are available)",
+        "security": [
+          {
+            "AdminWebSession": []
+          }
+        ],
+        "x-release-gates": [
+          "DEP-018",
+          "DEP-017",
+          "S03-G03",
+          "S04-G01",
+          "S04-G03"
+        ],
+        "responses": {
+          "200": {
+            "description": "Private image preview",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "private, no-store"
+                }
+              },
+              "X-Content-Type-Options": {
+                "required": true,
+                "schema": {
+                  "const": "nosniff"
+                }
+              },
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Admin401Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Admin403ForbiddenCsrfFailedMfaRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/Admin404ResourceNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/Admin429RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Admin500InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Admin503ServiceUnavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3861,7 +4952,8 @@
           "session_context",
           "expires_at",
           "mfa_expires_at",
-          "fresh_mfa_expires_at"
+          "fresh_mfa_expires_at",
+          "catalog_draft_access"
         ],
         "properties": {
           "user": {
@@ -3906,6 +4998,9 @@
               "null"
             ],
             "format": "date-time"
+          },
+          "catalog_draft_access": {
+            "$ref": "#/components/schemas/CatalogDraftAccess"
           }
         },
         "additionalProperties": false
@@ -3929,6 +5024,40 @@
           "staff_security_management"
         ],
         "additionalProperties": false
+      },
+      "CatalogDraftAccess": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "read_operations",
+          "write_operations"
+        ],
+        "properties": {
+          "read_operations": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "F02-API-007",
+                "F02-API-008",
+                "F02-API-011",
+                "F02-API-012"
+              ]
+            }
+          },
+          "write_operations": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "F02-API-009",
+                "F02-API-010",
+                "F02-API-013",
+                "F02-API-014"
+              ]
+            }
+          }
+        }
       },
       "StaffUser": {
         "type": "object",
@@ -4064,6 +5193,542 @@
           "reason_code"
         ],
         "additionalProperties": false
+      },
+      "CatalogCategory": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "parent_id",
+          "name_ar",
+          "name_en",
+          "regulatory_class",
+          "active",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "name_ar": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180
+          },
+          "name_en": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180
+          },
+          "regulatory_class": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4294967295
+          }
+        }
+      },
+      "AdminSku": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "sku_code",
+          "category_id",
+          "name_ar",
+          "name_en",
+          "description_ar",
+          "description_en",
+          "brand",
+          "shade",
+          "pack_variant",
+          "pack_units",
+          "tracking_mode",
+          "expiry_required",
+          "min_remaining_days",
+          "low_stock_threshold",
+          "near_expiry_days",
+          "publication_status",
+          "current_price",
+          "currency",
+          "version",
+          "images",
+          "documents"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+          },
+          "sku_code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "category_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "name_ar": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "name_en": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "description_ar": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 4000
+          },
+          "description_en": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 4000
+          },
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120
+          },
+          "shade": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80
+          },
+          "pack_variant": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180
+          },
+          "pack_units": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 4294967295
+          },
+          "tracking_mode": {
+            "type": "string",
+            "enum": [
+              "batch",
+              "untracked"
+            ]
+          },
+          "expiry_required": {
+            "type": "boolean"
+          },
+          "min_remaining_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "low_stock_threshold": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "near_expiry_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "publication_status": {
+            "type": "string",
+            "enum": ["draft", "review", "published", "disabled"]
+          },
+          "current_price": {
+            "type": "null"
+          },
+          "currency": {
+            "const": "EGP"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4294967295
+          },
+          "images": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "object"
+            }
+          },
+          "documents": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      "CatalogCategoryList": {
+        "type": "object",
+        "required": [
+          "status",
+          "message",
+          "data",
+          "pagination"
+        ],
+        "properties": {
+          "status": {
+            "const": true
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogCategory"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination"
+          }
+        }
+      },
+      "AdminSkuList": {
+        "type": "object",
+        "required": [
+          "status",
+          "message",
+          "data",
+          "pagination"
+        ],
+        "properties": {
+          "status": {
+            "const": true
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminSku"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination"
+          }
+        }
+      },
+      "CategoryCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name_ar",
+          "name_en"
+        ],
+        "properties": {
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name_ar": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180
+          },
+          "name_en": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180
+          },
+          "regulatory_class": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80
+          }
+        }
+      },
+      "CategoryPatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name_ar": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180
+          },
+          "name_en": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180
+          },
+          "regulatory_class": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80
+          },
+          "active": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SkuCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sku_code",
+          "category_id",
+          "name_ar",
+          "name_en",
+          "pack_variant",
+          "tracking_mode",
+          "expiry_required"
+        ],
+        "properties": {
+          "sku_code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "category_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "name_ar": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "name_en": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "description_ar": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 4000
+          },
+          "description_en": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 4000
+          },
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120
+          },
+          "shade": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80
+          },
+          "pack_variant": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180
+          },
+          "pack_units": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 4294967295
+          },
+          "tracking_mode": {
+            "type": "string",
+            "enum": [
+              "batch",
+              "untracked"
+            ]
+          },
+          "expiry_required": {
+            "type": "boolean"
+          },
+          "min_remaining_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "low_stock_threshold": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "near_expiry_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 4294967295
+          }
+        }
+      },
+      "SkuPatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "sku_code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "category_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "name_ar": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "name_en": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "description_ar": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 4000
+          },
+          "description_en": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 4000
+          },
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120
+          },
+          "shade": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80
+          },
+          "pack_variant": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180
+          },
+          "pack_units": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 4294967295
+          },
+          "tracking_mode": {
+            "type": "string",
+            "enum": [
+              "batch",
+              "untracked"
+            ]
+          },
+          "expiry_required": {
+            "type": "boolean"
+          },
+          "min_remaining_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "low_stock_threshold": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "near_expiry_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 4294967295
+          }
+        }
       }
     },
     "responses": {

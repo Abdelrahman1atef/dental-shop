@@ -5,6 +5,8 @@ return [
     'MFA_REQUIRED' => 'يلزم التحقق متعدد العوامل.',
     'INVALID_STATE_TRANSITION' => 'يتعارض الطلب مع الحالة الحالية.',
     'IDEMPOTENCY_CONFLICT' => 'استُخدم مفتاح منع التكرار لطلب مختلف.',
+    'REQUEST_IN_PROGRESS' => 'لا يزال هناك طلب قيد التنفيذ بهذا المفتاح.',
+    'DUPLICATE_REFERENCE' => 'يوجد سجل بهذا المرجع بالفعل.',
     'BAD_REQUEST' => 'الطلب غير صالح.',
     'UNAUTHENTICATED' => 'تسجيل الدخول مطلوب.',
     'FORBIDDEN' => 'الوصول غير مسموح.',

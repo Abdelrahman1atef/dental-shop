@@ -36,9 +36,9 @@ class ContractTests(unittest.TestCase):
         defined, missing, gated_missing = validate_coverage(self.draft, self.records)
         self.assertTrue(defined["F01-API-005"])
         self.assertTrue(defined["F14-API-003"])
-        self.assertIn("F01-API-001", gated_missing)
-        self.assertEqual(len(defined), 23)
-        self.assertEqual(len(self.records), 283)
+        self.assertIn("F01-API-001", defined)
+        self.assertEqual(len(defined), 36)
+        self.assertEqual(len(self.records), 285)
         self.assertEqual(len(defined) + len(missing), len(self.records))
 
     def test_invented_operation_and_alias_are_rejected(self):
@@ -105,19 +105,20 @@ class ContractTests(unittest.TestCase):
             validate_coverage(self.draft, self.records)
 
     def test_identity_response_payload_constraints(self):
-        customer = dict(id="0" * 26, mobile="+201000000000", email=None,
+        customer = dict(id="0" * 26, mobile="+201000000000", email="fixture@example.test",
                         display_name=None, locale=None, status="active", version=1)
         admin = dict(id="18446744073709551615", username="fixture", display_name="Fixture",
                      status="active", version=1, role_codes=[])
         for path, payload, changes in (
             ("/me", customer, (dict(id=1), dict(id="short"), dict(mobile="010"),
-                              dict(locale="fr"), dict(email="bad"), dict(version=0),
+                              dict(locale="fr"), dict(email=None), dict(email="bad"), dict(version=0),
                               dict(version=2 ** 32), dict(password_hash="fixture"))),
             ("/admin/me", dict(user=admin, mfa_required=True, mfa_verified=False, stage="mfa_required",
                               session_context="a" * 64, expires_at="2099-01-01T00:00:00Z",
                               mfa_expires_at=None, fresh_mfa_expires_at=None,
                               owner_security_access=dict(staff_onboarding=False, staff_recovery=False,
-                                                         staff_security_management=False)),
+                                                         staff_security_management=False),
+                              catalog_draft_access=dict(read_operations=[], write_operations=[])),
              (dict(user=admin | dict(id=1)), dict(user=admin | dict(id="18446744073709551616")),
               dict(user=admin | dict(id="1\n")), dict(mfa_verified=1), dict(token="fixture"))),
         ):
@@ -161,7 +162,7 @@ class ContractTests(unittest.TestCase):
 
     def test_identity_dto_schema_mutations_are_rejected(self):
         for name, field, change in (
-            ("Customer", "email", {"type": "string"}),
+            ("Customer", "email", {"type": ["string", "null"]}),
             ("Customer", "email", {"format": "uri"}),
             ("Customer", "id", {"type": "integer"}),
             ("Customer", "id", {"maxLength": 27}),

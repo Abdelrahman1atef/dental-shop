@@ -1,5 +1,6 @@
 <?php
 
+use App\Catalog\DraftCatalogController;
 use App\Identity\AdminIdentityController;
 use App\Identity\AuditIdentityFailures;
 use App\Identity\Customer\AuthenticateCustomer;
@@ -43,5 +44,15 @@ if (app()->environment('testing') && config('admin_identity.enabled')) {
         Route::get('audit-events', 'auditList');
         Route::get('audit-events/{id}', 'auditDetail');
         // F14-API-013 remains gated for unresolved grant mappings.
+    });
+    Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(DraftCatalogController::class)->group(function (): void {
+        Route::get('categories', 'categories')->name('F02-API-007');
+        Route::get('categories/{id}', 'categoryDetail')->name('F02-API-008');
+        Route::post('categories', 'createCategory')->name('F02-API-009');
+        Route::patch('categories/{id}', 'updateCategory')->name('F02-API-010');
+        Route::get('skus', 'skus')->name('F02-API-011');
+        Route::get('skus/{id}', 'skuDetail')->name('F02-API-012');
+        Route::post('skus', 'createSku')->name('F02-API-013');
+        Route::patch('skus/{id}', 'updateSku')->name('F02-API-014');
     });
 }

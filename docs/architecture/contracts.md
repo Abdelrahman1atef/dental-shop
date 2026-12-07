@@ -97,3 +97,9 @@ The arrows express candidate paths, not unrestricted state updates. Domain trans
 | F12 catalog APIs and generic SKU/cart entities | SupportCase draft contract in F12 and API §9; linked order/return data consumed from F04/F09 |
 
 No alias adds scope or a business approval. Candidate technical names can be refined in the later build architecture review; a field missing from the frozen source model is explicitly a documented extension, not a silently approved entity.
+
+## F02-DRAFT-01 — Stage A runtime and technical contracts (2026-12-07)
+
+The controlled registry and OpenAPI draft define F02-API-007..014 for category and draft SKU list/detail/create/patch. Admin Category includes `regulatory_class`; AdminSku includes the canonical S02 draft fields and empty image/document arrays. Detail and mutations use resource-bound ETags. Create operations use the canonical idempotency receipt. AdminSession exposes exact `catalog_draft_access.read_operations` and `write_operations` arrays; absence is a denial. The OpenAPI-only F02-API-026 protected JPEG/PNG preview contract is registered under DR-F02-DRAFT-002 and remains implementation-deferred.
+
+Runtime registration is limited to 007..014 inside the existing synthetic admin identity gate. Stage B routes and grants are absent. API design coverage is not runtime coverage; operational gates remain open.

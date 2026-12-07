@@ -31,6 +31,7 @@ const noAccess = {
   staff_recovery: false,
   staff_security_management: false,
 };
+const noCatalogAccess = { read_operations: [] as string[], write_operations: [] as string[] };
 const session: AdminSession = {
   user: {
     id: "1",
@@ -48,6 +49,7 @@ const session: AdminSession = {
   mfa_expires_at: null,
   fresh_mfa_expires_at: null,
   owner_security_access: noAccess,
+  catalog_draft_access: noCatalogAccess,
 };
 const envelope = <T,>(data: T) => ({
   status: 200,

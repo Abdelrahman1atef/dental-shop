@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { api, ApiError } from "@/core/api/client";
 import { identityApi } from "./identityApi";
 import type { AdminSession, AuditEvent, Staff } from "./identityApi";
+import { DraftCatalog } from "@/features/catalog/DraftCatalog";
 
 type DisplayCode = {
   kind: "recovery" | "emergency" | "activation" | "staff";
@@ -113,6 +114,7 @@ export function IdentityPanel() {
                 staff_recovery: false,
                 staff_security_management: false,
               },
+              catalog_draft_access: { read_operations: [], write_operations: [] },
             }
           : response;
       if (mfaExpired || freshMfaExpired) clearProtected();
@@ -134,7 +136,9 @@ export function IdentityPanel() {
         } else if (
           (previous.mfa_verified && !next.mfa_verified) ||
           (previous.owner_security_access.staff_security_management &&
-            !next.owner_security_access.staff_security_management)
+            !next.owner_security_access.staff_security_management) ||
+          (previous.catalog_draft_access.read_operations.length > 0 &&
+            next.catalog_draft_access.read_operations.length === 0)
         ) {
           clearProtected();
         }
@@ -203,6 +207,7 @@ export function IdentityPanel() {
               staff_recovery: false,
               staff_security_management: false,
             },
+            catalog_draft_access: { read_operations: [], write_operations: [] },
           });
         }
         void refresh();
@@ -1138,6 +1143,9 @@ export function IdentityPanel() {
                   </ul>
                 </>,
               )}
+            {session.stage === "active" && session.mfa_verified && (
+              <DraftCatalog access={session.catalog_draft_access} />
+            )}
           </>
         )}
       </fieldset>

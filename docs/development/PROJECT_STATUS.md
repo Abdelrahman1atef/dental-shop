@@ -15,3 +15,11 @@
 | Next recommended slice | Coding Agent implements Stage A and eligible Stage B under the approved prompt, runs local checks, submits for independent review. Preserve all operational gates; no publication, Firebase activation, F13 or deployment. |
 
 Keep the accepted baseline and submitted code SHA distinct. Report resulting branch HEAD in the owner handoff and record local results and the CI disposition under the 2026-12-06 override.
+
+## F02-DRAFT-01 — synthetic implementation (2026-12-07)
+
+Stage A implementation is present locally for F02-API-007..014: gated Laravel routes/controller, MySQL migration, explicit owner grants and session capability projection, canonical create receipts, Admin Web draft category/SKU UI, controlled registry/OpenAPI updates, and regression coverage. The implementation has not received independent review or owner acceptance. It is not full F02 completion.
+
+Stage B disposition: F02-API-015 (review submit) BLOCKED pending an approved required proof/tracking checklist; F02-API-018, 020, 021, 026 runtime, F14-API-022..024 BLOCKED/DEFERRED pending evidence/media schema, safe private storage/scanning and applicable approved policy; F02-API-022/023 BLOCKED pending approved buyer-class vocabulary. F02-API-026 remains registered in contract only. None of these runtime routes or grants is enabled.
+
+Operational gates remain OPEN. Current local evidence and checks, including any NOT RUN coverage, are recorded in [TEST_EVIDENCE](TEST_EVIDENCE.md#f02-draft-01--synthetic-implementation-2026-12-07). The submitted commit SHA will be recorded after direct push and remote verification.

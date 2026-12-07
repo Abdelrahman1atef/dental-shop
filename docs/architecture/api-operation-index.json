@@ -3146,6 +3146,18 @@
       "response": "See IDENTITY-02 — 200",
       "guardsAndTraceability": "DEP-018; approved IDENTITY-02 concrete API contracts",
       "controlledSource": "development/IDENTITY-02_DESIGN.md"
+    },
+    {
+      "operationId": "F02-API-026",
+      "feature": "F02",
+      "method": "GET",
+      "path": "/admin/skus/{id}/media/{media_id}/preview",
+      "flags": "A; -",
+      "request": "`{}`",
+      "response": "`binary image/png or image/jpeg` — 200",
+      "guardsAndTraceability": "DR-F02-DRAFT-002 controlled technical addition; owner normal MFA; explicit catalog preview grant; SKU/media ownership; private no-store same-origin; no redirect or raw storage key; implementation deferred until private media storage/scanner prerequisites are satisfied",
+      "disposition": "controlled",
+      "controlledSource": "development/F02_DRAFT_CATALOG_DESIGN_PROPOSED.md"
     }
   ]
 }

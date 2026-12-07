@@ -36,3 +36,6 @@ Documentation completeness, business approval, design/build/integration/launch r
 
 
 [DR-F02-DRAFT-002](approvals/OWNER_DECISIONS_2026-12-07_CATALOG_IMPLEMENTATION.md) accepts the integrated design and authorizes scoped synthetic coding. S04-G01 runtime grant/capability evidence, all publication/legal and operational gates remain OPEN; no blocked operation may be activated merely because its shape is designed. Stage B is conditional.
+## F02-DRAFT-01 implementation status (2026-12-07)
+
+Stage A was implemented for synthetic local verification only. F02-API-007..014 have explicit owner grants and gated runtime routes. The OpenAPI contract for F02-API-026 is recorded, but its runtime route/grant is absent. Operations 015, 018, 020..023 and F14-API-022..024 remain BLOCKED/DEFERRED: no approved proof checklist, evidence/media schema and safe private preview store/scanner, or approved buyer-class vocabulary is present. All publication and deployment gates stay OPEN. See [task register](../development/TASK_REGISTER.md), [evidence](../development/TEST_EVIDENCE.md) and [review findings](../development/REVIEW_FINDINGS.md).

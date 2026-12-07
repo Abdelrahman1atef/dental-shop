@@ -121,6 +121,7 @@ IDENTITY_PROPERTIES = {
         'mfa_expires_at': {'type': ['string', 'null'], 'format': 'date-time'},
         'fresh_mfa_expires_at': {'type': ['string', 'null'], 'format': 'date-time'},
         "owner_security_access": {"$ref": "#/components/schemas/OwnerSecurityAccess"},
+        "catalog_draft_access": {"$ref": "#/components/schemas/CatalogDraftAccess"},
     },
 }
 

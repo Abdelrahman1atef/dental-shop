@@ -5,6 +5,8 @@ return [
     'MFA_REQUIRED' => 'MFA verification required.',
     'INVALID_STATE_TRANSITION' => 'The request conflicts with current state.',
     'IDEMPOTENCY_CONFLICT' => 'The idempotency key was used for a different request.',
+    'REQUEST_IN_PROGRESS' => 'A request with this idempotency key is still in progress.',
+    'DUPLICATE_REFERENCE' => 'A record with this reference already exists.',
     'BAD_REQUEST' => 'Invalid request.',
     'UNAUTHENTICATED' => 'Authentication is required.',
     'FORBIDDEN' => 'Access is denied.',

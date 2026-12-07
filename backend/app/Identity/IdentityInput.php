@@ -8,7 +8,7 @@ use stdClass;
 
 final class IdentityInput
 {
-    public static function read(Request $request): array
+    public static function read(Request $request, int $maxBytes = 16384): array
     {
         if ($request->isMethodSafe()) {
             abort_if($request->getContent() !== '', 400);
@@ -22,7 +22,7 @@ final class IdentityInput
             return [];
         }
         abort_unless($request->isJson(), 415);
-        abort_if(strlen($raw) > 16384, 413);
+        abort_if(strlen($raw) > $maxBytes, 413);
         try {
             $object = json_decode($raw, depth: 32, flags: JSON_THROW_ON_ERROR);
             abort_unless($object instanceof stdClass, 400);

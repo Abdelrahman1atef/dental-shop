@@ -59,6 +59,7 @@ final class AdminIdentityMySqlTest extends TestCase
         $adminJar = $this->jar;
         $this->jar = ['laravel-session' => $adminJar[AdminIdentity::COOKIE], 'XSRF-TOKEN' => $adminJar[AdminIdentity::CSRF]];
         $this->exchange('GET', self::BASE.'/me')->assertUnauthorized();
+        $this->exchange('GET', self::BASE.'/categories', extra: ['HTTP_AUTHORIZATION' => 'Bearer customer-fixture'])->assertUnauthorized();
         $this->jar = $adminJar + ['laravel-session' => 'unrelated-synthetic-customer-context'];
         $this->exchange('GET', self::BASE.'/me')->assertOk()->assertJsonPath('data.user.username', 'synthetic-owner');
 
@@ -95,6 +96,7 @@ final class AdminIdentityMySqlTest extends TestCase
         $this->exchange('POST', self::BASE.'/auth/login', $credentials)->assertOk()
             ->assertJsonPath('data.owner_security_access.staff_onboarding', false);
         $this->exchange('GET', self::BASE.'/users')->assertForbidden();
+        $this->exchange('GET', self::BASE.'/categories')->assertForbidden();
         $this->exchange('POST', self::BASE.'/auth/logout')->assertOk();
         $this->jar = $ownerJar;
         $this->exchange('GET', self::BASE.'/me')->assertOk()->assertJsonPath('data.mfa_verified', true);
@@ -122,6 +124,113 @@ final class AdminIdentityMySqlTest extends TestCase
         $replacement = $this->enroll();
         $this->assertNotSame($codes['emergency_code'], $replacement['emergency_code']);
         $this->exchange('GET', self::BASE.'/me')->assertUnauthorized();
+    }
+
+    public function test_catalog_category_and_sku_stage_a_contracts_and_receipts(): void
+    {
+        $this->owner();
+        $this->exchange('GET', self::BASE.'/me')->assertOk()
+            ->assertJsonPath('data.catalog_draft_access.read_operations', ['F02-API-007', 'F02-API-008', 'F02-API-011', 'F02-API-012'])
+            ->assertJsonPath('data.catalog_draft_access.write_operations', ['F02-API-009', 'F02-API-010', 'F02-API-013', 'F02-API-014']);
+
+        $categoryKey = '123e4567-e89b-42d3-a456-426614174000';
+        $categoryBody = ['name_ar' => 'أدوات الحشو', 'name_en' => 'Filling tools', 'regulatory_class' => 'synthetic'];
+        $categoryHeaders = ['HTTP_IDEMPOTENCY_KEY' => $categoryKey];
+        $createdCategory = $this->exchange('POST', self::BASE.'/categories', $categoryBody, $categoryHeaders)
+            ->assertCreated()->assertJsonPath('data.active', false)->assertJsonPath('data.version', 1);
+        $categoryId = $createdCategory->json('data.id');
+        $this->exchange('POST', self::BASE.'/categories', $categoryBody, $categoryHeaders)
+            ->assertCreated()->assertJsonPath('data.id', $categoryId);
+        $this->exchange('POST', self::BASE.'/categories', ['name_ar' => 'مختلف', 'name_en' => 'Different'], $categoryHeaders)
+            ->assertStatus(409)->assertJsonPath('code', 'IDEMPOTENCY_CONFLICT');
+        $this->assertSame(1, DB::table('categories')->count());
+        $this->assertSame(1, DB::table('audit_events')->where('event_type', 'catalog.category_changed')->count());
+        $categoryRead = $this->exchange('GET', self::BASE.'/categories/'.$categoryId)->assertOk()
+            ->assertJsonPath('data.regulatory_class', 'synthetic');
+        $categoryEtag = $categoryRead->headers->get('ETag');
+        $categoryPatch = ['name_en' => 'Filling materials', 'active' => true];
+        $this->exchange('PATCH', self::BASE.'/categories/'.$categoryId, $categoryPatch,
+            ['HTTP_IF_MATCH' => $categoryEtag])
+            ->assertOk()->assertJsonPath('data.version', 2)->assertJsonPath('data.active', true);
+        $freshCategory = $this->exchange('GET', self::BASE.'/categories/'.$categoryId)->assertOk();
+        $sameVersion = $this->exchange('PATCH', self::BASE.'/categories/'.$categoryId, $categoryPatch,
+            ['HTTP_IF_MATCH' => $freshCategory->headers->get('ETag')])->assertOk()->assertJsonPath('data.version', 2);
+        $this->exchange('PATCH', self::BASE.'/categories/'.$categoryId, ['name_en' => 'Stale'],
+            ['HTTP_IF_MATCH' => $categoryEtag])
+            ->assertStatus(412);
+
+        $skuBody = ['sku_code' => ' dnt-100 ', 'category_id' => $categoryId, 'name_ar' => 'أداة', 'name_en' => 'Tool',
+            'description_ar' => null, 'description_en' => null, 'brand' => null, 'shade' => null, 'pack_variant' => 'Single unit',
+            'pack_units' => 1, 'tracking_mode' => 'untracked', 'expiry_required' => false, 'min_remaining_days' => null,
+            'low_stock_threshold' => 0, 'near_expiry_days' => null];
+        $skuHeaders = ['HTTP_IDEMPOTENCY_KEY' => '123e4567-e89b-42d3-a456-426614174003'];
+        $createdSku = $this->exchange('POST', self::BASE.'/skus', $skuBody, $skuHeaders)
+            ->assertCreated()->assertJsonPath('data.current_price', null)->assertJsonPath('data.publication_status', 'draft');
+        $publicId = $createdSku->json('data.id');
+        $this->assertSame(26, strlen($publicId));
+        $this->exchange('POST', self::BASE.'/skus', $skuBody, $skuHeaders)->assertCreated()->assertJsonPath('data.id', $publicId);
+        $this->assertSame(['id', 'version'], array_keys(json_decode(DB::table('idempotency_records')->where('request_key', $skuHeaders['HTTP_IDEMPOTENCY_KEY'])->value('safe_result'), true)));
+        $detail = $this->exchange('GET', self::BASE.'/skus/'.$publicId)->assertOk()->assertJsonPath('data.sku_code', 'dnt-100');
+        $skuEtag = $detail->headers->get('ETag');
+        $this->exchange('PATCH', self::BASE.'/skus/'.$publicId, ['current_price' => '1.00'],
+            ['HTTP_IF_MATCH' => $skuEtag])
+            ->assertUnprocessable();
+        $this->exchange('GET', self::BASE.'/skus?search=dnt&per_page=20')->assertOk()
+            ->assertJsonPath('pagination.total', 1)->assertJsonPath('data.0.id', $publicId);
+        $duplicateCode = $skuBody;
+        $duplicateCode['sku_code'] = 'DNT-100';
+        $this->exchange('POST', self::BASE.'/skus', $duplicateCode,
+            ['HTTP_IDEMPOTENCY_KEY' => '123e4567-e89b-42d3-a456-426614174007'])
+            ->assertStatus(409)->assertJsonPath('code', 'DUPLICATE_REFERENCE');
+        $latestSku = $this->exchange('GET', self::BASE.'/skus/'.$publicId)->assertOk();
+        $skuPatch = ['name_en' => 'Updated tool'];
+        $this->exchange('PATCH', self::BASE.'/skus/'.$publicId, $skuPatch,
+            ['HTTP_IF_MATCH' => $latestSku->headers->get('ETag')])->assertOk()->assertJsonPath('data.version', 2);
+        $latestSku = $this->exchange('GET', self::BASE.'/skus/'.$publicId)->assertOk();
+        $this->exchange('PATCH', self::BASE.'/skus/'.$publicId, $skuPatch,
+            ['HTTP_IF_MATCH' => $latestSku->headers->get('ETag')])->assertOk()->assertJsonPath('data.version', 2);
+        $this->assertSame(1, DB::table('skus')->count());
+        $this->assertSame('201', (string) DB::table('idempotency_records')->where('operation', 'F02-API-013')->where('request_key', $skuHeaders['HTTP_IDEMPOTENCY_KEY'])->value('response_status'));
+        $role = DB::table('admin_roles')->where('code', 'owner')->first();
+        $codes = json_decode($role->permission_codes, true);
+        DB::table('admin_roles')->where('id', $role->id)->update(['permission_codes' => json_encode(array_values(array_diff($codes, ['F02-API-009'])), JSON_THROW_ON_ERROR)]);
+        $this->exchange('POST', self::BASE.'/categories', $categoryBody, $categoryHeaders)->assertForbidden();
+    }
+
+    public function test_catalog_cycle_rejection_and_audit_failure_roll_back_receipt_and_category(): void
+    {
+        $this->owner();
+        $root = $this->exchange('POST', self::BASE.'/categories', ['name_ar' => 'أ', 'name_en' => 'A'],
+            ['HTTP_IDEMPOTENCY_KEY' => '123e4567-e89b-42d3-a456-426614174008'])->assertCreated();
+        $rootId = $root->json('data.id');
+        $child = $this->exchange('POST', self::BASE.'/categories', ['parent_id' => $rootId, 'name_ar' => 'ب', 'name_en' => 'B'],
+            ['HTTP_IDEMPOTENCY_KEY' => '123e4567-e89b-42d3-a456-426614174009'])->assertCreated();
+        $this->exchange('PATCH', self::BASE.'/categories/'.$rootId, ['parent_id' => $child->json('data.id')],
+            ['HTTP_IF_MATCH' => $root->headers->get('ETag')])->assertUnprocessable();
+        $armed = true;
+        DB::connection()->beforeExecuting(function (string $query) use (&$armed): void {
+            if ($armed && str_starts_with(strtolower($query), 'insert into `audit_events`')) {
+                $armed = false;
+                throw new RuntimeException('Synthetic catalog audit write failure');
+            }
+        });
+        $this->exchange('POST', self::BASE.'/categories', ['name_ar' => 'ج', 'name_en' => 'C'],
+            ['HTTP_IDEMPOTENCY_KEY' => '123e4567-e89b-42d3-a456-426614174010'])->assertInternalServerError();
+        $this->assertSame(2, DB::table('categories')->count());
+        $this->assertDatabaseMissing('idempotency_records', ['request_key' => '123e4567-e89b-42d3-a456-426614174010']);
+    }
+
+    public function test_catalog_access_is_denied_without_admin_session_and_untracked_expiry_is_invalid(): void
+    {
+        $this->exchange('GET', self::BASE.'/categories')->assertUnauthorized();
+        $this->owner();
+        $category = $this->exchange('POST', self::BASE.'/categories', ['name_ar' => 'فئة', 'name_en' => 'Category'],
+            ['HTTP_IDEMPOTENCY_KEY' => '123e4567-e89b-42d3-a456-426614174005'])->assertCreated()->json('data.id');
+        $invalid = ['sku_code' => 'X1', 'category_id' => $category, 'name_ar' => 'اسم', 'name_en' => 'Name', 'pack_variant' => 'Pack',
+            'tracking_mode' => 'untracked', 'expiry_required' => true];
+        $this->exchange('POST', self::BASE.'/skus', $invalid,
+            ['HTTP_IDEMPOTENCY_KEY' => '123e4567-e89b-42d3-a456-426614174006'])->assertUnprocessable();
+        $this->assertDatabaseCount('skus', 0);
     }
 
     public function test_server_expiry_polling_and_challenge_replay(): void

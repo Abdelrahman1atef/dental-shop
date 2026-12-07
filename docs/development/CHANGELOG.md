@@ -142,3 +142,9 @@
 
 - Recorded DR-F02-DRAFT-002 and approved the integrated F02-DRAFT-01 design for scoped synthetic coding, Stage A and conditional Stage B. Private preview technical contract accepted, not registered or implemented yet.
 - Added one implementation prompt and aligned task/roadmap/status/permission records. No application code, tests, CI, production grants or deployment in this authorization commit. All operational gates remain OPEN.
+
+## 2026-12-07 — F02-DRAFT-01 synthetic implementation
+
+- Implemented Stage A draft category and SKU management, explicit owner-scoped grants and session capability projection, MySQL persistence/idempotency, synthetic Admin Web access and controlled API contracts. All catalog records remain non-published with unset price.
+- Registered F02-API-026 contract-only under DR-F02-DRAFT-002. Stage B runtime operations remain disabled pending their approved checklist, evidence/media, private storage/scanner and buyer-class prerequisites.
+- Recorded test results and known acceptance gaps in `TEST_EVIDENCE.md`. No CI, deployment, public catalog, production Firebase, or operational gate closure.
