@@ -210,13 +210,17 @@ try {
     try {
         Run 'php.exe' @('artisan','config:clear','--env=testing')
         Run 'php.exe' @('artisan','migrate','--env=testing','--force','--no-interaction')
-        $ownerCount = (& docker.exe @compose exec -T testing mysql --protocol=TCP -h127.0.0.1 -udental_preview "-p$databasePassword" -N dental_shop_test -e 'SELECT COUNT(*) FROM admin_owner_bootstrap;')
-        if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect synthetic owner provisioning.' }
-        if (($ownerCount | Out-String).Trim() -eq '0') {
+        # Check via Laravel/PDO, avoiding Windows native-command SQL quoting and
+        # passwords on the mysql command line. The helper is read-only and
+        # refuses any profile other than this isolated owner preview.
+        & php.exe (Join-Path $snapshot 'scripts/owner-preview-status.php')
+        $ownerStatus = $LASTEXITCODE
+        if ($ownerStatus -eq 10) {
             Write-Host 'First run: create a synthetic owner account using the existing secure interactive command. Use a NEW local-only password.'
             Run 'php.exe' @('artisan','identity:bootstrap-owner','--env=testing')
-        } elseif (($ownerCount | Out-String).Trim() -ne '1') {
-            throw 'Unexpected owner bootstrap state. Do not reset or recreate accounts automatically.'
+            Run 'php.exe' @((Join-Path $snapshot 'scripts/owner-preview-status.php'))
+        } elseif ($ownerStatus -ne 0) {
+            throw "Cannot inspect synthetic owner provisioning (status $ownerStatus). Existing data was preserved."
         }
     } finally { Pop-Location }
 
