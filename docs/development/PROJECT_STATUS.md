@@ -22,7 +22,7 @@ Stage A implementation is present locally for F02-API-007..014: gated Laravel ro
 
 Stage B disposition: F02-API-015 (review submit) BLOCKED pending an approved required proof/tracking checklist; 018, 020/021, 026 runtime and catalog-scoped F14-API-022..024 DEFERRED because private staging/scanning and orphan/retry lifecycle are not implemented; the approved design permits synthetic work, so this is an implementation deferral and not a business blocker. F02-API-022/023 BLOCKED pending approved buyer-class vocabulary. F02-API-026 remains registered in contract only. None of these runtime routes or grants is enabled.
 
-Operational gates remain OPEN. Current local evidence and NOT RUN coverage are recorded in [TEST_EVIDENCE](TEST_EVIDENCE.md#f02-draft-01--review-correction-continuation-2026-12-07). The submitted commit SHA will be recorded after direct push and remote verification.
+Operational gates remain OPEN. Current local evidence and NOT RUN coverage are recorded in the [focused final acceptance evidence](TEST_EVIDENCE.md#f02-draft-01--focused-final-acceptance-continuation-2026-12-07). The final delivery SHA is in the owner handoff; independent review is still required.
 
 ## F02-DRAFT-01 — review-correction continuation (2026-12-07)
 
