@@ -1,0 +1,9 @@
+# DR-F02-DRAFT-002 — Integrated design acceptance and synthetic implementation authorization
+
+Date: 2026-12-07 (Africa/Cairo). Status: APPROVED, scoped design and synthetic implementation only.
+
+Exact owner statement:
+
+> أعتمد التصميم الهندسي المتكامل F02-DRAFT-01 وأصرح بالتنفيذ الاصطناعي ضمن النطاق المحدد، مع إبقاء جميع البوابات التشغيلية مفتوحة. سجل الاعتماد على GitHub وجهز Implementation Prompt واحدًا شاملًا باللغة الإنجليزية للـCoding Agent.
+
+Accepted design baseline: [444308da38c7bfc0484ee346f995e7d4d7d0e9e4](https://github.com/Abdelrahman1atef/dental-shop/commit/444308da38c7bfc0484ee346f995e7d4d7d0e9e4); [integrated design](../../development/F02_DRAFT_CATALOG_DESIGN_PROPOSED.md), especially controlling section 9. Preserve DR-F02-DRAFT-001. Stage A F02-API-007..014 is authorized as a synthetic vertical slice. Stage B is authorized only for operations whose synthetic prerequisites can be satisfied: F02-API-015/018/020..023, scoped F14-API-022..024, and the proposed private F02-API-026 preview contract accepted within the integrated design. Register 026 as a controlled technical addition before implementation; no public route or new business authority. Do not invent a source-proof checklist, buyer classes, legal eligibility, thresholds or retention. Keep blocked portions disabled and explicitly tracked. No F02 publication/unpublication, approval, price, stock, public catalog or restock implementation. No production role grant, live data, external services, CI or deployment. All operational gates remain OPEN. Separate independent implementation review and owner acceptance are required. F13 remains TODO. Use the [single implementation prompt](../../development/F02_DRAFT_CATALOG_IMPLEMENTATION_PROMPT.md).

@@ -2,16 +2,16 @@
 
 | Field | Current state |
 | --- | --- |
-| Phase | F02 DRAFT CATALOG — DESIGN READY FOR REVIEW |
+| Phase | F02 DRAFT CATALOG — SYNTHETIC IMPLEMENTATION AUTHORIZED |
 | Repository | [Private dental-shop repository](https://github.com/Abdelrahman1atef/dental-shop) |
 | Reviewed baseline | [`9a828daa6db8f5cddc33846fe0745cbe20495410`](https://github.com/Abdelrahman1atef/dental-shop/commit/9a828daa6db8f5cddc33846fe0745cbe20495410), tree `41f66d01adec4c5f40e56a0d1fe1b94842f44c2b`, 335 tracked files. Baseline verified independently. Implementation authorization remains separate. |
 | Baseline CI | [Foundation run 47522894299](https://github.com/Abdelrahman1atef/dental-shop/actions/runs/47522894299), successful for all five jobs, including PHP 8.4 with isolated MySQL. |
-| Current task | F02 draft catalog design (roadmap sequence 3); [proposed design](F02_DRAFT_CATALOG_DESIGN_PROPOSED.md). Owner authorized design only on 2026-12-07. Owner-only draft actor approved under DR-F02-DRAFT-001; integrated design proposed for review; actual grant implementation, publication and other gates remain OPEN. No implementation authorization. |
+| Current task | F02-DRAFT-01, roadmap sequence 3; design APPROVED under DR-F02-DRAFT-001/002. Stage A and conditional Stage B synthetic coding authorized. [Approved design](F02_DRAFT_CATALOG_DESIGN_PROPOSED.md); [implementation prompt](F02_DRAFT_CATALOG_IMPLEMENTATION_PROMPT.md). No code started at authorization. |
 | Reference and current source | IDENTITY-03 accepted synthetic baseline [`c1c3a4e5fdd60f4ffce2865665c579571a68eec2`](https://github.com/Abdelrahman1atef/dental-shop/commit/c1c3a4e5fdd60f4ffce2865665c579571a68eec2); subsequent documentation-only acceptance and design preparation. |
 | Review state | IDENTITY-03 APPROVED for synthetic progression by independent source review and owner acceptance on 2026-12-07. ID03-R01, F-SYN-01..03 and tracked FA-30 accepted within that scope. [Review record](REVIEW_FINDINGS.md#identity-03--owner-acceptance-for-synthetic-progression-2026-12-07). Local evidence remains distinct from independent execution and CI; no operational gate closed. |
 | Firebase project registration | Owner-directed client app registrations exist in project `dental-shop-1f31a`: Customer Web `1:603405248810:web:e70ebcd8b038163f3bd653`; Android `1:603405248810:android:04135b0d00979bbc3bd653` (`com.dentalshop.customer`). No provider, OAuth, domain, email, or production authentication configuration was enabled. iOS was not registered because the repository bundle identifier is still a placeholder. |
 | Remaining gates | DEP-016, DEP-017, DEP-018, DEP-022 operational evidence, S03-G03/S04-G03 topology, S04-G01/F14-API-013, DG-06, provider/OAuth/email configuration, privacy/legal and deployment evidence remain open. Emulator/production-provider, real browser/device and CI evidence are not inferred from local synthetic checks. |
 | Planned communications | F13 decision `DR-F13-COMMS-001` approves provider direction only; see [communications plan](F13_COMMUNICATIONS_PLAN.md). No F13 implementation starts in this slice. |
-| Next recommended slice | Review integrated F02 design and obtain implementation authorization for Stage A; Stage B affected evidence/preview dependencies remain gated. Do not publish products, activate Firebase, start F13 or deploy. |
+| Next recommended slice | Coding Agent implements Stage A and eligible Stage B under the approved prompt, runs local checks, submits for independent review. Preserve all operational gates; no publication, Firebase activation, F13 or deployment. |
 
 Keep the accepted baseline and submitted code SHA distinct. Report resulting branch HEAD in the owner handoff and record local results and the CI disposition under the 2026-12-06 override.

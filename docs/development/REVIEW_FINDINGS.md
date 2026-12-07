@@ -289,3 +289,8 @@ Keep DEP-016/017/018/022, DG-06, S03-G03/S04-G03, S04-G01/F14-API-013 and all re
 ## F02-DRAFT-01 — integrated design review preparation (2026-12-07)
 
 Owner approved draft actor only under [DR-F02-DRAFT-001](../governance/approvals/OWNER_DECISIONS_2026-12-07_CATALOG_DRAFT.md). Reviewed actual admin identity/session/permission implementation, migration/audit/receipt and React identity transport. Technical proposals resolve S01 category version omission via S02 R08, admin regulatory_class roundtrip, explicit scoped capability projection and private draft image preview candidate; no new route is registered or role changed. Core Stage A eight operations; Stage B subject to evidence and preview requirements. Design ready for review; implementation/test evidence NOT RUN, no CI/deployment. Publication and all operational gates open. See [design](F02_DRAFT_CATALOG_DESIGN_PROPOSED.md).
+
+
+## F02-DRAFT-01 — design acceptance and coding authorization (2026-12-07)
+
+Owner approved the integrated design at `444308da38c7bfc0484ee346f995e7d4d7d0e9e4` and authorized scoped synthetic coding under [DR-F02-DRAFT-002](../governance/approvals/OWNER_DECISIONS_2026-12-07_CATALOG_IMPLEMENTATION.md). Stage A required; Stage B conditional, including private preview contract. No independent implementation acceptance or test execution yet. All operational gates remain OPEN. Implementing agent uses the [single prompt](F02_DRAFT_CATALOG_IMPLEMENTATION_PROMPT.md).

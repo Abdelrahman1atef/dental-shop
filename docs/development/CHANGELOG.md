@@ -136,3 +136,9 @@
 
 - Recorded approved DR-F02-DRAFT-001 owner-only draft permissions, partial DG-01 decision. No new live grants or publication authorization.
 - Completed proposed Stage A and conditional Stage B engineering design, exact affected contracts, storage and transaction controls, UI capability projection and acceptance matrix. Proposed private preview route is not registered. No implementation, CI or runtime tests. All operational gates open.
+
+
+## 2026-12-07 — F02 draft design approval
+
+- Recorded DR-F02-DRAFT-002 and approved the integrated F02-DRAFT-01 design for scoped synthetic coding, Stage A and conditional Stage B. Private preview technical contract accepted, not registered or implemented yet.
+- Added one implementation prompt and aligned task/roadmap/status/permission records. No application code, tests, CI, production grants or deployment in this authorization commit. All operational gates remain OPEN.
