@@ -99,3 +99,16 @@
   project without enabling Auth providers, live registration, OAuth, email, or
   production configuration. F13 documentation was preserved and operational
   gates remain open.
+
+## 2026-12-07 — IDENTITY-03 final contract correction
+
+- Corrected Customer Web `exchangeIdentity()` to send an explicit empty JSON
+  object for operations without an operation-specific body. Explicit profile
+  registration data and Firebase identity/CSRF/idempotency headers are retained.
+- Added MSW tests at the actual HTTP transport boundary for F01-API-002 session
+  exchange, F01-API-017 identity synchronization, and registration payload
+  preservation; added backend coverage that confirms missing bodies remain
+  invalid while `{}` remains accepted for the documented empty-object contract.
+- Firebase Web and Android app registrations remain configuration preparation
+  only. No provider, OAuth, domain, billing, email, or production authentication
+  service was enabled. All operational gates remain open.

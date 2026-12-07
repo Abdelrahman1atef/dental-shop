@@ -283,7 +283,14 @@ export async function exchangeIdentity<T>(
   token: string,
   options: MutationOptions = {},
 ) {
-  return api.mutate("POST", path, schema, { ...options, bearerToken: token });
+  // Identity exchange and synchronization contracts require an explicit JSON
+  // object even when they have no operation-specific payload. Keep explicit
+  // registration/profile bodies byte-for-byte equivalent at the JSON layer.
+  return api.mutate("POST", path, schema, {
+    ...options,
+    body: options.body ?? {},
+    bearerToken: token,
+  });
 }
 
 export function shouldRetryRead(failureCount: number, error: unknown) {

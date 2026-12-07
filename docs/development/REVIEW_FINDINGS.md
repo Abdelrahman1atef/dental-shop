@@ -259,3 +259,15 @@ were created in the owner-provided project only. Auth providers and production
 configuration remain disabled/open. Do not infer native device, browser
 topology, production Google OAuth, email delivery, production signing/revocation,
 CI, or deployment verification from synthetic/local evidence.
+
+### ID03-R01 — empty identity operation body (High, corrected 2026-12-07)
+
+The strict Laravel JSON-object contract correctly rejects missing bodies, but
+the shared Customer Web `exchangeIdentity()` transport omitted `data` when a
+caller had no operation-specific payload. F01-API-002 session exchange and
+F01-API-017 identity synchronization therefore could send no body. The shared
+transport now supplies `{}` only when a caller does not provide a body. The
+registration payload, bearer identity proof, CSRF header, and idempotency
+header remain intact. MSW transport-boundary and isolated MySQL regressions
+verify the request and backend contract. See the final focused correction row
+in [TEST_EVIDENCE](TEST_EVIDENCE.md#identity-03--final-contract-correction-2026-12-07).

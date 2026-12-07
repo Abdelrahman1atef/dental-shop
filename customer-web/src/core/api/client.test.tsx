@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
   api,
   ApiError,
+  exchangeIdentity,
   paginated,
   runCustomerCookieMutation,
   shouldRetryRead,
@@ -13,6 +14,50 @@ import { server } from "@/test/setup";
 
 const schema = success(z.string().nullable());
 const correlation = "123e4567-e89b-42d3-a456-426614174000";
+const identityResponse = success(z.object({ id: z.string() }));
+
+it.each(["/auth/session", "/auth/identity-sync"])(
+  "%s sends an explicit empty JSON object with identity and CSRF headers",
+  async (path) => {
+    let requestBody: unknown;
+    server.use(
+      http.post(`*/api/v1${path}`, async ({ request }) => {
+        requestBody = await request.json();
+        expect(request.headers.get("content-type")).toMatch(/application\/json/i);
+        expect(request.headers.get("authorization")).toBe("Bearer synthetic-id-token");
+        expect(request.headers.get("x-customer-csrf")).toBe("synthetic-csrf");
+        return HttpResponse.json({ status: true, message: "Success", data: { id: "customer-1" } });
+      }),
+    );
+
+    await exchangeIdentity(path, identityResponse, "synthetic-id-token", {
+      customerCsrf: "synthetic-csrf",
+    });
+    expect(requestBody).toEqual({});
+  },
+);
+
+it("preserves registration JSON payload and its auth, CSRF, and idempotency headers", async () => {
+  const registration = { mobile: "+201012345678", display_name: "Synthetic", locale: "ar" };
+  let requestBody: unknown;
+  server.use(
+    http.post("*/api/v1/auth/register", async ({ request }) => {
+      requestBody = await request.json();
+      expect(request.headers.get("content-type")).toMatch(/application\/json/i);
+      expect(request.headers.get("authorization")).toBe("Bearer synthetic-id-token");
+      expect(request.headers.get("x-customer-csrf")).toBe("synthetic-csrf");
+      expect(request.headers.get("idempotency-key")).toBe("synthetic-key");
+      return HttpResponse.json({ status: true, message: "Success", data: { id: "customer-1" } }, { status: 201 });
+    }),
+  );
+
+  await exchangeIdentity("/auth/register", identityResponse, "synthetic-id-token", {
+    customerCsrf: "synthetic-csrf",
+    idempotencyKey: "synthetic-key",
+    body: registration,
+  });
+  expect(requestBody).toEqual(registration);
+});
 
 it("normalizes a localized validation failure", async () => {
   server.use(

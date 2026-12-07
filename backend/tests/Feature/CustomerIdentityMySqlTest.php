@@ -133,6 +133,8 @@ final class CustomerIdentityMySqlTest extends TestCase
 
         $this->call('POST', '/api/v1/auth/register', [], [], [], $server, '[]')
             ->assertUnprocessable()->assertJsonPath('code', 'VALIDATION_ERROR');
+        $this->call('POST', '/api/v1/auth/register', [], [], [], $server, '')
+            ->assertUnprocessable()->assertJsonPath('code', 'VALIDATION_ERROR');
         $this->call('POST', '/api/v1/auth/register', [], [], [], $server, '{"mobile":')
             ->assertUnprocessable()->assertJsonPath('code', 'VALIDATION_ERROR');
         $this->call('POST', '/api/v1/auth/register', [], [], [], $server,
@@ -416,6 +418,10 @@ final class CustomerIdentityMySqlTest extends TestCase
         $token = $this->firebase->issue($principal);
         $this->postJson('/api/v1/auth/register', ['mobile' => '+201012345678'], $this->identityHeaders($token) + ['Idempotency-Key' => (string) Str::uuid()])->assertCreated();
         $csrf = str_repeat('C', 44);
+        $this->withCredentials()->withUnencryptedCookie('__Host-dental-customer-csrf', $csrf)
+            ->withHeader('Origin', 'http://127.0.0.1:5175')->withHeader('X-Customer-CSRF', $csrf)
+            ->withHeader('Authorization', 'Bearer '.$token)->post('/api/v1/auth/session')
+            ->assertUnprocessable()->assertJsonPath('code', 'VALIDATION_ERROR');
         $response = $this->withCredentials()->withUnencryptedCookie('__Host-dental-customer-csrf', $csrf)
             ->withHeader('Origin', 'http://127.0.0.1:5175')->withHeader('X-Customer-CSRF', $csrf)
             ->withHeader('Authorization', 'Bearer '.$token)->postEmptyJsonObject('/api/v1/auth/session');

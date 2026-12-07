@@ -392,6 +392,29 @@ continuation. All operational gates remain OPEN.
 **Submission status: READY_FOR_REVIEW** after final diff/secret review and
 publication of the authorized commit. This is not independent acceptance.
 
+### IDENTITY-03 — final contract correction (2026-12-07)
+
+This focused correction started at `b489ed645d12f45f26bf9b13e08ddcf33cebb4ba`.
+Only synthetic identities were used. No browser automation, CI, deployment,
+or live Firebase operation was performed.
+
+| Command / scenario | Actual result |
+| --- | --- |
+| Customer Web `npm test -- --run` | PASS LOCAL. 5 files, 29 tests. Includes MSW HTTP transport assertions that session exchange and identity synchronization send `{}` with `application/json`, `Authorization: Bearer ...`, and `X-Customer-CSRF`; registration preserves the JSON profile payload and adds its idempotency header. Successful API envelopes are schema-validated by the actual shared transport. |
+| Backend MySQL: `$env:APP_ENV='testing'; $env:ADMIN_IDENTITY_SYNTHETIC='true'; $env:DB_CONNECTION='mysql'; $env:DB_HOST='127.0.0.1'; $env:DB_PORT='3308'; $env:DB_DATABASE='dental_shop_test'; $env:DB_USERNAME='dental_test'; $env:DB_PASSWORD='synthetic-local-test'; $env:DENTAL_MYSQL_TEST='1'; php artisan test --filter='CustomerIdentityMySqlTest'` | PASS LOCAL. Isolated MySQL 8.4, 26 tests, 302 assertions. Session exchange accepts an explicit empty JSON object and rejects a missing body; strict malformed/non-object input regressions remain covered. |
+| Customer Web `npm run lint` | PASS LOCAL. |
+| Customer Web `npm run typecheck` | PASS LOCAL. |
+| Customer Web `npm run build` | PASS LOCAL. Vite build completed; existing Zod comment notices and 620.20 kB minified chunk warning remain. |
+| `python docs/audit/validate_foundation.py` | PASS LOCAL. 669 local Markdown link targets across 160 Markdown files; 274 source operations, 144 requirements/rules, 90 test references, agent catalog and navigation validate. The validator reports applicable release gates as blocked/open; synthetic checks do not close them. |
+| `python -m openapi_spec_validator docs/architecture/openapi-draft.json` | PASS LOCAL. OpenAPI draft valid. |
+| Browser automation, Flutter/Admin rebuild, GitHub Actions, live Firebase/provider/email/OAuth, production deployment | NOT RUN / NOT AUTHORIZED for this correction. |
+
+The Web and Android registrations in the owner-provided Firebase project remain app
+registration records for configuration preparation only. This correction did
+not enable authentication providers, OAuth, domains, billing, email delivery,
+or production authentication. All operational gates remain OPEN. Prior
+F-SYN-01 through F-SYN-03 evidence is preserved above and is not reopened.
+
 ## Prior IDENTITY-03 design validation (historical)
 
 | Check | Result |
