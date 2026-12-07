@@ -20,6 +20,7 @@
 | DR-F02-DRAFT-002 | Approved 2026-12-07: integrated F02-DRAFT-01 design and scoped synthetic implementation authorized; Stage A and conditional Stage B, no operational gate closure. [Decision](approvals/OWNER_DECISIONS_2026-12-07_CATALOG_IMPLEMENTATION.md). |
 
 | DR-UI-FOUNDATION-001 | Approved 2026-12-07: flexible Figma/UI-01/B0 visual foundation; Figma authoring deferred and non-blocking, routine presentation adaptations permitted within approved scope. No implementation, feature, gate or F02 acceptance. [Decision](approvals/OWNER_DECISIONS_2026-12-07_UI_FOUNDATION.md). |
+| DR-F02-DRAFT-003 | Approved 2026-12-07: Stage A accepted for synthetic progression; scoped Stage B evidence/media authorized. No F02 DONE or operational gate closure. [Decision](approvals/OWNER_DECISIONS_2026-12-07_CATALOG_STAGE_A_ACCEPTANCE.md). |
 
 B-01/B-02 and C-02 are resolved business-policy decisions. Their historical questions must not be reopened. IDENTITY-03's approved Firebase design controls customer verification/recovery; its controlled implementation and runtime evidence remain separate. C-14 notification evidence remains open. Preserve all other cancellation, inventory, finance, review and release controls.
 
