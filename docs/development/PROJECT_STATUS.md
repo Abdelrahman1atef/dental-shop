@@ -30,6 +30,6 @@ The reviewed remote baseline `2cbb733d8aa0dd862a407c3d072e1f23c1a1337b` received
 
 ## F02-DRAFT-01 — focused final acceptance continuation (2026-12-07)
 
-Local evidence: full Laravel suite 69 passed/1 Firebase Auth Emulator skip (1134 assertions); Admin Web 51 tests plus lint/typecheck/build; separate MySQL clean install, populated accepted identity-schema upgrade rehearsal and independent catalog process tests passed. CAT-A01..04 named tests and remaining gaps are recorded in [TEST_EVIDENCE](TEST_EVIDENCE.md#f02-draft-01--focused-final-acceptance-continuation-2026-12-07). Independent execution and acceptance remain pending. No successor task is authorized.
+Local evidence: full Laravel suite 69 passed/1 Firebase Auth Emulator skip (1134 assertions); Admin Web 52 tests plus lint/typecheck/build; separate MySQL clean install, populated accepted identity-schema upgrade rehearsal and independent catalog process tests passed. CAT-A01..04 named tests and remaining gaps are recorded in [TEST_EVIDENCE](TEST_EVIDENCE.md#f02-draft-01--focused-final-acceptance-continuation-2026-12-07). Independent execution and acceptance remain pending. No successor task is authorized.
 
 Correction implementation commit: `28846140bfeb0d50fb69422686efccf8b31acfea`, pushed directly to `main` after rebasing safely onto origin commit `27b7cd954432f3906be72a0c3fc0704d4491dd58`. This SHA records the reviewed corrections only; its status remains CHANGES_REQUIRED pending the gaps listed above.

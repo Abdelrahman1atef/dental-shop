@@ -629,6 +629,89 @@ it("ignores an older category detail response after a faster selection", async (
   ).toBe("Newer detail");
 });
 
+it("fences a pending detail when the authenticated session scope changes", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  let releaseDetail!: () => void;
+  let announceDetail!: () => void;
+  const detailStarted = new Promise<void>((resolve) => {
+    announceDetail = resolve;
+  });
+  const detailHeld = new Promise<void>((resolve) => {
+    releaseDetail = resolve;
+  });
+  server.use(
+    http.get("*/api/v1/admin/categories", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [
+          {
+            id: "1",
+            parent_id: null,
+            name_ar: "فئة",
+            name_en: "Category",
+            regulatory_class: null,
+            active: false,
+            version: 1,
+          },
+        ],
+        pagination,
+      }),
+    ),
+    http.get("*/api/v1/admin/skus", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [],
+        pagination: { ...pagination, total: 0 },
+      }),
+    ),
+    http.get("*/api/v1/admin/categories/1", async () => {
+      announceDetail();
+      await detailHeld;
+      return HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: {
+            id: "1",
+            parent_id: null,
+            name_ar: "فئة",
+            name_en: "Category from old session",
+            regulatory_class: null,
+            active: false,
+            version: 1,
+          },
+        },
+        { headers: { ETag: '"category-1-v1"' } },
+      );
+    }),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const renderCatalog = (scope: string) => (
+    <QueryClientProvider client={client}>
+      <DraftCatalog
+        access={{
+          read_operations: ["F02-API-007", "F02-API-008"],
+          write_operations: [],
+        }}
+        scope={scope}
+      />
+    </QueryClientProvider>
+  );
+  const view = render(renderCatalog("principal-a:session-a"));
+  fireEvent.click(await screen.findByRole("button", { name: "View" }));
+  await detailStarted;
+  view.rerender(renderCatalog("principal-b:session-b"));
+  releaseDetail();
+  await screen.findByRole("button", { name: "View" });
+  expect(screen.queryByText("Category from old session")).toBeNull();
+  expect(screen.queryByText("Category details")).toBeNull();
+});
+
 it("clears a pending edit when write capability drops while retaining normal-MFA read access", async () => {
   cleanup();
   await localization.changeLanguage("en");
