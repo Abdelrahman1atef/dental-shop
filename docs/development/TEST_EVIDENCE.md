@@ -415,6 +415,21 @@ not enable authentication providers, OAuth, domains, billing, email delivery,
 or production authentication. All operational gates remain OPEN. Prior
 F-SYN-01 through F-SYN-03 evidence is preserved above and is not reopened.
 
+### IDENTITY-03 — Customer Web authenticated-journey acceptance (2026-12-07)
+
+| Command / scenario | Actual result |
+| --- | --- |
+| Customer Web `npm test -- --run` | PASS LOCAL. 6 files, 31 tests. Includes actual `App` + `AppProviders`, Firebase SDK boundary fakes only, MSW for HTTP, and the shared Axios API transport. Starts signed out after `/me` returns 401, authenticates a synthetic verified Firebase user, bootstraps CSRF, sends an empty JSON session exchange with the ID Token and CSRF header, then resolves `/me` and renders the matching customer email/mobile. Negative case rejects session exchange and confirms private identity is not rendered. |
+| Customer Web `npm run lint` | PASS LOCAL. |
+| Customer Web `npm run typecheck` | PASS LOCAL. |
+| Customer Web build | NOT RUN in this continuation: no application source changed; the successful build from the prior correction remains applicable to unchanged application source. |
+| Backend, Flutter, Admin Web, browser automation, CI, live Firebase/provider/email/OAuth, production deployment | NOT RUN / NOT AUTHORIZED in this continuation. |
+
+The new `.env.test` contains synthetic client-only test values needed to
+exercise Firebase configuration while mocking Firebase app initialization
+and Auth SDK calls. It is only loaded by local test mode and is not production
+configuration or a server credential. All operational gates remain OPEN.
+
 ## Prior IDENTITY-03 design validation (historical)
 
 | Check | Result |

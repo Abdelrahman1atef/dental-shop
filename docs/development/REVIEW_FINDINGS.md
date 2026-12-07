@@ -271,3 +271,7 @@ registration payload, bearer identity proof, CSRF header, and idempotency
 header remain intact. MSW transport-boundary and isolated MySQL regressions
 verify the request and backend contract. See the final focused correction row
 in [TEST_EVIDENCE](TEST_EVIDENCE.md#identity-03--final-contract-correction-2026-12-07).
+The follow-up authenticated-journey acceptance test now runs the actual App and
+AppProviders with the shared API transport: successful verified login reaches
+the matching `/me` customer projection, while failed exchange keeps customer
+identity hidden. See [Customer Web journey evidence](TEST_EVIDENCE.md#identity-03--customer-web-authenticated-journey-acceptance-2026-12-07).

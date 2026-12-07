@@ -112,3 +112,15 @@
 - Firebase Web and Android app registrations remain configuration preparation
   only. No provider, OAuth, domain, billing, email, or production authentication
   service was enabled. All operational gates remain open.
+
+## 2026-12-07 — IDENTITY-03 Customer Web acceptance
+
+- Added an integrated React journey test using the actual Customer Web App,
+  AppProviders, and shared Axios client with MSW at HTTP boundaries. Only
+  Firebase SDK identity operations are synthetic.
+- Verified signed-out restoration, verified Firebase login, CSRF bootstrap,
+  empty JSON session exchange, canonical `/me` resolution and matching customer
+  rendering; verified a rejected session exchange never reveals private
+  customer data.
+- Test-only Firebase client settings remain synthetic and app scoped. No live
+  Firebase, provider configuration, browser automation, CI or deployment.
