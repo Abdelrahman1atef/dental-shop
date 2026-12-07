@@ -88,3 +88,7 @@ Apply the [global task workflow](.agents/rules/global/01-agent-workflow.md). Sta
 ## Flutter instruction scope
 
 For `customer-mobile/`, read the existing [Flutter rules](customer-mobile/.agents/rules/00_global_rules.md), relevant Flutter skills and workflows, then apply the global project rules and shared API contracts. Use Flutter-specific instructions for implementation decisions inside Flutter. The Laravel and React rule sets apply within their own applications. Read the Flutter catalog explicitly when the coding client does not auto-discover nested agent files.
+
+## UI design reference (DR-UI-FOUNDATION-001)
+
+For assigned React or Flutter UI work, read the [current design entry point](docs/design/README.md) and [owner decision](docs/governance/approvals/OWNER_DECISIONS_2026-12-07_UI_FOUNDATION.md). The existing Figma, UI-01 and B0 are flexible visual preferences, not implementation contracts. Do not wait for Figma access, B0 authoring, fixed screen counts or pixel approval. Reuse existing components and adapt presentation within approved scope, maintaining accessibility, AR/EN and RTL/LTR, real API states, security and architecture. Never copy obsolete business behavior from mockups. Record material deviations; request owner approval only for changes requiring existing change control. This does not authorize an unassigned implementation task or acceptance of F02.
