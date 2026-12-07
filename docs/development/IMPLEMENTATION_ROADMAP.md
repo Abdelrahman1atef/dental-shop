@@ -70,3 +70,7 @@ Implementation and local verification are recorded under [test evidence](TEST_EV
 ## F02-DRAFT-01 continuation after CHANGES_REQUIRED review
 
 The correction continuation added fixes and reran full backend and Admin Web local checks; details and actual counts are in [TEST_EVIDENCE](TEST_EVIDENCE.md#f02-draft-01--review-correction-continuation-2026-12-07). The task remains CHANGES_REQUIRED because catalog-specific independent connection races, complete Stage A denial/replay and UI unknown-outcome journeys, and separate upgrade rehearsal remain incomplete. Stage B media/evidence work is deferred implementation scope; only approved checklist and buyer-class vocabulary are external blockers for 015 and 022/023. Do not start a successor task.
+
+## F02-DRAFT-01 focused final acceptance continuation (2026-12-07)
+
+R05–R09 corrections, a populated identity-schema upgrade rehearsal, and selected independent MySQL and actual Admin Web/MSW scenarios are now recorded in [TEST_EVIDENCE](TEST_EVIDENCE.md#f02-draft-01--focused-final-acceptance-continuation-2026-12-07). CAT-A01..03 remain partial and CAT-A04 incomplete; the work stays CHANGES_REQUIRED. Continue only the remaining approved F02 acceptance work and request independent review after the full applicable Stage A matrix is evidenced. Do not start F07/F06/F10/F13 or treat deferred Stage B engineering as a business blocker. All operational gates remain open.

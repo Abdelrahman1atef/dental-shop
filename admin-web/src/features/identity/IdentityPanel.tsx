@@ -4,7 +4,10 @@ import { useTranslation } from "react-i18next";
 import { api, ApiError } from "@/core/api/client";
 import { identityApi } from "./identityApi";
 import type { AdminSession, AuditEvent, Staff } from "./identityApi";
-import { DraftCatalog } from "@/features/catalog/DraftCatalog";
+import {
+  clearDraftCatalogIntents,
+  DraftCatalog,
+} from "@/features/catalog/DraftCatalog";
 
 type DisplayCode = {
   kind: "recovery" | "emergency" | "activation" | "staff";
@@ -116,7 +119,11 @@ export function IdentityPanel() {
               },
               catalog_draft_access: mfaExpired
                 ? { read_operations: [], write_operations: [] }
-                : { read_operations: response.catalog_draft_access.read_operations, write_operations: [] },
+                : {
+                    read_operations:
+                      response.catalog_draft_access.read_operations,
+                    write_operations: [],
+                  },
             }
           : response;
       if (mfaExpired || freshMfaExpired) clearProtected();
@@ -758,6 +765,7 @@ export function IdentityPanel() {
             <h2>{session.user.display_name}</h2>
             {action(t("Sign out", "تسجيل الخروج"), async () => {
               await identityApi.logout();
+              clearDraftCatalogIntents(session.user.id);
               return () => {
                 clear();
                 setSession(null);
@@ -1146,7 +1154,11 @@ export function IdentityPanel() {
                 </>,
               )}
             {session.stage === "active" && session.mfa_verified && (
-              <DraftCatalog access={session.catalog_draft_access} scope={`${session.user.id}:${session.session_context}`} />
+              <DraftCatalog
+                access={session.catalog_draft_access}
+                scope={`${session.user.id}:${session.session_context}`}
+                onAuthorizationFailure={refresh}
+              />
             )}
           </>
         )}

@@ -475,3 +475,71 @@ Stage B dispositions: F02-API-015 deferred without an approved proof/tracking ch
 During an initial combined backend run, Customer parallel tests failed because their process worker still hardcoded port 3308. The worker was corrected to use `DENTAL_MYSQL_TEST_PORT`; the complete CustomerIdentityMySqlTest then passed 26/302 and the full Laravel suite passed 66 with one skip. The owner preview service was never contacted by the test harness.
 
 Correction implementation commit: `28846140bfeb0d50fb69422686efccf8b31acfea` (pushed to `origin/main`). The independent review disposition remains CHANGES_REQUIRED; this commit does not claim READY_FOR_REVIEW or owner acceptance.
+
+## F02-DRAFT-01 — focused final acceptance continuation (2026-12-07)
+
+This continuation addresses focused review findings R05–R09. Evidence below is local execution only; the independent reviewer did not execute these tests.
+
+### CAT-A01 — schema installation and upgrade
+
+| Scenario | Actual evidence | Result / limitation |
+| --- | --- | --- |
+| Clean installation | Disposable MySQL 8.4 at loopback port 3310; `php artisan migrate --force` on a fresh schema | PASS LOCAL; all migrations completed. The test container was verified by exact `codex.disposable=true`, `codex.scope=F02-DRAFT-01` labels. Existing service at 3308 and the owner-preview endpoint at 3309 were not connected, stopped, migrated or modified. |
+| Upgrade from accepted identity schema | `php tests/Support/f02_upgrade_rehearsal.php` against a disposable pre-F02 identity schema seeded with owner, PERM-20/21, customer and active admin/customer sessions | PASS LOCAL; grants added without removing PERM-20/21; owner role/auth versions advanced once; affected admin session revoked; customer/auth version and customer session preserved; one grant audit; repeat migration changed no versions/audit count. |
+| Eight category/SKU list-detail-create-PATCH contracts, type/null/no-op semantics, filters and page boundaries | `AdminIdentityMySqlTest::test_catalog_category_and_sku_stage_a_contracts_and_receipts` | PASS LOCAL for exercised assertions: inactive category create and regulatory-class round trip; ETag updates/no-op version; SKU public `Location`/ETag/GET, draft state, current-price null, null versus empty description, no-op version, strict bool/integer/string and prohibited-field rejection; exact AR/EN search, trimming/wildcard escaping, category/SKU filters, explicit empty search, bounded page and invalid filter/sort/ID errors. |
+| Constraints, high IDs and empty-search contract | `AdminIdentityMySqlTest::test_catalog_preserves_unsigned_ids_above_php_signed_range_and_public_ids_are_binary`; `DraftCatalogConcurrencyMySqlTest::test_list_omitted_search_and_explicit_empty_search_are_distinct` | PASS LOCAL for high unsigned IDs, exact public ID case, and omitted versus explicit empty search. Not an exhaustive standalone audit of every check/collation/FK edge. |
+| Synthetic profile isolation | `MySqlFoundationTest::test_admin_synthetic_profile_guard_rejects_non_test_and_preview_mismatches` | PASS LOCAL on the isolated test endpoint: valid dental_test profile accepted; wrong user/password, non-loopback host, wrong configured schema, DB URL, socket and mismatched preview flag rejected. The dedicated owner-preview credential profile was not connected. |
+| Category cycles | `AdminIdentityMySqlTest::test_catalog_cycle_rejection_and_audit_failure_roll_back_receipt_and_category`; opposing reparent race in `DraftCatalogConcurrencyMySqlTest::test_independent_mysql_processes_serialize_catalog_conflicts_and_current_authorization` | PASS LOCAL; cycle rejected and independent requests leave no two-node cycle. |
+
+### CAT-A02 — contracts, serialization and replay
+
+| Scenario | Actual evidence | Result / limitation |
+| --- | --- | --- |
+| Case-insensitive duplicate SKU race | `DraftCatalogConcurrencyMySqlTest::test_independent_mysql_processes_serialize_catalog_conflicts_and_current_authorization` | PASS LOCAL with separate PHP processes/MySQL connections; one 201, one `DUPLICATE_REFERENCE` 409, one row. |
+| Same-key/same-body create and replay after edit | Same test checks both 201 responses, one public ID, matching public `Location`/ETag, one row/receipt, then current projection/ETag after edit without replay audit | PASS LOCAL. |
+| Same key/different body and simultaneous stale PATCH | Same test | PASS LOCAL: 201 plus `IDEMPOTENCY_CONFLICT` 409; same-ETag concurrent PATCH yields 200/412 and one version increment. |
+| Lock-time authorization after session read | Same test, `assertLockTimeGrantRevocationDeniesWaitingCreate`; worker barrier waits after session read while owner row is locked, then grant/auth version/session change before release | PASS LOCAL: waiting request receives 401; no category or receipt effect. |
+| Audit failure, no-op and high identifier behavior | `AdminIdentityMySqlTest::test_catalog_cycle_rejection_and_audit_failure_roll_back_receipt_and_category`, `...::test_catalog_category_and_sku_stage_a_contracts_and_receipts`, `...::test_catalog_preserves_unsigned_ids_above_php_signed_range_and_public_ids_are_binary` | PASS LOCAL for the named assertions. The concurrent matrix does not inject receipt/audit failure inside a race worker. |
+| Complete request boundary matrix | Catalog contract/access tests and full Laravel suite | PARTIAL: not every malformed header, foreign validator, body/query bound, duplicate-key parser case, and physical constraint combination has an individual catalog assertion. |
+
+### CAT-A03 — actual identity, MFA and protected routes
+
+| Scenario | Actual evidence | Result / limitation |
+| --- | --- | --- |
+| Real synthetic admin login/TOTP and route dispatch | `DraftCatalogConcurrencyMySqlTest::loginOwner` and both route tests; `AdminIdentityMySqlTest::test_catalog_access_is_denied_without_admin_session_and_untracked_expiry_is_invalid` | PASS LOCAL for exercised paths. |
+| Fresh versus normal MFA | `AdminIdentityMySqlTest::test_five_minute_freshness_and_sixty_minute_proof_are_distinct` | PASS LOCAL: normal-MFA catalog read succeeds; expired fresh proof prevents write with no row effect. |
+| Revocation while waiting; CSRF/origin and identity regressions | Concurrency test above and existing AdminIdentityMySqlTest CSRF/origin/session/authorization tests | PASS LOCAL for named assertions. |
+| Complete denial/replay matrix | Existing tests plus lock-time race | PARTIAL: not every customer/public bearer, staff/disabled, expired/revoked/mismatched-session, removed-grant read/write/replay, or wrong-resource ETag variation is individually covered for catalog. |
+
+### CAT-A04 — Admin Web component and shared transport
+
+`admin-web/src/features/catalog/DraftCatalog.test.tsx` runs the component, providers, shared Axios client and MSW. Its ten tests are: `loads authorized catalog projections through the real API transport`; `fails closed when no catalog read operation is granted`; `omits empty initial and cleared search values on list and parent-option transport requests`; `recovers an ambiguous create using the frozen body and same idempotency key`; `releases a definitive validation rejection so corrected fields can start a new intent`; `keeps dirty category edits on 412 and explicitly reloads a fresh ETag before reapplying`; `ignores an older category detail response after a faster selection`; `clears a pending edit when write capability drops while retaining normal-MFA read access`; `creates an SKU once through the shared transport with a strict normalized body and idempotency headers`; and `edits only a draft SKU with the detail ETag through the shared PATCH transport`.
+
+Observed coverage includes omitted blank searches, bounded category option/list paging and filters, frozen same-key/body retry after server-side create effect, corrected intent after definitive 422, post-commit list-refresh recovery, dirty 412 plus explicit fresh ETag/reapply, stale detail suppression, capability reduction, one-request double-click SKU create, and draft SKU detail/edit using the exact public ULID and returned `If-Match` ETag. The edit test exposed and fixed an erroneous BIGINT validator on SKU detail/PATCH paths.
+
+CAT-A04 remains **INCOMPLETE**: no provider/component assertions for principal/session switch, logout, hidden-page and delayed mutation finalizers; no exhaustive denied/empty/error and Arabic/English RTL accessibility matrix. Only the scenarios above are claimed.
+
+### Consolidated commands and results
+
+| Check | Actual result |
+| --- | --- |
+| Fresh MySQL migration and Laravel suite | `php artisan migrate --force` PASS; `php artisan test --display-errors` — **70 tests: 69 passed, 1 skipped, 1134 assertions**. The skip requires Firebase Auth Emulator and is separate from catalog acceptance. |
+| Independent MySQL catalog processes | Included in the full suite; `DraftCatalogConcurrencyMySqlTest` passes against the isolated MySQL profile; no SQLite race substitute. |
+| Admin Web | `npm test -- --run` — **6 files, 51 tests passed** after the SKU edit/public ULID correction; `npm run lint`, `npm run typecheck`, `npm run build` PASS. Build emitted dependency Zod annotation warnings and completed. `npx prettier --check` on the four modified Admin Web files PASS; full `npm run format:check` reports only pre-existing unmodified `src/features/identity/IdentityContinuity.test.tsx`. |
+| PHP style/syntax and Composer | Pint `--test` on modified PHP files PASS; `php -l` on modified controller/tests/support files PASS; `composer check-platform-reqs` PASS; `composer audit` found no advisories. |
+| API/docs | `python docs/audit/test_openapi_coverage.py` — 23 passed; `python -m openapi_spec_validator docs/architecture/openapi-draft.json` PASS; `python docs/audit/validate_foundation.py` PASS (725 Markdown links/164 files; unchanged S01 digest). `python docs/audit/validate_docs.py` exited 0 with pre-existing semantic/literal warnings; its unrelated generated `docs/audit/acceptance-validation.json` output was discarded. |
+| Independent acceptance, CI, browser automation, deployment, live Firebase/provider | NOT RUN. No independent execution or owner acceptance is claimed. |
+
+**CAT-A01:** PASS LOCAL for named install/upgrade/scenarios, exhaustive physical constraints partial. **CAT-A02:** PASS LOCAL for named independent races and receipt cases, malformed/range/failure combinations partial. **CAT-A03:** PASS LOCAL for named route/MFA/CSRF/session scenarios, full denial/replay matrix partial. **CAT-A04:** INCOMPLETE. Overall Stage A remains CHANGES_REQUIRED and is not READY_FOR_REVIEW.
+
+An initial run of the new synthetic-profile guard test exposed that the guard checked the connected schema but not the configured schema name. The guard now requires both to be `dental_shop_test`; the focused MySQL guard test and final full suite pass with the wrong-schema profile rejected. No owner-preview connection was made.
+
+### Conditional Stage B disposition
+
+| Operations | Disposition |
+| --- | --- |
+| F02-API-015 | BLOCKED by missing approved source-proof/tracking checklist. No route/grant. |
+| F02-API-022/023 | BLOCKED by missing approved buyer-class vocabulary. No route/grant. |
+| F02-API-018, 020/021; scoped F14-API-022..024; F02-API-026 runtime | DEFERRED as unfinished, feasible synthetic engineering: private storage/preview, type/size/sniff/decode/reencode allowlists, fail-closed scanner fixture contract, stable evidence linkage and transaction/audit/receipt, orphan/retry/lifecycle tests remain unimplemented. This is not an external business blocker. F02-API-026 remains contract-only; no runtime route/grant was added. |
+
+All operational gates remain OPEN, including DG-01 publication, DG-06, DEP-002/012/017/036, residual S04-G01/F14-API-013 and provider/topology/restore/launch gates. No publication, stock/price change, purchasing, F13, CI or deployment occurred.

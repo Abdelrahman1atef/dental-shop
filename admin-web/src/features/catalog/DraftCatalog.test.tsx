@@ -1,4 +1,10 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { expect, it } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -22,7 +28,17 @@ it("loads authorized catalog projections through the real API transport", async 
       HttpResponse.json({
         status: true,
         message: "",
-        data: [{ id: "1", parent_id: null, name_ar: "فئة", name_en: "Category", regulatory_class: null, active: false, version: 1 }],
+        data: [
+          {
+            id: "1",
+            parent_id: null,
+            name_ar: "فئة",
+            name_en: "Category",
+            regulatory_class: null,
+            active: false,
+            version: 1,
+          },
+        ],
         pagination,
       }),
     ),
@@ -36,8 +52,19 @@ it("loads authorized catalog projections through the real API transport", async 
     ),
   );
 
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}><DraftCatalog access={{ read_operations: ["F02-API-007", "F02-API-011"], write_operations: [] }} /></QueryClientProvider>);
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <DraftCatalog
+        access={{
+          read_operations: ["F02-API-007", "F02-API-011"],
+          write_operations: [],
+        }}
+      />
+    </QueryClientProvider>,
+  );
 
   expect(await screen.findByText("Category")).toBeTruthy();
   expect(screen.getByText("No SKUs found.")).toBeTruthy();
@@ -47,6 +74,944 @@ it("loads authorized catalog projections through the real API transport", async 
 it("fails closed when no catalog read operation is granted", () => {
   cleanup();
   const client = new QueryClient();
-  render(<QueryClientProvider client={client}><DraftCatalog access={{ read_operations: [], write_operations: ["F02-API-009"] }} /></QueryClientProvider>);
+  render(
+    <QueryClientProvider client={client}>
+      <DraftCatalog
+        access={{ read_operations: [], write_operations: ["F02-API-009"] }}
+      />
+    </QueryClientProvider>,
+  );
   expect(screen.queryByRole("region", { name: "Draft catalog" })).toBeNull();
+});
+
+it("omits empty initial and cleared search values on list and parent-option transport requests", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  const categoryQueries: URLSearchParams[] = [];
+  const skuQueries: URLSearchParams[] = [];
+  server.use(
+    http.get("*/api/v1/admin/categories", ({ request }) => {
+      const params = new URL(request.url).searchParams;
+      categoryQueries.push(params);
+      if (params.has("search") && params.get("search") === "")
+        return HttpResponse.json(
+          {
+            status: false,
+            message: "Invalid",
+            code: "VALIDATION_ERROR",
+            data: null,
+            errors: { search: ["Required"] },
+          },
+          { status: 422 },
+        );
+      const current = Number(params.get("page") ?? 1);
+      const perPage = Number(params.get("per_page") ?? 20);
+      const total = perPage === 100 ? 100 : 21;
+      const last = Math.ceil(total / perPage);
+      return HttpResponse.json({
+        status: true,
+        message: "",
+        data: [],
+        pagination: {
+          current_page: current,
+          per_page: perPage,
+          last_page: last,
+          total,
+          has_more: current < last,
+        },
+      });
+    }),
+    http.get("*/api/v1/admin/skus", ({ request }) => {
+      const params = new URL(request.url).searchParams;
+      skuQueries.push(params);
+      if (params.has("search") && params.get("search") === "")
+        return HttpResponse.json(
+          {
+            status: false,
+            message: "Invalid",
+            code: "VALIDATION_ERROR",
+            data: null,
+            errors: { search: ["Required"] },
+          },
+          { status: 422 },
+        );
+      return HttpResponse.json({
+        status: true,
+        message: "",
+        data: [],
+        pagination: { ...pagination, total: 0 },
+      });
+    }),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <DraftCatalog
+        access={{
+          read_operations: ["F02-API-007", "F02-API-011"],
+          write_operations: ["F02-API-009", "F02-API-013"],
+        }}
+      />
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(categoryQueries.length).toBeGreaterThanOrEqual(2));
+  await waitFor(() => expect(skuQueries.length).toBeGreaterThanOrEqual(1));
+  expect(categoryQueries.every((query) => !query.has("search"))).toBe(true);
+  expect(skuQueries.every((query) => !query.has("search"))).toBe(true);
+  const categorySearch = screen.getByRole("textbox", {
+    name: "Search categories",
+  });
+  fireEvent.change(categorySearch, { target: { value: "alpha" } });
+  await waitFor(() =>
+    expect(
+      categoryQueries.some((query) => query.get("search") === "alpha"),
+    ).toBe(true),
+  );
+  fireEvent.change(categorySearch, { target: { value: "" } });
+  await waitFor(() =>
+    expect(
+      categoryQueries.filter((query) => !query.has("search")).length,
+    ).toBeGreaterThanOrEqual(3),
+  );
+  const optionSearch = screen.getByRole("textbox", {
+    name: "Search parent categories",
+  });
+  fireEvent.change(optionSearch, { target: { value: "" } });
+  await waitFor(() =>
+    expect(
+      categoryQueries.every(
+        (query) => !query.has("search") || query.get("search") === "alpha",
+      ),
+    ).toBe(true),
+  );
+  fireEvent.change(
+    screen.getByRole("combobox", { name: "Category active filter" }),
+    { target: { value: "true" } },
+  );
+  await waitFor(() =>
+    expect(
+      categoryQueries.some((query) => query.get("active") === "true"),
+    ).toBe(true),
+  );
+  fireEvent.click(screen.getAllByRole("button", { name: "Next" })[0]);
+  await waitFor(() =>
+    expect(categoryQueries.some((query) => query.get("page") === "2")).toBe(
+      true,
+    ),
+  );
+  fireEvent.change(screen.getByLabelText("Search parent categories"), {
+    target: { value: "legacy" },
+  });
+  await waitFor(() =>
+    expect(
+      categoryQueries.some(
+        (query) =>
+          query.get("per_page") === "100" && query.get("search") === "legacy",
+      ),
+    ).toBe(true),
+  );
+  fireEvent.change(
+    screen.getByRole("combobox", { name: "Filter by publication status" }),
+    { target: { value: "review" } },
+  );
+  await waitFor(() =>
+    expect(
+      skuQueries.some((query) => query.get("publication_status") === "review"),
+    ).toBe(true),
+  );
+});
+
+it("recovers an ambiguous create using the frozen body and same idempotency key", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  const received: Array<{ key: string | null; body: unknown }> = [];
+  let postCount = 0;
+  let allowReadRetry = false;
+  server.use(
+    http.get("*/api/v1/admin/categories", () => {
+      if (postCount > 1 && !allowReadRetry) return HttpResponse.error();
+      if (postCount > 1) allowReadRetry = false;
+      return HttpResponse.json({
+        status: true,
+        message: "",
+        data: [],
+        pagination: { ...pagination, total: 0 },
+      });
+    }),
+    http.get("*/api/v1/admin/skus", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [],
+        pagination: { ...pagination, total: 0 },
+      }),
+    ),
+    http.post("*/api/v1/admin/categories", async ({ request }) => {
+      received.push({
+        key: request.headers.get("Idempotency-Key"),
+        body: await request.json(),
+      });
+      postCount++;
+      if (postCount === 1) return HttpResponse.error();
+      return HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: {
+            id: "9001",
+            parent_id: null,
+            name_ar: "فئة",
+            name_en: "Frozen category",
+            regulatory_class: null,
+            active: false,
+            version: 1,
+          },
+        },
+        {
+          status: 201,
+          headers: {
+            ETag: '"category-9001-v1"',
+            Location: "/api/v1/admin/skus/9001",
+          },
+        },
+      );
+    }),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <DraftCatalog
+        access={{
+          read_operations: ["F02-API-007"],
+          write_operations: ["F02-API-009"],
+        }}
+        scope="recovery-test:session-one"
+      />
+    </QueryClientProvider>,
+  );
+  fireEvent.change(screen.getByLabelText("Arabic name"), {
+    target: { value: "فئة" },
+  });
+  fireEvent.change(screen.getByLabelText("English name"), {
+    target: { value: "Frozen category" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save category" }));
+  expect(await screen.findByText(/outcome is unknown/i)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("English name"), {
+    target: { value: "Changed after timeout" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Retry exact create" }));
+  await waitFor(() => expect(postCount).toBe(2));
+  expect(received[1]).toEqual(received[0]);
+  expect(received[0].key).toMatch(
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+  );
+  expect(received[0].body).toEqual({
+    name_ar: "فئة",
+    name_en: "Frozen category",
+    regulatory_class: null,
+    parent_id: null,
+  });
+  expect(
+    await screen.findByText(/Created, but the list could not refresh/i),
+  ).toBeTruthy();
+  expect(
+    (screen.getByLabelText("English name") as HTMLInputElement).value,
+  ).toBe("");
+  allowReadRetry = true;
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  expect(postCount).toBe(2);
+});
+
+it("releases a definitive validation rejection so corrected fields can start a new intent", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  const keys: Array<string | null> = [];
+  let count = 0;
+  server.use(
+    http.get("*/api/v1/admin/categories", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [],
+        pagination: { ...pagination, total: 0 },
+      }),
+    ),
+    http.post("*/api/v1/admin/categories", ({ request }) => {
+      keys.push(request.headers.get("Idempotency-Key"));
+      count++;
+      if (count === 1)
+        return HttpResponse.json(
+          {
+            status: false,
+            message: "Invalid",
+            code: "VALIDATION_ERROR",
+            data: null,
+            errors: { name_en: ["Required"] },
+          },
+          { status: 422 },
+        );
+      return HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: {
+            id: "9002",
+            parent_id: null,
+            name_ar: "فئة",
+            name_en: "Corrected",
+            regulatory_class: null,
+            active: false,
+            version: 1,
+          },
+        },
+        {
+          status: 201,
+          headers: {
+            ETag: '"category-9002-v1"',
+            Location: "/api/v1/admin/categories/9002",
+          },
+        },
+      );
+    }),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <DraftCatalog
+        access={{
+          read_operations: ["F02-API-007"],
+          write_operations: ["F02-API-009"],
+        }}
+        scope="correctable-test:session-one"
+      />
+    </QueryClientProvider>,
+  );
+  fireEvent.change(screen.getByLabelText("Arabic name"), {
+    target: { value: "فئة" },
+  });
+  fireEvent.change(screen.getByLabelText("English name"), {
+    target: { value: "Initial" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save category" }));
+  expect(await screen.findByText(/name_en: Required/i)).toBeTruthy();
+  expect(
+    screen.queryByRole("button", { name: "Retry exact create" }),
+  ).toBeNull();
+  fireEvent.change(screen.getByLabelText("English name"), {
+    target: { value: "Corrected" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save category" }));
+  await waitFor(() => expect(count).toBe(2));
+  expect(keys[0]).not.toBe(keys[1]);
+  expect(await screen.findByText("Saved.")).toBeTruthy();
+});
+
+it("keeps dirty category edits on 412 and explicitly reloads a fresh ETag before reapplying", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  let detailReads = 0;
+  const patchRequests: Array<{ etag: string | null; body: unknown }> = [];
+  const detail = (name: string, version: number) => ({
+    status: true,
+    message: "",
+    data: {
+      id: "1",
+      parent_id: null,
+      name_ar: "الفئة",
+      name_en: name,
+      regulatory_class: null,
+      active: false,
+      version,
+    },
+  });
+  server.use(
+    http.get("*/api/v1/admin/categories", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [
+          {
+            id: "1",
+            parent_id: null,
+            name_ar: "الفئة",
+            name_en: "Original",
+            regulatory_class: null,
+            active: false,
+            version: 1,
+          },
+        ],
+        pagination,
+      }),
+    ),
+    http.get("*/api/v1/admin/categories/1", () => {
+      detailReads++;
+      return HttpResponse.json(
+        detail(
+          detailReads === 1 ? "Original" : "Changed elsewhere",
+          detailReads === 1 ? 1 : 2,
+        ),
+        { headers: { ETag: `"category-1-v${detailReads}"` } },
+      );
+    }),
+    http.patch("*/api/v1/admin/categories/1", async ({ request }) => {
+      patchRequests.push({
+        etag: request.headers.get("If-Match"),
+        body: await request.json(),
+      });
+      if (patchRequests.length === 1)
+        return HttpResponse.json(
+          {
+            status: false,
+            message: "Conflict",
+            code: "VERSION_CONFLICT",
+            data: null,
+          },
+          { status: 412 },
+        );
+      return HttpResponse.json(detail("Unsaved draft reapply", 3), {
+        headers: { ETag: '"category-1-v3"' },
+      });
+    }),
+    http.get("*/api/v1/admin/skus", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [],
+        pagination: { ...pagination, total: 0 },
+      }),
+    ),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <DraftCatalog
+        access={{
+          read_operations: ["F02-API-007", "F02-API-008"],
+          write_operations: ["F02-API-010"],
+        }}
+        scope="conflict-test:session"
+      />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  const name = await screen.findByLabelText("English name");
+  fireEvent.change(name, { target: { value: "Unsaved draft reapply" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save category" }));
+  expect(await screen.findByText(/record changed/i)).toBeTruthy();
+  expect(
+    (screen.getByLabelText("English name") as HTMLInputElement).value,
+  ).toBe("Unsaved draft reapply");
+  fireEvent.click(
+    screen.getByRole("button", { name: "Reload latest version" }),
+  );
+  await waitFor(() => expect(detailReads).toBe(2));
+  expect(
+    (screen.getByLabelText("English name") as HTMLInputElement).value,
+  ).toBe("Unsaved draft reapply");
+  fireEvent.click(screen.getByRole("button", { name: "Save category" }));
+  await waitFor(() => expect(patchRequests.length).toBe(2));
+  expect(patchRequests.map((request) => request.etag)).toEqual([
+    '"category-1-v1"',
+    '"category-1-v2"',
+  ]);
+  expect(patchRequests[1].body).toMatchObject({
+    name_en: "Unsaved draft reapply",
+  });
+  expect(await screen.findByText("Saved.")).toBeTruthy();
+});
+
+it("ignores an older category detail response after a faster selection", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  let finishOlder!: () => void;
+  let olderStarted = false;
+  const older = new Promise<void>((resolve) => {
+    finishOlder = resolve;
+  });
+  const item = (id: string, name: string) => ({
+    status: true,
+    message: "",
+    data: {
+      id,
+      parent_id: null,
+      name_ar: "الفئة",
+      name_en: name,
+      regulatory_class: null,
+      active: false,
+      version: 1,
+    },
+  });
+  server.use(
+    http.get("*/api/v1/admin/categories", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [
+          {
+            id: "1",
+            parent_id: null,
+            name_ar: "الأولى",
+            name_en: "First",
+            regulatory_class: null,
+            active: false,
+            version: 1,
+          },
+          {
+            id: "2",
+            parent_id: null,
+            name_ar: "الثانية",
+            name_en: "Second",
+            regulatory_class: null,
+            active: false,
+            version: 1,
+          },
+        ],
+        pagination: { ...pagination, total: 2 },
+      }),
+    ),
+    http.get("*/api/v1/admin/categories/1", async () => {
+      olderStarted = true;
+      await older;
+      return HttpResponse.json(item("1", "Older detail"), {
+        headers: { ETag: '"category-1-v1"' },
+      });
+    }),
+    http.get("*/api/v1/admin/categories/2", () =>
+      HttpResponse.json(item("2", "Newer detail"), {
+        headers: { ETag: '"category-2-v1"' },
+      }),
+    ),
+    http.get("*/api/v1/admin/skus", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [],
+        pagination: { ...pagination, total: 0 },
+      }),
+    ),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <DraftCatalog
+        access={{
+          read_operations: ["F02-API-007", "F02-API-008"],
+          write_operations: ["F02-API-010"],
+        }}
+        scope="ordering-test:session"
+      />
+    </QueryClientProvider>,
+  );
+  await screen.findByText("First", { selector: "li span" });
+  const editButtons = screen.getAllByRole("button", { name: "Edit" });
+  fireEvent.click(editButtons[0]);
+  await waitFor(() => expect(olderStarted).toBe(true));
+  fireEvent.click(editButtons[1]);
+  expect(
+    ((await screen.findByLabelText("English name")) as HTMLInputElement).value,
+  ).toBe("Newer detail");
+  finishOlder();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(
+    (screen.getByLabelText("English name") as HTMLInputElement).value,
+  ).toBe("Newer detail");
+});
+
+it("clears a pending edit when write capability drops while retaining normal-MFA read access", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  let finishDetail!: () => void;
+  const delayed = new Promise<void>((resolve) => {
+    finishDetail = resolve;
+  });
+  let detailStarted = false;
+  server.use(
+    http.get("*/api/v1/admin/categories", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [
+          {
+            id: "1",
+            parent_id: null,
+            name_ar: "فئة",
+            name_en: "Readable",
+            regulatory_class: null,
+            active: false,
+            version: 1,
+          },
+        ],
+        pagination,
+      }),
+    ),
+    http.get("*/api/v1/admin/categories/1", async () => {
+      detailStarted = true;
+      await delayed;
+      return HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: {
+            id: "1",
+            parent_id: null,
+            name_ar: "فئة",
+            name_en: "Late protected detail",
+            regulatory_class: null,
+            active: false,
+            version: 1,
+          },
+        },
+        { headers: { ETag: '"category-1-v1"' } },
+      );
+    }),
+    http.get("*/api/v1/admin/skus", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [],
+        pagination: { ...pagination, total: 0 },
+      }),
+    ),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const initialAccess = {
+    read_operations: ["F02-API-007", "F02-API-008"],
+    write_operations: ["F02-API-010"],
+  };
+  const view = render(
+    <QueryClientProvider client={client}>
+      <DraftCatalog access={initialAccess} scope="mfa-test:session" />
+    </QueryClientProvider>,
+  );
+  await screen.findByText("Readable", { selector: "li span" });
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  await waitFor(() => expect(detailStarted).toBe(true));
+  view.rerender(
+    <QueryClientProvider client={client}>
+      <DraftCatalog
+        access={{
+          read_operations: ["F02-API-007", "F02-API-008"],
+          write_operations: [],
+        }}
+        scope="mfa-test:session"
+      />
+    </QueryClientProvider>,
+  );
+  finishDetail();
+  await screen.findByRole("button", { name: "View" });
+  expect(screen.queryByLabelText("English name")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "View" }));
+  expect(await screen.findByText(/Category details/i)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Save category" })).toBeNull();
+});
+
+it("creates an SKU once through the shared transport with a strict normalized body and idempotency headers", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  const opaque = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+  let postCount = 0;
+  let received:
+    { key: string | null; body: unknown; method: string } | undefined;
+  let responseHeaders: Headers | undefined;
+  server.use(
+    http.get("*/api/v1/admin/categories", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [
+          {
+            id: "1",
+            parent_id: null,
+            name_ar: "فئة",
+            name_en: "Category",
+            regulatory_class: null,
+            active: false,
+            version: 1,
+          },
+        ],
+        pagination,
+      }),
+    ),
+    http.get("*/api/v1/admin/categories/1", () =>
+      HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: {
+            id: "1",
+            parent_id: null,
+            name_ar: "فئة",
+            name_en: "Category",
+            regulatory_class: null,
+            active: false,
+            version: 1,
+          },
+        },
+        { headers: { ETag: '"category-1-v1"' } },
+      ),
+    ),
+    http.get("*/api/v1/admin/skus", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [],
+        pagination: { ...pagination, total: 0 },
+      }),
+    ),
+    http.post("*/api/v1/admin/skus", async ({ request }) => {
+      postCount++;
+      received = {
+        key: request.headers.get("Idempotency-Key"),
+        body: await request.json(),
+        method: request.method,
+      };
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      responseHeaders = new Headers({
+        Location: `/api/v1/admin/skus/${opaque}`,
+        ETag: `"sku-${opaque}-v1"`,
+      });
+      return HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: {
+            id: opaque,
+            sku_code: "DNT-NEW",
+            category_id: "1",
+            name_ar: "أداة",
+            name_en: "New tool",
+            description_ar: null,
+            description_en: null,
+            brand: null,
+            shade: null,
+            pack_variant: "Single",
+            pack_units: null,
+            tracking_mode: "batch",
+            expiry_required: true,
+            min_remaining_days: null,
+            low_stock_threshold: null,
+            near_expiry_days: null,
+            publication_status: "draft",
+            current_price: null,
+            currency: "EGP",
+            version: 1,
+            images: [],
+            documents: [],
+          },
+        },
+        { status: 201, headers: responseHeaders },
+      );
+    }),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <DraftCatalog
+        access={{
+          read_operations: ["F02-API-007", "F02-API-011"],
+          write_operations: ["F02-API-013"],
+        }}
+        scope="sku-create-test:session"
+      />
+    </QueryClientProvider>,
+  );
+  await waitFor(() =>
+    expect(
+      screen.getByLabelText("SKU category").querySelector('option[value="1"]'),
+    ).not.toBeNull(),
+  );
+  fireEvent.change(screen.getByLabelText("SKU code"), {
+    target: { value: "DNT-NEW" },
+  });
+  fireEvent.change(screen.getByRole("combobox", { name: "SKU category" }), {
+    target: { value: "1" },
+  });
+  fireEvent.change(screen.getByLabelText("Arabic name"), {
+    target: { value: "أداة" },
+  });
+  fireEvent.change(screen.getByLabelText("English name"), {
+    target: { value: "New tool" },
+  });
+  fireEvent.change(screen.getByLabelText("Pack variant"), {
+    target: { value: "Single" },
+  });
+  const submit = screen.getByRole("button", { name: "Save SKU" });
+  fireEvent.click(submit);
+  fireEvent.click(submit);
+  await waitFor(() => expect(postCount).toBe(1));
+  expect(received?.method).toBe("POST");
+  expect(received?.key).toMatch(
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+  );
+  expect(received?.body).toEqual({
+    sku_code: "DNT-NEW",
+    category_id: "1",
+    name_ar: "أداة",
+    name_en: "New tool",
+    description_ar: null,
+    description_en: null,
+    brand: null,
+    shade: null,
+    pack_variant: "Single",
+    pack_units: null,
+    tracking_mode: "batch",
+    expiry_required: true,
+    min_remaining_days: null,
+    low_stock_threshold: null,
+    near_expiry_days: null,
+  });
+  expect(responseHeaders?.get("Location")).toBe(`/api/v1/admin/skus/${opaque}`);
+  expect(responseHeaders?.get("ETag")).toBe(`"sku-${opaque}-v1"`);
+  expect(await screen.findByText("Saved.")).toBeTruthy();
+});
+
+it("edits only a draft SKU with the detail ETag through the shared PATCH transport", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  const opaque = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+  const sku = {
+    id: opaque,
+    sku_code: "DNT-EDIT",
+    category_id: "1",
+    name_ar: "أداة",
+    name_en: "Original tool",
+    description_ar: null,
+    description_en: null,
+    brand: null,
+    shade: null,
+    pack_variant: "Single",
+    pack_units: null,
+    tracking_mode: "batch",
+    expiry_required: true,
+    min_remaining_days: null,
+    low_stock_threshold: 0,
+    near_expiry_days: null,
+    publication_status: "draft",
+    current_price: null,
+    currency: "EGP",
+    version: 1,
+    images: [],
+    documents: [],
+  };
+  let patchRequest:
+    { etag: string | null; body: Record<string, unknown> } | undefined;
+  let detailRequestCount = 0;
+  server.use(
+    http.get("*/api/v1/admin/categories", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [
+          {
+            id: "1",
+            parent_id: null,
+            name_ar: "فئة",
+            name_en: "Category",
+            regulatory_class: null,
+            active: false,
+            version: 1,
+          },
+        ],
+        pagination,
+      }),
+    ),
+    http.get("*/api/v1/admin/categories/1", () =>
+      HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: {
+            id: "1",
+            parent_id: null,
+            name_ar: "فئة",
+            name_en: "Category",
+            regulatory_class: null,
+            active: false,
+            version: 1,
+          },
+        },
+        { headers: { ETag: '"category-1-v1"' } },
+      ),
+    ),
+    http.get("*/api/v1/admin/skus", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [sku],
+        pagination,
+      }),
+    ),
+    http.get(/\/api\/v1\/admin\/skus\/[^/]+$/, () => {
+      detailRequestCount++;
+      return HttpResponse.json(
+        { status: true, message: "", data: sku },
+        { headers: { ETag: '"sku-01ARZ3NDEKTSV4RRFFQ69G5FAV-v1"' } },
+      );
+    }),
+    http.patch(/\/api\/v1\/admin\/skus\/[^/]+$/, async ({ request }) => {
+      patchRequest = {
+        etag: request.headers.get("If-Match"),
+        body: (await request.json()) as Record<string, unknown>,
+      };
+      return HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: { ...sku, name_en: "Updated tool", version: 2 },
+        },
+        { headers: { ETag: '"sku-01ARZ3NDEKTSV4RRFFQ69G5FAV-v2"' } },
+      );
+    }),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <DraftCatalog
+        access={{
+          read_operations: [
+            "F02-API-007",
+            "F02-API-008",
+            "F02-API-011",
+            "F02-API-012",
+          ],
+          write_operations: ["F02-API-014"],
+        }}
+        scope="sku-edit-test:session"
+      />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  await waitFor(() => expect(detailRequestCount).toBe(1));
+  expect(await screen.findByText("Edit draft SKU")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("English name"), {
+    target: { value: "Updated tool" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save SKU" }));
+  await waitFor(() => expect(patchRequest).toBeDefined());
+  expect(patchRequest?.etag).toBe('"sku-01ARZ3NDEKTSV4RRFFQ69G5FAV-v1"');
+  expect(patchRequest?.body).toMatchObject({
+    category_id: "1",
+    name_en: "Updated tool",
+    low_stock_threshold: 0,
+    pack_units: null,
+  });
+  expect(await screen.findByText("Saved.")).toBeTruthy();
 });

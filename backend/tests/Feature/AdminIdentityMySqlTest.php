@@ -192,11 +192,24 @@ final class AdminIdentityMySqlTest extends TestCase
             ->assertJsonPath('data.description_en', null)->assertJsonPath('data.version', 3);
         $this->exchange('GET', self::BASE.'/skus?search=dnt&per_page=20')->assertOk()
             ->assertJsonPath('pagination.total', 1)->assertJsonPath('data.0.id', $publicId);
+        $this->exchange('GET', self::BASE.'/skus?category_id='.$categoryId.'&publication_status=draft&sort_direction=asc')->assertOk()
+            ->assertJsonPath('pagination.total', 1)->assertJsonPath('data.0.id', $publicId);
+        $this->exchange('GET', self::BASE.'/skus?search=%20dnt%20')->assertOk()->assertJsonPath('pagination.total', 1);
+        $this->exchange('GET', self::BASE.'/skus?search=%25')->assertOk()->assertJsonPath('pagination.total', 0);
+        $this->exchange('GET', self::BASE.'/categories?search=Filling')->assertOk()->assertJsonPath('pagination.total', 1);
+        $this->exchange('GET', self::BASE.'/categories?search='.rawurlencode('أدوات'))->assertOk()->assertJsonPath('pagination.total', 1);
+        $this->exchange('GET', self::BASE.'/categories?page=99&per_page=100')->assertOk()->assertJsonPath('data', []);
+        $this->exchange('GET', self::BASE.'/categories?active=1')->assertUnprocessable();
+        $this->exchange('GET', self::BASE.'/categories?sort_direction=sideways')->assertUnprocessable();
+        $this->exchange('GET', self::BASE.'/categories?per_page=101')->assertUnprocessable();
+        $this->exchange('GET', self::BASE.'/categories?search='.str_repeat('x', 101))->assertUnprocessable();
         $this->exchange('GET', self::BASE.'/skus?unknown=1')->assertUnprocessable()
             ->assertJsonPath('errors.unknown.0', __('api.VALIDATION_ERROR'));
         $this->exchange('GET', self::BASE.'/skus?sort_by=internal_id')->assertUnprocessable()
             ->assertJsonPath('errors.sort_by.0', __('api.VALIDATION_ERROR'));
         $this->exchange('GET', self::BASE.'/categories?parent_id=null')->assertUnprocessable()
+            ->assertJsonPath('errors.parent_id.0', __('api.VALIDATION_ERROR'));
+        $this->exchange('GET', self::BASE.'/categories?parent_id=18446744073709551616')->assertUnprocessable()
             ->assertJsonPath('errors.parent_id.0', __('api.VALIDATION_ERROR'));
         $this->exchange('GET', self::BASE.'/skus?search=dnt&%73earch=other')->assertUnprocessable();
         $duplicateCode = $skuBody;
@@ -232,6 +245,8 @@ final class AdminIdentityMySqlTest extends TestCase
         $rootId = $root->json('data.id');
         $child = $this->exchange('POST', self::BASE.'/categories', ['parent_id' => $rootId, 'name_ar' => 'ب', 'name_en' => 'B'],
             ['HTTP_IDEMPOTENCY_KEY' => '123e4567-e89b-42d3-a456-426614174009'])->assertCreated();
+        $this->exchange('GET', self::BASE.'/categories?parent_id='.$rootId.'&active=false')->assertOk()
+            ->assertJsonPath('pagination.total', 1)->assertJsonPath('data.0.id', $child->json('data.id'));
         $this->exchange('PATCH', self::BASE.'/categories/'.$rootId, ['parent_id' => $child->json('data.id')],
             ['HTTP_IF_MATCH' => $root->headers->get('ETag')])->assertUnprocessable();
         $armed = true;
@@ -467,6 +482,10 @@ final class AdminIdentityMySqlTest extends TestCase
             ->assertJsonPath('data.owner_security_access.staff_onboarding', false);
         $this->exchange('POST', self::BASE.'/users', ['username' => 'blocked', 'display_name' => 'Blocked'],
             ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertForbidden()->assertJsonPath('code', 'MFA_REQUIRED');
+        $this->exchange('GET', self::BASE.'/categories')->assertOk();
+        $this->exchange('POST', self::BASE.'/categories', ['name_ar' => 'مرفوضة', 'name_en' => 'Fresh proof required'],
+            ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertForbidden()->assertJsonPath('code', 'MFA_REQUIRED');
+        $this->assertDatabaseMissing('categories', ['name_en' => 'Fresh proof required']);
         $this->travel(24)->minutes();
         $this->exchange('GET', self::BASE.'/users')->assertOk();
         $this->travel(29)->minutes();

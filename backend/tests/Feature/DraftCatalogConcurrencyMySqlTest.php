@@ -1,0 +1,365 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Identity\AdminIdentity;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use Tests\TestCase;
+
+final class DraftCatalogConcurrencyMySqlTest extends TestCase
+{
+    private const BASE = '/api/v1/admin';
+
+    private const PASSWORD = 'Synthetic phrase with spaces 2026';
+
+    private array $cookies = [];
+
+    private ?int $ownerId = null;
+
+    private array $skuIds = [];
+
+    private array $categoryIds = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        if (getenv('DENTAL_MYSQL_TEST') !== '1') {
+            $this->markTestSkipped('Set the explicit isolated MySQL test profile.');
+        }
+        config(['app.key' => 'base64:'.base64_encode(str_repeat('r', 32)), 'cache.default' => 'array']);
+        $this->assertSame('mysql', DB::getDriverName());
+        $this->assertSame('dental_shop_test', DB::getDatabaseName());
+        $this->assertSame('dental_test', config('database.connections.mysql.username'));
+        $this->assertFalse((bool) config('admin_identity.owner_preview'));
+        $this->assertSame(0, DB::table('admin_owner_bootstrap')->count(), 'This test requires a clean synthetic identity schema.');
+    }
+
+    protected function tearDown(): void
+    {
+        if ($this->ownerId !== null && isset($this->app)) {
+            DB::transaction(function (): void {
+                if ($this->categoryIds !== []) {
+                    $ownedSkuIds = DB::table('skus')->whereIn('category_id', $this->categoryIds)->pluck('id')->all();
+                    if ($ownedSkuIds !== []) {
+                        DB::table('idempotency_records')->where('actor_scope', 'admin:'.$this->ownerId)
+                            ->where('operation', 'F02-API-013')->whereIn('result_id', $ownedSkuIds)->delete();
+                        DB::table('audit_events')->where('subject_type', 'sku')->whereIn('subject_id', array_map('strval', $ownedSkuIds))->delete();
+                        DB::table('skus')->whereIn('id', $ownedSkuIds)->delete();
+                    }
+                }
+                foreach ($this->skuIds as $id) {
+                    DB::table('idempotency_records')->where('actor_scope', 'admin:'.$this->ownerId)->delete();
+                    DB::table('audit_events')->where('subject_type', 'sku')->where('subject_id', (string) $id)->delete();
+                    DB::table('skus')->where('id', $id)->delete();
+                }
+                foreach ($this->categoryIds as $id) {
+                    DB::table('audit_events')->where('subject_type', 'category')->where('subject_id', (string) $id)->delete();
+                    DB::table('categories')->where('id', $id)->update(['parent_id' => null]);
+                }
+                DB::table('categories')->whereIn('id', $this->categoryIds)->delete();
+                DB::table('audit_events')->where('actor_admin_id', $this->ownerId)->delete();
+                DB::table('admin_sessions')->where('admin_user_id', $this->ownerId)->delete();
+                DB::table('admin_security_proofs')->where('admin_user_id', $this->ownerId)->delete();
+                DB::table('auth_factors')->where('admin_user_id', $this->ownerId)->delete();
+                DB::table('admin_owner_bootstrap')->where('owner_id', $this->ownerId)->delete();
+                DB::table('admin_role_assignments')->where('admin_user_id', $this->ownerId)->delete();
+                DB::table('admin_roles')->where('code', 'owner')->delete();
+                DB::table('admin_users')->where('id', $this->ownerId)->delete();
+            });
+        }
+        parent::tearDown();
+    }
+
+    public function test_list_omitted_search_and_explicit_empty_search_are_distinct(): void
+    {
+        $this->loginOwner();
+        $this->exchange('GET', self::BASE.'/categories')->assertOk();
+        $this->exchange('GET', self::BASE.'/categories?search=')->assertUnprocessable()
+            ->assertJsonPath('errors.search.0', 'The search field must be a string.');
+        $this->exchange('GET', self::BASE.'/categories?search=%20%20')->assertUnprocessable();
+        $this->exchange('GET', self::BASE.'/skus')->assertOk();
+    }
+
+    public function test_independent_mysql_processes_serialize_catalog_conflicts_and_current_authorization(): void
+    {
+        $this->loginOwner();
+        $categoryA = $this->createCategory('Parent A');
+        $categoryB = $this->createCategory('Parent B');
+        $aTag = $this->exchange('GET', self::BASE.'/categories/'.$categoryA)->assertOk()->headers->get('ETag');
+        $bTag = $this->exchange('GET', self::BASE.'/categories/'.$categoryB)->assertOk()->headers->get('ETag');
+        $opposing = $this->race([
+            $this->worker('PATCH', self::BASE.'/categories/'.$categoryA, ['parent_id' => (string) $categoryB], ['HTTP_IF_MATCH' => $aTag]),
+            $this->worker('PATCH', self::BASE.'/categories/'.$categoryB, ['parent_id' => (string) $categoryA], ['HTTP_IF_MATCH' => $bTag]),
+        ]);
+        $this->assertSame([200, 422], collect($opposing)->pluck('status')->sort()->values()->all());
+        $parentMap = DB::table('categories')->whereIn('id', [$categoryA, $categoryB])->pluck('parent_id', 'id');
+        $this->assertFalse((string) $parentMap[$categoryA] === (string) $categoryB && (string) $parentMap[$categoryB] === (string) $categoryA);
+
+        $duplicateKey = ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()];
+        $sameCode = $this->race([
+            $this->worker('POST', self::BASE.'/skus', $this->skuBody($categoryA, 'CaseRace-1'), ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()]),
+            $this->worker('POST', self::BASE.'/skus', $this->skuBody($categoryA, 'caserace-1'), ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()]),
+        ]);
+        $this->assertSame([201, 409], collect($sameCode)->pluck('status')->sort()->values()->all());
+        $duplicateFailure = collect($sameCode)->firstWhere('status', 409);
+        $this->assertSame('DUPLICATE_REFERENCE', $duplicateFailure['body']['code']);
+        $this->assertSame(1, DB::table('skus')->whereRaw('sku_code = ?', ['caserace-1'])->count());
+
+        $sameIntentKey = (string) Str::uuid();
+        $sameBody = $this->skuBody($categoryA, 'SameIntent-1');
+        $sameIntent = $this->race([
+            $this->worker('POST', self::BASE.'/skus', $sameBody, ['HTTP_IDEMPOTENCY_KEY' => $sameIntentKey]),
+            $this->worker('POST', self::BASE.'/skus', $sameBody, ['HTTP_IDEMPOTENCY_KEY' => $sameIntentKey]),
+        ]);
+        $this->assertSame([201, 201], collect($sameIntent)->pluck('status')->sort()->values()->all());
+        $this->assertSame($sameIntent[0]['body']['data']['id'], $sameIntent[1]['body']['data']['id']);
+        $this->assertSame('/api/v1/admin/skus/'.$sameIntent[0]['body']['data']['id'], $sameIntent[1]['headers']['Location']);
+        $this->assertSame($sameIntent[0]['headers']['Location'], $sameIntent[1]['headers']['Location']);
+        $this->assertSame($sameIntent[0]['headers']['ETag'], $sameIntent[1]['headers']['ETag']);
+        $this->assertSame($sameIntent[0]['headers']['ETag'], $sameIntent[1]['headers']['ETag']);
+        $this->assertSame(1, DB::table('skus')->where('sku_code', 'SameIntent-1')->count());
+        $this->assertSame(1, DB::table('idempotency_records')->where('request_key', strtolower($sameIntentKey))->count());
+        $replayedId = $sameIntent[0]['body']['data']['id'];
+        $replayedRow = DB::table('skus')->where('public_id', $replayedId)->first();
+        $this->skuIds[] = $replayedRow->id;
+        $currentTag = $this->exchange('GET', self::BASE.'/skus/'.$replayedId)->assertOk()->headers->get('ETag');
+        $this->exchange('PATCH', self::BASE.'/skus/'.$replayedId, ['name_en' => 'Edited after create'], ['HTTP_IF_MATCH' => $currentTag])->assertOk();
+        $replayAfterEdit = $this->exchange('POST', self::BASE.'/skus', $sameBody, ['HTTP_IDEMPOTENCY_KEY' => $sameIntentKey])->assertCreated();
+        $currentDetail = $this->exchange('GET', self::BASE.'/skus/'.$replayedId)->assertOk();
+        $this->assertSame($replayedId, $replayAfterEdit->json('data.id'));
+        $this->assertSame('Edited after create', $replayAfterEdit->json('data.name_en'));
+        $this->assertSame($currentDetail->headers->get('ETag'), $replayAfterEdit->headers->get('ETag'));
+        $this->assertSame(1, DB::table('idempotency_records')->where('request_key', strtolower($sameIntentKey))->count());
+        $createAuditCount = DB::table('audit_events')->where('subject_type', 'sku')->where('subject_id', (string) $replayedRow->id)
+            ->where('event_type', 'catalog.sku_changed')->count();
+        $this->assertSame(2, $createAuditCount, 'One create and one explicit patch audit exist; replay adds none.');
+
+        $conflictKey = (string) Str::uuid();
+        $conflict = $this->race([
+            $this->worker('POST', self::BASE.'/skus', $this->skuBody($categoryA, 'Conflict-A'), ['HTTP_IDEMPOTENCY_KEY' => $conflictKey]),
+            $this->worker('POST', self::BASE.'/skus', $this->skuBody($categoryA, 'Conflict-B'), ['HTTP_IDEMPOTENCY_KEY' => $conflictKey]),
+        ]);
+        $this->assertSame([201, 409], collect($conflict)->pluck('status')->sort()->values()->all());
+        $this->assertSame(1, collect($conflict)->where('status', 409)->first()['body']['code'] === 'IDEMPOTENCY_CONFLICT' ? 1 : 0);
+
+        $target = $this->createSku($categoryA, 'StaleRace-1');
+        $targetBody = $this->exchange('GET', self::BASE.'/skus/'.$target)->assertOk();
+        $etag = $targetBody->headers->get('ETag');
+        $stale = $this->race([
+            $this->worker('PATCH', self::BASE.'/skus/'.$target, ['name_en' => 'Patch A'], ['HTTP_IF_MATCH' => $etag]),
+            $this->worker('PATCH', self::BASE.'/skus/'.$target, ['name_en' => 'Patch B'], ['HTTP_IF_MATCH' => $etag]),
+        ]);
+        $this->assertSame([200, 412], collect($stale)->pluck('status')->sort()->values()->all());
+        $this->assertSame(2, DB::table('skus')->where('public_id', $target)->value('version'));
+
+        $this->assertLockTimeGrantRevocationDeniesWaitingCreate($categoryA);
+    }
+
+    private function assertLockTimeGrantRevocationDeniesWaitingCreate(string $categoryId): void
+    {
+        $this->app->make(AdminIdentity::class)->ensureSynthetic();
+        DB::beginTransaction();
+        DB::table('admin_users')->where('id', $this->ownerId)->lockForUpdate()->first();
+        $workers = $this->startWorkers([
+            $this->worker('POST', self::BASE.'/categories', ['name_ar' => 'مرفوض', 'name_en' => 'Denied while waiting'], ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()]),
+        ]);
+        try {
+            $this->waitForSessionSnapshots($workers['barrier']);
+            $role = DB::table('admin_roles')->where('code', 'owner')->lockForUpdate()->first();
+            $codes = json_decode($role->permission_codes, true, flags: JSON_THROW_ON_ERROR);
+            DB::table('admin_roles')->where('id', $role->id)->update(['permission_codes' => json_encode(array_values(array_diff($codes, ['F02-API-009'])), JSON_THROW_ON_ERROR)]);
+            DB::table('admin_users')->where('id', $this->ownerId)->increment('auth_version');
+            DB::table('admin_sessions')->where('admin_user_id', $this->ownerId)->whereNull('revoked_at')->update(['revoked_at' => now()]);
+            DB::table('audit_events')->insert(['created_at' => now(), 'occurred_at' => now(), 'actor_type' => 'system',
+                'subject_type' => 'admin', 'subject_id' => (string) $this->ownerId, 'event_type' => 'test.grant_revoked',
+                'correlation_id' => (string) Str::uuid(), 'safe_metadata' => json_encode(['operation' => 'F02-API-009'])]);
+            DB::commit();
+            file_put_contents($workers['barrier'].DIRECTORY_SEPARATOR.'release', 'release', LOCK_EX);
+            $result = $this->collectWorkers($workers);
+            $this->assertSame(401, $result[0]['status']);
+            $this->assertSame(0, DB::table('categories')->where('name_en', 'Denied while waiting')->count());
+            $this->assertSame(0, DB::table('idempotency_records')->where('operation', 'F02-API-009')->where('request_key', $workers['request_keys'][0])->count());
+        } finally {
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+            $this->releaseWorkers($workers);
+        }
+    }
+
+    private function loginOwner(): void
+    {
+        $this->app->make(AdminIdentity::class)->bootstrap('catalog-race-owner', 'Catalog Race Owner', self::PASSWORD);
+        $this->ownerId = (int) DB::table('admin_users')->where('username', 'catalog-race-owner')->value('id');
+        $this->exchange('GET', '/sanctum/admin/csrf-cookie')->assertNoContent();
+        $this->exchange('POST', self::BASE.'/auth/login', ['username' => 'catalog-race-owner', 'password' => self::PASSWORD])
+            ->assertOk()->assertJsonPath('data.stage', 'enrollment_required');
+        $this->exchange('POST', self::BASE.'/auth/mfa/enrollment/start')->assertOk();
+        $encrypted = DB::table('auth_factors')->where('enrollment_state', 'pending')->value('secret_ciphertext');
+        $raw = base64_decode(Crypt::decryptString($encrypted));
+        $proof = $this->totp($raw);
+        $this->exchange('POST', self::BASE.'/auth/mfa/enrollment', ['proof' => $proof])->assertOk();
+        $this->travel(30)->seconds();
+        $this->exchange('GET', '/sanctum/admin/csrf-cookie')->assertNoContent();
+        $this->exchange('POST', self::BASE.'/auth/login', ['username' => 'catalog-race-owner', 'password' => self::PASSWORD])
+            ->assertOk()->assertJsonPath('data.stage', 'mfa_required');
+        $challenge = $this->exchange('POST', self::BASE.'/auth/mfa/challenges')->assertOk()->json('data.challenge_id');
+        $encrypted = DB::table('auth_factors')->where('enrollment_state', 'active')->value('secret_ciphertext');
+        $raw = base64_decode(Crypt::decryptString($encrypted));
+        $this->exchange('POST', self::BASE.'/auth/mfa/challenges/'.$challenge.'/verify', ['proof' => $this->totp($raw)])->assertOk();
+    }
+
+    private function createCategory(string $name): string
+    {
+        $response = $this->exchange('POST', self::BASE.'/categories', ['name_ar' => 'فئة '.$name, 'name_en' => $name],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $id = (string) $response->json('data.id');
+        $this->categoryIds[] = $id;
+
+        return $id;
+    }
+
+    private function createSku(string $categoryId, string $code): string
+    {
+        $response = $this->exchange('POST', self::BASE.'/skus', $this->skuBody($categoryId, $code),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $publicId = $response->json('data.id');
+        $this->skuIds[] = DB::table('skus')->where('public_id', $publicId)->value('id');
+
+        return $publicId;
+    }
+
+    private function skuBody(string $categoryId, string $code): array
+    {
+        return ['sku_code' => $code, 'category_id' => (string) $categoryId, 'name_ar' => 'صنف اختبار', 'name_en' => 'Race SKU',
+            'description_ar' => null, 'description_en' => null, 'brand' => null, 'shade' => null, 'pack_variant' => 'Single',
+            'pack_units' => 1, 'tracking_mode' => 'untracked', 'expiry_required' => false, 'min_remaining_days' => null,
+            'low_stock_threshold' => 0, 'near_expiry_days' => null];
+    }
+
+    private function worker(string $method, string $path, array $body, array $headers = []): array
+    {
+        return ['method' => $method, 'path' => $path, 'body' => $body, 'headers' => $headers,
+            'cookies' => $this->cookies, 'csrf' => $this->cookies[AdminIdentity::CSRF]];
+    }
+
+    private function race(array $requests): array
+    {
+        $workers = $this->startWorkers($requests);
+        file_put_contents($workers['barrier'].DIRECTORY_SEPARATOR.'release', 'release', LOCK_EX);
+
+        return $this->collectWorkers($workers);
+    }
+
+    private function startWorkers(array $requests): array
+    {
+        if (! function_exists('proc_open')) {
+            $this->fail('Independent PHP processes are required for catalog race acceptance.');
+        }
+        $input = sys_get_temp_dir().DIRECTORY_SEPARATOR.'f02-catalog-input-'.bin2hex(random_bytes(8)).'.json';
+        $barrier = sys_get_temp_dir().DIRECTORY_SEPARATOR.'f02-catalog-barrier-'.bin2hex(random_bytes(8));
+        mkdir($barrier);
+        file_put_contents($input, json_encode(['workers' => array_combine(range(1, count($requests)), $requests)], JSON_THROW_ON_ERROR));
+        $processes = [];
+        $pipes = [];
+        foreach (array_keys($requests) as $index => $_request) {
+            $id = $index + 1;
+            $process = proc_open([PHP_BINARY, __DIR__.'/../Support/draft_catalog_worker.php', $input, $barrier, (string) $id],
+                [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $workerPipes, dirname(__DIR__, 2));
+            $this->assertIsResource($process);
+            fclose($workerPipes[0]);
+            $processes[$id] = $process;
+            $pipes[$id] = $workerPipes;
+        }
+        $this->waitForSessionSnapshots($barrier, count($requests));
+
+        return ['barrier' => $barrier, 'input' => $input, 'processes' => $processes, 'pipes' => $pipes,
+            'request_keys' => array_map(static fn (array $request): string => strtolower((string) ($request['headers']['HTTP_IDEMPOTENCY_KEY'] ?? '')), $requests)];
+    }
+
+    private function waitForSessionSnapshots(string $barrier, int $count = 1): void
+    {
+        $deadline = microtime(true) + 30;
+        do {
+            $ready = glob($barrier.DIRECTORY_SEPARATOR.'*.session-read') ?: [];
+            if (count($ready) >= $count) {
+                return;
+            }
+            usleep(1000);
+        } while (microtime(true) < $deadline);
+        $this->fail('Workers did not reach the post-session-read transaction barrier.');
+    }
+
+    private function collectWorkers(array $workers): array
+    {
+        $results = [];
+        try {
+            foreach ($workers['processes'] as $id => $process) {
+                $stdout = stream_get_contents($workers['pipes'][$id][1]);
+                $stderr = stream_get_contents($workers['pipes'][$id][2]);
+                fclose($workers['pipes'][$id][1]);
+                fclose($workers['pipes'][$id][2]);
+                $status = proc_close($process);
+                $this->assertSame(0, $status, 'Worker '.$id.' failed: '.$stderr);
+                $results[] = json_decode($stdout, true, flags: JSON_THROW_ON_ERROR);
+            }
+
+            return $results;
+        } finally {
+            $this->releaseWorkers($workers);
+        }
+    }
+
+    private function releaseWorkers(array $workers): void
+    {
+        if (isset($workers['barrier']) && is_dir($workers['barrier'])) {
+            file_put_contents($workers['barrier'].DIRECTORY_SEPARATOR.'release', 'release', LOCK_EX);
+            foreach ($workers['pipes'] ?? [] as $id => $pipes) {
+                foreach ([1, 2] as $index) {
+                    if (isset($pipes[$index]) && is_resource($pipes[$index])) {
+                        fclose($pipes[$index]);
+                    }
+                }
+                if (isset($workers['processes'][$id]) && is_resource($workers['processes'][$id])) {
+                    proc_terminate($workers['processes'][$id]);
+                }
+            }
+            foreach (glob($workers['barrier'].DIRECTORY_SEPARATOR.'*') ?: [] as $file) {
+                @unlink($file);
+            }
+            @rmdir($workers['barrier']);
+        }
+        if (isset($workers['input'])) {
+            @unlink($workers['input']);
+        }
+    }
+
+    private function exchange(string $method, string $path, array $body = [], array $extra = []): TestResponse
+    {
+        $server = $extra + ['HTTP_ORIGIN' => config('admin_identity.origin'), 'HTTP_ACCEPT' => 'application/json',
+            'HTTP_X_ADMIN_CSRF' => $this->cookies[AdminIdentity::CSRF] ?? '', 'CONTENT_TYPE' => 'application/json'];
+        $response = $this->call($method, $path, [], $this->cookies, [], $server,
+            $method === 'GET' ? null : json_encode((object) $body, JSON_THROW_ON_ERROR));
+        foreach ($response->headers->getCookies() as $cookie) {
+            $value = $cookie->getValue();
+            if ($value === null || $value === '') {
+                unset($this->cookies[$cookie->getName()]);
+            } else {
+                $this->cookies[$cookie->getName()] = $value;
+            }
+        }
+
+        return $response;
+    }
+
+    private function totp(string $raw): string
+    {
+        $digest = hash_hmac('sha1', pack('J', intdiv(now()->timestamp, 30)), $raw, true);
+        $binary = unpack('N', substr($digest, ord($digest[19]) & 15, 4))[1];
+
+        return sprintf('%06d', ($binary & 0x7FFFFFFF) % 1000000);
+    }
+}

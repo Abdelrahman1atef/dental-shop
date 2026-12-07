@@ -23,10 +23,14 @@ final class AdminIdentity
     {
         abort_unless(app()->environment('testing') && config('admin_identity.enabled')
             && DB::getDriverName() === 'mysql' && DB::getDatabaseName() === 'dental_shop_test'
+            && config('database.connections.mysql.database') === 'dental_shop_test'
             && config('database.connections.mysql.host') === '127.0.0.1'
             && (
                 (config('admin_identity.owner_preview') !== true
-                    && (int) config('database.connections.mysql.port') === (int) env('DENTAL_MYSQL_TEST_PORT', 3308))
+                    && (int) config('database.connections.mysql.port') === (int) env('DENTAL_MYSQL_TEST_PORT', 3308)
+                    && config('database.connections.mysql.username') === 'dental_test'
+                    && config('database.connections.mysql.password') === 'synthetic-local-test'
+                    && ! config('database.connections.mysql.unix_socket'))
                 || (config('admin_identity.owner_preview') === true
                     && (int) config('database.connections.mysql.port') === 3309
                     && config('database.connections.mysql.username') === 'dental_preview'

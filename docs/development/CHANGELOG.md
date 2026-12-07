@@ -155,3 +155,9 @@
 - Improved the Admin Web draft catalog with scoped TanStack Query, paged search/sort, typed Zod payload/response validation, explicit detail-read checks, and stable in-memory create intents.
 - Corrected the test worker to honor the disposable MySQL port. Local full backend and Admin Web suites now pass as recorded in TEST_EVIDENCE.
 - Independent acceptance remains CHANGES_REQUIRED: CAT-A01..04 race barriers, complete auth/replay and unknown-outcome UI journeys remain incomplete. Stage B 015 and 022/023 remain policy-blocked; media/evidence operations remain deferred synthetic implementation. All operational gates stay OPEN.
+
+## 2026-12-07 — F02-DRAFT-01 focused final acceptance continuation
+
+- Corrected empty optional search serialization, category/SKU filters and selectors, typed public identifiers, frozen create-intent recovery, authorization-context fencing, refresh-after-commit handling and explicit 412 reload/reapply behavior in the existing Admin Web flow.
+- Added actual MSW/shared-transport assertions and independent MySQL 8.4 process/barrier tests for opposing category moves, duplicate SKU codes, idempotent create/replay and conflict, stale PATCH and lock-time grant/session revocation. Rehearsed upgrade from a populated accepted identity schema.
+- Recorded exact CAT-A01..04 evidence and residual gaps. Local checks do not equal independent review; Stage A remains CHANGES_REQUIRED, Stage B is separately deferred/blocked per approved prerequisites, and operational gates remain open.
