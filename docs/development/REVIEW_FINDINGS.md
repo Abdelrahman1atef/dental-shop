@@ -346,3 +346,10 @@ Named local results and exact commands are recorded in [R13–R15 test evidence]
 ## F02-DRAFT-01 — Stage A owner acceptance and Stage B authorization (2026-12-07)
 
 [DR-F02-DRAFT-003](../governance/approvals/OWNER_DECISIONS_2026-12-07_CATALOG_STAGE_A_ACCEPTANCE.md) accepts Stage A at `871585fb143b1b2948dd43d9d7b8c1c1621dc2ad` after independent source review and owner acceptance. CAT-A01..04 and R13–R15 accepted for exercised synthetic scope. Local 74 Laravel passed/1 skip, 1303 assertions, 61 Admin Web passed; independent execution, CI, browser/device and operational evidence NOT RUN. No F02 DONE or gate closure. Continue only [Stage B private evidence/media](F02_STAGE_B_IMPLEMENTATION_PROMPT.md): F02-API-018/020/021/026 and catalog-scoped F14-API-022..024; 015 and 022/023 remain policy-blocked. Apply DR-UI-FOUNDATION-001 within feature scope. No successor feature or live services. Historical dispositions superseded only to this extent.
+
+
+## F02-DRAFT-01 — Stage B private evidence/media submission (2026-12-07)
+
+After owner acceptance of Stage A under DR-F02-DRAFT-003, this authorized continuation implements catalog-only private evidence/media operations. Local named evidence is in [TEST_EVIDENCE](TEST_EVIDENCE.md#f02-draft-01--stage-b-private-catalog-evidence-and-media-2026-12-07): 4 focused actual-MySQL tests/151 assertions; full Laravel 79 tests (78 passed, one Firebase emulator skip, 1,454 assertions); Admin Web 62 passed.
+
+The implemented scope is submitted READY_FOR_REVIEW — SYNTHETIC, not independently reviewed or F02 DONE. CAT-B01 remains incomplete for unexecuted B-specific independent process races, staff/customer/wrong-audience/revoked-session cases across routes, and malformed/magic/decode/size boundary corpus. Do not infer those from aggregate counts. CAT-B02 is NOT RUN; 015 and F02-022/023 remain policy-blocked; all operational gates remain OPEN.

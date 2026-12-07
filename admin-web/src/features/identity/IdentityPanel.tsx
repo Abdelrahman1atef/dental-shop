@@ -8,6 +8,7 @@ import {
   clearDraftCatalogIntents,
   DraftCatalog,
 } from "@/features/catalog/DraftCatalog";
+import { clearCatalogEvidenceIntents } from "@/features/catalog/CatalogEvidencePanel";
 
 type DisplayCode = {
   kind: "recovery" | "emergency" | "activation" | "staff";
@@ -766,6 +767,7 @@ export function IdentityPanel() {
             {action(t("Sign out", "تسجيل الخروج"), async () => {
               await identityApi.logout();
               clearDraftCatalogIntents(session.user.id);
+              clearCatalogEvidenceIntents(session.user.id);
               return () => {
                 clear();
                 setSession(null);

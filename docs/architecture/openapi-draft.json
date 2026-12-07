@@ -4678,7 +4678,7 @@
       ],
       "get": {
         "operationId": "F02-API-026",
-        "summary": "Preview a private catalog image (deferred until media prerequisites are available)",
+        "summary": "Preview a private linked draft catalog image",
         "security": [
           {
             "AdminWebSession": []
@@ -4698,7 +4698,7 @@
               "Cache-Control": {
                 "required": true,
                 "schema": {
-                  "const": "private, no-store"
+                  "enum": ["private, no-store", "no-store, private"]
                 }
               },
               "X-Content-Type-Options": {
@@ -4747,6 +4747,794 @@
           },
           "503": {
             "$ref": "#/components/responses/Admin503ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/admin/documents": {
+      "post": {
+        "operationId": "F14-API-022",
+        "summary": "Upload private catalog product evidence",
+        "security": [
+          {
+            "AdminWebSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Admin-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Synthetic catalog evidence operation",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Location": {
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "status",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Evidence"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Admin400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Admin401Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Admin403ForbiddenCsrfFailedMfaRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/Admin404ResourceNotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/Admin429RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Admin500InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Admin503ServiceUnavailable"
+          },
+          "409": {
+            "$ref": "#/components/responses/Admin409IdempotencyConflictRequestInProgressInvalidStateTransition"
+          },
+          "413": {
+            "$ref": "#/components/responses/Admin413TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/Admin415UnsupportedMediaType"
+          }
+        },
+        "x-release-gates": [
+          "DEP-018",
+          "DEP-017",
+          "S03-G03",
+          "S04-G01",
+          "S04-G03"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "file",
+                  "document_type"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "document_type": {
+                    "const": "catalog_product_evidence"
+                  },
+                  "source_label": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 180
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/documents/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "F14-API-023",
+        "summary": "Read catalog product evidence metadata",
+        "security": [
+          {
+            "AdminWebSession": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Synthetic catalog evidence operation",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "status",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Evidence"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Admin400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Admin401Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Admin403ForbiddenCsrfFailedMfaRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/Admin404ResourceNotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/Admin429RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Admin500InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Admin503ServiceUnavailable"
+          }
+        },
+        "x-release-gates": [
+          "DEP-018",
+          "DEP-017",
+          "S03-G03",
+          "S04-G01",
+          "S04-G03"
+        ]
+      }
+    },
+    "/admin/documents/{id}/download": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "F14-API-024",
+        "summary": "Download private catalog product evidence",
+        "security": [
+          {
+            "AdminWebSession": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Synthetic catalog evidence operation",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "enum": ["private, no-store", "no-store, private"]
+                }
+              },
+              "X-Content-Type-Options": {
+                "required": true,
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Admin400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Admin401Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Admin403ForbiddenCsrfFailedMfaRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/Admin404ResourceNotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/Admin429RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Admin500InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Admin503ServiceUnavailable"
+          }
+        },
+        "x-release-gates": [
+          "DEP-018",
+          "DEP-017",
+          "S03-G03",
+          "S04-G01",
+          "S04-G03"
+        ]
+      }
+    },
+    "/admin/skus/{id}/documents": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "F02-API-018",
+        "summary": "Attach evidence to a draft SKU as pending",
+        "security": [
+          {
+            "AdminWebSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Admin-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"sku-[0-9A-HJKMNP-TV-Z]{26}-v[1-9][0-9]*\"$"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Synthetic catalog evidence operation",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "ETag": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"sku-[0-9A-HJKMNP-TV-Z]{26}-v[1-9][0-9]*\"$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "status",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ProductDocument"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Admin400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Admin401Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Admin403ForbiddenCsrfFailedMfaRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/Admin404ResourceNotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/Admin429RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Admin500InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Admin503ServiceUnavailable"
+          },
+          "409": {
+            "$ref": "#/components/responses/Admin409IdempotencyConflictRequestInProgressInvalidStateTransition"
+          },
+          "412": {
+            "$ref": "#/components/responses/Admin412VersionConflict"
+          },
+          "428": {
+            "$ref": "#/components/responses/Admin428PreconditionRequired"
+          }
+        },
+        "x-release-gates": [
+          "DEP-018",
+          "DEP-017",
+          "S03-G03",
+          "S04-G01",
+          "S04-G03"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductDocumentAttach"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/skus/{id}/media": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "F02-API-020",
+        "summary": "Upload private draft SKU media",
+        "security": [
+          {
+            "AdminWebSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Admin-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"sku-[0-9A-HJKMNP-TV-Z]{26}-v[1-9][0-9]*\"$"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Synthetic catalog evidence operation",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "ETag": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"sku-[0-9A-HJKMNP-TV-Z]{26}-v[1-9][0-9]*\"$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "status",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CatalogMedia"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Admin400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Admin401Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Admin403ForbiddenCsrfFailedMfaRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/Admin404ResourceNotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/Admin429RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Admin500InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Admin503ServiceUnavailable"
+          },
+          "409": {
+            "$ref": "#/components/responses/Admin409IdempotencyConflictRequestInProgressInvalidStateTransition"
+          },
+          "412": {
+            "$ref": "#/components/responses/Admin412VersionConflict"
+          },
+          "428": {
+            "$ref": "#/components/responses/Admin428PreconditionRequired"
+          },
+          "413": {
+            "$ref": "#/components/responses/Admin413TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/Admin415UnsupportedMediaType"
+          }
+        },
+        "x-release-gates": [
+          "DEP-018",
+          "DEP-017",
+          "S03-G03",
+          "S04-G01",
+          "S04-G03"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogMediaUpload"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/skus/{id}/media/{media_id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+          }
+        },
+        {
+          "name": "media_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          }
+        }
+      ],
+      "delete": {
+        "operationId": "F02-API-021",
+        "summary": "Unlink private draft SKU media",
+        "security": [
+          {
+            "AdminWebSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Admin-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"sku-[0-9A-HJKMNP-TV-Z]{26}-v[1-9][0-9]*\"$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Synthetic catalog evidence operation",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "ETag": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"sku-[0-9A-HJKMNP-TV-Z]{26}-v[1-9][0-9]*\"$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "status",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Deleted"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Admin400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Admin401Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Admin403ForbiddenCsrfFailedMfaRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/Admin404ResourceNotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/Admin429RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Admin500InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Admin503ServiceUnavailable"
+          },
+          "409": {
+            "$ref": "#/components/responses/Admin409IdempotencyConflictRequestInProgressInvalidStateTransition"
+          },
+          "412": {
+            "$ref": "#/components/responses/Admin412VersionConflict"
+          },
+          "428": {
+            "$ref": "#/components/responses/Admin428PreconditionRequired"
+          }
+        },
+        "x-release-gates": [
+          "DEP-018",
+          "DEP-017",
+          "S03-G03",
+          "S04-G01",
+          "S04-G03"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false
+              }
+            }
           }
         }
       }
@@ -5373,7 +6161,12 @@
           },
           "publication_status": {
             "type": "string",
-            "enum": ["draft", "review", "published", "disabled"]
+            "enum": [
+              "draft",
+              "review",
+              "published",
+              "disabled"
+            ]
           },
           "current_price": {
             "type": "null"
@@ -5729,6 +6522,169 @@
             "maximum": 4294967295
           }
         }
+      },
+      "Evidence": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "mime_type",
+          "byte_size",
+          "document_type",
+          "original_name",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "mime_type": {
+            "type": "string",
+            "enum": [
+              "application/pdf",
+              "image/jpeg",
+              "image/png"
+            ]
+          },
+          "byte_size": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "document_type": {
+            "const": "catalog_product_evidence"
+          },
+          "original_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ProductDocument": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "sku_id",
+          "document_id",
+          "approval_state",
+          "reviewed_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "sku_id": {
+            "type": "string",
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+          },
+          "document_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "approval_state": {
+            "const": "pending"
+          },
+          "reviewed_at": {
+            "type": "null"
+          }
+        }
+      },
+      "CatalogMedia": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "alt_ar",
+          "alt_en",
+          "sort_order",
+          "url"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "alt_ar": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "alt_en": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "sort_order": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "url": {
+            "type": "string",
+            "pattern": "^/api/v1/admin/skus/[0-9A-HJKMNP-TV-Z]{26}/media/[1-9][0-9]{0,19}/preview$"
+          }
+        }
+      },
+      "ProductDocumentAttach": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "document_id"
+        ],
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          }
+        }
+      },
+      "CatalogMediaUpload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary"
+          },
+          "alt_ar": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "alt_en": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "sort_order": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          }
+        }
+      },
+      "Deleted": {
+        "type": "null"
       }
     },
     "responses": {

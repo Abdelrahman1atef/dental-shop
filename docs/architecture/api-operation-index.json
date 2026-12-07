@@ -405,8 +405,9 @@
       "flags": "A; I,V",
       "request": "`{document_id:evidence}`",
       "response": "`ProductDocument` — 201 (existing 200 if specified)",
-      "guardsAndTraceability": "private proof link pending; SKU parent version; duplicate link rejected; FR-CAT-003",
-      "sourceLine": 292
+      "guardsAndTraceability": "Synthetic owner-only: attach existing catalog_product_evidence to draft SKU as pending; parent If-Match, unique link, atomic version/audit/receipt. Never approves evidence.",
+      "sourceLine": 292,
+      "controlledSource": "development/F02_DRAFT_CATALOG_DESIGN_PROPOSED.md"
     },
     {
       "operationId": "F02-API-019",
@@ -427,8 +428,9 @@
       "flags": "A; I,V",
       "request": "`multipart {file:binary,alt_ar?:s255&#124;null,alt_en?:s255&#124;null,sort_order?:int}`",
       "response": "`Media` — 201 (existing 200 if specified)",
-      "guardsAndTraceability": "public catalog image only; image sniff/reencode; never publish evidence; FR-CAT-001/003",
-      "sourceLine": 294
+      "guardsAndTraceability": "Synthetic owner-only: private JPEG/PNG media upload, bounded decode/re-encode, fail-closed scanner, draft SKU If-Match; private preview is F02-API-026.",
+      "sourceLine": 294,
+      "controlledSource": "development/F02_DRAFT_CATALOG_DESIGN_PROPOSED.md"
     },
     {
       "operationId": "F02-API-021",
@@ -438,8 +440,9 @@
       "flags": "A; I,V",
       "request": "`{}`",
       "response": "`Deleted` — 200",
-      "guardsAndTraceability": "unlink public image only; history storage policy DEP-017; FR-CAT-001/003",
-      "sourceLine": 295
+      "guardsAndTraceability": "Synthetic owner-only: draft SKU media unlink under If-Match; retain private bytes and history pending retention approval.",
+      "sourceLine": 295,
+      "controlledSource": "development/F02_DRAFT_CATALOG_DESIGN_PROPOSED.md"
     },
     {
       "operationId": "F02-API-022",
@@ -3023,8 +3026,9 @@
       "flags": "A; I",
       "request": "`multipart {file:binary,document_type:s60,source_label?:s180&#124;null}`",
       "response": "`Evidence` — 201 (existing 200 if specified)",
-      "guardsAndTraceability": "explicit domain evidence upload grant; allowlisted types; private storage and scan/quarantine; financial evidence requires F; FR-AUD-002; DEP-017",
-      "sourceLine": 590
+      "guardsAndTraceability": "Scoped synthetic catalog_product_evidence upload only; explicit owner grant, private storage, allowlist and fail-closed scanner. Other evidence scopes remain under existing F gates and are unimplemented; no generic grant.",
+      "sourceLine": 590,
+      "controlledSource": "development/F02_DRAFT_CATALOG_DESIGN_PROPOSED.md"
     },
     {
       "operationId": "F14-API-023",
@@ -3034,8 +3038,9 @@
       "flags": "A; -",
       "request": "`{}`",
       "response": "`Evidence` — 200",
-      "guardsAndTraceability": "domain-specific scope; not arbitrary document ID; finance F; FR-AUD-002; DEP-017",
-      "sourceLine": 591
+      "guardsAndTraceability": "Scoped synthetic catalog_product_evidence metadata read only; generic evidence access is not implemented.",
+      "sourceLine": 591,
+      "controlledSource": "development/F02_DRAFT_CATALOG_DESIGN_PROPOSED.md"
     },
     {
       "operationId": "F14-API-024",
@@ -3045,8 +3050,9 @@
       "flags": "A; -",
       "request": "`{}`",
       "response": "`binary` — 200",
-      "guardsAndTraceability": "authorize source and finance MFA where needed on every download; Content-Disposition attachment; no public URL; audit; FR-AUD-002; DEP-017",
-      "sourceLine": 592
+      "guardsAndTraceability": "Scoped synthetic catalog_product_evidence private download only; per-request owner authorization and audit. Other evidence scopes retain existing financial/domain controls and remain unimplemented.",
+      "sourceLine": 592,
+      "controlledSource": "development/F02_DRAFT_CATALOG_DESIGN_PROPOSED.md"
     },
     {
       "operationId": "F14-API-025",
@@ -3155,7 +3161,7 @@
       "flags": "A; -",
       "request": "`{}`",
       "response": "`binary image/png or image/jpeg` — 200",
-      "guardsAndTraceability": "DR-F02-DRAFT-002 controlled technical addition; owner normal MFA; explicit catalog preview grant; SKU/media ownership; private no-store same-origin; no redirect or raw storage key; implementation deferred until private media storage/scanner prerequisites are satisfied",
+      "guardsAndTraceability": "DR-F02-DRAFT-002 private same-origin JPEG/PNG preview; owner normal MFA, explicit catalog grant, SKU/media linkage, private no-store/nosniff.",
       "disposition": "controlled",
       "controlledSource": "development/F02_DRAFT_CATALOG_DESIGN_PROPOSED.md"
     }

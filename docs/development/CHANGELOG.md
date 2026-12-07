@@ -178,3 +178,10 @@
 ## F02-DRAFT-01 — Stage A owner acceptance and Stage B authorization (2026-12-07)
 
 [DR-F02-DRAFT-003](../governance/approvals/OWNER_DECISIONS_2026-12-07_CATALOG_STAGE_A_ACCEPTANCE.md) accepts Stage A at `871585fb143b1b2948dd43d9d7b8c1c1621dc2ad` after independent source review and owner acceptance. CAT-A01..04 and R13–R15 accepted for exercised synthetic scope. Local 74 Laravel passed/1 skip, 1303 assertions, 61 Admin Web passed; independent execution, CI, browser/device and operational evidence NOT RUN. No F02 DONE or gate closure. Continue only [Stage B private evidence/media](F02_STAGE_B_IMPLEMENTATION_PROMPT.md): F02-API-018/020/021/026 and catalog-scoped F14-API-022..024; 015 and 022/023 remain policy-blocked. Apply DR-UI-FOUNDATION-001 within feature scope. No successor feature or live services. Historical dispositions superseded only to this extent.
+
+
+## F02-DRAFT-01 — Stage B private evidence and media (2026-12-07)
+
+- Added synthetic-only catalog evidence tables, explicit owner grants, scoped F14 evidence upload/read/download, pending SKU attachment, private media upload/unlink and the already registered F02 preview operation. Historical source contracts remain intact; controlled overlay rows are in the effective index.
+- Added private local storage, bounded image decode/re-encode and metadata stripping, a fail-closed scanner interface with testing-only fixtures, per-key orphan cleanup locks, and an AR/EN Admin Web evidence panel on shared transport. No public URL, generic evidence access, approval, or unsafe physical deletion is exposed.
+- Local evidence: 4 focused MySQL tests/151 assertions; full Laravel 79 tests (78 passed/1 Firebase emulator skip/1,454 assertions); Admin Web 62 passed; quality/OpenAPI/foundation checks passed. Exact limits and per-operation disposition are in [TEST_EVIDENCE](TEST_EVIDENCE.md#f02-draft-01--stage-b-private-catalog-evidence-and-media-2026-12-07). Independent review pending; operational gates remain OPEN.

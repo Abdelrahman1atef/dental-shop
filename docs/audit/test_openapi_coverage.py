@@ -37,7 +37,11 @@ class ContractTests(unittest.TestCase):
         self.assertTrue(defined["F01-API-005"])
         self.assertTrue(defined["F14-API-003"])
         self.assertIn("F01-API-001", defined)
-        self.assertEqual(len(defined), 36)
+        self.assertEqual(len(defined), 42)
+        self.assertTrue({
+            "F02-API-018", "F02-API-020", "F02-API-021",
+            "F14-API-022", "F14-API-023", "F14-API-024",
+        } <= set(defined))
         self.assertEqual(len(self.records), 285)
         self.assertEqual(len(defined) + len(missing), len(self.records))
 

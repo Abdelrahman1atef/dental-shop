@@ -16,7 +16,7 @@ const category = z.strictObject({
   version: z.int().min(1),
 });
 const media = z.strictObject({
-  id: publicSkuId,
+  id,
   alt_ar: z.string().nullable(),
   alt_en: z.string().nullable(),
   sort_order: z.int().nonnegative(),
@@ -26,8 +26,16 @@ const document = z.strictObject({
   id,
   sku_id: publicSkuId,
   document_id: id,
-  approval_state: z.string(),
+  approval_state: z.enum(["pending", "approved", "rejected"]),
   reviewed_at: z.iso.datetime().nullable(),
+});
+const evidence = z.strictObject({
+  id,
+  mime_type: z.enum(["application/pdf", "image/jpeg", "image/png"]),
+  byte_size: id,
+  document_type: z.literal("catalog_product_evidence"),
+  original_name: z.string().nullable(),
+  created_at: z.iso.datetime(),
 });
 const sku = z.strictObject({
   id: publicSkuId,
@@ -55,6 +63,9 @@ const sku = z.strictObject({
 });
 export type Category = z.infer<typeof category>;
 export type Sku = z.infer<typeof sku>;
+export type Evidence = z.infer<typeof evidence>;
+export type Media = z.infer<typeof media>;
+export type ProductDocument = z.infer<typeof document>;
 export const prepareCategoryInput = (value: unknown) =>
   categoryInput.parse(value);
 export const prepareSkuInput = (value: unknown) => skuInput.parse(value);
@@ -169,6 +180,87 @@ export const catalogApi = {
       {
         body: skuInput.partial().parse(body),
         ifMatch: etag,
+      },
+    ),
+  uploadEvidence: (file: File, sourceLabel: string | null, key: string) => {
+    const body = new FormData();
+    body.append("file", file);
+    body.append("document_type", "catalog_product_evidence");
+    if (sourceLabel !== null) body.append("source_label", sourceLabel);
+    return api.mutate("POST", "/admin/documents", success(evidence), {
+      body,
+      idempotencyKey: key,
+    });
+  },
+  evidence: (idValue: string, signal?: AbortSignal) =>
+    api.get(`/admin/documents/${id.parse(idValue)}`, success(evidence), {
+      signal,
+    }),
+  downloadEvidence: (idValue: string, signal?: AbortSignal) =>
+    api.binary(`/admin/documents/${id.parse(idValue)}/download`, {
+      signal,
+      allowedMimeTypes: ["application/pdf", "image/jpeg", "image/png"],
+    }),
+  attachEvidence: (
+    skuId: string,
+    documentId: string,
+    etag: string,
+    key: string,
+  ) =>
+    api.mutate(
+      "POST",
+      `/admin/skus/${publicSkuId.parse(skuId)}/documents`,
+      success(document),
+      {
+        body: { document_id: id.parse(documentId) },
+        ifMatch: etag,
+        idempotencyKey: key,
+      },
+    ),
+  uploadMedia: (
+    skuId: string,
+    file: File,
+    metadata: {
+      alt_ar: string | null;
+      alt_en: string | null;
+      sort_order: number;
+    },
+    etag: string,
+    key: string,
+  ) => {
+    const body = new FormData();
+    body.append("file", file);
+    if (metadata.alt_ar !== null) body.append("alt_ar", metadata.alt_ar);
+    if (metadata.alt_en !== null) body.append("alt_en", metadata.alt_en);
+    body.append("sort_order", String(metadata.sort_order));
+    return api.mutate(
+      "POST",
+      `/admin/skus/${publicSkuId.parse(skuId)}/media`,
+      success(media),
+      {
+        body,
+        ifMatch: etag,
+        idempotencyKey: key,
+      },
+    );
+  },
+  unlinkMedia: (skuId: string, mediaId: string, etag: string, key: string) =>
+    api.mutate(
+      "DELETE",
+      `/admin/skus/${publicSkuId.parse(skuId)}/media/${id.parse(mediaId)}`,
+      success(z.null()),
+      {
+        body: {},
+        ifMatch: etag,
+        idempotencyKey: key,
+      },
+    ),
+  previewMedia: (skuId: string, mediaId: string, signal?: AbortSignal) =>
+    api.binary(
+      `/admin/skus/${publicSkuId.parse(skuId)}/media/${id.parse(mediaId)}/preview`,
+      {
+        signal,
+        allowedMimeTypes: ["image/jpeg", "image/png"],
       },
     ),
 };

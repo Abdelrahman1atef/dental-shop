@@ -11,6 +11,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { localization } from "@/core/localization";
 import { server } from "@/test/setup";
 import { clearDraftCatalogIntents, DraftCatalog } from "./DraftCatalog";
+import { CatalogEvidencePanel } from "./CatalogEvidencePanel";
 
 const pagination = {
   current_page: 1,
@@ -19,6 +20,306 @@ const pagination = {
   total: 1,
   has_more: false,
 };
+
+it("uses shared transport for private evidence, pending attachment, media upload and scoped preview", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  Object.defineProperty(document, "cookie", {
+    configurable: true,
+    value: "__Host-dental-admin-csrf=csrf-fixture",
+  });
+  const opaque = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+  const received: Array<{
+    method: string;
+    path: string;
+    key: string | null;
+    csrf: string | null;
+    etag: string | null;
+    body?: unknown;
+  }> = [];
+  let evidenceRequests = 0;
+  let committedEvidence = 0;
+  server.use(
+    http.post("*/api/v1/admin/documents", async ({ request }) => {
+      const entry = {
+        method: request.method,
+        path: new URL(request.url).pathname,
+        key: request.headers.get("Idempotency-Key"),
+        csrf: request.headers.get("X-Admin-CSRF"),
+        etag: request.headers.get("If-Match"),
+        body: undefined as unknown,
+      };
+      received.push(entry);
+      entry.body = request.headers.get("Content-Type");
+      evidenceRequests++;
+      if (evidenceRequests === 1) {
+        committedEvidence++;
+        return HttpResponse.error();
+      }
+      return HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: {
+            id: "41",
+            mime_type: "application/pdf",
+            byte_size: "128",
+            document_type: "catalog_product_evidence",
+            original_name: "proof.pdf",
+            created_at: "2026-12-07T12:00:00.000Z",
+          },
+        },
+        { status: 201, headers: { Location: "/api/v1/admin/documents/41" } },
+      );
+    }),
+    http.post(
+      `*/api/v1/admin/skus/${opaque}/documents`,
+      async ({ request }) => {
+        received.push({
+          method: request.method,
+          path: new URL(request.url).pathname,
+          key: request.headers.get("Idempotency-Key"),
+          csrf: request.headers.get("X-Admin-CSRF"),
+          etag: request.headers.get("If-Match"),
+          body: await request.json(),
+        });
+        return HttpResponse.json(
+          {
+            status: true,
+            message: "",
+            data: {
+              id: "51",
+              sku_id: opaque,
+              document_id: "41",
+              approval_state: "pending",
+              reviewed_at: null,
+            },
+          },
+          { status: 201, headers: { ETag: `"sku-${opaque}-v2"` } },
+        );
+      },
+    ),
+    http.post(`*/api/v1/admin/skus/${opaque}/media`, async ({ request }) => {
+      received.push({
+        method: request.method,
+        path: new URL(request.url).pathname,
+        key: request.headers.get("Idempotency-Key"),
+        csrf: request.headers.get("X-Admin-CSRF"),
+        etag: request.headers.get("If-Match"),
+        body: request.headers.get("Content-Type"),
+      });
+      return HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: {
+            id: "61",
+            alt_ar: null,
+            alt_en: "Image",
+            sort_order: 0,
+            url: `/api/v1/admin/skus/${opaque}/media/61/preview`,
+          },
+        },
+        { status: 201, headers: { ETag: `"sku-${opaque}-v2"` } },
+      );
+    }),
+    http.get(
+      `*/api/v1/admin/skus/${opaque}/media/62/preview`,
+      ({ request }) => {
+        received.push({
+          method: request.method,
+          path: new URL(request.url).pathname,
+          key: request.headers.get("Idempotency-Key"),
+          csrf: request.headers.get("X-Admin-CSRF"),
+          etag: request.headers.get("If-Match"),
+        });
+        return new HttpResponse(new Uint8Array([137, 80, 78, 71]), {
+          headers: {
+            "Content-Type": "image/png",
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+          },
+        });
+      },
+    ),
+  );
+  const originalCreate = URL.createObjectURL;
+  const originalRevoke = URL.revokeObjectURL;
+  Object.defineProperty(URL, "createObjectURL", {
+    configurable: true,
+    value: () => "blob:catalog-fixture",
+  });
+  Object.defineProperty(URL, "revokeObjectURL", {
+    configurable: true,
+    value: () => undefined,
+  });
+  const sku = {
+    id: opaque,
+    sku_code: "MEDIA-1",
+    category_id: "1",
+    name_ar: "صنف",
+    name_en: "SKU",
+    description_ar: null,
+    description_en: null,
+    brand: null,
+    shade: null,
+    pack_variant: "Single",
+    pack_units: null,
+    tracking_mode: "batch" as const,
+    expiry_required: true,
+    min_remaining_days: null,
+    low_stock_threshold: null,
+    near_expiry_days: null,
+    publication_status: "draft" as const,
+    current_price: null,
+    currency: "EGP" as const,
+    version: 1,
+    images: [
+      {
+        id: "62",
+        alt_ar: null,
+        alt_en: "Existing image",
+        sort_order: 0,
+        url: `/api/v1/admin/skus/${opaque}/media/62/preview`,
+      },
+    ],
+    documents: [
+      {
+        id: "52",
+        sku_id: opaque,
+        document_id: "41",
+        approval_state: "pending" as const,
+        reviewed_at: null,
+      },
+    ],
+  };
+  const onUpdated = async () => undefined;
+  render(
+    <CatalogEvidencePanel
+      sku={sku}
+      etag={`"sku-${opaque}-v1"`}
+      scope={`owner-${crypto.randomUUID()}:catalog-evidence`}
+      onUpdated={onUpdated}
+      access={{
+        read_operations: ["F14-API-023", "F14-API-024", "F02-API-026"],
+        write_operations: [
+          "F14-API-022",
+          "F02-API-018",
+          "F02-API-020",
+          "F02-API-021",
+        ],
+      }}
+    />,
+  );
+  fireEvent.change(screen.getByLabelText("Evidence file"), {
+    target: {
+      files: [new File(["%PDF-1.4"], "proof.pdf", { type: "application/pdf" })],
+    },
+  });
+  fireEvent.change(screen.getByLabelText("Source label"), {
+    target: { value: "Synthetic vendor" },
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Upload private evidence" }),
+  );
+  expect(
+    await screen.findByText("Outcome unknown. Retry the exact saved upload."),
+  ).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Source label"), {
+    target: { value: "Changed after dispatch" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Retry exact upload" }));
+  await waitFor(() =>
+    expect(
+      received.some((request) => request.path === "/api/v1/admin/documents"),
+    ).toBe(true),
+  );
+  expect(
+    await screen.findByText(
+      "Evidence uploaded privately. Attach it to this SKU when ready.",
+    ),
+  ).toBeTruthy();
+  expect(evidenceRequests).toBe(2);
+  expect(committedEvidence).toBe(1);
+  fireEvent.click(
+    screen.getByRole("button", { name: "Attach pending evidence" }),
+  );
+  await waitFor(() =>
+    expect(
+      received.some(
+        (request) =>
+          request.path.endsWith("/documents") &&
+          request.method === "POST" &&
+          request.body &&
+          JSON.stringify(request.body).includes('"document_id":"41"'),
+      ),
+    ).toBe(true),
+  );
+  fireEvent.change(screen.getByLabelText("Image file"), {
+    target: {
+      files: [
+        new File([new Uint8Array([1, 2])], "image.png", { type: "image/png" }),
+      ],
+    },
+  });
+  fireEvent.change(screen.getByLabelText("English alternative text"), {
+    target: { value: "Image" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Upload image" }));
+  await waitFor(() =>
+    expect(
+      received.some((request) =>
+        request.path.endsWith(`/skus/${opaque}/media`),
+      ),
+    ).toBe(true),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Preview" }));
+  expect(
+    await screen.findByRole("img", { name: "Private catalog image preview" }),
+  ).toBeTruthy();
+  const upload = received.find(
+    (request) => request.path === "/api/v1/admin/documents",
+  );
+  const evidenceRetries = received.filter(
+    (request) => request.path === "/api/v1/admin/documents",
+  );
+  const attach = received.find((request) =>
+    request.path.endsWith(`/skus/${opaque}/documents`),
+  );
+  const media = received.find((request) =>
+    request.path.endsWith(`/skus/${opaque}/media`),
+  );
+  expect(upload?.csrf).toBe("csrf-fixture");
+  expect(upload?.key).toMatch(/^[0-9a-f-]{36}$/i);
+  expect(evidenceRetries[1]?.key).toBe(evidenceRetries[0]?.key);
+  expect(String(upload?.body)).toMatch(/^multipart\/form-data; boundary=/);
+  expect(attach).toMatchObject({
+    csrf: "csrf-fixture",
+    etag: `"sku-${opaque}-v1"`,
+    body: { document_id: "41" },
+  });
+  expect(attach?.key).toMatch(/^[0-9a-f-]{36}$/i);
+  expect(media).toMatchObject({
+    csrf: "csrf-fixture",
+    etag: `"sku-${opaque}-v1"`,
+  });
+  expect(String(media?.body)).toMatch(/^multipart\/form-data; boundary=/);
+  expect(media?.key).toMatch(/^[0-9a-f-]{36}$/i);
+  expect(
+    received.some(
+      (request) =>
+        request.path.endsWith("/media/62/preview") && request.method === "GET",
+    ),
+  ).toBe(true);
+  Object.defineProperty(URL, "createObjectURL", {
+    configurable: true,
+    value: originalCreate,
+  });
+  Object.defineProperty(URL, "revokeObjectURL", {
+    configurable: true,
+    value: originalRevoke,
+  });
+});
 
 it("loads authorized catalog projections through the real API transport", async () => {
   cleanup();

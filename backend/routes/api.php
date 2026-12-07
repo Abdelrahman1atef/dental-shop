@@ -1,5 +1,6 @@
 <?php
 
+use App\Catalog\CatalogEvidenceController;
 use App\Catalog\DraftCatalogController;
 use App\Identity\AdminIdentityController;
 use App\Identity\AuditIdentityFailures;
@@ -54,5 +55,14 @@ if (app()->environment('testing') && config('admin_identity.enabled')) {
         Route::get('skus/{id}', 'skuDetail')->name('F02-API-012');
         Route::post('skus', 'createSku')->name('F02-API-013');
         Route::patch('skus/{id}', 'updateSku')->name('F02-API-014');
+    });
+    Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(CatalogEvidenceController::class)->group(function (): void {
+        Route::post('documents', 'uploadEvidence')->name('F14-API-022');
+        Route::get('documents/{id}/download', 'downloadEvidence')->name('F14-API-024');
+        Route::get('documents/{id}', 'evidenceDetail')->name('F14-API-023');
+        Route::post('skus/{id}/documents', 'attachEvidence')->name('F02-API-018');
+        Route::post('skus/{id}/media', 'uploadMedia')->name('F02-API-020');
+        Route::delete('skus/{id}/media/{media_id}', 'unlinkMedia')->name('F02-API-021');
+        Route::get('skus/{id}/media/{media_id}/preview', 'preview')->name('F02-API-026');
     });
 }

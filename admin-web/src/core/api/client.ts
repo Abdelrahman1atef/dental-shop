@@ -8,6 +8,7 @@ const timeout = 30_000;
 
 const transport = axios.create({
   timeout,
+  adapter: "fetch",
   withCredentials: true,
   withXSRFToken: true,
   xsrfCookieName: "__Host-dental-admin-csrf",
@@ -48,6 +49,12 @@ export interface ApiResult<T> {
   requestId?: string;
   etag?: string;
   location?: string;
+}
+
+export interface ApiBinaryResult {
+  body: Blob;
+  mimeType: string;
+  requestId?: string;
 }
 
 export type Pagination = z.infer<typeof pagination>;
@@ -171,7 +178,10 @@ async function send<T>(
   schema: z.ZodType<T>,
   options: MutationOptions,
 ): Promise<ApiResult<T>> {
-  const url = trustedPath(path, method);
+  const url = new URL(
+    trustedPath(path, method),
+    window.location.origin,
+  ).toString();
   let response: AxiosResponse;
   try {
     response = await transport.request({
@@ -233,9 +243,74 @@ export const api = {
   ) {
     return send(method, path, schema, options);
   },
+  async binary(
+    path: string,
+    options: RequestOptions & { allowedMimeTypes: readonly string[] },
+  ): Promise<ApiBinaryResult> {
+    const url = new URL(
+      trustedPath(path, "GET"),
+      window.location.origin,
+    ).toString();
+    let response: AxiosResponse<Blob>;
+    try {
+      response = await transport.request({
+        url,
+        method: "GET",
+        signal: options.signal,
+        params: options.query,
+        responseType: "blob",
+      });
+    } catch (error) {
+      if (axios.isAxiosError(error) && error.response?.data instanceof Blob) {
+        try {
+          const parsed = failure.safeParse(
+            JSON.parse(await error.response.data.text()),
+          );
+          if (parsed.success) {
+            throw new ApiError(
+              "http",
+              "GET",
+              error.response.status,
+              requestId(error.response),
+              retryAfter(error.response),
+              parsed.data.code,
+              parsed.data.errors,
+            );
+          }
+        } catch (parseError) {
+          if (parseError instanceof ApiError) throw parseError;
+        }
+      }
+      throw normalize(error, "GET");
+    }
+    const contentType = response.headers["content-type"];
+    const mimeType =
+      typeof contentType === "string"
+        ? contentType.split(";")[0]?.trim()
+        : undefined;
+    if (
+      response.status !== 200 ||
+      !(response.data instanceof Blob) ||
+      !options.allowedMimeTypes.includes(mimeType ?? "")
+    ) {
+      throw new ApiError(
+        "contract",
+        "GET",
+        response.status,
+        requestId(response),
+      );
+    }
+    return {
+      body: response.data,
+      mimeType: mimeType!,
+      requestId: requestId(response),
+    };
+  },
   async bootstrapCsrf(): Promise<void> {
     try {
-      const response = await transport.get(csrfPath);
+      const response = await transport.get(
+        new URL(csrfPath, window.location.origin).toString(),
+      );
       if (response.status !== 204) {
         throw new ApiError(
           "contract",

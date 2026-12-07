@@ -8,6 +8,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -101,7 +102,9 @@ final class DraftCatalogController
 
     public function skus(Request $request): Response
     {
-        return $this->read($request, 'F02-API-011', function () use ($request): Response {
+        return $this->read($request, 'F02-API-011', function (stdClass $user) use ($request): Response {
+            $includeMedia = $this->identity->currentOwnerPermission($user, 'F02-API-026');
+            $includeEvidence = $this->identity->currentOwnerPermission($user, 'F14-API-023');
             $filters = $this->query($request, ['category_id', 'publication_status', 'search', 'sort_by', 'sort_direction', 'page', 'per_page']);
             $query = DB::table('skus');
             if (isset($filters['category_id'])) {
@@ -116,19 +119,21 @@ final class DraftCatalogController
             $page = $query->orderBy($sort, $direction)->orderBy('id', $direction)
                 ->paginate((int) ($filters['per_page'] ?? 20), ['*'], 'page', (int) ($filters['page'] ?? 1));
 
-            return $this->listing($page, fn (stdClass $row): array => $this->sku($row));
+            return $this->listing($page, fn (stdClass $row): array => $this->sku($row, $includeMedia, $includeEvidence));
         });
     }
 
     public function skuDetail(Request $request, string $id): Response
     {
-        return $this->read($request, 'F02-API-012', function () use ($request, $id): Response {
+        return $this->read($request, 'F02-API-012', function (stdClass $user) use ($request, $id): Response {
+            $includeMedia = $this->identity->currentOwnerPermission($user, 'F02-API-026');
+            $includeEvidence = $this->identity->currentOwnerPermission($user, 'F14-API-023');
             abort_if($request->query->all() !== [], 400);
             $publicId = $this->publicSkuId($id);
             $row = DB::table('skus')->where('public_id', $publicId)->lockForUpdate()->first();
             abort_unless($row, 404);
 
-            return $this->resource($this->sku($row), $this->etag('sku', $row));
+            return $this->resource($this->sku($row, $includeMedia, $includeEvidence), $this->etag('sku', $row));
         });
     }
 
@@ -575,8 +580,20 @@ final class DraftCatalogController
         }
     }
 
-    private function sku(stdClass|array $row): array
+    private function sku(stdClass|array $row, bool $includeMedia = false, bool $includeEvidence = false): array
     {
+        if (is_array($row)) {
+            $row = (object) $row;
+        }
+        $internalId = (string) $row->id;
+        $publicId = (string) $row->public_id;
+        $images = $includeMedia ? DB::table('sku_media')->where('sku_id', $internalId)->whereNull('unlinked_at')
+            ->orderBy('sort_order')->orderBy('id')->get() : collect();
+        $documents = $includeEvidence ? DB::table('product_documents as pd')->join('document_evidence as de', 'de.id', '=', 'pd.document_id')
+            ->where('pd.sku_id', $internalId)->where('de.document_type', 'catalog_product_evidence')->orderBy('pd.id')->get([
+                'pd.id', 'pd.document_id', 'pd.approval_state', 'pd.reviewed_at',
+            ]) : collect();
+
         return ['id' => (string) $row->public_id, 'sku_code' => $row->sku_code, 'category_id' => (string) $row->category_id,
             'name_ar' => $row->name_ar, 'name_en' => $row->name_en, 'description_ar' => $row->description_ar, 'description_en' => $row->description_en,
             'brand' => $row->brand, 'shade' => $row->shade, 'pack_variant' => $row->pack_variant, 'pack_units' => $row->pack_units === null ? null : (int) $row->pack_units,
@@ -585,7 +602,14 @@ final class DraftCatalogController
             'low_stock_threshold' => $row->low_stock_threshold === null ? null : (int) $row->low_stock_threshold,
             'near_expiry_days' => $row->near_expiry_days === null ? null : (int) $row->near_expiry_days,
             'publication_status' => $row->publication_status, 'current_price' => $row->current_price === null ? null : (string) $row->current_price,
-            'currency' => $row->currency, 'version' => (int) $row->version, 'images' => [], 'documents' => []];
+            'currency' => $row->currency, 'version' => (int) $row->version,
+            'images' => $images->map(fn (stdClass $media): array => ['id' => (string) $media->id,
+                'alt_ar' => $media->alt_ar, 'alt_en' => $media->alt_en, 'sort_order' => (int) $media->sort_order,
+                'url' => '/api/v1/admin/skus/'.$publicId.'/media/'.$media->id.'/preview'])->all(),
+            'documents' => $documents->map(fn (stdClass $document): array => ['id' => (string) $document->id,
+                'sku_id' => $publicId, 'document_id' => (string) $document->document_id,
+                'approval_state' => $document->approval_state, 'reviewed_at' => $document->reviewed_at === null
+                    ? null : Carbon::parse($document->reviewed_at)->toISOString()])->all()];
     }
 
     private function category(stdClass $row): array

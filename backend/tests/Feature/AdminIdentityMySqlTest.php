@@ -136,8 +136,10 @@ final class AdminIdentityMySqlTest extends TestCase
         $initialCategoryAudits = DB::table('audit_events')->where('actor_admin_id', $ownerId)
             ->whereIn('event_type', ['catalog.category_created', 'catalog.category_updated'])->count();
         $this->exchange('GET', self::BASE.'/me')->assertOk()
-            ->assertJsonPath('data.catalog_draft_access.read_operations', ['F02-API-007', 'F02-API-008', 'F02-API-011', 'F02-API-012'])
-            ->assertJsonPath('data.catalog_draft_access.write_operations', ['F02-API-009', 'F02-API-010', 'F02-API-013', 'F02-API-014']);
+            ->assertJsonPath('data.catalog_draft_access.read_operations', ['F02-API-007', 'F02-API-008', 'F02-API-011', 'F02-API-012',
+                'F02-API-026', 'F14-API-023', 'F14-API-024'])
+            ->assertJsonPath('data.catalog_draft_access.write_operations', ['F02-API-009', 'F02-API-010', 'F02-API-013', 'F02-API-014',
+                'F02-API-018', 'F02-API-020', 'F02-API-021', 'F14-API-022']);
 
         $categoryKey = '123E4567-E89B-42D3-A456-426614174000';
         $categoryBody = ['name_ar' => 'أدوات الحشو', 'name_en' => 'Filling tools', 'regulatory_class' => 'synthetic'];

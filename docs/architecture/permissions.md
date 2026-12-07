@@ -97,6 +97,8 @@ from Firebase claims. PERM-21 and F14-API-013 remain unchanged/gated.
 
 
 DR-F02-DRAFT-002 approves the integrated technical mapping, including the conditional F02-API-026 private preview read grant and scoped AdminSession catalog_draft_access projection. Register the technical addition and seed only implemented, authorized synthetic operation grants. No live grant activation or F14-API-013 authorization; runtime verification remains open.
+
+Stage B adds synthetic owner-only grants for F02-API-018/020/021/026 and scoped F14-API-022/023/024. The F14 routes only accept/read/download `catalog_product_evidence`; no generic document grant exists. The migration upgrades the owner role with current user/owner/assignment locks, increments auth_version and revokes sessions when the permission set changes. No staff or production grant is added; policy-blocked 015 and 022/023 remain absent.
 ## F02-DRAFT-01 — synthetic grant application
 
 The approved synthetic owner receives explicit operation grants F02-API-007..014 through clean bootstrap and an additive upgrade seed. The capability projection enumerates exact operation IDs and does not infer wildcard access from owner role codes. No staff grant is added. Grant changes preserve the identity version/session invalidation/audit rules. Stage B operation grants are not seeded because the related functionality is deferred. This is local synthetic implementation evidence only; S04-G01 and other operational grant evidence remain OPEN.

@@ -22,8 +22,7 @@ pattern = (
 rows = re.findall(pattern, source, re.M)
 records = index["operations"]
 columns = ("operationId", "method", "path", "flags", "request", "response", "guardsAndTraceability")
-controlled_operation_ids = {record["operationId"] for record in records
-                            if record.get("controlledSource") == "development/IDENTITY-03_DESIGN.md"}
+controlled_operation_ids = {record["operationId"] for record in records if record.get("controlledSource")}
 effective_source_rows = [row for row in rows if row[0] not in controlled_operation_ids]
 assert effective_source_rows == [tuple(row[column] for column in columns) for row in records
                                  if "controlledSource" not in row]

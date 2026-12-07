@@ -10,6 +10,7 @@ import {
   type Category,
   type Sku,
 } from "./catalogApi";
+import { CatalogEvidencePanel } from "./CatalogEvidencePanel";
 
 type Access = { read_operations: string[]; write_operations: string[] };
 type Intent = {
@@ -1798,6 +1799,29 @@ export function DraftCatalog({
                   )}
               </div>
             </form>
+          )}
+          {selectedSku && canReadSkuDetail && (
+            <CatalogEvidencePanel
+              key={`${scope}:${selectedSku.row.id}:${permissionScope}`}
+              sku={selectedSku.row}
+              etag={selectedSku.etag}
+              access={access}
+              scope={scope}
+              onAuthorizationFailure={onAuthorizationFailure}
+              onUpdated={async () => {
+                const currentId = selectedSku.row.id;
+                const result = await catalogApi.sku(currentId);
+                if (selectedSku?.row.id === currentId) {
+                  setSelectedSku({
+                    row: result.body.data,
+                    etag: result.etag ?? "",
+                  });
+                  await queryClient.invalidateQueries({
+                    queryKey: ["catalog", scope],
+                  });
+                }
+              }}
+            />
           )}
         </div>
       )}
