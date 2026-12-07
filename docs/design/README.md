@@ -1,4 +1,14 @@
-# New design phase inputs and legacy reset
+# UI design foundation — current authority
+
+**APPROVED — flexible visual reference; Figma authoring deferred/non-blocking (2026-12-07).** See [DR-UI-FOUNDATION-001](../governance/approvals/OWNER_DECISIONS_2026-12-07_UI_FOUNDATION.md).
+
+- [Existing Figma design](https://www.figma.com/design/PKaBuSpv5U3tiSyComVusC/?node-id=0-1) — optional visual starting point, not a business or implementation contract.
+- [UI-01 master plan](UI-01_Design_System_and_Master_Plan_PROPOSED.md) — flexible screen/flow/component planning reference; earlier snapshot preserved.
+- [B0 design system specification](UI-B0_Design_System_Execution_Spec.md) — flexible component/token/layout reference; actual Figma authoring deferred, not a prerequisite for authorized coding.
+
+For assigned work, use current approved functional requirements, actual API contracts, existing app architecture and reusable UI first. Adapt visual details as needed and do not wait for Figma access or pixel approval. Do not infer feature, grant, architecture, policy or implementation authorization. The prior reset below remains applicable to all other legacy designs and to obsolete business behavior in this specific Figma. The latest decision supersedes only the old prohibition on using this design as a preference.
+
+## Historical reset (preserved)
 
 All prior Figma designs, Design System, proposed screen inventory/count (including 64), layouts, wireframes, prototypes, generation instructions and design-specific mappings are **LEGACY / SUPERSEDED**. They have no authority in the developer/design reading workflow. Original local evidence is byte-preserved in the separately exported Dental_Shop_Legacy_Design_Archive.zip. No remote Figma file was changed or fetched; the reset applies to its authority, not its preservation/deletion.
 
