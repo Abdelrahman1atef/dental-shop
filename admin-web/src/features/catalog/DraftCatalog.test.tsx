@@ -123,7 +123,7 @@ it("revalidates once and clears protected list state after an authorization fail
   ).toBeTruthy();
   await new Promise((resolve) => setTimeout(resolve, 30));
   expect(revalidations).toBe(1);
-  expect(calls).toBe(1);
+  expect(calls).toBe(2);
   expect(screen.queryByText("Category details")).toBeNull();
 });
 
@@ -1397,4 +1397,588 @@ it("renders the catalog's Arabic search, empty and keyboard-accessible controls"
   const search = screen.getByLabelText("البحث في الفئات");
   expect(search.getAttribute("aria-label")).toBe("البحث في الفئات");
   expect(await screen.findByText("لا توجد فئات.")).toBeTruthy();
+});
+
+it("rebases category dirty fields and controlled parent after 412 without overwriting untouched server fields", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  const category = (
+    version: number,
+    values: Partial<Record<string, unknown>> = {},
+  ) => ({
+    id: "1",
+    parent_id: null,
+    name_ar: "Original Arabic",
+    name_en: "Original English",
+    regulatory_class: null,
+    active: false,
+    version,
+    ...values,
+  });
+  const options = [
+    category(1),
+    category(1, { id: "2", parent_id: null, name_en: "Server parent" }),
+    category(1, { id: "3", parent_id: null, name_en: "User parent" }),
+  ];
+  let detailReads = 0;
+  const patches: Array<{ etag: string | null; body: unknown }> = [];
+  server.use(
+    http.get("*/api/v1/admin/categories", ({ request }) => {
+      const all = new URL(request.url).searchParams.get("per_page") === "100";
+      return HttpResponse.json({
+        status: true,
+        message: "",
+        data: all ? options : [category(1)],
+        pagination: {
+          ...pagination,
+          total: all ? 3 : 1,
+          per_page: all ? 100 : 20,
+        },
+      });
+    }),
+    http.get("*/api/v1/admin/categories/2", () =>
+      HttpResponse.json(
+        { status: true, message: "", data: options[1] },
+        { headers: { ETag: '"category-2-v1"' } },
+      ),
+    ),
+    http.get("*/api/v1/admin/categories/3", () =>
+      HttpResponse.json(
+        { status: true, message: "", data: options[2] },
+        { headers: { ETag: '"category-3-v1"' } },
+      ),
+    ),
+    http.get("*/api/v1/admin/categories/1", () => {
+      detailReads++;
+      return HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data:
+            detailReads === 1
+              ? category(1)
+              : category(2, {
+                  parent_id: "2",
+                  name_ar: "Latest Arabic",
+                  name_en: "Original English",
+                  active: true,
+                }),
+        },
+        { headers: { ETag: `"category-1-v${detailReads}"` } },
+      );
+    }),
+    http.get("*/api/v1/admin/skus", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [],
+        pagination: { ...pagination, total: 0 },
+      }),
+    ),
+    http.patch("*/api/v1/admin/categories/1", async ({ request }) => {
+      patches.push({
+        etag: request.headers.get("If-Match"),
+        body: await request.json(),
+      });
+      if (patches.length === 1)
+        return HttpResponse.json(
+          {
+            status: false,
+            message: "Conflict",
+            code: "VERSION_CONFLICT",
+            data: null,
+          },
+          { status: 412 },
+        );
+      return HttpResponse.json(
+        { status: true, message: "", data: category(3) },
+        { headers: { ETag: '"category-1-v3"' } },
+      );
+    }),
+  );
+  render(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      <DraftCatalog
+        access={{
+          read_operations: ["F02-API-007", "F02-API-008"],
+          write_operations: ["F02-API-010"],
+        }}
+        scope="category-rebase:session"
+      />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  fireEvent.change(await screen.findByLabelText("English name"), {
+    target: { value: "User edit" },
+  });
+  fireEvent.change(screen.getByLabelText("Parent category"), {
+    target: { value: "3" },
+  });
+  const saveCategory = screen.getByRole("button", {
+    name: "Save category",
+  }) as HTMLButtonElement;
+  await waitFor(() => expect(saveCategory.disabled).toBe(false));
+  fireEvent.click(saveCategory);
+  expect(await screen.findByText(/record changed/i)).toBeTruthy();
+  expect(patches).toEqual([
+    { etag: '"category-1-v1"', body: { name_en: "User edit", parent_id: "3" } },
+  ]);
+  fireEvent.click(
+    screen.getByRole("button", { name: "Reload latest version" }),
+  );
+  await waitFor(() => expect(detailReads).toBe(2));
+  expect(
+    (screen.getByLabelText("English name") as HTMLInputElement).value,
+  ).toBe("User edit");
+  expect((screen.getByLabelText("Arabic name") as HTMLInputElement).value).toBe(
+    "Latest Arabic",
+  );
+  expect(
+    (screen.getByLabelText("Parent category") as HTMLSelectElement).value,
+  ).toBe("3");
+  expect(
+    (screen.getByLabelText("Internal active") as HTMLInputElement).checked,
+  ).toBe(true);
+  expect(patches).toHaveLength(1);
+  const rebasedSaveCategory = screen.getByRole("button", {
+    name: "Save category",
+  }) as HTMLButtonElement;
+  await waitFor(() => expect(rebasedSaveCategory.disabled).toBe(false));
+  fireEvent.click(rebasedSaveCategory);
+  await waitFor(() => expect(patches).toHaveLength(2));
+  expect(patches[1]).toEqual({
+    etag: '"category-1-v2"',
+    body: { name_en: "User edit", parent_id: "3" },
+  });
+});
+
+it("rebases SKU dirty category and text edits over the latest draft and sends only those fields with fresh ETag", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  const opaque = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+  const categoryRow = (id: string, name: string) => ({
+    id,
+    parent_id: null,
+    name_ar: name,
+    name_en: name,
+    regulatory_class: null,
+    active: true,
+    version: 1,
+  });
+  const sku = (
+    version: number,
+    values: Partial<Record<string, unknown>> = {},
+  ) => ({
+    id: opaque,
+    sku_code: "REBASE-1",
+    category_id: "1",
+    name_ar: "Original Arabic",
+    name_en: "Original English",
+    description_ar: null,
+    description_en: null,
+    brand: "Original brand",
+    shade: null,
+    pack_variant: "Single",
+    pack_units: null,
+    tracking_mode: "untracked",
+    expiry_required: false,
+    min_remaining_days: null,
+    low_stock_threshold: null,
+    near_expiry_days: null,
+    publication_status: "draft",
+    current_price: null,
+    currency: "EGP",
+    version,
+    images: [],
+    documents: [],
+    ...values,
+  });
+  let detailReads = 0;
+  const patches: Array<{ etag: string | null; body: unknown }> = [];
+  server.use(
+    http.get("*/api/v1/admin/categories", ({ request }) => {
+      const all = new URL(request.url).searchParams.get("per_page") === "100";
+      return HttpResponse.json({
+        status: true,
+        message: "",
+        data: all
+          ? [
+              categoryRow("1", "One"),
+              categoryRow("2", "Two"),
+              categoryRow("3", "Three"),
+            ]
+          : [],
+        pagination: {
+          ...pagination,
+          total: all ? 3 : 0,
+          per_page: all ? 100 : 20,
+        },
+      });
+    }),
+    http.get("*/api/v1/admin/categories/1", () =>
+      HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: categoryRow("1", "One"),
+        },
+        { headers: { ETag: '"category-1-v1"' } },
+      ),
+    ),
+    http.get("*/api/v1/admin/categories/3", () =>
+      HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: categoryRow("3", "Three"),
+        },
+        { headers: { ETag: '"category-3-v1"' } },
+      ),
+    ),
+    http.get("*/api/v1/admin/skus", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [sku(1)],
+        pagination,
+      }),
+    ),
+    http.get(new RegExp(`/api/v1/admin/skus/${opaque}$`), () => {
+      detailReads++;
+      return HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data:
+            detailReads === 1
+              ? sku(1)
+              : sku(2, {
+                  category_id: "3",
+                  name_ar: "Latest Arabic",
+                  name_en: "Original English",
+                  brand: "Latest brand",
+                }),
+        },
+        { headers: { ETag: `"sku-${opaque}-v${detailReads}"` } },
+      );
+    }),
+    http.patch(
+      new RegExp(`/api/v1/admin/skus/${opaque}$`),
+      async ({ request }) => {
+        patches.push({
+          etag: request.headers.get("If-Match"),
+          body: await request.json(),
+        });
+        if (patches.length === 1)
+          return HttpResponse.json(
+            {
+              status: false,
+              message: "Conflict",
+              code: "VERSION_CONFLICT",
+              data: null,
+            },
+            { status: 412 },
+          );
+        return HttpResponse.json(
+          {
+            status: true,
+            message: "",
+            data: sku(3, { name_en: "User edit", category_id: "2" }),
+          },
+          { headers: { ETag: `"sku-${opaque}-v3"` } },
+        );
+      },
+    ),
+  );
+  render(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      <DraftCatalog
+        access={{
+          read_operations: [
+            "F02-API-007",
+            "F02-API-008",
+            "F02-API-011",
+            "F02-API-012",
+          ],
+          write_operations: ["F02-API-014"],
+        }}
+        scope="sku-rebase:session"
+      />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  await screen.findByText("Edit draft SKU");
+  fireEvent.change(await screen.findByLabelText("English name"), {
+    target: { value: "User edit" },
+  });
+  fireEvent.change(screen.getByLabelText("SKU category"), {
+    target: { value: "2" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save SKU" }));
+  expect(await screen.findByText(/record changed/i)).toBeTruthy();
+  expect(patches).toEqual([
+    {
+      etag: `"sku-${opaque}-v1"`,
+      body: { category_id: "2", name_en: "User edit" },
+    },
+  ]);
+  fireEvent.click(
+    screen.getByRole("button", { name: "Reload latest version" }),
+  );
+  await waitFor(() => expect(detailReads).toBe(2));
+  expect(
+    (screen.getByLabelText("English name") as HTMLInputElement).value,
+  ).toBe("User edit");
+  expect((screen.getByLabelText("Arabic name") as HTMLInputElement).value).toBe(
+    "Latest Arabic",
+  );
+  expect((screen.getByLabelText("Brand") as HTMLInputElement).value).toBe(
+    "Latest brand",
+  );
+  expect(
+    (screen.getByLabelText("SKU category") as HTMLSelectElement).value,
+  ).toBe("2");
+  expect(patches).toHaveLength(1);
+  const saveSku = screen.getByRole("button", {
+    name: "Save SKU",
+  }) as HTMLButtonElement;
+  await waitFor(() => expect(saveSku.disabled).toBe(false));
+  fireEvent.click(saveSku);
+  await waitFor(() => expect(patches).toHaveLength(2));
+  expect(patches[1]).toEqual({
+    etag: `"sku-${opaque}-v2"`,
+    body: { category_id: "2", name_en: "User edit" },
+  });
+});
+
+it("does not send an empty category PATCH when edits are reverted", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  let patches = 0;
+  server.use(
+    http.get("*/api/v1/admin/categories", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [
+          {
+            id: "1",
+            parent_id: null,
+            name_ar: "فئة",
+            name_en: "Original",
+            regulatory_class: null,
+            active: false,
+            version: 1,
+          },
+        ],
+        pagination,
+      }),
+    ),
+    http.get("*/api/v1/admin/categories/1", () =>
+      HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: {
+            id: "1",
+            parent_id: null,
+            name_ar: "فئة",
+            name_en: "Original",
+            regulatory_class: null,
+            active: false,
+            version: 1,
+          },
+        },
+        { headers: { ETag: '"category-1-v1"' } },
+      ),
+    ),
+    http.get("*/api/v1/admin/skus", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [],
+        pagination: { ...pagination, total: 0 },
+      }),
+    ),
+    http.patch("*/api/v1/admin/categories/1", () => {
+      patches++;
+      return HttpResponse.json({});
+    }),
+  );
+  render(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      <DraftCatalog
+        access={{
+          read_operations: ["F02-API-007", "F02-API-008"],
+          write_operations: ["F02-API-010"],
+        }}
+        scope="category-noop:session"
+      />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  const name = await screen.findByLabelText("English name");
+  fireEvent.change(name, { target: { value: "Temporary" } });
+  fireEvent.change(name, { target: { value: "Original" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save category" }));
+  expect(await screen.findByText("No changes to save.")).toBeTruthy();
+  expect(patches).toBe(0);
+});
+
+it("fences a committed create after list denial until revalidation, then isolates the new session", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  let categoryReads = 0;
+  let releaseCreate!: () => void;
+  let createStarted!: () => void;
+  let releaseRevalidation!: (verified: boolean) => void;
+  const createGate = new Promise<void>((resolve) => (releaseCreate = resolve));
+  const revalidation = new Promise<boolean>(
+    (resolve) => (releaseRevalidation = resolve),
+  );
+  const createStartedGate = new Promise<void>(
+    (resolve) => (createStarted = resolve),
+  );
+  let posts = 0;
+  let revalidations = 0;
+  server.use(
+    http.get("*/api/v1/admin/categories", ({ request }) => {
+      if (new URL(request.url).searchParams.get("per_page") === "100")
+        return HttpResponse.json({
+          status: true,
+          message: "",
+          data: [],
+          pagination: { ...pagination, total: 0, per_page: 100 },
+        });
+      categoryReads++;
+      if (categoryReads === 2)
+        return HttpResponse.json(
+          { status: false, message: "Denied", code: "FORBIDDEN", data: null },
+          { status: 403 },
+        );
+      return HttpResponse.json({
+        status: true,
+        message: "",
+        data:
+          categoryReads > 2
+            ? [
+                {
+                  id: "88",
+                  parent_id: null,
+                  name_ar: "حفظ",
+                  name_en: "Recovered session",
+                  regulatory_class: null,
+                  active: false,
+                  version: 1,
+                },
+              ]
+            : [],
+        pagination: { ...pagination, total: categoryReads > 2 ? 1 : 0 },
+      });
+    }),
+    http.get("*/api/v1/admin/skus", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [],
+        pagination: { ...pagination, total: 0 },
+      }),
+    ),
+    http.post("*/api/v1/admin/categories", async ({ request }) => {
+      posts++;
+      await request.json();
+      createStarted();
+      await createGate;
+      return HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: {
+            id: "99",
+            parent_id: null,
+            name_ar: "فئة",
+            name_en: "Committed late",
+            regulatory_class: null,
+            active: false,
+            version: 1,
+          },
+        },
+        {
+          status: 201,
+          headers: {
+            Location: "/api/v1/admin/categories/99",
+            ETag: '"category-99-v1"',
+          },
+        },
+      );
+    }),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const access = {
+    read_operations: ["F02-API-007"],
+    write_operations: ["F02-API-009"],
+  };
+  const view = render(
+    <QueryClientProvider client={client}>
+      <DraftCatalog
+        access={access}
+        scope="r14-owner:session-a"
+        onAuthorizationFailure={() => {
+          revalidations++;
+          return revalidation;
+        }}
+      />
+    </QueryClientProvider>,
+  );
+  fireEvent.change(await screen.findByLabelText("Arabic name"), {
+    target: { value: "فئة" },
+  });
+  fireEvent.change(screen.getByLabelText("English name"), {
+    target: { value: "Committed late" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save category" }));
+  await createStartedGate;
+  await client.invalidateQueries({
+    queryKey: ["catalog", "r14-owner:session-a"],
+  });
+  expect(
+    await screen.findByText(
+      "This action is not permitted for your current access.",
+    ),
+  ).toBeTruthy();
+  expect(revalidations).toBe(1);
+  expect(screen.queryByRole("button", { name: "Save category" })).toBeNull();
+  releaseCreate();
+  await waitFor(() => expect(posts).toBe(1));
+  expect(screen.queryByText("Saved.")).toBeNull();
+  expect(screen.queryByText("Created.")).toBeNull();
+  expect(screen.queryByText("Committed late")).toBeNull();
+  releaseRevalidation(false);
+  view.rerender(
+    <QueryClientProvider client={client}>
+      <DraftCatalog
+        access={access}
+        scope="r14-owner:session-b"
+        onAuthorizationFailure={async () => true}
+      />
+    </QueryClientProvider>,
+  );
+  await waitFor(() =>
+    expect(screen.getAllByText("Recovered session").length).toBeGreaterThan(0),
+  );
+  expect(posts).toBe(1);
 });

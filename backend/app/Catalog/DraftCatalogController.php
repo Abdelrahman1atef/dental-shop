@@ -633,8 +633,15 @@ final class DraftCatalogController
 
     private function audit(Request $request, stdClass $user, string $operation, string $type, string $id, ?int $beforeVersion, int $afterVersion, array $fields): void
     {
+        $event = match ($operation) {
+            'F02-API-009' => 'catalog.category_created',
+            'F02-API-010' => 'catalog.category_updated',
+            'F02-API-013' => 'catalog.sku_created',
+            'F02-API-014' => 'catalog.sku_updated',
+            default => throw new \LogicException('Unmapped catalog audit operation.'),
+        };
         DB::table('audit_events')->insert(['actor_type' => 'admin', 'actor_admin_id' => $user->id, 'subject_type' => $type, 'subject_id' => $id,
-            'event_type' => $type === 'category' ? 'catalog.category_changed' : 'catalog.sku_changed',
+            'event_type' => $event,
             'safe_metadata' => json_encode(['outcome' => 'success', 'operation' => $operation, 'before_version' => $beforeVersion,
                 'after_version' => $afterVersion, 'changed_fields' => array_values($fields)], JSON_THROW_ON_ERROR),
             'occurred_at' => now(), 'created_at' => now(), 'correlation_id' => $request->attributes->get('requestId') ?? (string) Str::uuid()]);

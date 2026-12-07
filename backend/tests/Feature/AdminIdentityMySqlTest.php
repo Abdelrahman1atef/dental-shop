@@ -133,7 +133,8 @@ final class AdminIdentityMySqlTest extends TestCase
         $ownerId = DB::table('admin_users')->where('username', 'synthetic-owner')->value('id');
         $initialCategories = DB::table('categories')->count();
         $initialCategoryReceipts = DB::table('idempotency_records')->where('actor_scope', 'admin:'.$ownerId)->where('operation', 'F02-API-009')->count();
-        $initialCategoryAudits = DB::table('audit_events')->where('actor_admin_id', $ownerId)->where('event_type', 'catalog.category_changed')->count();
+        $initialCategoryAudits = DB::table('audit_events')->where('actor_admin_id', $ownerId)
+            ->whereIn('event_type', ['catalog.category_created', 'catalog.category_updated'])->count();
         $this->exchange('GET', self::BASE.'/me')->assertOk()
             ->assertJsonPath('data.catalog_draft_access.read_operations', ['F02-API-007', 'F02-API-008', 'F02-API-011', 'F02-API-012'])
             ->assertJsonPath('data.catalog_draft_access.write_operations', ['F02-API-009', 'F02-API-010', 'F02-API-013', 'F02-API-014']);
@@ -149,7 +150,7 @@ final class AdminIdentityMySqlTest extends TestCase
         $this->exchange('POST', self::BASE.'/categories', ['name_ar' => 'مختلف', 'name_en' => 'Different'], $categoryHeaders)
             ->assertStatus(409)->assertJsonPath('code', 'IDEMPOTENCY_CONFLICT');
         $this->assertSame(1, DB::table('categories')->count());
-        $this->assertSame(1, DB::table('audit_events')->where('event_type', 'catalog.category_changed')->count());
+        $this->assertSame(1, DB::table('audit_events')->where('event_type', 'catalog.category_created')->count());
         $categoryRead = $this->exchange('GET', self::BASE.'/categories/'.$categoryId)->assertOk()
             ->assertJsonPath('data.regulatory_class', 'synthetic');
         $categoryEtag = $categoryRead->headers->get('ETag');
@@ -157,6 +158,10 @@ final class AdminIdentityMySqlTest extends TestCase
         $this->exchange('PATCH', self::BASE.'/categories/'.$categoryId, $categoryPatch,
             ['HTTP_IF_MATCH' => $categoryEtag])
             ->assertOk()->assertJsonPath('data.version', 2)->assertJsonPath('data.active', true);
+        $categoryUpdateAudit = DB::table('audit_events')->where('subject_type', 'category')->where('subject_id', (string) $categoryId)
+            ->where('event_type', 'catalog.category_updated')->first();
+        $this->assertNotNull($categoryUpdateAudit);
+        $this->assertSame(['name_en', 'active'], json_decode($categoryUpdateAudit->safe_metadata, true)['changed_fields']);
         $freshCategory = $this->exchange('GET', self::BASE.'/categories/'.$categoryId)->assertOk();
         $sameVersion = $this->exchange('PATCH', self::BASE.'/categories/'.$categoryId, $categoryPatch,
             ['HTTP_IF_MATCH' => $freshCategory->headers->get('ETag')])->assertOk()->assertJsonPath('data.version', 2);
@@ -242,7 +247,54 @@ final class AdminIdentityMySqlTest extends TestCase
         $this->exchange('POST', self::BASE.'/categories', $categoryBody, $categoryHeaders)->assertForbidden();
         $this->assertSame($initialCategories + 1, DB::table('categories')->count());
         $this->assertSame($initialCategoryReceipts + 1, DB::table('idempotency_records')->where('actor_scope', 'admin:'.$ownerId)->where('operation', 'F02-API-009')->count());
-        $this->assertSame($initialCategoryAudits + 2, DB::table('audit_events')->where('actor_admin_id', $ownerId)->where('event_type', 'catalog.category_changed')->count());
+        $this->assertSame($initialCategoryAudits + 2, DB::table('audit_events')->where('actor_admin_id', $ownerId)
+            ->whereIn('event_type', ['catalog.category_created', 'catalog.category_updated'])->count());
+    }
+
+    public function test_catalog_audit_uses_approved_create_update_names_and_skips_replay_and_noop(): void
+    {
+        $this->owner();
+        $categoryBody = ['name_ar' => 'فئة التدقيق', 'name_en' => 'Audit category'];
+        $categoryKey = '123e4567-e89b-42d3-a456-426614174071';
+        $createdCategory = $this->exchange('POST', self::BASE.'/categories', $categoryBody,
+            ['HTTP_IDEMPOTENCY_KEY' => $categoryKey])->assertCreated();
+        $categoryId = (string) $createdCategory->json('data.id');
+        $this->exchange('POST', self::BASE.'/categories', $categoryBody,
+            ['HTTP_IDEMPOTENCY_KEY' => $categoryKey])->assertCreated();
+        $this->assertSame(1, DB::table('audit_events')->where('subject_type', 'category')->where('subject_id', $categoryId)
+            ->where('event_type', 'catalog.category_created')->count());
+        $categoryTag = $createdCategory->headers->get('ETag');
+        $updatedCategory = $this->exchange('PATCH', self::BASE.'/categories/'.$categoryId, ['name_en' => 'Updated audit category'],
+            ['HTTP_IF_MATCH' => $categoryTag])->assertOk();
+        $categoryTag = $updatedCategory->headers->get('ETag');
+        $this->exchange('PATCH', self::BASE.'/categories/'.$categoryId, ['name_en' => 'Updated audit category'],
+            ['HTTP_IF_MATCH' => $categoryTag])->assertOk()->assertJsonPath('data.version', 2);
+        $categoryEvents = DB::table('audit_events')->where('subject_type', 'category')->where('subject_id', $categoryId)
+            ->orderBy('id')->pluck('event_type')->all();
+        $this->assertSame(['catalog.category_created', 'catalog.category_updated'], $categoryEvents);
+
+        $skuBody = ['sku_code' => 'AUDIT-01', 'category_id' => $categoryId, 'name_ar' => 'أداة', 'name_en' => 'Audit tool',
+            'pack_variant' => 'Single', 'tracking_mode' => 'untracked', 'expiry_required' => false];
+        $skuKey = '123e4567-e89b-42d3-a456-426614174072';
+        $createdSku = $this->exchange('POST', self::BASE.'/skus', $skuBody,
+            ['HTTP_IDEMPOTENCY_KEY' => $skuKey])->assertCreated();
+        $publicId = $createdSku->json('data.id');
+        $internalId = (string) DB::table('skus')->where('public_id', $publicId)->value('id');
+        $this->exchange('POST', self::BASE.'/skus', $skuBody,
+            ['HTTP_IDEMPOTENCY_KEY' => $skuKey])->assertCreated();
+        $tag = $createdSku->headers->get('ETag');
+        $updatedSku = $this->exchange('PATCH', self::BASE.'/skus/'.$publicId, ['name_en' => 'Updated audit tool'],
+            ['HTTP_IF_MATCH' => $tag])->assertOk();
+        $this->exchange('PATCH', self::BASE.'/skus/'.$publicId, ['name_en' => 'Updated audit tool'],
+            ['HTTP_IF_MATCH' => $updatedSku->headers->get('ETag')])->assertOk()->assertJsonPath('data.version', 2);
+        $skuEvents = DB::table('audit_events')->where('subject_type', 'sku')->where('subject_id', $internalId)
+            ->orderBy('id')->get(['event_type', 'safe_metadata']);
+        $this->assertSame(['catalog.sku_created', 'catalog.sku_updated'], $skuEvents->pluck('event_type')->all());
+        $skuMetadata = json_decode($skuEvents[1]->safe_metadata, true);
+        $this->assertSame(1, $skuMetadata['before_version']);
+        $this->assertSame(2, $skuMetadata['after_version']);
+        $this->assertSame(['name_en'], $skuMetadata['changed_fields']);
+        $this->assertArrayNotHasKey('name_en', $skuMetadata);
     }
 
     public function test_catalog_category_and_sku_precondition_headers_reject_missing_weak_multiple_and_foreign_tags(): void
@@ -250,7 +302,8 @@ final class AdminIdentityMySqlTest extends TestCase
         $this->owner();
         $ownerId = DB::table('admin_users')->where('username', 'synthetic-owner')->value('id');
         $initialReceipts = DB::table('idempotency_records')->where('actor_scope', 'admin:'.$ownerId)->count();
-        $initialCategoryAudits = DB::table('audit_events')->where('actor_admin_id', $ownerId)->where('event_type', 'catalog.category_changed')->count();
+        $initialCategoryAudits = DB::table('audit_events')->where('actor_admin_id', $ownerId)
+            ->whereIn('event_type', ['catalog.category_created', 'catalog.category_updated'])->count();
         $category = $this->exchange('POST', self::BASE.'/categories', ['name_ar' => 'فئة', 'name_en' => 'Validator category'],
             ['HTTP_IDEMPOTENCY_KEY' => '123e4567-e89b-42d3-a456-426614174061'])->assertCreated();
         $this->exchangeRaw('POST', self::BASE.'/categories', '{"name_ar":"First","\\u006eame_ar":"Duplicate","name_en":"Bad"}',
@@ -277,7 +330,8 @@ final class AdminIdentityMySqlTest extends TestCase
         $this->assertSame('Validator category', DB::table('categories')->where('id', $category->json('data.id'))->value('name_en'));
         $this->assertSame('Validator tool', DB::table('skus')->where('public_id', $publicId)->value('name_en'));
         $this->assertSame($initialReceipts + 2, DB::table('idempotency_records')->where('actor_scope', 'admin:'.$ownerId)->count());
-        $this->assertSame($initialCategoryAudits + 1, DB::table('audit_events')->where('actor_admin_id', $ownerId)->where('event_type', 'catalog.category_changed')->count());
+        $this->assertSame($initialCategoryAudits + 1, DB::table('audit_events')->where('actor_admin_id', $ownerId)
+            ->whereIn('event_type', ['catalog.category_created', 'catalog.category_updated'])->count());
     }
 
     public function test_catalog_cycle_rejection_and_audit_failure_roll_back_receipt_and_category(): void
@@ -391,9 +445,13 @@ final class AdminIdentityMySqlTest extends TestCase
             'regulatory_class' => null, 'active' => false, 'version' => 1, 'created_at' => $now, 'updated_at' => $now]);
         $category = ['id' => 7002, 'parent_id' => 7001, 'name_ar' => 'فرعية', 'name_en' => 'Child constraint category',
             'regulatory_class' => null, 'active' => false, 'version' => 1, 'created_at' => $now, 'updated_at' => $now];
-        $this->assertConstraintRejected(fn () => DB::table('categories')->insert(array_replace($category, ['parent_id' => 7999])));
-        $this->assertConstraintRejected(fn () => DB::table('categories')->insert(array_replace($category, ['version' => 0])));
-        $this->assertConstraintRejected(fn () => DB::table('categories')->insert(array_replace($category, ['active' => 2])));
+        $categoryCount = DB::table('categories')->count();
+        $this->assertMysqlConstraintRejected(fn () => DB::table('categories')->insert(array_replace($category, ['parent_id' => 7999])), 1452);
+        $this->assertSame($categoryCount, DB::table('categories')->count());
+        $this->assertMysqlConstraintRejected(fn () => DB::table('categories')->insert(array_replace($category, ['version' => 0])), 3819);
+        $this->assertSame($categoryCount, DB::table('categories')->count());
+        $this->assertMysqlConstraintRejected(fn () => DB::table('categories')->insert(array_replace($category, ['active' => 2])), 3819);
+        $this->assertSame($categoryCount, DB::table('categories')->count());
 
         $base = ['id' => 7101, 'sku_code' => 'CONSTRAINT-1', 'public_id' => '01ARZ3NDEKTSV4RRFFQ69G5FAV', 'category_id' => 7001,
             'name_ar' => 'أداة', 'name_en' => 'Constraint tool', 'description_ar' => null, 'description_en' => null, 'brand' => null,
@@ -402,30 +460,31 @@ final class AdminIdentityMySqlTest extends TestCase
             'current_price' => null, 'currency' => 'EGP', 'version' => 1, 'created_at' => $now, 'updated_at' => $now];
         DB::table('skus')->insert($base);
         $caseCollision = array_replace($base, ['id' => 7103, 'sku_code' => 'constraint-1', 'public_id' => '01ARZ3NDEKTSV4RRFFQ69G5FAW']);
-        $this->assertConstraintRejected(fn () => DB::table('skus')->insert($caseCollision));
+        $skuCount = DB::table('skus')->count();
+        $this->assertMysqlConstraintRejected(fn () => DB::table('skus')->insert($caseCollision), 1062, 'skus_code_unique');
+        $this->assertSame($skuCount, DB::table('skus')->count());
         $lowercasePublicId = array_replace($base, ['id' => 7104, 'sku_code' => 'CONSTRAINT-2', 'public_id' => strtolower($base['public_id'])]);
         DB::table('skus')->insert($lowercasePublicId);
         $this->assertSame('ascii_bin', DB::selectOne('SELECT COLLATION(public_id) AS collation_name FROM skus WHERE id = 7101')->collation_name);
-        $invalid = $base;
-        $invalid['id'] = 7102;
-        $invalid['public_id'] = '01ARZ3NDEKTSV4RRFFQ69G5FAW';
-        $invalid['sku_code'] = 'CONSTRAINT-2';
-        $invalid['category_id'] = 7999;
-        $this->assertConstraintRejected(fn () => DB::table('skus')->insert($invalid));
-        $invalid['category_id'] = 7001;
-        $invalid['tracking_mode'] = 'untracked';
-        $this->assertConstraintRejected(fn () => DB::table('skus')->insert($invalid));
-        $invalid['expiry_required'] = false;
-        $invalid['low_stock_threshold'] = null;
-        $invalid['pack_units'] = 0;
-        $this->assertConstraintRejected(fn () => DB::table('skus')->insert($invalid));
-        $invalid['pack_units'] = 1;
-        $invalid['current_price'] = '-0.01';
-        $this->assertConstraintRejected(fn () => DB::table('skus')->insert($invalid));
-        $invalid['current_price'] = null;
-        $invalid['version'] = 0;
-        $this->assertConstraintRejected(fn () => DB::table('skus')->insert($invalid));
-        $this->assertConstraintRejected(fn () => DB::table('categories')->where('id', 7001)->delete());
+        $rejectSku = function (array $changes, int $errno, ?string $messageFragment = null) use ($base): void {
+            static $sequence = 0;
+            $sequence++;
+            $fixture = array_replace($base, [
+                'id' => 7190 + $sequence,
+                'sku_code' => 'CONSTRAINT-CASE-'.$sequence,
+                'public_id' => (string) Str::ulid(),
+            ], $changes);
+            $before = DB::table('skus')->count();
+            $this->assertMysqlConstraintRejected(fn () => DB::table('skus')->insert($fixture), $errno, $messageFragment);
+            $this->assertSame($before, DB::table('skus')->count(), 'Rejected SKU constraint case must not add a row.');
+        };
+        $rejectSku(['category_id' => 7999], 1452);
+        $rejectSku(['tracking_mode' => 'untracked'], 3819);
+        $rejectSku(['expiry_required' => 2], 3819);
+        $rejectSku(['tracking_mode' => 'untracked', 'expiry_required' => false, 'low_stock_threshold' => null, 'pack_units' => 0], 3819);
+        $rejectSku(['current_price' => '-0.01'], 3819);
+        $rejectSku(['version' => 0], 3819);
+        $this->assertMysqlConstraintRejected(fn () => DB::table('categories')->where('id', 7001)->delete(), 1451);
         $this->assertSame(1, DB::table('categories')->whereIn('id', [7001, 7002])->count());
         $this->assertSame(2, DB::table('skus')->count());
         $this->assertSame(1, DB::table('skus')->where('id', 7101)->count());
@@ -441,14 +500,14 @@ final class AdminIdentityMySqlTest extends TestCase
         DB::table('admin_sessions')->where('admin_user_id', $ownerId)->whereNull('revoked_at')->update(['revoked_at' => now()]);
         $categories = DB::table('categories')->count();
         $receipts = DB::table('idempotency_records')->count();
-        $audits = DB::table('audit_events')->where('event_type', 'catalog.category_changed')->count();
+        $audits = DB::table('audit_events')->whereIn('event_type', ['catalog.category_created', 'catalog.category_updated'])->count();
         $this->exchange('GET', self::BASE.'/categories')->assertUnauthorized()
             ->assertJsonPath('code', 'UNAUTHENTICATED')->assertJsonPath('data', null);
         $this->exchange('POST', self::BASE.'/categories', $body, ['HTTP_IDEMPOTENCY_KEY' => $key])->assertUnauthorized()
             ->assertJsonPath('code', 'UNAUTHENTICATED');
         $this->assertSame($categories, DB::table('categories')->count());
         $this->assertSame($receipts, DB::table('idempotency_records')->count());
-        $this->assertSame($audits, DB::table('audit_events')->where('event_type', 'catalog.category_changed')->count());
+        $this->assertSame($audits, DB::table('audit_events')->whereIn('event_type', ['catalog.category_created', 'catalog.category_updated'])->count());
     }
 
     public function test_catalog_read_rejects_disabled_admin_and_expired_current_session_without_leaking_rows(): void
@@ -471,13 +530,16 @@ final class AdminIdentityMySqlTest extends TestCase
         $this->assertSame($receipts, DB::table('idempotency_records')->count());
     }
 
-    private function assertConstraintRejected(callable $write): void
+    private function assertMysqlConstraintRejected(callable $write, int $expectedErrno, ?string $messageFragment = null): void
     {
         try {
             $write();
             $this->fail('Expected an actual MySQL constraint rejection.');
-        } catch (QueryException) {
-            $this->assertTrue(true);
+        } catch (QueryException $exception) {
+            $this->assertSame($expectedErrno, $exception->errorInfo[1] ?? null, $exception->getMessage());
+            if ($messageFragment !== null) {
+                $this->assertStringContainsString($messageFragment, $exception->getMessage());
+            }
         }
     }
 

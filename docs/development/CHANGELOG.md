@@ -168,3 +168,9 @@
 - Reset only the invalidated busy operation and protected editor projections; revalidate list/detail authorization failures without loops; retain selected category IDs beyond current selector pages and send dirty-only updates after explicit conflict reload.
 - Added representative MySQL schema/request/validator/rollback/session-denial tests. Final local evidence: 74 Laravel tests (73 passed/1 Firebase emulator skip) and 57 Admin Web tests; lint/format/typecheck/build and contract/docs checks passed.
 - Set F02-DRAFT-01 to READY_FOR_REVIEW — SYNTHETIC pending independent review and owner acceptance. Stage B remains separately open; no operational gates changed.
+
+## 2026-12-07 — F02-DRAFT-01 R13–R15 bounded final correction
+
+- Preserved normalized category/SKU dirty fields and controlled selections over explicit 412 reload/reapply, including latest untouched server values and fresh ETags; prevented empty PATCH writes.
+- Fenced in-flight catalog effects immediately on 401/403/MFA read denials and constrained revalidation to one safe read retry. Aligned catalog audit events with approved create/update names and strengthened MySQL constraint tests to assert exact failure classes and per-case no-effect row counts.
+- Local verification: full backend 75 tests (74 passed, 1 Firebase emulator skip, 1303 assertions); Admin Web 61 tests passed; lint, format, typecheck, build, Pint, PHP syntax, Composer, OpenAPI and foundation checks passed. Stage A returns READY_FOR_REVIEW — SYNTHETIC pending independent review; no operational gates changed.

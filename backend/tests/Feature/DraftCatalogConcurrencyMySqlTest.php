@@ -134,8 +134,12 @@ final class DraftCatalogConcurrencyMySqlTest extends TestCase
         $this->assertSame($currentDetail->headers->get('ETag'), $replayAfterEdit->headers->get('ETag'));
         $this->assertSame(1, DB::table('idempotency_records')->where('request_key', strtolower($sameIntentKey))->count());
         $createAuditCount = DB::table('audit_events')->where('subject_type', 'sku')->where('subject_id', (string) $replayedRow->id)
-            ->where('event_type', 'catalog.sku_changed')->count();
+            ->whereIn('event_type', ['catalog.sku_created', 'catalog.sku_updated'])->count();
         $this->assertSame(2, $createAuditCount, 'One create and one explicit patch audit exist; replay adds none.');
+        $this->assertSame(1, DB::table('audit_events')->where('subject_type', 'sku')->where('subject_id', (string) $replayedRow->id)
+            ->where('event_type', 'catalog.sku_created')->count());
+        $this->assertSame(1, DB::table('audit_events')->where('subject_type', 'sku')->where('subject_id', (string) $replayedRow->id)
+            ->where('event_type', 'catalog.sku_updated')->count());
 
         $conflictKey = (string) Str::uuid();
         $conflict = $this->race([

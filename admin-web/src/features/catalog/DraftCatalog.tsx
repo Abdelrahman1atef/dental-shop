@@ -86,14 +86,11 @@ export function DraftCatalog({
     etag: string;
   }>();
   const [selectedSku, setSelectedSku] = useState<{ row: Sku; etag: string }>();
-  useEffect(
-    () => setParentSelection(selectedCategory?.row.parent_id ?? ""),
-    [selectedCategory],
-  );
-  useEffect(
-    () => setSkuCategorySelection(selectedSku?.row.category_id ?? ""),
-    [selectedSku],
-  );
+  const [rebasedDraft, setRebasedDraft] = useState<{
+    kind: "category" | "sku";
+    id: string;
+    values: Record<string, unknown>;
+  }>();
   const [conflicted, setConflicted] = useState<"category" | "sku" | undefined>(
     undefined,
   );
@@ -101,17 +98,38 @@ export function DraftCatalog({
     { generation: number; controller: AbortController } | undefined
   >(undefined);
   const authorizationEpoch = useRef(0);
-  const [readBlockedStamp, setReadBlockedStamp] = useState<string>();
+  const [readBlockedStamp, setReadBlockedStamp] = useState<string | undefined>(
+    undefined,
+  );
+  const blockedStampRef = useRef<string | undefined>(undefined);
+  const revalidationAttemptStamp = useRef<string | undefined>(undefined);
   const categoryForm = useRef<HTMLFormElement>(null);
   const skuForm = useRef<HTMLFormElement>(null);
   const canReadCategories = access.read_operations.includes("F02-API-007");
   const canReadCategoryDetail = access.read_operations.includes("F02-API-008");
   const canReadSkus = access.read_operations.includes("F02-API-011");
   const canReadSkuDetail = access.read_operations.includes("F02-API-012");
-  const canCreateCategory = access.write_operations.includes("F02-API-009");
-  const canEditCategory = access.write_operations.includes("F02-API-010");
-  const canCreateSku = access.write_operations.includes("F02-API-013");
-  const canEditSku = access.write_operations.includes("F02-API-014");
+  const accessBlocked = readBlockedStamp === authStamp;
+  const canCreateCategory =
+    !accessBlocked && access.write_operations.includes("F02-API-009");
+  const canEditCategory =
+    !accessBlocked && access.write_operations.includes("F02-API-010");
+  const canCreateSku =
+    !accessBlocked && access.write_operations.includes("F02-API-013");
+  const canEditSku =
+    !accessBlocked && access.write_operations.includes("F02-API-014");
+  function guardedCatalogRead<T>(read: () => Promise<T>): Promise<T> {
+    return read().catch((error: unknown) => {
+      if (
+        error instanceof ApiError &&
+        (error.status === 401 ||
+          error.status === 403 ||
+          error.code === "MFA_REQUIRED")
+      )
+        blockAndRevalidate(error);
+      throw error;
+    });
+  }
   const categoriesQuery = useQuery({
     queryKey: [
       "catalog",
@@ -129,17 +147,19 @@ export function DraftCatalog({
     ],
     enabled: canReadCategories && readBlockedStamp !== authStamp,
     queryFn: ({ signal }) =>
-      catalogApi.categories(
-        {
-          page: categoryPage,
-          per_page: pageSize,
-          ...(categorySearch.trim() ? { search: categorySearch.trim() } : {}),
-          ...(categoryParentId ? { parent_id: categoryParentId } : {}),
-          ...(categoryActive ? { active: categoryActive } : {}),
-          sort_by: categorySort,
-          sort_direction: sortDirection,
-        },
-        signal,
+      guardedCatalogRead(() =>
+        catalogApi.categories(
+          {
+            page: categoryPage,
+            per_page: pageSize,
+            ...(categorySearch.trim() ? { search: categorySearch.trim() } : {}),
+            ...(categoryParentId ? { parent_id: categoryParentId } : {}),
+            ...(categoryActive ? { active: categoryActive } : {}),
+            sort_by: categorySort,
+            sort_direction: sortDirection,
+          },
+          signal,
+        ),
       ),
     retry: false,
   });
@@ -160,19 +180,21 @@ export function DraftCatalog({
     ],
     enabled: canReadSkus && readBlockedStamp !== authStamp,
     queryFn: ({ signal }) =>
-      catalogApi.skus(
-        {
-          page: skuPage,
-          per_page: pageSize,
-          ...(skuSearch.trim() ? { search: skuSearch.trim() } : {}),
-          ...(skuCategoryId ? { category_id: skuCategoryId } : {}),
-          ...(skuPublicationStatus
-            ? { publication_status: skuPublicationStatus }
-            : {}),
-          sort_by: skuSort,
-          sort_direction: sortDirection,
-        },
-        signal,
+      guardedCatalogRead(() =>
+        catalogApi.skus(
+          {
+            page: skuPage,
+            per_page: pageSize,
+            ...(skuSearch.trim() ? { search: skuSearch.trim() } : {}),
+            ...(skuCategoryId ? { category_id: skuCategoryId } : {}),
+            ...(skuPublicationStatus
+              ? { publication_status: skuPublicationStatus }
+              : {}),
+            sort_by: skuSort,
+            sort_direction: sortDirection,
+          },
+          signal,
+        ),
       ),
     retry: false,
   });
@@ -190,17 +212,19 @@ export function DraftCatalog({
       readBlockedStamp !== authStamp &&
       (canCreateCategory || canEditCategory || canCreateSku || canEditSku),
     queryFn: ({ signal }) =>
-      catalogApi.categories(
-        {
-          page: 1,
-          per_page: 100,
-          ...(categoryOptionSearch.trim()
-            ? { search: categoryOptionSearch.trim() }
-            : {}),
-          sort_by: "name_en",
-          sort_direction: "asc",
-        },
-        signal,
+      guardedCatalogRead(() =>
+        catalogApi.categories(
+          {
+            page: 1,
+            per_page: 100,
+            ...(categoryOptionSearch.trim()
+              ? { search: categoryOptionSearch.trim() }
+              : {}),
+            sort_by: "name_en",
+            sort_direction: "asc",
+          },
+          signal,
+        ),
       ),
     retry: false,
   });
@@ -217,7 +241,8 @@ export function DraftCatalog({
       canReadCategoryDetail &&
       !!parentSelection &&
       readBlockedStamp !== authStamp,
-    queryFn: ({ signal }) => catalogApi.category(parentSelection, signal),
+    queryFn: ({ signal }) =>
+      guardedCatalogRead(() => catalogApi.category(parentSelection, signal)),
     retry: false,
   });
   const selectedSkuCategoryQuery = useQuery({
@@ -234,17 +259,23 @@ export function DraftCatalog({
       !!selectedSku?.row.category_id &&
       readBlockedStamp !== authStamp,
     queryFn: ({ signal }) =>
-      catalogApi.category(selectedSku!.row.category_id, signal),
+      guardedCatalogRead(() =>
+        catalogApi.category(selectedSku!.row.category_id, signal),
+      ),
     retry: false,
   });
   useEffect(() => {
     if (priorAuthStamp.current !== authStamp) {
+      blockedStampRef.current = undefined;
+      revalidationAttemptStamp.current = undefined;
       authorizationEpoch.current++;
       detailRequest.current?.controller.abort();
       void queryClient.cancelQueries({ queryKey: ["catalog", scope] });
       queryClient.removeQueries({ queryKey: ["catalog", scope] });
       setSelectedCategory(undefined);
       setSelectedSku(undefined);
+      setParentSelection("");
+      setSkuCategorySelection("");
       setConflicted(undefined);
       categoryForm.current?.reset();
       skuForm.current?.reset();
@@ -260,8 +291,18 @@ export function DraftCatalog({
       queryClient.removeQueries({ queryKey: ["catalog", scope] });
       setSelectedCategory(undefined);
       setSelectedSku(undefined);
+      setParentSelection("");
+      setSkuCategorySelection("");
     }
   }, [authStamp, canReadCategories, canReadSkus, queryClient, scope]);
+  useEffect(() => {
+    if (
+      readBlockedStamp === undefined &&
+      revalidationAttemptStamp.current === authStamp
+    ) {
+      void queryClient.invalidateQueries({ queryKey: ["catalog", scope] });
+    }
+  }, [authStamp, queryClient, readBlockedStamp, scope]);
   useEffect(() => {
     const principal = scope.split(":", 1)[0];
     const listener = (key: string) => {
@@ -281,6 +322,8 @@ export function DraftCatalog({
       queryClient.removeQueries({ queryKey: ["catalog", scope] });
       setSelectedCategory(undefined);
       setSelectedSku(undefined);
+      setParentSelection("");
+      setSkuCategorySelection("");
       setConflicted(undefined);
       categoryForm.current?.reset();
       skuForm.current?.reset();
@@ -334,25 +377,36 @@ export function DraftCatalog({
         }
     }
   }
-  const errorText = (error: unknown) =>
-    error instanceof ApiError && error.code === "MFA_REQUIRED"
-      ? tr("Verify MFA to read this data.", "تحقق من MFA لقراءة هذه البيانات.")
-      : error instanceof ApiError && error.code === "DUPLICATE_REFERENCE"
-        ? tr("That SKU code is already in use.", "رمز الصنف مستخدم بالفعل.")
-        : error instanceof ApiError && error.status === 401
-          ? tr(
-              "Your session is no longer valid. Sign in again.",
-              "انتهت صلاحية الجلسة. سجّل الدخول مجددًا.",
+  const errorText = useCallback(
+    (error: unknown) => {
+      const localTr = (en: string, arabic: string) => (ar ? arabic : en);
+      return error instanceof ApiError && error.code === "MFA_REQUIRED"
+        ? localTr(
+            "Verify MFA to read this data.",
+            "تحقق من MFA لقراءة هذه البيانات.",
+          )
+        : error instanceof ApiError && error.code === "DUPLICATE_REFERENCE"
+          ? localTr(
+              "That SKU code is already in use.",
+              "رمز الصنف مستخدم بالفعل.",
             )
-          : error instanceof ApiError && error.status === 403
-            ? tr(
-                "This action is not permitted for your current access.",
-                "هذا الإجراء غير مسموح به ضمن صلاحياتك الحالية.",
+          : error instanceof ApiError && error.status === 401
+            ? localTr(
+                "Your session is no longer valid. Sign in again.",
+                "انتهت صلاحية الجلسة. سجّل الدخول مجددًا.",
               )
-            : tr(
-                "The request failed. Check access or retry.",
-                "فشل الطلب. تحقق من الصلاحية أو أعد المحاولة.",
-              );
+            : error instanceof ApiError && error.status === 403
+              ? localTr(
+                  "This action is not permitted for your current access.",
+                  "هذا الإجراء غير مسموح به ضمن صلاحياتك الحالية.",
+                )
+              : localTr(
+                  "The request failed. Check access or retry.",
+                  "فشل الطلب. تحقق من الصلاحية أو أعد المحاولة.",
+                );
+    },
+    [ar],
+  );
   const validationText = (error: ZodError) =>
     error.issues
       .map((issue) => {
@@ -361,11 +415,17 @@ export function DraftCatalog({
       })
       .join(" · ");
   const clearProtectedProjection = useCallback(() => {
-    detailRequest.current?.controller.abort();
+    authorizationEpoch.current++;
+    if (detailRequest.current) {
+      detailRequest.current.generation++;
+      detailRequest.current.controller.abort();
+    }
     void queryClient.cancelQueries({ queryKey: ["catalog", scope] });
     queryClient.removeQueries({ queryKey: ["catalog", scope] });
     setSelectedCategory(undefined);
     setSelectedSku(undefined);
+    setParentSelection("");
+    setSkuCategorySelection("");
     setConflicted(undefined);
     categoryForm.current?.reset();
     skuForm.current?.reset();
@@ -374,6 +434,33 @@ export function DraftCatalog({
     setBusy(false);
     setMessage("");
   }, [queryClient, scope]);
+  const blockAndRevalidate = useCallback(
+    (error: ApiError) => {
+      const stamp = currentAuthStamp.current;
+      if (blockedStampRef.current === stamp) return;
+      blockedStampRef.current = stamp;
+      setReadBlockedStamp(stamp);
+      clearProtectedProjection();
+      setMessage(errorText(error));
+      if (revalidationAttemptStamp.current === stamp) return;
+      revalidationAttemptStamp.current = stamp;
+      void onAuthorizationFailure?.()
+        .then((verified) => {
+          if (
+            verified &&
+            currentAuthStamp.current === stamp &&
+            blockedStampRef.current === stamp
+          ) {
+            blockedStampRef.current = undefined;
+            setReadBlockedStamp((current) =>
+              current === stamp ? undefined : current,
+            );
+          }
+        })
+        .catch(() => undefined);
+    },
+    [clearProtectedProjection, errorText, onAuthorizationFailure],
+  );
   useEffect(() => {
     const errors = [
       categoriesQuery.error,
@@ -389,32 +476,15 @@ export function DraftCatalog({
           error.status === 403 ||
           error.code === "MFA_REQUIRED"),
     );
-    if (denied instanceof ApiError && readBlockedStamp !== authStamp) {
-      setReadBlockedStamp(authStamp);
-      clearProtectedProjection();
-      setMessage(
-        denied.code === "MFA_REQUIRED"
-          ? ar
-            ? "تحقق من MFA لقراءة هذه البيانات."
-            : "Verify MFA to read this data."
-          : denied.status === 401
-            ? ar
-              ? "انتهت صلاحية الجلسة. سجّل الدخول مجددًا."
-              : "Your session is no longer valid. Sign in again."
-            : ar
-              ? "هذا الإجراء غير مسموح به ضمن صلاحياتك الحالية."
-              : "This action is not permitted for your current access.",
-      );
-      void onAuthorizationFailure?.();
-    }
+    if (denied instanceof ApiError && readBlockedStamp !== authStamp)
+      blockAndRevalidate(denied);
   }, [
     categoriesQuery.error,
     skusQuery.error,
     parentsQuery.error,
     selectedParentQuery.error,
     selectedSkuCategoryQuery.error,
-    clearProtectedProjection,
-    onAuthorizationFailure,
+    blockAndRevalidate,
     readBlockedStamp,
     authStamp,
     ar,
@@ -424,6 +494,18 @@ export function DraftCatalog({
     const categoryId = selectedCategory?.row.id;
     const skuId = selectedSku?.row.id;
     if (!categoryId && !skuId) return;
+    const kind = categoryId ? "category" : "sku";
+    const form = kind === "category" ? categoryForm.current : skuForm.current;
+    const oldRow =
+      kind === "category" ? selectedCategory?.row : selectedSku?.row;
+    if (!form || !oldRow) return;
+    const before = normalizedFormBody(kind, form);
+    const dirty = Object.fromEntries(
+      Object.entries(before).filter(
+        ([key, value]) =>
+          value !== (oldRow as unknown as Record<string, unknown>)[key],
+      ),
+    );
     const stamp = authStamp;
     detailRequest.current?.controller.abort();
     const controller = new AbortController();
@@ -440,6 +522,16 @@ export function DraftCatalog({
           !result.etag
         )
           return;
+        setRebasedDraft({
+          kind,
+          id: categoryId,
+          values: mergeServerAndDirty(kind, result.body.data, dirty),
+        });
+        setParentSelection(
+          Object.hasOwn(dirty, "parent_id")
+            ? String(dirty.parent_id ?? "")
+            : (result.body.data.parent_id ?? ""),
+        );
         setSelectedCategory({ row: result.body.data, etag: result.etag });
       } else if (skuId) {
         const result = await catalogApi.sku(skuId, controller.signal);
@@ -451,6 +543,27 @@ export function DraftCatalog({
           !result.etag
         )
           return;
+        if (result.body.data.publication_status !== "draft") {
+          setSelectedSku({ row: result.body.data, etag: result.etag });
+          setConflicted(undefined);
+          setMessage(
+            tr(
+              "This SKU is no longer a draft and cannot be edited.",
+              "لم يعد هذا الصنف مسودة ولا يمكن تعديله.",
+            ),
+          );
+          return;
+        }
+        setRebasedDraft({
+          kind,
+          id: skuId,
+          values: mergeServerAndDirty(kind, result.body.data, dirty),
+        });
+        setSkuCategorySelection(
+          Object.hasOwn(dirty, "category_id")
+            ? String(dirty.category_id)
+            : result.body.data.category_id,
+        );
         setSelectedSku({ row: result.body.data, etag: result.etag });
       }
       setConflicted(undefined);
@@ -473,14 +586,14 @@ export function DraftCatalog({
             error.status === 403 ||
             error.code === "MFA_REQUIRED")
         ) {
-          clearProtectedProjection();
-          void onAuthorizationFailure?.();
+          blockAndRevalidate(error);
         }
       }
     }
   };
   const readDetail = async (kind: "category" | "sku", id: string) => {
     if (busyRef.current) return;
+    setRebasedDraft(undefined);
     setMessage("");
     detailRequest.current?.controller.abort();
     const controller = new AbortController();
@@ -498,6 +611,8 @@ export function DraftCatalog({
           return;
         if (!result.etag) throw new Error("Missing ETag");
         setSelectedSku(undefined);
+        setSkuCategorySelection("");
+        setParentSelection(result.body.data.parent_id ?? "");
         setSelectedCategory({ row: result.body.data, etag: result.etag });
       } else {
         const result = await catalogApi.sku(id, controller.signal);
@@ -508,6 +623,8 @@ export function DraftCatalog({
           return;
         if (!result.etag) throw new Error("Missing ETag");
         setSelectedCategory(undefined);
+        setParentSelection("");
+        setSkuCategorySelection(result.body.data.category_id);
         setSelectedSku({ row: result.body.data, etag: result.etag });
       }
     } catch (error) {
@@ -523,9 +640,7 @@ export function DraftCatalog({
           error.status === 403 ||
           error.code === "MFA_REQUIRED")
       ) {
-        setMessage(errorText(error));
-        clearProtectedProjection();
-        await onAuthorizationFailure?.();
+        blockAndRevalidate(error);
       } else setMessage(errorText(error));
     }
   };
@@ -553,7 +668,7 @@ export function DraftCatalog({
   const textField = (
     name: string,
     label: string,
-    value?: string | null,
+    value?: unknown,
     required = false,
   ) => (
     <label className="block">
@@ -561,11 +676,110 @@ export function DraftCatalog({
       <input
         className="mt-1 block w-full rounded border p-2"
         name={name}
-        defaultValue={value ?? ""}
+        defaultValue={value == null ? "" : String(value)}
         required={required}
       />
     </label>
   );
+  const editValue = (
+    kind: "category" | "sku",
+    id: string | undefined,
+    name: string,
+    fallback: unknown,
+  ) =>
+    rebasedDraft?.kind === kind && rebasedDraft.id === id
+      ? rebasedDraft.values[name]
+      : fallback;
+  const normalizedFormBody = (
+    kind: "category" | "sku",
+    form: HTMLFormElement,
+  ): Record<string, unknown> => {
+    const data = new FormData(form);
+    const current =
+      kind === "category" ? selectedCategory?.row : selectedSku?.row;
+    const optionalText = (name: string, value: string | null | undefined) => {
+      const input = String(data.get(name) ?? "");
+      return input !== "" ? input : value === "" ? "" : null;
+    };
+    if (kind === "category") {
+      const body: Record<string, unknown> = {
+        name_ar: String(data.get("name_ar") ?? "").trim(),
+        name_en: String(data.get("name_en") ?? "").trim(),
+        regulatory_class: optionalText(
+          "regulatory_class",
+          (current as Category | undefined)?.regulatory_class,
+        ),
+        parent_id: parentSelection || null,
+      };
+      if (current) body.active = data.get("active") === "on";
+      return body;
+    }
+    const number = (name: string) =>
+      String(data.get(name) ?? "") === "" ? null : Number(data.get(name));
+    return {
+      sku_code: String(data.get("sku_code") ?? "").trim(),
+      category_id: skuCategorySelection,
+      name_ar: String(data.get("name_ar") ?? "").trim(),
+      name_en: String(data.get("name_en") ?? "").trim(),
+      description_ar: optionalText(
+        "description_ar",
+        (current as Sku | undefined)?.description_ar,
+      ),
+      description_en: optionalText(
+        "description_en",
+        (current as Sku | undefined)?.description_en,
+      ),
+      brand: optionalText("brand", (current as Sku | undefined)?.brand),
+      shade: optionalText("shade", (current as Sku | undefined)?.shade),
+      pack_variant: String(data.get("pack_variant") ?? "").trim(),
+      pack_units: number("pack_units"),
+      tracking_mode:
+        data.get("tracking_mode") === "untracked" ? "untracked" : "batch",
+      expiry_required: data.get("expiry_required") === "on",
+      min_remaining_days: number("min_remaining_days"),
+      low_stock_threshold: number("low_stock_threshold"),
+      near_expiry_days: number("near_expiry_days"),
+    };
+  };
+  const mergeServerAndDirty = (
+    kind: "category" | "sku",
+    latest: Category | Sku,
+    dirty: Record<string, unknown>,
+  ) => {
+    const values: Record<string, unknown> =
+      kind === "category"
+        ? {
+            name_ar: (latest as Category).name_ar,
+            name_en: (latest as Category).name_en,
+            regulatory_class: (latest as Category).regulatory_class ?? "",
+            parent_id: (latest as Category).parent_id ?? "",
+            active: (latest as Category).active,
+          }
+        : {
+            sku_code: (latest as Sku).sku_code,
+            category_id: (latest as Sku).category_id,
+            name_ar: (latest as Sku).name_ar,
+            name_en: (latest as Sku).name_en,
+            description_ar: (latest as Sku).description_ar ?? "",
+            description_en: (latest as Sku).description_en ?? "",
+            brand: (latest as Sku).brand ?? "",
+            shade: (latest as Sku).shade ?? "",
+            pack_variant: (latest as Sku).pack_variant,
+            pack_units: (latest as Sku).pack_units?.toString() ?? "",
+            tracking_mode: (latest as Sku).tracking_mode,
+            expiry_required: (latest as Sku).expiry_required,
+            min_remaining_days:
+              (latest as Sku).min_remaining_days?.toString() ?? "",
+            low_stock_threshold:
+              (latest as Sku).low_stock_threshold?.toString() ?? "",
+            near_expiry_days:
+              (latest as Sku).near_expiry_days?.toString() ?? "",
+          };
+    for (const [key, value] of Object.entries(dirty)) {
+      values[key] = value === null ? "" : value;
+    }
+    return values;
+  };
   const intentStoreKey = (kind: "category" | "sku") =>
     `${scope.split(":", 1)[0]}:${kind}`;
   const pendingIntent = (kind: "category" | "sku") =>
@@ -632,6 +846,8 @@ export function DraftCatalog({
       (kind === "category" ? categoryForm : skuForm).current?.reset();
       setSelectedCategory(undefined);
       setSelectedSku(undefined);
+      setParentSelection("");
+      setSkuCategorySelection("");
       setMessage(
         tr(
           "Create confirmed. Refreshing the list…",
@@ -687,7 +903,7 @@ export function DraftCatalog({
           error.status === 403 ||
           error.code === "MFA_REQUIRED")
       )
-        void onAuthorizationFailure?.();
+        blockAndRevalidate(error);
     } finally {
       if (pendingOperation.current === operation) {
         pendingOperation.current = null;
@@ -703,7 +919,6 @@ export function DraftCatalog({
     event.preventDefault();
     if (busyRef.current) return;
     const form = event.currentTarget;
-    const data = new FormData(form);
     const mutationStamp = authStamp;
     const mutationEpoch = authorizationEpoch.current;
     const stillAuthorized = () =>
@@ -718,63 +933,25 @@ export function DraftCatalog({
     const row = kind === "category" ? selectedCategory : selectedSku;
     let committed = false;
     try {
-      const optionalText = (
-        name: string,
-        current: string | null | undefined,
-      ) => {
-        const value = String(data.get(name) ?? "");
-        if (value !== "") return value;
-        return current === "" ? "" : null;
-      };
+      const normalized = normalizedFormBody(kind, form);
       if (kind === "category") {
-        const fullBody: Record<string, unknown> = {
-          name_ar: String(data.get("name_ar")).trim(),
-          name_en: String(data.get("name_en")).trim(),
-          regulatory_class: optionalText(
-            "regulatory_class",
-            selectedCategory?.row.regulatory_class,
-          ),
-          parent_id: parentSelection || null,
-        };
-        if (row) fullBody.active = data.get("active") === "on";
         const body = row
           ? Object.fromEntries(
-              Object.entries(fullBody).filter(
+              Object.entries(normalized).filter(
                 ([key, value]) =>
                   value !==
                   (row.row as unknown as Record<string, unknown>)[key],
               ),
             )
-          : fullBody;
+          : normalized;
+        if (row && Object.keys(body).length === 0) {
+          setMessage(tr("No changes to save.", "لا توجد تغييرات للحفظ."));
+          return;
+        }
         if (row) await catalogApi.updateCategory(row.row.id, body, row.etag);
         else await sendCreate("category", body);
       } else {
-        const nullableNumber = (name: string) =>
-          String(data.get(name) || "") ? Number(data.get(name)) : null;
-        const body: Parameters<typeof catalogApi.createSku>[0] = {
-          sku_code: String(data.get("sku_code")).trim(),
-          category_id: skuCategorySelection,
-          name_ar: String(data.get("name_ar")).trim(),
-          name_en: String(data.get("name_en")).trim(),
-          description_ar: optionalText(
-            "description_ar",
-            selectedSku?.row.description_ar,
-          ),
-          description_en: optionalText(
-            "description_en",
-            selectedSku?.row.description_en,
-          ),
-          brand: optionalText("brand", selectedSku?.row.brand),
-          shade: optionalText("shade", selectedSku?.row.shade),
-          pack_variant: String(data.get("pack_variant")).trim(),
-          pack_units: nullableNumber("pack_units"),
-          tracking_mode:
-            data.get("tracking_mode") === "untracked" ? "untracked" : "batch",
-          expiry_required: data.get("expiry_required") === "on",
-          min_remaining_days: nullableNumber("min_remaining_days"),
-          low_stock_threshold: nullableNumber("low_stock_threshold"),
-          near_expiry_days: nullableNumber("near_expiry_days"),
-        };
+        const body = normalized as Parameters<typeof catalogApi.createSku>[0];
         if (row) {
           const dirty = Object.fromEntries(
             Object.entries(body).filter(
@@ -792,8 +969,11 @@ export function DraftCatalog({
       committed = true;
       if (!stillAuthorized()) return;
       form.reset();
+      setRebasedDraft(undefined);
       setSelectedCategory(undefined);
       setSelectedSku(undefined);
+      setParentSelection("");
+      setSkuCategorySelection("");
       setMessage(
         tr("Saved. Refreshing the list…", "تم الحفظ. جارٍ تحديث القائمة…"),
       );
@@ -850,10 +1030,8 @@ export function DraftCatalog({
         (error.status === 401 ||
           error.status === 403 ||
           error.code === "MFA_REQUIRED")
-      ) {
-        clearProtectedProjection();
-        void onAuthorizationFailure?.();
-      }
+      )
+        blockAndRevalidate(error);
     } finally {
       if (pendingOperation.current === operation) {
         pendingOperation.current = null;
@@ -1014,7 +1192,11 @@ export function DraftCatalog({
               </dd>
               <button
                 type="button"
-                onClick={() => setSelectedCategory(undefined)}
+                onClick={() => {
+                  setSelectedCategory(undefined);
+                  setParentSelection("");
+                  setRebasedDraft(undefined);
+                }}
               >
                 {tr("Close details", "إغلاق التفاصيل")}
               </button>
@@ -1031,7 +1213,11 @@ export function DraftCatalog({
             : canCreateCategory) && (
             <form
               ref={categoryForm}
-              key={selectedCategory?.row.id ?? "new-category"}
+              key={
+                selectedCategory
+                  ? `${selectedCategory.row.id}:${selectedCategory.row.version}`
+                  : "new-category"
+              }
               className="mt-3 grid gap-2 md:grid-cols-2"
               onSubmit={(e) => void save(e, "category")}
             >
@@ -1043,19 +1229,34 @@ export function DraftCatalog({
               {textField(
                 "name_ar",
                 tr("Arabic name", "الاسم بالعربية"),
-                selectedCategory?.row.name_ar,
+                editValue(
+                  "category",
+                  selectedCategory?.row.id,
+                  "name_ar",
+                  selectedCategory?.row.name_ar,
+                ),
                 true,
               )}
               {textField(
                 "name_en",
                 tr("English name", "الاسم بالإنجليزية"),
-                selectedCategory?.row.name_en,
+                editValue(
+                  "category",
+                  selectedCategory?.row.id,
+                  "name_en",
+                  selectedCategory?.row.name_en,
+                ),
                 true,
               )}
               {textField(
                 "regulatory_class",
                 tr("Regulatory class (optional)", "التصنيف التنظيمي (اختياري)"),
-                selectedCategory?.row.regulatory_class,
+                editValue(
+                  "category",
+                  selectedCategory?.row.id,
+                  "regulatory_class",
+                  selectedCategory?.row.regulatory_class,
+                ),
               )}
               <label>
                 {tr("Search parent categories", "البحث عن فئة أم")}
@@ -1065,6 +1266,7 @@ export function DraftCatalog({
                   onChange={(e) => setCategoryOptionSearch(e.target.value)}
                 />
                 <select
+                  aria-label={tr("Parent category", "الفئة الأم")}
                   name="parent_id"
                   value={parentSelection}
                   onChange={(event) => setParentSelection(event.target.value)}
@@ -1105,7 +1307,14 @@ export function DraftCatalog({
                   <input
                     type="checkbox"
                     name="active"
-                    defaultChecked={selectedCategory.row.active}
+                    defaultChecked={Boolean(
+                      editValue(
+                        "category",
+                        selectedCategory.row.id,
+                        "active",
+                        selectedCategory.row.active,
+                      ),
+                    )}
                   />
                   {tr("Internal active", "نشطة داخليًا")}
                 </label>
@@ -1136,7 +1345,11 @@ export function DraftCatalog({
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => setSelectedCategory(undefined)}
+                    onClick={() => {
+                      setSelectedCategory(undefined);
+                      setParentSelection("");
+                      setRebasedDraft(undefined);
+                    }}
                   >
                     {tr("Cancel", "إلغاء")}
                   </button>
@@ -1284,7 +1497,14 @@ export function DraftCatalog({
                   {ar ? selectedSku.row.name_ar : selectedSku.row.name_en} ·{" "}
                   {statusText(selectedSku.row.publication_status)}
                 </dd>
-                <button type="button" onClick={() => setSelectedSku(undefined)}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedSku(undefined);
+                    setSkuCategorySelection("");
+                    setRebasedDraft(undefined);
+                  }}
+                >
                   {tr("Close details", "إغلاق التفاصيل")}
                 </button>
               </dl>
@@ -1301,7 +1521,11 @@ export function DraftCatalog({
             (!selectedSku && canCreateSku)) && (
             <form
               ref={skuForm}
-              key={selectedSku?.row.id ?? "new-sku"}
+              key={
+                selectedSku
+                  ? `${selectedSku.row.id}:${selectedSku.row.version}`
+                  : "new-sku"
+              }
               className="mt-3 grid gap-2 md:grid-cols-2"
               onSubmit={(e) => void save(e, "sku")}
             >
@@ -1313,7 +1537,12 @@ export function DraftCatalog({
               {textField(
                 "sku_code",
                 tr("SKU code", "رمز الصنف"),
-                selectedSku?.row.sku_code,
+                editValue(
+                  "sku",
+                  selectedSku?.row.id,
+                  "sku_code",
+                  selectedSku?.row.sku_code,
+                ),
                 true,
               )}
               <label>
@@ -1366,51 +1595,98 @@ export function DraftCatalog({
               {textField(
                 "name_ar",
                 tr("Arabic name", "الاسم بالعربية"),
-                selectedSku?.row.name_ar,
+                editValue(
+                  "sku",
+                  selectedSku?.row.id,
+                  "name_ar",
+                  selectedSku?.row.name_ar,
+                ),
                 true,
               )}
               {textField(
                 "name_en",
                 tr("English name", "الاسم بالإنجليزية"),
-                selectedSku?.row.name_en,
+                editValue(
+                  "sku",
+                  selectedSku?.row.id,
+                  "name_en",
+                  selectedSku?.row.name_en,
+                ),
                 true,
               )}
               {textField(
                 "description_ar",
                 tr("Arabic description", "الوصف بالعربية"),
-                selectedSku?.row.description_ar,
+                editValue(
+                  "sku",
+                  selectedSku?.row.id,
+                  "description_ar",
+                  selectedSku?.row.description_ar,
+                ),
               )}
               {textField(
                 "description_en",
                 tr("English description", "الوصف بالإنجليزية"),
-                selectedSku?.row.description_en,
+                editValue(
+                  "sku",
+                  selectedSku?.row.id,
+                  "description_en",
+                  selectedSku?.row.description_en,
+                ),
               )}
               {textField(
                 "brand",
                 tr("Brand", "العلامة التجارية"),
-                selectedSku?.row.brand,
+                editValue(
+                  "sku",
+                  selectedSku?.row.id,
+                  "brand",
+                  selectedSku?.row.brand,
+                ),
               )}
               {textField(
                 "shade",
                 tr("Shade", "الدرجة"),
-                selectedSku?.row.shade,
+                editValue(
+                  "sku",
+                  selectedSku?.row.id,
+                  "shade",
+                  selectedSku?.row.shade,
+                ),
               )}
               {textField(
                 "pack_variant",
                 tr("Pack variant", "نوع العبوة"),
-                selectedSku?.row.pack_variant,
+                editValue(
+                  "sku",
+                  selectedSku?.row.id,
+                  "pack_variant",
+                  selectedSku?.row.pack_variant,
+                ),
                 true,
               )}
               {textField(
                 "pack_units",
                 tr("Pack units", "عدد الوحدات"),
-                selectedSku?.row.pack_units?.toString(),
+                editValue(
+                  "sku",
+                  selectedSku?.row.id,
+                  "pack_units",
+                  selectedSku?.row.pack_units?.toString(),
+                ),
               )}
               <label>
                 {tr("Tracking", "التتبع")}
                 <select
                   name="tracking_mode"
-                  defaultValue={selectedSku?.row.tracking_mode ?? "batch"}
+                  defaultValue={String(
+                    editValue(
+                      "sku",
+                      selectedSku?.row.id,
+                      "tracking_mode",
+                      selectedSku?.row.tracking_mode ?? "batch",
+                    ),
+                  )}
                 >
                   <option value="batch">{tr("Batch", "دفعات")}</option>
                   <option value="untracked">
@@ -1422,24 +1698,46 @@ export function DraftCatalog({
                 <input
                   type="checkbox"
                   name="expiry_required"
-                  defaultChecked={selectedSku?.row.expiry_required ?? true}
+                  defaultChecked={Boolean(
+                    editValue(
+                      "sku",
+                      selectedSku?.row.id,
+                      "expiry_required",
+                      selectedSku?.row.expiry_required ?? true,
+                    ),
+                  )}
                 />
                 {tr("Expiry required", "يتطلب تاريخ انتهاء")}
               </label>
               {textField(
                 "min_remaining_days",
                 tr("Minimum remaining days", "الحد الأدنى للأيام المتبقية"),
-                selectedSku?.row.min_remaining_days?.toString(),
+                editValue(
+                  "sku",
+                  selectedSku?.row.id,
+                  "min_remaining_days",
+                  selectedSku?.row.min_remaining_days?.toString(),
+                ),
               )}
               {textField(
                 "low_stock_threshold",
                 tr("Low stock threshold", "حد انخفاض المخزون"),
-                selectedSku?.row.low_stock_threshold?.toString(),
+                editValue(
+                  "sku",
+                  selectedSku?.row.id,
+                  "low_stock_threshold",
+                  selectedSku?.row.low_stock_threshold?.toString(),
+                ),
               )}
               {textField(
                 "near_expiry_days",
                 tr("Near expiry days", "أيام قرب الانتهاء"),
-                selectedSku?.row.near_expiry_days?.toString(),
+                editValue(
+                  "sku",
+                  selectedSku?.row.id,
+                  "near_expiry_days",
+                  selectedSku?.row.near_expiry_days?.toString(),
+                ),
               )}
               <p className="md:col-span-2">
                 {tr("Price", "السعر")}:{" "}
@@ -1476,7 +1774,11 @@ export function DraftCatalog({
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => setSelectedSku(undefined)}
+                    onClick={() => {
+                      setSelectedSku(undefined);
+                      setSkuCategorySelection("");
+                      setRebasedDraft(undefined);
+                    }}
                   >
                     {tr("Cancel", "إلغاء")}
                   </button>
