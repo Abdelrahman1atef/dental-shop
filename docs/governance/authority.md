@@ -3,7 +3,7 @@
 1. Latest explicit approved owner decisions.
 2. Governance v39 `PILOT-DECISIONS-2026-11-22.39` for unchanged decisions.
 3. Development Documentation v1.1, draft engineering/design input.
-4. Previous visual design artifacts, including design system and screen inventory v0.1: LEGACY / SUPERSEDED under the latest owner reset; no authority for new design. Functional requirements embedded in historical sources remain subject to levels 1–3.
+4. Visual references have no business or engineering authority. Under DR-UI-FOUNDATION-001 the specified existing Figma and UI-01/B0 are accepted as flexible, non-blocking preferences; other prior visual design artifacts remain LEGACY / SUPERSEDED. Functional requirements embedded in historical sources remain subject to levels 1–3.
 5. Earlier development documentation, BA proposals and historical snapshots.
 
 [Original owner register](approvals/LATEST_OWNER_DECISIONS_REGISTER_2026-11-22.md). [2026-12-06 communications approval](approvals/OWNER_DECISIONS_2026-12-06_COMMUNICATIONS.md). [Unmodified v39](approvals/Governance_v39_Original_UNMODIFIED.zip).
@@ -19,6 +19,8 @@
 | DR-F02-DRAFT-001 | Approved 2026-12-07: named OWNER only for F02-DRAFT-01 draft management, explicit scoped grants; publication and all other gates remain open. [Decision](approvals/OWNER_DECISIONS_2026-12-07_CATALOG_DRAFT.md). |
 | DR-F02-DRAFT-002 | Approved 2026-12-07: integrated F02-DRAFT-01 design and scoped synthetic implementation authorized; Stage A and conditional Stage B, no operational gate closure. [Decision](approvals/OWNER_DECISIONS_2026-12-07_CATALOG_IMPLEMENTATION.md). |
 
+| DR-UI-FOUNDATION-001 | Approved 2026-12-07: flexible Figma/UI-01/B0 visual foundation; Figma authoring deferred and non-blocking, routine presentation adaptations permitted within approved scope. No implementation, feature, gate or F02 acceptance. [Decision](approvals/OWNER_DECISIONS_2026-12-07_UI_FOUNDATION.md). |
+
 B-01/B-02 and C-02 are resolved business-policy decisions. Their historical questions must not be reopened. IDENTITY-03's approved Firebase design controls customer verification/recovery; its controlled implementation and runtime evidence remain separate. C-14 notification evidence remains open. Preserve all other cancellation, inventory, finance, review and release controls.
 
-The latest [design baseline reset](../design/README.md) supersedes all prior visual planning and screen-count targets. It preserves approved functional UI requirements and business gates. No new Figma design work during business/technical documentation correction.
+The [design entry point](../design/README.md) preserves the historical reset and records the latest flexible visual foundation. Screen-count targets are not binding. Approved functional UI requirements and business gates remain unchanged; Figma completion is not a coding gate.
