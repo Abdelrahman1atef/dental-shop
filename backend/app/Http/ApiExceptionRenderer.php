@@ -21,7 +21,12 @@ final class ApiExceptionRenderer
         }
 
         if ($exception instanceof HttpResponseException && $exception->getResponse() instanceof JsonResponse) {
-            return $exception->getResponse()->header('X-Request-ID', $request->attributes->get('requestId') ?? (string) Str::uuid());
+            $response = $exception->getResponse()->header('X-Request-ID', $request->attributes->get('requestId') ?? (string) Str::uuid());
+            if (self::isCatalog($request)) {
+                $response->header('Cache-Control', 'no-store');
+            }
+
+            return $response;
         }
 
         $status = match (true) {
@@ -64,7 +69,19 @@ final class ApiExceptionRenderer
             'allow', 'retry-after', 'www-authenticate',
         ]));
 
-        return response()->json($body, $status === 419 ? 403 : $status, $publicHeaders)
+        $response = response()->json($body, $status === 419 ? 403 : $status, $publicHeaders)
             ->header('X-Request-ID', $request->attributes->get('requestId') ?? (string) Str::uuid());
+        if (self::isCatalog($request)) {
+            $response->header('Cache-Control', 'no-store');
+        }
+
+        return $response;
+    }
+
+    private static function isCatalog(Request $request): bool
+    {
+        $name = $request->route()?->getName();
+
+        return is_string($name) && str_starts_with($name, 'F02-API-');
     }
 }

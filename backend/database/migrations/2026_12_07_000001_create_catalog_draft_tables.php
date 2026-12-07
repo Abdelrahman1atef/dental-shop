@@ -92,27 +92,40 @@ return new class extends Migration
             SQL);
 
         DB::transaction(function (): void {
-            $owner = DB::table('admin_owner_bootstrap')->lockForUpdate()->first();
-            if (! $owner) {
+            $observed = DB::table('admin_owner_bootstrap')->first();
+            if (! $observed) {
+                return;
+            }
+            $user = DB::table('admin_users')->where('id', $observed->owner_id)->lockForUpdate()->first();
+            if (! $user || $user->status !== 'active') {
+                return;
+            }
+            $owner = DB::table('admin_owner_bootstrap')->where('marker', 1)->lockForUpdate()->first();
+            if (! $owner || (string) $owner->owner_id !== (string) $user->id) {
                 return;
             }
             $role = DB::table('admin_roles')->where('code', 'owner')->lockForUpdate()->first();
-            if (! $role) {
+            if (! $role || ! DB::table('admin_role_assignments')->where('admin_user_id', $user->id)
+                ->where('role_id', $role->id)->whereNull('revoked_at')->lockForUpdate()->exists()) {
                 return;
             }
             $codes = json_decode($role->permission_codes, true, flags: JSON_THROW_ON_ERROR);
-            $next = array_values(array_unique(array_merge($codes, array_map(
+            if (! is_array($codes)) {
+                return;
+            }
+            $added = array_values(array_diff(array_map(
                 static fn (int $operation): string => sprintf('F02-API-%03d', $operation), range(7, 14),
-            ))));
-            if ($next !== $codes) {
+            ), $codes));
+            $next = array_values(array_unique(array_merge($codes, $added)));
+            if ($added !== []) {
                 DB::table('admin_roles')->where('id', $role->id)->update([
                     'permission_codes' => json_encode($next, JSON_THROW_ON_ERROR), 'version' => DB::raw('version + 1'), 'updated_at' => now(),
                 ]);
-                DB::table('admin_users')->where('id', $owner->owner_id)->increment('auth_version', 1, ['updated_at' => now()]);
-                DB::table('admin_sessions')->where('admin_user_id', $owner->owner_id)->whereNull('revoked_at')->update(['revoked_at' => now()]);
+                DB::table('admin_users')->where('id', $user->id)->increment('auth_version', 1, ['updated_at' => now()]);
+                DB::table('admin_sessions')->where('admin_user_id', $user->id)->whereNull('revoked_at')->update(['revoked_at' => now()]);
                 DB::table('audit_events')->insert([
-                    'actor_type' => 'system', 'actor_admin_id' => null, 'subject_type' => 'admin', 'subject_id' => $owner->owner_id,
-                    'event_type' => 'catalog.grants_seeded', 'safe_metadata' => json_encode(['operations' => $next], JSON_THROW_ON_ERROR),
+                    'actor_type' => 'system', 'actor_admin_id' => null, 'subject_type' => 'admin', 'subject_id' => (string) $user->id,
+                    'event_type' => 'catalog.grants_seeded', 'safe_metadata' => json_encode(['operations' => $added], JSON_THROW_ON_ERROR),
                     'occurred_at' => now(), 'created_at' => now(), 'correlation_id' => (string) Str::uuid(),
                 ]);
             }
@@ -122,6 +135,38 @@ return new class extends Migration
     public function down(): void
     {
         app(AdminIdentity::class)->ensureSynthetic();
+        DB::transaction(function (): void {
+            $observed = DB::table('admin_owner_bootstrap')->first();
+            if (! $observed) {
+                return;
+            }
+            $user = DB::table('admin_users')->where('id', $observed->owner_id)->lockForUpdate()->first();
+            $owner = DB::table('admin_owner_bootstrap')->where('marker', 1)->lockForUpdate()->first();
+            $role = DB::table('admin_roles')->where('code', 'owner')->lockForUpdate()->first();
+            if (! $user || ! $owner || (string) $owner->owner_id !== (string) $user->id || ! $role) {
+                return;
+            }
+            $codes = json_decode($role->permission_codes, true, flags: JSON_THROW_ON_ERROR);
+            if (! is_array($codes)) {
+                return;
+            }
+            $next = array_values(array_diff($codes, array_map(
+                static fn (int $operation): string => sprintf('F02-API-%03d', $operation), range(7, 14),
+            )));
+            if ($next === $codes) {
+                return;
+            }
+            DB::table('admin_roles')->where('id', $role->id)->update([
+                'permission_codes' => json_encode($next, JSON_THROW_ON_ERROR), 'version' => DB::raw('version + 1'), 'updated_at' => now(),
+            ]);
+            DB::table('admin_users')->where('id', $user->id)->increment('auth_version', 1, ['updated_at' => now()]);
+            DB::table('admin_sessions')->where('admin_user_id', $user->id)->whereNull('revoked_at')->update(['revoked_at' => now()]);
+            DB::table('audit_events')->insert([
+                'actor_type' => 'system', 'actor_admin_id' => null, 'subject_type' => 'admin', 'subject_id' => (string) $user->id,
+                'event_type' => 'catalog.grants_removed', 'safe_metadata' => json_encode(['operations' => array_values(array_diff($codes, $next))], JSON_THROW_ON_ERROR),
+                'occurred_at' => now(), 'created_at' => now(), 'correlation_id' => (string) Str::uuid(),
+            ]);
+        });
         foreach (['idempotency_records', 'skus', 'categories'] as $table) {
             DB::statement('DROP TABLE IF EXISTS `'.$table.'`');
         }

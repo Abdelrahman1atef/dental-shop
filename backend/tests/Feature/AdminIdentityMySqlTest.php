@@ -133,13 +133,13 @@ final class AdminIdentityMySqlTest extends TestCase
             ->assertJsonPath('data.catalog_draft_access.read_operations', ['F02-API-007', 'F02-API-008', 'F02-API-011', 'F02-API-012'])
             ->assertJsonPath('data.catalog_draft_access.write_operations', ['F02-API-009', 'F02-API-010', 'F02-API-013', 'F02-API-014']);
 
-        $categoryKey = '123e4567-e89b-42d3-a456-426614174000';
+        $categoryKey = '123E4567-E89B-42D3-A456-426614174000';
         $categoryBody = ['name_ar' => 'أدوات الحشو', 'name_en' => 'Filling tools', 'regulatory_class' => 'synthetic'];
         $categoryHeaders = ['HTTP_IDEMPOTENCY_KEY' => $categoryKey];
         $createdCategory = $this->exchange('POST', self::BASE.'/categories', $categoryBody, $categoryHeaders)
             ->assertCreated()->assertJsonPath('data.active', false)->assertJsonPath('data.version', 1);
         $categoryId = $createdCategory->json('data.id');
-        $this->exchange('POST', self::BASE.'/categories', $categoryBody, $categoryHeaders)
+        $this->exchange('POST', self::BASE.'/categories', $categoryBody, ['HTTP_IDEMPOTENCY_KEY' => strtolower($categoryKey)])
             ->assertCreated()->assertJsonPath('data.id', $categoryId);
         $this->exchange('POST', self::BASE.'/categories', ['name_ar' => 'مختلف', 'name_en' => 'Different'], $categoryHeaders)
             ->assertStatus(409)->assertJsonPath('code', 'IDEMPOTENCY_CONFLICT');
@@ -168,15 +168,37 @@ final class AdminIdentityMySqlTest extends TestCase
             ->assertCreated()->assertJsonPath('data.current_price', null)->assertJsonPath('data.publication_status', 'draft');
         $publicId = $createdSku->json('data.id');
         $this->assertSame(26, strlen($publicId));
-        $this->exchange('POST', self::BASE.'/skus', $skuBody, $skuHeaders)->assertCreated()->assertJsonPath('data.id', $publicId);
-        $this->assertSame(['id', 'version'], array_keys(json_decode(DB::table('idempotency_records')->where('request_key', $skuHeaders['HTTP_IDEMPOTENCY_KEY'])->value('safe_result'), true)));
+        $this->assertSame(self::BASE.'/skus/'.$publicId, $createdSku->headers->get('Location'));
+        $this->assertSame('"sku-'.$publicId.'-v1"', $createdSku->headers->get('ETag'));
+        $replayedSku = $this->exchange('POST', self::BASE.'/skus', $skuBody, $skuHeaders)->assertCreated()->assertJsonPath('data.id', $publicId);
+        $this->assertSame($createdSku->headers->get('Location'), $replayedSku->headers->get('Location'));
+        $this->assertSame($createdSku->headers->get('ETag'), $replayedSku->headers->get('ETag'));
+        $this->exchange('GET', $replayedSku->headers->get('Location'))->assertOk()->assertJsonPath('data.id', $publicId);
+        $this->assertSame(['id', 'version'], array_keys(json_decode(DB::table('idempotency_records')->where('request_key', strtolower($skuHeaders['HTTP_IDEMPOTENCY_KEY']))->value('safe_result'), true)));
         $detail = $this->exchange('GET', self::BASE.'/skus/'.$publicId)->assertOk()->assertJsonPath('data.sku_code', 'dnt-100');
         $skuEtag = $detail->headers->get('ETag');
         $this->exchange('PATCH', self::BASE.'/skus/'.$publicId, ['current_price' => '1.00'],
             ['HTTP_IF_MATCH' => $skuEtag])
             ->assertUnprocessable();
+        $this->exchange('PATCH', self::BASE.'/skus/'.$publicId, ['expiry_required' => 'false'],
+            ['HTTP_IF_MATCH' => $skuEtag])->assertUnprocessable();
+        $this->exchange('PATCH', self::BASE.'/skus/'.$publicId, ['low_stock_threshold' => '0'],
+            ['HTTP_IF_MATCH' => $skuEtag])->assertUnprocessable();
+        $emptyDescription = $this->exchange('PATCH', self::BASE.'/skus/'.$publicId, ['description_en' => ''],
+            ['HTTP_IF_MATCH' => $skuEtag])->assertOk()->assertJsonPath('data.description_en', '')
+            ->assertJsonPath('data.version', 2);
+        $nullDescription = $this->exchange('PATCH', self::BASE.'/skus/'.$publicId, ['description_en' => null],
+            ['HTTP_IF_MATCH' => $emptyDescription->headers->get('ETag')])->assertOk()
+            ->assertJsonPath('data.description_en', null)->assertJsonPath('data.version', 3);
         $this->exchange('GET', self::BASE.'/skus?search=dnt&per_page=20')->assertOk()
             ->assertJsonPath('pagination.total', 1)->assertJsonPath('data.0.id', $publicId);
+        $this->exchange('GET', self::BASE.'/skus?unknown=1')->assertUnprocessable()
+            ->assertJsonPath('errors.unknown.0', __('api.VALIDATION_ERROR'));
+        $this->exchange('GET', self::BASE.'/skus?sort_by=internal_id')->assertUnprocessable()
+            ->assertJsonPath('errors.sort_by.0', __('api.VALIDATION_ERROR'));
+        $this->exchange('GET', self::BASE.'/categories?parent_id=null')->assertUnprocessable()
+            ->assertJsonPath('errors.parent_id.0', __('api.VALIDATION_ERROR'));
+        $this->exchange('GET', self::BASE.'/skus?search=dnt&%73earch=other')->assertUnprocessable();
         $duplicateCode = $skuBody;
         $duplicateCode['sku_code'] = 'DNT-100';
         $this->exchange('POST', self::BASE.'/skus', $duplicateCode,
@@ -185,12 +207,17 @@ final class AdminIdentityMySqlTest extends TestCase
         $latestSku = $this->exchange('GET', self::BASE.'/skus/'.$publicId)->assertOk();
         $skuPatch = ['name_en' => 'Updated tool'];
         $this->exchange('PATCH', self::BASE.'/skus/'.$publicId, $skuPatch,
-            ['HTTP_IF_MATCH' => $latestSku->headers->get('ETag')])->assertOk()->assertJsonPath('data.version', 2);
+            ['HTTP_IF_MATCH' => $latestSku->headers->get('ETag')])->assertOk()->assertJsonPath('data.version', 4);
         $latestSku = $this->exchange('GET', self::BASE.'/skus/'.$publicId)->assertOk();
         $this->exchange('PATCH', self::BASE.'/skus/'.$publicId, $skuPatch,
-            ['HTTP_IF_MATCH' => $latestSku->headers->get('ETag')])->assertOk()->assertJsonPath('data.version', 2);
+            ['HTTP_IF_MATCH' => $latestSku->headers->get('ETag')])->assertOk()->assertJsonPath('data.version', 4);
         $this->assertSame(1, DB::table('skus')->count());
         $this->assertSame('201', (string) DB::table('idempotency_records')->where('operation', 'F02-API-013')->where('request_key', $skuHeaders['HTTP_IDEMPOTENCY_KEY'])->value('response_status'));
+        DB::table('skus')->where('public_id', $publicId)->update(['publication_status' => 'review']);
+        $reviewSku = $this->exchange('GET', self::BASE.'/skus/'.$publicId)->assertOk();
+        $this->exchange('PATCH', self::BASE.'/skus/'.$publicId, ['name_en' => 'Forbidden review edit'],
+            ['HTTP_IF_MATCH' => $reviewSku->headers->get('ETag')])->assertStatus(409)
+            ->assertJsonPath('code', 'INVALID_STATE_TRANSITION');
         $role = DB::table('admin_roles')->where('code', 'owner')->first();
         $codes = json_decode($role->permission_codes, true);
         DB::table('admin_roles')->where('id', $role->id)->update(['permission_codes' => json_encode(array_values(array_diff($codes, ['F02-API-009'])), JSON_THROW_ON_ERROR)]);
@@ -230,7 +257,58 @@ final class AdminIdentityMySqlTest extends TestCase
             'tracking_mode' => 'untracked', 'expiry_required' => true];
         $this->exchange('POST', self::BASE.'/skus', $invalid,
             ['HTTP_IDEMPOTENCY_KEY' => '123e4567-e89b-42d3-a456-426614174006'])->assertUnprocessable();
+        $invalid['sku_code'] = '   ';
+        $invalid['expiry_required'] = false;
+        $this->exchange('POST', self::BASE.'/skus', $invalid,
+            ['HTTP_IDEMPOTENCY_KEY' => '123e4567-e89b-42d3-a456-426614174011'])->assertUnprocessable()
+            ->assertJsonPath('errors.sku_code.0', __('api.VALIDATION_ERROR'));
+        $this->exchange('POST', self::BASE.'/categories', ['parent_id' => '18446744073709551616', 'name_ar' => 'P', 'name_en' => 'P'],
+            ['HTTP_IDEMPOTENCY_KEY' => '123e4567-e89b-42d3-a456-426614174012'])->assertUnprocessable()
+            ->assertJsonPath('errors.parent_id.0', __('api.VALIDATION_ERROR'));
         $this->assertDatabaseCount('skus', 0);
+    }
+
+    public function test_catalog_preserves_unsigned_ids_above_php_signed_range_and_public_ids_are_binary(): void
+    {
+        $this->owner();
+        $highId = '9223372036854775808';
+        DB::table('categories')->insert(['id' => $highId, 'parent_id' => null, 'name_ar' => 'فئة عالية', 'name_en' => 'High category',
+            'regulatory_class' => null, 'active' => false, 'version' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $high = $this->exchange('GET', self::BASE.'/categories/'.$highId)->assertOk()
+            ->assertJsonPath('data.id', $highId);
+        $this->assertSame('"category-'.$highId.'-v1"', $high->headers->get('ETag'));
+        $child = $this->exchange('POST', self::BASE.'/categories', ['parent_id' => $highId, 'name_ar' => 'فرعية', 'name_en' => 'Child'],
+            ['HTTP_IDEMPOTENCY_KEY' => '123e4567-e89b-42d3-a456-426614174013'])->assertCreated()
+            ->assertJsonPath('data.parent_id', $highId);
+        $opaque = str_repeat('0', 25).'A';
+        DB::table('skus')->insert(['id' => $highId, 'sku_code' => 'HIGH-0', 'public_id' => $opaque, 'category_id' => $highId,
+            'name_ar' => 'أصل مرتفع', 'name_en' => 'High fixture', 'description_ar' => null, 'description_en' => null,
+            'brand' => null, 'shade' => null, 'pack_variant' => 'Single', 'pack_units' => null, 'tracking_mode' => 'untracked',
+            'expiry_required' => false, 'min_remaining_days' => null, 'low_stock_threshold' => null, 'near_expiry_days' => null,
+            'publication_status' => 'draft', 'current_price' => null, 'currency' => 'EGP', 'version' => 1,
+            'created_at' => now(), 'updated_at' => now()]);
+        $this->exchange('GET', self::BASE.'/skus/'.$opaque)->assertOk()->assertJsonPath('data.id', $opaque)
+            ->assertJsonPath('data.category_id', $highId);
+        $this->exchange('GET', self::BASE.'/skus/'.strtolower($opaque))->assertNotFound();
+        $sku = ['sku_code' => 'HIGH-1', 'category_id' => $highId, 'name_ar' => 'أداة', 'name_en' => 'Tool',
+            'pack_variant' => 'Single', 'tracking_mode' => 'untracked', 'expiry_required' => false];
+        $created = $this->exchange('POST', self::BASE.'/skus', $sku,
+            ['HTTP_IDEMPOTENCY_KEY' => '123e4567-e89b-42d3-a456-426614174014'])->assertCreated()
+            ->assertJsonPath('data.category_id', $highId);
+        $publicId = $created->json('data.id');
+        $this->assertMatchesRegularExpression('/\A[0-9A-HJKMNP-TV-Z]{26}\z/', $publicId);
+        $this->exchange('GET', self::BASE.'/skus/'.$publicId)->assertOk()->assertJsonPath('data.category_id', $highId);
+        $this->assertNotSame($publicId, strtolower($publicId));
+        $this->exchange('GET', self::BASE.'/skus/'.strtolower($publicId))->assertNotFound();
+        $receipt = DB::table('idempotency_records')->where('operation', 'F02-API-013')
+            ->where('request_key', '123e4567-e89b-42d3-a456-426614174014')->first();
+        $this->assertSame('201', (string) $receipt->response_status);
+        $this->assertSame((string) DB::table('skus')->where('public_id', $publicId)->value('id'), (string) $receipt->result_id);
+        $receiptId = (string) $receipt->result_id;
+        $signedMax = (string) PHP_INT_MAX;
+        $this->assertTrue(strlen($receiptId) > strlen($signedMax)
+            || (strlen($receiptId) === strlen($signedMax) && strcmp($receiptId, $signedMax) > 0));
+        $this->assertSame($child->json('data.id'), (string) DB::table('categories')->where('id', $child->json('data.id'))->value('id'));
     }
 
     public function test_server_expiry_polling_and_challenge_replay(): void
@@ -369,7 +447,7 @@ final class AdminIdentityMySqlTest extends TestCase
     {
         $service = $this->app->make(AdminIdentity::class);
         $service->bootstrap('synthetic-owner', 'Synthetic Owner', self::PASSWORD);
-        $second = new PDO('mysql:host=127.0.0.1;port=3308;dbname=dental_shop_test', 'dental_test', 'synthetic-local-test');
+        $second = $this->mysqlPdo();
         $second->exec('SET SESSION innodb_lock_wait_timeout = 1');
         try {
             $second->exec('SELECT marker FROM admin_owner_bootstrap WHERE marker = 1 FOR UPDATE');
@@ -490,7 +568,7 @@ final class AdminIdentityMySqlTest extends TestCase
         ], ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertCreated();
         $proof = DB::table('admin_security_proofs')->where('purpose', 'activation')
             ->where('admin_user_id', $created->json('data.user.id'))->lockForUpdate()->first();
-        $second = new PDO('mysql:host=127.0.0.1;port=3308;dbname=dental_shop_test', 'dental_test', 'synthetic-local-test');
+        $second = $this->mysqlPdo();
         $second->exec('SET SESSION innodb_lock_wait_timeout = 1');
         try {
             $attempt = $second->prepare('UPDATE admin_security_proofs SET consumed_at = UTC_TIMESTAMP(6) WHERE id = ? AND consumed_at IS NULL');
@@ -671,6 +749,13 @@ final class AdminIdentityMySqlTest extends TestCase
             ->assertUnauthorized();
 
         return $codes;
+    }
+
+    private function mysqlPdo(): PDO
+    {
+        return new PDO('mysql:host='.config('database.connections.mysql.host').';port='
+            .config('database.connections.mysql.port').';dbname='.config('database.connections.mysql.database'),
+            config('database.connections.mysql.username'), config('database.connections.mysql.password'));
     }
 
     private function enroll(): array

@@ -148,3 +148,10 @@
 - Implemented Stage A draft category and SKU management, explicit owner-scoped grants and session capability projection, MySQL persistence/idempotency, synthetic Admin Web access and controlled API contracts. All catalog records remain non-published with unset price.
 - Registered F02-API-026 contract-only under DR-F02-DRAFT-002. Stage B runtime operations remain disabled pending their approved checklist, evidence/media, private storage/scanner and buyer-class prerequisites.
 - Recorded test results and known acceptance gaps in `TEST_EVIDENCE.md`. No CI, deployment, public catalog, production Firebase, or operational gate closure.
+
+## 2026-12-07 — F02-DRAFT-01 review-correction continuation
+
+- Corrected authorization to use current locking reads at the user/session/grant and catalog-row transaction boundary; fixed unsigned ID projection and public SKU `Location` handling, strict patch semantics and canonical CSRF/state errors.
+- Improved the Admin Web draft catalog with scoped TanStack Query, paged search/sort, typed Zod payload/response validation, explicit detail-read checks, and stable in-memory create intents.
+- Corrected the test worker to honor the disposable MySQL port. Local full backend and Admin Web suites now pass as recorded in TEST_EVIDENCE.
+- Independent acceptance remains CHANGES_REQUIRED: CAT-A01..04 race barriers, complete auth/replay and unknown-outcome UI journeys remain incomplete. Stage B 015 and 022/023 remain policy-blocked; media/evidence operations remain deferred synthetic implementation. All operational gates stay OPEN.

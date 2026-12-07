@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { expect, it } from "vitest";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { localization } from "@/core/localization";
 import { server } from "@/test/setup";
 import { DraftCatalog } from "./DraftCatalog";
@@ -35,22 +36,17 @@ it("loads authorized catalog projections through the real API transport", async 
     ),
   );
 
-  render(
-    <DraftCatalog
-      access={{
-        read_operations: ["F02-API-007", "F02-API-011"],
-        write_operations: [],
-      }}
-    />,
-  );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><DraftCatalog access={{ read_operations: ["F02-API-007", "F02-API-011"], write_operations: [] }} /></QueryClientProvider>);
 
   expect(await screen.findByText("Category")).toBeTruthy();
-  expect(screen.getByText("No SKUs yet.")).toBeTruthy();
+  expect(screen.getByText("No SKUs found.")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Save category" })).toBeNull();
 });
 
 it("fails closed when no catalog read operation is granted", () => {
   cleanup();
-  render(<DraftCatalog access={{ read_operations: [], write_operations: ["F02-API-009"] }} />);
+  const client = new QueryClient();
+  render(<QueryClientProvider client={client}><DraftCatalog access={{ read_operations: [], write_operations: ["F02-API-009"] }} /></QueryClientProvider>);
   expect(screen.queryByRole("region", { name: "Draft catalog" })).toBeNull();
 });

@@ -25,7 +25,8 @@ final class AdminIdentity
             && DB::getDriverName() === 'mysql' && DB::getDatabaseName() === 'dental_shop_test'
             && config('database.connections.mysql.host') === '127.0.0.1'
             && (
-                (! config('admin_identity.owner_preview') && (int) config('database.connections.mysql.port') === 3308)
+                (config('admin_identity.owner_preview') !== true
+                    && (int) config('database.connections.mysql.port') === (int) env('DENTAL_MYSQL_TEST_PORT', 3308))
                 || (config('admin_identity.owner_preview') === true
                     && (int) config('database.connections.mysql.port') === 3309
                     && config('database.connections.mysql.username') === 'dental_preview'
@@ -96,6 +97,46 @@ final class AdminIdentity
     {
         return $this->owner($user) && DB::table('admin_roles')->where('code', 'owner')
             ->whereJsonContains('permission_codes', $permission)->exists();
+    }
+
+    /** Lock the current admin principal row before its session and grants. */
+    public function lockedCurrentUser(stdClass $observedSession): ?stdClass
+    {
+        if ($observedSession->stage === 'transport') {
+            return null;
+        }
+
+        $user = DB::table('admin_users')->where('id', $observedSession->admin_user_id)->lockForUpdate()->first();
+        if (! $user || $user->status !== 'active' || $user->password_hash === null
+            || (string) $user->auth_version !== (string) $observedSession->auth_version) {
+            return null;
+        }
+
+        return $user;
+    }
+
+    /** Current locking reads prevent a transaction's earlier RR snapshot from authorizing a revoked grant. */
+    public function currentOwnerPermission(stdClass $user, string $permission): bool
+    {
+        $marker = DB::table('admin_owner_bootstrap')->where('owner_id', $user->id)->lockForUpdate()->first();
+        if (! $marker) {
+            return false;
+        }
+
+        $role = DB::table('admin_roles')->where('code', 'owner')->lockForUpdate()->first();
+        if (! $role) {
+            return false;
+        }
+
+        $assignment = DB::table('admin_role_assignments')->where('admin_user_id', $user->id)
+            ->where('role_id', $role->id)->whereNull('revoked_at')->lockForUpdate()->first();
+        if (! $assignment) {
+            return false;
+        }
+
+        $codes = json_decode($role->permission_codes, true, flags: JSON_THROW_ON_ERROR);
+
+        return is_array($codes) && in_array($permission, $codes, true);
     }
 
     public function bootstrap(string $username, string $name, string $password): void

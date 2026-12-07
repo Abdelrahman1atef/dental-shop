@@ -4,6 +4,7 @@ namespace App\Catalog;
 
 use App\Identity\AdminIdentity;
 use App\Identity\IdentityInput;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -24,32 +25,34 @@ final class DraftCatalogController
 
     public function categories(Request $request): Response
     {
-        $user = $this->reader($request, 'F02-API-007');
-        $filters = $this->query($request, ['parent_id', 'active', 'search', 'sort_by', 'sort_direction', 'page', 'per_page']);
-        $query = DB::table('categories');
-        if (isset($filters['parent_id'])) {
-            $query->where('parent_id', $filters['parent_id'] === 'null' ? null : $filters['parent_id']);
-        }
-        if (isset($filters['active'])) {
-            $query->where('active', $filters['active'] === 'true');
-        }
-        $this->search($query, $filters['search'] ?? null, ['name_ar', 'name_en']);
-        $sort = $filters['sort_by'] ?? 'id';
-        $direction = $filters['sort_direction'] ?? 'desc';
-        $page = $query->orderBy($sort, $direction)->orderBy('id', $direction)
-            ->paginate((int) ($filters['per_page'] ?? 20), ['*'], 'page', (int) ($filters['page'] ?? 1));
+        return $this->read($request, 'F02-API-007', function () use ($request): Response {
+            $filters = $this->query($request, ['parent_id', 'active', 'search', 'sort_by', 'sort_direction', 'page', 'per_page']);
+            $query = DB::table('categories');
+            if (isset($filters['parent_id'])) {
+                $query->where('parent_id', $filters['parent_id']);
+            }
+            if (isset($filters['active'])) {
+                $query->where('active', $filters['active'] === 'true');
+            }
+            $this->search($query, $filters['search'] ?? null, ['name_ar', 'name_en']);
+            $sort = $filters['sort_by'] ?? 'id';
+            $direction = $filters['sort_direction'] ?? 'desc';
+            $page = $query->orderBy($sort, $direction)->orderBy('id', $direction)
+                ->paginate((int) ($filters['per_page'] ?? 20), ['*'], 'page', (int) ($filters['page'] ?? 1));
 
-        return $this->listing($page, fn (stdClass $row): array => $this->category($row));
+            return $this->listing($page, fn (stdClass $row): array => $this->category($row));
+        });
     }
 
     public function categoryDetail(Request $request, string $id): Response
     {
-        $this->reader($request, 'F02-API-008');
-        abort_if($request->query->all() !== [], 400);
-        $row = DB::table('categories')->where('id', $this->id($id))->first();
-        abort_unless($row, 404);
+        return $this->read($request, 'F02-API-008', function () use ($request, $id): Response {
+            abort_if($request->query->all() !== [], 400);
+            $row = DB::table('categories')->where('id', $this->id($id))->lockForUpdate()->first();
+            abort_unless($row, 404);
 
-        return $this->resource($this->category($row), $this->etag('category', $row));
+            return $this->resource($this->category($row), $this->etag('category', $row));
+        });
     }
 
     public function createCategory(Request $request): Response
@@ -58,13 +61,15 @@ final class DraftCatalogController
             $data = $this->validateCategory($input, true);
             $this->parent($data['parent_id'] ?? null);
             $now = now();
-            $id = DB::table('categories')->insertGetId([
+            DB::table('categories')->insert([
                 'parent_id' => $data['parent_id'] ?? null, 'name_ar' => $data['name_ar'], 'name_en' => $data['name_en'],
                 'regulatory_class' => $data['regulatory_class'] ?? null, 'active' => false, 'version' => 1,
                 'created_at' => $now, 'updated_at' => $now,
             ]);
-            $row = DB::table('categories')->where('id', (string) $id)->first();
-            $this->audit($request, $user, 'F02-API-009', 'category', (string) $id, 1, ['parent_id', 'name_ar', 'name_en', 'regulatory_class']);
+            $id = $this->lastUnsignedInsertId();
+            $row = DB::table('categories')->where('id', $id)->lockForUpdate()->first();
+            abort_unless($row, 500);
+            $this->audit($request, $user, 'F02-API-009', 'category', $id, null, 1, ['parent_id', 'name_ar', 'name_en', 'regulatory_class']);
 
             return $this->created($this->category($row), $this->etag('category', $row), "/api/v1/admin/categories/$id");
         }, 'category', 201);
@@ -86,8 +91,8 @@ final class DraftCatalogController
                 $data['version'] = (int) $row->version + 1;
                 $data['updated_at'] = now();
                 DB::table('categories')->where('id', $id)->update($data);
-                $this->audit($request, $user, 'F02-API-010', 'category', $id, $data['version'], array_keys($changes));
-                $row = DB::table('categories')->where('id', $id)->first();
+                $this->audit($request, $user, 'F02-API-010', 'category', $id, (int) $row->version, (int) $data['version'], array_keys($changes));
+                $row = DB::table('categories')->where('id', $id)->lockForUpdate()->first();
             }
 
             return $this->resource($this->category($row), $this->etag('category', $row));
@@ -96,33 +101,35 @@ final class DraftCatalogController
 
     public function skus(Request $request): Response
     {
-        $this->reader($request, 'F02-API-011');
-        $filters = $this->query($request, ['category_id', 'publication_status', 'search', 'sort_by', 'sort_direction', 'page', 'per_page']);
-        $query = DB::table('skus');
-        if (isset($filters['category_id'])) {
-            $query->where('category_id', $this->id($filters['category_id']));
-        }
-        if (isset($filters['publication_status'])) {
-            $query->where('publication_status', $filters['publication_status']);
-        }
-        $this->search($query, $filters['search'] ?? null, ['sku_code', 'name_ar', 'name_en']);
-        $sort = $filters['sort_by'] ?? 'id';
-        $direction = $filters['sort_direction'] ?? 'desc';
-        $page = $query->orderBy($sort, $direction)->orderBy('id', $direction)
-            ->paginate((int) ($filters['per_page'] ?? 20), ['*'], 'page', (int) ($filters['page'] ?? 1));
+        return $this->read($request, 'F02-API-011', function () use ($request): Response {
+            $filters = $this->query($request, ['category_id', 'publication_status', 'search', 'sort_by', 'sort_direction', 'page', 'per_page']);
+            $query = DB::table('skus');
+            if (isset($filters['category_id'])) {
+                $query->where('category_id', $filters['category_id']);
+            }
+            if (isset($filters['publication_status'])) {
+                $query->where('publication_status', $filters['publication_status']);
+            }
+            $this->search($query, $filters['search'] ?? null, ['sku_code', 'name_ar', 'name_en']);
+            $sort = $filters['sort_by'] ?? 'id';
+            $direction = $filters['sort_direction'] ?? 'desc';
+            $page = $query->orderBy($sort, $direction)->orderBy('id', $direction)
+                ->paginate((int) ($filters['per_page'] ?? 20), ['*'], 'page', (int) ($filters['page'] ?? 1));
 
-        return $this->listing($page, fn (stdClass $row): array => $this->sku($row));
+            return $this->listing($page, fn (stdClass $row): array => $this->sku($row));
+        });
     }
 
     public function skuDetail(Request $request, string $id): Response
     {
-        $this->reader($request, 'F02-API-012');
-        abort_if($request->query->all() !== [], 400);
-        $publicId = $this->publicSkuId($id);
-        $row = DB::table('skus')->where('public_id', $publicId)->first();
-        abort_unless($row, 404);
+        return $this->read($request, 'F02-API-012', function () use ($request, $id): Response {
+            abort_if($request->query->all() !== [], 400);
+            $publicId = $this->publicSkuId($id);
+            $row = DB::table('skus')->where('public_id', $publicId)->lockForUpdate()->first();
+            abort_unless($row, 404);
 
-        return $this->resource($this->sku($row), $this->etag('sku', $row));
+            return $this->resource($this->sku($row), $this->etag('sku', $row));
+        });
     }
 
     public function createSku(Request $request): Response
@@ -131,18 +138,25 @@ final class DraftCatalogController
             $data = $this->validateSku($input, true);
             $this->skuState($data);
             $this->categoryExists($data['category_id']);
-            if (DB::table('skus')->where('sku_code', $data['sku_code'])->exists()) {
+            if (DB::table('skus')->where('sku_code', $data['sku_code'])->lockForUpdate()->exists()) {
                 $this->error(409, 'DUPLICATE_REFERENCE');
             }
             $now = now();
-            $id = DB::table('skus')->insertGetId($data + [
-                'public_id' => (string) Str::ulid(), 'publication_status' => 'draft', 'current_price' => null, 'currency' => 'EGP',
-                'version' => 1, 'created_at' => $now, 'updated_at' => $now,
-            ]);
-            $row = DB::table('skus')->where('id', (string) $id)->first();
-            $this->audit($request, $user, 'F02-API-013', 'sku', (string) $id, 1, array_keys($data));
+            $publicId = (string) Str::ulid();
+            try {
+                DB::table('skus')->insert($data + [
+                    'public_id' => $publicId, 'publication_status' => 'draft', 'current_price' => null, 'currency' => 'EGP',
+                    'version' => 1, 'created_at' => $now, 'updated_at' => $now,
+                ]);
+            } catch (QueryException $exception) {
+                $this->throwIfSkuCodeConflict($exception);
+                throw $exception;
+            }
+            $row = DB::table('skus')->where('public_id', $publicId)->lockForUpdate()->first();
+            $id = (string) $row->id;
+            $this->audit($request, $user, 'F02-API-013', 'sku', $id, null, 1, array_keys($data));
 
-            return $this->created($this->sku($row), $this->etag('sku', $row), "/api/v1/admin/skus/$id");
+            return $this->created($this->sku($row), $this->etag('sku', $row), "/api/v1/admin/skus/$publicId");
         }, 'sku', 201);
     }
 
@@ -154,74 +168,95 @@ final class DraftCatalogController
             abort_unless($row, 404);
             $id = (string) $row->id;
             $this->precondition($request, $row, 'sku');
-            abort_unless($row->publication_status === 'draft', 409);
+            if ($row->publication_status !== 'draft') {
+                $this->error(409, 'INVALID_STATE_TRANSITION');
+            }
             $data = $this->validateSku($input, false);
             $merged = array_merge((array) $row, $data);
             $this->skuState($merged);
             $this->categoryExists($merged['category_id']);
-            if (isset($data['sku_code']) && DB::table('skus')->where('sku_code', $data['sku_code'])->where('id', '<>', $id)->exists()) {
+            if (isset($data['sku_code']) && DB::table('skus')->where('sku_code', $data['sku_code'])
+                ->where('id', '<>', $id)->lockForUpdate()->exists()) {
                 $this->error(409, 'DUPLICATE_REFERENCE');
             }
             $changes = $this->changes($row, $data);
             if ($changes !== []) {
                 $data['version'] = (int) $row->version + 1;
                 $data['updated_at'] = now();
-                DB::table('skus')->where('id', $id)->update($data);
-                $this->audit($request, $user, 'F02-API-014', 'sku', $id, $data['version'], array_keys($changes));
-                $row = DB::table('skus')->where('id', $id)->first();
+                try {
+                    DB::table('skus')->where('id', $id)->update($data);
+                } catch (QueryException $exception) {
+                    $this->throwIfSkuCodeConflict($exception);
+                    throw $exception;
+                }
+                $this->audit($request, $user, 'F02-API-014', 'sku', $id, (int) $row->version, (int) $data['version'], array_keys($changes));
+                $row = DB::table('skus')->where('id', $id)->lockForUpdate()->first();
             }
 
             return $this->resource($this->sku($row), $this->etag('sku', $row));
         }, 'sku');
     }
 
-    private function reader(Request $request, string $operation): stdClass
+    private function read(Request $request, string $operation, callable $effect): Response
     {
         $this->identity->ensureSynthetic();
         $this->origin($request, false);
         abort_if($request->getContent() !== '' || $request->headers->has('Authorization'), 400);
-        $session = $this->identity->session($request);
-        abort_unless($session, 401);
-        $user = $this->identity->user($session);
-        $this->permission($user, $session, $operation, false);
-        DB::table('admin_sessions')->where('handle_hash', $session->handle_hash)->whereNull('revoked_at')->update(['last_activity_at' => now()]);
 
-        return $user;
+        return DB::transaction(function () use ($request, $operation, $effect): Response {
+            $observedSession = $this->identity->session($request);
+            abort_unless($observedSession, 401);
+            $user = $this->identity->lockedCurrentUser($observedSession);
+            abort_unless($user, 401);
+            $session = $this->identity->session($request, true);
+            abort_unless($session && (string) $session->admin_user_id === (string) $user->id
+                && (string) $session->auth_version === (string) $user->auth_version, 401);
+            $this->permission($user, $session, $operation, false);
+            DB::table('admin_sessions')->where('handle_hash', $session->handle_hash)->whereNull('revoked_at')->update(['last_activity_at' => now()]);
+
+            return $effect($user);
+        }, 1);
     }
 
     private function command(Request $request, string $operation, callable $effect, string $resultType, int $status = 200): Response
     {
         $this->identity->ensureSynthetic();
         $input = $this->body($request);
-        if (array_key_exists('sku_code', $input) && is_string($input['sku_code'])) {
-            $input['sku_code'] = trim($input['sku_code']);
-        }
         $idempotent = in_array($operation, ['F02-API-009', 'F02-API-013'], true);
         $key = $request->header('Idempotency-Key');
         if ($idempotent) {
             abort_unless(count($request->headers->all('Idempotency-Key')) === 1 && is_string($key)
                 && preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/i', $key), 400);
+            $key = strtolower($key);
         } else {
             abort_if($request->headers->has('Idempotency-Key'), 400);
         }
+        if (in_array($operation, ['F02-API-009', 'F02-API-013'], true)) {
+            abort_if($request->headers->has('If-Match'), 400);
+        }
         $etag = $request->header('If-Match');
-        $hash = hash('sha256', $this->canonical([$input, $request->path(), $etag]));
+        $rateRecorded = false;
 
-        return DB::transaction(function () use ($request, $operation, $effect, $resultType, $input, $key, $hash, $idempotent): Response {
+        return DB::transaction(function () use ($request, $operation, $effect, $resultType, $input, $key, $etag, $idempotent, &$rateRecorded): Response {
             $observedSession = $this->identity->session($request);
             abort_unless($observedSession, 401);
-            $user = $this->identity->user($observedSession, true);
+            $user = $this->identity->lockedCurrentUser($observedSession);
+            abort_unless($user, 401);
             $session = $this->identity->session($request, true);
             abort_unless($session && (string) $session->admin_user_id === (string) $user->id
                 && (string) $session->auth_version === (string) $user->auth_version, 401);
-            $user = $this->identity->user($session);
             $this->identity->csrf($request, $session);
             $this->permission($user, $session, $operation, true);
             $rateKey = bin2hex($this->identity->digest('catalog-sensitive-rate-limit', (string) $request->ip().'|'.$user->id));
             if (RateLimiter::tooManyAttempts($rateKey, 20)) {
                 abort(429, '', ['Retry-After' => (string) RateLimiter::availableIn($rateKey)]);
             }
-            RateLimiter::hit($rateKey, 60);
+            if (! $rateRecorded) {
+                RateLimiter::hit($rateKey, 60);
+                $rateRecorded = true;
+            }
+            $input = $this->normalizeInput($operation, $input);
+            $hash = hash('sha256', $this->canonical([$input, $request->path(), $etag]));
             if (! $idempotent) {
                 $response = $effect($user, $input);
                 DB::table('admin_sessions')->where('handle_hash', $session->handle_hash)->whereNull('revoked_at')->update(['last_activity_at' => now()]);
@@ -242,7 +277,7 @@ final class DraftCatalogController
 
                 return $this->replayResponse($result, (int) $receipt->response_status, $receipt->result_type, (string) $receipt->result_id);
             }
-            $receiptId = DB::table('idempotency_records')->insertGetId([
+            DB::table('idempotency_records')->insert([
                 'actor_scope' => $scope, 'operation' => $operation, 'request_key' => $key, 'request_hash' => $hash,
                 'state' => 'processing', 'created_at' => now(), 'updated_at' => now(),
             ]);
@@ -253,7 +288,7 @@ final class DraftCatalogController
             $resultId = $resultType === 'sku'
                 ? (string) DB::table('skus')->where('public_id', $result['id'])->value('id')
                 : (string) $result['id'];
-            DB::table('idempotency_records')->where('id', (string) $receiptId)->update([
+            DB::table('idempotency_records')->where('actor_scope', $scope)->where('operation', $operation)->where('request_key', $key)->update([
                 'state' => 'completed', 'result_type' => $resultType, 'result_id' => $resultId,
                 'response_status' => $responseStatus,
                 'safe_result' => json_encode(['id' => $result['id'], 'version' => $result['version']], JSON_THROW_ON_ERROR),
@@ -267,7 +302,7 @@ final class DraftCatalogController
 
     private function permission(stdClass $user, stdClass $session, string $operation, bool $write): void
     {
-        abort_unless($this->identity->owner($user) && $this->identity->ownerPermission($user, $operation), 403);
+        abort_unless($this->identity->currentOwnerPermission($user, $operation), 403);
         if (! $this->identity->proof($session, $write ? 'fresh' : 'mfa')) {
             $this->identity->mfaRequired();
         }
@@ -278,9 +313,9 @@ final class DraftCatalogController
         abort_if($request->headers->has('Authorization'), 401);
         abort_if($request->headers->get('Sec-Fetch-Site') === 'cross-site', 403);
         $origin = $request->headers->get('Origin');
-        abort_if($origin !== null && $origin !== config('admin_identity.origin'), 403);
+        abort_if($origin !== null && $origin !== config('admin_identity.origin'), 419);
         if ($write) {
-            abort_unless($origin === config('admin_identity.origin'), 403);
+            abort_unless($origin === config('admin_identity.origin'), 419);
         }
     }
 
@@ -296,17 +331,100 @@ final class DraftCatalogController
         return IdentityInput::read($request, 65536);
     }
 
+    private function normalizeInput(string $operation, array $input): array
+    {
+        return match ($operation) {
+            'F02-API-009' => $this->validateCategory($input, true),
+            'F02-API-010' => $this->validateCategory($input, false),
+            'F02-API-013' => $this->validateSku($input, true),
+            'F02-API-014' => $this->validateSku($input, false),
+            default => $input,
+        };
+    }
+
+    private function inputId(mixed $value, string $field): string
+    {
+        if (! is_string($value) || ! preg_match('/\A[1-9][0-9]{0,19}\z/', $value)
+            || (strlen($value) === 20 && strcmp($value, '18446744073709551615') > 0)) {
+            $this->validationError([$field => [__('api.VALIDATION_ERROR')]]);
+        }
+
+        return $value;
+    }
+
+    private function lastUnsignedInsertId(): string
+    {
+        return (string) DB::scalar('SELECT CAST(LAST_INSERT_ID() AS CHAR)');
+    }
+
+    private function rejectDuplicateQueryKeys(Request $request): void
+    {
+        $query = (string) $request->server->get('QUERY_STRING', '');
+        $seen = [];
+        foreach (explode('&', $query) as $part) {
+            if ($part === '') {
+                continue;
+            }
+            [$name] = array_pad(explode('=', $part, 2), 2, '');
+            $name = urldecode(str_replace('+', ' ', $name));
+            if (isset($seen[$name])) {
+                $this->validationError([$name => [__('api.VALIDATION_ERROR')]]);
+            }
+            $seen[$name] = true;
+        }
+    }
+
+    private function validationError(array $errors): never
+    {
+        throw ValidationException::withMessages($errors);
+    }
+
+    private function throwIfSkuCodeConflict(QueryException $exception): void
+    {
+        $driverCode = $exception->errorInfo[1] ?? null;
+        $detail = (string) ($exception->errorInfo[2] ?? '');
+        if ($driverCode === 1062 && str_contains($detail, 'skus_code_unique')) {
+            $this->error(409, 'DUPLICATE_REFERENCE');
+        }
+    }
+
     private function query(Request $request, array $allowed): array
     {
-        abort_if(array_diff(array_keys($request->query->all()), $allowed) !== [], 400);
+        $this->rejectDuplicateQueryKeys($request);
         $data = $request->query->all();
-        $rules = ['parent_id' => 'sometimes|nullable|string|regex:/\A[1-9][0-9]{0,19}\z/', 'active' => 'sometimes|in:true,false',
-            'category_id' => 'sometimes|string|regex:/\A[1-9][0-9]{0,19}\z/', 'publication_status' => 'sometimes|in:draft,review,published,disabled',
-            'search' => 'sometimes|string|min:1|max:100', 'sort_by' => 'sometimes|string', 'sort_direction' => 'sometimes|in:asc,desc',
-            'page' => 'sometimes|integer|min:1', 'per_page' => 'sometimes|integer|min:1|max:100'];
+        $unknown = array_diff(array_keys($data), $allowed);
+        if ($unknown !== []) {
+            $this->validationError(array_fill_keys($unknown, [__('api.VALIDATION_ERROR')]));
+        }
+        $rules = ['active' => 'sometimes|in:true,false', 'publication_status' => 'sometimes|in:draft,review,published,disabled',
+            'search' => 'sometimes|string|min:1|max:100', 'sort_by' => 'sometimes|string', 'sort_direction' => 'sometimes|in:asc,desc'];
         $validated = validator($data, array_intersect_key($rules, array_flip($allowed)))->validate();
+        foreach (['parent_id', 'category_id'] as $field) {
+            if (array_key_exists($field, $data)) {
+                $validated[$field] = $this->inputId($data[$field], $field);
+            }
+        }
+        if (isset($validated['search'])) {
+            $validated['search'] = trim($validated['search']);
+            if ($validated['search'] === '' || mb_strlen($validated['search']) > 100) {
+                $this->validationError(['search' => [__('api.VALIDATION_ERROR')]]);
+            }
+        }
+        foreach (['page' => 2147483647, 'per_page' => 100] as $field => $maximum) {
+            if (! array_key_exists($field, $data)) {
+                continue;
+            }
+            if (! is_string($data[$field]) || ! preg_match('/\A[0-9]+\z/', $data[$field])
+                || strlen(ltrim($data[$field], '0')) > strlen((string) $maximum)
+                || (int) $data[$field] < 1 || (int) $data[$field] > $maximum) {
+                $this->validationError([$field => [__('api.VALIDATION_ERROR')]]);
+            }
+            $validated[$field] = (int) $data[$field];
+        }
         $sorts = in_array('parent_id', $allowed, true) ? ['id', 'name_ar', 'name_en'] : ['id', 'sku_code', 'name_ar'];
-        abort_if(isset($validated['sort_by']) && ! in_array($validated['sort_by'], $sorts, true), 422);
+        if (isset($validated['sort_by']) && ! in_array($validated['sort_by'], $sorts, true)) {
+            $this->validationError(['sort_by' => [__('api.VALIDATION_ERROR')]]);
+        }
 
         return $validated;
     }
@@ -314,7 +432,32 @@ final class DraftCatalogController
     private function validateCategory(array $input, bool $create): array
     {
         $allowed = $create ? ['parent_id', 'name_ar', 'name_en', 'regulatory_class'] : self::CATEGORY_FIELDS;
-        abort_if(array_diff(array_keys($input), $allowed) !== [], 422);
+        $unknown = array_diff(array_keys($input), $allowed);
+        if ($unknown !== []) {
+            $this->validationError(array_fill_keys($unknown, [__('api.VALIDATION_ERROR')]));
+        }
+        foreach (['name_ar', 'name_en'] as $field) {
+            if (array_key_exists($field, $input) && is_string($input[$field])) {
+                $input[$field] = trim($input[$field]);
+                if ($input[$field] === '') {
+                    $this->validationError([$field => [__('api.VALIDATION_ERROR')]]);
+                }
+            }
+        }
+        if (array_key_exists('parent_id', $input) && $input['parent_id'] !== null) {
+            $input['parent_id'] = $this->inputId($input['parent_id'], 'parent_id');
+        }
+        foreach (['name_ar', 'name_en', 'regulatory_class'] as $field) {
+            if (array_key_exists($field, $input) && $input[$field] !== null && ! is_string($input[$field])) {
+                $this->validationError([$field => [__('api.VALIDATION_ERROR')]]);
+            }
+        }
+        if (array_key_exists('parent_id', $input) && $input['parent_id'] !== null && ! is_string($input['parent_id'])) {
+            $this->validationError(['parent_id' => [__('api.VALIDATION_ERROR')]]);
+        }
+        if (array_key_exists('active', $input) && ! is_bool($input['active'])) {
+            $this->validationError(['active' => [__('api.VALIDATION_ERROR')]]);
+        }
         $rules = ['parent_id' => 'sometimes|nullable|string|regex:/\A[1-9][0-9]{0,19}\z/',
             'name_ar' => ($create ? 'required' : 'sometimes').'|string|min:1|max:180', 'name_en' => ($create ? 'required' : 'sometimes').'|string|min:1|max:180',
             'regulatory_class' => 'sometimes|nullable|string|max:80', 'active' => 'sometimes|boolean'];
@@ -322,16 +465,45 @@ final class DraftCatalogController
         if (! $create && $validated === []) {
             throw ValidationException::withMessages(['request' => [__('api.VALIDATION_ERROR')]]);
         }
-        if (isset($validated['parent_id'])) {
-            $validated['parent_id'] = $this->id((string) $validated['parent_id']);
-        }
 
         return $validated;
     }
 
     private function validateSku(array $input, bool $create): array
     {
-        abort_if(array_diff(array_keys($input), self::SKU_FIELDS) !== [], 422);
+        $unknown = array_diff(array_keys($input), self::SKU_FIELDS);
+        if ($unknown !== []) {
+            $this->validationError(array_fill_keys($unknown, [__('api.VALIDATION_ERROR')]));
+        }
+        foreach (['sku_code', 'name_ar', 'name_en', 'pack_variant'] as $field) {
+            if (array_key_exists($field, $input) && is_string($input[$field])) {
+                $input[$field] = trim($input[$field]);
+                if ($input[$field] === '') {
+                    $this->validationError([$field => [__('api.VALIDATION_ERROR')]]);
+                }
+            }
+        }
+        foreach (['description_ar', 'description_en', 'brand', 'shade'] as $field) {
+            if (array_key_exists($field, $input) && $input[$field] !== null && ! is_string($input[$field])) {
+                $this->validationError([$field => [__('api.VALIDATION_ERROR')]]);
+            }
+        }
+        if (array_key_exists('category_id', $input)) {
+            $input['category_id'] = $this->inputId($input['category_id'], 'category_id');
+        }
+        foreach (['pack_units', 'min_remaining_days', 'low_stock_threshold', 'near_expiry_days'] as $field) {
+            if (array_key_exists($field, $input) && $input[$field] !== null && ! is_int($input[$field])) {
+                $this->validationError([$field => [__('api.VALIDATION_ERROR')]]);
+            }
+        }
+        foreach (['tracking_mode'] as $field) {
+            if (array_key_exists($field, $input) && ! is_string($input[$field])) {
+                $this->validationError([$field => [__('api.VALIDATION_ERROR')]]);
+            }
+        }
+        if (array_key_exists('expiry_required', $input) && ! is_bool($input['expiry_required'])) {
+            $this->validationError(['expiry_required' => [__('api.VALIDATION_ERROR')]]);
+        }
         $required = $create ? 'required' : 'sometimes';
         $rules = ['sku_code' => "$required|string|min:1|max:80", 'category_id' => "$required|string|regex:/\\A[1-9][0-9]{0,19}\\z/",
             'name_ar' => "$required|string|min:1|max:255", 'name_en' => "$required|string|min:1|max:255",
@@ -343,15 +515,6 @@ final class DraftCatalogController
         $validated = validator($input, $rules)->validate();
         if (! $create && $validated === []) {
             throw ValidationException::withMessages(['request' => [__('api.VALIDATION_ERROR')]]);
-        }
-        if (isset($validated['category_id'])) {
-            $validated['category_id'] = $this->id($validated['category_id']);
-        }
-        if (isset($validated['sku_code'])) {
-            $validated['sku_code'] = trim($validated['sku_code']);
-            if ($validated['sku_code'] === '') {
-                throw ValidationException::withMessages(['sku_code' => [__('api.VALIDATION_ERROR')]]);
-            }
         }
 
         return $validated;
@@ -370,23 +533,46 @@ final class DraftCatalogController
         if ($parentId === null) {
             return;
         }
-        $parentId = $this->id($parentId);
         $chain = [];
+        $parents = [];
         $cursor = $parentId;
         while ($cursor !== null) {
-            abort_if($cursor === $categoryId || in_array($cursor, $chain, true), 422);
+            if ($cursor === $categoryId || in_array($cursor, $chain, true)) {
+                $this->validationError(['parent_id' => [__('api.VALIDATION_ERROR')]]);
+            }
             $chain[] = $cursor;
-            $row = DB::table('categories')->where('id', $cursor)->first();
-            abort_unless($row, 422);
+            $row = DB::table('categories')->where('id', $cursor)->lockForUpdate()->first();
+            if (! $row) {
+                $this->validationError(['parent_id' => [__('api.VALIDATION_ERROR')]]);
+            }
+            $parents[(string) $row->id] = $row->parent_id === null ? null : (string) $row->parent_id;
             $cursor = $row->parent_id === null ? null : (string) $row->parent_id;
         }
+        // The owner lock serializes catalog hierarchy writes. Reacquire the
+        // discovered path in stable order and validate the locked current path.
         usort($chain, static fn (string $a, string $b): int => strlen($a) <=> strlen($b) ?: strcmp($a, $b));
-        DB::table('categories')->whereIn('id', $chain)->orderBy('id')->lockForUpdate()->get();
+        $locked = DB::table('categories')->whereIn('id', $chain)->orderBy('id')->lockForUpdate()->get();
+        $current = $parentId;
+        $seen = [];
+        while ($current !== null) {
+            if ($current === $categoryId || isset($seen[$current])) {
+                $this->validationError(['parent_id' => [__('api.VALIDATION_ERROR')]]);
+            }
+            $seen[$current] = true;
+            $row = $locked->firstWhere('id', $current);
+            if (! $row || ! array_key_exists($current, $parents)
+                || ($row->parent_id === null ? null : (string) $row->parent_id) !== $parents[$current]) {
+                $this->validationError(['parent_id' => [__('api.VALIDATION_ERROR')]]);
+            }
+            $current = $row->parent_id === null ? null : (string) $row->parent_id;
+        }
     }
 
     private function categoryExists(string $id): void
     {
-        abort_unless(DB::table('categories')->where('id', $id)->lockForUpdate()->exists(), 422);
+        if (! DB::table('categories')->where('id', $id)->lockForUpdate()->exists()) {
+            $this->validationError(['category_id' => [__('api.VALIDATION_ERROR')]]);
+        }
     }
 
     private function sku(stdClass|array $row): array
@@ -427,14 +613,30 @@ final class DraftCatalogController
 
     private function changes(stdClass $row, array $data): array
     {
-        return array_filter($data, static fn ($value, $key): bool => (string) ($row->{$key} ?? '') !== (string) ($value ?? ''), ARRAY_FILTER_USE_BOTH);
+        $changes = [];
+        foreach ($data as $key => $value) {
+            $current = $row->{$key};
+            if (in_array($key, ['active', 'expiry_required'], true)) {
+                $same = (bool) $current === $value;
+            } elseif (in_array($key, ['parent_id', 'category_id', 'pack_units', 'min_remaining_days', 'low_stock_threshold', 'near_expiry_days'], true)) {
+                $same = $current === null ? $value === null : $value !== null && (string) $current === (string) $value;
+            } else {
+                $same = $current === $value;
+            }
+            if (! $same) {
+                $changes[$key] = $value;
+            }
+        }
+
+        return $changes;
     }
 
-    private function audit(Request $request, stdClass $user, string $operation, string $type, string $id, int $version, array $fields): void
+    private function audit(Request $request, stdClass $user, string $operation, string $type, string $id, ?int $beforeVersion, int $afterVersion, array $fields): void
     {
         DB::table('audit_events')->insert(['actor_type' => 'admin', 'actor_admin_id' => $user->id, 'subject_type' => $type, 'subject_id' => $id,
             'event_type' => $type === 'category' ? 'catalog.category_changed' : 'catalog.sku_changed',
-            'safe_metadata' => json_encode(['outcome' => 'success', 'operation' => $operation, 'version' => $version, 'changed_fields' => array_values($fields)], JSON_THROW_ON_ERROR),
+            'safe_metadata' => json_encode(['outcome' => 'success', 'operation' => $operation, 'before_version' => $beforeVersion,
+                'after_version' => $afterVersion, 'changed_fields' => array_values($fields)], JSON_THROW_ON_ERROR),
             'occurred_at' => now(), 'created_at' => now(), 'correlation_id' => $request->attributes->get('requestId') ?? (string) Str::uuid()]);
     }
 
@@ -479,13 +681,13 @@ final class DraftCatalogController
     private function replayResponse(array $receipt, int $status, ?string $type, string $internalId): JsonResponse
     {
         if ($type === 'category') {
-            $row = DB::table('categories')->where('id', $internalId)->first();
+            $row = DB::table('categories')->where('id', $internalId)->lockForUpdate()->first();
             abort_unless($row, 404);
             $data = $this->category($row);
             $tag = $this->etag($type, $row);
             $location = '/api/v1/admin/categories/'.$row->id;
         } elseif ($type === 'sku') {
-            $row = DB::table('skus')->where('id', $internalId)->first();
+            $row = DB::table('skus')->where('id', $internalId)->lockForUpdate()->first();
             abort_unless($row, 404);
             $data = $this->sku($row);
             $tag = $this->etag($type, $row);

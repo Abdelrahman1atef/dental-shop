@@ -114,7 +114,9 @@ export function IdentityPanel() {
                 staff_recovery: false,
                 staff_security_management: false,
               },
-              catalog_draft_access: { read_operations: [], write_operations: [] },
+              catalog_draft_access: mfaExpired
+                ? { read_operations: [], write_operations: [] }
+                : { read_operations: response.catalog_draft_access.read_operations, write_operations: [] },
             }
           : response;
       if (mfaExpired || freshMfaExpired) clearProtected();
@@ -1144,7 +1146,7 @@ export function IdentityPanel() {
                 </>,
               )}
             {session.stage === "active" && session.mfa_verified && (
-              <DraftCatalog access={session.catalog_draft_access} />
+              <DraftCatalog access={session.catalog_draft_access} scope={`${session.user.id}:${session.session_context}`} />
             )}
           </>
         )}

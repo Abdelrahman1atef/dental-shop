@@ -2,9 +2,11 @@ import {
   act,
   cleanup,
   fireEvent,
-  render,
+  render as renderBase,
   screen,
 } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ApiError, api } from "@/core/api/client";
 import { localization } from "@/core/localization";
@@ -57,6 +59,8 @@ const envelope = <T,>(data: T) => ({
 });
 const button = (name: string) =>
   screen.getByRole("button", { name }) as HTMLButtonElement;
+
+const render = (ui: ReactNode) => renderBase(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
 
 async function click(name: string) {
   await act(async () => {

@@ -32,7 +32,7 @@ final class CustomerIdentityMySqlTest extends TestCase
         config([
             'database.default' => 'mysql',
             'database.connections.mysql.host' => '127.0.0.1',
-            'database.connections.mysql.port' => 3308,
+            'database.connections.mysql.port' => (int) (getenv('DENTAL_MYSQL_TEST_PORT') ?: 3308),
             'database.connections.mysql.database' => 'dental_shop_test',
             'database.connections.mysql.username' => 'dental_test',
             'database.connections.mysql.password' => 'synthetic-local-test',

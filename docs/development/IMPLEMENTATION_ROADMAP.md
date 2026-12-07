@@ -66,3 +66,7 @@ Proposed Laravel ownership: separate Customer and AdminUser models/providers; au
 ## F02-DRAFT-01 — synthetic implementation evidence (2026-12-07)
 
 Implementation and local verification are recorded under [test evidence](TEST_EVIDENCE.md#f02-draft-01--synthetic-implementation-2026-12-07). Independent review and owner acceptance are pending. Stage B operations remain explicitly blocked or deferred by their listed prerequisites; no operational gate was closed.
+
+## F02-DRAFT-01 continuation after CHANGES_REQUIRED review
+
+The correction continuation added fixes and reran full backend and Admin Web local checks; details and actual counts are in [TEST_EVIDENCE](TEST_EVIDENCE.md#f02-draft-01--review-correction-continuation-2026-12-07). The task remains CHANGES_REQUIRED because catalog-specific independent connection races, complete Stage A denial/replay and UI unknown-outcome journeys, and separate upgrade rehearsal remain incomplete. Stage B media/evidence work is deferred implementation scope; only approved checklist and buyer-class vocabulary are external blockers for 015 and 022/023. Do not start a successor task.
