@@ -54,3 +54,26 @@ use real request dispatch and roll back their synthetic account fixtures.
 Keep this work separate from Customer Authentication. No operational recovery
 delivery, legal retention acceptance, deployment or real account use belongs
 to this setup.
+
+
+## One-click Windows owner preview
+
+Double-click [START_LOCAL.bat](../../START_LOCAL.bat) at the repository root (or run `START_LOCAL.bat -SkipMobile` to skip Android). It launches the Windows PowerShell helper in [scripts/start-local.ps1](../../scripts/start-local.ps1). Owner requested this local tooling on 2026-12-07; it is independent of F02-DRAFT-01 and does not change the task assignment or authorize deployment.
+
+Prerequisites: the pinned PHP/Composer, Node/npm, Git, running local Docker Desktop with Compose v2 (local named-pipe context), and Firebase CLI available on PATH (install `firebase-tools` separately if missing). For mobile use the pinned Flutter/Android SDK and one already-running Android emulator. No physical phone, live Firebase project, actual email, production credential or external database is required or allowed.
+
+The launcher exports **committed local HEAD** (not uncommitted changes) into ignored `output/owner-preview/<sha>/`. It installs locked dependencies once for each snapshot, configures a separate synthetic environment, starts only the testing service under the dedicated per-checkout Docker Compose project `dental-shop-owner-preview-<path-hash>`, runs forward migrations, and asks for the synthetic owner username/display name/password only if no owner exists. It then starts the loopback Auth Emulator (demo project), Laravel and both Vite servers. It opens Admin and Customer Web after basic HTTP readiness checks. Use `127.0.0.1` exactly, not a LAN IP; use a browser that accepts secure host-only cookies on loopback, and do not relax cookie/security checks to fix a browser issue. Existing MFA enrollment remains required.
+
+| Service | Local address |
+| --- | --- |
+| Admin Web | http://127.0.0.1:5174 |
+| Customer Web | http://127.0.0.1:5175 |
+| Laravel health | http://127.0.0.1:8000/up |
+| Auth Emulator | http://127.0.0.1:9099 |
+| Isolated synthetic MySQL | 127.0.0.1:3308 |
+
+Important: current AdminIdentity::ensureSynthetic explicitly requires port 3308 and dental_shop_test. The launcher uses a distinct Compose project/volume and a locally generated password for a separate dental_preview database account; the agent's default dental_test account has no access. It still must not run concurrently with the coding agent's MySQL service on the same port. If any port is occupied it exits without killing the existing process or switching to the agent database. Use a separate machine or run after that port is released; do not ask the agent to interrupt its current task. The script never runs git pull/reset, tests, CI or deployment, and does not alter the source checkout. After an interrupted run, inspect the dedicated project with docker compose ls; stop only that preview project if needed. No schema reset, volume deletion or real user provisioning. Keep local test encryption key, local DB password, SQL volume and emulator export together; do not run an older snapshot against an already upgraded preview DB. To update, synchronize main safely when the agent permits, then launch again; a fresh snapshot uses current committed HEAD. Data survives restarts; orderly ENTER shutdown attempts Auth Emulator export, then stops only launcher processes and its own MySQL container without deleting volumes. Unexpected window termination can leave preview processes or the dedicated container running; stop those specifically after identifying them. Never stop unrelated containers or remove volumes.
+
+The mobile attempt is optional. The launcher uses adb reverse on one already-running emulator (not a physical device) for loopback API/Auth Emulator with debug dart-defines; it will not overwrite other mappings. It never changes Flutter source or native security configuration. Device build/launch, loopback cleartext policy and actual sign-in are NOT independently verified by this script. Current app features are limited to implemented code; draft catalog appears only after F02 is implemented and the local HEAD includes it. Customer auth uses the local emulator and synthetic verification link; no real email or live Google OAuth is proven. Admin secure-cookie browser behavior also requires actual manual validation. Runtime/operational gates remain OPEN.
+
+Launcher delivery validation: source/config inspection and repository diff review only; Windows end-to-end execution NOT RUN in the review environment. The owner should report the exact local startup error if any. Do not claim production readiness or task acceptance from launcher readiness checks.

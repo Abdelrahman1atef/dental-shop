@@ -1,0 +1,299 @@
+# Owner-only local synthetic preview. Never operates on the agent's working tree.
+param([switch]$SkipMobile)
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+
+$root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$state = Join-Path $root 'output\owner-preview'
+$pathHasher = [System.Security.Cryptography.SHA256]::Create()
+try {
+    $pathHash = [BitConverter]::ToString($pathHasher.ComputeHash([Text.Encoding]::UTF8.GetBytes($root.ToLowerInvariant()))).Replace('-', '').Substring(0, 12).ToLowerInvariant()
+} finally { $pathHasher.Dispose() }
+$project = "dental-shop-owner-preview-$pathHash"
+$firebaseProject = 'demo-dental-owner-preview'
+$ports = @(3308, 8000, 5174, 5175, 9099)
+$children = New-Object 'System.Collections.Generic.List[System.Diagnostics.Process]'
+$adb = $null
+$device = $null
+$reverseAdded = New-Object 'System.Collections.Generic.List[string]'
+$dbStarted = $false
+$emulatorReady = $false
+$mutex = [System.Threading.Mutex]::new($false, 'Local\DentalShopOwnerPreview')
+$locked = $false
+$exitCode = 0
+
+function Require-Tool([string]$Name) {
+    if (-not (Get-Command $Name -ErrorAction SilentlyContinue)) {
+        throw "Required tool not found on PATH: $Name. See docs/development/GETTING_STARTED.md."
+    }
+}
+function Run([string]$Program, [string[]]$Arguments) {
+    & $Program @Arguments
+    if ($LASTEXITCODE -ne 0) { throw "$Program exited with code $LASTEXITCODE." }
+}
+function Test-Port([int]$Port) {
+    $tcp = New-Object System.Net.Sockets.TcpClient
+    try {
+        $pending = $tcp.BeginConnect('127.0.0.1', $Port, $null, $null)
+        if (-not $pending.AsyncWaitHandle.WaitOne(500)) { return $false }
+        $tcp.EndConnect($pending)
+        return $true
+    } catch { return $false } finally { $tcp.Dispose() }
+}
+function Start-ServiceWindow([string]$Name, [string]$Directory, [string]$Command) {
+    Write-Host "Starting $Name..."
+    # All command strings below are fixed; the working directory is passed separately.
+    $p = Start-Process -FilePath $env:ComSpec -ArgumentList @('/d', '/c', $Command) -WorkingDirectory $Directory -PassThru
+    $children.Add($p)
+    return $p
+}
+function Wait-Service([System.Diagnostics.Process]$Process, [int]$Port, [string]$Url = '') {
+    for ($i = 0; $i -lt 90; $i++) {
+        $Process.Refresh()
+        if ($Process.HasExited) { throw "Service on port $Port exited before readiness. Check its console." }
+        if (Test-Port $Port) {
+            if ($Url -eq '') { return }
+            try {
+                $response = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 3
+                if ($response.StatusCode -eq 200) { return }
+            } catch { }
+        }
+        Start-Sleep -Seconds 1
+    }
+    throw "Service on port $Port did not become ready. Check its console."
+}
+function Install-Once([string]$Directory, [string]$Marker, [string]$Program, [string[]]$Arguments) {
+    if (Test-Path (Join-Path $Directory $Marker)) { return }
+    Push-Location $Directory
+    try {
+        Run $Program $Arguments
+        New-Item -ItemType File -Path $Marker -Force | Out-Null
+    } finally { Pop-Location }
+}
+function Find-Adb {
+    $cmd = Get-Command adb.exe -ErrorAction SilentlyContinue
+    if ($cmd) { return $cmd.Source }
+    foreach ($sdk in @($env:ANDROID_HOME, $env:ANDROID_SDK_ROOT, (Join-Path $env:LOCALAPPDATA 'Android\Sdk'))) {
+        if ($sdk) {
+            $candidate = Join-Path $sdk 'platform-tools\adb.exe'
+            if (Test-Path $candidate) { return $candidate }
+        }
+    }
+    return $null
+}
+
+try {
+    $locked = $mutex.WaitOne(0)
+    if (-not $locked) { throw 'An owner preview launcher is already running. Close it first.' }
+
+    foreach ($tool in @('git.exe','php.exe','composer','node.exe','npm.cmd','docker.exe','firebase')) { Require-Tool $tool }
+    # Refuse remote Docker contexts. The existing admin gate requires port 3308.
+    if ($env:DOCKER_HOST) { throw 'Unset DOCKER_HOST and select a local Docker Desktop context before using this launcher.' }
+    $context = (& docker.exe context show).Trim()
+    if ($LASTEXITCODE -ne 0 -or -not $context) { throw 'Cannot determine Docker context.' }
+    $dockerContext = @((& docker.exe context inspect $context | ConvertFrom-Json))[0]
+    if ($LASTEXITCODE -ne 0 -or $dockerContext.Endpoints.docker.Host -notmatch '^npipe://') {
+        throw 'Docker must use a local Windows named-pipe context; remote Docker hosts are not allowed.'
+    }
+    Run 'docker.exe' @('info','--format','{{.ServerVersion}}')
+    foreach ($port in $ports) {
+        if (Test-Port $port) { throw "Port $port is already occupied. No existing process or database was stopped. Close the conflicting local service only when safe." }
+    }
+
+    # Export committed HEAD into an ignored local directory, not the active agent checkout.
+    Push-Location $root
+    try {
+        $sha = (& git.exe rev-parse HEAD).Trim()
+        if ($LASTEXITCODE -ne 0 -or $sha -notmatch '^[0-9a-f]{40}$') { throw 'Cannot identify committed HEAD.' }
+        New-Item -ItemType Directory -Path $state -Force | Out-Null
+        $snapshot = Join-Path $state $sha
+        $archive = Join-Path $state "$sha.zip"
+        if (-not (Test-Path (Join-Path $snapshot '.preview-export-complete'))) {
+            if (Test-Path $snapshot) { throw "An incomplete preview snapshot exists at $snapshot. Rename it before retrying." }
+            Run 'git.exe' @('archive','--format=zip','-o',$archive,$sha)
+            Expand-Archive -LiteralPath $archive -DestinationPath $snapshot
+            New-Item -ItemType File -Path (Join-Path $snapshot '.preview-export-complete') | Out-Null
+            Remove-Item -LiteralPath $archive
+        }
+    } finally { Pop-Location }
+    Write-Host "Preview commit: $sha"
+    Write-Host "Isolated files: $snapshot"
+
+    # Remove inherited application/provider overrides from this process only.
+    # No real .env files or credentials are copied from the working checkout.
+    Get-ChildItem Env: | Where-Object {
+        $_.Name -match '^(APP_|DB_|MYSQL_|CACHE_|SESSION_|QUEUE_|MAIL_|BROADCAST_|FILESYSTEM_|LOG_|FIREBASE_|GOOGLE_|CUSTOMER_|ADMIN_IDENTITY_|VITE_|API_PROXY_|AWS_|REDIS_|DENTAL_MYSQL_TEST$)'
+    } | ForEach-Object { Remove-Item -LiteralPath ('Env:' + $_.Name) }
+    $keyPath = Join-Path $state 'app-key.txt'
+    if (-not (Test-Path $keyPath)) {
+        $bytes = New-Object byte[] 32
+        $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+        try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+        Set-Content -LiteralPath $keyPath -Encoding ASCII -NoNewline -Value ('base64:' + [Convert]::ToBase64String($bytes))
+    }
+    $key = (Get-Content -LiteralPath $keyPath -Raw).Trim()
+    if ($key -notmatch '^base64:[A-Za-z0-9+/]{43}=$') { throw 'Invalid local preview key. Do not replace it if preview data exists.' }
+    # A separate local DB account protects preview data from the agent's test credentials.
+    $dbPasswordPath = Join-Path $state 'db-password.txt'
+    if (-not (Test-Path $dbPasswordPath)) {
+        $bytes = New-Object byte[] 32
+        $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+        try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+        Set-Content -LiteralPath $dbPasswordPath -Encoding ASCII -NoNewline -Value ([BitConverter]::ToString($bytes).Replace('-', '').ToLowerInvariant())
+    }
+    $databasePassword = (Get-Content -LiteralPath $dbPasswordPath -Raw).Trim()
+    if ($databasePassword -notmatch '^[0-9a-f]{64}$') { throw 'Invalid preview DB password. Do not replace it if preview data exists.' }
+    $env:DENTAL_PREVIEW_DB_PASSWORD = $databasePassword
+    $settings = [ordered]@{
+        APP_NAME='DentalShopPreview'; APP_ENV='testing'; APP_KEY=$key
+        APP_DEBUG='false'; APP_URL='http://127.0.0.1:8000'; APP_LOCALE='ar'; APP_FALLBACK_LOCALE='ar'
+        DB_CONNECTION='mysql'; DB_HOST='127.0.0.1'; DB_PORT='3308'; DB_DATABASE='dental_shop_test'
+        DB_USERNAME='dental_preview'; DB_PASSWORD=$databasePassword; DB_URL=''; DB_SOCKET=''
+        CACHE_STORE='file'; SESSION_DRIVER='array'; QUEUE_CONNECTION='database'; MAIL_MAILER='array'
+        FILESYSTEM_DISK='local'; LOG_CHANNEL='single'; LOG_LEVEL='info'
+        ADMIN_IDENTITY_SYNTHETIC='true'; ADMIN_IDENTITY_ORIGIN='http://127.0.0.1:5174'
+        CUSTOMER_IDENTITY_ENABLED='true'; CUSTOMER_WEB_ORIGIN='http://127.0.0.1:5175'
+        CUSTOMER_IDENTITY_SECURE_COOKIES='true'; FIREBASE_PROJECT_ID=$firebaseProject
+        FIREBASE_CREDENTIALS=''; FIREBASE_AUTH_EMULATOR_HOST='127.0.0.1:9099'
+    }
+    $backend = Join-Path $snapshot 'backend'
+    $admin = Join-Path $snapshot 'admin-web'
+    $customer = Join-Path $snapshot 'customer-web'
+    $mobile = Join-Path $snapshot 'customer-mobile'
+    foreach ($name in $settings.Keys) { Set-Item -Path ("Env:" + $name) -Value $settings[$name] }
+    $settings.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" } |
+        Set-Content -LiteralPath (Join-Path $backend '.env.testing') -Encoding ASCII
+    # The Vite servers inherit these overrides, never live Firebase configuration.
+    $env:API_PROXY_TARGET='http://127.0.0.1:8000'
+    $env:VITE_ADMIN_IDENTITY_SYNTHETIC='true'
+    $env:VITE_FIREBASE_API_KEY='demo-api-key'
+    $env:VITE_FIREBASE_AUTH_DOMAIN='demo-dental-owner-preview.example.test'
+    $env:VITE_FIREBASE_PROJECT_ID=$firebaseProject
+    $env:VITE_FIREBASE_APP_ID='1:000000000000:web:synthetic'
+    $env:VITE_FIREBASE_AUTH_EMULATOR='http://127.0.0.1:9099'
+
+    Install-Once $backend '.preview-composer-ready' 'composer' @('install','--no-interaction','--prefer-dist')
+    Install-Once $admin '.preview-npm-ready' 'npm.cmd' @('ci','--no-audit','--no-fund')
+    Install-Once $customer '.preview-npm-ready' 'npm.cmd' @('ci','--no-audit','--no-fund')
+
+    $overridePath = Join-Path $snapshot '.preview-compose.yml'
+    @'
+services:
+  testing:
+    environment:
+      MYSQL_USER: dental_preview
+      MYSQL_PASSWORD: ${DENTAL_PREVIEW_DB_PASSWORD:?Preview password required}
+    healthcheck:
+      test: ["CMD-SHELL", "mysql --protocol=TCP -h 127.0.0.1 -u$${MYSQL_USER} -p$${MYSQL_PASSWORD} $${MYSQL_DATABASE} -e 'SELECT 1'"]
+'@ | Set-Content -LiteralPath $overridePath -Encoding ASCII
+    $compose = @('--context',$context,'compose','-p',$project,'-f',(Join-Path $snapshot 'compose.foundation.yml'),'-f',$overridePath)
+    # Dedicated Docker project/volume; never touch the regular development or agent test database.
+    $dbStarted = $true
+    Run 'docker.exe' ($compose + @('up','-d','--wait','testing'))
+    Push-Location $backend
+    try {
+        Run 'php.exe' @('artisan','config:clear','--env=testing')
+        Run 'php.exe' @('artisan','migrate','--env=testing','--force','--no-interaction')
+        $ownerCount = (& docker.exe @compose exec -T testing mysql --protocol=TCP -h127.0.0.1 -udental_preview "-p$databasePassword" -N dental_shop_test -e 'SELECT COUNT(*) FROM admin_owner_bootstrap;')
+        if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect synthetic owner provisioning.' }
+        if (($ownerCount | Out-String).Trim() -eq '0') {
+            Write-Host 'First run: create a synthetic owner account using the existing secure interactive command. Use a NEW local-only password.'
+            Run 'php.exe' @('artisan','identity:bootstrap-owner','--env=testing')
+        } elseif (($ownerCount | Out-String).Trim() -ne '1') {
+            throw 'Unexpected owner bootstrap state. Do not reset or recreate accounts automatically.'
+        }
+    } finally { Pop-Location }
+
+    $firebaseExport = Join-Path $state 'firebase-auth'
+    $firebaseCommand = 'firebase emulators:start --only auth --project demo-dental-owner-preview'
+    if (Test-Path (Join-Path $firebaseExport 'firebase-export-metadata.json')) {
+        $firebaseCommand += ' --import ..\firebase-auth'
+    }
+    $firebase = Start-ServiceWindow 'Firebase Auth Emulator' $snapshot $firebaseCommand
+    Wait-Service $firebase 9099
+    $emulatorReady = $true
+
+    $api = Start-ServiceWindow 'Laravel API' $backend 'php artisan serve --env=testing --host=127.0.0.1 --port=8000 --tries=1 --no-reload'
+    Wait-Service $api 8000 'http://127.0.0.1:8000/up'
+    $adminProcess = Start-ServiceWindow 'Admin Web' $admin 'npm run dev -- --host 127.0.0.1 --port 5174 --strictPort'
+    Wait-Service $adminProcess 5174 'http://127.0.0.1:5174/'
+    $customerProcess = Start-ServiceWindow 'Customer Web' $customer 'npm run dev -- --host 127.0.0.1 --port 5175 --strictPort'
+    Wait-Service $customerProcess 5175 'http://127.0.0.1:5175/'
+
+    Write-Host ''
+    Write-Host 'LOCAL SYNTHETIC PREVIEW - not a release or integration test' -ForegroundColor Green
+    Write-Host 'Admin:    http://127.0.0.1:5174'
+    Write-Host 'Customer: http://127.0.0.1:5175'
+    Write-Host 'API:      http://127.0.0.1:8000/up'
+    Write-Host 'Firebase: http://127.0.0.1:9099 (local emulator only)'
+    Start-Process 'http://127.0.0.1:5174/'
+    Start-Process 'http://127.0.0.1:5175/'
+
+    # Attempt a debug run only on a single already-running Android emulator.
+    # Never start/modify a physical phone, or expose the API to the LAN.
+    if (-not $SkipMobile) {
+        try {
+            Require-Tool 'flutter'
+            $adb = Find-Adb
+            if (-not $adb) { throw 'adb.exe not found in PATH or Android SDK.' }
+            $devices = @(& $adb devices | ForEach-Object {
+                if ($_ -match '^(emulator-[0-9]+)\s+device\s*$') { $Matches[1] }
+            })
+            if ($LASTEXITCODE -ne 0 -or $devices.Count -ne 1) { throw 'Start exactly one Android emulator, then rerun the launcher for mobile.' }
+            $device = $devices[0]
+            # Do not replace a pre-existing ADB reverse mapping.
+            $existing = @(& $adb -s $device reverse --list)
+            if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect ADB reverse mappings.' }
+            foreach ($port in @(8000,9099)) {
+                $mapping = @($existing | Where-Object { $_ -match "\s+tcp:$port\s+" })
+                if ($mapping.Count -gt 0) { throw "Android reverse port $port already mapped; leaving it untouched." }
+            }
+            foreach ($port in @(8000,9099)) {
+                Run $adb @('-s',$device,'reverse','--no-rebind',"tcp:$port","tcp:$port")
+                $reverseAdded.Add("tcp:$port")
+            }
+            # Keep Flutter's cache and Kotlin paths on the checkout drive.
+            $env:PUB_CACHE = Join-Path $state 'pub-cache'
+            Install-Once $mobile '.preview-flutter-ready' 'flutter' @('pub','get','--enforce-lockfile')
+            $mobileCommand = "flutter run -d $device --debug --dart-define=FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 --dart-define=FIREBASE_AUTH_EMULATOR_PROJECT=demo-dental-owner-preview --dart-define=CUSTOMER_API_BASE_URL=http://127.0.0.1:8000/api/v1 --dart-define=CUSTOMER_USE_FAKE_DATA=false"
+            $null = Start-ServiceWindow 'Flutter Android debug' $mobile $mobileCommand
+            Write-Host 'Android debug launch requested. Native startup and authentication must be verified manually.'
+        } catch {
+            Write-Warning "Mobile not started: $($_.Exception.Message) Web and API preview remain available."
+        }
+    }
+    Write-Host ''
+    Write-Host 'Use synthetic accounts only. Enroll the owner with the existing TOTP flow.'
+    Write-Host 'For customer verification use the Auth Emulator verification link in its console, never real email.'
+    Write-Host 'Press ENTER here to stop only this preview and save emulator state.'
+    [void](Read-Host)
+} catch {
+    Write-Host "Preview error: $($_.Exception.Message)" -ForegroundColor Red
+    $exitCode = 1
+} finally {
+    if ($emulatorReady) {
+        try {
+            Push-Location $snapshot
+            try { Run 'firebase' @('emulators:export','..\firebase-auth','--project',$firebaseProject,'--force') } finally { Pop-Location }
+        } catch { Write-Warning 'Could not export Auth Emulator state. Existing SQL data was preserved.' }
+    }
+    # Stop only processes created by this launcher, never arbitrary port owners.
+    for ($i = $children.Count - 1; $i -ge 0; $i--) {
+        try {
+            $p = $children[$i]
+            $p.Refresh()
+            if (-not $p.HasExited) { & taskkill.exe /PID $p.Id /T /F | Out-Host }
+        } catch { Write-Warning 'A preview process could not be stopped; inspect its console.' }
+    }
+    if ($adb -and $device) {
+        foreach ($mapping in $reverseAdded) {
+            try { & $adb -s $device reverse --remove $mapping | Out-Host } catch { }
+        }
+    }
+    if ($dbStarted) {
+        try { Run 'docker.exe' ($compose + @('stop','testing')) } catch { Write-Warning 'Preview MySQL could not be stopped. Its volume was not deleted.' }
+    }
+    if ($locked) { $mutex.ReleaseMutex() }
+    $mutex.Dispose()
+}
+exit $exitCode
