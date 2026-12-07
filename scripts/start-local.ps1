@@ -11,7 +11,10 @@ try {
 } finally { $pathHasher.Dispose() }
 $project = "dental-shop-owner-preview-$pathHash"
 $firebaseProject = 'demo-dental-owner-preview'
-$ports = @(3309, 8000, 5174, 5175, 9099)
+$ports = @(3309, 8000, 5174, 5175)
+$authPort = 0
+$hubPort = 0
+$loggerPort = 0
 $children = New-Object 'System.Collections.Generic.List[System.Diagnostics.Process]'
 $adb = $null
 $device = $null
@@ -39,6 +42,22 @@ function Test-Port([int]$Port) {
         $tcp.EndConnect($pending)
         return $true
     } catch { return $false } finally { $tcp.Dispose() }
+}
+function Find-FreeLoopbackPort([int]$First, [int]$Last) {
+    for ($candidate = $First; $candidate -le $Last; $candidate++) {
+        $listener = $null
+        try {
+            $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, $candidate)
+            $listener.ExclusiveAddressUse = $true
+            $listener.Start()
+            return $candidate
+        } catch [System.Net.Sockets.SocketException] {
+            # Another service owns this port; try the next one without touching it.
+        } finally {
+            if ($listener) { $listener.Stop() }
+        }
+    }
+    throw "No free loopback port in range $First-$Last. Existing services were not stopped."
 }
 function Start-ServiceWindow([string]$Name, [string]$Directory, [string]$Command) {
     Write-Host "Starting $Name..."
@@ -100,6 +119,13 @@ try {
         if (Test-Port $port) { throw "Port $port is already occupied. No existing process or database was stopped. Close the conflicting local service only when safe." }
     }
 
+    # Choose separate Firebase ports; never reuse an agent emulator on 9099.
+    # Hub and logging ports are also isolated from the default emulator suite.
+    $authPort = Find-FreeLoopbackPort 9199 9299
+    $hubPort = Find-FreeLoopbackPort 4500 4549
+    $loggerPort = Find-FreeLoopbackPort 4550 4599
+    Write-Host "Owner Firebase ports: auth=$authPort, hub=$hubPort, logging=$loggerPort"
+    
     # Export committed HEAD into an ignored local directory, not the active agent checkout.
     Push-Location $root
     try {
@@ -154,7 +180,7 @@ try {
         ADMIN_IDENTITY_SYNTHETIC='true'; ADMIN_IDENTITY_OWNER_PREVIEW='true'; ADMIN_IDENTITY_ORIGIN='http://127.0.0.1:5174'
         CUSTOMER_IDENTITY_ENABLED='true'; CUSTOMER_WEB_ORIGIN='http://127.0.0.1:5175'
         CUSTOMER_IDENTITY_SECURE_COOKIES='true'; FIREBASE_PROJECT_ID=$firebaseProject
-        FIREBASE_CREDENTIALS=''; FIREBASE_AUTH_EMULATOR_HOST='127.0.0.1:9099'
+        FIREBASE_CREDENTIALS=''; FIREBASE_AUTH_EMULATOR_HOST="127.0.0.1:$authPort"
     }
     $backend = Join-Path $snapshot 'backend'
     $admin = Join-Path $snapshot 'admin-web'
@@ -170,7 +196,7 @@ try {
     $env:VITE_FIREBASE_AUTH_DOMAIN='demo-dental-owner-preview.example.test'
     $env:VITE_FIREBASE_PROJECT_ID=$firebaseProject
     $env:VITE_FIREBASE_APP_ID='1:000000000000:web:synthetic'
-    $env:VITE_FIREBASE_AUTH_EMULATOR='http://127.0.0.1:9099'
+    $env:VITE_FIREBASE_AUTH_EMULATOR="http://127.0.0.1:$authPort"
 
     Install-Once $backend '.preview-composer-ready' 'composer' @('install','--no-interaction','--prefer-dist')
     Install-Once $admin '.preview-npm-ready' 'npm.cmd' @('ci','--no-audit','--no-fund')
@@ -194,13 +220,27 @@ try {
         }
     } finally { Pop-Location }
 
+    # A per-snapshot config avoids changing the agent's firebase.json.
+    $firebaseConfig = @{
+        emulators = @{
+            auth = @{ host = '127.0.0.1'; port = $authPort }
+            hub = @{ host = '127.0.0.1'; port = $hubPort }
+            logging = @{ host = '127.0.0.1'; port = $loggerPort }
+            ui = @{ enabled = $false }
+        }
+    }
+    $firebaseConfig | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $snapshot '.preview-firebase.json') -Encoding ASCII
+    # Recheck immediately before startup; do not connect to any newly occupied port.
+    foreach ($port in @($authPort,$hubPort,$loggerPort)) {
+        if (Test-Port $port) { throw "Selected Firebase port $port became occupied. Restart the launcher to select new ports." }
+    }
     $firebaseExport = Join-Path $state 'firebase-auth'
-    $firebaseCommand = 'firebase emulators:start --only auth --project demo-dental-owner-preview'
+    $firebaseCommand = 'firebase emulators:start --only auth --project demo-dental-owner-preview --config .preview-firebase.json'
     if (Test-Path (Join-Path $firebaseExport 'firebase-export-metadata.json')) {
         $firebaseCommand += ' --import ..\firebase-auth'
     }
     $firebase = Start-ServiceWindow 'Firebase Auth Emulator' $snapshot $firebaseCommand
-    Wait-Service $firebase 9099
+    Wait-Service $firebase $authPort
     $emulatorReady = $true
 
     $api = Start-ServiceWindow 'Laravel API' $backend 'php artisan serve --env=testing --host=127.0.0.1 --port=8000 --tries=1 --no-reload'
@@ -215,7 +255,7 @@ try {
     Write-Host 'Admin:    http://127.0.0.1:5174'
     Write-Host 'Customer: http://127.0.0.1:5175'
     Write-Host 'API:      http://127.0.0.1:8000/up'
-    Write-Host 'Firebase: http://127.0.0.1:9099 (local emulator only)'
+    Write-Host "Firebase: http://127.0.0.1:$authPort (local emulator only)"
     Start-Process 'http://127.0.0.1:5174/'
     Start-Process 'http://127.0.0.1:5175/'
 
@@ -234,18 +274,18 @@ try {
             # Do not replace a pre-existing ADB reverse mapping.
             $existing = @(& $adb -s $device reverse --list)
             if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect ADB reverse mappings.' }
-            foreach ($port in @(8000,9099)) {
+            foreach ($port in @(8000,$authPort)) {
                 $mapping = @($existing | Where-Object { $_ -match "\s+tcp:$port\s+" })
                 if ($mapping.Count -gt 0) { throw "Android reverse port $port already mapped; leaving it untouched." }
             }
-            foreach ($port in @(8000,9099)) {
+            foreach ($port in @(8000,$authPort)) {
                 Run $adb @('-s',$device,'reverse','--no-rebind',"tcp:$port","tcp:$port")
                 $reverseAdded.Add("tcp:$port")
             }
             # Keep Flutter's cache and Kotlin paths on the checkout drive.
             $env:PUB_CACHE = Join-Path $state 'pub-cache'
             Install-Once $mobile '.preview-flutter-ready' 'flutter' @('pub','get','--enforce-lockfile')
-            $mobileCommand = "flutter run -d $device --debug --dart-define=FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 --dart-define=FIREBASE_AUTH_EMULATOR_PROJECT=demo-dental-owner-preview --dart-define=CUSTOMER_API_BASE_URL=http://127.0.0.1:8000/api/v1 --dart-define=CUSTOMER_USE_FAKE_DATA=false"
+            $mobileCommand = "flutter run -d $device --debug --dart-define=FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:$authPort --dart-define=FIREBASE_AUTH_EMULATOR_PROJECT=demo-dental-owner-preview --dart-define=CUSTOMER_API_BASE_URL=http://127.0.0.1:8000/api/v1 --dart-define=CUSTOMER_USE_FAKE_DATA=false"
             $null = Start-ServiceWindow 'Flutter Android debug' $mobile $mobileCommand
             Write-Host 'Android debug launch requested. Native startup and authentication must be verified manually.'
         } catch {
@@ -264,7 +304,7 @@ try {
     if ($emulatorReady) {
         try {
             Push-Location $snapshot
-            try { Run 'firebase' @('emulators:export','..\firebase-auth','--project',$firebaseProject,'--force') } finally { Pop-Location }
+            try { Run 'firebase' @('emulators:export','..\firebase-auth','--project',$firebaseProject,'--config','.preview-firebase.json','--force') } finally { Pop-Location }
         } catch { Write-Warning 'Could not export Auth Emulator state. Existing SQL data was preserved.' }
     }
     # Stop only processes created by this launcher, never arbitrary port owners.
