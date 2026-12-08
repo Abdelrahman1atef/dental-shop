@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -6,11 +7,123 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { IdentityPanel } from "./IdentityPanel";
 import { localization } from "@/core/localization";
 import { server } from "@/test/setup";
+
+const catalogSession = (principal = "8801", context = "a") => ({
+  stage: "active",
+  mfa_required: true,
+  mfa_verified: true,
+  session_context: context.repeat(64),
+  expires_at: "2099-01-01T00:00:00Z",
+  mfa_expires_at: "2098-12-31T00:00:00Z",
+  fresh_mfa_expires_at: "2098-12-31T00:00:00Z",
+  owner_security_access: {
+    staff_onboarding: false,
+    staff_recovery: false,
+    staff_security_management: false,
+  },
+  catalog_draft_access: {
+    read_operations: [
+      "F02-API-007",
+      "F02-API-011",
+      "F02-API-012",
+      "F02-API-026",
+      "F14-API-023",
+    ],
+    write_operations: [
+      "F02-API-009",
+      "F02-API-013",
+      "F02-API-014",
+      "F02-API-018",
+      "F02-API-020",
+      "F02-API-021",
+      "F14-API-022",
+    ],
+  },
+  user: {
+    id: principal,
+    username: `owner-${principal}`,
+    display_name: `Owner ${principal}`,
+    status: "active",
+    version: 1,
+    role_codes: ["owner"],
+  },
+});
+
+const catalogCategory = {
+  id: "70",
+  parent_id: null,
+  name_ar: "فئة",
+  name_en: "Category",
+  regulatory_class: null,
+  active: false,
+  version: 1,
+};
+
+const catalogSku = {
+  id: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+  sku_code: "IDENTITY-STAGE-B",
+  category_id: "70",
+  name_ar: "صنف",
+  name_en: "Stage B SKU",
+  description_ar: null,
+  description_en: null,
+  brand: null,
+  shade: null,
+  pack_variant: "Single",
+  pack_units: 1,
+  tracking_mode: "untracked" as const,
+  expiry_required: false,
+  min_remaining_days: null,
+  low_stock_threshold: 0,
+  near_expiry_days: null,
+  publication_status: "draft" as const,
+  current_price: null,
+  currency: "EGP" as const,
+  version: 1,
+  images: [],
+  documents: [],
+};
+
+const catalogPagination = {
+  current_page: 1,
+  per_page: 20,
+  last_page: 1,
+  total: 1,
+  has_more: false,
+};
+
+const catalogSuccess = <T,>(data: T) =>
+  HttpResponse.json({ status: true, message: "", data });
+
+function renderCatalogIdentity() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={client}>
+      <IdentityPanel />
+    </QueryClientProvider>,
+  );
+}
+
+function catalogListHandlers(onSkuList: (request: Request) => Response) {
+  return [
+    http.get("*/api/v1/admin/categories", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [catalogCategory],
+        pagination: catalogPagination,
+      }),
+    ),
+    http.get("*/api/v1/admin/skus", ({ request }) => onSkuList(request)),
+  ];
+}
 
 it("limits a recovery session to enrollment", async () => {
   await localization.changeLanguage("en");
@@ -58,6 +171,369 @@ it("limits a recovery session to enrollment", async () => {
     screen.queryByRole("button", { name: "View identity audit" }),
   ).toBeNull();
 });
+
+it("fences a pending Stage B upload when a protected read is denied during unresolved IdentityPanel revalidation", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  Object.defineProperty(document, "cookie", {
+    configurable: true,
+    value: "__Host-dental-admin-csrf=csrf-fixture",
+  });
+  let meCalls = 0;
+  let skuListCalls = 0;
+  let detailCalls = 0;
+  let uploadCalls = 0;
+  let releaseMe!: () => void;
+  let releaseUpload!: () => void;
+  let revalidationStarted!: () => void;
+  let uploadStarted!: () => void;
+  const meGate = new Promise<void>((resolve) => (releaseMe = resolve));
+  const uploadGate = new Promise<void>((resolve) => (releaseUpload = resolve));
+  const revalidating = new Promise<void>(
+    (resolve) => (revalidationStarted = resolve),
+  );
+  const uploading = new Promise<void>((resolve) => (uploadStarted = resolve));
+  const uploadKeys: string[] = [];
+  server.use(
+    http.get("*/api/v1/admin/me", async () => {
+      meCalls++;
+      if (meCalls === 1)
+        return HttpResponse.json({
+          status: true,
+          message: "",
+          data: catalogSession(),
+        });
+      revalidationStarted();
+      await meGate;
+      return HttpResponse.json(
+        {
+          status: false,
+          message: "Expired",
+          code: "UNAUTHENTICATED",
+          data: null,
+        },
+        { status: 401 },
+      );
+    }),
+    ...catalogListHandlers((request) => {
+      skuListCalls++;
+      if (new URL(request.url).searchParams.get("search"))
+        return HttpResponse.json(
+          { status: false, message: "Revoked", code: "FORBIDDEN", data: null },
+          { status: 403 },
+        );
+      return HttpResponse.json({
+        status: true,
+        message: "",
+        data: [catalogSku],
+        pagination: catalogPagination,
+      });
+    }),
+    http.get(`*/api/v1/admin/skus/${catalogSku.id}`, () => {
+      detailCalls++;
+      return HttpResponse.json(
+        { status: true, message: "", data: catalogSku },
+        { headers: { ETag: `"sku-${catalogSku.id}-v1"` } },
+      );
+    }),
+    http.post(
+      `*/api/v1/admin/skus/${catalogSku.id}/media`,
+      async ({ request }) => {
+        uploadCalls++;
+        uploadKeys.push(request.headers.get("Idempotency-Key") ?? "");
+        uploadStarted();
+        await uploadGate;
+        return HttpResponse.json(
+          {
+            status: true,
+            message: "",
+            data: {
+              id: "91",
+              alt_ar: null,
+              alt_en: "Image",
+              sort_order: 0,
+              url: `/api/v1/admin/skus/${catalogSku.id}/media/91/preview`,
+            },
+          },
+          { status: 201, headers: { ETag: `"sku-${catalogSku.id}-v2"` } },
+        );
+      },
+    ),
+  );
+
+  renderCatalogIdentity();
+  await screen.findByText("Owner 8801");
+  await screen.findByText(/IDENTITY-STAGE-B/);
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  const file = new File(["synthetic image bytes"], "stage-b.png", {
+    type: "image/png",
+  });
+  fireEvent.change(await screen.findByLabelText("Image file"), {
+    target: { files: [file] },
+  });
+  fireEvent.change(screen.getByLabelText("English alternative text"), {
+    target: { value: "Image" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Upload image" }));
+  await uploading;
+  fireEvent.change(screen.getByLabelText("Search SKUs"), {
+    target: { value: "denied" },
+  });
+  await revalidating;
+  expect(meCalls).toBe(2);
+  expect(skuListCalls).toBe(2);
+  releaseUpload();
+  await waitFor(() => expect(uploadCalls).toBe(1));
+  expect(uploadKeys).toHaveLength(1);
+  expect(detailCalls).toBe(1);
+  expect(screen.queryByText("Saved.")).toBeNull();
+  releaseMe();
+  expect(await screen.findByLabelText("Username")).toBeTruthy();
+  expect(screen.queryByText("Owner 8801")).toBeNull();
+  expect(detailCalls).toBe(1);
+  expect(uploadCalls).toBe(1);
+});
+
+it("fences a pending Stage B upload after IdentityPanel visibility invalidation and does not refresh protected data", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  Object.defineProperty(document, "cookie", {
+    configurable: true,
+    value: "__Host-dental-admin-csrf=csrf-fixture",
+  });
+  let detailCalls = 0;
+  let uploadCalls = 0;
+  let releaseUpload!: () => void;
+  let uploadStarted!: () => void;
+  const uploadGate = new Promise<void>((resolve) => (releaseUpload = resolve));
+  const uploading = new Promise<void>((resolve) => (uploadStarted = resolve));
+  server.use(
+    http.get("*/api/v1/admin/me", () =>
+      HttpResponse.json({ status: true, message: "", data: catalogSession() }),
+    ),
+    ...catalogListHandlers(() =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [catalogSku],
+        pagination: catalogPagination,
+      }),
+    ),
+    http.get(`*/api/v1/admin/skus/${catalogSku.id}`, () => {
+      detailCalls++;
+      return HttpResponse.json(
+        { status: true, message: "", data: catalogSku },
+        { headers: { ETag: `"sku-${catalogSku.id}-v1"` } },
+      );
+    }),
+    http.post(`*/api/v1/admin/skus/${catalogSku.id}/media`, async () => {
+      uploadCalls++;
+      uploadStarted();
+      await uploadGate;
+      return HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: {
+            id: "91",
+            alt_ar: null,
+            alt_en: "Image",
+            sort_order: 0,
+            url: `/api/v1/admin/skus/${catalogSku.id}/media/91/preview`,
+          },
+        },
+        { status: 201, headers: { ETag: `"sku-${catalogSku.id}-v2"` } },
+      );
+    }),
+  );
+  renderCatalogIdentity();
+  await screen.findByText("Owner 8801");
+  await screen.findByText(/IDENTITY-STAGE-B/);
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  fireEvent.change(await screen.findByLabelText("Image file"), {
+    target: {
+      files: [
+        new File(["synthetic image bytes"], "stage-b.png", {
+          type: "image/png",
+        }),
+      ],
+    },
+  });
+  fireEvent.change(screen.getByLabelText("English alternative text"), {
+    target: { value: "Image" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Upload image" }));
+  await uploading;
+  const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+  await act(async () => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  expect(screen.queryByLabelText("Product evidence and media")).toBeNull();
+  releaseUpload();
+  await waitFor(() => expect(uploadCalls).toBe(1));
+  expect(detailCalls).toBe(1);
+  expect(screen.queryByText("Saved.")).toBeNull();
+  hidden.mockRestore();
+});
+
+it("discards an old Stage B completion on IdentityPanel logout and a different-principal login", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  Object.defineProperty(document, "cookie", {
+    configurable: true,
+    value: "__Host-dental-admin-csrf=csrf-fixture",
+  });
+  let detailCalls = 0;
+  let uploadCalls = 0;
+  let loginCalls = 0;
+  let releaseOldUpload!: () => void;
+  let releaseNewUpload!: () => void;
+  let oldUploadStarted!: () => void;
+  let newUploadStarted!: () => void;
+  const oldUploadGate = new Promise<void>(
+    (resolve) => (releaseOldUpload = resolve),
+  );
+  const newUploadGate = new Promise<void>(
+    (resolve) => (releaseNewUpload = resolve),
+  );
+  const oldUploading = new Promise<void>(
+    (resolve) => (oldUploadStarted = resolve),
+  );
+  const newUploading = new Promise<void>(
+    (resolve) => (newUploadStarted = resolve),
+  );
+  const uploadKeys: string[] = [];
+  server.use(
+    http.get(
+      "*/sanctum/admin/csrf-cookie",
+      () => new HttpResponse(null, { status: 204 }),
+    ),
+    http.get("*/api/v1/admin/me", () =>
+      HttpResponse.json({ status: true, message: "", data: catalogSession() }),
+    ),
+    ...catalogListHandlers(() =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [catalogSku],
+        pagination: catalogPagination,
+      }),
+    ),
+    http.get(`*/api/v1/admin/skus/${catalogSku.id}`, () => {
+      detailCalls++;
+      return HttpResponse.json(
+        { status: true, message: "", data: catalogSku },
+        { headers: { ETag: `"sku-${catalogSku.id}-v1"` } },
+      );
+    }),
+    http.post(
+      `*/api/v1/admin/skus/${catalogSku.id}/media`,
+      async ({ request }) => {
+        uploadCalls++;
+        uploadKeys.push(request.headers.get("Idempotency-Key") ?? "");
+        if (uploadCalls === 1) {
+          oldUploadStarted();
+          await oldUploadGate;
+        } else {
+          newUploadStarted();
+          await newUploadGate;
+        }
+        return HttpResponse.json(
+          {
+            status: true,
+            message: "",
+            data: {
+              id: "91",
+              alt_ar: null,
+              alt_en: "Image",
+              sort_order: 0,
+              url: `/api/v1/admin/skus/${catalogSku.id}/media/91/preview`,
+            },
+          },
+          { status: 201, headers: { ETag: `"sku-${catalogSku.id}-v2"` } },
+        );
+      },
+    ),
+    http.post("*/api/v1/admin/auth/logout", () =>
+      catalogSuccess({ revoked: true }),
+    ),
+    http.post("*/api/v1/admin/auth/login", () =>
+      (() => {
+        loginCalls++;
+        return HttpResponse.json({
+          status: true,
+          message: "",
+          data: catalogSession("8802", "b"),
+        });
+      })(),
+    ),
+  );
+  renderCatalogIdentity();
+  await screen.findByText("Owner 8801");
+  await screen.findByText(/IDENTITY-STAGE-B/);
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  fireEvent.change(await screen.findByLabelText("Image file"), {
+    target: {
+      files: [
+        new File(["synthetic image bytes"], "stage-b.png", {
+          type: "image/png",
+        }),
+      ],
+    },
+  });
+  fireEvent.change(screen.getByLabelText("English alternative text"), {
+    target: { value: "Image" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Upload image" }));
+  await oldUploading;
+  fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+  await screen.findByLabelText("Username");
+  fireEvent.change(screen.getByLabelText("Username"), {
+    target: { value: "owner-8802" },
+  });
+  fireEvent.change(screen.getByLabelText("Password"), {
+    target: { value: "synthetic-password" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  await waitFor(() => expect(loginCalls).toBe(1));
+  await screen.findByText("Owner 8802");
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  fireEvent.change(await screen.findByLabelText("Image file"), {
+    target: {
+      files: [
+        new File(["new principal image"], "new-principal.png", {
+          type: "image/png",
+        }),
+      ],
+    },
+  });
+  fireEvent.change(screen.getByLabelText("English alternative text"), {
+    target: { value: "New principal image" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Upload image" }));
+  await newUploading;
+  expect(uploadCalls).toBe(2);
+  expect(new Set(uploadKeys).size).toBe(2);
+  const detailCallsBeforeOldCompletion = detailCalls;
+  await act(async () => {
+    releaseOldUpload();
+    await oldUploading;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(detailCalls).toBe(detailCallsBeforeOldCompletion);
+  expect(screen.getByRole("button", { name: "Upload image" })).toHaveProperty(
+    "disabled",
+    true,
+  );
+  expect(screen.queryByText("Saved.")).toBeNull();
+  releaseNewUpload();
+  await screen.findByText("Saved.");
+  expect(detailCalls).toBe(detailCallsBeforeOldCompletion + 1);
+  expect(screen.getByText("Saved.")).toBeTruthy();
+  expect(
+    screen.queryByRole("button", { name: "Retry exact upload" }),
+  ).toBeNull();
+}, 15000);
 
 it("fences an old pending catalog create across IdentityPanel logout and different-principal login", async () => {
   cleanup();

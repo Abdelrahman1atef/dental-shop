@@ -38,8 +38,12 @@ const session = z.object({
     staff_security_management: z.boolean(),
   }),
   catalog_draft_access: z.object({
-    read_operations: z.array(z.string().regex(/^F02-API-0(0[78]|1[12])$/)),
-    write_operations: z.array(z.string().regex(/^F02-API-0(0[9]|1[03]|14)$/)),
+    read_operations: z.array(
+      z.string().regex(/^(F02-API-0(0[78]|1[12]|26)|F14-API-02[34])$/),
+    ),
+    write_operations: z.array(
+      z.string().regex(/^(F02-API-0(0[9]|1[03]|14|18|20|21)|F14-API-022)$/),
+    ),
   }),
 });
 const code = z.string().regex(/^[A-Za-z0-9_-]{43}$/);

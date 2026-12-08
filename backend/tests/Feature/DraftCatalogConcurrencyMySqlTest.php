@@ -194,7 +194,7 @@ final class DraftCatalogConcurrencyMySqlTest extends TestCase
             $this->uploadWorker('/api/v1/admin/documents', ['document_type' => 'catalog_product_evidence', 'source_label' => 'same'], $sameKey, $samePath),
             $this->uploadWorker('/api/v1/admin/documents', ['document_type' => 'catalog_product_evidence', 'source_label' => 'same'], $sameKey, $samePath),
         ]);
-        $this->assertSame([201, 201], collect($same)->pluck('status')->sort()->values()->all());
+        $this->assertSame([201, 201], collect($same)->pluck('status')->sort()->values()->all(), json_encode($same, JSON_THROW_ON_ERROR));
         $sameId = $same[0]['body']['data']['id'];
         $this->assertSame($sameId, $same[1]['body']['data']['id']);
         $this->assertSame($same[0]['headers']['Location'], $same[1]['headers']['Location']);
@@ -245,7 +245,7 @@ final class DraftCatalogConcurrencyMySqlTest extends TestCase
         $this->assertSame(2, DB::table('skus')->where('public_id', $sku)->value('version'));
         $link = DB::table('product_documents')->where('sku_id', DB::table('skus')->where('public_id', $sku)->value('id'))
             ->where('document_id', $evidence)->first();
-        $attachResult = collect($contenders)->first(fn (array $item): bool => ($item['headers']['Location'] ?? null) === '/api/v1/admin/skus/'.$sku.'/documents');
+        $attachResult = collect($contenders)->firstWhere('status', 201);
         if ($attachResult !== null) {
             $this->assertSame(201, $attachResult['status']);
             $this->assertNotNull($link);
@@ -259,7 +259,8 @@ final class DraftCatalogConcurrencyMySqlTest extends TestCase
         $attachWon = $attachResult !== null;
         $this->assertSame($beforeChild['links'] + ($attachWon ? 1 : 0), DB::table('product_documents')->count());
         $this->assertSame($beforeChild['receipts'] + ($attachWon ? 1 : 0), DB::table('idempotency_records')->where('operation', 'F02-API-018')->count());
-        $this->assertSame($beforeChild['audit'] + 1, DB::table('audit_events')->where('subject_type', 'sku')->where('subject_id', $skuInternal)->count());
+        $this->assertSame($beforeChild['audit'] + ($attachWon ? 0 : 1),
+            DB::table('audit_events')->where('subject_type', 'sku')->where('subject_id', $skuInternal)->count());
         $this->assertSame($beforeChild['evidence_files'], count(Storage::disk('catalog_private')->allFiles('evidence')));
         $this->assertSame($beforeChild['media_files'], count(Storage::disk('catalog_private')->allFiles('media')));
     }

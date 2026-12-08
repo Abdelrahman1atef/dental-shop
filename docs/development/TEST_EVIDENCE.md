@@ -707,3 +707,52 @@ Two newly created disposable MySQL 8.4.13 containers were verified by Docker con
 | Independent review execution, CI, deployment, browser/device, live scanner/provider, publication | NOT RUN. No operational gate changed. |
 
 **Disposition: CHANGES_REQUIRED — Stage B only.** Clean and populated B migration rehearsals, the finite B independent-process races, selected file constraints/boundaries, seven-route anonymous/revoked-session/missing-exact-grant denials, and the exercised Admin Web component cases now have local evidence. CAT-B01 remains incomplete because named staff and valid wrong-audience customer-bearer denial across all routes, plus pagehide/logout and pending `/me` revalidation during a B mutation, remain unexecuted. Do not mark READY_FOR_REVIEW. Stage A remains accepted. CAT-B02 remains NOT RUN; F02-API-015 and F02-API-022/023 remain policy-blocked. All seven implemented operations remain separate synthetic engineering scope, not F02 DONE. All operational gates remain OPEN. The independent reviewer has not executed these tests.
+
+## F02-DRAFT-01 — remaining Stage B acceptance (2026-12-08)
+
+This continuation started from verified `origin/main` `095fcf4bf81c876a3092f94782055973b7504ae0`. Stage A remains owner-accepted synthetic at `871585fb143b1b2948dd43d9d7b8c1c1621dc2ad`. The three remaining CAT-B01 groups are locally satisfied. This is synthetic local evidence only; no independent execution or Stage B owner acceptance is claimed.
+
+### CAT-B01 remaining acceptance rows
+
+| Group | Named test and actual assertions | Result |
+|---|---|---|
+| Authenticated audience and named staff | `CatalogEvidenceMySqlTest::test_all_seven_stage_b_routes_deny_without_the_exact_grant_and_have_no_effect`. The helper first creates and authenticates staff through actual owner user provisioning, activation and login. The staff fixture is attached to the seeded owner role containing all seven exact Stage B grants but has no `admin_owner_bootstrap` owner marker; `/admin/me` confirms a valid active session and route calls use current CSRF. A synthetic customer token is accepted by customer registration and `/api/v1/me` before being sent to all seven B routes. All seven staff calls return 403/FORBIDDEN; all seven customer bearer calls return 401/UNAUTHENTICATED. Each response has no protected data, and per-operation before/after snapshots assert no evidence, link, media, SKU version, receipt, catalog audit or storage file effect. Existing anonymous/revoked-session/missing-grant checks remain in this test. | PASS LOCAL on isolated MySQL 8.4.13, within the existing HTTP kernel and identity boundary. Focused run: 1 method/280 assertions; together with the exact media corpus, 2 tests/351 assertions. |
+| Pending B write authorization and lifecycle | `IdentityPanel.test.tsx::fences a pending Stage B upload when a protected read is denied during unresolved IdentityPanel revalidation`; `...::fences a pending Stage B upload after IdentityPanel visibility invalidation and does not refresh protected data`; `...::discards an old Stage B completion on IdentityPanel logout and a different-principal login`. These render the actual `IdentityPanel`, Query provider, catalog component and shared Axios/MSW transport. Deferred upload responses resolve while `/me` is pending/fails, after `visibilitychange`, and after logout/new-principal login. Assertions cover no stale “Saved” message, no old SKU detail GET/refetch, no old retry under a new identity, removal of protected UI pending reauthentication, distinct old/new intent keys, and a newer principal’s upload remaining disabled/pending until its own response resolves. | PASS LOCAL. These are the requested pending B media mutation lifecycle cases; they complement the previously recorded preview/download/grant-loss tests. |
+| Exact media limit and malformed decode | `CatalogEvidenceMySqlTest::test_catalog_upload_size_and_image_decode_boundary_corpus_has_no_rejected_effects`. A generated valid PNG with padded valid metadata is exactly 5 MiB; the test independently verifies its byte size and GD decode/dimensions, posts it through Laravel’s HTTP kernel and confirms 201 plus bounded, decodable re-encoded output. A valid JFIF-identifiable but structurally truncated JPEG and a PNG with recognizable signature/IHDR but invalid compressed image data are independently confirmed to fail GD decode, return 422/VALIDATION_ERROR, and preserve the full effect snapshot (rows/files/receipt/version/audit). Existing same-method 5 MiB+1 media rejection, 10 MiB evidence boundary/integrity, dimension/pixel limits and JPEG/PNG metadata stripping remain. | PASS LOCAL for the application/kernel boundary. No Apache/Nginx or external HTTP body-size limit is claimed or tested. |
+
+The isolated test service was MySQL 8.4.13 at `127.0.0.1:3314`, `dental_shop_test`, `dental_test`, with `APP_ENV=testing`, `ADMIN_IDENTITY_SYNTHETIC=true`, `DENTAL_MYSQL_TEST=1`, explicit `DENTAL_MYSQL_TEST_PORT=3314`, and a task-specific temporary private-storage root. Container, volume and network labels were verified as `codex.disposable=true`, `codex.scope=F02-DRAFT-01`. No elevated database account or CREATE DATABASE privilege was used. Existing 3308/3309/3310/3311/3313 services and the owner launcher/data were not accessed. The task-created 3314 resources are removed after final evidence capture and ownership-label verification.
+
+### Final commands and results
+
+| Command/check | Result |
+|---|---|
+| `php artisan test --env=testing --filter='test_all_seven_stage_b_routes_deny_without_the_exact_grant_and_have_no_effect|test_catalog_upload_size_and_image_decode_boundary_corpus_has_no_rejected_effects'` with the explicit isolated 3314 environment | 2 passed, 351 assertions. |
+| `php artisan test --env=testing --filter='test_independent_processes_serialize_stage_b_uploads_and_child_preconditions'` | 1 passed, 56 assertions. The worker now validates the explicit disposable profile and enables only the synthetic scanner fixture; no application scanner default changed. |
+| `php artisan test --env=testing` with the explicit isolated 3314 environment | **86 tests, 85 passed, 1 skipped, 1,966 assertions.** The skipped case is Firebase Auth Emulator integration; it is not evidence for a passed emulator or live scanner. |
+| `npm test` | **6 files, 70 tests passed.** |
+| `npm run format:check`; `npm run lint`; `npm run typecheck`; `npm run build` | PASS. Build includes the existing Zod/Rollup annotation-removal warnings. |
+| `vendor/bin/pint --test tests/Feature/CatalogEvidenceMySqlTest.php tests/Feature/DraftCatalogConcurrencyMySqlTest.php tests/Support/draft_catalog_worker.php`; `php -l` on those three changed PHP files | PASS. |
+| `composer check-platform-reqs`; `composer audit`; `composer validate --no-check-publish`; `composer validate --strict` | Platform requirements pass; no advisories. Non-strict validation reports the existing exact `laravel/framework` version pin warning. `composer validate --strict` exits 1 solely for that same existing warning; it is not counted as a pass. |
+| `python docs/audit/test_openapi_coverage.py`; `python -m openapi_spec_validator docs/architecture/openapi-draft.json`; `python docs/audit/validate_openapi_coverage.py` | 23 tests passed; OpenAPI document valid; design coverage reports 42/285 with 243 incomplete (67 S02-G flagged), and explicitly does not measure runtime coverage. Existing release gates remain blocked/open. |
+| `python docs/audit/validate_foundation.py`; `python docs/audit/validate_docs.py` | Foundation passes (764 local links/167 Markdown files, 274 operations, 144 requirement/rule refs, 90 test refs; S01 digest unchanged). Docs validator exits 0 with its existing source/narrative literal mismatches and semantic-acceptance notice. |
+
+`identityApi.ts` now accepts the exact Stage B capability IDs already emitted by the approved backend projection, so the real IdentityPanel parses and exposes Stage B grants; malformed/unrecognized capability data remains rejected by the Zod schema. No API contract, grant policy, operation ID or production route was added or changed. A prior synthetic race assertion was corrected to identify the attach winner by its actual 201 status and to count a parent SKU audit only when the parent PATCH wins.
+
+The owner `start-local.ps1` full Windows integration remains **NOT RUN** and separately tracked as owner-local smoke/operational evidence. The previously passing temporary snapshot migration/storage-root checks are carried forward; no Windows execution or owner 3309 access is claimed. Scanner remains disabled by default outside isolated tests.
+
+### Per-operation disposition
+
+| Operation | Disposition |
+|---|---|
+| F14-API-022 | Implemented synthetic catalog-only evidence upload, scoped `catalog_product_evidence` type, immutable original bytes/provenance and fail-closed fixture scan. No live scan assurance. |
+| F14-API-023 | Implemented authorized evidence detail projection; raw storage keys are not returned. |
+| F14-API-024 | Implemented authorized private download with verified original SHA-256 and byte length; no public link. |
+| F02-API-018 | Implemented pending evidence attachment to draft SKU with aggregate ETag/version, audit and receipt behavior. It does not approve evidence. |
+| F02-API-020 | Implemented private JPEG/PNG SKU media upload with bounded decode/re-encode and metadata stripping. Scanner remains synthetic/fail-closed. |
+| F02-API-021 | Implemented authorized media unlink with retained private object; physical retention/disposal policy remains open. |
+| F02-API-026 | Existing canonical operation implemented for authorized private media preview; no duplicate operation ID or public URL. |
+| F02-API-015 | BLOCKED pending the approved proof/tracking checklist. |
+| F02-API-022/023 | BLOCKED pending the approved buyer-class vocabulary. |
+| CAT-B02 | NOT RUN. |
+
+**Disposition: READY_FOR_REVIEW — SYNTHETIC for finite CAT-B01.** Stage A remains owner-accepted. The seven Stage B operations F14-API-022/023/024, F02-API-018, F02-API-020/021, and existing F02-API-026 are separate synthetic scope; no legal approval, publication, stock, price or public media effect is claimed. F02-API-015 remains BLOCKED by its approved proof/tracking checklist prerequisite; F02-API-022/023 remain BLOCKED by approved buyer-class vocabulary. CAT-B02 is NOT RUN. All operational gates remain OPEN. Independent review and owner acceptance are pending; this is not F02 DONE and no successor feature starts.

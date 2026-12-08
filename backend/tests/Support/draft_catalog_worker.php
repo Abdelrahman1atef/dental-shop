@@ -27,7 +27,16 @@ config([
     'admin_identity.origin' => 'http://127.0.0.1:5174',
     // Match the deterministic synthetic key configured by the concurrency test.
     'app.key' => 'base64:'.base64_encode(str_repeat('r', 32)),
+    'catalog_evidence.synthetic_scanner_enabled' => true,
+    'catalog_evidence.synthetic_scanner_outcome' => 'clean',
 ]);
+if (getenv('DENTAL_MYSQL_TEST') !== '1'
+    || getenv('DENTAL_MYSQL_TEST_PORT') === false
+    || config('database.connections.mysql.database') !== 'dental_shop_test'
+    || config('database.connections.mysql.username') !== 'dental_test'
+    || app()->environment() !== 'testing') {
+    throw new RuntimeException('Catalog workers require the explicit isolated MySQL test profile.');
+}
 DB::purge('mysql');
 
 [$script, $inputPath, $barrierPath, $workerId] = $argv;

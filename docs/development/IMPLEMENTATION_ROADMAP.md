@@ -98,8 +98,8 @@ The review of `c1504464d58fb54471a5d5228f049376a4cc9a5a` requires changes. Corre
 
 F02-API-015 stays BLOCKED pending the approved proof/tracking checklist; F02-API-022/023 stay BLOCKED pending buyer-class vocabulary. CAT-B02 is NOT RUN. Production storage/scanner/retention and operational gates remain OPEN. No successor roadmap slice is authorized before independent review and owner progression.
 
-### Stage B final bounded acceptance continuation (2026-12-08)
+### Remaining Stage B acceptance (2026-12-08)
 
-Latest local run used separately verified disposable MySQL 8.4.13 services: clean B migration on 3311 and populated Stage A→B upgrade on 3313; the restricted test account remained `dental_test` and no owner/agent DB was changed. Backend full suite: 85 passed, 1 Firebase emulator skipped, 1,868 assertions. Admin Web: 67 passed, with lint, format, typecheck and build passing. OpenAPI coverage/spec and foundation/docs validation pass locally. Exact names and outputs are in [TEST_EVIDENCE](TEST_EVIDENCE.md#f02-draft-01--stage-b-final-bounded-acceptance-continuation-2026-12-08).
+The finite CAT-B01 synthetic matrix is locally satisfied and submitted **READY_FOR_REVIEW — SYNTHETIC**. The final full local run is 86 Laravel tests (85 passed, 1 Firebase emulator skip, 1,966 assertions) and 70 Admin Web tests; the new staff/customer-bearer denials, pending B-write lifecycle tests and exact 5 MiB / malformed decode checks pass. See [named test and command evidence](TEST_EVIDENCE.md#f02-draft-01--remaining-stage-b-acceptance-2026-12-08). Stage A remains owner-accepted at `871585fb143b1b2948dd43d9d7b8c1c1621dc2ad`.
 
-Stage B remains CHANGES_REQUIRED because named staff/customer-bearer wrong-audience denials across all routes and B-write pagehide/logout/pending `/me` lifecycle cases remain unexecuted. The five finite B process-race scenarios and anonymous/revoked-session/missing-grant route cases pass locally. Do not start the next roadmap slice. CAT-B02 is NOT RUN; F02-API-015 and 022/023 remain policy-blocked; all operational gates remain OPEN.
+This handoff is not independent acceptance or F02 DONE. CAT-B02 is NOT RUN; F02-API-015 and F02-API-022/023 remain policy-blocked; the owner Windows launcher and all operational gates remain OPEN/NOT RUN. Wait for independent review and explicit owner progression before any successor sequence.
