@@ -826,6 +826,7 @@ The source inspection confirmed canonical IDs F06-API-001..020 and F07-API-001..
 | `git status --short --branch`; `git rev-parse HEAD` after `git merge --ff-only origin/main` | `## main...origin/main`, HEAD `b7e43e5898d7b1067f9577561074c7765ac563b0`; owner `storage/` remained untracked and untouched. |
 | Source requirement inventory via `rg '^### (TC-|SC-|BR-|FR-)' docs/features/F07.md docs/features/F06.md` | F07 all listed source FR/BR/TC IDs (including TC-X008) mapped; F06 all listed source FR/BR/TC IDs (including TC-X001) mapped; WF-03/WF-04 retained. No source ID was marked executed. |
 | Operation inventory via S02 §5 + operation-index JSON | All 20 F06 and 19 F07 operation IDs/paths verified. They are registry/design rows, not runtime endpoints. |
+| UI reference review | Read export README, Design System details and screen index; reviewed raw Super Admin ranges A11 33936–34015, A02 39384–39473, A17 47321–47380, A03 52262–52351 and raw Design System 1–110. These inform proposed semantic AR/RTL layout only; no F07/F06 rendered screen or screenshot exists. |
 | Dependency/gate source read | DEP-002,003,004,012,013,014,017,027,030,033 and DG-01/05/06/07 checked against current registers. Their current statuses remain unchanged; named effects remain gated. |
 | Runtime/app tests, MySQL, React/MSW, Flutter, browser/emulator, builds, CI, provider, deployment | **NOT RUN** (design-only, no app code changed). No test counts, screenshot or operational evidence claimed. |
 | Independent design review / owner acceptance | **NOT RUN / pending**. |
