@@ -945,3 +945,39 @@ MySQL constraints were checked against `information_schema`: `id` and nullable `
 - `git diff --check`: PASS. Changed-file secret-pattern scan matched only the documented disposable synthetic MySQL test credential in test helpers and historical evidence; no production credential or key material was found. `storage/` remains untouched/untracked.
 
 **Limits:** only the synthetic distributor foundation is submitted. F07-005..017, D-F07-01/02/03/05, D-F14-01, later PO/evidence/quote slices and production grant assignment remain gated/unaccepted. Rendered UIF-03 evidence remains NOT RUN. CAT-B02 remains NOT RUN; F02-API-015 and F02-API-022/023 remain policy BLOCKED. Every operational gate remains OPEN. Independent review and owner acceptance are still required.
+
+
+## F07 Stage 1 distributor acceptance and procurement evidence/quote prerequisites (2026-12-08)
+
+**Reviewed baseline:** `8f07bc4134f27ac94101814d03043146bc9a1aee`; local `main` and `origin/main` matched at start. Independent review disposition is GREEN FOR BOUNDED SYNTHETIC PROGRESSION for the earlier F07-API-001..004 source scope only. This section records local focused corrections and a proposal for later quote/evidence work. Independent execution, owner acceptance of new deltas, operational acceptance, CI and rendered UI are not claimed. Owner `storage/` remained untracked and untouched.
+
+### Local Admin Web results
+
+| Command | Result |
+|---|---|
+| `npm test -- --reporter=dot` in `admin-web` | PASS: 7 test files, 90 tests. Focused DistributorPanel cases cover replay acknowledgement/create-only, authorized detail fetch before edit, same-session grant projection preserving create key, uncertain PATCH/5xx reconciliation, failed GET retry, identity refresh on grant loss and explicit draft review. |
+| `npm run lint` | PASS, exit 0 after changing the revocation-test render holder to a `const` ref object. An earlier lint attempt found that test-only `prefer-const` issue; it was corrected and rerun. |
+| `npm run typecheck` | PASS, exit 0. |
+| `npm run build` | PASS, exit 0. Existing Rollup notices concern pure-annotation comments in installed Zod sources; output 496.44 kB JS / 157.10 kB gzip. |
+| `npm run format:check` | PASS, entire Admin Web tree formatted. |
+| Rendered browser/device journey or screenshot | **NOT RUN**. RTL/MSW is not rendered visual evidence; no WCAG/visual acceptance claim. |
+
+### Local isolated MySQL / Laravel results
+
+The existing task-specific disposable container `dental_f07_stage_01_clean` was verified by `codex.disposable=true`, `codex.scope=F07-STAGE-01` labels before start and was bound only to `127.0.0.1:3314`. A read-only runtime query confirmed `dental_shop_test`, MySQL `8.4.13`, account `dental_test@%`, and SQL mode `ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION`. Test runs used `APP_ENV=testing`, `ADMIN_IDENTITY_SYNTHETIC=true`, `DENTAL_MYSQL_TEST=1`, port 3314 and `dental_test`; no owner DB, 3309 preview, production credential or privileged account was used. The verified disposable container was stopped afterward; no container/volume cleanup was performed. No migration changed in this continuation; earlier clean/populated migration rehearsals remain the evidence and were not rerun.
+
+| Command | Actual result |
+|---|---|
+| `php artisan test --env=testing --filter=MySqlFoundationTest` with isolated profile | PASS: 2 tests, 15 assertions; test-profile guard and independent connections verified. |
+| `php artisan test --env=testing --filter=test_synthetic_distributor_facts_require_exact_grants_and_preserve_canonical_contract` | PASS: 1 test, 126 assertions. Confirms replay receipt ETag cannot be used as canonical PATCH If-Match. |
+| `php artisan test --env=testing --filter=AdminIdentityMySqlTest` | PASS: 30 tests, 963 assertions. This shared Identity/F02/distributor class is not 30 distributor-only cases. |
+| `php artisan test --env=testing --filter=DistributorConcurrencyMySqlTest` | PASS: 1 test, 40 assertions using independent PHP workers/DB connections; the previously recorded race cases remain unchanged. |
+| `php artisan test --env=testing --display-errors` | PASS: 88 tests total, 87 passed, 1 Firebase Auth Emulator skip, 2,132 assertions. An exploratory attempt omitted `ADMIN_IDENTITY_SYNTHETIC=true` and failed its synthetic profile assumptions; the corrected explicit profile and final full suite passed. |
+
+This validates local MySQL HTTP behavior for the existing distributor foundation. No quote, procurement-evidence, cleanup or F14 operation ran. Migration tests were not repeated because this continuation adds no migration.
+
+### Source/style/documentation checks and limits
+
+`php -l` on the changed DistributorController and AdminIdentityMySqlTest: PASS, exit 0. `vendor/bin/pint --test app/Purchasing/DistributorController.php tests/Feature/AdminIdentityMySqlTest.php`: PASS, exit 0. `python docs/audit/validate_docs.py`: exit 0; 75 FR, 69 BR, 90 source tests, 64 entities, 353 fields, 50 relationships, 37 GAP records, 40 dependencies; seven inherited F01 FR-ACC-005/BR-069 literal differences remain and F01 was untouched. `python docs/audit/test_openapi_coverage.py`: exit 0, 23 tests passed. `python docs/audit/validate_foundation.py`: exit 0; 1,156 local links / 177 Markdown files, 274 source operations, 144 requirements/rules, 90 test references; progressive OpenAPI 46/285 defined (239 incomplete, including 67 S02 G-flagged); expected release-gate OPEN/BLOCKED output. Final `git diff --check`: PASS, exit 0. Added-line secret scan for private-key markers, cloud tokens and credential assignments: 0 matches. This continuation changes only the distributor controller/test, Admin Web panel/tests, and development documentation. No quote/evidence migration, route, permission seed, operation index, OpenAPI path, Customer Web, Flutter, provider, CI or deployment changed. Quote/evidence tests and behavior are **NOT RUN** because exact routes/schema/grants remain unaccepted proposals. Historical prerequisite-only NOT RUN statements remain accurate for that checkpoint; later successful local MySQL evidence supersedes them for F07-API-001..004 only.
+
+**Disposition:** local corrections and this controlled proposal are READY_FOR_REVIEW, not APPROVED/DONE. Next decision boundary is independent review plus explicit accept/reject of D-F14-PROC-01 (F14-API-034..036), D-F14-PROC-02 (staging schema/lifecycle), and D-F07-03 (F07-009 comparison DTO). F07-005 remains default-deny; quote/evidence routes remain unavailable. D-F07-01/02/05 and PO work are out of scope. Operational gates remain OPEN; CAT-B02 NOT RUN; F02-API-015/022/023 policy BLOCKED.

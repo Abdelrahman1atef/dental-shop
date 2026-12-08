@@ -189,9 +189,13 @@ final class AdminIdentityMySqlTest extends TestCase
         $replayBody = $createdBody;
         $replayBody['data']['legal_name'] = '[redacted]';
         $replayBody['data']['contact_details'] = null;
-        $this->exchange('POST', self::BASE.'/distributors', $body,
+        $replayed = $this->exchange('POST', self::BASE.'/distributors', $body,
             ['HTTP_IDEMPOTENCY_KEY' => $key])->assertCreated()->assertExactJson($replayBody)
-            ->assertHeader('ETag', '"distributor-'.$id.'-v1"')->assertHeader('Location', '/api/v1/admin/distributors/'.$id);
+            ->assertHeader('ETag', '"distributor-'.$id.'-v1-receipt"')
+            ->assertHeader('Location', '/api/v1/admin/distributors/'.$id);
+        $this->exchange('PATCH', self::BASE.'/distributors/'.$id, ['legal_name' => 'Must refresh before edit'],
+            ['HTTP_IF_MATCH' => $replayed->headers->get('ETag')])->assertStatus(412)
+            ->assertJsonPath('code', 'VERSION_CONFLICT');
         $this->exchange('POST', self::BASE.'/distributors', ['legal_name' => 'Changed'],
             ['HTTP_IDEMPOTENCY_KEY' => $key])->assertStatus(409)->assertJsonPath('code', 'IDEMPOTENCY_CONFLICT');
         $this->assertDatabaseCount('distributors', 1);

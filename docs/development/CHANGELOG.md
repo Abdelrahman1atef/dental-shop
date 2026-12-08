@@ -270,3 +270,11 @@ Added one proposed, implementation-ready integrated design covering source trace
 - Corrected F07-API-001..004 list validation/order/pagination contract, exact PERM-05 plus operation grants, Admin Web permission-specific list/detail/create/edit journeys, and stale-session/grant/mutation fencing with safe create retry behavior. Non-null procurement evidence remains fail-closed; F07-005 is absent.
 - Added MySQL-backed constraint assertions, current-grant and replay regressions, independent connection/process races, populated identity/F02 migration rehearsal, and progressive OpenAPI coverage for only the four implemented operations.
 - R01..R05 are resolved locally and submitted READY_FOR_REVIEW for independent recheck. Local suite evidence and limits are in [TEST_EVIDENCE](TEST_EVIDENCE.md#f07-stage-01-distributor-focused-correction-2026-12-08). No later F07/F06 operation, policy delta, operational gate, provider, CI or deployment is approved or closed.
+
+
+## 2026-12-08 — F07 Stage 1 continuation and quote/evidence prerequisites
+
+- Distinguished redacted create-replay receipts from canonical distributor representations using a receipt-specific ETag; Admin Web shows an acknowledgement and fetches canonical detail only under its exact grant. Uncertain PATCH/5xx paths require fresh authorized state and explicit user review; failed reconciliation keeps saving disabled and same-session create intent/key is preserved.
+- Recorded independent GREEN disposition for the prior F07-API-001..004 synthetic scope separately from local execution and owner acceptance. Historical prerequisite-only MySQL NOT RUN evidence remains intact and is superseded only by the later local MySQL section.
+- Added a finite controlled proposal for F14-API-034..036 and D-F07-03, withdrawing noncanonical F14-PROC operation labels. No quote/evidence routes, migrations, grants, registry entries, PO behavior, F06 work or operational gates changed.
+- See [continuation evidence](TEST_EVIDENCE.md#f07-stage-01-distributor-acceptance-and-procurement-evidence-quote-prerequisites-2026-12-08); deltas remain unavailable pending independent review and exact controlled acceptance.

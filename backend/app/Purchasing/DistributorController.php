@@ -103,7 +103,7 @@ final class DistributorController
                     'contact_details' => null, 'terms_document_id' => null,
                     'status' => $result['status'], 'version' => $result['version']];
 
-                return $this->created($summary, $this->etagFromDto($summary), "/api/v1/admin/distributors/{$result['id']}");
+                return $this->created($summary, $this->receiptEtagFromDto($summary), "/api/v1/admin/distributors/{$result['id']}");
             }
             if ($receipt->state === 'processing' && $insertedReceipt === 0) {
                 $this->error(409, 'REQUEST_IN_PROGRESS');
@@ -322,9 +322,9 @@ final class DistributorController
         return '"distributor-'.$row->id.'-v'.$row->version.'"';
     }
 
-    private function etagFromDto(array $dto): string
+    private function receiptEtagFromDto(array $dto): string
     {
-        return '"distributor-'.$dto['id'].'-v'.$dto['version'].'"';
+        return '"distributor-'.$dto['id'].'-v'.$dto['version'].'-receipt"';
     }
 
     private function precondition(Request $request, stdClass $row): void
@@ -332,7 +332,7 @@ final class DistributorController
         $header = $request->header('If-Match');
         abort_unless(is_string($header), 428);
         abort_if(count($request->headers->all('If-Match')) !== 1
-            || ! preg_match('/\A"distributor-[1-9][0-9]{0,19}-v[1-9][0-9]*"\z/', $header), 400);
+            || ! preg_match('/\A"distributor-[1-9][0-9]{0,19}-v[1-9][0-9]*(?:-receipt)?"\z/', $header), 400);
         abort_unless(hash_equals($this->etag($row), $header), 412);
     }
 
