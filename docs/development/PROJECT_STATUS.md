@@ -2,17 +2,17 @@
 
 | Field | Current state |
 | --- | --- |
-| Phase | F02 Stage A/B and UI-FOUNDATION-01 APPROVED for synthetic progression; sequence 4 F07/F06 integrated design authorized |
+| Phase | F07/F06 integrated design APPROVED (bounded); Stage 1 synthetic procurement authorized subject to prerequisites |
 | Repository | [Private dental-shop repository](https://github.com/Abdelrahman1atef/dental-shop) |
 | Reviewed baseline | [`9a828daa6db8f5cddc33846fe0745cbe20495410`](https://github.com/Abdelrahman1atef/dental-shop/commit/9a828daa6db8f5cddc33846fe0745cbe20495410), tree `41f66d01adec4c5f40e56a0d1fe1b94842f44c2b`, 335 tracked files. Baseline verified independently. Implementation authorization remains separate. |
 | Baseline CI | [Foundation run 47522894299](https://github.com/Abdelrahman1atef/dental-shop/actions/runs/47522894299), successful for all five jobs, including PHP 8.4 with isolated MySQL. |
-| Current task | F07/F06 integrated purchasing, receiving, QC and inventory design only; no application implementation authorized. [DR-UI-FOUNDATION-003](../governance/approvals/OWNER_DECISIONS_2026-12-08_UI_ACCEPTANCE.md). |
+| Current task | F07 Stage 1 prerequisite package and bounded synthetic procurement implementation after affected prerequisite acceptance. [DR-F07-F06-001/002](../governance/approvals/OWNER_DECISIONS_2026-12-08_F07_F06_STAGE_1.md). |
 | Reference and current source | IDENTITY-03 accepted synthetic baseline [`c1c3a4e5fdd60f4ffce2865665c579571a68eec2`](https://github.com/Abdelrahman1atef/dental-shop/commit/c1c3a4e5fdd60f4ffce2865665c579571a68eec2); subsequent documentation-only acceptance and design preparation. |
 | Review state | IDENTITY-03 APPROVED for synthetic progression by independent source review and owner acceptance on 2026-12-07. ID03-R01, F-SYN-01..03 and tracked FA-30 accepted within that scope. [Review record](REVIEW_FINDINGS.md#identity-03--owner-acceptance-for-synthetic-progression-2026-12-07). Local evidence remains distinct from independent execution and CI; no operational gate closed. |
 | Firebase project registration | Owner-directed client app registrations exist in project `dental-shop-1f31a`: Customer Web `1:603405248810:web:e70ebcd8b038163f3bd653`; Android `1:603405248810:android:04135b0d00979bbc3bd653` (`com.dentalshop.customer`). No provider, OAuth, domain, email, or production authentication configuration was enabled. iOS was not registered because the repository bundle identifier is still a placeholder. |
 | Remaining gates | DEP-016, DEP-017, DEP-018, DEP-022 operational evidence, S03-G03/S04-G03 topology, S04-G01/F14-API-013, DG-06, provider/OAuth/email configuration, privacy/legal and deployment evidence remain open. Emulator/production-provider, real browser/device and CI evidence are not inferred from local synthetic checks. |
 | Planned communications | F13 decision `DR-F13-COMMS-001` approves provider direction only; see [communications plan](F13_COMMUNICATIONS_PLAN.md). No F13 implementation starts in this slice. |
-| Next recommended slice | Produce and review the integrated F07/F06 proposed design; obtain explicit design and implementation authorization before coding. F02-API-015 and 022/023 policy-blocked; CAT-B02 NOT RUN; all operational gates OPEN. |
+| Next recommended slice | Finalize Stage 1 exact schema/contract/evidence/grant prerequisites for independent review, then implement authorized affected scope only. No Stage 2/3/4; all operational gates OPEN. |
 
 Keep the accepted baseline and submitted code SHA distinct. Report resulting branch HEAD in the owner handoff and record local results and the CI disposition under the 2026-12-06 override.
 
@@ -88,3 +88,8 @@ The design-only task is **READY_FOR_REVIEW**, not implementation-approved or DON
 ## F07/F06 — consolidated design-review correction (2026-12-08)
 
 The prior READY_FOR_REVIEW submission at `2fd5f2732eab8a43f8ce765dc876fdbf72075389` received CHANGES_REQUIRED for design-only corrections. This focused pass reconciles INV-R01..R08 in [the integrated design](F07_F06_INTEGRATED_DESIGN_PROPOSED.md): effective S01 canonical tables, all 39 S02 operation contracts/flags, immutable PO approval history, protected reservations, S03 lock ordering, count/recount/adjustment, exact permission/evidence prerequisites, and dependency-aware synthetic stages. Current working baseline was `2fd5f2732eab8a43f8ce765dc876fdbf72075389`; final docs SHA is to be recorded after validation and push. Disposition is READY_FOR_REVIEW — DESIGN ONLY, not implementation-approved or DONE. Operational gates remain OPEN; CAT-B02 NOT RUN; F02-API-015/022/023 policy BLOCKED. MySQL/app/browser/build/CI evidence is NOT RUN. Stop for independent design review and explicit owner authorization before implementation.
+
+
+## F07/F06 — bounded design acceptance and Stage 1 authorization (2026-12-08)
+
+[DR-F07-F06-001/002](../governance/approvals/OWNER_DECISIONS_2026-12-08_F07_F06_STAGE_1.md) records owner approval (“go”) following independent design review of `761d2d761d72587324718aa440d43964c6adf1f5`. Integrated design APPROVED within bounded engineering scope, not blanket delta approval or DONE. Stage 1 synthetic procurement (F07-API-001..017) authorized subject to prerequisite review/acceptance; D-F07-01/02/03/05, D-F14-01 and exact grant mappings remain controlled proposals until accepted. F07-005 remains default-deny pending review grant authority; track nonfinancial receipt PO reference/ETag, overlapping holds, and shared QC/return FK dependencies before their affected stages. No Stage 2/3/4 implementation, real commitment, policy closure, CI or deployment. All operational gates OPEN; CAT-B02 NOT RUN; F02-API-015/022/023 policy BLOCKED. Application/MySQL/build/runtime/CI evidence NOT RUN. Earlier design-only pending states are historical, superseded only within this authorization.
