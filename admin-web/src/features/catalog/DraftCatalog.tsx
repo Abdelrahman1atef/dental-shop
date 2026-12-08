@@ -34,10 +34,12 @@ export function clearDraftCatalogIntents(principal: string) {
 }
 
 export function DraftCatalog({
+  id,
   access,
   scope = "unknown",
   onAuthorizationFailure,
 }: {
+  id?: string;
   access: Access;
   scope?: string;
   onAuthorizationFailure?: () => Promise<boolean>;
@@ -1102,6 +1104,7 @@ export function DraftCatalog({
   }
   return (
     <section
+      id={id}
       className="space-y-6 border-t pt-6"
       aria-label={tr("Draft catalog", "مسودات الكتالوج")}
     >

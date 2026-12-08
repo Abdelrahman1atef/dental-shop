@@ -521,8 +521,21 @@ export function IdentityPanel() {
   return (
     <section
       className="grid gap-5"
+      id="identity-workspace"
       aria-label={t("Admin identity", "هوية الإدارة")}
     >
+      {session?.stage === "active" &&
+        session.mfa_verified &&
+        session.catalog_draft_access.read_operations.length > 0 && (
+          <nav
+            aria-label={t("Authorized workspace", "مساحة العمل المصرح بها")}
+            className="admin-nav"
+          >
+            <a className="admin-nav-item" href="#catalog-drafts">
+              {t("Catalog drafts", "مسودات الكتالوج")}
+            </a>
+          </nav>
+        )}
       {feedback && (
         <p role="alert" className="admin-notice">
           {feedback}
@@ -1166,6 +1179,7 @@ export function IdentityPanel() {
               )}
             {session.stage === "active" && session.mfa_verified && (
               <DraftCatalog
+                id="catalog-drafts"
                 access={session.catalog_draft_access}
                 scope={`${session.user.id}:${session.session_context}`}
                 onAuthorizationFailure={refresh}

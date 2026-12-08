@@ -780,3 +780,37 @@ No browser, emulator or screenshot inspection was run. UIF-02 responsive rendere
 ### Disposition
 
 **READY_FOR_REVIEW** for implemented local presentation scope, pending independent review and owner acceptance. Known limits: no rendered visual inspection; Flutter test/APK exit status not captured; pre-existing mojibake Arabic literals remain; operational and F02 gates are unchanged. No F07/F06 or other business implementation is authorized.
+
+> Historical initial submission record above is retained. The following focused correction section supersedes its Flutter test/build, mojibake and handoff statements for final acceptance evidence.
+
+## UI-FOUNDATION-01 focused final acceptance (2026-12-08)
+
+This correction pass follows reviewed submission `a171cfb0229c5879b17678c3824b7242aa29d616`. New proposed UIF-R01..R06 identifiers were checked against the register and had no prior entries; see [reconciled dispositions](REVIEW_FINDINGS.md#ui-foundation-01-focused-review-corrections-2026-12-08). Changes remain presentation-only: truthful admin anchors, semantic control boundaries and theme corrections. No backend retest, F07/F06, auth logic, API, provider or Flutter architecture changes were made.
+
+### Final local commands
+
+| Client/check | Command | Result |
+|---|---|---|
+| Admin Web | `npm.cmd test -- --run` | **PASS: 6 files, 71 tests.** Includes anonymous, denied and authorized catalog navigation states and verifies the authorized anchor resolves to the actual catalog section. |
+| Admin Web | `npm.cmd run lint`; `npm.cmd run format:check`; `npm.cmd run typecheck`; `npm.cmd run build` | **PASS.** The build retains two existing Zod/Rollup misplaced annotation warnings. |
+| Admin Web changed-file formatting | `npm.cmd exec prettier -- --check src/App.tsx src/features/identity/IdentityPanel.tsx src/features/identity/IdentityPanel.test.tsx src/features/catalog/DraftCatalog.tsx src/core/theme/index.css` | **PASS.** Full-app Prettier check also passes. |
+| Customer Web | `npm.cmd test -- --run` | **PASS: 6 files, 31 tests.** |
+| Customer Web | `npm.cmd run lint`; `npm.cmd exec prettier -- --check src/core/theme/index.css`; `npm.cmd run typecheck`; `npm.cmd run build` | **PASS.** Build retains two existing Zod/Rollup annotation warnings and the existing >500 kB bundle warning. |
+| Customer Web full-app format | `npm.cmd run format:check` | **FAIL (format only):** Prettier reports `src/App.identity.test.tsx`, `src/App.tsx`, `src/core/api/client.test.tsx`, and `src/core/api/client.ts`. The changed theme file passes its focused check; those four files are unchanged in this correction diff. |
+| Customer Mobile | `flutter test --no-pub` | **PASS: 59 tests; all passed.** Exit 0. |
+| Customer Mobile | `flutter analyze --no-pub` | **PASS: no issues found.** Final-state exit 0; analyzer ran 25.7 seconds. |
+| Customer Mobile formatting | `dart format --output=none --set-exit-if-changed lib/core/theme/app_theme.dart` | **PASS: 1 file, 0 changed.** |
+| Customer Mobile debug APK | `flutter build apk --debug --no-pub` | **FAIL: exit 1 after 64.9 seconds** on the final code state. Ten Kotlin plugin compilation tasks failed while closing incremental caches; the trace reports plugin source under `C:\Users\man12\AppData\Local\Pub\Cache` and the Android project under `D:\Programing\Projects\dental_shop\customer-mobile` (“this and base files have different roots”), plus duplicate cache registration. Flutter also emitted its existing Kotlin Gradle Plugin integration warning. No cache cleanup, toolchain upgrade or destructive process action was taken. |
+| Existing APK provenance | `customer-mobile/build/app/outputs/flutter-apk/app-debug.apk` | A 203,307,615-byte artifact exists with SHA-256 `0FD4A9C3A98CED7FBD526E7CDC544B2425E79BC99CC41CA6F6C81CDA5F2F5609`, last modified `2026-12-06T23:43:42.7645849Z`. It predates this correction and is explicitly **not accepted** as evidence. The failed Dec 8 build produced no confirmed final APK. |
+| Documentation | `python docs/audit/validate_foundation.py`; `python docs/audit/validate_docs.py` | **PASS, exit 0.** Foundation validator checked 1,077 local links across 173 Markdown files, 274 source operations, 144 requirements/rules and 90 test references. It reports release gates as blocked/open as expected. Archive validator completed; it reports its historical semantic/application evidence as incomplete/NOT RUN. |
+| Repository whitespace | `git -c core.whitespace=cr-at-eol diff --check` | **PASS** with the repository’s exact-byte Flutter CRLF convention (`customer-mobile/** -text`) recognized. Plain `git diff --check` flags carriage returns on the three modified Dart lines because those files are intentionally unnormalized; no spaces or other trailing whitespace were introduced. |
+
+### Focused visual and text checks
+
+No browser or emulator journeys/screenshots were performed: the project AGENTS instruction prohibits browser test journeys. UIF-02 remains **NOT RUN** for Customer Web 360/768/1440, Admin Web 1024/1440 and narrow overflow, Mobile 360/390, rendered Arabic/English states, focus/keyboard/text scaling, empty/error/busy/conflict layouts and actual touch-target geometry. DOM regression tests and source inspection are not substituted for rendered visual evidence. No owner preview (3309), production data, live Firebase or credentials were accessed.
+
+The reachable Customer Web auth/account TypeScript source was scanned for common UTF-8 mojibake markers (`Ø`, `Ù`, `Ã`, replacement characters) and visible Arabic/English literals inspected; no confirmed mojibake was found, so no auth copy or locale behavior was changed. Contrast calculations from the implemented role colors: `#596C74` normal text is 5.49:1 on white and 5.15:1 on `#F5F8F9`; `#75868E` focus/control boundary is 3.78:1 on white, 3.54:1 on `#F5F8F9`, 4.25:1 on Flutter dark surface `#182326`, and 4.67:1 on dark background `#111A1D`. These calculations cover the named colors only and do not establish rendered WCAG conformance. The previous `#687A81` placeholder measured 4.48:1 on white and was replaced by the existing muted text role. Enabled/focus/error boundaries use distinct semantic theme roles; disabled styling remains intentionally muted. CSS and Material theme sources set affected control/button minimum heights to 48px/48dp; the effective rendered target width and scaling are unverified.
+
+### Disposition
+
+UI-FOUNDATION-01 is **READY_FOR_REVIEW** for the implemented presentation scope. UIF-R01 and UIF-R05 corrections are in code; UIF-R02 is partial (tests/analyzer pass, debug build failed); UIF-R03 remains NOT RUN; UIF-R04 found no confirmed defective text; UIF-R06 is corrected in the current handoff. Independent review and explicit owner acceptance remain pending. All operational gates remain OPEN; CAT-B02 remains NOT RUN; F02-API-015 and F02-API-022/023 remain policy-blocked. No successor feature or deployment is authorized.

@@ -219,6 +219,13 @@
 
 [DR-F02-DRAFT-004 and DR-UI-FOUNDATION-002](../governance/approvals/OWNER_DECISIONS_2026-12-08_STAGE_B_AND_UI_IMPLEMENTATION.md) record owner acceptance after independent source/diff review of `e738270a2175602dd88a3df70d0182a2d6d1c608`. Stage A/B accepted for finite synthetic progression; CAT-B01 local evidence 85 Laravel passed/1 skip, 1,966 assertions and 70 Admin Web passed. Independent test execution and full Windows launcher NOT RUN; existing warnings recorded. CAT-B02 NOT RUN; 015 and F02-022/023 policy BLOCKED. No F02 DONE or operational gate closure. The next authorized slice is [UI-FOUNDATION-01](UI_FOUNDATION_01_IMPLEMENTATION_PROMPT.md), inserted at sequence 3a, limited to existing implemented client journeys and shared visual foundation. No F07/F06, live service, CI or deployment authorized. Earlier historical task states superseded only to this extent.
 
+## 2026-12-08 — UI-FOUNDATION-01 focused review corrections
+
+- Replaced the nonfunctional admin catalog navigation placeholder with a workspace anchor and a catalog anchor shown only for an active, MFA-verified session with projected catalog read operations. Added anonymous/denied/authorized navigation regressions.
+- Strengthened semantic web control boundaries and Flutter input/outlined-button borders; retained subtle decorative dividers and 48px/48dp minimum control sizing. Customer Web auth/account source scan found no confirmed mojibake, so no copy or authentication behavior changed.
+- Corrected the implementation record and task/status/review/evidence/roadmap handoff; removed the duplicate UI handoff paragraph and recorded each proposed review finding disposition.
+- Final local React suites and Flutter tests/analyzer pass. Flutter debug APK build exits 1 on a Kotlin incremental-cache path-root failure spanning the C: Pub cache and D: project. Existing Dec 6 APK is stale and excluded. Rendered UIF-02 browser/emulator evidence remains NOT RUN under the project no-browser-journey instruction. Independent review and owner acceptance remain pending; policy and operational gates remain open.
+
 ## Reviewed owner Figma export — 2026-12-08
 
 The four complete owner-supplied declaration exports are retained in the [local design reference](../design/figma-export-2026-12-08/README.md), with independently matched source Git blob hashes, 190 indexed AR/EN screen/state wrappers, variant details and explicit FIG-R01..07 conflict guardrails. UI-FOUNDATION-01 prompt now directs the agent to the actual source ranges. This is documentation/reference only, not visual runtime testing, a Figma edit, new business approval or a change to accepted scope. UI-FOUNDATION-01 remains TODO; all policy/operational gates unchanged.

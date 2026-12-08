@@ -45,14 +45,14 @@ export default function App() {
               }
               className="admin-nav"
             >
-              <span className="admin-nav-item" aria-current="page">
+              <a
+                className="admin-nav-item"
+                aria-current="page"
+                href="#identity-workspace"
+              >
                 <span aria-hidden="true">◈</span>
                 {language === "ar" ? "الهوية والأمان" : "Identity & security"}
-              </span>
-              <span className="admin-nav-item">
-                <span aria-hidden="true">▤</span>
-                {language === "ar" ? "مسودات الكتالوج" : "Catalog drafts"}
-              </span>
+              </a>
             </nav>
           </aside>
           <main className="admin-main">

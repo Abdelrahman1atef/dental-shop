@@ -32,6 +32,7 @@
   --ui-secondary: #3d5159;
   --ui-muted: #596c74;
   --ui-border: #dde5e8;
+  --ui-control-border: #75868e;
   --ui-focus: #75868e;
 }
 * {
@@ -101,9 +102,9 @@ textarea:focus-visible {
   gap: 0.75rem;
 }
 .language-control {
-  min-height: 40px;
+  min-height: 48px;
   padding: 0.45rem 0.7rem;
-  border: 1px solid var(--ui-border);
+  border: 1px solid var(--ui-control-border);
   border-radius: 9px;
   background: #fff;
   color: var(--ui-ink);
@@ -135,11 +136,12 @@ textarea:focus-visible {
   display: flex;
   align-items: center;
   gap: 0.7rem;
-  min-height: 44px;
+  min-height: 48px;
   padding: 0.6rem 0.7rem;
   border-radius: 9px;
   color: var(--ui-secondary);
   font-weight: 550;
+  text-decoration: none;
 }
 .admin-nav-item[aria-current="page"] {
   background: #e7f3f4;
@@ -205,9 +207,9 @@ textarea:focus-visible {
 .admin-field select,
 .admin-field textarea {
   width: 100%;
-  min-height: 44px;
+  min-height: 48px;
   padding: 0.65rem 0.75rem;
-  border: 1px solid var(--ui-border);
+  border: 1px solid var(--ui-control-border);
   border-radius: 9px;
   background: #fff;
   color: var(--ui-ink);
@@ -215,6 +217,18 @@ textarea:focus-visible {
 .admin-field textarea {
   min-height: 96px;
   resize: vertical;
+}
+.admin-content input:not([type="checkbox"]),
+.admin-content select,
+.admin-content textarea {
+  border-color: var(--ui-control-border);
+}
+.admin-content input:not([type="checkbox"]),
+.admin-content select {
+  min-height: 48px;
+}
+.admin-content textarea {
+  min-height: 96px;
 }
 .admin-actions {
   display: flex;
@@ -225,7 +239,7 @@ textarea:focus-visible {
 .admin-button,
 .admin-button-secondary {
   display: inline-flex;
-  min-height: 42px;
+  min-height: 48px;
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
@@ -242,7 +256,7 @@ textarea:focus-visible {
   background: var(--ui-primary-hover);
 }
 .admin-button-secondary {
-  border-color: var(--ui-border);
+  border-color: var(--ui-control-border);
   background: #fff;
   color: var(--ui-ink);
 }
@@ -257,7 +271,7 @@ textarea:focus-visible {
   background: #eef2f4;
 }
 .admin-tabs button {
-  min-height: 40px;
+  min-height: 48px;
   padding: 0.5rem 0.9rem;
   border: 0;
   border-radius: 8px;

@@ -34,6 +34,7 @@
   --ui-secondary: #3d5159;
   --ui-muted: #596c74;
   --ui-border: #dde5e8;
+  --ui-control-border: #75868e;
   --ui-focus: #75868e;
 }
 
@@ -99,9 +100,9 @@ textarea:focus-visible {
   color: var(--ui-primary);
 }
 .language-control {
-  min-height: 42px;
+  min-height: 48px;
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--ui-border);
+  border: 1px solid var(--ui-control-border);
   border-radius: 10px;
   background: var(--ui-surface);
   color: var(--ui-ink);
@@ -158,13 +159,13 @@ textarea:focus-visible {
   width: 100%;
   min-height: 48px;
   padding: 0.75rem 0.9rem;
-  border: 1px solid var(--ui-border);
+  border: 1px solid var(--ui-control-border);
   border-radius: 10px;
   background: #fff;
   color: var(--ui-ink);
 }
 .field-control::placeholder {
-  color: #687a81;
+  color: var(--ui-muted);
 }
 .button-primary,
 .button-secondary,
@@ -192,12 +193,12 @@ textarea:focus-visible {
   background: var(--ui-primary-hover);
 }
 .button-secondary {
-  border-color: var(--ui-border);
+  border-color: var(--ui-control-border);
   background: #fff;
   color: var(--ui-ink);
 }
 .button-secondary:hover:not(:disabled) {
-  border-color: #a9b9be;
+  border-color: var(--ui-control-border);
   background: #f8fbfb;
 }
 .button-quiet {
@@ -222,7 +223,7 @@ textarea:focus-visible {
   background: #eef2f4;
 }
 .segmented-control button {
-  min-height: 42px;
+  min-height: 48px;
   border: 0;
   border-radius: 9px;
   background: transparent;

@@ -125,6 +125,56 @@ function catalogListHandlers(onSkuList: (request: Request) => Response) {
   ];
 }
 
+it("shows a working catalog anchor only for an active session with read grants", async () => {
+  await localization.changeLanguage("en");
+  server.use(
+    http.get("*/api/v1/admin/me", () =>
+      HttpResponse.json(
+        {
+          status: false,
+          message: "Unauthorized",
+          code: "UNAUTHENTICATED",
+          data: null,
+        },
+        { status: 401 },
+      ),
+    ),
+  );
+  const { unmount } = renderCatalogIdentity();
+  await screen.findByRole("textbox", { name: "Username" });
+  expect(screen.queryByRole("link", { name: "Catalog drafts" })).toBeNull();
+  unmount();
+
+  const denied = {
+    ...catalogSession(),
+    catalog_draft_access: { read_operations: [], write_operations: [] },
+  };
+  server.use(http.get("*/api/v1/admin/me", () => catalogSuccess(denied)));
+  const deniedView = renderCatalogIdentity();
+  await screen.findByRole("button", { name: "Refresh access" });
+  expect(screen.queryByRole("link", { name: "Catalog drafts" })).toBeNull();
+  deniedView.unmount();
+
+  server.use(
+    http.get("*/api/v1/admin/me", () => catalogSuccess(catalogSession())),
+    ...catalogListHandlers(() =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [],
+        pagination: { ...catalogPagination, total: 0 },
+      }),
+    ),
+  );
+  renderCatalogIdentity();
+  const catalogLink = await screen.findByRole("link", {
+    name: "Catalog drafts",
+  });
+  expect(catalogLink.getAttribute("href")).toBe("#catalog-drafts");
+  expect(document.getElementById("catalog-drafts")).not.toBeNull();
+  cleanup();
+});
+
 it("limits a recovery session to enrollment", async () => {
   await localization.changeLanguage("en");
   server.use(

@@ -11,15 +11,15 @@ Status: implemented locally, submitted for independent review. Implementation pa
 
 ## Visual application
 
-The customer and admin web apps now use the reviewed teal/neutral palette, high-contrast muted text and visible keyboard outline, 48px controls, responsive card/form layouts, logical-direction borders and spacing, and reduced-motion handling. Admin layout uses a responsive top bar and compact navigation, with active identity workspace and catalog-draft anchor. Flutter light/dark palettes now use the same semantic direction; shared Material form, button and card themes follow the approved spacing/radius scale and apply to currently active customer auth and identity screens. Cairo remains the bundled mobile font fallback; no web font or runtime dependency was added.
+The customer and admin web apps use semantic text, decorative-border and interactive-boundary colors, visible keyboard outlines, and 48px minimum fields/buttons/navigation controls, responsive card/form layouts, logical-direction borders and spacing, and reduced-motion handling. Admin identity navigation targets the reachable workspace; the catalog anchor appears only in an active, MFA-verified session with projected read operations and targets the actual catalog section. Flutter light/dark palettes apply a stronger field boundary while retaining subtle decorative dividers; shared Material form and button themes use 48dp minimum targets. These token and source checks do not establish rendered WCAG conformance. Cairo remains the bundled mobile font fallback; no web font or runtime dependency was added.
 
 ## Deviations and limits
 
 - CSS declaration exports were used as style references; they are not imported. Static sample content, credentials, metrics, fixed frame geometry, mockup OTP, COD follow-up, inbox, publish/review and commerce actions were excluded.
-- Current auth wording contains pre-existing mojibake in some Arabic literals. This visual task preserves existing behavior/content; broad translation repair is a separate content correction. RTL direction is still driven by the existing locale provider.
-- Admin navigation only describes the currently reachable identity/catalog workspace. No routes, operations or business capabilities were added. API/auth code and permissions were not changed.
+- Source scan of the reachable Customer Web authentication/account screens found no confirmed UTF-8 mojibake sequences; existing Arabic strings were inspected and retained without changing auth behavior, request contracts or locale.
+- Admin navigation uses existing session stage, MFA and projected read-operation state. It adds no grant rules, routes, operations or API calls. Backend authorization remains authoritative; API/auth logic and permissions were not changed.
 - No browser/device screenshots or Flutter emulator review are claimed here until the actual visual-runtime checks are executed. No production data, owner preview or live provider was used.
 
 ## Verification disposition
 
-Commands, exact test counts, visual runtime evidence/limitations, documentation validators and remaining gates are recorded in `docs/development/TEST_EVIDENCE.md` and `PROJECT_STATUS.md`. UI-FOUNDATION-01 is READY_FOR_REVIEW only for locally implemented and tested scope after those checks pass; independent review and owner acceptance remain pending. Operational gates remain open.
+Final correction commands, exact test counts, artifact provenance, visual runtime limitations, documentation validators and remaining gates are recorded in `docs/development/TEST_EVIDENCE.md` and `PROJECT_STATUS.md`. UI-FOUNDATION-01 is READY_FOR_REVIEW for the implemented and locally tested scope, with the Android APK build and rendered visual acceptance explicitly unresolved; independent review and owner acceptance remain pending. Operational gates remain open.

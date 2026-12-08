@@ -80,8 +80,8 @@ abstract class AppTheme {
           horizontal: AppSizes.s16,
           vertical: AppSizes.s12,
         ),
-        border: _inputBorder(palette.border),
-        enabledBorder: _inputBorder(palette.border),
+        border: _inputBorder(palette.gray400),
+        enabledBorder: _inputBorder(palette.gray400),
         focusedBorder: _inputBorder(palette.primary),
         errorBorder: _inputBorder(palette.error),
         focusedErrorBorder: _inputBorder(palette.error),
@@ -94,7 +94,7 @@ abstract class AppTheme {
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppSizes.r16),
-          side: BorderSide(color: palette.border),
+          side: BorderSide(color: palette.gray400),
         ),
       ),
 
