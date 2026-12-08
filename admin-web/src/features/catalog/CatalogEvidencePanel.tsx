@@ -524,9 +524,9 @@ export function CatalogEvidencePanel({
   return (
     <section
       aria-label={tr("Product evidence and media", "مستندات وصور المنتج")}
-      className="mt-4 rounded-lg border border-slate-200 bg-white p-4"
+      className="admin-card mt-4"
     >
-      <h4 className="font-semibold text-slate-900">
+      <h4 className="admin-section-title">
         {tr("Product evidence and media", "مستندات وصور المنتج")}
       </h4>
       {message && (
@@ -575,7 +575,7 @@ export function CatalogEvidencePanel({
       )}
       {attachEvidence && canWrite && (
         <form
-          className="mt-3 flex flex-wrap gap-2"
+          className="admin-actions"
           onSubmit={(event) => {
             event.preventDefault();
             startAction("attach", documentId);
@@ -588,12 +588,12 @@ export function CatalogEvidencePanel({
               value={documentId}
               onChange={(event) => setDocumentId(event.target.value)}
               inputMode="numeric"
-              className="mx-2 rounded border p-2"
+              className="mx-2 rounded border border-slate-300 bg-white px-3 py-2"
             />
           </label>
           <button
             disabled={busy || !/^\d{1,20}$/.test(documentId)}
-            className="rounded bg-teal-700 px-3 py-2 text-white"
+            className="admin-button"
           >
             {tr("Attach pending evidence", "إرفاق كمستند معلّق")}
           </button>
@@ -631,12 +631,12 @@ export function CatalogEvidencePanel({
               value={sourceLabel}
               maxLength={180}
               onChange={(event) => setSourceLabel(event.target.value)}
-              className="mx-2 rounded border p-2"
+              className="mx-2 rounded border border-slate-300 bg-white px-3 py-2"
             />
           </label>
           <button
             disabled={busy || !evidenceFile || !!pending}
-            className="rounded border px-3 py-2"
+            className="admin-button-secondary"
           >
             {tr("Upload private evidence", "رفع مستند خاص")}
           </button>
@@ -692,7 +692,7 @@ export function CatalogEvidencePanel({
               value={altAr}
               maxLength={255}
               onChange={(event) => setAltAr(event.target.value)}
-              className="mx-2 rounded border p-2"
+              className="mx-2 rounded border border-slate-300 bg-white px-3 py-2"
             />
           </label>
           <label>
@@ -701,12 +701,12 @@ export function CatalogEvidencePanel({
               value={altEn}
               maxLength={255}
               onChange={(event) => setAltEn(event.target.value)}
-              className="mx-2 rounded border p-2"
+              className="mx-2 rounded border border-slate-300 bg-white px-3 py-2"
             />
           </label>
           <button
             disabled={busy || !mediaFile || !etag}
-            className="rounded border px-3 py-2"
+            className="admin-button-secondary"
           >
             {tr("Upload image", "رفع الصورة")}
           </button>

@@ -756,3 +756,27 @@ The owner `start-local.ps1` full Windows integration remains **NOT RUN** and sep
 | CAT-B02 | NOT RUN. |
 
 **Disposition: READY_FOR_REVIEW — SYNTHETIC for finite CAT-B01.** Stage A remains owner-accepted. The seven Stage B operations F14-API-022/023/024, F02-API-018, F02-API-020/021, and existing F02-API-026 are separate synthetic scope; no legal approval, publication, stock, price or public media effect is claimed. F02-API-015 remains BLOCKED by its approved proof/tracking checklist prerequisite; F02-API-022/023 remain BLOCKED by approved buyer-class vocabulary. CAT-B02 is NOT RUN. All operational gates remain OPEN. Independent review and owner acceptance are pending; this is not F02 DONE and no successor feature starts.
+
+## UI-FOUNDATION-01 (2026-12-08)
+
+Implementation scope and material deviations: see [UI foundation implementation record](../design/UI_FOUNDATION_01_IMPLEMENTATION.md). UI-FOUNDATION-01 changes only presentation/tokens in current client journeys; no backend, API, grant, data or auth logic changed.
+
+### Automated local checks
+
+| Client/check | Command | Result |
+|---|---|---|
+| Customer Web | `npm.cmd test -- --run` | **6 files, 31 tests passed**. Includes auth/provider regression suite and Arabic/English document direction plus keyboard-focus check. |
+| Customer Web | `npm.cmd run lint`; `npm.cmd exec prettier -- --check src/App.tsx src/App.test.tsx src/core/theme/index.css`; `npm.cmd run typecheck`; `npm.cmd run build` | PASS. Vite build emits the two existing Zod/Rollup misplaced annotation warnings. A full-app `format:check` still flags three pre-existing unrelated files (`App.identity.test.tsx`, `core/api/client.test.tsx`, `core/api/client.ts`); changed-file Prettier check passes. |
+| Admin Web | `npm.cmd test -- --run` | **6 files, 70 tests passed**. |
+| Admin Web | `npm.cmd run lint`; changed-file Prettier check for App/theme/IdentityPanel/DraftCatalog/CatalogEvidencePanel; `npm.cmd run typecheck`; `npm.cmd run build` | PASS. A full-app `format:check` passed on the final changed files and currently reported all files formatted. |
+| Customer Mobile | `flutter analyze --no-pub` from `customer-mobile/` | **No issues found.** The first analyze invocation upgraded `analysis_options.yaml` automatically; it was restored to HEAD and is absent from the final diff. |
+| Customer Mobile | `flutter test --no-pub`; `flutter build apk --debug --no-pub` | NOT RUN for final code state. Earlier sessions stalled without returning exit status and were interrupted; their artifacts predate the final narrowed Flutter diff and are not accepted as proof. |
+| Repository | `git diff --check` | PASS after normalizing changed Dart files to LF; Git prints expected local LF-to-CRLF conversion warnings for web sources. |
+
+### Visual and manual evidence
+
+No browser, emulator or screenshot inspection was run. UIF-02 responsive rendered evidence at Web 360/768/1440, Admin 1024/1440 and Mobile 360/390 therefore remains **NOT RUN**. Styling uses semantic classes, logical flow, native controls, explicit focus outline and scrollable mobile lists; these code properties do not replace rendered visual acceptance. No owner preview (3309), browser session, live provider or production data was accessed.
+
+### Disposition
+
+**READY_FOR_REVIEW** for implemented local presentation scope, pending independent review and owner acceptance. Known limits: no rendered visual inspection; Flutter test/APK exit status not captured; pre-existing mojibake Arabic literals remain; operational and F02 gates are unchanged. No F07/F06 or other business implementation is authorized.

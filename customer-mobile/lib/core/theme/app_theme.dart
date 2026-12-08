@@ -76,7 +76,10 @@ abstract class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: palette.surfaceAlt,
-        contentPadding: const EdgeInsets.all(AppSizes.s16),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSizes.s16,
+          vertical: AppSizes.s12,
+        ),
         border: _inputBorder(palette.border),
         enabledBorder: _inputBorder(palette.border),
         focusedBorder: _inputBorder(palette.primary),
@@ -90,7 +93,8 @@ abstract class AppTheme {
         color: palette.surface,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppSizes.r14),
+          borderRadius: BorderRadius.circular(AppSizes.r16),
+          side: BorderSide(color: palette.border),
         ),
       ),
 
@@ -113,6 +117,39 @@ abstract class AppTheme {
       ),
 
       dividerTheme: DividerThemeData(color: palette.border, thickness: 1),
+
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size.fromHeight(48),
+          backgroundColor: palette.primary,
+          foregroundColor: palette.onPrimary,
+          disabledBackgroundColor: palette.disabled,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSizes.s20,
+            vertical: AppSizes.s12,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppSizes.r12),
+          ),
+          textStyle: AppStyles.s15SemiBold,
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size.fromHeight(48),
+          foregroundColor: palette.textPrimary,
+          side: BorderSide(color: palette.border),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppSizes.r12),
+          ),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          foregroundColor: palette.primary,
+        ),
+      ),
 
       iconTheme: IconThemeData(color: palette.textPrimary),
 

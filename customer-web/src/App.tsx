@@ -602,87 +602,79 @@ export default function App() {
       );
   }
   return (
-    <main className="mx-auto max-w-3xl p-8 text-foreground bg-background">
-      <h1 className="text-2xl font-semibold">{t("title")}</h1>
-      <label className="mt-4 block">
-        {t("language")}{" "}
+    <div className="customer-shell"><header className="customer-header"><div className="brand-lockup"><span className="brand-mark" aria-hidden="true">DS</span><span>{t("title")}</span></div><label className="sr-only" htmlFor="customer-language">{t("language")}</label>
         <select
+          id="customer-language"
+          className="language-control"
           value={language}
           onChange={(event) => void i18n.changeLanguage(event.target.value)}
         >
           <option value="en">English</option>
           <option value="ar">العربية</option>
         </select>
-      </label>
+      </header><main className="customer-main"><div className="customer-content">
       {auth?.state.status === "initializing" && (
-        <p role="status">
+        <section className="auth-card"><p role="status">
           {language === "ar" ? "جارٍ التحقق من الجلسة…" : "Checking session…"}
-        </p>
+        </p></section>
       )}
       {auth?.state.status === "authenticated" ? (
-        <section aria-label="Customer account" className="mt-8 space-y-3">
-          <p>
-            {text.ready}: {(auth.state.customer as Customer).email}
-          </p>
-          <p>{(auth.state.customer as Customer).mobile}</p>
-          <label className="block">
+        <section aria-label="Customer account" className="account-card"><p className="page-eyebrow">{text.ready}</p><h1 className="page-title">{language === "ar" ? "إعدادات الحساب" : "Account settings"}</h1><div className="account-grid"><section className="account-section"><h2>{language === "ar" ? "بيانات الحساب" : "Account details"}</h2><p className="identity-value">{text.email}: <bdi>{(auth.state.customer as Customer).email}</bdi></p><p className="identity-value">{text.mobile}: <bdi>{(auth.state.customer as Customer).mobile}</bdi></p></section><section className="account-section"><h2>{language === "ar" ? "الأمان وطرق الدخول" : "Security and sign-in methods"}</h2><label className="field-label">
             {text.password}
             <input
               type="password"
               autoComplete="current-password"
               value={identityPassword}
               onChange={(event) => setIdentityPassword(event.target.value)}
-              className="block w-full border p-2"
+              className="field-control"
             />
           </label>
-          <button onClick={() => void linkGoogle()}>{text.linkGoogle}</button>
-          <button onClick={() => void linkPassword()}>
+          <div className="button-row"><button className="button-secondary" onClick={() => void linkGoogle()}>{text.linkGoogle}</button><button className="button-secondary" onClick={() => void linkPassword()}>
             {language === "ar"
               ? "إضافة كلمة مرور لحساب Google"
               : "Add a password to a Google account"}
-          </button>
-          <label className="block">
+          </button></div></section><section className="account-section"><h2>{language === "ar" ? "تحديث بيانات الاتصال" : "Update contact details"}</h2><label className="field-label">
             {language === "ar" ? "بريد جديد" : "New email"}
             <input
               type="email"
               value={newEmail}
               onChange={(event) => setNewEmail(event.target.value)}
-              className="block w-full border p-2"
+              className="field-control"
             />
           </label>
-          <button onClick={() => void requestEmailChange()}>
+          <button className="button-secondary" onClick={() => void requestEmailChange()}>
             {language === "ar"
               ? "تغيير البريد عبر Firebase"
               : "Change email through Firebase"}
           </button>
-          <label className="block">
+          <label className="field-label">
             {text.mobile}
             <input
               inputMode="tel"
               value={mobile}
               onChange={(event) => setMobile(event.target.value)}
-              className="block w-full border p-2"
+              className="field-control"
             />
           </label>
-          <button onClick={() => void updateMobile()}>
+          <button className="button-secondary" onClick={() => void updateMobile()}>
             {language === "ar"
               ? "تحديث الهاتف بعد إعادة المصادقة"
               : "Update mobile after reauthentication"}
           </button>
-          <button onClick={() => void logout()}>{text.logout}</button>
+          </section><button className="button-primary" onClick={() => void logout()}>{text.logout}</button></div>{notice && <p role="status" className="notice">{notice}</p>}
         </section>
       ) : (
-        <section className="mt-8 max-w-md space-y-4">
-          {!firebaseConfigured && <p role="status">{text.configured}</p>}
+        <section className="auth-card"><p className="page-eyebrow">{language === "ar" ? "حساب العميل" : "CUSTOMER ACCOUNT"}</p><p className="page-title" role="heading" aria-level={1}>{t("title")}</p><p className="auth-flow-title">{mode === "complete" ? text.complete : mode === "register" ? text.signUp : text.signIn}</p><p className="page-description">{language === "ar" ? "استخدم بريدك الإلكتروني الموثق لإدارة حسابك." : "Use your verified email to access and manage your account."}</p>
+          {!firebaseConfigured && <p role="status" className="notice">{text.configured}</p>}
           {mode !== "complete" && (
-            <div className="flex gap-3">
-              <button onClick={() => setMode("login")}>{text.signIn}</button>
-              <button onClick={() => setMode("register")}>{text.signUp}</button>
+            <div className="segmented-control">
+              <button aria-pressed={mode === "login"} onClick={() => setMode("login")}>{text.signIn}</button>
+              <button aria-pressed={mode === "register"} onClick={() => setMode("register")}>{text.signUp}</button>
             </div>
           )}
-          <form className="space-y-3" onSubmit={(event) => void submit(event)}>
+          <form className="form-stack" onSubmit={(event) => void submit(event)}>
             {mode !== "complete" && (
-              <label className="block">
+              <label className="field-label">
                 {text.email}
                 <input
                   required
@@ -690,12 +682,12 @@ export default function App() {
                   autoComplete="email"
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
-                  className="block w-full border p-2"
+                  className="field-control"
                 />
               </label>
             )}
             {mode !== "complete" && (
-              <label className="block">
+              <label className="field-label">
                 {text.password}
                 <input
                   required
@@ -706,16 +698,16 @@ export default function App() {
                   }
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
-                  className="block w-full border p-2"
+                  className="field-control"
                 />
               </label>
             )}
             {mode === "complete" && (
               <>
-                <p>
+                <p className="identity-value">
                   {text.complete}: {pendingUser?.email}
                 </p>
-                <label className="block">
+                <label className="field-label">
                   {text.mobile}
                   <input
                     required
@@ -723,44 +715,44 @@ export default function App() {
                     pattern="(?:\\+201[0125][0-9]{8}|01[0125][0-9]{8})"
                     value={mobile}
                     onChange={(event) => setMobile(event.target.value)}
-                    className="block w-full border p-2"
+                    className="field-control"
                   />
                 </label>
-                <label className="block">
+                <label className="field-label">
                   {text.name}
                   <input
                     value={displayName}
                     onChange={(event) => setDisplayName(event.target.value)}
-                    className="block w-full border p-2"
+                    className="field-control"
                   />
                 </label>
               </>
             )}
             <button
               disabled={busy || !firebaseConfigured}
-              className="rounded bg-slate-900 px-4 py-2 text-white"
+              className="button-primary"
             >
               {busy ? "…" : mode === "complete" ? text.complete : text.submit}
             </button>
           </form>
           {mode !== "complete" && (
-            <>
-              <button
+            <div className="form-stack"><div className="auth-divider">{language === "ar" ? "أو" : "OR"}</div>
+              <button className="button-secondary"
                 disabled={busy || !firebaseConfigured}
                 onClick={() => void google()}
               >
                 {text.google}
               </button>
-              <button
+              <button className="button-quiet"
                 disabled={busy || !firebaseConfigured || !email}
                 onClick={() => void resetPassword()}
               >
                 {text.reset}
               </button>
-            </>
+            </div>
           )}
           {pendingUser && mode !== "complete" && (
-            <button
+            <button className="button-secondary"
               onClick={() =>
                 void sendEmailVerification(pendingUser, emailActionSettings)
                   .then(() => setNotice(text.verification))
@@ -780,16 +772,16 @@ export default function App() {
               {text.back}
             </button>
           )}
-          {notice && <p role="status">{notice}</p>}
+          {notice && <p role="status" className="notice">{notice}</p>}
           {auth?.state.status === "unavailable" && (
-            <p role="status">{text.generic}</p>
+            <p role="status" className="notice">{text.generic}</p>
           )}
           {auth?.state.status === "denied" && (
             <p role="alert">{text.generic}</p>
           )}
           {auth?.state.status === "logout-unconfirmed" && (
             <>
-              <p role="alert">
+              <p role="alert" className="notice">
                 {language === "ar"
                   ? "لم نتأكد من إنهاء جلسة الخادم؛ لن نستعيد بيانات العميل تلقائيًا."
                   : "Server logout is unconfirmed; customer data will not be restored automatically."}
@@ -803,6 +795,6 @@ export default function App() {
           )}
         </section>
       )}
-    </main>
+      </div></main></div>
   );
 }

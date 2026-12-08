@@ -486,10 +486,10 @@ export function IdentityPanel() {
     kind = "text",
     autoComplete?: string,
   ) => (
-    <label className="block">
+    <label className="admin-field">
       {label}
       <input
-        className="ms-2 border rounded px-2 py-1"
+        className="mt-1 block w-full rounded border border-slate-300 bg-white px-3 py-2"
         name={name}
         type={kind}
         required
@@ -498,40 +498,46 @@ export function IdentityPanel() {
     </label>
   );
   const submit = (label: string) => (
-    <button className="border rounded px-3 py-1" disabled={busy}>
+    <button className="admin-button" disabled={busy}>
       {label}
     </button>
   );
   const action = (label: string, perform: Operation, mutation = true) => (
     <button
       type="button"
-      className="border rounded px-3 py-1"
+      className="admin-button"
       disabled={busy}
       onClick={() => run(perform, mutation)}
     >
       {label}
     </button>
   );
-  const panel = (child: ReactNode) => <div className="grid gap-3">{child}</div>;
+  const panel = (child: ReactNode) => (
+    <div className="admin-card grid gap-3">{child}</div>
+  );
   const password = t("Password", "كلمة المرور");
   const proof = t("Authenticator code", "رمز تطبيق المصادقة");
 
   return (
     <section
-      className="mt-8 grid gap-5"
+      className="grid gap-5"
       aria-label={t("Admin identity", "هوية الإدارة")}
     >
-      {feedback && <p role="alert">{feedback}</p>}
+      {feedback && (
+        <p role="alert" className="admin-notice">
+          {feedback}
+        </p>
+      )}
       <button
         type="button"
-        className="justify-self-start border rounded px-3 py-1"
+        className="admin-button-secondary justify-self-start"
         disabled={busy}
         onClick={() => void refresh()}
       >
         {t("Refresh access", "تحديث الوصول")}
       </button>
       {secrets.length > 0 && (
-        <div className="border rounded p-3">
+        <div className="admin-card">
           <p>
             {t(
               "Store or hand off these codes securely. They are displayed once.",
@@ -578,7 +584,7 @@ export function IdentityPanel() {
         </div>
       )}
       {outcome && (
-        <div role="status">
+        <div role="status" className="admin-notice">
           <p>
             {t(
               "The result is unknown. Check the original outcome before submitting a new command.",
@@ -671,7 +677,10 @@ export function IdentityPanel() {
             )}
         </div>
       )}
-      <fieldset disabled={busy || secrets.length > 0} className="grid gap-5">
+      <fieldset
+        disabled={busy || secrets.length > 0}
+        className="grid gap-5 border-0 p-0"
+      >
         {!session &&
           panel(
             <>

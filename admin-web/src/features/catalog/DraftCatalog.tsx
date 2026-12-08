@@ -679,8 +679,13 @@ export function DraftCatalog({
     last: number,
     set: (page: number) => void,
   ) => (
-    <div className="flex items-center gap-3">
-      <button type="button" disabled={page <= 1} onClick={() => set(page - 1)}>
+    <div className="admin-actions">
+      <button
+        className="admin-button-secondary"
+        type="button"
+        disabled={page <= 1}
+        onClick={() => set(page - 1)}
+      >
         {tr("Previous", "السابق")}
       </button>
       <span>
@@ -704,7 +709,7 @@ export function DraftCatalog({
     <label className="block">
       {label}
       <input
-        className="mt-1 block w-full rounded border p-2"
+        className="mt-1 block w-full rounded border border-slate-300 bg-white px-3 py-2"
         name={name}
         defaultValue={value == null ? "" : String(value)}
         required={required}
@@ -1097,16 +1102,20 @@ export function DraftCatalog({
   }
   return (
     <section
-      className="mt-8 space-y-6 border-t pt-6"
+      className="space-y-6 border-t pt-6"
       aria-label={tr("Draft catalog", "مسودات الكتالوج")}
     >
-      <h2 className="text-xl font-semibold">
+      <h2 className="admin-page-title">
         {tr("Draft catalog", "مسودات الكتالوج")}
       </h2>
-      {message && <p role="status">{message}</p>}
+      {message && (
+        <p role="status" className="admin-notice">
+          {message}
+        </p>
+      )}
       {canReadCategories && (
-        <div className="space-y-2">
-          <h3 className="font-semibold">{tr("Categories", "الفئات")}</h3>
+        <div className="admin-card space-y-2">
+          <h3 className="admin-section-title">{tr("Categories", "الفئات")}</h3>
           <div className="flex flex-wrap gap-2">
             <input
               aria-label={tr("Search categories", "البحث في الفئات")}
@@ -1406,8 +1415,8 @@ export function DraftCatalog({
         </div>
       )}
       {canReadSkus && (
-        <div className="space-y-2">
-          <h3 className="font-semibold">
+        <div className="admin-card space-y-2">
+          <h3 className="admin-section-title">
             {tr("Draft SKUs", "مسودات الأصناف")}
           </h3>
           <div className="flex flex-wrap gap-2">

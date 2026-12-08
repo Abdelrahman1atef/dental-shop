@@ -1,5 +1,11 @@
 # Engineering changelog
 
+## 2026-12-08 — UI-FOUNDATION-01 implementation
+
+- Applied semantic teal/neutral tokens and responsive visual primitives to Customer Web and Super Admin, including existing authentication/account and permission-scoped identity/catalog/evidence journeys.
+- Updated the existing Flutter light/dark palettes and Material form/button/card themes; styled active Firebase customer auth and identity settings views without changing Cubit, DI, route or provider architecture. Cairo remains the bundled font fallback.
+- Added Web RTL/keyboard focus regression assertions and recorded implementation scope, design deviations, actual local check results and visual-check limitations. No new dependency, API, permission, backend behavior, feature or route was added.
+
 ## 2026-12-05 — FOUNDATION-01
 
 - Extended the shared Laravel exception pipeline and regression coverage for S02/S03 transport errors and correlation.

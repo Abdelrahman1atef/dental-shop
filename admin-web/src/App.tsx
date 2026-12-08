@@ -10,21 +10,77 @@ export default function App() {
     document.documentElement.dir = i18n.dir(language);
   }, [i18n, language]);
   return (
-    <main className="mx-auto max-w-3xl p-8 text-foreground bg-background">
-      <h1 className="text-2xl font-semibold">{t("title")}</h1>
-      <label className="mt-4 block">
-        {t("language")}{" "}
-        <select
-          value={language}
-          onChange={(event) => void i18n.changeLanguage(event.target.value)}
-        >
-          <option value="en">English</option>
-          <option value="ar">العربية</option>
-        </select>
-      </label>
-      {import.meta.env.VITE_ADMIN_IDENTITY_SYNTHETIC === "true" && (
-        <IdentityPanel />
+    <div className="admin-app">
+      <header className="admin-topbar">
+        <div className="admin-brand">
+          <span className="admin-brand-mark" aria-hidden="true">
+            DS
+          </span>
+          <span>{t("title")}</span>
+        </div>
+        <div className="admin-topbar-controls">
+          <label className="sr-only" htmlFor="admin-language">
+            {t("language")}
+          </label>
+          <select
+            id="admin-language"
+            className="language-control"
+            value={language}
+            onChange={(event) => void i18n.changeLanguage(event.target.value)}
+          >
+            <option value="en">English</option>
+            <option value="ar">العربية</option>
+          </select>
+        </div>
+      </header>
+      {import.meta.env.VITE_ADMIN_IDENTITY_SYNTHETIC === "true" ? (
+        <div className="admin-layout">
+          <aside className="admin-sidebar">
+            <p className="admin-sidebar-heading">
+              {language === "ar" ? "مساحة العمل" : "Workspace"}
+            </p>
+            <nav
+              aria-label={
+                language === "ar" ? "التنقل الرئيسي" : "Primary navigation"
+              }
+              className="admin-nav"
+            >
+              <span className="admin-nav-item" aria-current="page">
+                <span aria-hidden="true">◈</span>
+                {language === "ar" ? "الهوية والأمان" : "Identity & security"}
+              </span>
+              <span className="admin-nav-item">
+                <span aria-hidden="true">▤</span>
+                {language === "ar" ? "مسودات الكتالوج" : "Catalog drafts"}
+              </span>
+            </nav>
+          </aside>
+          <main className="admin-main">
+            <div className="admin-content">
+              <header className="admin-page-header">
+                <div>
+                  <h1 className="admin-page-title">{t("title")}</h1>
+                  <p className="admin-page-description">
+                    {language === "ar"
+                      ? "إدارة الجلسة والكتالوج بحسب الصلاحيات الحالية."
+                      : "Manage your session and catalog using current permissions."}
+                  </p>
+                </div>
+              </header>
+              <IdentityPanel />
+            </div>
+          </main>
+        </div>
+      ) : (
+        <main className="admin-main">
+          <h1 className="admin-page-title">{t("title")}</h1>
+          <p role="status">
+            {language === "ar"
+              ? "لوحة الهوية غير مفعلة في هذه البيئة."
+              : "The identity workspace is not enabled in this environment."}
+          </p>
+        </main>
       )}
-    </main>
+    </div>
   );
 }

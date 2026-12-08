@@ -1,5 +1,309 @@
 @import "tailwindcss";
+
 @theme {
-  --color-background: white;
-  --color-foreground: #171717;
+  --color-background: #f5f8f9;
+  --color-foreground: #12262e;
+  --color-primary: #0e6e78;
+  --color-primary-soft: #e7f3f4;
+  --color-secondary: #3d5159;
+  --color-muted: #596c74;
+  --color-border: #dde5e8;
+  --color-success: #1f7a50;
+  --color-warning: #8f5b0c;
+  --color-danger: #b3342c;
+  --color-info: #2f5fa7;
+}
+
+:root {
+  font-family: Inter, "Segoe UI", sans-serif;
+  color: #12262e;
+  background: #f5f8f9;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-optical-sizing: auto;
+  font-size: 16px;
+  line-height: 1.5;
+  font-weight: 400;
+  --ui-primary: #0e6e78;
+  --ui-primary-hover: #0a5961;
+  --ui-background: #f5f8f9;
+  --ui-surface: #fff;
+  --ui-ink: #12262e;
+  --ui-secondary: #3d5159;
+  --ui-muted: #596c74;
+  --ui-border: #dde5e8;
+  --ui-focus: #75868e;
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+button,
+select {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+
+.customer-shell {
+  min-height: 100vh;
+  background: var(--ui-background);
+}
+.customer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 76px;
+  padding: 1rem clamp(1rem, 4vw, 3.5rem);
+  background: var(--ui-surface);
+  border-bottom: 1px solid var(--ui-border);
+}
+.brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--ui-ink);
+  font-weight: 700;
+}
+.brand-mark {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 12px;
+  background: #e7f3f4;
+  color: var(--ui-primary);
+}
+.language-control {
+  min-height: 42px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 10px;
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+}
+.customer-main {
+  display: grid;
+  min-height: calc(100vh - 77px);
+  place-items: start center;
+  padding: clamp(1.5rem, 5vw, 4rem) 1rem;
+}
+.customer-content {
+  width: min(100%, 760px);
+}
+.auth-card,
+.account-card {
+  width: min(100%, 520px);
+  margin-inline: auto;
+  padding: clamp(1.25rem, 4vw, 2.25rem);
+  border: 1px solid var(--ui-border);
+  border-radius: 18px;
+  background: var(--ui-surface);
+  box-shadow: 0 16px 44px rgb(18 38 46 / 7%);
+}
+.page-eyebrow {
+  margin: 0 0 0.5rem;
+  color: var(--ui-primary);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.page-title {
+  margin: 0;
+  color: var(--ui-ink);
+  font-size: clamp(1.5rem, 3vw, 1.9rem);
+  line-height: 1.3;
+  font-weight: 700;
+}
+.page-description {
+  margin: 0.6rem 0 1.5rem;
+  color: var(--ui-muted);
+}
+.form-stack {
+  display: grid;
+  gap: 1rem;
+}
+.field-label {
+  display: grid;
+  gap: 0.4rem;
+  color: var(--ui-secondary);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.field-control {
+  width: 100%;
+  min-height: 48px;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ui-ink);
+}
+.field-control::placeholder {
+  color: #687a81;
+}
+.button-primary,
+.button-secondary,
+.button-quiet {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-weight: 650;
+  text-decoration: none;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    transform 0.15s ease;
+}
+.button-primary {
+  background: var(--ui-primary);
+  color: #fff;
+}
+.button-primary:hover:not(:disabled) {
+  background: var(--ui-primary-hover);
+}
+.button-secondary {
+  border-color: var(--ui-border);
+  background: #fff;
+  color: var(--ui-ink);
+}
+.button-secondary:hover:not(:disabled) {
+  border-color: #a9b9be;
+  background: #f8fbfb;
+}
+.button-quiet {
+  background: transparent;
+  color: var(--ui-primary);
+}
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.button-row > button {
+  flex: 1 1 160px;
+}
+.segmented-control {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.3rem;
+  margin: 1.5rem 0;
+  padding: 0.3rem;
+  border-radius: 12px;
+  background: #eef2f4;
+}
+.segmented-control button {
+  min-height: 42px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ui-secondary);
+  font-weight: 600;
+}
+.segmented-control button[aria-pressed="true"] {
+  background: #fff;
+  color: var(--ui-primary);
+  box-shadow: 0 1px 4px rgb(18 38 46 / 10%);
+}
+.notice {
+  margin-top: 1rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid #cfe7ea;
+  border-radius: 10px;
+  background: #e7f3f4;
+  color: #164c53;
+}
+.notice[role="alert"] {
+  border-color: #f0c9c5;
+  background: #fbeae8;
+  color: #8d2923;
+}
+.account-grid {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+.account-section {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+  background: #fff;
+}
+.account-section h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.identity-value {
+  overflow-wrap: anywhere;
+  color: var(--ui-secondary);
+}
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--ui-muted);
+  font-size: 0.85rem;
+}
+.auth-divider::before,
+.auth-divider::after {
+  height: 1px;
+  flex: 1;
+  background: var(--ui-border);
+  content: "";
+}
+@media (max-width: 560px) {
+  .customer-header {
+    min-height: 64px;
+  }
+  .customer-main {
+    min-height: calc(100vh - 65px);
+    padding: 1.25rem 0.75rem;
+  }
+  .auth-card,
+  .account-card {
+    border-radius: 14px;
+    box-shadow: 0 8px 28px rgb(18 38 46 / 6%);
+  }
+  .button-row {
+    display: grid;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
 }
