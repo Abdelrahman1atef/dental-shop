@@ -424,3 +424,8 @@ The independent review of submission `2fd5f2732eab8a43f8ce765dc876fdbf72075389` 
 | INV-R08 — downstream compatibility/stages | RESOLVED IN DESIGN: FEFO tie-break, alert operation separation, dependency classifications, TC-X001/TC-X008 mapping and synthetic/prerequisite/policy boundaries documented. |
 
 The document and all operational gates remain **OPEN** for independent review and owner decision. MySQL migrations, app tests/builds, UI runtime evidence, CI and production evidence are **NOT RUN**. CAT-B02 remains NOT RUN; F02-API-015/022/023 remain policy BLOCKED. No F07/F06 feature is DONE or implementation-approved.
+
+
+## F07/F06 — bounded design acceptance and Stage 1 authorization (2026-12-08)
+
+[DR-F07-F06-001/002](../governance/approvals/OWNER_DECISIONS_2026-12-08_F07_F06_STAGE_1.md) records owner approval (“go”) following independent design review of `761d2d761d72587324718aa440d43964c6adf1f5`. Integrated design APPROVED within bounded engineering scope, not blanket delta approval or DONE. Stage 1 synthetic procurement (F07-API-001..017) authorized subject to prerequisite review/acceptance; D-F07-01/02/03/05, D-F14-01 and exact grant mappings remain controlled proposals until accepted. F07-005 remains default-deny pending review grant authority; track nonfinancial receipt PO reference/ETag, overlapping holds, and shared QC/return FK dependencies before their affected stages. No Stage 2/3/4 implementation, real commitment, policy closure, CI or deployment. All operational gates OPEN; CAT-B02 NOT RUN; F02-API-015/022/023 policy BLOCKED. Application/MySQL/build/runtime/CI evidence NOT RUN. Earlier design-only pending states are historical, superseded only within this authorization.
