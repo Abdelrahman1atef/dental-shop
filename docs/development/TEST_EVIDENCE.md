@@ -814,3 +814,30 @@ The reachable Customer Web auth/account TypeScript source was scanned for common
 ### Disposition
 
 UI-FOUNDATION-01 is **READY_FOR_REVIEW** for the implemented presentation scope. UIF-R01 and UIF-R05 corrections are in code; UIF-R02 is partial (tests/analyzer pass, debug build failed); UIF-R03 remains NOT RUN; UIF-R04 found no confirmed defective text; UIF-R06 is corrected in the current handoff. Independent review and explicit owner acceptance remain pending. All operational gates remain OPEN; CAT-B02 remains NOT RUN; F02-API-015 and F02-API-022/023 remain policy-blocked. No successor feature or deployment is authorized.
+
+## F07/F06 integrated design only (2026-12-08)
+
+**Baseline:** inspected synchronized `main` SHA `b7e43e5898d7b1067f9577561074c7765ac563b0`. **Disposition:** READY_FOR_REVIEW — DESIGN ONLY; no application code changed and no F07/F06 implementation authorization is granted.
+
+The source inspection confirmed canonical IDs F06-API-001..020 and F07-API-001..019 in `docs/architecture/api-operation-index.json` / S02 §5, but `rg` found no matching backend route, runtime class or migration. Current concrete schemas are identity, F02 categories/SKUs/idempotency, and F02 catalog evidence/media. No existing F07/F06 React screen or grant seed exists. Current SKU draft rows include tracking/expiry/threshold fields, which are not an approved runtime policy. Full FR/BR/TC/WF inventory and proposed operation/schema/authorization/lock/UX acceptance detail are in [the design](F07_F06_INTEGRATED_DESIGN_PROPOSED.md).
+
+| Check | Actual result |
+|---|---|
+| `git status --short --branch`; `git rev-parse HEAD` after `git merge --ff-only origin/main` | `## main...origin/main`, HEAD `b7e43e5898d7b1067f9577561074c7765ac563b0`; owner `storage/` remained untracked and untouched. |
+| Source requirement inventory via `rg '^### (TC-|SC-|BR-|FR-)' docs/features/F07.md docs/features/F06.md` | F07 all listed source FR/BR/TC IDs (including TC-X008) mapped; F06 all listed source FR/BR/TC IDs (including TC-X001) mapped; WF-03/WF-04 retained. No source ID was marked executed. |
+| Operation inventory via S02 §5 + operation-index JSON | All 20 F06 and 19 F07 operation IDs/paths verified. They are registry/design rows, not runtime endpoints. |
+| Dependency/gate source read | DEP-002,003,004,012,013,014,017,027,030,033 and DG-01/05/06/07 checked against current registers. Their current statuses remain unchanged; named effects remain gated. |
+| Runtime/app tests, MySQL, React/MSW, Flutter, browser/emulator, builds, CI, provider, deployment | **NOT RUN** (design-only, no app code changed). No test counts, screenshot or operational evidence claimed. |
+| Independent design review / owner acceptance | **NOT RUN / pending**. |
+
+Documentation and repository hygiene checks on the final design/documentation working tree:
+
+| Command | Actual result |
+|---|---|
+| `python docs/audit/validate_docs.py` | Exit 0. 75 FR, 69 BR, 90 source tests, 64 entities, 353 fields, 50 relationships and 40 dependencies observed; no field attribute mismatches and no broken navigation links. It reports seven literal differences for existing F01 FR-ACC-005 / BR-069 narrative attributes (the F01 source is unchanged); validator labels semantic acceptance incomplete. This is repository preservation validation, not feature acceptance. |
+| `git diff --check` | Exit 0 on tracked documentation changes. |
+| `git diff --cached --check` | Exit 0 after staging all seven scoped documentation files, including the new design. |
+| Sensitive-pattern scan of changed documentation | Two matches are pre-existing synthetic local test database variable values on unchanged historical TEST_EVIDENCE lines 370 and 404; no match was introduced by the new design or appended evidence. No live credential or secret was read or added. |
+| Application/runtime checks | NOT RUN, by design; no application code changed. |
+
+Preserve CAT-B02 **NOT RUN**, F02-API-015 and 022/023 **policy BLOCKED**, and every operational gate **OPEN**.
