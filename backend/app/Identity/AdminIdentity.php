@@ -21,8 +21,8 @@ final class AdminIdentity
     private const CATALOG_STAGE_B_WRITE = ['F02-API-018', 'F02-API-020', 'F02-API-021', 'F14-API-022'];
 
     private const PURCHASING_SOURCE_PERMISSIONS = [
-        'F07-API-001' => ['PERM-05'],
-        'F07-API-002' => ['PERM-05'],
+        'F07-API-001' => ['PERM-05', 'PERM-06'],
+        'F07-API-002' => ['PERM-05', 'PERM-06'],
         'F07-API-003' => ['PERM-05'],
         'F07-API-004' => ['PERM-05'],
     ];

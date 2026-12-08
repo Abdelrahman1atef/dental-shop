@@ -34,8 +34,12 @@ final class DistributorController
                 $query->where('legal_name', 'like', '%'.$escaped.'%');
             }
             $sort = $filters['sort_by'] ?? 'id';
-            $page = $query->orderBy($sort)->orderBy('id')
-                ->paginate($filters['per_page'], ['*'], 'page', $filters['page']);
+            $direction = $filters['sort_direction'] ?? 'desc';
+            $query->orderBy($sort, $direction);
+            if ($sort !== 'id') {
+                $query->orderBy('id', $direction);
+            }
+            $page = $query->paginate($filters['per_page'], ['*'], 'page', $filters['page']);
             $this->touch($request);
 
             return response()->json(['status' => true, 'message' => '',
@@ -50,6 +54,7 @@ final class DistributorController
     {
         $this->identity->ensureSynthetic();
         $this->readRequest($request);
+        $this->noQuery($request);
         $id = $this->id($id, 'id');
 
         return DB::transaction(function () use ($request, $id): Response {
@@ -65,6 +70,7 @@ final class DistributorController
     public function store(Request $request): Response
     {
         $this->identity->ensureSynthetic();
+        $this->noQuery($request);
         $input = $this->body($request);
         $this->noPrecondition($request);
         $data = $this->validateDistributor($input, true);
@@ -79,7 +85,7 @@ final class DistributorController
 
         return DB::transaction(function () use ($request, $data, $key, $scope, $hash): Response {
             // S03 rank: reserve/lock scoped idempotency before current actor/grant locks.
-            DB::table('idempotency_records')->insertOrIgnore([
+            $insertedReceipt = DB::table('idempotency_records')->insertOrIgnore([
                 'actor_scope' => $scope, 'operation' => 'F07-API-003', 'request_key' => $key,
                 'request_hash' => $hash, 'state' => 'processing', 'created_at' => now(), 'updated_at' => now(),
             ]);
@@ -93,10 +99,16 @@ final class DistributorController
             if ($receipt->state === 'completed') {
                 $result = json_decode($receipt->safe_result, true, flags: JSON_THROW_ON_ERROR);
                 $this->touch($request);
+                $summary = ['id' => $result['id'], 'legal_name' => '[redacted]',
+                    'contact_details' => null, 'terms_document_id' => null,
+                    'status' => $result['status'], 'version' => $result['version']];
 
-                return $this->created($result, $this->etagFromDto($result), "/api/v1/admin/distributors/{$result['id']}");
+                return $this->created($summary, $this->etagFromDto($summary), "/api/v1/admin/distributors/{$result['id']}");
             }
-            abort_unless($receipt->state === 'processing', 409);
+            if ($receipt->state === 'processing' && $insertedReceipt === 0) {
+                $this->error(409, 'REQUEST_IN_PROGRESS');
+            }
+            abort_unless($receipt->state === 'processing' && $insertedReceipt === 1, 409);
             if (($data['terms_document_id'] ?? null) !== null) {
                 $this->error(409, 'POLICY_NOT_APPROVED');
             }
@@ -114,7 +126,9 @@ final class DistributorController
             $this->audit($request, $user, 'F07-API-003', $id, null, 1, ['legal_name', 'contact_details']);
             DB::table('idempotency_records')->where('actor_scope', $scope)->where('operation', 'F07-API-003')
                 ->where('request_key', $key)->update(['state' => 'completed', 'result_type' => 'distributor',
-                    'result_id' => $id, 'response_status' => 201, 'safe_result' => json_encode($dto, JSON_THROW_ON_ERROR),
+                    'result_id' => $id, 'response_status' => 201, 'safe_result' => json_encode([
+                        'id' => $id, 'status' => $dto['status'], 'version' => $dto['version'],
+                    ], JSON_THROW_ON_ERROR),
                     'updated_at' => now()]);
             $this->touch($request);
 
@@ -125,6 +139,7 @@ final class DistributorController
     public function update(Request $request, string $id): Response
     {
         $this->identity->ensureSynthetic();
+        $this->noQuery($request);
         $input = $this->body($request);
         abort_if($request->headers->has('Idempotency-Key'), 400);
         $id = $this->id($id, 'id');
@@ -183,13 +198,19 @@ final class DistributorController
         abort_if($request->getContent() !== '' || $request->headers->has('Idempotency-Key')
             || $request->headers->has('If-Match'), 400);
         $origin = $request->headers->get('Origin');
-        abort_if(($origin !== null && $origin !== config('admin_identity.origin'))
-            || $request->headers->get('Sec-Fetch-Site') === 'cross-site', 403);
+        abort_if($request->headers->get('Sec-Fetch-Site') === 'cross-site', 403);
+        abort_if($origin !== null && $origin !== config('admin_identity.origin'), 419);
+    }
+
+    private function noQuery(Request $request): void
+    {
+        abort_unless($request->query->all() === [], 400);
     }
 
     private function body(Request $request): array
     {
-        abort_if($request->headers->has('Authorization') || $request->headers->get('Sec-Fetch-Site') === 'cross-site', 401);
+        abort_if($request->headers->has('Authorization'), 401);
+        abort_if($request->headers->get('Sec-Fetch-Site') === 'cross-site', 403);
         abort_if($request->headers->get('Origin') !== config('admin_identity.origin'), 419);
         abort_if(strlen($request->getContent()) > 65536, 413);
         $contentType = strtolower(trim((string) $request->header('Content-Type')));
@@ -247,14 +268,15 @@ final class DistributorController
             }
             $seen[$key] = true;
         }
-        $allowed = ['status', 'search', 'sort_by', 'page', 'per_page'];
+        $allowed = ['status', 'search', 'sort_by', 'sort_direction', 'page', 'per_page'];
         $unknown = array_diff(array_keys($query), $allowed);
         if ($unknown !== []) {
             throw ValidationException::withMessages(array_fill_keys($unknown, [__('api.VALIDATION_ERROR')]));
         }
         $data = validator($query, ['status' => 'sometimes|in:pending,approved,disabled',
             'search' => 'sometimes|string|min:1|max:100', 'sort_by' => 'sometimes|in:id,legal_name',
-            'page' => 'sometimes|string', 'per_page' => 'sometimes|string'])->validate();
+            'sort_direction' => 'sometimes|in:asc,desc', 'page' => 'sometimes|string',
+            'per_page' => 'sometimes|string'])->validate();
         foreach (['page' => 2147483647, 'per_page' => 100] as $field => $max) {
             if (! isset($data[$field])) {
                 $data[$field] = $field === 'page' ? 1 : 20;

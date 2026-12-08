@@ -82,7 +82,7 @@ final class ApiExceptionRenderer
     {
         $name = $request->route()?->getName();
 
-        return is_string($name) && (str_starts_with($name, 'F02-API-')
+        return is_string($name) && (str_starts_with($name, 'F02-API-') || str_starts_with($name, 'F07-API-')
             || in_array($name, ['F14-API-022', 'F14-API-023', 'F14-API-024'], true));
     }
 }

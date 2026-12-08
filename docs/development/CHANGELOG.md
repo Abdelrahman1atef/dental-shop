@@ -263,3 +263,10 @@ Added one proposed, implementation-ready integrated design covering source trace
 - Added a finite prerequisite package for synthetic F07-API-001..017: canonical S01 tables, immutable PO revisions and commitment proof, shared typed approval evidence, exact contract/flag/grant mapping, private procurement evidence allowlist, and lock graph.
 - Submission is READY_FOR_REVIEW — PREREQUISITES ONLY. No application source, migration, route, OpenAPI contract, grant seed or runtime behavior changed. No F07 operation is exposed until affected deltas are independently reviewed and explicitly accepted.
 - F07-005 remains default-deny. F06/later stages, operational gates, CAT-B02 and F02 policy blocks are unchanged.
+
+
+## 2026-12-08 — F07 Stage 1 distributor focused corrections
+
+- Corrected F07-API-001..004 list validation/order/pagination contract, exact PERM-05 plus operation grants, Admin Web permission-specific list/detail/create/edit journeys, and stale-session/grant/mutation fencing with safe create retry behavior. Non-null procurement evidence remains fail-closed; F07-005 is absent.
+- Added MySQL-backed constraint assertions, current-grant and replay regressions, independent connection/process races, populated identity/F02 migration rehearsal, and progressive OpenAPI coverage for only the four implemented operations.
+- R01..R05 are resolved locally and submitted READY_FOR_REVIEW for independent recheck. Local suite evidence and limits are in [TEST_EVIDENCE](TEST_EVIDENCE.md#f07-stage-01-distributor-focused-correction-2026-12-08). No later F07/F06 operation, policy delta, operational gate, provider, CI or deployment is approved or closed.

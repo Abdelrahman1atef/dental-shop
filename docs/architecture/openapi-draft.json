@@ -5538,6 +5538,598 @@
           }
         }
       }
+    },
+    "/admin/distributors": {
+      "get": {
+        "operationId": "F07-API-001",
+        "summary": "List authorized distributor facts",
+        "security": [
+          {
+            "AdminWebSession": []
+          }
+        ],
+        "x-release-gates": [
+          "DEP-004",
+          "S02-V03",
+          "S03-G03",
+          "S04-G03"
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "approved",
+                "disabled"
+              ]
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "sort_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "id",
+                "legal_name"
+              ],
+              "default": "id"
+            }
+          },
+          {
+            "name": "sort_direction",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "default": "desc"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized distributor page",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "message",
+                    "data",
+                    "pagination"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Distributor"
+                      }
+                    },
+                    "pagination": {
+                      "$ref": "#/components/schemas/Pagination"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Admin400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Admin401Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Admin403ForbiddenCsrfFailedMfaRequired"
+          },
+          "422": {
+            "$ref": "#/components/responses/Admin422ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/Admin429RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Admin500InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Admin503ServiceUnavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "F07-API-003",
+        "summary": "Create a pending distributor fact record",
+        "security": [
+          {
+            "AdminWebSession": []
+          }
+        ],
+        "x-release-gates": [
+          "DEP-004",
+          "S02-V03",
+          "S03-G03",
+          "S04-G03"
+        ],
+        "parameters": [
+          {
+            "name": "X-Admin-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "legal_name"
+                ],
+                "properties": {
+                  "legal_name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "contact_details": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 255
+                  },
+                  "terms_document_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^[1-9][0-9]{0,19}$",
+                    "description": "Null is supported. Non-null binding fails closed with POLICY_NOT_APPROVED pending D-F14-01 acceptance."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created pending distributor; ID and EGP are server-controlled. Idempotent replay redacts name and contact fields while preserving ID, status, version and ETag.",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "ETag": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"distributor-[1-9][0-9]{0,19}-v[1-9][0-9]*\"$"
+                }
+              },
+              "Location": {
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Distributor"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Admin400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Admin401Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Admin403ForbiddenCsrfFailedMfaRequired"
+          },
+          "422": {
+            "$ref": "#/components/responses/Admin422ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/Admin429RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Admin500InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Admin503ServiceUnavailable"
+          },
+          "409": {
+            "description": "Policy-gated evidence binding or idempotency conflict",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "IDEMPOTENCY_CONFLICT",
+                        "REQUEST_IN_PROGRESS",
+                        "POLICY_NOT_APPROVED"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/distributors/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "F07-API-002",
+        "summary": "Read an authorized distributor fact record",
+        "security": [
+          {
+            "AdminWebSession": []
+          }
+        ],
+        "x-release-gates": [
+          "DEP-004",
+          "S02-V03",
+          "S03-G03",
+          "S04-G03"
+        ],
+        "responses": {
+          "200": {
+            "description": "Canonical distributor projection",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "ETag": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"distributor-[1-9][0-9]{0,19}-v[1-9][0-9]*\"$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Distributor"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Admin400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Admin401Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Admin403ForbiddenCsrfFailedMfaRequired"
+          },
+          "422": {
+            "$ref": "#/components/responses/Admin422ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/Admin429RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Admin500InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Admin503ServiceUnavailable"
+          },
+          "404": {
+            "$ref": "#/components/responses/Admin404ResourceNotFound"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "F07-API-004",
+        "summary": "Update authorized distributor facts",
+        "security": [
+          {
+            "AdminWebSession": []
+          }
+        ],
+        "x-release-gates": [
+          "DEP-004",
+          "S02-V03",
+          "S03-G03",
+          "S04-G03"
+        ],
+        "parameters": [
+          {
+            "name": "X-Admin-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"distributor-[1-9][0-9]{0,19}-v[1-9][0-9]*\"$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "legal_name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "contact_details": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 255
+                  },
+                  "terms_document_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^[1-9][0-9]{0,19}$",
+                    "description": "Null is supported. Non-null binding fails closed with POLICY_NOT_APPROVED pending D-F14-01 acceptance."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Canonical distributor projection",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "ETag": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"distributor-[1-9][0-9]{0,19}-v[1-9][0-9]*\"$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Distributor"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Admin400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Admin401Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Admin403ForbiddenCsrfFailedMfaRequired"
+          },
+          "422": {
+            "$ref": "#/components/responses/Admin422ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/Admin429RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Admin500InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Admin503ServiceUnavailable"
+          },
+          "404": {
+            "$ref": "#/components/responses/Admin404ResourceNotFound"
+          },
+          "409": {
+            "description": "Policy-gated evidence binding or idempotency conflict",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError",
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        "IDEMPOTENCY_CONFLICT",
+                        "REQUEST_IN_PROGRESS",
+                        "POLICY_NOT_APPROVED"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "412": {
+            "$ref": "#/components/responses/Admin412VersionConflict"
+          },
+          "428": {
+            "$ref": "#/components/responses/Admin428PreconditionRequired"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6685,6 +7277,56 @@
       },
       "Deleted": {
         "type": "null"
+      },
+      "Distributor": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "legal_name",
+          "contact_details",
+          "terms_document_id",
+          "status",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "legal_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "contact_details": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "terms_document_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "disabled"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4294967295
+          }
+        }
       }
     },
     "responses": {

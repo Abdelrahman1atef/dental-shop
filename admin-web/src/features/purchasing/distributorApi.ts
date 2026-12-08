@@ -12,10 +12,18 @@ const distributor = z.object({
 });
 
 export type Distributor = z.infer<typeof distributor>;
+export type DistributorListQuery = {
+  page: number;
+  per_page: number;
+  sort_by: "id" | "legal_name";
+  sort_direction: "asc" | "desc";
+  status?: Distributor["status"];
+  search?: string;
+};
 
 export const distributorApi = {
-  list: (signal?: AbortSignal) =>
-    api.list("/admin/distributors", paginated(distributor), { signal }),
+  list: (query: DistributorListQuery, signal?: AbortSignal) =>
+    api.list("/admin/distributors", paginated(distributor), { signal, query }),
   detail: (id: string, signal?: AbortSignal) =>
     api.get(
       `/admin/distributors/${identifier.parse(id)}`,

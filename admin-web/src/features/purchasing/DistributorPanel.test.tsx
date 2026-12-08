@@ -13,128 +13,253 @@ import { DistributorPanel } from "./DistributorPanel";
 
 afterEach(() => cleanup());
 
-it("hides unavailable purchasing navigation and actions", () => {
-  render(
+const emptyPage = (page = 1, total = 0) => ({
+  status: true,
+  message: "",
+  data: [],
+  pagination: {
+    current_page: page,
+    per_page: 20,
+    last_page: Math.max(1, Math.ceil(total / 20)),
+    total,
+    has_more: page < Math.max(1, Math.ceil(total / 20)),
+  },
+});
+
+const record = (
+  id: string,
+  legal_name: string,
+  contact_details: string | null = null,
+) => ({
+  id,
+  legal_name,
+  contact_details,
+  terms_document_id: null,
+  status: "pending",
+  version: 1,
+});
+
+async function english() {
+  await localization.changeLanguage("en");
+}
+
+it("hides unavailable purchasing journeys and does not infer permission from a role", async () => {
+  await english();
+  const view = render(
     <DistributorPanel
       access={{ read_operations: [], write_operations: [] }}
       scope="staff:session-a"
     />,
   );
   expect(
-    screen.queryByRole("navigation", { name: "Purchasing navigation" }),
+    screen.queryByRole("heading", { name: "Distributor records" }),
   ).toBeNull();
+  view.rerender(
+    <DistributorPanel
+      access={{ read_operations: [], write_operations: ["F07-API-004"] }}
+      scope="staff:session-a"
+    />,
+  );
+  expect(
+    screen.queryByRole("heading", { name: "Distributor records" }),
+  ).toBeNull();
+  view.rerender(
+    <DistributorPanel
+      access={{ read_operations: ["F07-API-002"], write_operations: [] }}
+      scope="staff:session-a"
+    />,
+  );
   expect(
     screen.queryByRole("heading", { name: "Distributor records" }),
   ).toBeNull();
 });
 
-it("clears distributor data when the authenticated session scope changes", async () => {
-  await localization.changeLanguage("en");
+it("clears private list data when the authenticated principal or session scope changes", async () => {
+  await english();
   let calls = 0;
   server.use(
     http.get("*/api/v1/admin/distributors", () => {
       calls += 1;
-      return HttpResponse.json({
-        status: true,
-        message: "",
-        data:
-          calls === 1
-            ? [
-                {
-                  id: "1",
-                  legal_name: "Private synthetic record",
-                  contact_details: null,
-                  terms_document_id: null,
-                  status: "pending",
-                  version: 1,
-                },
-              ]
-            : [],
-        pagination: {
-          current_page: 1,
-          per_page: 20,
-          last_page: 1,
-          total: calls === 1 ? 1 : 0,
-          has_more: false,
-        },
-      });
+      return HttpResponse.json(
+        calls === 1
+          ? { ...emptyPage(), data: [record("1", "Private synthetic record")] }
+          : emptyPage(),
+      );
     }),
   );
   const access = { read_operations: ["F07-API-001"], write_operations: [] };
   const view = render(
     <DistributorPanel access={access} scope="staff-a:session-a" />,
   );
-  await screen.findByText("Private synthetic record — pending");
+  await screen.findByText("Private synthetic record — Pending");
   view.rerender(<DistributorPanel access={access} scope="staff-b:session-b" />);
-  await screen.findByText("No distributor records yet.");
-  expect(screen.queryByText("Private synthetic record — pending")).toBeNull();
+  await screen.findByText("No distributor records match.");
+  expect(screen.queryByText("Private synthetic record — Pending")).toBeNull();
 });
 
-it("lists and creates distributor records only for the exact projected grants", async () => {
-  await localization.changeLanguage("en");
-  Object.defineProperty(document, "cookie", {
-    configurable: true,
-    value: "__Host-dental-admin-csrf=csrf-fixture",
-  });
-  const list = vi.fn(() =>
-    HttpResponse.json({
-      status: true,
-      message: "",
-      data: [],
-      pagination: {
-        current_page: 1,
-        per_page: 20,
-        last_page: 1,
-        total: 0,
-        has_more: false,
-      },
-    }),
+it("list-only users see rows but cannot issue unauthorized detail calls", async () => {
+  await english();
+  const detail = vi.fn(() =>
+    HttpResponse.json(
+      { status: true, message: "", data: record("1", "Hidden detail") },
+      { headers: { ETag: '"distributor-1-v1"' } },
+    ),
   );
-  const create = vi.fn(async ({ request }: { request: Request }) => {
-    const body = await request.json();
-    return HttpResponse.json(
-      {
-        status: true,
-        message: "",
-        data: {
-          id: "1",
-          legal_name: (body as { legal_name: string }).legal_name,
-          contact_details: null,
-          terms_document_id: null,
-          status: "pending",
-          version: 1,
-        },
-      },
-      { status: 201 },
-    );
-  });
   server.use(
-    http.get("*/api/v1/admin/distributors", () => list()),
-    http.post("*/api/v1/admin/distributors", create),
+    http.get("*/api/v1/admin/distributors", () =>
+      HttpResponse.json({ ...emptyPage(), data: [record("1", "List row")] }),
+    ),
+    http.get("*/api/v1/admin/distributors/1", detail),
+  );
+  render(
+    <DistributorPanel
+      access={{ read_operations: ["F07-API-001"], write_operations: [] }}
+      scope="staff:session"
+    />,
+  );
+  await screen.findByText("List row — Pending");
+  expect(screen.queryByRole("button", { name: "View details" })).toBeNull();
+  expect(detail).not.toHaveBeenCalled();
+});
+
+it("shows an independent read-only detail journey only with its exact grant", async () => {
+  await english();
+  server.use(
+    http.get("*/api/v1/admin/distributors", () =>
+      HttpResponse.json({
+        ...emptyPage(),
+        data: [record("1", "Read only supplier", "fixture contact")],
+      }),
+    ),
+    http.get("*/api/v1/admin/distributors/1", () =>
+      HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: record("1", "Read only supplier", "fixture contact"),
+        },
+        { headers: { ETag: '"distributor-1-v1"' } },
+      ),
+    ),
   );
   render(
     <DistributorPanel
       access={{
         read_operations: ["F07-API-001", "F07-API-002"],
-        write_operations: ["F07-API-003"],
+        write_operations: [],
       }}
-      scope="staff:session-a"
+      scope="staff:session"
     />,
   );
-  await screen.findByText("No distributor records yet.");
+  fireEvent.click(await screen.findByRole("button", { name: "View details" }));
+  expect(await screen.findByText("fixture contact")).toBeTruthy();
+  expect(screen.getByText("No attached evidence")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Edit facts" })).toBeNull();
+  expect(screen.queryByLabelText("Legal name")).toBeNull();
+});
+
+it("gives create-only users an explicit form without list or detail requests", async () => {
+  await english();
+  Object.defineProperty(document, "cookie", {
+    configurable: true,
+    value: "__Host-dental-admin-csrf=csrf-fixture",
+  });
+  const list = vi.fn(() => HttpResponse.json(emptyPage()));
+  const create = vi.fn(async ({ request }: { request: Request }) => {
+    const body = (await request.json()) as { legal_name: string };
+    return HttpResponse.json(
+      { status: true, message: "", data: record("3", body.legal_name) },
+      {
+        status: 201,
+        headers: {
+          ETag: '"distributor-3-v1"',
+          Location: "/api/v1/admin/distributors/3",
+        },
+      },
+    );
+  });
+  server.use(
+    http.get("*/api/v1/admin/distributors", list),
+    http.post("*/api/v1/admin/distributors", create),
+  );
+  render(
+    <DistributorPanel
+      access={{ read_operations: [], write_operations: ["F07-API-003"] }}
+      scope="staff:session"
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "New distributor" }));
   fireEvent.change(screen.getByLabelText("Legal name"), {
     target: { value: "Synthetic supplier" },
   });
   fireEvent.click(
     screen.getByRole("button", { name: "Create pending record" }),
   );
-  await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
-  expect(list).toHaveBeenCalled();
+  await screen.findByText("Distributor record created.");
+  expect(create).toHaveBeenCalledTimes(1);
+  expect(list).not.toHaveBeenCalled();
   expect(screen.queryByLabelText("Unit cost")).toBeNull();
 });
 
-it("retries an uncertain create with the same immutable request intent", async () => {
-  await localization.changeLanguage("en");
+it("sends exact S02 filters and traverses bounded pages without assuming page one is complete", async () => {
+  await english();
+  const seen: URL[] = [];
+  server.use(
+    http.get("*/api/v1/admin/distributors", ({ request }) => {
+      const url = new URL(request.url);
+      seen.push(url);
+      const page = Number(url.searchParams.get("page") ?? 1);
+      return HttpResponse.json({
+        status: true,
+        message: "",
+        data: page === 1 ? [record("9", "Newest")] : [record("8", "Older")],
+        pagination: {
+          current_page: page,
+          per_page: 20,
+          last_page: 2,
+          total: 21,
+          has_more: page < 2,
+        },
+      });
+    }),
+  );
+  render(
+    <DistributorPanel
+      access={{ read_operations: ["F07-API-001"], write_operations: [] }}
+      scope="staff:session"
+    />,
+  );
+  await screen.findByText("Newest — Pending");
+  fireEvent.change(screen.getByLabelText("Search name"), {
+    target: { value: "Alpha_%" },
+  });
+  await screen.findByText("Newest — Pending");
+  fireEvent.change(screen.getByLabelText("Status"), {
+    target: { value: "pending" },
+  });
+  fireEvent.change(screen.getByLabelText("Sort by"), {
+    target: { value: "legal_name" },
+  });
+  fireEvent.change(screen.getByLabelText("Sort direction"), {
+    target: { value: "asc" },
+  });
+  await waitFor(() =>
+    expect(seen.at(-1)?.searchParams.get("sort_direction")).toBe("asc"),
+  );
+  expect(seen.at(-1)?.searchParams.get("search")).toBe("Alpha_%");
+  expect(seen.at(-1)?.searchParams.get("status")).toBe("pending");
+  expect(seen.at(-1)?.searchParams.get("sort_by")).toBe("legal_name");
+  expect(seen.at(-1)?.searchParams.get("per_page")).toBe("20");
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  await screen.findByText("Older — Pending");
+  expect(seen.at(-1)?.searchParams.get("page")).toBe("2");
+  fireEvent.click(screen.getByRole("button", { name: "Previous" }));
+  await screen.findByText("Newest — Pending");
+  expect(seen.at(-1)?.searchParams.get("page")).toBe("1");
+});
+
+it("retries an uncertain create, including REQUEST_IN_PROGRESS, with its immutable key and body", async () => {
+  await english();
   Object.defineProperty(document, "cookie", {
     configurable: true,
     value: "__Host-dental-admin-csrf=csrf-fixture",
@@ -145,51 +270,360 @@ it("retries an uncertain create with the same immutable request intent", async (
     http.post("*/api/v1/admin/distributors", async ({ request }) => {
       keys.push(request.headers.get("Idempotency-Key") ?? "");
       attempts += 1;
-      if (attempts === 1) {
+      if (attempts === 1)
         return HttpResponse.json(
           {
             status: false,
-            message: "Unavailable",
-            code: "SERVICE_UNAVAILABLE",
+            message: "In progress",
+            code: "REQUEST_IN_PROGRESS",
             data: null,
           },
-          { status: 503 },
+          { status: 409 },
         );
-      }
+      const body = (await request.json()) as { legal_name: string };
       return HttpResponse.json(
-        {
-          status: true,
-          message: "",
-          data: {
-            id: "2",
-            legal_name: "Retry supplier",
-            contact_details: null,
-            terms_document_id: null,
-            status: "pending",
-            version: 1,
-          },
-        },
-        { status: 201 },
+        { status: true, message: "", data: record("2", body.legal_name) },
+        { status: 201, headers: { ETag: '"distributor-2-v1"' } },
       );
     }),
   );
   render(
     <DistributorPanel
       access={{ read_operations: [], write_operations: ["F07-API-003"] }}
-      scope="staff:session-a"
+      scope="staff:session"
     />,
   );
+  fireEvent.click(screen.getByRole("button", { name: "New distributor" }));
   fireEvent.change(screen.getByLabelText("Legal name"), {
     target: { value: "Retry supplier" },
   });
   fireEvent.click(
     screen.getByRole("button", { name: "Create pending record" }),
   );
-  const retry = await screen.findByRole("button", {
-    name: "Retry original request",
-  });
-  fireEvent.click(retry);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Retry original request" }),
+  );
   await screen.findByText("Distributor record created.");
   expect(keys[0]).toBeTruthy();
   expect(keys[1]).toBe(keys[0]);
+});
+
+it("does not apply a revoked write grant or old mutation response to a new session", async () => {
+  await english();
+  Object.defineProperty(document, "cookie", {
+    configurable: true,
+    value: "__Host-dental-admin-csrf=csrf-fixture",
+  });
+  let finish!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  server.use(
+    http.post("*/api/v1/admin/distributors", async ({ request }) => {
+      await pending;
+      const body = (await request.json()) as { legal_name: string };
+      return HttpResponse.json(
+        { status: true, message: "", data: record("4", body.legal_name) },
+        { status: 201, headers: { ETag: '"distributor-4-v1"' } },
+      );
+    }),
+  );
+  const view = render(
+    <DistributorPanel
+      access={{ read_operations: [], write_operations: ["F07-API-003"] }}
+      scope="staff-a:session-a"
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "New distributor" }));
+  fireEvent.change(screen.getByLabelText("Legal name"), {
+    target: { value: "Sensitive old draft" },
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Create pending record" }),
+  );
+  await waitFor(() =>
+    expect(
+      screen
+        .getByRole("button", { name: "Create pending record" })
+        .hasAttribute("disabled"),
+    ).toBe(true),
+  );
+  view.rerender(
+    <DistributorPanel
+      access={{ read_operations: [], write_operations: [] }}
+      scope="staff-b:session-b"
+    />,
+  );
+  finish();
+  await waitFor(() =>
+    expect(screen.queryByText("Sensitive old draft")).toBeNull(),
+  );
+  expect(
+    screen.queryByRole("heading", { name: "Distributor records" }),
+  ).toBeNull();
+});
+
+it("supports the authorized detail and edit journey using the source ETag", async () => {
+  await english();
+  const validators: string[] = [];
+  server.use(
+    http.get("*/api/v1/admin/distributors", () =>
+      HttpResponse.json({ ...emptyPage(), data: [record("6", "Before edit")] }),
+    ),
+    http.get("*/api/v1/admin/distributors/6", () =>
+      HttpResponse.json(
+        { status: true, message: "", data: record("6", "Before edit") },
+        { headers: { ETag: '"distributor-6-v1"' } },
+      ),
+    ),
+    http.patch("*/api/v1/admin/distributors/6", async ({ request }) => {
+      validators.push(request.headers.get("If-Match") ?? "");
+      const body = (await request.json()) as { legal_name: string };
+      return HttpResponse.json(
+        { status: true, message: "", data: record("6", body.legal_name) },
+        { headers: { ETag: '"distributor-6-v2"' } },
+      );
+    }),
+  );
+  render(
+    <DistributorPanel
+      access={{
+        read_operations: ["F07-API-001", "F07-API-002"],
+        write_operations: ["F07-API-004"],
+      }}
+      scope="staff:session"
+    />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Edit facts" }));
+  fireEvent.change(await screen.findByLabelText("Legal name"), {
+    target: { value: "After edit" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save facts" }));
+  await screen.findByText("After edit");
+  expect(validators).toEqual(['"distributor-6-v1"']);
+});
+
+it("preserves the original create key after timeout even when the server accepted it", async () => {
+  await english();
+  Object.defineProperty(document, "cookie", {
+    configurable: true,
+    value: "__Host-dental-admin-csrf=csrf-fixture",
+  });
+  let acceptedBody = "";
+  let effects = 0;
+  const keys: string[] = [];
+  server.use(
+    http.post("*/api/v1/admin/distributors", async ({ request }) => {
+      keys.push(request.headers.get("Idempotency-Key") ?? "");
+      const body = (await request.json()) as { legal_name: string };
+      if (effects === 0) {
+        effects += 1;
+        acceptedBody = body.legal_name;
+        return HttpResponse.error();
+      }
+      expect(body.legal_name).toBe(acceptedBody);
+      return HttpResponse.json(
+        { status: true, message: "", data: record("7", acceptedBody) },
+        { status: 201, headers: { ETag: '"distributor-7-v1"' } },
+      );
+    }),
+  );
+  render(
+    <DistributorPanel
+      access={{ read_operations: [], write_operations: ["F07-API-003"] }}
+      scope="staff:session"
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "New distributor" }));
+  fireEvent.change(screen.getByLabelText("Legal name"), {
+    target: { value: "Accepted before timeout" },
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Create pending record" }),
+  );
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Retry original request" }),
+  );
+  await screen.findByText("Distributor record created.");
+  expect(effects).toBe(1);
+  expect(keys[0]).toBeTruthy();
+  expect(keys[1]).toBe(keys[0]);
+});
+
+it("discards a delayed detail response after its read grant is removed", async () => {
+  await english();
+  let finish!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  server.use(
+    http.get("*/api/v1/admin/distributors", () =>
+      HttpResponse.json({ ...emptyPage(), data: [record("8", "Visible row")] }),
+    ),
+    http.get("*/api/v1/admin/distributors/8", async () => {
+      await pending;
+      return HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: record("8", "Visible row", "Private delayed contact"),
+        },
+        { headers: { ETag: '"distributor-8-v1"' } },
+      );
+    }),
+  );
+  const view = render(
+    <DistributorPanel
+      access={{
+        read_operations: ["F07-API-001", "F07-API-002"],
+        write_operations: [],
+      }}
+      scope="staff:session-a"
+    />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "View details" }));
+  view.rerender(
+    <DistributorPanel
+      access={{ read_operations: ["F07-API-001"], write_operations: [] }}
+      scope="staff:session-a"
+    />,
+  );
+  finish();
+  await screen.findByText("Visible row — Pending");
+  expect(screen.queryByText("Private delayed contact")).toBeNull();
+  expect(
+    screen.queryByRole("region", { name: "Distributor details" }),
+  ).toBeNull();
+});
+
+it("reconciles a stale ETag with a fresh detail read and keeps the user's draft", async () => {
+  await english();
+  Object.defineProperty(document, "cookie", {
+    configurable: true,
+    value: "__Host-dental-admin-csrf=csrf-fixture",
+  });
+  const detailEtags = ['"distributor-9-v1"', '"distributor-9-v2"'];
+  let detailReads = 0;
+  let patchValidator = "";
+  server.use(
+    http.get("*/api/v1/admin/distributors", () =>
+      HttpResponse.json({
+        ...emptyPage(),
+        data: [record("9", "Original name")],
+      }),
+    ),
+    http.get("*/api/v1/admin/distributors/9", () => {
+      const current = detailReads++ === 0 ? "Original name" : "Concurrent name";
+      return HttpResponse.json(
+        { status: true, message: "", data: record("9", current) },
+        { headers: { ETag: detailEtags[Math.min(detailReads - 1, 1)] } },
+      );
+    }),
+    http.patch("*/api/v1/admin/distributors/9", ({ request }) => {
+      patchValidator = request.headers.get("If-Match") ?? "";
+      return HttpResponse.json(
+        {
+          status: false,
+          message: "Changed",
+          code: "VERSION_CONFLICT",
+          data: null,
+        },
+        { status: 412 },
+      );
+    }),
+  );
+  render(
+    <DistributorPanel
+      access={{
+        read_operations: ["F07-API-001", "F07-API-002"],
+        write_operations: ["F07-API-004"],
+      }}
+      scope="staff:session"
+    />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Edit facts" }));
+  const input = await screen.findByLabelText("Legal name");
+  fireEvent.change(input, { target: { value: "My retained draft" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save facts" }));
+  expect(await screen.findByText(/needs reconciliation/i)).toBeTruthy();
+  expect(patchValidator).toBe('"distributor-9-v1"');
+  expect(detailReads).toBe(2);
+  expect((screen.getByLabelText("Legal name") as HTMLInputElement).value).toBe(
+    "My retained draft",
+  );
+});
+
+it("shows a recoverable list error and retries the same bounded page", async () => {
+  await english();
+  let attempts = 0;
+  server.use(
+    http.get("*/api/v1/admin/distributors", () => {
+      attempts += 1;
+      return attempts === 1
+        ? HttpResponse.json(
+            {
+              status: false,
+              message: "Unavailable",
+              code: "SERVICE_UNAVAILABLE",
+              data: null,
+            },
+            { status: 503 },
+          )
+        : HttpResponse.json({
+            ...emptyPage(),
+            data: [record("10", "Recovered")],
+          });
+    }),
+  );
+  render(
+    <DistributorPanel
+      access={{ read_operations: ["F07-API-001"], write_operations: [] }}
+      scope="staff:session"
+    />,
+  );
+  expect(
+    await screen.findByText("Could not load distributor records."),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Retry list" }));
+  expect(await screen.findByText("Recovered — Pending")).toBeTruthy();
+  expect(attempts).toBe(2);
+});
+
+it("ignores an authorization failure returned after the panel unmounts", async () => {
+  await english();
+  Object.defineProperty(document, "cookie", {
+    configurable: true,
+    value: "__Host-dental-admin-csrf=csrf-fixture",
+  });
+  let finish!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const revalidate = vi.fn(async () => undefined);
+  server.use(
+    http.post("*/api/v1/admin/distributors", async () => {
+      await pending;
+      return HttpResponse.json(
+        { status: false, message: "Denied", code: "FORBIDDEN", data: null },
+        { status: 403 },
+      );
+    }),
+  );
+  const view = render(
+    <DistributorPanel
+      access={{ read_operations: [], write_operations: ["F07-API-003"] }}
+      scope="staff:session"
+      onAuthorizationFailure={revalidate}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "New distributor" }));
+  fireEvent.change(screen.getByLabelText("Legal name"), {
+    target: { value: "Unmount fixture" },
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Create pending record" }),
+  );
+  view.unmount();
+  finish();
+  await waitFor(() => expect(revalidate).not.toHaveBeenCalled());
 });

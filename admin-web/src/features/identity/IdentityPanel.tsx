@@ -1194,6 +1194,7 @@ export function IdentityPanel() {
               <DistributorPanel
                 access={session.purchasing_access}
                 scope={`${session.user.id}:${session.session_context}`}
+                onAuthorizationFailure={refresh}
               />
             )}
           </>

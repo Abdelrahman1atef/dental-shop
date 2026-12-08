@@ -163,3 +163,10 @@ The prerequisite reviewer accepted the package with conditions. This implementat
 | Operation/runtime evidence | 17/17 IDs remain mapped. Only F07-001..004 have synthetic route/controller/schema/session/UI coverage. F07-005..017 have no runtime route/grant. No operational policy is closed. |
 
 This artifact records prerequisite proposals and the narrowly implemented synthetic 001–004 slice; see the dated implementation evidence in `TEST_EVIDENCE.md`. MySQL migration/races, independent-process tests, rendered browser/device checks, CI, provider, deployment and operational DB access were not performed. `storage/` owner files remain untouched. The package is READY_FOR_REVIEW for this finite synthetic scope, not approval, operational readiness, or feature completion.
+
+
+## Focused distributor correction record (2026-12-08)
+
+The accepted-with-conditions review of baseline `411e3bf9dc6ae474be76aa2f76548d6c7f6fd68f` is addressed for F07-API-001..004 only. F07-R01..R05 are READY_FOR_INDEPENDENT_REVIEW based on the current implementation and local evidence in [TEST_EVIDENCE](TEST_EVIDENCE.md#f07-stage-01-distributor-focused-correction-2026-12-08).
+
+The list OpenAPI contract is progressive and covers the implemented four operations, including canonical bounded pagination and the nullable evidence field. The production source API index and S02 operations remain unchanged. Non-null procurement evidence still fails closed. PO, evidence lifecycle and exact business grant proposals remain controlled/unaccepted; this record does not accept or implement D-F07-01/02/03/05, D-F14-01, F07-005 or later operation mappings. No new production grant or owner approval is inferred.
