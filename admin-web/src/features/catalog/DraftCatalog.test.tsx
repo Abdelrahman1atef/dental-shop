@@ -6,12 +6,15 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { localization } from "@/core/localization";
 import { server } from "@/test/setup";
 import { clearDraftCatalogIntents, DraftCatalog } from "./DraftCatalog";
-import { CatalogEvidencePanel } from "./CatalogEvidencePanel";
+import {
+  CatalogEvidencePanel,
+  clearCatalogEvidenceIntents,
+} from "./CatalogEvidencePanel";
 
 const pagination = {
   current_page: 1,
@@ -20,6 +23,492 @@ const pagination = {
   total: 1,
   has_more: false,
 };
+
+it("keeps one exact media intent across grant loss and hides retry until the grant returns", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  Object.defineProperty(document, "cookie", {
+    configurable: true,
+    value: "__Host-dental-admin-csrf=csrf-fixture",
+  });
+  const id = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+  const scope = `stageb-grant-${crypto.randomUUID()}:session-a`;
+  const sku = {
+    id,
+    sku_code: "MEDIA-GRANT",
+    category_id: "1",
+    name_ar: "صنف",
+    name_en: "SKU",
+    description_ar: null,
+    description_en: null,
+    brand: null,
+    shade: null,
+    pack_variant: "Single",
+    pack_units: null,
+    tracking_mode: "batch" as const,
+    expiry_required: true,
+    min_remaining_days: null,
+    low_stock_threshold: null,
+    near_expiry_days: null,
+    publication_status: "draft" as const,
+    current_price: null,
+    currency: "EGP" as const,
+    version: 1,
+    images: [
+      {
+        id: "92",
+        alt_ar: null,
+        alt_en: "Existing",
+        sort_order: 0,
+        url: "private",
+      },
+    ],
+    documents: [],
+  };
+  const fullAccess = {
+    read_operations: ["F02-API-026", "F14-API-023"],
+    write_operations: ["F02-API-020", "F02-API-021"],
+  };
+  const noMediaWrite = {
+    read_operations: fullAccess.read_operations,
+    write_operations: [],
+  };
+  const requests: Array<{
+    key: string | null;
+    etag: string | null;
+    body: string;
+  }> = [];
+  let releaseRefresh!: () => void;
+  let refreshStarted!: () => void;
+  const refreshGate = new Promise<void>(
+    (resolve) => (releaseRefresh = resolve),
+  );
+  const refreshSignal = new Promise<void>(
+    (resolve) => (refreshStarted = resolve),
+  );
+  let unlinkRequests = 0;
+  server.use(
+    http.post(`*/api/v1/admin/skus/${id}/media`, ({ request }) => {
+      requests.push({
+        key: request.headers.get("Idempotency-Key"),
+        etag: request.headers.get("If-Match"),
+        body: (request.headers.get("Content-Type") ?? "").split(";", 1)[0],
+      });
+      if (requests.length === 1) return HttpResponse.error();
+      return HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: {
+            id: "91",
+            alt_ar: "صورة",
+            alt_en: "Image",
+            sort_order: 0,
+            url: `/api/v1/admin/skus/${id}/media/91/preview`,
+          },
+        },
+        { status: 201, headers: { ETag: `"sku-${id}-v2"` } },
+      );
+    }),
+    http.delete(`*/api/v1/admin/skus/${id}/media/92`, () => {
+      unlinkRequests++;
+      return HttpResponse.json(
+        { status: true, message: "", data: null },
+        { headers: { ETag: `"sku-${id}-v2"` } },
+      );
+    }),
+  );
+  const renderPanel = (access: typeof fullAccess) => (
+    <CatalogEvidencePanel
+      key={access.write_operations.join(",")}
+      sku={sku}
+      etag={`"sku-${id}-v1"`}
+      access={access}
+      scope={scope}
+      onUpdated={async () => {
+        if (requests.length > 1) {
+          refreshStarted();
+          await refreshGate;
+        }
+      }}
+    />
+  );
+  const view = render(renderPanel(fullAccess));
+  fireEvent.change(screen.getByLabelText("Image file"), {
+    target: {
+      files: [new File(["exact-media"], "media.png", { type: "image/png" })],
+    },
+  });
+  fireEvent.change(screen.getByLabelText("English alternative text"), {
+    target: { value: "Image" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Upload image" }));
+  await waitFor(() =>
+    expect(
+      (
+        screen.getByRole("button", {
+          name: "Retry exact upload",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false),
+  );
+  const original = requests[0];
+  expect(original.key).toMatch(/^[0-9a-f-]{36}$/i);
+  expect(original.etag).toBe(`"sku-${id}-v1"`);
+
+  view.rerender(renderPanel(noMediaWrite));
+  expect(
+    screen.queryByRole("button", { name: "Retry exact upload" }),
+  ).toBeNull();
+  expect(screen.queryByRole("button", { name: "Upload image" })).toBeNull();
+  expect(requests).toHaveLength(1);
+
+  view.rerender(renderPanel(fullAccess));
+  fireEvent.click(screen.getByRole("button", { name: "Retry exact upload" }));
+  await refreshSignal;
+  expect(
+    (screen.getByRole("button", { name: "Unlink" }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Unlink" }));
+  expect(unlinkRequests).toBe(0);
+  releaseRefresh();
+  await screen.findByText("Saved.");
+  expect(requests).toHaveLength(2);
+  expect(requests[1]).toEqual(original);
+  clearCatalogEvidenceIntents(scope.split(":", 1)[0]);
+});
+
+it("retries an unknown unlink with its original key and ETag before allowing a new unlink", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  Object.defineProperty(document, "cookie", {
+    configurable: true,
+    value: "__Host-dental-admin-csrf=csrf-fixture",
+  });
+  const id = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+  const scope = `stageb-unlink-${crypto.randomUUID()}:session-a`;
+  const sku = {
+    id,
+    sku_code: "MEDIA-UNLINK",
+    category_id: "1",
+    name_ar: "صنف",
+    name_en: "SKU",
+    description_ar: null,
+    description_en: null,
+    brand: null,
+    shade: null,
+    pack_variant: "Single",
+    pack_units: null,
+    tracking_mode: "batch" as const,
+    expiry_required: true,
+    min_remaining_days: null,
+    low_stock_threshold: null,
+    near_expiry_days: null,
+    publication_status: "draft" as const,
+    current_price: null,
+    currency: "EGP" as const,
+    version: 1,
+    images: [
+      {
+        id: "92",
+        alt_ar: null,
+        alt_en: "Existing",
+        sort_order: 0,
+        url: "private",
+      },
+    ],
+    documents: [],
+  };
+  const access = {
+    read_operations: ["F02-API-026"],
+    write_operations: ["F02-API-021"],
+  };
+  const requests: Array<{ key: string | null; etag: string | null }> = [];
+  server.use(
+    http.delete(`*/api/v1/admin/skus/${id}/media/92`, ({ request }) => {
+      requests.push({
+        key: request.headers.get("Idempotency-Key"),
+        etag: request.headers.get("If-Match"),
+      });
+      if (requests.length === 1) return HttpResponse.error();
+      return HttpResponse.json(
+        { status: true, message: "", data: null },
+        { headers: { ETag: `"sku-${id}-v2"` } },
+      );
+    }),
+  );
+  const renderPanel = (etag: string) => (
+    <CatalogEvidencePanel
+      sku={sku}
+      etag={etag}
+      access={access}
+      scope={scope}
+      onUpdated={async () => undefined}
+    />
+  );
+  const view = render(renderPanel(`"sku-${id}-v1"`));
+  fireEvent.click(screen.getByRole("button", { name: "Unlink" }));
+  const retry = await screen.findByRole("button", {
+    name: "Retry exact request",
+  });
+  const original = requests[0];
+  expect(original.key).toMatch(/^[0-9a-f-]{36}$/i);
+  expect(original.etag).toBe(`"sku-${id}-v1"`);
+  fireEvent.click(retry);
+  await screen.findByText("Saved.");
+  expect(requests).toHaveLength(2);
+  expect(requests[1]).toEqual(original);
+
+  view.rerender(renderPanel(`"sku-${id}-v2"`));
+  fireEvent.click(screen.getByRole("button", { name: "Unlink" }));
+  await waitFor(() => expect(requests).toHaveLength(3));
+  expect(requests[2].key).not.toBe(original.key);
+  expect(requests[2].etag).toBe(`"sku-${id}-v2"`);
+  clearCatalogEvidenceIntents(scope.split(":", 1)[0]);
+});
+
+it("discards delayed preview and download responses after principal or grant changes", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  const id = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+  const scope = `stageb-preview-${crypto.randomUUID()}:session-a`;
+  const sku = {
+    id,
+    sku_code: "MEDIA-STALE",
+    category_id: "1",
+    name_ar: "صنف",
+    name_en: "SKU",
+    description_ar: null,
+    description_en: null,
+    brand: null,
+    shade: null,
+    pack_variant: "Single",
+    pack_units: null,
+    tracking_mode: "batch" as const,
+    expiry_required: true,
+    min_remaining_days: null,
+    low_stock_threshold: null,
+    near_expiry_days: null,
+    publication_status: "draft" as const,
+    current_price: null,
+    currency: "EGP" as const,
+    version: 1,
+    images: [
+      {
+        id: "92",
+        alt_ar: null,
+        alt_en: "Existing",
+        sort_order: 0,
+        url: "private",
+      },
+    ],
+    documents: [
+      {
+        id: "51",
+        sku_id: id,
+        document_id: "41",
+        approval_state: "pending" as const,
+        reviewed_at: null,
+      },
+    ],
+  };
+  const access = {
+    read_operations: ["F02-API-026", "F14-API-023", "F14-API-024"],
+    write_operations: [],
+  };
+  const noAccess = { read_operations: [], write_operations: [] };
+  let previewRelease!: () => void;
+  let downloadRelease!: () => void;
+  const previewGate = new Promise<void>(
+    (resolve) => (previewRelease = resolve),
+  );
+  const downloadGate = new Promise<void>(
+    (resolve) => (downloadRelease = resolve),
+  );
+  let previewRequests = 0;
+  let downloadRequests = 0;
+  server.use(
+    http.get(`*/api/v1/admin/skus/${id}/media/92/preview`, async () => {
+      previewRequests++;
+      await previewGate;
+      return new HttpResponse(new Uint8Array([137, 80, 78, 71]), {
+        headers: { "Content-Type": "image/png" },
+      });
+    }),
+    http.get("*/api/v1/admin/documents/41/download", async () => {
+      downloadRequests++;
+      await downloadGate;
+      return new HttpResponse(new Uint8Array([37, 80, 68, 70]), {
+        headers: { "Content-Type": "application/pdf" },
+      });
+    }),
+  );
+  const originalCreate = URL.createObjectURL;
+  const originalRevoke = URL.revokeObjectURL;
+  const originalClick = HTMLAnchorElement.prototype.click;
+  const createObjectURL = vi.fn(() => "blob:stale-catalog-response");
+  const anchorClick = vi.fn();
+  Object.defineProperty(URL, "createObjectURL", {
+    configurable: true,
+    value: createObjectURL,
+  });
+  Object.defineProperty(URL, "revokeObjectURL", {
+    configurable: true,
+    value: vi.fn(),
+  });
+  Object.defineProperty(HTMLAnchorElement.prototype, "click", {
+    configurable: true,
+    value: anchorClick,
+  });
+  const renderPanel = (currentScope: string, currentAccess: typeof access) => (
+    <CatalogEvidencePanel
+      sku={sku}
+      etag={`"sku-${id}-v1"`}
+      access={currentAccess}
+      scope={currentScope}
+      onUpdated={async () => undefined}
+    />
+  );
+  try {
+    const view = render(renderPanel(scope, access));
+    fireEvent.click(screen.getByRole("button", { name: "Preview" }));
+    await waitFor(() => expect(previewRequests).toBe(1));
+    view.rerender(
+      renderPanel(`different-principal:${crypto.randomUUID()}`, noAccess),
+    );
+    previewRelease();
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(createObjectURL).not.toHaveBeenCalled();
+
+    view.rerender(renderPanel(scope, access));
+    fireEvent.click(screen.getByRole("button", { name: "Download" }));
+    await waitFor(() => expect(downloadRequests).toBe(1));
+    view.rerender(renderPanel(scope, noAccess));
+    downloadRelease();
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(createObjectURL).not.toHaveBeenCalled();
+    expect(anchorClick).not.toHaveBeenCalled();
+  } finally {
+    Object.defineProperty(URL, "createObjectURL", {
+      configurable: true,
+      value: originalCreate,
+    });
+    Object.defineProperty(URL, "revokeObjectURL", {
+      configurable: true,
+      value: originalRevoke,
+    });
+    Object.defineProperty(HTMLAnchorElement.prototype, "click", {
+      configurable: true,
+      value: originalClick,
+    });
+  }
+});
+
+it("blocks evidence projections synchronously on preview denial until one shared revalidation completes", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  const id = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+  const scope = `stageb-denial-${crypto.randomUUID()}:session-a`;
+  const sku = {
+    id,
+    sku_code: "MEDIA-DENIED",
+    category_id: "1",
+    name_ar: "صنف",
+    name_en: "SKU",
+    description_ar: null,
+    description_en: null,
+    brand: null,
+    shade: null,
+    pack_variant: "Single",
+    pack_units: null,
+    tracking_mode: "batch" as const,
+    expiry_required: true,
+    min_remaining_days: null,
+    low_stock_threshold: null,
+    near_expiry_days: null,
+    publication_status: "draft" as const,
+    current_price: null,
+    currency: "EGP" as const,
+    version: 1,
+    images: [
+      {
+        id: "92",
+        alt_ar: null,
+        alt_en: "Existing",
+        sort_order: 0,
+        url: "private",
+      },
+    ],
+    documents: [],
+  };
+  const access = { read_operations: ["F02-API-026"], write_operations: [] };
+  let releaseRevalidation!: (value: boolean) => void;
+  const revalidation = new Promise<boolean>(
+    (resolve) => (releaseRevalidation = resolve),
+  );
+  let revalidations = 0;
+  let requests = 0;
+  server.use(
+    http.get(`*/api/v1/admin/skus/${id}/media/92/preview`, () => {
+      requests++;
+      if (requests === 1) {
+        return HttpResponse.json(
+          { status: false, message: "Denied", code: "FORBIDDEN", data: null },
+          { status: 403 },
+        );
+      }
+      return new HttpResponse(new Uint8Array([137, 80, 78, 71]), {
+        headers: { "Content-Type": "image/png" },
+      });
+    }),
+  );
+  const originalCreate = URL.createObjectURL;
+  Object.defineProperty(URL, "createObjectURL", {
+    configurable: true,
+    value: () => "blob:revalidated-catalog-preview",
+  });
+  try {
+    render(
+      <CatalogEvidencePanel
+        sku={sku}
+        etag={`"sku-${id}-v1"`}
+        access={access}
+        scope={scope}
+        onUpdated={async () => undefined}
+        onAuthorizationFailure={async (error) => {
+          revalidations++;
+          expect(error.status).toBe(403);
+          return revalidation;
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Preview" }));
+    await screen.findByText("Catalog access is being revalidated.");
+    expect(
+      screen.queryByRole("img", { name: "Private catalog image preview" }),
+    ).toBeNull();
+    expect(revalidations).toBe(1);
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(requests).toBe(1);
+
+    releaseRevalidation(true);
+    await waitFor(() =>
+      expect(
+        screen.queryByText("Catalog access is being revalidated."),
+      ).toBeNull(),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Preview" }));
+    await screen.findByRole("img", { name: "Private catalog image preview" });
+    expect(requests).toBe(2);
+    expect(revalidations).toBe(1);
+  } finally {
+    Object.defineProperty(URL, "createObjectURL", {
+      configurable: true,
+      value: originalCreate,
+    });
+  }
+});
 
 it("uses shared transport for private evidence, pending attachment, media upload and scoped preview", async () => {
   cleanup();
@@ -2083,6 +2572,208 @@ it("rebases SKU dirty category and text edits over the latest draft and sends on
   expect(patches[1]).toEqual({
     etag: `"sku-${opaque}-v2"`,
     body: { category_id: "2", name_en: "User edit" },
+  });
+});
+
+it("preserves edits made while the post-media SKU refresh is pending", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  Object.defineProperty(document, "cookie", {
+    configurable: true,
+    value: "__Host-dental-admin-csrf=csrf-fixture",
+  });
+  const id = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+  const categoryId = "70";
+  const row = (
+    version: number,
+    brand: string | null,
+    images: unknown[] = [],
+  ) => ({
+    id,
+    sku_code: "ASYNC-REBASE",
+    category_id: categoryId,
+    name_ar: "صنف",
+    name_en: "SKU",
+    description_ar: null,
+    description_en: null,
+    brand,
+    shade: null,
+    pack_variant: "Single",
+    pack_units: 1,
+    tracking_mode: "untracked" as const,
+    expiry_required: false,
+    min_remaining_days: null,
+    low_stock_threshold: 0,
+    near_expiry_days: null,
+    publication_status: "draft" as const,
+    current_price: null,
+    currency: "EGP" as const,
+    version,
+    images,
+    documents: [],
+  });
+  const category = {
+    id: categoryId,
+    parent_id: null,
+    name_ar: "فئة",
+    name_en: "Category",
+    regulatory_class: null,
+    active: false,
+    version: 1,
+  };
+  let detailReads = 0;
+  let releaseDetail!: () => void;
+  let detailStarted!: () => void;
+  const detailGate = new Promise<void>((resolve) => (releaseDetail = resolve));
+  const detailSignal = new Promise<void>(
+    (resolve) => (detailStarted = resolve),
+  );
+  const mutations: Array<{
+    method: string;
+    etag: string | null;
+    body: unknown;
+  }> = [];
+  server.use(
+    http.get("*/api/v1/admin/categories", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [category],
+        pagination,
+      }),
+    ),
+    http.get(`*/api/v1/admin/categories/${categoryId}`, () =>
+      HttpResponse.json(
+        { status: true, message: "", data: category },
+        { headers: { ETag: `"category-${categoryId}-v1"` } },
+      ),
+    ),
+    http.get("*/api/v1/admin/skus", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [row(1, null)],
+        pagination,
+      }),
+    ),
+    http.get(`*/api/v1/admin/skus/${id}`, async () => {
+      detailReads++;
+      if (detailReads > 1) {
+        detailStarted();
+        await detailGate;
+        return HttpResponse.json(
+          {
+            status: true,
+            message: "",
+            data: row(2, "Remote edit", [
+              {
+                id: "93",
+                alt_ar: null,
+                alt_en: "Image",
+                sort_order: 0,
+                url: `/api/v1/admin/skus/${id}/media/93/preview`,
+              },
+            ]),
+          },
+          { headers: { ETag: `"sku-${id}-v2"` } },
+        );
+      }
+      return HttpResponse.json(
+        { status: true, message: "", data: row(1, null) },
+        { headers: { ETag: `"sku-${id}-v1"` } },
+      );
+    }),
+    http.post(`*/api/v1/admin/skus/${id}/media`, ({ request }) => {
+      mutations.push({
+        method: request.method,
+        etag: request.headers.get("If-Match"),
+        body: request.headers.get("Content-Type"),
+      });
+      return HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: {
+            id: "93",
+            alt_ar: null,
+            alt_en: "Image",
+            sort_order: 0,
+            url: `/api/v1/admin/skus/${id}/media/93/preview`,
+          },
+        },
+        { status: 201, headers: { ETag: `"sku-${id}-v2"` } },
+      );
+    }),
+    http.patch(`*/api/v1/admin/skus/${id}`, async ({ request }) => {
+      mutations.push({
+        method: request.method,
+        etag: request.headers.get("If-Match"),
+        body: await request.json(),
+      });
+      return HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: row(3, "My edit", [
+            {
+              id: "93",
+              alt_ar: null,
+              alt_en: "Image",
+              sort_order: 0,
+              url: `/api/v1/admin/skus/${id}/media/93/preview`,
+            },
+          ]),
+        },
+        { headers: { ETag: `"sku-${id}-v3"` } },
+      );
+    }),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <DraftCatalog
+        scope="stageb-rebase:session"
+        access={{
+          read_operations: [
+            "F02-API-007",
+            "F02-API-008",
+            "F02-API-011",
+            "F02-API-012",
+            "F02-API-026",
+          ],
+          write_operations: ["F02-API-014", "F02-API-020"],
+        }}
+      />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  expect(await screen.findByLabelText("Brand")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Image file"), {
+    target: {
+      files: [new File(["media"], "image.png", { type: "image/png" })],
+    },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Upload image" }));
+  await detailSignal;
+  fireEvent.change(screen.getByLabelText("Brand"), {
+    target: { value: "My edit" },
+  });
+  releaseDetail();
+  await waitFor(() =>
+    expect((screen.getByLabelText("Brand") as HTMLInputElement).value).toBe(
+      "My edit",
+    ),
+  );
+  expect(detailReads).toBe(2);
+  expect(mutations[0].etag).toBe(`"sku-${id}-v1"`);
+  fireEvent.click(screen.getByRole("button", { name: "Save SKU" }));
+  await screen.findByText("Saved.");
+  expect(mutations[1]).toEqual({
+    method: "PATCH",
+    etag: `"sku-${id}-v2"`,
+    body: { brand: "My edit" },
   });
 });
 

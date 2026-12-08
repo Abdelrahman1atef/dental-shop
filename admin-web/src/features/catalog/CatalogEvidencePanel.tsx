@@ -58,7 +58,7 @@ export function CatalogEvidencePanel({
   access: Access;
   scope: string;
   onUpdated: () => Promise<void>;
-  onAuthorizationFailure?: () => Promise<boolean>;
+  onAuthorizationFailure?: (error: ApiError) => Promise<boolean>;
 }) {
   const { i18n } = useTranslation();
   const ar = i18n.resolvedLanguage !== "en";
@@ -104,6 +104,8 @@ export function CatalogEvidencePanel({
   const context = `${scope}|${sku.id}|${access.read_operations.slice().sort()}|${access.write_operations.slice().sort()}`;
   const current = useRef(context);
   current.current = context;
+  const latest = useRef({ scope, sku, access, authBlocked });
+  latest.current = { scope, sku, access, authBlocked };
 
   useEffect(
     () => () => {
@@ -116,6 +118,32 @@ export function CatalogEvidencePanel({
 
   const authorized = (captured: string, generation: number) =>
     current.current === captured && epoch.current === generation;
+  const mayRunUpload = (intent: PendingUpload) => {
+    const value = latest.current;
+    return (
+      !value.authBlocked &&
+      value.sku.publication_status === "draft" &&
+      value.sku.id === intent.skuId &&
+      value.scope.split(":", 1)[0] === intent.principal &&
+      value.scope === scope &&
+      (intent.kind === "evidence"
+        ? value.access.write_operations.includes("F14-API-022")
+        : value.access.write_operations.includes("F02-API-020"))
+    );
+  };
+  const mayRunAction = (intent: PendingAction) => {
+    const value = latest.current;
+    return (
+      !value.authBlocked &&
+      value.sku.publication_status === "draft" &&
+      value.sku.id === intent.skuId &&
+      value.scope.split(":", 1)[0] === intent.principal &&
+      value.scope === scope &&
+      value.access.write_operations.includes(
+        intent.operation === "attach" ? "F02-API-018" : "F02-API-021",
+      )
+    );
+  };
   const denied = async (error: unknown) => {
     if (
       error instanceof ApiError &&
@@ -135,7 +163,11 @@ export function CatalogEvidencePanel({
       busyRef.current = null;
       setAuthBlocked(true);
       previewController.current?.abort();
-      const valid = await onAuthorizationFailure?.();
+      const valid = await onAuthorizationFailure?.(
+        error instanceof ApiError
+          ? error
+          : new ApiError("contract", "GET", 403),
+      );
       if (valid && current.current === context && epoch.current === fence)
         setAuthBlocked(false);
       return true;
@@ -161,7 +193,7 @@ export function CatalogEvidencePanel({
     setMessage(tr("Saved.", "تم الحفظ."));
   };
   const executeUpload = async (intent: PendingUpload) => {
-    if (busyRef.current) return;
+    if (busyRef.current || !mayRunUpload(intent)) return;
     const operationToken = {};
     busyRef.current = operationToken;
     const captured = current.current;
@@ -169,12 +201,20 @@ export function CatalogEvidencePanel({
     setBusy(true);
     setMessage("");
     try {
+      if (!mayRunUpload(intent)) return;
       if (intent.kind === "evidence") {
         const result = await catalogApi.uploadEvidence(
           intent.file,
           intent.sourceLabel,
           intent.key,
         );
+        const intentMapKey = uploadKey(
+          intent.principal,
+          intent.skuId,
+          intent.kind,
+        );
+        if (pendingUploads.get(intentMapKey) === intent)
+          pendingUploads.delete(intentMapKey);
         if (!authorized(captured, generation)) return;
         setDocumentId(result.body.data.id);
         setEvidenceFile(undefined);
@@ -197,28 +237,35 @@ export function CatalogEvidencePanel({
           intent.ifMatch ?? "",
           intent.key,
         );
-        if (!authorized(captured, generation)) return;
         if (!result.etag) throw new ApiError("contract", "POST", result.status);
+        const intentMapKey = uploadKey(
+          intent.principal,
+          intent.skuId,
+          intent.kind,
+        );
+        if (pendingUploads.get(intentMapKey) === intent)
+          pendingUploads.delete(intentMapKey);
+        if (!authorized(captured, generation)) return;
         setMediaFile(undefined);
         if (mediaInput.current) mediaInput.current.value = "";
       }
       if (!authorized(captured, generation)) return;
-      const intentMapKey = uploadKey(
-        intent.principal,
-        intent.skuId,
-        intent.kind,
-      );
-      if (pendingUploads.get(intentMapKey) === intent)
-        pendingUploads.delete(intentMapKey);
       setPending(undefined);
-      if (busyRef.current === operationToken) {
-        busyRef.current = null;
-        setBusy(false);
-      }
       if (intent.kind === "media") await refresh(captured, generation);
     } catch (error) {
       if (!authorized(captured, generation)) return;
-      if (await denied(error)) return;
+      const accessDenied = await denied(error);
+      if (!authorized(captured, generation)) return;
+      if (accessDenied) {
+        if (intent.uncertain)
+          setMessage(
+            tr(
+              "Access was denied; the earlier upload outcome remains unknown. Revalidate access before retrying this exact upload.",
+              "رُفض الوصول؛ وما زالت نتيجة الرفع السابق غير مؤكدة. أعد التحقق من الصلاحية قبل إعادة الطلب نفسه.",
+            ),
+          );
+        return;
+      }
       const ambiguous =
         !(error instanceof ApiError) ||
         error.kind === "network" ||
@@ -238,7 +285,7 @@ export function CatalogEvidencePanel({
         setPending(undefined);
       }
       setMessage(
-        ambiguous
+        ambiguous || intent.uncertain
           ? tr(
               "Outcome unknown. Retry the exact saved upload.",
               "نتيجة الرفع غير مؤكدة. أعد الطلب المحفوظ نفسه.",
@@ -248,6 +295,7 @@ export function CatalogEvidencePanel({
               "رُفض الرفع. صحح المدخلات وابدأ رفعاً جديداً.",
             ),
       );
+    } finally {
       if (busyRef.current === operationToken) {
         busyRef.current = null;
         setBusy(false);
@@ -260,7 +308,14 @@ export function CatalogEvidencePanel({
       "key" | "principal" | "skuId" | "ifMatch" | "uncertain"
     >,
   ) => {
-    if (busyRef.current || pending) return;
+    if (
+      busyRef.current ||
+      pending ||
+      authBlocked ||
+      !canWrite ||
+      (intent.kind === "evidence" ? !writeEvidence : !writeMedia)
+    )
+      return;
     const frozen: PendingUpload = {
       ...intent,
       key: crypto.randomUUID(),
@@ -274,23 +329,14 @@ export function CatalogEvidencePanel({
     void executeUpload(frozen);
   };
   const executeAction = async (intent: PendingAction) => {
-    if (busyRef.current) return;
+    if (busyRef.current || !mayRunAction(intent)) return;
     const operationToken = {};
     busyRef.current = operationToken;
     const captured = current.current;
     const generation = epoch.current;
     setBusy(true);
     try {
-      if (
-        !access.write_operations.includes(
-          intent.operation === "attach" ? "F02-API-018" : "F02-API-021",
-        ) ||
-        sku.publication_status !== "draft" ||
-        intent.principal !== principal ||
-        intent.skuId !== sku.id
-      ) {
-        throw new ApiError("contract", "POST", 403);
-      }
+      if (!mayRunAction(intent)) return;
       if (intent.operation === "attach") {
         const result = await catalogApi.attachEvidence(
           intent.skuId,
@@ -299,6 +345,9 @@ export function CatalogEvidencePanel({
           intent.key,
         );
         if (!result.etag) throw new ApiError("contract", "POST", result.status);
+        const mapKey = `${intent.principal}:${intent.skuId}:${intent.operation}`;
+        if (pendingActions.get(mapKey) === intent)
+          pendingActions.delete(mapKey);
       } else {
         const result = await catalogApi.unlinkMedia(
           intent.skuId,
@@ -308,18 +357,32 @@ export function CatalogEvidencePanel({
         );
         if (!result.etag)
           throw new ApiError("contract", "DELETE", result.status);
+        const mapKey = `${intent.principal}:${intent.skuId}:${intent.operation}`;
+        if (pendingActions.get(mapKey) === intent)
+          pendingActions.delete(mapKey);
       }
       if (!authorized(captured, generation)) return;
-      const mapKey = `${principal}:${sku.id}:${intent.operation}`;
-      if (pendingActions.get(mapKey) === intent) pendingActions.delete(mapKey);
-      if (busyRef.current === operationToken) {
-        busyRef.current = null;
-        setBusy(false);
+      if (intent.operation === "unlink") {
+        if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+        previewUrlRef.current = undefined;
+        previewGeneration.current++;
+        setPreviewUrl(undefined);
       }
       await refresh(captured, generation);
     } catch (error) {
       if (!authorized(captured, generation)) return;
-      if (await denied(error)) return;
+      const accessDenied = await denied(error);
+      if (!authorized(captured, generation)) return;
+      if (accessDenied) {
+        if (intent.uncertain)
+          setMessage(
+            tr(
+              "Access was denied; the earlier request outcome remains unknown. Revalidate access before retrying this exact request.",
+              "رُفض الوصول؛ وما زالت نتيجة الطلب السابق غير مؤكدة. أعد التحقق من الصلاحية قبل إعادة الطلب نفسه.",
+            ),
+          );
+        return;
+      }
       const ambiguous =
         !(error instanceof ApiError) ||
         error.kind === "network" ||
@@ -344,6 +407,7 @@ export function CatalogEvidencePanel({
               "رُفض الطلب. صحح البيانات وابدأ طلباً جديداً.",
             ),
       );
+    } finally {
       if (busyRef.current === operationToken) {
         busyRef.current = null;
         setBusy(false);
@@ -354,7 +418,13 @@ export function CatalogEvidencePanel({
     operation: PendingAction["operation"],
     value: string,
   ) => {
-    if (busyRef.current) return;
+    if (
+      busyRef.current ||
+      (operation === "attach" ? !attachEvidence : !unlinkMedia) ||
+      !canWrite ||
+      authBlocked
+    )
+      return;
     const mapKey = `${principal}:${sku.id}:${operation}`;
     const existing = pendingActions.get(mapKey);
     if (existing) {
@@ -464,7 +534,7 @@ export function CatalogEvidencePanel({
           {message}
         </p>
       )}
-      {pendingAction && (
+      {pendingAction && mayRunAction(pendingAction) && (
         <div className="mt-2 flex items-center gap-2" role="status">
           <span>
             {tr(
@@ -572,7 +642,7 @@ export function CatalogEvidencePanel({
           </button>
         </form>
       )}
-      {pending && (
+      {pending && mayRunUpload(pending) && (
         <div className="mt-2 flex gap-2">
           <span>
             {tr(

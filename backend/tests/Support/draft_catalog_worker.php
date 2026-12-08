@@ -3,6 +3,7 @@
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
 $root = dirname(__DIR__, 2);
@@ -56,11 +57,19 @@ $server = [
     'HTTP_ACCEPT' => 'application/json',
     'HTTP_ORIGIN' => 'http://127.0.0.1:5174',
     'HTTP_X_ADMIN_CSRF' => $input['csrf'],
-    'CONTENT_TYPE' => 'application/json',
+    'CONTENT_TYPE' => isset($input['upload_file'])
+        ? 'multipart/form-data; boundary=synthetic-worker-boundary'
+        : 'application/json',
     'REMOTE_ADDR' => '127.0.0.1',
 ] + $headers;
 $request = Request::create($input['path'], $method, [], $input['cookies'], [], $server,
-    $method === 'GET' ? null : json_encode((object) $input['body'], JSON_THROW_ON_ERROR));
+    $method === 'GET' || isset($input['upload_file']) ? null : json_encode((object) $input['body'], JSON_THROW_ON_ERROR));
+if (isset($input['upload_file'])) {
+    $file = new UploadedFile($input['upload_file'], $input['upload_name'] ?? 'fixture.pdf',
+        $input['upload_mime'] ?? 'application/pdf', UPLOAD_ERR_OK, true);
+    $request->files->set('file', $file);
+    $request->request->add($input['body'] ?? []);
+}
 $response = $app->make(Kernel::class)->handle($request);
 echo json_encode([
     'status' => $response->getStatusCode(),

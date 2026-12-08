@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Catalog\CatalogPrivateStorage;
 use App\Catalog\PreparedCatalogFile;
 use App\Identity\AdminIdentity;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
@@ -171,9 +172,13 @@ final class CatalogEvidenceMySqlTest extends TestCase
             ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => (string) $current->headers->get('ETag')])->assertOk();
         $this->assertNull($unlinked->json('data'));
         $this->assertSame(1, DB::table('sku_media')->where('id', $mediaId)->whereNotNull('unlinked_at')->count());
+        $this->assertFileExists(Storage::disk('catalog_private')->path($mediaStorageKey));
         $this->exchange('GET', self::BASE.'/skus/'.$sku.'/media/'.$mediaId.'/preview')->assertNotFound();
         $this->exchange('GET', self::BASE.'/skus/'.$sku)->assertOk()->assertJsonCount(0, 'data.images');
+        $this->assertSame(0, Artisan::call('catalog:recover-orphans'));
+        $this->assertFileExists(Storage::disk('catalog_private')->path($mediaStorageKey));
 
+        $evidenceFilesBeforeScannerFailures = Storage::disk('catalog_private')->allFiles('evidence');
         $badKey = (string) Str::uuid();
         config(['catalog_evidence.synthetic_scanner_outcome' => 'unavailable']);
         $failedFile = UploadedFile::fake()->createWithContent('fail.pdf', self::validPdf('scanner unavailable'));
@@ -190,6 +195,7 @@ final class CatalogEvidenceMySqlTest extends TestCase
             ['HTTP_IDEMPOTENCY_KEY' => $rejectedKey])->assertUnprocessable();
         $this->assertSame(0, DB::table('document_evidence')->where('original_name', 'rejected.pdf')->count());
         $this->assertSame(0, DB::table('idempotency_records')->where('request_key', strtolower($rejectedKey))->count());
+        $this->assertSame($evidenceFilesBeforeScannerFailures, Storage::disk('catalog_private')->allFiles('evidence'));
 
         $beforeInvalidMedia = DB::table('sku_media')->count();
         Cache::flush();
@@ -238,6 +244,115 @@ final class CatalogEvidenceMySqlTest extends TestCase
         $this->assertSame(0, DB::table('product_documents')->count());
     }
 
+    public function test_all_seven_stage_b_routes_deny_without_the_exact_grant_and_have_no_effect(): void
+    {
+        $category = $this->exchange('POST', self::BASE.'/categories', ['name_ar' => 'اختبار', 'name_en' => 'Grant matrix'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated()->json('data.id');
+        $this->categoryIds[] = (string) $category;
+        $sku = $this->exchange('POST', self::BASE.'/skus', $this->skuBody((string) $category),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated()->json('data.id');
+        $internalSku = (string) DB::table('skus')->where('public_id', $sku)->value('id');
+        $this->skuIds[] = $internalSku;
+        $etag = (string) $this->exchange('GET', self::BASE.'/skus/'.$sku)->assertOk()->headers->get('ETag');
+        $evidence = $this->multipart('POST', self::BASE.'/documents', ['document_type' => 'catalog_product_evidence'],
+            UploadedFile::fake()->createWithContent('grant-matrix.pdf', self::validPdf('grant matrix')),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated()->json('data.id');
+        $image = imagecreatetruecolor(2, 2);
+        ob_start();
+        imagepng($image);
+        $png = ob_get_clean();
+        imagedestroy($image);
+        $media = $this->multipart('POST', self::BASE.'/skus/'.$sku.'/media', ['alt_en' => 'grant matrix'],
+            UploadedFile::fake()->createWithContent('grant-matrix.png', $png),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $etag])->assertCreated()->json('data.id');
+
+        $roleId = DB::table('admin_role_assignments')->where('admin_user_id', $this->ownerId)->value('role_id');
+        $grantCases = [
+            'F14-API-022' => fn () => $this->multipart('POST', self::BASE.'/documents', ['document_type' => 'catalog_product_evidence'],
+                UploadedFile::fake()->createWithContent('denied.pdf', self::validPdf('denied')),
+                ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()]),
+            'F14-API-023' => fn () => $this->exchange('GET', self::BASE.'/documents/'.$evidence),
+            'F14-API-024' => fn () => $this->exchange('GET', self::BASE.'/documents/'.$evidence.'/download'),
+            'F02-API-018' => fn () => $this->exchange('POST', self::BASE.'/skus/'.$sku.'/documents', ['document_id' => $evidence],
+                ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $etag]),
+            'F02-API-020' => fn () => $this->multipart('POST', self::BASE.'/skus/'.$sku.'/media', ['alt_en' => 'denied'],
+                UploadedFile::fake()->createWithContent('denied.png', $png),
+                ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $etag]),
+            'F02-API-021' => fn () => $this->exchange('DELETE', self::BASE.'/skus/'.$sku.'/media/'.$media, [],
+                ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $etag]),
+            'F02-API-026' => fn () => $this->exchange('GET', self::BASE.'/skus/'.$sku.'/media/'.$media.'/preview'),
+        ];
+
+        foreach ($grantCases as $permission => $request) {
+            $before = [
+                'evidence' => DB::table('document_evidence')->count(),
+                'links' => DB::table('product_documents')->count(),
+                'media' => DB::table('sku_media')->count(),
+                'receipts' => DB::table('idempotency_records')->count(),
+                'audit' => DB::table('audit_events')->where('actor_admin_id', $this->ownerId)->count(),
+                'version' => DB::table('skus')->where('id', $internalSku)->value('version'),
+                'files' => count(Storage::disk('catalog_private')->allFiles()),
+            ];
+            $permissions = json_decode((string) DB::table('admin_roles')->where('id', $roleId)->value('permission_codes'), true, flags: JSON_THROW_ON_ERROR);
+            DB::table('admin_roles')->where('id', $roleId)->update([
+                'permission_codes' => json_encode(array_values(array_diff($permissions, [$permission])), JSON_THROW_ON_ERROR),
+            ]);
+            try {
+                $response = $request();
+                $response->assertForbidden()->assertJsonPath('code', 'FORBIDDEN')->assertJsonPath('data', null);
+            } finally {
+                DB::table('admin_roles')->where('id', $roleId)->update(['permission_codes' => json_encode($permissions, JSON_THROW_ON_ERROR)]);
+            }
+            $this->assertSame($before['evidence'], DB::table('document_evidence')->count(), $permission.' evidence effect');
+            $this->assertSame($before['links'], DB::table('product_documents')->count(), $permission.' link effect');
+            $this->assertSame($before['media'], DB::table('sku_media')->count(), $permission.' media effect');
+            $this->assertSame($before['receipts'], DB::table('idempotency_records')->count(), $permission.' receipt effect');
+            $this->assertSame($before['audit'], DB::table('audit_events')->where('actor_admin_id', $this->ownerId)->count(), $permission.' audit effect');
+            $this->assertSame($before['version'], DB::table('skus')->where('id', $internalSku)->value('version'), $permission.' version effect');
+            $this->assertSame($before['files'], count(Storage::disk('catalog_private')->allFiles()), $permission.' storage effect');
+        }
+
+        $ownerCookies = $this->cookies;
+        $this->cookies = [];
+        try {
+            foreach ($grantCases as $operation => $request) {
+                $beforeReceipts = DB::table('idempotency_records')->count();
+                $beforeFiles = count(Storage::disk('catalog_private')->allFiles());
+                $beforeAudit = DB::table('audit_events')->where('actor_admin_id', $this->ownerId)->count();
+                $response = $request();
+                $response->assertUnauthorized()->assertJsonPath('code', 'UNAUTHENTICATED')->assertJsonPath('data', null);
+                $this->assertSame($beforeReceipts, DB::table('idempotency_records')->count(), $operation.' anonymous receipt effect');
+                $this->assertSame($beforeFiles, count(Storage::disk('catalog_private')->allFiles()), $operation.' anonymous storage effect');
+                $this->assertSame($beforeAudit, DB::table('audit_events')->where('actor_admin_id', $this->ownerId)->count(), $operation.' anonymous audit effect');
+            }
+        } finally {
+            $this->cookies = $ownerCookies;
+        }
+
+        DB::table('admin_users')->where('id', $this->ownerId)->increment('auth_version');
+        DB::table('admin_sessions')->where('admin_user_id', $this->ownerId)->whereNull('revoked_at')->update(['revoked_at' => now()]);
+        foreach ($grantCases as $operation => $request) {
+            $before = [
+                'evidence' => DB::table('document_evidence')->count(),
+                'links' => DB::table('product_documents')->count(),
+                'media' => DB::table('sku_media')->count(),
+                'receipts' => DB::table('idempotency_records')->count(),
+                'audit' => DB::table('audit_events')->where('actor_admin_id', $this->ownerId)->count(),
+                'version' => DB::table('skus')->where('id', $internalSku)->value('version'),
+                'files' => count(Storage::disk('catalog_private')->allFiles()),
+            ];
+            $response = $request();
+            $response->assertUnauthorized()->assertJsonPath('code', 'UNAUTHENTICATED')->assertJsonPath('data', null);
+            $this->assertSame($before['evidence'], DB::table('document_evidence')->count(), $operation.' revoked evidence effect');
+            $this->assertSame($before['links'], DB::table('product_documents')->count(), $operation.' revoked link effect');
+            $this->assertSame($before['media'], DB::table('sku_media')->count(), $operation.' revoked media effect');
+            $this->assertSame($before['receipts'], DB::table('idempotency_records')->count(), $operation.' revoked receipt effect');
+            $this->assertSame($before['audit'], DB::table('audit_events')->where('actor_admin_id', $this->ownerId)->count(), $operation.' revoked audit effect');
+            $this->assertSame($before['version'], DB::table('skus')->where('id', $internalSku)->value('version'), $operation.' revoked version effect');
+            $this->assertSame($before['files'], count(Storage::disk('catalog_private')->allFiles()), $operation.' revoked storage effect');
+        }
+    }
+
     public function test_catalog_private_root_persists_across_app_instances_and_rejects_a_mismatched_profile(): void
     {
         $storage = app(CatalogPrivateStorage::class);
@@ -251,6 +366,7 @@ final class CatalogEvidenceMySqlTest extends TestCase
         [$reopened] = $secondAppService->openRead($key, 1024);
         $this->assertSame($bytes, $reopened);
 
+        $storageProfile = config('catalog_evidence.storage_profile');
         config(['catalog_evidence.storage_profile' => 'another-database-profile']);
         try {
             $secondAppService->openRead($key, 1024);
@@ -258,8 +374,104 @@ final class CatalogEvidenceMySqlTest extends TestCase
         } catch (HttpException $exception) {
             $this->assertSame(503, $exception->getStatusCode());
         } finally {
-            config(['catalog_evidence.storage_profile' => 'application']);
+            config(['catalog_evidence.storage_profile' => $storageProfile]);
             $storage->deleteIfUnreferenced($key);
+        }
+    }
+
+    public function test_independent_recovery_process_waits_for_upload_lease_then_removes_only_orphan(): void
+    {
+        config(['filesystems.disks.catalog_private.root' => (string) getenv('CATALOG_PRIVATE_ROOT')]);
+        Storage::forgetDisk('catalog_private');
+        $payload = 'synthetic object held by active upload lease';
+        $lease = app(CatalogPrivateStorage::class)->store('evidence', new PreparedCatalogFile(
+            $payload, hash('sha256', $payload), 'application/pdf', 'pdf', (string) strlen($payload), 'lease-fixture.pdf'));
+        $path = Storage::disk('catalog_private')->path($lease->key);
+        $barrier = sys_get_temp_dir().DIRECTORY_SEPARATOR.'f02-storage-lease-'.bin2hex(random_bytes(8));
+        mkdir($barrier);
+        $command = [PHP_BINARY, __DIR__.'/../Support/catalog_recovery_worker.php', $barrier];
+        $process = proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, dirname(__DIR__, 2));
+        $this->assertIsResource($process);
+        fclose($pipes[0]);
+        try {
+            $deadline = microtime(true) + 10;
+            while (! is_file($barrier.DIRECTORY_SEPARATOR.'started') && microtime(true) < $deadline) {
+                usleep(1000);
+            }
+            $this->assertFileExists($barrier.DIRECTORY_SEPARATOR.'started', 'Recovery worker did not reach its explicit start barrier.');
+            $this->assertFileExists($path, 'An active lease must prevent cleanup from deleting the in-flight object.');
+            $this->assertTrue(proc_get_status($process)['running'], 'Recovery must wait while the upload lease holds the per-object lock.');
+            $lease->release();
+            $stdout = stream_get_contents($pipes[1]);
+            $stderr = stream_get_contents($pipes[2]);
+            fclose($pipes[1]);
+            fclose($pipes[2]);
+            $this->assertSame(0, proc_close($process), $stderr);
+            $this->assertSame(['removed' => 1], json_decode($stdout, true, flags: JSON_THROW_ON_ERROR));
+            $this->assertFileDoesNotExist($path, 'The now-unreferenced object is removed after the lease closes.');
+        } finally {
+            $lease->release();
+            if (is_resource($process)) {
+                proc_terminate($process);
+                foreach ([1, 2] as $pipe) {
+                    if (isset($pipes[$pipe]) && is_resource($pipes[$pipe])) {
+                        fclose($pipes[$pipe]);
+                    }
+                }
+                proc_close($process);
+            }
+            foreach (glob($barrier.DIRECTORY_SEPARATOR.'*') ?: [] as $file) {
+                @unlink($file);
+            }
+            @rmdir($barrier);
+        }
+    }
+
+    public function test_stage_b_mysql_constraints_reject_duplicate_fk_and_check_writes(): void
+    {
+        $category = $this->exchange('POST', self::BASE.'/categories', ['name_ar' => 'قيود', 'name_en' => 'Constraints'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated()->json('data.id');
+        $this->categoryIds[] = (string) $category;
+        $sku = $this->exchange('POST', self::BASE.'/skus', $this->skuBody((string) $category),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated()->json('data.id');
+        $skuInternal = (string) DB::table('skus')->where('public_id', $sku)->value('id');
+        $this->skuIds[] = $skuInternal;
+        $evidenceId = $this->multipart('POST', self::BASE.'/documents', ['document_type' => 'catalog_product_evidence'],
+            UploadedFile::fake()->createWithContent('constraint.pdf', self::validPdf('constraint fixture')),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated()->json('data.id');
+        $this->exchange('POST', self::BASE.'/skus/'.$sku.'/documents', ['document_id' => $evidenceId],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => (string) $this->exchange('GET', self::BASE.'/skus/'.$sku)->headers->get('ETag')])
+            ->assertCreated();
+        $row = DB::table('document_evidence')->where('id', $evidenceId)->first();
+        $baseEvidence = ['created_at' => now(), 'storage_key' => $row->storage_key, 'sha256' => str_repeat('a', 64),
+            'mime_type' => 'application/pdf', 'byte_size' => 1, 'document_type' => 'catalog_product_evidence',
+            'provided_by_admin_id' => $this->ownerId];
+        $baseLink = ['created_at' => now(), 'updated_at' => now(), 'sku_id' => $skuInternal,
+            'document_id' => $evidenceId, 'approval_state' => 'pending'];
+        $baseMedia = ['created_at' => now(), 'updated_at' => now(), 'sku_id' => $skuInternal,
+            'storage_key' => 'media/'.Str::random(48).'.png', 'sort_order' => 0];
+
+        $this->assertMysqlEvidenceConstraint(1062, fn () => DB::table('document_evidence')->insert($baseEvidence));
+        $this->assertMysqlEvidenceConstraint(3819, fn () => DB::table('document_evidence')->insert(array_replace($baseEvidence,
+            ['storage_key' => 'evidence/'.Str::random(48).'.pdf', 'byte_size' => 0])));
+        $this->assertMysqlEvidenceConstraint(1452, fn () => DB::table('product_documents')->insert(array_replace($baseLink,
+            ['sku_id' => '999999999999'])));
+        $this->assertMysqlEvidenceConstraint(1452, fn () => DB::table('sku_media')->insert(array_replace($baseMedia,
+            ['sku_id' => '999999999999'])));
+        $this->assertMysqlEvidenceConstraint(1062, fn () => DB::table('product_documents')->insert($baseLink));
+        $this->assertMysqlEvidenceConstraint(1451, fn () => DB::table('document_evidence')->where('id', $evidenceId)->delete());
+        $this->assertSame(1, DB::table('document_evidence')->where('id', $evidenceId)->count());
+        $this->assertSame(1, DB::table('product_documents')->where('document_id', $evidenceId)->count());
+        $this->assertSame(0, DB::table('sku_media')->where('sku_id', '999999999999')->count());
+    }
+
+    private function assertMysqlEvidenceConstraint(int $errno, callable $write): void
+    {
+        try {
+            $write();
+            $this->fail('Expected MySQL constraint errno '.$errno.' was not raised.');
+        } catch (QueryException $exception) {
+            $this->assertSame($errno, $exception->errorInfo[1] ?? null, $exception->getMessage());
         }
     }
 
@@ -291,6 +503,95 @@ final class CatalogEvidenceMySqlTest extends TestCase
         ])->assertForbidden()->assertJsonPath('code', 'MFA_REQUIRED');
         $this->assertSame(0, DB::table('product_documents')->count());
         $this->assertSame(0, DB::table('idempotency_records')->where('request_key', strtolower($key))->count());
+    }
+
+    public function test_catalog_upload_size_and_image_decode_boundary_corpus_has_no_rejected_effects(): void
+    {
+        $category = $this->exchange('POST', self::BASE.'/categories', ['name_ar' => 'حدود', 'name_en' => 'Boundaries'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated()->json('data.id');
+        $this->categoryIds[] = (string) $category;
+        $sku = $this->exchange('POST', self::BASE.'/skus', $this->skuBody((string) $category),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated()->json('data.id');
+        $internalSku = (string) DB::table('skus')->where('public_id', $sku)->value('id');
+        $this->skuIds[] = $internalSku;
+        $etag = (string) $this->exchange('GET', self::BASE.'/skus/'.$sku)->assertOk()->headers->get('ETag');
+        $maximumEvidence = 10 * 1024 * 1024;
+        $maximumMedia = 5 * 1024 * 1024;
+
+        $emptyKey = (string) Str::uuid();
+        $this->multipart('POST', self::BASE.'/documents', ['document_type' => 'catalog_product_evidence'],
+            UploadedFile::fake()->createWithContent('empty.pdf', ''), ['HTTP_IDEMPOTENCY_KEY' => $emptyKey])->assertUnprocessable();
+        $this->assertSame(0, DB::table('idempotency_records')->where('request_key', strtolower($emptyKey))->count());
+
+        $tooLargeEvidenceKey = (string) Str::uuid();
+        $tooLargeEvidence = self::validPdfOfSize($maximumEvidence + 1);
+        $this->multipart('POST', self::BASE.'/documents', ['document_type' => 'catalog_product_evidence'],
+            UploadedFile::fake()->createWithContent('too-large.pdf', $tooLargeEvidence),
+            ['HTTP_IDEMPOTENCY_KEY' => $tooLargeEvidenceKey])->assertStatus(413);
+        $this->assertSame(0, DB::table('document_evidence')->count());
+        $this->assertSame(0, DB::table('idempotency_records')->where('request_key', strtolower($tooLargeEvidenceKey))->count());
+        $this->assertSame([], Storage::disk('catalog_private')->allFiles('evidence'));
+
+        $exactBytes = self::validPdfOfSize($maximumEvidence);
+        $this->assertSame($maximumEvidence, strlen($exactBytes));
+        $exactFile = UploadedFile::fake()->createWithContent('exact-limit.pdf', $exactBytes);
+        $this->assertSame($maximumEvidence, $exactFile->getSize());
+        $exact = $this->multipart('POST', self::BASE.'/documents', ['document_type' => 'catalog_product_evidence'],
+            $exactFile,
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $evidenceId = (string) $exact->json('data.id');
+        $evidenceRow = DB::table('document_evidence')->where('id', $evidenceId)->first();
+        $this->assertSame((string) $maximumEvidence, (string) $evidenceRow->byte_size);
+        $this->assertSame(hash('sha256', $exactBytes), $evidenceRow->sha256);
+        $download = $this->exchange('GET', self::BASE.'/documents/'.$evidenceId.'/download')->assertOk();
+        $this->assertSame((string) $maximumEvidence, $download->headers->get('Content-Length'));
+        $this->assertSame($exactBytes, $download->streamedContent());
+
+        $oversizedMediaKey = (string) Str::uuid();
+        $this->multipart('POST', self::BASE.'/skus/'.$sku.'/media', ['alt_en' => 'Too large'],
+            UploadedFile::fake()->createWithContent('oversized.png', str_repeat('x', $maximumMedia + 1)),
+            ['HTTP_IDEMPOTENCY_KEY' => $oversizedMediaKey, 'HTTP_IF_MATCH' => $etag])->assertStatus(413);
+        $this->assertSame(0, DB::table('sku_media')->count());
+        $this->assertSame(0, DB::table('idempotency_records')->where('request_key', strtolower($oversizedMediaKey))->count());
+
+        $disallowedKey = (string) Str::uuid();
+        $this->multipart('POST', self::BASE.'/skus/'.$sku.'/media', [],
+            UploadedFile::fake()->createWithContent('not-an-image.pdf', self::validPdf('wrong media type')),
+            ['HTTP_IDEMPOTENCY_KEY' => $disallowedKey, 'HTTP_IF_MATCH' => $etag])->assertUnprocessable();
+        $this->assertSame(0, DB::table('sku_media')->count());
+        $this->assertSame(0, DB::table('idempotency_records')->where('request_key', strtolower($disallowedKey))->count());
+
+        foreach ([[4097, 1], [4000, 3001]] as $dimensions) {
+            $image = imagecreatetruecolor($dimensions[0], $dimensions[1]);
+            ob_start();
+            imagepng($image);
+            $png = ob_get_clean();
+            imagedestroy($image);
+            $this->assertIsString($png);
+            $key = (string) Str::uuid();
+            $this->multipart('POST', self::BASE.'/skus/'.$sku.'/media', [],
+                UploadedFile::fake()->createWithContent('oversized-dimensions.png', $png),
+                ['HTTP_IDEMPOTENCY_KEY' => $key, 'HTTP_IF_MATCH' => $etag])->assertUnprocessable();
+            $this->assertSame(0, DB::table('sku_media')->count());
+            $this->assertSame(0, DB::table('idempotency_records')->where('request_key', strtolower($key))->count());
+        }
+
+        $jpegImage = imagecreatetruecolor(2, 2);
+        ob_start();
+        imagejpeg($jpegImage, null, 90);
+        $jpeg = ob_get_clean();
+        imagedestroy($jpegImage);
+        $this->assertIsString($jpeg);
+        $metadata = "Exif\0\0SYNTHETIC-JPEG-METADATA";
+        $jpegWithMetadata = substr($jpeg, 0, 2)."\xFF\xE1".pack('n', strlen($metadata) + 2).$metadata.substr($jpeg, 2);
+        $media = $this->multipart('POST', self::BASE.'/skus/'.$sku.'/media', ['alt_en' => 'JPEG'],
+            UploadedFile::fake()->createWithContent('metadata.jpg', $jpegWithMetadata),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $etag])->assertCreated();
+        $mediaRow = DB::table('sku_media')->where('id', $media->json('data.id'))->first();
+        $storedJpeg = file_get_contents(Storage::disk('catalog_private')->path($mediaRow->storage_key));
+        $this->assertIsString($storedJpeg);
+        $this->assertStringNotContainsString('SYNTHETIC-JPEG-METADATA', $storedJpeg);
+        $this->assertSame(1, DB::table('sku_media')->where('id', $mediaRow->id)->count());
     }
 
     private function loginOwner(): void
@@ -374,6 +675,26 @@ final class CatalogEvidenceMySqlTest extends TestCase
         $body .= "trailer\n<< /Size 2 /Root 1 0 R >>\nstartxref\n".$xrefOffset."\n%%EOF\n";
 
         return $body;
+    }
+
+    private static function validPdfOfSize(int $size): string
+    {
+        $minimum = strlen(self::validPdf(''));
+        if ($size < $minimum) {
+            throw new \InvalidArgumentException('Target PDF fixture size is below its valid envelope.');
+        }
+
+        $padding = $size - $minimum;
+        for ($attempt = 0; $attempt < 8; $attempt++) {
+            $bytes = self::validPdf(str_repeat('x', $padding));
+            $difference = $size - strlen($bytes);
+            if ($difference === 0) {
+                return $bytes;
+            }
+            $padding += $difference;
+        }
+
+        throw new \RuntimeException('Exact-size PDF fixture did not converge.');
     }
 
     private static function addPngTextChunk(string $png, string $text): string

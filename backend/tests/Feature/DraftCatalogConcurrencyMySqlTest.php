@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Catalog\CatalogPrivateStorage;
 use App\Identity\AdminIdentity;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -23,6 +25,10 @@ final class DraftCatalogConcurrencyMySqlTest extends TestCase
 
     private array $categoryIds = [];
 
+    private array $evidenceIds = [];
+
+    private array $temporaryFiles = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -40,7 +46,12 @@ final class DraftCatalogConcurrencyMySqlTest extends TestCase
     protected function tearDown(): void
     {
         if ($this->ownerId !== null && isset($this->app)) {
+            $objectKeys = DB::table('document_evidence')->whereIn('id', $this->evidenceIds)->pluck('storage_key')->all();
             DB::transaction(function (): void {
+                if ($this->evidenceIds !== []) {
+                    DB::table('product_documents')->whereIn('document_id', $this->evidenceIds)->delete();
+                    DB::table('document_evidence')->whereIn('id', $this->evidenceIds)->delete();
+                }
                 if ($this->categoryIds !== []) {
                     $ownedSkuIds = DB::table('skus')->whereIn('category_id', $this->categoryIds)->pluck('id')->all();
                     if ($ownedSkuIds !== []) {
@@ -69,6 +80,14 @@ final class DraftCatalogConcurrencyMySqlTest extends TestCase
                 DB::table('admin_roles')->where('code', 'owner')->delete();
                 DB::table('admin_users')->where('id', $this->ownerId)->delete();
             });
+            foreach ($objectKeys as $key) {
+                app(CatalogPrivateStorage::class)->deleteIfUnreferenced((string) $key);
+            }
+        }
+        foreach ($this->temporaryFiles as $path) {
+            if (is_file($path)) {
+                @unlink($path);
+            }
         }
         parent::tearDown();
     }
@@ -162,6 +181,132 @@ final class DraftCatalogConcurrencyMySqlTest extends TestCase
         $this->assertLockTimeGrantRevocationDeniesWaitingCreate($categoryA);
     }
 
+    public function test_independent_processes_serialize_stage_b_uploads_and_child_preconditions(): void
+    {
+        $this->loginOwner();
+        $category = $this->createCategory('Stage B races');
+        $sku = $this->createSku($category, 'StageB-Race-1');
+        $skuInternal = (string) DB::table('skus')->where('public_id', $sku)->value('id');
+        $beforeFiles = count(Storage::disk('catalog_private')->allFiles('evidence'));
+        $samePath = $this->temporaryUpload('same-process-race.pdf', $this->validPdf('same upload race'));
+        $sameKey = (string) Str::uuid();
+        $same = $this->race([
+            $this->uploadWorker('/api/v1/admin/documents', ['document_type' => 'catalog_product_evidence', 'source_label' => 'same'], $sameKey, $samePath),
+            $this->uploadWorker('/api/v1/admin/documents', ['document_type' => 'catalog_product_evidence', 'source_label' => 'same'], $sameKey, $samePath),
+        ]);
+        $this->assertSame([201, 201], collect($same)->pluck('status')->sort()->values()->all());
+        $sameId = $same[0]['body']['data']['id'];
+        $this->assertSame($sameId, $same[1]['body']['data']['id']);
+        $this->assertSame($same[0]['headers']['Location'], $same[1]['headers']['Location']);
+        $this->assertSame(1, DB::table('document_evidence')->where('id', $sameId)->count());
+        $this->assertSame(1, DB::table('idempotency_records')->where('operation', 'F14-API-022')->where('request_key', strtolower($sameKey))->count());
+        $this->assertSame(1, DB::table('audit_events')->where('subject_type', 'document_evidence')->where('subject_id', (string) $sameId)
+            ->where('event_type', 'catalog.evidence_uploaded')->count());
+        $sameRow = DB::table('document_evidence')->where('id', $sameId)->first();
+        $this->evidenceIds[] = (string) $sameId;
+        $this->assertFileExists(Storage::disk('catalog_private')->path($sameRow->storage_key));
+        $this->assertSame($beforeFiles + 1, count(Storage::disk('catalog_private')->allFiles('evidence')));
+
+        $changedKey = (string) Str::uuid();
+        $changed = $this->race([
+            $this->uploadWorker('/api/v1/admin/documents', ['document_type' => 'catalog_product_evidence', 'source_label' => 'changed'], $changedKey,
+                $this->temporaryUpload('changed-a.pdf', $this->validPdf('different A'))),
+            $this->uploadWorker('/api/v1/admin/documents', ['document_type' => 'catalog_product_evidence', 'source_label' => 'changed'], $changedKey,
+                $this->temporaryUpload('changed-b.pdf', $this->validPdf('different B'))),
+        ]);
+        $this->assertSame([201, 409], collect($changed)->pluck('status')->sort()->values()->all());
+        $conflict = collect($changed)->firstWhere('status', 409);
+        $this->assertSame('IDEMPOTENCY_CONFLICT', $conflict['body']['code']);
+        $winner = collect($changed)->firstWhere('status', 201);
+        $this->evidenceIds[] = (string) $winner['body']['data']['id'];
+        $this->assertSame(1, DB::table('idempotency_records')->where('operation', 'F14-API-022')->where('request_key', strtolower($changedKey))->count());
+        $this->assertSame(2, DB::table('document_evidence')->count());
+        $this->assertSame(2, DB::table('audit_events')->where('subject_type', 'document_evidence')->where('event_type', 'catalog.evidence_uploaded')->count());
+        $this->assertSame($beforeFiles + 2, count(Storage::disk('catalog_private')->allFiles('evidence')));
+
+        $evidence = (string) $sameId;
+        $skuResponse = $this->exchange('GET', self::BASE.'/skus/'.$sku)->assertOk();
+        $oldTag = (string) $skuResponse->headers->get('ETag');
+        $attachKey = (string) Str::uuid();
+        $beforeChild = [
+            'links' => DB::table('product_documents')->count(),
+            'receipts' => DB::table('idempotency_records')->where('operation', 'F02-API-018')->count(),
+            'audit' => DB::table('audit_events')->where('subject_type', 'sku')->where('subject_id', $skuInternal)->count(),
+            'evidence_files' => count(Storage::disk('catalog_private')->allFiles('evidence')),
+            'media_files' => count(Storage::disk('catalog_private')->allFiles('media')),
+        ];
+        $contenders = $this->race([
+            $this->worker('POST', self::BASE.'/skus/'.$sku.'/documents', ['document_id' => $evidence],
+                ['HTTP_IDEMPOTENCY_KEY' => $attachKey, 'HTTP_IF_MATCH' => $oldTag]),
+            $this->worker('PATCH', self::BASE.'/skus/'.$sku, ['name_en' => 'Concurrent parent edit'], ['HTTP_IF_MATCH' => $oldTag]),
+        ]);
+        $statuses = collect($contenders)->pluck('status')->sort()->values()->all();
+        $this->assertTrue(in_array($statuses, [[200, 412], [201, 412]], true), json_encode($contenders, JSON_THROW_ON_ERROR));
+        $this->assertSame(2, DB::table('skus')->where('public_id', $sku)->value('version'));
+        $link = DB::table('product_documents')->where('sku_id', DB::table('skus')->where('public_id', $sku)->value('id'))
+            ->where('document_id', $evidence)->first();
+        $attachResult = collect($contenders)->first(fn (array $item): bool => ($item['headers']['Location'] ?? null) === '/api/v1/admin/skus/'.$sku.'/documents');
+        if ($attachResult !== null) {
+            $this->assertSame(201, $attachResult['status']);
+            $this->assertNotNull($link);
+            $this->assertSame(1, DB::table('idempotency_records')->where('operation', 'F02-API-018')->where('request_key', strtolower($attachKey))->count());
+        } else {
+            $attachFailure = collect($contenders)->firstWhere('status', 412);
+            $this->assertNotNull($attachFailure, json_encode($contenders, JSON_THROW_ON_ERROR));
+            $this->assertNull($link);
+            $this->assertSame(0, DB::table('idempotency_records')->where('operation', 'F02-API-018')->where('request_key', strtolower($attachKey))->count());
+        }
+        $attachWon = $attachResult !== null;
+        $this->assertSame($beforeChild['links'] + ($attachWon ? 1 : 0), DB::table('product_documents')->count());
+        $this->assertSame($beforeChild['receipts'] + ($attachWon ? 1 : 0), DB::table('idempotency_records')->where('operation', 'F02-API-018')->count());
+        $this->assertSame($beforeChild['audit'] + 1, DB::table('audit_events')->where('subject_type', 'sku')->where('subject_id', $skuInternal)->count());
+        $this->assertSame($beforeChild['evidence_files'], count(Storage::disk('catalog_private')->allFiles('evidence')));
+        $this->assertSame($beforeChild['media_files'], count(Storage::disk('catalog_private')->allFiles('media')));
+    }
+
+    public function test_stage_b_upload_is_denied_when_owner_grant_and_session_are_revoked_while_waiting(): void
+    {
+        $this->loginOwner();
+        $file = $this->temporaryUpload('revoked-stage-b.pdf', $this->validPdf('revoked while waiting'));
+        $roleId = DB::table('admin_role_assignments')->where('admin_user_id', $this->ownerId)->value('role_id');
+        $permissions = json_decode((string) DB::table('admin_roles')->where('id', $roleId)->value('permission_codes'), true, flags: JSON_THROW_ON_ERROR);
+        $before = [
+            'documents' => DB::table('document_evidence')->count(),
+            'receipts' => DB::table('idempotency_records')->count(),
+            'audit' => DB::table('audit_events')->where('actor_admin_id', $this->ownerId)->count(),
+            'files' => count(Storage::disk('catalog_private')->allFiles('evidence')),
+        ];
+        $key = (string) Str::uuid();
+        DB::beginTransaction();
+        DB::table('admin_users')->where('id', $this->ownerId)->lockForUpdate()->first();
+        $workers = $this->startWorkers([
+            $this->uploadWorker('/api/v1/admin/documents', ['document_type' => 'catalog_product_evidence'], $key, $file),
+        ]);
+        try {
+            $role = DB::table('admin_roles')->where('id', $roleId)->lockForUpdate()->first();
+            DB::table('admin_roles')->where('id', $role->id)->update([
+                'permission_codes' => json_encode(array_values(array_diff($permissions, ['F14-API-022'])), JSON_THROW_ON_ERROR),
+            ]);
+            DB::table('admin_users')->where('id', $this->ownerId)->increment('auth_version');
+            DB::table('admin_sessions')->where('admin_user_id', $this->ownerId)->whereNull('revoked_at')->update(['revoked_at' => now()]);
+            DB::commit();
+            file_put_contents($workers['barrier'].DIRECTORY_SEPARATOR.'release', 'release', LOCK_EX);
+            $result = $this->collectWorkers($workers)[0];
+            $this->assertSame(401, $result['status']);
+            $this->assertSame('UNAUTHENTICATED', $result['body']['code']);
+            $this->assertSame($before['documents'], DB::table('document_evidence')->count());
+            $this->assertSame($before['receipts'], DB::table('idempotency_records')->count());
+            $this->assertSame($before['audit'], DB::table('audit_events')->where('actor_admin_id', $this->ownerId)->count());
+            $this->assertSame($before['files'], count(Storage::disk('catalog_private')->allFiles('evidence')));
+        } finally {
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+            DB::table('admin_roles')->where('id', $roleId)->update(['permission_codes' => json_encode($permissions, JSON_THROW_ON_ERROR)]);
+            $this->releaseWorkers($workers);
+        }
+    }
+
     private function assertLockTimeGrantRevocationDeniesWaitingCreate(string $categoryId): void
     {
         $this->app->make(AdminIdentity::class)->ensureSynthetic();
@@ -250,6 +395,35 @@ final class DraftCatalogConcurrencyMySqlTest extends TestCase
             'cookies' => $this->cookies, 'csrf' => $this->cookies[AdminIdentity::CSRF]];
     }
 
+    private function uploadWorker(string $path, array $fields, string $key, string $file): array
+    {
+        return ['method' => 'POST', 'path' => $path, 'body' => $fields,
+            'headers' => ['HTTP_IDEMPOTENCY_KEY' => $key], 'cookies' => $this->cookies,
+            'csrf' => $this->cookies[AdminIdentity::CSRF], 'upload_file' => $file,
+            'upload_name' => basename($file), 'upload_mime' => 'application/pdf'];
+    }
+
+    private function temporaryUpload(string $name, string $bytes): string
+    {
+        $path = sys_get_temp_dir().DIRECTORY_SEPARATOR.'f02-stage-b-'.bin2hex(random_bytes(12)).'-'.$name;
+        file_put_contents($path, $bytes, LOCK_EX);
+        $this->temporaryFiles[] = $path;
+
+        return $path;
+    }
+
+    private function validPdf(string $text): string
+    {
+        $prefix = "%PDF-1.4\n% ".$text."\n";
+        $object = "1 0 obj\n<< /Type /Catalog >>\nendobj\n";
+        $body = $prefix.$object;
+        $offset = strlen($body);
+        $body .= "xref\n0 2\n0000000000 65535 f \n".sprintf('%010d', strlen($prefix))." 00000 n \n";
+        $body .= "trailer\n<< /Size 2 /Root 1 0 R >>\nstartxref\n".$offset."\n%%EOF\n";
+
+        return $body;
+    }
+
     private function race(array $requests): array
     {
         $workers = $this->startWorkers($requests);
@@ -278,7 +452,19 @@ final class DraftCatalogConcurrencyMySqlTest extends TestCase
             $processes[$id] = $process;
             $pipes[$id] = $workerPipes;
         }
-        $this->waitForSessionSnapshots($barrier, count($requests));
+        try {
+            $this->waitForSessionSnapshots($barrier, count($requests));
+        } catch (\Throwable $exception) {
+            file_put_contents($barrier.DIRECTORY_SEPARATOR.'release', 'release', LOCK_EX);
+            $diagnostics = [];
+            foreach ($processes as $id => $process) {
+                $stdout = stream_get_contents($pipes[$id][1]);
+                $stderr = stream_get_contents($pipes[$id][2]);
+                $diagnostics[] = 'worker '.$id.' stdout='.$stdout.' stderr='.$stderr;
+            }
+            $this->releaseWorkers(['barrier' => $barrier, 'input' => $input, 'processes' => $processes, 'pipes' => $pipes]);
+            throw new \RuntimeException($exception->getMessage().' '.implode(' | ', $diagnostics), 0, $exception);
+        }
 
         return ['barrier' => $barrier, 'input' => $input, 'processes' => $processes, 'pipes' => $pipes,
             'request_keys' => array_map(static fn (array $request): string => strtolower((string) ($request['headers']['HTTP_IDEMPOTENCY_KEY'] ?? '')), $requests)];

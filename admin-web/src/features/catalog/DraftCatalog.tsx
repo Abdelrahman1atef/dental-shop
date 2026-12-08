@@ -69,6 +69,11 @@ export function DraftCatalog({
   const [categoryOptionSearch, setCategoryOptionSearch] = useState("");
   const [parentSelection, setParentSelection] = useState("");
   const [skuCategorySelection, setSkuCategorySelection] = useState("");
+  const skuCategorySelectionRef = useRef(skuCategorySelection);
+  const setSkuCategorySelectionCurrent = (value: string) => {
+    skuCategorySelectionRef.current = value;
+    setSkuCategorySelection(value);
+  };
   const [message, setMessage] = useState("");
   const [, setIntentRevision] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -109,6 +114,7 @@ export function DraftCatalog({
   );
   const blockedStampRef = useRef<string | undefined>(undefined);
   const revalidationAttemptStamp = useRef<string | undefined>(undefined);
+  const revalidationPromise = useRef<Promise<boolean> | undefined>(undefined);
   const categoryForm = useRef<HTMLFormElement>(null);
   const skuForm = useRef<HTMLFormElement>(null);
   const canReadCategories = access.read_operations.includes("F02-API-007");
@@ -280,6 +286,7 @@ export function DraftCatalog({
     if (priorAuthStamp.current !== authStamp) {
       blockedStampRef.current = undefined;
       revalidationAttemptStamp.current = undefined;
+      revalidationPromise.current = undefined;
       authorizationEpoch.current++;
       detailRequest.current?.controller.abort();
       void queryClient.cancelQueries({ queryKey: ["catalog", scope] });
@@ -287,7 +294,7 @@ export function DraftCatalog({
       setSelectedCategory(undefined);
       setSelectedSku(undefined);
       setParentSelection("");
-      setSkuCategorySelection("");
+      setSkuCategorySelectionCurrent("");
       setConflicted(undefined);
       categoryForm.current?.reset();
       skuForm.current?.reset();
@@ -304,7 +311,7 @@ export function DraftCatalog({
       setSelectedCategory(undefined);
       setSelectedSku(undefined);
       setParentSelection("");
-      setSkuCategorySelection("");
+      setSkuCategorySelectionCurrent("");
     }
   }, [authStamp, canReadCategories, canReadSkus, queryClient, scope]);
   useEffect(() => {
@@ -335,7 +342,7 @@ export function DraftCatalog({
       setSelectedCategory(undefined);
       setSelectedSku(undefined);
       setParentSelection("");
-      setSkuCategorySelection("");
+      setSkuCategorySelectionCurrent("");
       setConflicted(undefined);
       categoryForm.current?.reset();
       skuForm.current?.reset();
@@ -428,6 +435,8 @@ export function DraftCatalog({
       .join(" · ");
   const clearProtectedProjection = useCallback(() => {
     authorizationEpoch.current++;
+    skuRefresh.current?.controller.abort();
+    skuRefresh.current = undefined;
     if (detailRequest.current) {
       detailRequest.current.generation++;
       detailRequest.current.controller.abort();
@@ -437,7 +446,7 @@ export function DraftCatalog({
     setSelectedCategory(undefined);
     setSelectedSku(undefined);
     setParentSelection("");
-    setSkuCategorySelection("");
+    setSkuCategorySelectionCurrent("");
     setConflicted(undefined);
     categoryForm.current?.reset();
     skuForm.current?.reset();
@@ -447,16 +456,18 @@ export function DraftCatalog({
     setMessage("");
   }, [queryClient, scope]);
   const blockAndRevalidate = useCallback(
-    (error: ApiError) => {
+    (error: ApiError): Promise<boolean> => {
       const stamp = currentAuthStamp.current;
-      if (blockedStampRef.current === stamp) return;
+      if (blockedStampRef.current === stamp)
+        return revalidationPromise.current ?? Promise.resolve(false);
       blockedStampRef.current = stamp;
       setReadBlockedStamp(stamp);
       clearProtectedProjection();
       setMessage(errorText(error));
-      if (revalidationAttemptStamp.current === stamp) return;
+      if (revalidationAttemptStamp.current === stamp)
+        return revalidationPromise.current ?? Promise.resolve(false);
       revalidationAttemptStamp.current = stamp;
-      void onAuthorizationFailure?.()
+      const pending = (onAuthorizationFailure?.() ?? Promise.resolve(false))
         .then((verified) => {
           if (
             verified &&
@@ -468,8 +479,15 @@ export function DraftCatalog({
               current === stamp ? undefined : current,
             );
           }
+          return !!verified && currentAuthStamp.current === stamp;
         })
-        .catch(() => undefined);
+        .catch(() => false)
+        .finally(() => {
+          if (revalidationPromise.current === pending)
+            revalidationPromise.current = undefined;
+        });
+      revalidationPromise.current = pending;
+      return pending;
     },
     [clearProtectedProjection, errorText, onAuthorizationFailure],
   );
@@ -571,7 +589,7 @@ export function DraftCatalog({
           id: skuId,
           values: mergeServerAndDirty(kind, result.body.data, dirty),
         });
-        setSkuCategorySelection(
+        setSkuCategorySelectionCurrent(
           Object.hasOwn(dirty, "category_id")
             ? String(dirty.category_id)
             : result.body.data.category_id,
@@ -623,7 +641,7 @@ export function DraftCatalog({
           return;
         if (!result.etag) throw new Error("Missing ETag");
         setSelectedSku(undefined);
-        setSkuCategorySelection("");
+        setSkuCategorySelectionCurrent("");
         setParentSelection(result.body.data.parent_id ?? "");
         setSelectedCategory({ row: result.body.data, etag: result.etag });
       } else {
@@ -636,7 +654,7 @@ export function DraftCatalog({
         if (!result.etag) throw new Error("Missing ETag");
         setSelectedCategory(undefined);
         setParentSelection("");
-        setSkuCategorySelection(result.body.data.category_id);
+        setSkuCategorySelectionCurrent(result.body.data.category_id);
         setSelectedSku({ row: result.body.data, etag: result.etag });
       }
     } catch (error) {
@@ -705,10 +723,13 @@ export function DraftCatalog({
   const normalizedFormBody = (
     kind: "category" | "sku",
     form: HTMLFormElement,
+    rowOverride?: Category | Sku,
+    skuCategoryOverride?: string,
   ): Record<string, unknown> => {
     const data = new FormData(form);
     const current =
-      kind === "category" ? selectedCategory?.row : selectedSku?.row;
+      rowOverride ??
+      (kind === "category" ? selectedCategory?.row : selectedSku?.row);
     const optionalText = (name: string, value: string | null | undefined) => {
       const input = String(data.get(name) ?? "");
       return input !== "" ? input : value === "" ? "" : null;
@@ -730,7 +751,7 @@ export function DraftCatalog({
       String(data.get(name) ?? "") === "" ? null : Number(data.get(name));
     return {
       sku_code: String(data.get("sku_code") ?? "").trim(),
-      category_id: skuCategorySelection,
+      category_id: skuCategoryOverride ?? skuCategorySelection,
       name_ar: String(data.get("name_ar") ?? "").trim(),
       name_en: String(data.get("name_en") ?? "").trim(),
       description_ar: optionalText(
@@ -859,7 +880,7 @@ export function DraftCatalog({
       setSelectedCategory(undefined);
       setSelectedSku(undefined);
       setParentSelection("");
-      setSkuCategorySelection("");
+      setSkuCategorySelectionCurrent("");
       setMessage(
         tr(
           "Create confirmed. Refreshing the list…",
@@ -985,7 +1006,7 @@ export function DraftCatalog({
       setSelectedCategory(undefined);
       setSelectedSku(undefined);
       setParentSelection("");
-      setSkuCategorySelection("");
+      setSkuCategorySelectionCurrent("");
       setMessage(
         tr("Saved. Refreshing the list…", "تم الحفظ. جارٍ تحديث القائمة…"),
       );
@@ -1513,7 +1534,7 @@ export function DraftCatalog({
                   type="button"
                   onClick={() => {
                     setSelectedSku(undefined);
-                    setSkuCategorySelection("");
+                    setSkuCategorySelectionCurrent("");
                     setRebasedDraft(undefined);
                   }}
                 >
@@ -1573,7 +1594,7 @@ export function DraftCatalog({
                   name="category_id"
                   value={skuCategorySelection}
                   onChange={(event) =>
-                    setSkuCategorySelection(event.target.value)
+                    setSkuCategorySelectionCurrent(event.target.value)
                   }
                   className="mt-1 block w-full rounded border p-2"
                 >
@@ -1788,7 +1809,7 @@ export function DraftCatalog({
                     disabled={busy}
                     onClick={() => {
                       setSelectedSku(undefined);
-                      setSkuCategorySelection("");
+                      setSkuCategorySelectionCurrent("");
                       setRebasedDraft(undefined);
                     }}
                   >
@@ -1818,71 +1839,90 @@ export function DraftCatalog({
               etag={selectedSku.etag}
               access={access}
               scope={scope}
-              onAuthorizationFailure={onAuthorizationFailure}
+              onAuthorizationFailure={(error) => blockAndRevalidate(error)}
               onUpdated={async () => {
-                const currentId = selectedSku.row.id;
-                const stamp = authStamp;
+                const currentId = selectedSkuRef.current?.row.id;
+                const stamp = currentAuthStamp.current;
+                const contextEpoch = authorizationEpoch.current;
+                if (
+                  !currentId ||
+                  !access.read_operations.includes("F02-API-012") ||
+                  blockedStampRef.current === stamp
+                )
+                  return;
                 const generation = (skuRefresh.current?.generation ?? 0) + 1;
                 skuRefresh.current?.controller.abort();
                 const controller = new AbortController();
                 skuRefresh.current = { controller, generation };
-                const old = selectedSkuRef.current;
-                const form = skuForm.current;
-                const currentValues =
-                  old && form ? normalizedFormBody("sku", form) : {};
-                const dirty = old
-                  ? Object.fromEntries(
-                      Object.entries(currentValues).filter(
-                        ([key, value]) =>
-                          value !==
-                          (old.row as unknown as Record<string, unknown>)[key],
-                      ),
-                    )
-                  : {};
+                const isCurrent = () =>
+                  !controller.signal.aborted &&
+                  currentAuthStamp.current === stamp &&
+                  authorizationEpoch.current === contextEpoch &&
+                  blockedStampRef.current !== stamp &&
+                  selectedSkuRef.current?.row.id === currentId &&
+                  skuRefresh.current?.generation === generation;
                 try {
                   const result = await catalogApi.sku(
                     currentId,
                     controller.signal,
                   );
-                  if (
-                    controller.signal.aborted ||
-                    currentAuthStamp.current !== stamp ||
-                    selectedSkuRef.current?.row.id !== currentId ||
-                    skuRefresh.current?.generation !== generation
-                  )
-                    return;
+                  if (!isCurrent()) return;
                   if (!result.etag) throw new ApiError("contract", "GET", 200);
                   if (result.body.data.publication_status !== "draft") {
+                    setRebasedDraft(undefined);
                     setSelectedSku({
                       row: result.body.data,
                       etag: result.etag,
                     });
-                    throw new ApiError("contract", "GET", 409);
+                  } else {
+                    // Read the form only after GET resolves so edits made while it was in flight survive.
+                    const latest = selectedSkuRef.current;
+                    const form = skuForm.current;
+                    const currentValues =
+                      latest && form
+                        ? normalizedFormBody(
+                            "sku",
+                            form,
+                            latest.row,
+                            skuCategorySelectionRef.current,
+                          )
+                        : {};
+                    const dirty = latest
+                      ? Object.fromEntries(
+                          Object.entries(currentValues).filter(
+                            ([key, value]) =>
+                              value !==
+                              (
+                                latest.row as unknown as Record<string, unknown>
+                              )[key],
+                          ),
+                        )
+                      : {};
+                    const rebased = mergeServerAndDirty(
+                      "sku",
+                      result.body.data,
+                      dirty,
+                    );
+                    setRebasedDraft(
+                      Object.keys(dirty).length
+                        ? { kind: "sku", id: currentId, values: rebased }
+                        : undefined,
+                    );
+                    const selectedCategoryId = String(
+                      rebased.category_id ?? result.body.data.category_id,
+                    );
+                    setSkuCategorySelectionCurrent(selectedCategoryId);
+                    setSelectedSku({
+                      row: result.body.data,
+                      etag: result.etag,
+                    });
                   }
-                  const rebased = mergeServerAndDirty(
-                    "sku",
-                    result.body.data,
-                    dirty,
-                  );
-                  setRebasedDraft({
-                    kind: "sku",
-                    id: currentId,
-                    values: rebased,
-                  });
-                  setSkuCategorySelection(
-                    String(rebased.category_id ?? result.body.data.category_id),
-                  );
-                  setSelectedSku({ row: result.body.data, etag: result.etag });
                   await queryClient.invalidateQueries({
                     queryKey: ["catalog", scope],
                   });
+                  if (!isCurrent()) return;
                 } catch (error) {
-                  if (
-                    !controller.signal.aborted &&
-                    currentAuthStamp.current === stamp &&
-                    selectedSkuRef.current?.row.id === currentId
-                  )
-                    throw error;
+                  if (isCurrent()) throw error;
                 }
               }}
             />

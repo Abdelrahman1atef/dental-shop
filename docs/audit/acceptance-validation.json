@@ -5,7 +5,50 @@
   "entity_count": 64,
   "field_count": 353,
   "field_attribute_mismatches": [],
-  "FR_BR_literal_differences": [],
+  "FR_BR_literal_differences": [
+    {
+      "id": "FR-ACC-005",
+      "field": "statement",
+      "source_value": "Egyptian mobile required on customer account; email optional; operational contact not marketing consent",
+      "owner": "features/F01.md"
+    },
+    {
+      "id": "FR-ACC-005",
+      "field": "ac",
+      "source_value": "Cannot register without Egyptian mobile; email optional; OTP/provider unapproved",
+      "owner": "features/F01.md"
+    },
+    {
+      "id": "BR-069",
+      "field": "rule",
+      "source_value": "Customer account requires Egyptian mobile, email optional; operational contact does not infer marketing consent",
+      "owner": "features/F01.md"
+    },
+    {
+      "id": "BR-069",
+      "field": "source",
+      "source_value": "DR-C02-CONTACT-001/GAP-21",
+      "owner": "features/F01.md"
+    },
+    {
+      "id": "BR-069",
+      "field": "acceptance_criteria",
+      "source_value": "Registration needs mobile, not email; OTP and vendor left for design review",
+      "owner": "features/F01.md"
+    },
+    {
+      "id": "BR-069",
+      "field": "implementation_status",
+      "source_value": "UNVERIFIED",
+      "owner": "features/F01.md"
+    },
+    {
+      "id": "BR-069",
+      "field": "stage",
+      "source_value": "TECHNICAL DESIGN TBD",
+      "owner": "features/F01.md"
+    }
+  ],
   "relationships": 50,
   "GAP_records": 37,
   "owner_addenda": 4,
