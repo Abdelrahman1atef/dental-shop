@@ -7,6 +7,7 @@ Use S05-D24 and the [cross-layer traceability index](../architecture/cross-layer
 | 1 | Foundation | Runtime, contracts, local isolation and validation |
 | 2 | F14/F01 Identity and Security | Principal separation, scoped authorization, verification, recovery, MFA and consumer evidence |
 | 3 | F02 Draft Catalog | Approved administration permissions and draft product contracts |
+| 3a | UI-FOUNDATION-01 — existing client UI foundation | DR-UI-FOUNDATION-002; shared visual tokens/components/layouts; existing journeys only; no new business scope |
 | 4 | F07/F06 Purchasing, Receiving, QC and Inventory | Draft SKU identifiers, inventory integrity and concurrency |
 | 5 | F10/F02 Pricing and Publication | Approved pricing authority, eligibility and publication gates |
 | 6 | F03/F04/F08 Cart, Checkout, Orders and Payment Foundations | Inventory and price snapshots, reservations, idempotency and PSP guards |
@@ -103,3 +104,7 @@ F02-API-015 stays BLOCKED pending the approved proof/tracking checklist; F02-API
 The finite CAT-B01 synthetic matrix is locally satisfied and submitted **READY_FOR_REVIEW — SYNTHETIC**. The final full local run is 86 Laravel tests (85 passed, 1 Firebase emulator skip, 1,966 assertions) and 70 Admin Web tests; the new staff/customer-bearer denials, pending B-write lifecycle tests and exact 5 MiB / malformed decode checks pass. See [named test and command evidence](TEST_EVIDENCE.md#f02-draft-01--remaining-stage-b-acceptance-2026-12-08). Stage A remains owner-accepted at `871585fb143b1b2948dd43d9d7b8c1c1621dc2ad`.
 
 This handoff is not independent acceptance or F02 DONE. CAT-B02 is NOT RUN; F02-API-015 and F02-API-022/023 remain policy-blocked; the owner Windows launcher and all operational gates remain OPEN/NOT RUN. Wait for independent review and explicit owner progression before any successor sequence.
+
+## F02 Stage B acceptance and UI foundation authorization (2026-12-08)
+
+[DR-F02-DRAFT-004 and DR-UI-FOUNDATION-002](../governance/approvals/OWNER_DECISIONS_2026-12-08_STAGE_B_AND_UI_IMPLEMENTATION.md) record owner acceptance after independent source/diff review of `e738270a2175602dd88a3df70d0182a2d6d1c608`. Stage A/B accepted for finite synthetic progression; CAT-B01 local evidence 85 Laravel passed/1 skip, 1,966 assertions and 70 Admin Web passed. Independent test execution and full Windows launcher NOT RUN; existing warnings recorded. CAT-B02 NOT RUN; 015 and F02-022/023 policy BLOCKED. No F02 DONE or operational gate closure. The next authorized slice is [UI-FOUNDATION-01](UI_FOUNDATION_01_IMPLEMENTATION_PROMPT.md), inserted at sequence 3a, limited to existing implemented client journeys and shared visual foundation. No F07/F06, live service, CI or deployment authorized. Earlier historical task states superseded only to this extent.
