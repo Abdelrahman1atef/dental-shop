@@ -397,3 +397,8 @@ The proposed IDs UIF-R01..R06 were absent from the current register and are reco
 - **UIF-R06 — DOCUMENTATION CORRECTED:** removed the duplicate handoff block and corrected navigation, target, dimension, artifact and inherited Flutter theme descriptions. Policy and operational gates are unchanged; CAT-B02 remains NOT RUN and F02-API-015/022/023 remain policy-blocked.
 
 The bounded UI implementation remains **READY_FOR_REVIEW** for its implemented local scope, pending independent review and explicit owner acceptance. Operational gates remain OPEN; no successor feature is authorized.
+
+
+## UI-FOUNDATION-01 — owner acceptance and next design (2026-12-08)
+
+[DR-UI-FOUNDATION-003](../governance/approvals/OWNER_DECISIONS_2026-12-08_UI_ACCEPTANCE.md) accepts the bounded synthetic UI implementation at `781906abb2b17f7c11a141709efdfebcc6364e2a` after independent source/diff review and explicit owner approval. Task APPROVED, not DONE. Local tests: 31 Customer Web, 71 Admin Web, 59 Flutter; independent execution/CI NOT RUN. Android debug APK FAIL, rendered UIF-02 NOT RUN, catalog anchor predicate and Flutter outlined-button contrast tracked for affected reuse, full Customer Web formatting follow-up retained. No operational gate closes. CAT-B02 NOT RUN; F02-API-015/022/023 policy BLOCKED. Sequence 4 F07/F06 integrated design only is authorized; no application implementation until separate approval. Earlier pending states are historical and superseded only within this scope.
