@@ -229,3 +229,8 @@
 ## Reviewed owner Figma export — 2026-12-08
 
 The four complete owner-supplied declaration exports are retained in the [local design reference](../design/figma-export-2026-12-08/README.md), with independently matched source Git blob hashes, 190 indexed AR/EN screen/state wrappers, variant details and explicit FIG-R01..07 conflict guardrails. UI-FOUNDATION-01 prompt now directs the agent to the actual source ranges. This is documentation/reference only, not visual runtime testing, a Figma edit, new business approval or a change to accepted scope. UI-FOUNDATION-01 remains TODO; all policy/operational gates unchanged.
+
+
+## UI-FOUNDATION-01 — owner acceptance and next design (2026-12-08)
+
+[DR-UI-FOUNDATION-003](../governance/approvals/OWNER_DECISIONS_2026-12-08_UI_ACCEPTANCE.md) accepts the bounded synthetic UI implementation at `781906abb2b17f7c11a141709efdfebcc6364e2a` after independent source/diff review and explicit owner approval. Task APPROVED, not DONE. Local tests: 31 Customer Web, 71 Admin Web, 59 Flutter; independent execution/CI NOT RUN. Android debug APK FAIL, rendered UIF-02 NOT RUN, catalog anchor predicate and Flutter outlined-button contrast tracked for affected reuse, full Customer Web formatting follow-up retained. No operational gate closes. CAT-B02 NOT RUN; F02-API-015/022/023 policy BLOCKED. Sequence 4 F07/F06 integrated design only is authorized; no application implementation until separate approval. Earlier pending states are historical and superseded only within this scope.
