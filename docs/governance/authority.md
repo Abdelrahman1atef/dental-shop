@@ -24,6 +24,8 @@
 | DR-F02-DRAFT-004 | Approved 2026-12-08: Stage B finite synthetic progression accepted; no F02 DONE or gate closure. [Decision](approvals/OWNER_DECISIONS_2026-12-08_STAGE_B_AND_UI_IMPLEMENTATION.md). |
 | DR-UI-FOUNDATION-002 | Approved 2026-12-08: bounded UI-FOUNDATION-01 implementation at sequence 3a, before purchasing/inventory; existing client journeys only. [Decision](approvals/OWNER_DECISIONS_2026-12-08_STAGE_B_AND_UI_IMPLEMENTATION.md). |
 | DR-UI-FOUNDATION-003 | Approved 2026-12-08: UI-FOUNDATION-01 accepted for synthetic progression only; remaining evidence tracked; sequence 4 F07/F06 design only authorized. [Decision](approvals/OWNER_DECISIONS_2026-12-08_UI_ACCEPTANCE.md). |
+| DR-F07-F06-001 | Approved 2026-12-08: bounded integrated design acceptance; controlled deltas and affected prerequisites remain open. [Decision](approvals/OWNER_DECISIONS_2026-12-08_F07_F06_STAGE_1.md). |
+| DR-F07-F06-002 | Approved 2026-12-08: Stage 1 synthetic procurement only, subject to prerequisite acceptance. No operational or successor-stage authorization. [Decision](approvals/OWNER_DECISIONS_2026-12-08_F07_F06_STAGE_1.md). |
 
 B-01/B-02 and C-02 are resolved business-policy decisions. Their historical questions must not be reopened. IDENTITY-03's approved Firebase design controls customer verification/recovery; its controlled implementation and runtime evidence remain separate. C-14 notification evidence remains open. Preserve all other cancellation, inventory, finance, review and release controls.
 
