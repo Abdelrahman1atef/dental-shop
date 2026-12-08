@@ -44,6 +44,7 @@ const catalogSession = (principal = "8801", context = "a") => ({
       "F14-API-022",
     ],
   },
+  purchasing_access: { read_operations: [], write_operations: [] },
   user: {
     id: principal,
     username: `owner-${principal}`,
@@ -196,6 +197,7 @@ it("limits a recovery session to enrollment", async () => {
             staff_security_management: false,
           },
           catalog_draft_access: { read_operations: [], write_operations: [] },
+          purchasing_access: { read_operations: [], write_operations: [] },
           user: {
             id: "1",
             username: "fixture",
@@ -605,6 +607,7 @@ it("fences an old pending catalog create across IdentityPanel logout and differe
       read_operations: ["F02-API-007"],
       write_operations: ["F02-API-009"],
     },
+    purchasing_access: { read_operations: [], write_operations: [] },
     user: {
       id: principal,
       username: principal === "8801" ? "owner" : "other-owner",

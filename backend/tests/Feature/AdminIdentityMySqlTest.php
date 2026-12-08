@@ -127,6 +127,63 @@ final class AdminIdentityMySqlTest extends TestCase
         $this->exchange('GET', self::BASE.'/me')->assertUnauthorized();
     }
 
+    public function test_synthetic_distributor_facts_require_exact_grants_and_preserve_canonical_contract(): void
+    {
+        $this->owner();
+        $this->exchange('GET', self::BASE.'/distributors')->assertForbidden();
+
+        $ownerId = DB::table('admin_users')->where('username', 'synthetic-owner')->value('id');
+        $now = now();
+        $staffId = DB::table('admin_users')->insertGetId(['username' => 'fixture-purchasing-staff',
+            'display_name' => 'Synthetic Purchasing Staff', 'password_hash' => password_hash('Synthetic staff password 2026', PASSWORD_ARGON2ID),
+            'status' => 'active', 'version' => 1, 'auth_version' => 1, 'created_at' => $now, 'updated_at' => $now]);
+        $roleId = DB::table('admin_roles')->insertGetId(['code' => 'fixture-purchasing', 'name' => 'Synthetic Purchasing',
+            'permission_codes' => json_encode(['PERM-05'], JSON_THROW_ON_ERROR), 'version' => 1, 'created_at' => $now, 'updated_at' => $now]);
+        DB::table('admin_role_assignments')->insert(['admin_user_id' => $staffId, 'role_id' => $roleId,
+            'assigned_by' => $ownerId, 'assigned_at' => $now, 'created_at' => $now, 'updated_at' => $now]);
+        $this->jar = [];
+        $this->exchange('GET', '/sanctum/admin/csrf-cookie')->assertNoContent();
+        $this->exchange('POST', self::BASE.'/auth/login', ['username' => 'fixture-purchasing-staff',
+            'password' => 'Synthetic staff password 2026'])->assertOk();
+        $this->exchange('GET', self::BASE.'/distributors')->assertForbidden();
+        $this->exchange('GET', self::BASE.'/distributors', extra: ['HTTP_AUTHORIZATION' => 'Bearer customer-fixture'])->assertUnauthorized();
+
+        $codes = ['PERM-05', 'F07-API-001', 'F07-API-002', 'F07-API-003', 'F07-API-004'];
+        DB::table('admin_roles')->where('id', $roleId)->update(['permission_codes' => json_encode($codes, JSON_THROW_ON_ERROR), 'version' => 2]);
+
+        $this->exchange('GET', self::BASE.'/me')->assertOk()
+            ->assertJsonPath('data.purchasing_access.read_operations', ['F07-API-001', 'F07-API-002'])
+            ->assertJsonPath('data.purchasing_access.write_operations', ['F07-API-003', 'F07-API-004']);
+        $key = Str::uuid()->toString();
+        $body = ['legal_name' => 'Synthetic Distributor', 'contact_details' => null];
+        $this->exchange('POST', self::BASE.'/distributors', $body + ['po_number' => 'UNSUPPORTED'],
+            ['HTTP_IDEMPOTENCY_KEY' => $key])->assertUnprocessable();
+        $this->exchange('POST', self::BASE.'/distributors', $body + ['terms_document_id' => '999999'],
+            ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertStatus(409)->assertJsonPath('code', 'POLICY_NOT_APPROVED');
+        $this->assertDatabaseCount('distributors', 0);
+
+        $created = $this->exchange('POST', self::BASE.'/distributors', $body,
+            ['HTTP_IDEMPOTENCY_KEY' => $key])->assertCreated()->assertJsonPath('data.status', 'pending');
+        $created->assertJsonMissingPath('data.currency');
+        $this->exchange('POST', self::BASE.'/distributors', $body,
+            ['HTTP_IDEMPOTENCY_KEY' => $key])->assertCreated()->assertJsonPath('data.id', $created->json('data.id'));
+        $this->exchange('POST', self::BASE.'/distributors', ['legal_name' => 'Changed'],
+            ['HTTP_IDEMPOTENCY_KEY' => $key])->assertStatus(409)->assertJsonPath('code', 'IDEMPOTENCY_CONFLICT');
+        $this->assertDatabaseCount('distributors', 1);
+        $this->assertSame(1, DB::table('audit_events')->where('event_type', 'purchasing.distributor_created')->count());
+
+        $id = $created->json('data.id');
+        $detail = $this->exchange('GET', self::BASE.'/distributors/'.$id)->assertOk();
+        $etag = $detail->headers->get('ETag');
+        $this->exchange('PATCH', self::BASE.'/distributors/'.$id, ['legal_name' => 'Updated Distributor'],
+            ['HTTP_IF_MATCH' => '"distributor-'.$id.'-v9"'])->assertStatus(412)->assertJsonPath('code', 'VERSION_CONFLICT');
+        $this->exchange('PATCH', self::BASE.'/distributors/'.$id, ['legal_name' => 'Updated Distributor'],
+            ['HTTP_IF_MATCH' => $etag])->assertOk()->assertJsonPath('data.version', 2);
+        $this->assertSame(1, DB::table('audit_events')->where('event_type', 'purchasing.distributor_updated')->count());
+        DB::table('admin_role_assignments')->where('admin_user_id', $staffId)->update(['revoked_at' => now(), 'revoked_by' => $ownerId]);
+        $this->exchange('GET', self::BASE.'/distributors')->assertForbidden();
+    }
+
     public function test_catalog_category_and_sku_stage_a_contracts_and_receipts(): void
     {
         $this->owner();

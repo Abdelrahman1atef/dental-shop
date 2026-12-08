@@ -20,6 +20,13 @@ final class AdminIdentity
 
     private const CATALOG_STAGE_B_WRITE = ['F02-API-018', 'F02-API-020', 'F02-API-021', 'F14-API-022'];
 
+    private const PURCHASING_SOURCE_PERMISSIONS = [
+        'F07-API-001' => ['PERM-05'],
+        'F07-API-002' => ['PERM-05'],
+        'F07-API-003' => ['PERM-05'],
+        'F07-API-004' => ['PERM-05'],
+    ];
+
     public const COOKIE = '__Host-dental-admin';
 
     public const CSRF = '__Host-dental-admin-csrf';
@@ -146,6 +153,66 @@ final class AdminIdentity
         $codes = json_decode($role->permission_codes, true, flags: JSON_THROW_ON_ERROR);
 
         return is_array($codes) && in_array($permission, $codes, true);
+    }
+
+    /** The operation code is an explicit grant; role names never imply it. */
+    public function currentPurchasingGrant(stdClass $user, string $operation): bool
+    {
+        $required = self::PURCHASING_SOURCE_PERMISSIONS[$operation] ?? null;
+        if ($required === null) {
+            return false;
+        }
+
+        // Resolve candidate IDs, then use current reads in role-ID order so
+        // grant checks follow the same role -> assignment lock direction.
+        $roleIds = DB::table('admin_role_assignments')->where('admin_user_id', $user->id)
+            ->whereNull('revoked_at')->orderBy('role_id')->pluck('role_id');
+
+        foreach ($roleIds as $roleId) {
+            $role = DB::table('admin_roles')->where('id', $roleId)->lockForUpdate()->first();
+            $assignment = DB::table('admin_role_assignments')->where('admin_user_id', $user->id)
+                ->where('role_id', $roleId)->whereNull('revoked_at')->lockForUpdate()->first();
+            if (! $role || ! $assignment) {
+                continue;
+            }
+            $codes = json_decode($role->permission_codes, true, flags: JSON_THROW_ON_ERROR);
+            if (is_array($codes) && in_array($operation, $codes, true)
+                && array_intersect($required, $codes) !== []) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** UI projection is advisory; every request repeats the locked grant check. */
+    public function purchasingProjection(stdClass $user, stdClass $session): array
+    {
+        $read = [];
+        $write = [];
+        $mfaRequired = $user->mfa_initialized_at !== null || $this->owner($user);
+        if ($session->stage === 'active' && (! $mfaRequired || $this->proof($session, 'mfa'))) {
+            foreach (self::PURCHASING_SOURCE_PERMISSIONS as $operation => $required) {
+                $granted = DB::table('admin_role_assignments as assignment')
+                    ->join('admin_roles as role', 'role.id', '=', 'assignment.role_id')
+                    ->where('assignment.admin_user_id', $user->id)->whereNull('assignment.revoked_at')
+                    ->whereRaw('JSON_CONTAINS(role.permission_codes, JSON_QUOTE(?))', [$operation])
+                    ->get(['role.permission_codes'])->contains(function (stdClass $role) use ($required): bool {
+                        $codes = json_decode($role->permission_codes, true);
+
+                        return is_array($codes) && array_intersect($required, $codes) !== [];
+                    });
+                if ($granted) {
+                    if (in_array($operation, ['F07-API-001', 'F07-API-002'], true)) {
+                        $read[] = $operation;
+                    } else {
+                        $write[] = $operation;
+                    }
+                }
+            }
+        }
+
+        return ['read_operations' => $read, 'write_operations' => $write];
     }
 
     public function bootstrap(string $username, string $name, string $password): void
@@ -339,7 +406,8 @@ final class AdminIdentity
                 ? Carbon::parse($session->mfa_verified_at)->addSeconds(config('admin_identity.fresh'))->toISOString() : null,
             'owner_security_access' => ['staff_onboarding' => $permitted,
                 'staff_recovery' => $permitted, 'staff_security_management' => $permitted],
-            'catalog_draft_access' => ['read_operations' => $readOperations, 'write_operations' => $writeOperations]];
+            'catalog_draft_access' => ['read_operations' => $readOperations, 'write_operations' => $writeOperations],
+            'purchasing_access' => $this->purchasingProjection($user, $session)];
     }
 
     public function revokeAccess(stdClass $user): void

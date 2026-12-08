@@ -55,6 +55,7 @@ const session: AdminSession = {
   fresh_mfa_expires_at: null,
   owner_security_access: noAccess,
   catalog_draft_access: noCatalogAccess,
+  purchasing_access: { read_operations: [], write_operations: [] },
 };
 const envelope = <T,>(data: T) => ({
   status: 200,

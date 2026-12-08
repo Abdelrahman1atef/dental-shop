@@ -9,6 +9,7 @@ import {
   DraftCatalog,
 } from "@/features/catalog/DraftCatalog";
 import { clearCatalogEvidenceIntents } from "@/features/catalog/CatalogEvidencePanel";
+import { DistributorPanel } from "@/features/purchasing/DistributorPanel";
 
 type DisplayCode = {
   kind: "recovery" | "emergency" | "activation" | "staff";
@@ -125,6 +126,9 @@ export function IdentityPanel() {
                       response.catalog_draft_access.read_operations,
                     write_operations: [],
                   },
+              purchasing_access: mfaExpired
+                ? { read_operations: [], write_operations: [] }
+                : response.purchasing_access,
             }
           : response;
       if (mfaExpired || freshMfaExpired) clearProtected();
@@ -218,6 +222,7 @@ export function IdentityPanel() {
               staff_security_management: false,
             },
             catalog_draft_access: { read_operations: [], write_operations: [] },
+            purchasing_access: { read_operations: [], write_operations: [] },
           });
         }
         void refresh();
@@ -1183,6 +1188,12 @@ export function IdentityPanel() {
                 access={session.catalog_draft_access}
                 scope={`${session.user.id}:${session.session_context}`}
                 onAuthorizationFailure={refresh}
+              />
+            )}
+            {session.stage === "active" && (
+              <DistributorPanel
+                access={session.purchasing_access}
+                scope={`${session.user.id}:${session.session_context}`}
               />
             )}
           </>

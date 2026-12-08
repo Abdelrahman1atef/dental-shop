@@ -6,6 +6,14 @@
 
 # Engineering changelog
 
+## 2026-12-08 — F07 Stage 1 bounded synthetic distributor foundation
+
+- Added the synthetic-only canonical `distributors` table and F07-API-001..004 routes for permission-aware list/detail/create/fact edit; evidence-bearing mutations remain fail-closed.
+- Added per-operation purchasing session projection and exact PERM-05 checks, scoped create idempotency, current principal/session/MFA authorization, ETags, and append-only audit events.
+- Added a permission-aware AR/EN distributor panel; no quote, PO, cost or review workflow is exposed.
+- Corrected prerequisite documentation for canonical POInput/server-generated PO number/EGP, S03 lock order and proposed typed pre-parent procurement-evidence lifecycle. D-F07-01/02/05 and D-F14-01 remain unaccepted proposals.
+- Verification and limitations are in the dated F07 Stage 1 section of [TEST_EVIDENCE](TEST_EVIDENCE.md). All operational gates remain open.
+
 ## 2026-12-08 — UI-FOUNDATION-01 implementation
 
 - Applied semantic teal/neutral tokens and responsive visual primitives to Customer Web and Super Admin, including existing authentication/account and permission-scoped identity/catalog/evidence journeys.

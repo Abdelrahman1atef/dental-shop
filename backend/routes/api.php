@@ -7,6 +7,7 @@ use App\Identity\AuditIdentityFailures;
 use App\Identity\Customer\AuthenticateCustomer;
 use App\Identity\Customer\CustomerIdentityController;
 use App\Identity\Customer\ResolveFirebaseIdentity;
+use App\Purchasing\DistributorController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('auth')->controller(CustomerIdentityController::class)->group(function (): void {
@@ -64,5 +65,11 @@ if (app()->environment('testing') && config('admin_identity.enabled')) {
         Route::post('skus/{id}/media', 'uploadMedia')->name('F02-API-020');
         Route::delete('skus/{id}/media/{media_id}', 'unlinkMedia')->name('F02-API-021');
         Route::get('skus/{id}/media/{media_id}/preview', 'preview')->name('F02-API-026');
+    });
+    Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(DistributorController::class)->group(function (): void {
+        Route::get('distributors', 'index')->name('F07-API-001');
+        Route::get('distributors/{id}', 'show')->name('F07-API-002');
+        Route::post('distributors', 'store')->name('F07-API-003');
+        Route::patch('distributors/{id}', 'update')->name('F07-API-004');
     });
 }

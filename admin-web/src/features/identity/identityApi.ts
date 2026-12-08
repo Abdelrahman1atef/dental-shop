@@ -45,6 +45,10 @@ const session = z.object({
       z.string().regex(/^(F02-API-0(0[9]|1[03]|14|18|20|21)|F14-API-022)$/),
     ),
   }),
+  purchasing_access: z.object({
+    read_operations: z.array(z.string().regex(/^F07-API-00[12]$/)),
+    write_operations: z.array(z.string().regex(/^F07-API-00[34]$/)),
+  }),
 });
 const code = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 const password = z

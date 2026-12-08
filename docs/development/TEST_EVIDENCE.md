@@ -879,3 +879,28 @@ The final corrected commit SHA is recorded in the owner handoff after commit/pus
 | Changed-file secret-pattern scan | Exit 1 with no matches (no credential/password/secret/private-key/API-key/token assignment patterns in new prerequisite artifact). |
 
 No synthetic evidence or operational readiness is claimed. CAT-B02 remains NOT RUN; F02-API-015/022/023 remain policy BLOCKED; all operational gates remain OPEN. Independent review and explicit delta acceptance are required before application implementation.
+
+## F07 Stage 1 bounded synthetic distributor scope (2026-12-08)
+
+**Baseline:** `ba97d6ac0df6b0b46cb1766243273e8674996a43` (local `main` and `origin/main` matched at start). **Scope:** F07-API-001..004 only: canonical distributor list/detail/create/fact edit. No F07-005..017 operation is enabled. Owner `storage/` remained untracked and untouched.
+
+| Command/check | Result |
+|---|---|
+| `npm test` in `admin-web` | PASS, 7 test files, 75 tests. Includes four DistributorPanel/MSW cases for capability-gated navigation, session-scope clearing and stable idempotent retry. |
+| `npm run lint`; `npm run typecheck` in `admin-web` | PASS, exit 0. Session fixtures updated for the additive `purchasing_access` projection. |
+| `npm run build` in `admin-web` | PASS, exit 0. Existing Rollup warnings about comment annotations in installed Zod package sources; bundle 496.44 kB JS / 157.10 kB gzip. |
+| `npx prettier --check` on all changed Admin Web source/test files | PASS, all files formatted. Full-app formatter was not run. |
+| `php -l` on changed AdminIdentity, DistributorController, migration, API routes and AdminIdentityMySqlTest | PASS, 5 files. |
+| `vendor/bin/pint` then `vendor/bin/pint --test` on the five changed PHP files | Initial `--test` identified style in the new controller; Pint applied the configured fixers and the final `--test` passed. |
+| `APP_ENV=testing ADMIN_IDENTITY_SYNTHETIC=true php artisan route:list --path=admin/distributors` | PASS; exactly F07-API-001..004 registered in the synthetic testing environment. No database access in route registration. |
+| `php artisan test` under the default SQLite test profile | PASS: 87 tests, 15 passed, 72 skipped, 51 assertions. MySQL-specific suites are skipped without explicit isolated-MySQL opt-in. |
+| Focused `php artisan test --filter=test_synthetic_distributor_facts_require_exact_grants_and_preserve_canonical_contract` under default profile | SKIPPED (1): requires isolated MySQL. No API behavior assertion was executed. |
+| Explicit isolated migration/test attempt with APP_ENV=testing, synthetic admin, `127.0.0.1:3308/dental_shop_test`, `dental_test` | NOT RUN: migration failed before execution with SQLSTATE[HY000] [2002], connection actively refused at 127.0.0.1:3308. TCP probes to 3308, 3309, 3310, 3311 and 3313 all returned false. No service was started, upgraded, or reconfigured. |
+| `python docs/audit/validate_docs.py` | PASS, exit 0; source inventory validated. Seven historical F01 literal differences remain and F01 source was not changed. |
+| `python docs/audit/test_openapi_coverage.py` | PASS, exit 0; 23 tooling tests. This does not assert runtime route coverage. |
+| `python docs/audit/validate_foundation.py` | PASS, exit 0; 1,134 local link targets across 177 Markdown files; 274 operations, 144 requirements/rules, 90 test references. Draft OpenAPI coverage 42/285; release gates are still OPEN/BLOCKED as registered. |
+| `git diff --check` | PASS, exit 0; Git emitted expected working-copy LF-to-CRLF notices for files under configured Windows attributes. |
+
+**Condition dispositions:** POInput documentation now follows S02 `{distributor_id,items}`; PO number and EGP are server-generated, and unsupported client `po_number` is covered by a MySQL test that is presently NOT RUN. Scoped I commands lock the idempotency key before current principal/session/grant/MFA; future PO lock ordering is documented but not executable because PO routes are absent. D-F14-01 remains a controlled proposal specifying typed actor-bound single-use pre-parent staging, expiry, hash/scan and subject binding; no procurement evidence route or F14 catalog grant was broadened. F07-001..004 use exact operation capability plus PERM-05; no role-label authority or owner wildcard. F07-005 remains default-deny.
+
+**Not confirmed:** the distributor migration, feature-test behavior, MySQL constraints, populated upgrade, clean install, FK/unique lock effects and independent connection/process races. Rendered browser/device evidence was not requested or claimed; Admin Web evidence here is automated MSW/RTL. Synthetic application scope is READY_FOR_REVIEW only. DEP-004/014 and all operational gates remain open; CAT-B02 NOT RUN; F02-API-015/022/023 remain policy BLOCKED. Independent review is pending.
