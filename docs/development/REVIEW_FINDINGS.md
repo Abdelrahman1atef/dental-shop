@@ -406,3 +406,21 @@ The bounded UI implementation remains **READY_FOR_REVIEW** for its implemented l
 ## F07/F06 integrated design (2026-12-08)
 
 No new application finding is asserted because F06/F07 have no runtime implementation at reviewed baseline `b7e43e5898d7b1067f9577561074c7765ac563b0`; API IDs/DTOs are registered proposals only. The integrated design is submitted **READY_FOR_REVIEW — DESIGN ONLY** at [F07_F06_INTEGRATED_DESIGN_PROPOSED.md](F07_F06_INTEGRATED_DESIGN_PROPOSED.md). UIF-R01..R06 remain governed by DR-UI-FOUNDATION-003; this design carries the exact catalog list-grant predicate and contrast/evidence limits forward without claiming code corrections. Independent review must reconcile operation DTOs and dependency classifications against current source. No task DONE, gate closure, F07/F06 implementation authorization or operational proof is inferred. Documentation checks and limitations are recorded in [TEST_EVIDENCE](TEST_EVIDENCE.md#f07f06-integrated-design-only-2026-12-08).
+
+
+## F07/F06 consolidated design-review corrections (2026-12-08)
+
+The independent review of submission `2fd5f2732eab8a43f8ce765dc876fdbf72075389` returned CHANGES_REQUIRED (design only). Proposed IDs INV-R01..R08 were checked against the existing findings register and are recorded here as design correction dispositions, not application defects. The focused documentation revision resolves the requested design gaps; it does not imply owner acceptance or authorize code.
+
+| Finding | Disposition |
+|---|---|
+| INV-R01 — preserve physical authority | RESOLVED IN DESIGN: §5 maps canonical effective S01 tables, types, nullability, constraints, FKs, indexes and version/ownership; alternative physical names withdrawn. Proposed deltas are isolated. |
+| INV-R02 — reconcile 39 API contracts | RESOLVED IN DESIGN: §6 lists all exact indexed F06/F07 operations, source flags, DTOs, permission source, ETag/replay/error semantics and stage boundaries. No runtime/registry change. |
+| INV-R03 — immutable PO approval/history | RESOLVED IN DESIGN: canonical content hash, version/revision distinction, append-only approval/rejection, draft-only edits, commitment proof/time guards and focused acceptance cases documented. |
+| INV-R04 — protected reservation/systemic hold | RESOLVED IN DESIGN: hard reserved subset invariant, blocked lot eligibility behavior, protected exception lifecycle and numeric race cases documented; no clamping or implicit release. F03 is not implemented. |
+| INV-R05 — deterministic lock graph | RESOLVED IN DESIGN: canonical S03 root ranks, per-command locks, implicit FK locks, retry/rollback and concrete independent-process races documented. No execution claimed. |
+| INV-R06 — count/recount/adjustment | RESOLVED IN DESIGN: observation vs physical effect, recount history, independent checker, positive/negative/zero examples and safe hold path gap documented. F06-021/022, typed hold history and recount-history delta remain controlled proposals. |
+| INV-R07 — permissions and typed evidence | RESOLVED IN DESIGN: exact PERM source or default-deny mapping per operation, action-specific current MFA and typed evidence prerequisite documented. F14 catalog evidence is not purchasing authority. |
+| INV-R08 — downstream compatibility/stages | RESOLVED IN DESIGN: FEFO tie-break, alert operation separation, dependency classifications, TC-X001/TC-X008 mapping and synthetic/prerequisite/policy boundaries documented. |
+
+The document and all operational gates remain **OPEN** for independent review and owner decision. MySQL migrations, app tests/builds, UI runtime evidence, CI and production evidence are **NOT RUN**. CAT-B02 remains NOT RUN; F02-API-015/022/023 remain policy BLOCKED. No F07/F06 feature is DONE or implementation-approved.

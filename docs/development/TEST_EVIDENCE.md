@@ -842,3 +842,24 @@ Documentation and repository hygiene checks on the final design/documentation wo
 | Application/runtime checks | NOT RUN, by design; no application code changed. |
 
 Preserve CAT-B02 **NOT RUN**, F02-API-015 and 022/023 **policy BLOCKED**, and every operational gate **OPEN**.
+
+
+## F07/F06 consolidated design-review corrections (2026-12-08)
+
+**Reviewed submission:** `2fd5f2732eab8a43f8ce765dc876fdbf72075389` (main and origin/main matched at correction start). **Scope:** documentation only; no application source, migration, OpenAPI contract, runtime operation, permission seed, provider, CI or deployment was changed. The final record remains READY_FOR_REVIEW — DESIGN ONLY pending independent review and explicit owner authorization.
+
+The corrected design is [F07_F06_INTEGRATED_DESIGN_PROPOSED.md](F07_F06_INTEGRATED_DESIGN_PROPOSED.md). It resolves proposed INV-R01..R08 in design: effective S01 physical mapping, exact 39 indexed operations, PO history/hash, protected reservations, canonical S03 locks, count/recount, exact permissions/evidence prerequisites and stage-specific dependency boundaries. D-F07-01..05, D-F06-01..03, D-F14-01 and the operation-grant mapping remain proposals; no route/schema change is authorized. The catalog migration currently permits `draft/review/published/disabled` publication states; this repository contains no committed operational SKU rows or seeder. Test-only SKU codes remain synthetic, and the owner database was not queried.
+
+| Command | Actual result |
+|---|---|
+| `python docs/audit/validate_docs.py` | Exit 0. 75 FR, 69 BR, 90 source tests, 64 entities, 353 fields, 50 relationships, 40 dependencies; no field attribute mismatches, no broken navigation links, 15 audit tooling hashes unchanged. Existing semantic validator reports 7 literal F01 FR-ACC-005/BR-069 narrative differences; F01 source was not changed. Semantic acceptance is explicitly incomplete. |
+| `python docs/audit/test_openapi_coverage.py` | Exit 0; 23 operation-registry/pagination coverage validator tests passed. This checks progressive draft coverage, not F07/F06 runtime implementation. |
+| Scripted comparison of design operation rows with `docs/architecture/api-operation-index.json` | 39/39 F06/F07 IDs, methods, paths, auth classes, and exact I/V/G/L flags matched; zero missing/extra/mismatched rows. Request/response semantics were cross-read against S02 §5. |
+| `python docs/audit/validate_foundation.py` | PASS, exit 0. 1,110 local link targets across 175 Markdown files and S01 digest; 274 source operations, 144 requirements/rules, 90 test references, agent catalog, foundation navigation and draft JSON validated. OpenAPI reports 42/285 defined, 243 incomplete (67 S02 G-flagged), expected progressive coverage; runtime coverage is not measured. Existing release dependencies are reported BLOCKED/OPEN. |
+| `git diff --check` | PASS (exit 0); no whitespace errors in tracked edits. |
+| Changed-document secret/pattern inspection | No credentials or private key material added. Existing historic test database configuration text is not part of this correction diff. Owner `storage/` remains untracked and untouched. |
+| Laravel/MySQL migrations/process races, React tests/build, Flutter checks/build, browser/emulator/rendered UI, CI, providers/deployment | **NOT RUN**, as required for this design-only correction. No application test result, screenshot or operational evidence is claimed. |
+
+**Limits and gates:** synthetic F07/F06 cases are proposed, not executed. Evidence authorization and exact operation grants are prerequisites; F07-005 and F06-003 remain default-deny; F06-021/022 and all schema/DTO/evidence deltas are not approved. DEP-003/004/014 remain pre-launch blocking only for their real operational effects; conditional dependencies remain open for their affected behaviors. All policy/operational gates remain OPEN; CAT-B02 remains NOT RUN; F02-API-015 and F02-API-022/023 remain policy BLOCKED.
+
+The final corrected commit SHA is recorded in the owner handoff after commit/push verification.

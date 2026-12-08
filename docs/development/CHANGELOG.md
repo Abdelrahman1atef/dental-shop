@@ -1,3 +1,9 @@
+## 2026-12-08 — F07/F06 design review correction
+
+- Corrected the integrated purchasing/receiving/QC/inventory proposal against effective S01 v1.2, S02 exact operation contracts, S03 lock groups, permissions and current dependency classifications.
+- Added the exact 39-operation matrix, canonical physical-table mapping, controlled delta register, protected reservation and count invariants, typed evidence prerequisite, and staged synthetic/operational boundaries.
+- Updated task/status/review/roadmap/evidence records. Documentation only; no application code, migrations, runtime routes, permission seeds, tests, builds, CI or operational gates changed. READY_FOR_REVIEW — DESIGN ONLY; independent review and explicit implementation authorization remain required.
+
 # Engineering changelog
 
 ## 2026-12-08 — UI-FOUNDATION-01 implementation

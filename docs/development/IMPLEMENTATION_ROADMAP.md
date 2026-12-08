@@ -121,3 +121,8 @@ UI-FOUNDATION-01 remains READY_FOR_REVIEW for its implemented client UI scope. T
 ## Sequence 4 — F07/F06 integrated design handoff (2026-12-08)
 
 [Integrated proposed design](F07_F06_INTEGRATED_DESIGN_PROPOSED.md) is **READY_FOR_REVIEW — DESIGN ONLY** at inspected main baseline `b7e43e5898d7b1067f9577561074c7765ac563b0`. It records actual absence of F07/F06 runtime code and proposes a dependency-aware procurement → custody/QC → count/correction sequence, with cost/alert behavior isolated behind its own evidence gates. This roadmap note does not authorize implementation. Independent design review and explicit owner implementation authorization are required before any application change. CAT-B02 remains NOT RUN, F02-API-015/022/023 remain policy BLOCKED, and all operational gates remain OPEN.
+
+
+### Sequence 4 — consolidated design corrections (2026-12-08)
+
+The `2fd5f2732eab8a43f8ce765dc876fdbf72075389` submission received CHANGES_REQUIRED. The single corrected design is now submitted **READY_FOR_REVIEW — DESIGN ONLY** with INV-R01..R08 dispositions. It maps canonical S01 entities and all 39 S02 operations, adds no approved routes or grants, and makes typed evidence, count-dispute authority, DEP-014 and policy gates explicit stage prerequisites. The recommended order remains procurement/PO integrity → receipt/quarantine/lot hold/QC → count/recount/independent adjustment → gated landed costs/alerts. Synthetic test work is separately bounded and does not prove operational readiness. Application implementation remains unauthorized pending independent design review and explicit owner authorization. All gates remain OPEN; CAT-B02 NOT RUN; F02-API-015/022/023 policy BLOCKED.
