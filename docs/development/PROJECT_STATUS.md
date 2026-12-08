@@ -2,17 +2,17 @@
 
 | Field | Current state |
 | --- | --- |
-| Phase | F02-DRAFT-01 Stage A/B APPROVED for synthetic progression; UI-FOUNDATION-01 READY_FOR_REVIEW pending independent review and owner acceptance |
+| Phase | F02 Stage A/B and UI-FOUNDATION-01 APPROVED for synthetic progression; sequence 4 F07/F06 integrated design authorized |
 | Repository | [Private dental-shop repository](https://github.com/Abdelrahman1atef/dental-shop) |
 | Reviewed baseline | [`9a828daa6db8f5cddc33846fe0745cbe20495410`](https://github.com/Abdelrahman1atef/dental-shop/commit/9a828daa6db8f5cddc33846fe0745cbe20495410), tree `41f66d01adec4c5f40e56a0d1fe1b94842f44c2b`, 335 tracked files. Baseline verified independently. Implementation authorization remains separate. |
 | Baseline CI | [Foundation run 47522894299](https://github.com/Abdelrahman1atef/dental-shop/actions/runs/47522894299), successful for all five jobs, including PHP 8.4 with isolated MySQL. |
-| Current task | UI-FOUNDATION-01 visual corrections implemented across Customer Web, Customer Mobile and Super Admin and submitted READY_FOR_REVIEW with Android APK and rendered visual evidence unresolved; independent review and owner acceptance pending. [Implementation record](../design/UI_FOUNDATION_01_IMPLEMENTATION.md), [prompt](UI_FOUNDATION_01_IMPLEMENTATION_PROMPT.md), [evidence](TEST_EVIDENCE.md#ui-foundation-01-focused-final-acceptance-2026-12-08). |
+| Current task | F07/F06 integrated purchasing, receiving, QC and inventory design only; no application implementation authorized. [DR-UI-FOUNDATION-003](../governance/approvals/OWNER_DECISIONS_2026-12-08_UI_ACCEPTANCE.md). |
 | Reference and current source | IDENTITY-03 accepted synthetic baseline [`c1c3a4e5fdd60f4ffce2865665c579571a68eec2`](https://github.com/Abdelrahman1atef/dental-shop/commit/c1c3a4e5fdd60f4ffce2865665c579571a68eec2); subsequent documentation-only acceptance and design preparation. |
 | Review state | IDENTITY-03 APPROVED for synthetic progression by independent source review and owner acceptance on 2026-12-07. ID03-R01, F-SYN-01..03 and tracked FA-30 accepted within that scope. [Review record](REVIEW_FINDINGS.md#identity-03--owner-acceptance-for-synthetic-progression-2026-12-07). Local evidence remains distinct from independent execution and CI; no operational gate closed. |
 | Firebase project registration | Owner-directed client app registrations exist in project `dental-shop-1f31a`: Customer Web `1:603405248810:web:e70ebcd8b038163f3bd653`; Android `1:603405248810:android:04135b0d00979bbc3bd653` (`com.dentalshop.customer`). No provider, OAuth, domain, email, or production authentication configuration was enabled. iOS was not registered because the repository bundle identifier is still a placeholder. |
 | Remaining gates | DEP-016, DEP-017, DEP-018, DEP-022 operational evidence, S03-G03/S04-G03 topology, S04-G01/F14-API-013, DG-06, provider/OAuth/email configuration, privacy/legal and deployment evidence remain open. Emulator/production-provider, real browser/device and CI evidence are not inferred from local synthetic checks. |
 | Planned communications | F13 decision `DR-F13-COMMS-001` approves provider direction only; see [communications plan](F13_COMMUNICATIONS_PLAN.md). No F13 implementation starts in this slice. |
-| Next recommended slice | Independent review and owner acceptance of UI-FOUNDATION-01. F02-API-015 and 022/023 remain policy-blocked; CAT-B02 NOT RUN. No F07/F06 or other business feature authorized. All operational gates OPEN. |
+| Next recommended slice | Produce and review the integrated F07/F06 proposed design; obtain explicit design and implementation authorization before coding. F02-API-015 and 022/023 policy-blocked; CAT-B02 NOT RUN; all operational gates OPEN. |
 
 Keep the accepted baseline and submitted code SHA distinct. Report resulting branch HEAD in the owner handoff and record local results and the CI disposition under the 2026-12-06 override.
 
@@ -74,3 +74,8 @@ The owner Windows launcher remains NOT RUN and is tracked as owner-local smoke/o
 ## Reviewed owner Figma export — 2026-12-08
 
 The four complete owner-supplied declaration exports are retained in the [local design reference](../design/figma-export-2026-12-08/README.md), with independently matched source Git blob hashes, 190 indexed AR/EN screen/state wrappers, variant details and explicit FIG-R01..07 conflict guardrails. UI-FOUNDATION-01 prompt now directs the agent to the actual source ranges. This is documentation/reference only, not visual runtime testing, a Figma edit, new business approval or a change to accepted scope. UI-FOUNDATION-01 remains TODO; all policy/operational gates unchanged.
+
+
+## UI-FOUNDATION-01 — owner acceptance and next design (2026-12-08)
+
+[DR-UI-FOUNDATION-003](../governance/approvals/OWNER_DECISIONS_2026-12-08_UI_ACCEPTANCE.md) accepts the bounded synthetic UI implementation at `781906abb2b17f7c11a141709efdfebcc6364e2a` after independent source/diff review and explicit owner approval. Task APPROVED, not DONE. Local tests: 31 Customer Web, 71 Admin Web, 59 Flutter; independent execution/CI NOT RUN. Android debug APK FAIL, rendered UIF-02 NOT RUN, catalog anchor predicate and Flutter outlined-button contrast tracked for affected reuse, full Customer Web formatting follow-up retained. No operational gate closes. CAT-B02 NOT RUN; F02-API-015/022/023 policy BLOCKED. Sequence 4 F07/F06 integrated design only is authorized; no application implementation until separate approval. Earlier pending states are historical and superseded only within this scope.
