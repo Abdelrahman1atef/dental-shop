@@ -278,3 +278,11 @@ Added one proposed, implementation-ready integrated design covering source trace
 - Recorded independent GREEN disposition for the prior F07-API-001..004 synthetic scope separately from local execution and owner acceptance. Historical prerequisite-only MySQL NOT RUN evidence remains intact and is superseded only by the later local MySQL section.
 - Added a finite controlled proposal for F14-API-034..036 and D-F07-03, withdrawing noncanonical F14-PROC operation labels. No quote/evidence routes, migrations, grants, registry entries, PO behavior, F06 work or operational gates changed.
 - See [continuation evidence](TEST_EVIDENCE.md#f07-stage-01-distributor-acceptance-and-procurement-evidence-quote-prerequisites-2026-12-08); deltas remain unavailable pending independent review and exact controlled acceptance.
+
+
+## 2026-12-08 — F07 quote/evidence controlled proposal correction
+
+- Corrected the proposed evidence operation classes, permission/read-scope predicates, canonical pagination response, replay DTO variants, and HTTP authorization distinctions.
+- Removed a cleanup worker/claim schema because current private storage refuses deletion while evidence metadata references a blob; expiry denies access and retains the object pending DEP-017. Added the F07-004 bound-evidence replacement restriction.
+- Removed the unsupported approved-distributor quote-recording guard. Made F07-009 comparison status deterministic until DEP-033 criteria exist and removed raw pack-text mismatch as proof.
+- Documentation only. No operation registry, OpenAPI, route, grant, schema or application behavior changed. Explicit controlled owner acceptance remains required.

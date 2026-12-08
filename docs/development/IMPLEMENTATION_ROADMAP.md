@@ -148,3 +148,8 @@ The focused independent review correction addresses F07-R01..R05 for F07-API-001
 ### F07 Stage 1 continuation — distributor acceptance and quote/evidence prerequisites (2026-12-08)
 
 Independent review of `8f07bc4134f27ac94101814d03043146bc9a1aee` is GREEN for bounded synthetic F07-API-001..004 source scope. R05-A/B corrections are submitted for independent recheck. The next quote slice is not implementation-authorized: the prerequisite artifact withdraws `F14-PROC-*` candidate labels, proposes F14-API-034..036 evidence operations and an additive F07-009 comparison DTO, and preserves F07-008's canonical evidence-ID request shape. Obtain controlled acceptance for D-F14-PROC-01/02 and D-F07-03 before routes/schema/grants. F07-005 stays default-deny; D-F07-01/02/05, PO and later work remain outside this boundary. No operational gates close. Exact local evidence and NOT RUN boundaries: [TEST_EVIDENCE](TEST_EVIDENCE.md#f07-stage-01-distributor-acceptance-and-procurement-evidence-quote-prerequisites-2026-12-08).
+
+
+### F07 Stage 1 quote/evidence controlled acceptance boundary (2026-12-08)
+
+The current continuation corrected the proposed F14-API-034..036 evidence contracts, staging lifecycle and F07-009 comparison projection. It did not register or implement them. The independent GREEN review is limited to distributor APIs 001..004. Next action is explicit owner acceptance of corrected D-F14-PROC-01/02 and D-F07-03; no repeated broad design round is needed. Until that exact acceptance, do not add operation registry entries, OpenAPI paths, routes, grants or schema. DEP-017 controls retention/deletion, DEP-033 controls comparison criteria. F07-005 remains default-deny; PO and F06 stages remain outside current authority.
