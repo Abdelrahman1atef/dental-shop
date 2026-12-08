@@ -863,3 +863,19 @@ The corrected design is [F07_F06_INTEGRATED_DESIGN_PROPOSED.md](F07_F06_INTEGRAT
 **Limits and gates:** synthetic F07/F06 cases are proposed, not executed. Evidence authorization and exact operation grants are prerequisites; F07-005 and F06-003 remain default-deny; F06-021/022 and all schema/DTO/evidence deltas are not approved. DEP-003/004/014 remain pre-launch blocking only for their real operational effects; conditional dependencies remain open for their affected behaviors. All policy/operational gates remain OPEN; CAT-B02 remains NOT RUN; F02-API-015 and F02-API-022/023 remain policy BLOCKED.
 
 The final corrected commit SHA is recorded in the owner handoff after commit/push verification.
+
+## F07-STAGE-01 prerequisite package (2026-12-08)
+
+**Disposition:** READY_FOR_REVIEW — PREREQUISITES ONLY. **Baseline:** local `main` synchronized to `25820242c870166b0dfe04875cf59514ce21328f`; `storage/` remained untracked and untouched. The package is [F07_STAGE_01_PREREQUISITES_PROPOSED.md](F07_STAGE_01_PREREQUISITES_PROPOSED.md). No application, schema, registry, permission or route files changed.
+
+| Check | Result |
+|---|---|
+| Source inspection | Confirmed canonical S02/index entries F07-API-001..017; no corresponding runtime route/service/migration/grant/UI. Existing F14 upload/detail/download remain catalog-scoped. No owner DB/3309 access. |
+| Application tests, MySQL migrations/races, React tests/build, browser/rendered UI, CI, providers/deployment | **NOT RUN**; no implementation occurred and this submission is the prerequisite-only review boundary. |
+| `python docs/audit/validate_docs.py` | Exit 0; 75 FR, 69 BR, 90 source tests, 64 entities, 353 fields, 50 relationships, 37 GAP records, 40 dependencies; no field-attribute mismatches or broken links. Seven existing F01 FR-ACC-005/BR-069 literal differences remain; F01 was not changed. |
+| `python docs/audit/test_openapi_coverage.py` | Exit 0; 23 tests passed. This validates registry/pagination tooling, not runtime F07 coverage. |
+| `python docs/audit/validate_foundation.py` | Exit 0; 1,132 local link targets across 177 Markdown files and S01 source digest; 274 operations, 144 requirements/rules, 90 test references; OpenAPI 42/285 defined, 243 incomplete as progressive draft (67 S02 G-flagged). Existing release gate reports remain OPEN/BLOCKED. |
+| `git diff --check` | Exit 0; no whitespace errors. |
+| Changed-file secret-pattern scan | Exit 1 with no matches (no credential/password/secret/private-key/API-key/token assignment patterns in new prerequisite artifact). |
+
+No synthetic evidence or operational readiness is claimed. CAT-B02 remains NOT RUN; F02-API-015/022/023 remain policy BLOCKED; all operational gates remain OPEN. Independent review and explicit delta acceptance are required before application implementation.

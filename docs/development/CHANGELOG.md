@@ -249,3 +249,9 @@ Added one proposed, implementation-ready integrated design covering source trace
 ## F07/F06 — bounded design acceptance and Stage 1 authorization (2026-12-08)
 
 [DR-F07-F06-001/002](../governance/approvals/OWNER_DECISIONS_2026-12-08_F07_F06_STAGE_1.md) records owner approval (“go”) following independent design review of `761d2d761d72587324718aa440d43964c6adf1f5`. Integrated design APPROVED within bounded engineering scope, not blanket delta approval or DONE. Stage 1 synthetic procurement (F07-API-001..017) authorized subject to prerequisite review/acceptance; D-F07-01/02/03/05, D-F14-01 and exact grant mappings remain controlled proposals until accepted. F07-005 remains default-deny pending review grant authority; track nonfinancial receipt PO reference/ETag, overlapping holds, and shared QC/return FK dependencies before their affected stages. No Stage 2/3/4 implementation, real commitment, policy closure, CI or deployment. All operational gates OPEN; CAT-B02 NOT RUN; F02-API-015/022/023 policy BLOCKED. Application/MySQL/build/runtime/CI evidence NOT RUN. Earlier design-only pending states are historical, superseded only within this authorization.
+
+## 2026-12-08 — F07 Stage 1 prerequisite proposal
+
+- Added a finite prerequisite package for synthetic F07-API-001..017: canonical S01 tables, immutable PO revisions and commitment proof, shared typed approval evidence, exact contract/flag/grant mapping, private procurement evidence allowlist, and lock graph.
+- Submission is READY_FOR_REVIEW — PREREQUISITES ONLY. No application source, migration, route, OpenAPI contract, grant seed or runtime behavior changed. No F07 operation is exposed until affected deltas are independently reviewed and explicitly accepted.
+- F07-005 remains default-deny. F06/later stages, operational gates, CAT-B02 and F02 policy blocks are unchanged.
