@@ -12,6 +12,10 @@ For assigned work, use current approved functional requirements, actual API cont
 
 [DR-UI-FOUNDATION-002](../governance/approvals/OWNER_DECISIONS_2026-12-08_STAGE_B_AND_UI_IMPLEMENTATION.md) authorizes [UI-FOUNDATION-01](../development/UI_FOUNDATION_01_IMPLEMENTATION_PROMPT.md): apply reusable visual tokens/components/layouts to currently implemented journeys in all three clients. Figma remains optional; no new feature or business contract.
 
+## Reviewed owner export — 2026-12-08
+
+[Complete raw Figma CSS reference and review](figma-export-2026-12-08/README.md): 190 screen/state wrappers across AR/EN for all clients, plus Design System, direct source line index and actual component variant details. Use this local source alongside B0 for assigned UI work; source behavior remains subordinate to effective decisions. Do not import raw CSS or treat design data as real.
+
 ## Historical reset (preserved)
 
 All prior Figma designs, Design System, proposed screen inventory/count (including 64), layouts, wireframes, prototypes, generation instructions and design-specific mappings are **LEGACY / SUPERSEDED**. They have no authority in the developer/design reading workflow. Original local evidence is byte-preserved in the separately exported Dental_Shop_Legacy_Design_Archive.zip. No remote Figma file was changed or fetched; the reset applies to its authority, not its preservation/deletion.

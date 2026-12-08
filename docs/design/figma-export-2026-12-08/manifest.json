@@ -1,0 +1,60 @@
+{
+  "date": "2026-12-08",
+  "type": "owner-supplied Figma CSS declaration export; reference only",
+  "sources": [
+    {
+      "name": "01_Design_System.figma.txt",
+      "sha": "fd84d59bd14dbac617a7d9b1ad944538ae4307fd",
+      "lines": 14768,
+      "bytes": 174972,
+      "sha256": "c87c0127d144790c45070448cdda4e289f4b99cd6720544facd4aeabc7b79b98",
+      "upload": "Pasted text.txt",
+      "path": "raw/01_Design_System.figma.txt"
+    },
+    {
+      "name": "02_Customer_Mobile.figma.txt",
+      "sha": "7eb6ec4ac7dd74957697e972ecd5ae0ebcb90a7c",
+      "lines": 122552,
+      "bytes": 1485066,
+      "sha256": "03394857f20dadc96cf062799a240bb227cf84c8f8ee72e5638933d11ddcd357",
+      "upload": "Pasted text (2).txt",
+      "path": "raw/02_Customer_Mobile.figma.txt",
+      "screen_wrappers": 76
+    },
+    {
+      "name": "03_Customer_Web.figma.txt",
+      "sha": "95ef0ed3d33ece663dd97ec5162e7c1622b53dde",
+      "lines": 160818,
+      "bytes": 1946995,
+      "sha256": "c5afce6050429b1dbb638f6694bb8e10df6a10223342d7105865b861ec689e21",
+      "upload": "Pasted text (3).txt",
+      "path": "raw/03_Customer_Web.figma.txt",
+      "screen_wrappers": 70
+    },
+    {
+      "name": "04_Super_Admin.figma.txt",
+      "sha": "d3adb649e4b1ab7cb08f054274d91f2aa43b38e1",
+      "lines": 253223,
+      "bytes": 3059420,
+      "sha256": "f3331cedfb7223c5017d7adf8f33863cfb87e4830a5e27bdbf09c50d67569fe1",
+      "upload": "Pasted text (4).txt",
+      "path": "raw/04_Super_Admin.figma.txt",
+      "screen_wrappers": 44
+    }
+  ],
+  "screen_wrappers": {
+    "Mobile": {
+      "AR": 38,
+      "EN": 38
+    },
+    "Web": {
+      "AR": 35,
+      "EN": 35
+    },
+    "Admin": {
+      "AR": 22,
+      "EN": 22
+    }
+  },
+  "total_wrappers": 190
+}
