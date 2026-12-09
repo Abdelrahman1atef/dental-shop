@@ -135,9 +135,68 @@ it("keeps the exact-ID detail journey reachable to detail-only users", async () 
   fireEvent.click(screen.getByRole("button", { name: "Read detail" }));
   expect(
     await screen.findByText(
-      "123.450000 EGP · 2026-12-08 · supplier stated pack",
+      /123\.450000 EGP.*2026-12-08.*supplier stated pack/,
     ),
   ).toBeTruthy();
   expect(list).not.toHaveBeenCalled();
   expect(detail).toHaveBeenCalledTimes(1);
+});
+
+it("retries an uncertain quotation with the same key and exact request body", async () => {
+  await localization.changeLanguage("en");
+  const received: Array<{ key: string | null; body: unknown }> = [];
+  let calls = 0;
+  server.use(
+    http.post("*/api/v1/admin/distributor-quotes", async ({ request }) => {
+      received.push({
+        key: request.headers.get("Idempotency-Key"),
+        body: await request.json(),
+      });
+      calls += 1;
+      if (calls === 1)
+        return HttpResponse.json(
+          {
+            status: false,
+            message: "Unavailable",
+            code: "SERVICE_UNAVAILABLE",
+            data: null,
+          },
+          { status: 503 },
+        );
+      return HttpResponse.json(
+        { status: true, message: "", data: quote("31") },
+        { status: 201 },
+      );
+    }),
+  );
+  render(
+    <DistributorQuotePanel
+      access={{ read_operations: [], write_operations: ["F07-API-008"] }}
+      scope="staff:session-a"
+    />,
+  );
+  fireEvent.change(screen.getByLabelText("Distributor ID"), {
+    target: { value: "22" },
+  });
+  fireEvent.change(screen.getByLabelText("Public SKU ID"), {
+    target: { value: sku },
+  });
+  fireEvent.change(screen.getByLabelText(/Unit cost/), {
+    target: { value: "1.000000" },
+  });
+  fireEvent.change(screen.getByLabelText("Quote date"), {
+    target: { value: "2026-12-08" },
+  });
+  fireEvent.change(screen.getByLabelText("Supplied pack basis"), {
+    target: { value: "single" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Record quotation" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Retry original quotation" }),
+  );
+  await screen.findByText("Quotation recorded.");
+  expect(received).toHaveLength(2);
+  expect(received[0].key).toBeTruthy();
+  expect(received[1].key).toBe(received[0].key);
+  expect(received[1].body).toEqual(received[0].body);
 });

@@ -109,12 +109,16 @@ final class ProcurementQuotesMySqlTest extends TestCase
         $this->assertMatchesRegularExpression('/\A[A-Za-z0-9_-]{43}\z/', $handle);
         $this->assertSame(hash('sha256', $handle, true), DB::table('procurement_evidence_staging')->where('evidence_id', $evidenceId)->value('handle_hash'));
         $this->assertSame('quote_terms', $upload->json('data.document_type'));
+        $this->assertMatchesRegularExpression('/\\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{6}Z\\z/',
+            (string) $upload->json('data.expires_at'));
         $this->assertSame((string) strlen($bytes), $upload->json('data.byte_size'));
         $this->assertArrayNotHasKey('storage_key', $upload->json('data'));
         $this->assertSame(1, DB::table('document_evidence')->where('id', $evidenceId)->count());
 
         $meta = $this->exchange('GET', self::BASE.'/procurement-evidence/staging/'.$handle)->assertOk();
         $this->assertSame(hash('sha256', $bytes), $meta->json('data.sha256'));
+        $this->assertMatchesRegularExpression('/\\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{6}Z\\z/',
+            (string) $meta->json('data.expires_at'));
         $replay = $this->multipart('POST', self::BASE.'/procurement-evidence/staging',
             ['document_type' => 'quote_terms'], UploadedFile::fake()->createWithContent('renamed.pdf', $bytes),
             ['HTTP_IDEMPOTENCY_KEY' => $key])->assertCreated();
@@ -147,20 +151,41 @@ final class ProcurementQuotesMySqlTest extends TestCase
         $this->assertSame('1', (string) $list->json('pagination.current_page'));
         $this->assertSame(1, $list->json('pagination.per_page'));
         $this->assertSame($quoteId, (string) $list->json('data.0.id'));
+        $auditBeforeDetail = DB::table('audit_events')->where('event_type', 'purchasing.quote_recorded')
+            ->where('subject_id', $quoteId)->count();
         $this->exchange('GET', self::BASE.'/distributor-quotes/'.$quoteId)->assertOk()
             ->assertJsonPath('data.unit_cost', '123456789012.340001');
+        $this->assertSame($auditBeforeDetail, DB::table('audit_events')->where('event_type', 'purchasing.quote_recorded')
+            ->where('subject_id', $quoteId)->count());
         $compare = $this->exchange('GET', self::BASE.'/distributor-quotes/compare?sku_id='.$sku.'&page=1&per_page=1')->assertOk();
         $this->assertSame('unknown', $compare->json('data.0.comparison_status'));
         $this->assertSame('criteria_unapproved', $compare->json('data.0.comparison_reason'));
         $download = $this->exchange('GET', self::BASE.'/procurement-evidence/'.$evidenceId.'/content')->assertOk();
         $this->assertSame($bytes, $download->getContent());
         $download->assertHeader('Content-Type', 'application/pdf')->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->assertMatchesRegularExpression('/\A[0-9a-f-]{36}\z/i', (string) $download->headers->get('X-Request-ID'));
+        $this->assertSame('attachment; filename="evidence.pdf"', $download->headers->get('Content-Disposition'));
         $this->assertEqualsCanonicalizing(['private', 'no-store'],
             array_map('trim', explode(',', (string) $download->headers->get('Cache-Control'))));
+        $this->travel(13)->hours();
+        $this->exchange('GET', '/sanctum/admin/csrf-cookie')->assertNoContent();
+        $this->exchange('POST', self::BASE.'/auth/login', ['username' => 'procurement-owner', 'password' => self::PASSWORD])->assertOk();
+        $challenge = $this->exchange('POST', self::BASE.'/auth/mfa/challenges')->assertOk()->json('data.challenge_id');
+        $cipher = DB::table('auth_factors')->where('enrollment_state', 'active')->value('secret_ciphertext');
+        $secret = base64_decode(Crypt::decryptString($cipher));
+        $this->exchange('POST', self::BASE.'/auth/mfa/challenges/'.$challenge.'/verify', ['proof' => $this->totp($secret)])->assertOk();
+        $this->assertTrue(now()->toDateTimeString() > (string) DB::table('procurement_evidence_staging')
+            ->where('evidence_id', $evidenceId)->value('expires_at'));
+        $this->exchange('GET', self::BASE.'/procurement-evidence/staging/'.$handle)->assertNotFound();
+        $this->exchange('GET', self::BASE.'/procurement-evidence/'.$evidenceId.'/content')->assertNotFound();
+        $this->assertCount(1, Storage::disk('catalog_private')->allFiles('evidence'));
     }
 
     public function test_quote_contract_rejects_unknown_fields_unapproved_review_and_unauthorized_evidence(): void
     {
+        $this->multipart('POST', self::BASE.'/procurement-evidence/staging?unexpected=1',
+            ['document_type' => 'quote_terms'], UploadedFile::fake()->createWithContent('ignored.pdf', self::validPdf()),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertBadRequest();
         $distributorId = $this->distributor();
         $sku = $this->sku();
         $body = ['distributor_id' => $distributorId, 'sku_id' => $sku, 'unit_cost' => '1.000000',
@@ -185,6 +210,96 @@ final class ProcurementQuotesMySqlTest extends TestCase
         $this->exchange('POST', self::BASE.'/distributor-quotes', $body,
             ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertForbidden();
         $this->assertSame(0, DB::table('distributor_quotes')->count());
+    }
+
+    public function test_distributor_terms_binding_is_atomic_and_same_id_patch_is_noop(): void
+    {
+        $uploaded = $this->multipart('POST', self::BASE.'/procurement-evidence/staging',
+            ['document_type' => 'distributor_terms'], UploadedFile::fake()->createWithContent('terms.pdf', self::validPdf()),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $evidenceId = (string) $uploaded->json('data.id');
+        $created = $this->exchange('POST', self::BASE.'/distributors',
+            ['legal_name' => 'Synthetic terms distributor', 'terms_document_id' => $evidenceId],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $id = (string) $created->json('data.id');
+        $this->distributorIds[] = $id;
+        $this->assertSame($evidenceId, (string) DB::table('distributors')->where('id', $id)->value('terms_document_id'));
+        $this->assertSame('consumed', DB::table('procurement_evidence_staging')->where('evidence_id', $evidenceId)->value('state'));
+        $this->exchange('GET', self::BASE.'/distributors/'.$id)->assertOk()->assertJsonPath('data.terms_document_id', $evidenceId);
+        $version = DB::table('distributors')->where('id', $id)->value('version');
+        $same = $this->exchange('PATCH', self::BASE.'/distributors/'.$id, ['terms_document_id' => $evidenceId],
+            ['HTTP_IF_MATCH' => $created->headers->get('ETag')])->assertOk();
+        $this->assertSame((string) $version, (string) $same->json('data.version'));
+        $this->exchange('GET', self::BASE.'/procurement-evidence/'.$evidenceId.'/content')->assertOk()
+            ->assertContent(self::validPdf());
+    }
+
+    public function test_quote_rejects_duplicate_evidence_reference_before_consumption(): void
+    {
+        $distributorId = $this->distributor();
+        $sku = $this->sku();
+        $stage = $this->multipart('POST', self::BASE.'/procurement-evidence/staging', ['document_type' => 'quote_quality'],
+            UploadedFile::fake()->createWithContent('quality.pdf', self::validPdf()),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $id = (string) $stage->json('data.id');
+        $this->exchange('POST', self::BASE.'/distributor-quotes', ['distributor_id' => $distributorId, 'sku_id' => $sku,
+            'unit_cost' => '1.000000', 'quote_date' => '2026-12-09', 'pack_basis' => 'single',
+            'terms_document_id' => $id, 'quality_document_id' => $id],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertUnprocessable();
+        $this->assertSame(0, DB::table('distributor_quotes')->count());
+        $this->assertSame('staged', DB::table('procurement_evidence_staging')->where('evidence_id', $id)->value('state'));
+    }
+
+    public function test_quote_evidence_fields_require_distinct_matching_typed_stages(): void
+    {
+        $distributorId = $this->distributor();
+        $sku = $this->sku();
+        $terms = $this->multipart('POST', self::BASE.'/procurement-evidence/staging', ['document_type' => 'quote_terms'],
+            UploadedFile::fake()->createWithContent('terms.pdf', self::validPdf()),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $quality = $this->multipart('POST', self::BASE.'/procurement-evidence/staging', ['document_type' => 'quote_quality'],
+            UploadedFile::fake()->createWithContent('quality.pdf', self::validPdf()),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $termsId = (string) $terms->json('data.id');
+        $qualityId = (string) $quality->json('data.id');
+        $base = ['distributor_id' => $distributorId, 'sku_id' => $sku, 'unit_cost' => '3.000001',
+            'quote_date' => '2026-12-09', 'pack_basis' => 'single'];
+        $this->exchange('POST', self::BASE.'/distributor-quotes', $base + [
+            'terms_document_id' => $qualityId, 'quality_document_id' => $termsId,
+        ], ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertNotFound();
+        $this->exchange('POST', self::BASE.'/distributor-quotes', $base + [
+            'terms_document_id' => $termsId, 'quality_document_id' => '9999999999999999999',
+        ], ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertNotFound();
+        $this->assertSame(2, DB::table('procurement_evidence_staging')->whereIn('evidence_id', [$termsId, $qualityId])
+            ->where('state', 'staged')->count());
+        $this->exchange('POST', self::BASE.'/distributor-quotes', $base + [
+            'terms_document_id' => $termsId, 'quality_document_id' => $qualityId,
+        ], ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $this->assertSame(2, DB::table('procurement_evidence_staging')->whereIn('evidence_id', [$termsId, $qualityId])
+            ->where('state', 'consumed')->count());
+    }
+
+    public function test_distributor_terms_wrong_type_and_missing_evidence_grant_have_no_effect(): void
+    {
+        $quoteEvidence = $this->multipart('POST', self::BASE.'/procurement-evidence/staging', ['document_type' => 'quote_quality'],
+            UploadedFile::fake()->createWithContent('quality.pdf', self::validPdf()),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $this->exchange('POST', self::BASE.'/distributors', ['legal_name' => 'Wrong typed evidence',
+            'terms_document_id' => (string) $quoteEvidence->json('data.id')],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertNotFound();
+        $typed = $this->multipart('POST', self::BASE.'/procurement-evidence/staging', ['document_type' => 'distributor_terms'],
+            UploadedFile::fake()->createWithContent('terms.pdf', self::validPdf()),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $role = DB::table('admin_roles')->where('code', 'owner')->first();
+        $codes = array_values(array_diff(json_decode($role->permission_codes, true, flags: JSON_THROW_ON_ERROR), ['F14-API-034']));
+        DB::table('admin_roles')->where('id', $role->id)->update(['permission_codes' => json_encode($codes, JSON_THROW_ON_ERROR)]);
+        $this->exchange('POST', self::BASE.'/distributors', ['legal_name' => 'Denied evidence grant',
+            'terms_document_id' => (string) $typed->json('data.id')],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertForbidden();
+        $this->assertSame(0, DB::table('distributors')->where('legal_name', 'Wrong typed evidence')->orWhere('legal_name', 'Denied evidence grant')->count());
+        $this->assertSame(2, DB::table('procurement_evidence_staging')->whereIn('evidence_id', [
+            (string) $quoteEvidence->json('data.id'), (string) $typed->json('data.id'),
+        ])->where('state', 'staged')->count());
     }
 
     public function test_independent_processes_replay_one_quote_intent_once(): void
@@ -215,6 +330,87 @@ final class ProcurementQuotesMySqlTest extends TestCase
         $this->assertSame(1, DB::table('audit_events')->where('event_type', 'purchasing.quote_recorded')
             ->where('subject_id', $quoteId)->count());
         $this->assertSame('9.000001', DB::table('distributor_quotes')->where('id', $quoteId)->value('unit_cost'));
+    }
+
+    public function test_independent_processes_replay_identical_upload_without_duplicate_blob_or_evidence(): void
+    {
+        $key = (string) Str::uuid();
+        $bytes = self::validPdf();
+        mkdir($this->storageRoot, 0777, true);
+        $firstFile = $this->storageRoot.DIRECTORY_SEPARATOR.'upload-a.pdf';
+        $secondFile = $this->storageRoot.DIRECTORY_SEPARATOR.'upload-b.pdf';
+        $objectRoot = $this->storageRoot.DIRECTORY_SEPARATOR.'objects';
+        config(['filesystems.disks.catalog_private.root' => $objectRoot]);
+        Storage::forgetDisk('catalog_private');
+        file_put_contents($firstFile, $bytes);
+        file_put_contents($secondFile, $bytes);
+        $base = ['method' => 'POST', 'path' => self::BASE.'/procurement-evidence/staging',
+            'body' => ['document_type' => 'quote_terms'], 'headers' => ['HTTP_IDEMPOTENCY_KEY' => $key],
+            'cookies' => $this->cookies, 'csrf' => $this->cookies[AdminIdentity::CSRF], 'private_root' => $objectRoot];
+        $workers = $this->startWorkers([
+            $base + ['file_path' => $firstFile, 'file_name' => 'terms-a.pdf', 'mime_type' => 'application/pdf'],
+            $base + ['file_path' => $secondFile, 'file_name' => 'terms-b.pdf', 'mime_type' => 'application/pdf'],
+        ]);
+        try {
+            file_put_contents($workers['barrierPath'].DIRECTORY_SEPARATOR.'release', 'release', LOCK_EX);
+            $results = $this->collectWorkers($workers);
+        } catch (Throwable $exception) {
+            $this->releaseWorkers($workers);
+            throw $exception;
+        }
+        $this->assertSame([201, 201], collect($results)->pluck('status')->sort()->values()->all(), json_encode($results));
+        $ids = array_map(fn (array $result): string => (string) $result['body']['data']['id'], $results);
+        $this->assertSame($ids[0], $ids[1]);
+        $handles = array_values(array_filter(array_map(fn (array $result) => $result['body']['data']['staging_handle'] ?? null, $results)));
+        $this->assertCount(1, $handles);
+        $this->assertSame(1, DB::table('document_evidence')->where('id', $ids[0])->count());
+        $this->assertSame(1, DB::table('procurement_evidence_staging')->where('evidence_id', $ids[0])->count());
+        $this->assertSame(1, DB::table('idempotency_records')->where('operation', 'F14-API-034')
+            ->where('request_key', strtolower($key))->count());
+        $this->assertSame(1, DB::table('audit_events')->where('event_type', 'procurement.evidence_staged')
+            ->where('subject_id', $ids[0])->count());
+        $stored = Storage::disk('catalog_private')->allFiles('evidence');
+        $this->assertCount(1, $stored);
+        $this->assertSame(hash('sha256', $bytes), hash_file('sha256', Storage::disk('catalog_private')->path($stored[0])));
+        $changedBytes = str_replace('Synthetic terms fixture', 'Different terms fixture', $bytes);
+        $this->multipart('POST', self::BASE.'/procurement-evidence/staging', ['document_type' => 'quote_terms'],
+            UploadedFile::fake()->createWithContent('changed.pdf', $changedBytes),
+            ['HTTP_IDEMPOTENCY_KEY' => $key])->assertStatus(409);
+        $this->assertSame(1, DB::table('document_evidence')->count());
+        $this->assertCount(1, Storage::disk('catalog_private')->allFiles('evidence'));
+    }
+
+    public function test_independent_quote_intents_cannot_consume_one_staged_evidence_twice(): void
+    {
+        $distributorA = $this->distributor();
+        $distributorB = $this->distributor();
+        $skuA = $this->sku();
+        $skuB = $this->sku();
+        $stage = $this->multipart('POST', self::BASE.'/procurement-evidence/staging', ['document_type' => 'quote_terms'],
+            UploadedFile::fake()->createWithContent('shared-terms.pdf', self::validPdf()),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $evidenceId = (string) $stage->json('data.id');
+        $requests = [];
+        foreach ([[$distributorA, $skuA], [$distributorB, $skuB]] as [$distributor, $sku]) {
+            $requests[] = ['method' => 'POST', 'path' => self::BASE.'/distributor-quotes',
+                'body' => ['distributor_id' => $distributor, 'sku_id' => $sku, 'unit_cost' => '8.000001',
+                    'quote_date' => '2026-12-09', 'pack_basis' => 'single', 'terms_document_id' => $evidenceId],
+                'headers' => ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()], 'cookies' => $this->cookies,
+                'csrf' => $this->cookies[AdminIdentity::CSRF]];
+        }
+        $workers = $this->startWorkers($requests);
+        try {
+            file_put_contents($workers['barrierPath'].DIRECTORY_SEPARATOR.'release', 'release', LOCK_EX);
+            $results = $this->collectWorkers($workers);
+        } catch (Throwable $exception) {
+            $this->releaseWorkers($workers);
+            throw $exception;
+        }
+        $this->assertSame([201, 404], collect($results)->pluck('status')->sort()->values()->all(), json_encode($results));
+        $this->assertSame(1, DB::table('distributor_quotes')->where('terms_document_id', $evidenceId)->count());
+        $this->assertSame('consumed', DB::table('procurement_evidence_staging')->where('evidence_id', $evidenceId)->value('state'));
+        $this->assertSame(1, DB::table('audit_events')->where('event_type', 'purchasing.quote_recorded')->count());
+        $this->assertSame(1, DB::table('idempotency_records')->where('operation', 'F07-API-008')->count());
     }
 
     private function startWorkers(array $requests): array

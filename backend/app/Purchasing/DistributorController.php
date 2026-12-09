@@ -119,7 +119,8 @@ final class DistributorController
             $now = now();
             DB::table('distributors')->insert([
                 'created_at' => $now, 'updated_at' => $now, 'legal_name' => $data['legal_name'],
-                'contact_details' => $data['contact_details'] ?? null, 'terms_document_id' => null,
+                'contact_details' => $data['contact_details'] ?? null,
+                'terms_document_id' => $data['terms_document_id'] ?? null,
                 'status' => 'pending', 'version' => 1,
             ]);
             $id = (string) DB::scalar('SELECT CAST(LAST_INSERT_ID() AS CHAR)');
@@ -177,7 +178,12 @@ final class DistributorController
             }
             $changes = [];
             foreach ($data as $field => $value) {
-                if ($row->{$field} !== $value) {
+                $current = $row->{$field};
+                $same = $field === 'terms_document_id'
+                    ? (($current === null && $value === null) || ($current !== null && $value !== null
+                        && (string) $current === (string) $value))
+                    : $current === $value;
+                if (! $same) {
                     $changes[$field] = $value;
                 }
             }

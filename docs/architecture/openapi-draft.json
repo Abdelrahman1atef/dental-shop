@@ -6888,6 +6888,16 @@
         ],
         "parameters": [
           {
+            "name": "X-Admin-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
             "name": "opaque_handle",
             "in": "path",
             "required": true,
@@ -6944,6 +6954,7 @@
             "$ref": "#/components/responses/Admin403ForbiddenCsrfFailedMfaRequired"
           },
           "404": {
+            "description": "Unknown, foreign-session, expired, consumed or unavailable staging handle.",
             "$ref": "#/components/responses/Admin404ResourceNotFound"
           },
           "409": {
@@ -6988,6 +6999,16 @@
         ],
         "parameters": [
           {
+            "name": "X-Admin-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
             "name": "evidence_id",
             "in": "path",
             "required": true,
@@ -7001,6 +7022,13 @@
           "200": {
             "description": "Authorized private bytes",
             "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
               "Cache-Control": {
                 "schema": {
                   "type": "string"
@@ -7009,6 +7037,13 @@
               "X-Content-Type-Options": {
                 "schema": {
                   "const": "nosniff"
+                }
+              },
+              "Content-Disposition": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^attachment; filename=\\\"evidence\\.(pdf|jpg|png)\\\"$"
                 }
               }
             },

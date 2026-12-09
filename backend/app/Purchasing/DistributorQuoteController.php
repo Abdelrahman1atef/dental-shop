@@ -74,7 +74,6 @@ final class DistributorQuoteController
             $row = DB::table('distributor_quotes')->where('id', $id)->first();
             abort_unless($row, 404);
             $dto = $this->dto($row);
-            $this->audit($request, 'F07-API-007', $id);
 
             return $this->success($dto);
         }, 3);
@@ -101,7 +100,7 @@ final class DistributorQuoteController
             $receipt = DB::table('idempotency_records')->where('actor_scope', $scope)->where('operation', 'F07-API-008')
                 ->where('request_key', $key)->lockForUpdate()->first();
             abort_unless($receipt, 500);
-            [$user] = $this->authorization->authorize($request, 'F07-API-008');
+            [$user, $quoteSession] = $this->authorization->authorize($request, 'F07-API-008');
             if (! hash_equals($receipt->request_hash, $hash)) {
                 $this->error(409, 'IDEMPOTENCY_CONFLICT');
             }
@@ -118,8 +117,7 @@ final class DistributorQuoteController
             if (($data['terms_document_id'] ?? null) !== null || ($data['quality_document_id'] ?? null) !== null) {
                 [$evidenceUser, $evidenceSession] = $this->authorization->authorize($request, 'F14-API-034');
                 abort_unless((string) $evidenceUser->id === (string) $user->id
-                    && hash_equals($evidenceSession->handle_hash,
-                        $request->attributes->get('purchasingSession')->handle_hash), 401);
+                    && hash_equals($evidenceSession->handle_hash, $quoteSession->handle_hash), 401);
             }
 
             $distributor = DB::table('distributors')->where('id', $data['distributor_id'])->lockForUpdate()->first();
@@ -160,7 +158,9 @@ final class DistributorQuoteController
         $expected = [];
         foreach (['terms_document_id' => 'quote_terms', 'quality_document_id' => 'quote_quality'] as $field => $type) {
             if (isset($data[$field])) {
-                $expected[$data[$field]] = $type;
+                $id = (string) $data[$field];
+                abort_if(isset($expected[$id]), 422);
+                $expected[$id] = ['field' => $field, 'type' => $type];
             }
         }
         if ($expected === []) {
@@ -176,7 +176,7 @@ final class DistributorQuoteController
             abort_unless((string) $stage->actor_admin_id === (string) $user->id
                 && hash_equals($stage->session_binding, $session->handle_hash)
                 && $stage->state === 'staged' && Carbon::parse($stage->expires_at)->gt(now())
-                && ($expected[(string) $stage->evidence_id] ?? null) === $stage->document_type, 404);
+                && ($expected[(string) $stage->evidence_id]['type'] ?? null) === $stage->document_type, 404);
             $evidence = DB::table('document_evidence')->where('id', $stage->evidence_id)->first();
             abort_unless($evidence && (string) $evidence->provided_by_admin_id === (string) $user->id
                 && $evidence->document_type === $stage->document_type, 404);
@@ -270,6 +270,10 @@ final class DistributorQuoteController
             'quote_date' => 'required|string', 'valid_until' => 'sometimes|nullable|string',
             'terms_document_id' => 'sometimes|nullable|string', 'quality_document_id' => 'sometimes|nullable|string',
             'pack_basis' => 'required|string|min:1|max:180'])->validate();
+        if (isset($data['terms_document_id'], $data['quality_document_id'])
+            && (string) $data['terms_document_id'] === (string) $data['quality_document_id']) {
+            throw ValidationException::withMessages(['quality_document_id' => [__('api.VALIDATION_ERROR')]]);
+        }
         $data['distributor_id'] = $this->decimalId($data['distributor_id'], 'distributor_id');
         foreach (['terms_document_id', 'quality_document_id'] as $field) {
             if (($data[$field] ?? null) !== null) {

@@ -42,6 +42,32 @@ The test profile was verified before writes: Docker context `desktop-linux`; pin
 
 Independent-process upload replay and double-consume races, production storage/scanner, actual rendered browser/device screenshots, CI, independent test execution, Customer Web, Flutter, deployment and live integrations are **NOT RUN**. Root AGENTS.md requires automated checks instead of browser test journeys; therefore no rendered or WCAG claim is made. No F07-005, PO, F06, later F07, production grant, retention/deletion or comparison criterion is implemented. DEP-017, DEP-033 and all operational gates remain OPEN; CAT-B02 remains NOT RUN; F02-API-015/022/023 remain policy BLOCKED.
 
+### Focused procurement correction evidence at reviewed baseline 96d8a1e (2026-12-09)
+
+This addendum supersedes the preceding upload/double-consume NOT RUN statements only for the synthetic concurrency cases explicitly listed below. Prior database migration results carry forward because this correction changed no migration/schema. MySQL was the verified disposable 8.4.13 instance dental-f07-proc-clean-20261209, label codex.disposable=true, scope F07-PROC-001, loopback port 3316, dental_shop_test / dental_test; strict SQL mode was verified before test writes. Private test files remained under the task-specific temp root outside the repository. Owner storage/, owner database and preview 3309 were not accessed.
+
+| Command / case | Result |
+|---|---|
+| `php artisan test tests/Feature/ProcurementQuotesMySqlTest.php` (explicit verified MySQL 8.4 profile, loopback 3316) | PASS: 9 focused tests, 287 assertions. Actual MySQL HTTP and persisted effects cover UTC timestamps, expired metadata/query rejection, expiry denial after session renewal with bytes retained, distributor terms FK/stage/detail/download headers and same-ID PATCH no-op, denied wrong-type/missing-grant bindings, duplicate evidence-ID rejection, correct distinct quote evidence types, reversed types, invalid second evidence, typed quote save, replay, compare labels and private content. |
+| Independent PHP workers: same F14-034 key/file/type | PASS: two processes, separate MySQL connections; both HTTP results 201, same evidence ID, exactly one initial handle, evidence row, stage, idempotency receipt and audit; exactly one accepted private blob with matching SHA-256. Changed bytes under the same key returned 409 with no second accepted blob/evidence. |
+| Independent PHP workers: two F07-008 parents consume one staged quote_terms ID | PASS: separate processes/connections; one 201 and one 404, one quote FK, consumed stage, one quote audit and one completed idempotency row. |
+| `php artisan test --display-errors` with the verified 3316 synthetic profile | PASS: 97 tests, 96 passed, one Firebase Auth Emulator skip, 2,418 assertions. Run after the final source/test corrections; full run was local, not independent execution or CI. |
+| npm test -- --run in Admin Web | PASS: 8 files, 94 tests. Includes exact same-key/body quotation retry after HTTP 503 and full quote detail-only behavior. |
+| npm run lint, npm run typecheck, npm run build | PASS. Build retains upstream Rollup pure-annotation notices from installed Zod; output 497.67 kB JS / 157.41 kB gzip. |
+| npx prettier --write on the changed DistributorQuotePanel source/test, then npm run format:check | PASS after the final formatting correction. |
+| Changed PHP php -l and vendor/bin/pint --test | PASS after applying Pint to the changed controller, test and worker files. |
+| python docs/audit/test_openapi_coverage.py; python -m openapi_spec_validator docs/architecture/openapi-draft.json | PASS: 23 tests; OpenAPI 3.1 draft valid. |
+| python docs/audit/validate_docs.py; python docs/audit/validate_foundation.py | PASS. Docs validator reports seven inherited F01 FR-ACC-005/BR-069 literal differences; no F01 content changed. Final foundation validation after documentation updates: 1,169 local links / 178 Markdown files, 274 operations, 144 requirement/rule references and 90 test references; expected release gates remain OPEN/BLOCKED. |
+
+### PROC-R01..R05 limits that remain
+
+- No distributor-terms upload/attachment journey was added to the distributor Admin Web panel; backend path is covered but that consumer is not.
+- The process races above do not establish scanner/storage operational readiness. Scanner outage, corrupt stored bytes, injected audit/receipt failure, uncertain commit reconciliation and every actor/session-revocation permutation were not all executed.
+- The Admin Web suite does not individually exercise every deferred upload 5xx, file-switch, unmount, principal-switch and relevant-grant-loss race. The 503 quotation retry test proves exact original key/body reuse.
+- Rendered browser/device evidence is NOT RUN under root AGENTS.md; no visual/WCAG claim. CI and independent execution are NOT RUN.
+
+These test results do not mean PROC-R01..R05 are independently accepted. The bounded change remains READY_FOR_REVIEW. No migration or route changed in this correction. DEP-017/033 and all operational gates remain OPEN; CAT-B02 NOT RUN; F02-API-015/022/023 policy BLOCKED.
+
 ## 2026-12-05 — FOUNDATION-01
 
 Environment: Windows, PHP 8.3.36, Composer 2, Node 24.12.0, npm 11.8.0, Python 3.10 and isolated MySQL 8.4. The [status](PROJECT_STATUS.md) records the Git identity available for this run.

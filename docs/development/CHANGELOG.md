@@ -14,6 +14,13 @@
 - Added the scoped Admin Web quote journey with explicit unknown comparison state. No ranking, PO, supplier approval, cleanup/deletion or operational retention behavior was added.
 - See [local test evidence](TEST_EVIDENCE.md#f07-stage-01-controlled-procurement-evidence-and-quotes-2026-12-09). Implementation is READY_FOR_REVIEW; DEP-017/033 and all operational gates remain OPEN.
 
+## 2026-12-09 — focused procurement review corrections
+
+- Persisted typed distributor evidence in the canonical FK and made an unchanged normalized evidence ID a PATCH no-op; rejected duplicate quote evidence IDs and retained independent destination-type checks.
+- Added pre-storage authorized upload-replay lookup, UTC ISO-8601 timestamps, post-read stage/binding revalidation, strict upload query rejection, and removed quote-recording audit events from GET detail.
+- Hardened Admin Web quote/upload intent fencing, uncertain 5xx retries, busy/file replacement prevention, and canonical detail/evidence actions. Added independent MySQL process tests for upload replay and competing stage consumption.
+- Updated only the affected OpenAPI transport declarations and review evidence. No schema or route changes. No distributor-terms attachment journey was added; it remains an explicit UI coverage gap. READY_FOR_REVIEW for independent review only.
+
 ## 2026-12-08 — F07 Stage 1 bounded synthetic distributor foundation
 
 - Added the synthetic-only canonical `distributors` table and F07-API-001..004 routes for permission-aware list/detail/create/fact edit; evidence-bearing mutations remain fail-closed.

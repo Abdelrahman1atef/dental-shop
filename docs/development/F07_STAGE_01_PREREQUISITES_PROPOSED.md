@@ -256,6 +256,22 @@ For quote create (F07-008), command lock order is scoped idempotency row → cur
 
 No quote/evidence route, migration, permission seed, OpenAPI path or UI was implemented; no quote MySQL, race, rendered UI, provider, CI or deployment result is claimed. Operational gates stay OPEN; CAT-B02 stays NOT RUN; F02-API-015/022/023 remain policy BLOCKED. This is a controlled proposal only and not owner acceptance.
 
+### Focused correction results (2026-12-09; implementation author disposition)
+
+This section records local code/test disposition only; it is not an independent review or a new owner decision.
+
+| Finding | Result |
+|---|---|
+| PROC-R01 | Canonical distributor FK and staging consumption are atomic; normalized same-ID PATCH is a no-op. MySQL HTTP tests verify persisted FK, stage, detail, download, wrong type, missing evidence grant and version stability. The distributor-terms Admin Web attachment journey remains unimplemented. |
+| PROC-R02 | Duplicate IDs cannot populate both quote columns; each typed stage is independently validated and locked. Tests cover correct distinct types, swapped types, invalid second reference and competing consumers. |
+| PROC-R03 | Expiry fields are UTC ISO-8601; post-I/O delivery repeats authorization and checks exact stage state/type/actor/session/expiry, immutable storage facts and current parent binding. GET detail does not emit quote_recorded. |
+| PROC-R04 | Same-key upload replay is checked before scan/write. Independent workers proved one durable upload record/blob and safe changed-body conflict. Separate quote intents competing for one stage prove only one durable quote/consumption. Scanner failure, injected audit/receipt failure, and unclear-commit recovery cases were not run. |
+| PROC-R05 | Quote/upload intents survive unrelated same-session grant projection updates and uncertain results; relevant capability loss or principal/session change clears protected data. Pending upload locks the file choice and blocks quote submission. A 503 quote retry test verifies unchanged key/body. Deferred upload/network/session/unmount test cases remain incomplete. |
+
+Verification was run on the verified disposable MySQL 8.4.13 profile at 3316 only; no migration changed, so earlier accepted clean/populated migration evidence is carried forward. The latest full Laravel suite and Admin Web suite are recorded in [TEST_EVIDENCE](TEST_EVIDENCE.md#f07-stage-01-controlled-procurement-evidence-and-quotes-2026-12-09). These local results do not close any operational gate. No production grants, retention/deletion, F07-005, PO or later stages are authorized.
+
+This correction evidence supersedes the earlier proposal text stating that procurement-specific upload-replay and stage-consumption process races were NOT RUN: both now have local independent-process results recorded in the linked test evidence. Browser/device and independent reviewer execution remain NOT RUN.
+
 
 ### Corrections to this focused package (2026-12-08)
 
@@ -266,3 +282,13 @@ This correction supersedes conflicting wording above within this focused continu
 The owner explicitly approved corrected D-F14-PROC-01, D-F14-PROC-02 and D-F07-03 for bounded synthetic implementation. The verbatim statement, date, baseline and exclusions are recorded as DR-F07-PROC-001 in [the owner decision](../governance/approvals/OWNER_DECISIONS_2026-12-09_F07_PROCUREMENT.md). This acceptance supersedes the proposal-only status above only for the listed synthetic operations, schema and projection. It does not accept production grants, retention/deletion, F07-005, PO stages or operational gates.
 
 Implemented and submitted READY_FOR_REVIEW: F14-API-034..036 and F07-API-006..009, the canonical quote and evidence-staging tables, typed initial evidence binding for the allowed distributor/quote targets, and the Admin Web quote journey. F07-008 remains its canonical request shape; list pagination uses S02's global request semantics and response envelope. F07-009 alone adds the deterministic unknown comparison fields. No PO, review, cleanup worker or physical deletion route exists. Exact local evidence and NOT RUN cases are recorded in [TEST_EVIDENCE](TEST_EVIDENCE.md#f07-stage-01-controlled-procurement-evidence-and-quotes-2026-12-09). Procurement-specific independent-process upload/consume races remain NOT RUN; the existing independent distributor races are separate carried evidence. DEP-017/033 and all operational gates remain OPEN.
+
+### Focused independent-review correction map (2026-12-09; baseline 96d8a1e)
+
+| Finding | Disposition and intended files/tests |
+| --- | --- |
+| PROC-R01 — distributor terms create/bind and no-op | Fix `DistributorController::store` persistence and normalized same-ID PATCH semantics; extend `ProcurementQuotesMySqlTest` and affected identity/distributor regressions for FK, stage, detail/download, invalid binding, rollback and ETag. Add an authorized initial-terms attachment journey to the existing Admin Web identity panel only if the current exact capabilities expose the existing distributor editor; otherwise record it unimplemented. |
+| PROC-R02 — independently typed quote evidence | Reject duplicate evidence IDs, validate each destination type separately and lock sorted stage IDs; capture the original user/session before the additional F14 authorization; add atomicity, wrong type/session/grant and replay regressions in `ProcurementQuotesMySqlTest`. |
+| PROC-R03 — exact transport/read semantics | Serialize stage times as UTC ISO-8601; ensure post-read reauthorization repeats stage expiry/state/type/actor/binding checks; reject duplicate/unexpected multipart inputs; separate quote detail read audit from quote-recorded events; align OpenAPI and `procurementApi.ts`; cover with actual HTTP and schema parsing tests. |
+| PROC-R04 — upload idempotency and evidence races | Add multipart-capable independent workers for upload retry and concurrent parent consumption; assert durable DB/audit/receipt/blob counts and hashes. Fix preflight/compensation only where proven safe; do not delete uncertain accepted blobs. If any concurrency/auth case remains unexercised, report it NOT RUN and keep the finding open. |
+| PROC-R05 — Admin Web intent/privacy lifecycle | Correct principal/session/grant-change fencing, immutable upload/quote intents through uncertainty, busy/file replacement guards, stale stage response handling, detail/evidence actions and AR/EN recovery. Add deferred-promise RTL/MSW coverage in `DistributorQuotePanel.test.tsx`; no browser/WCAG claim. |

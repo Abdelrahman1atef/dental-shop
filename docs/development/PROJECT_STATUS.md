@@ -18,6 +18,10 @@
 
 The owner explicitly approved the corrected D-F14-PROC-01/02 and D-F07-03 on 2026-12-09; recorded as [DR-F07-PROC-001](../governance/approvals/OWNER_DECISIONS_2026-12-09_F07_PROCUREMENT.md). The bounded synthetic implementation adds F14-API-034..036 and F07-API-006..009, canonical quote/staging schema, and a scoped Admin Web journey. Status is **READY_FOR_REVIEW — BOUNDED SYNTHETIC IMPLEMENTATION**, not independently accepted or DONE. The previously GREEN independent review of F07-API-001..004 remains separate from this new local execution. DEP-017, DEP-033 and all operational gates remain OPEN; F07-005 and PO/later stages remain excluded. CAT-B02 is NOT RUN; F02-API-015/022/023 remain policy BLOCKED. See the latest [local evidence](TEST_EVIDENCE.md#f07-stage-01-controlled-procurement-evidence-and-quotes-2026-12-09).
 
+### Focused review corrections at 96d8a1e (2026-12-09)
+
+Corrected PROC-R01..R05 in source and automated tests. Final local evidence: MySQL/Laravel full suite 97 tests (96 passed, one Firebase emulator skip; 2,418 assertions); Admin Web 94 tests passed. Same-key upload replay and competing quote consumption of one stage were also exercised in independent processes with persisted row/audit/blob assertions. These results are local only. The distributor terms attachment journey in Admin Web, scanner/corrupt-blob and injected audit/receipt rollback cases, broader scope-switch/deferred UI cases, rendered evidence and CI remain unverified. The bounded handoff remains READY_FOR_REVIEW for independent review; no finding is self-accepted and no gate is closed.
+
 Keep the accepted baseline and submitted code SHA distinct. Report resulting branch HEAD in the owner handoff and record local results and the CI disposition under the 2026-12-06 override.
 
 ## F07 Stage 1 — distributor acceptance and quote/evidence prerequisite boundary (2026-12-08)

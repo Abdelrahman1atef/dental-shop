@@ -36,7 +36,9 @@ export function DistributorQuotePanel({
     access.read_operations.includes("F14-API-036") && canDetail;
   const context = `${scope}|${[...access.read_operations, "|", ...access.write_operations].join(",")}`;
   const contextRef = useRef(context);
+  const scopeRef = useRef(scope);
   const generation = useRef(0);
+  const actionLock = useRef(false);
   const quoteIntent = useRef<QuoteIntent | undefined>(undefined);
   const uploadIntents = useRef<
     Partial<Record<"quote_terms" | "quote_quality", UploadIntent>>
@@ -75,27 +77,48 @@ export function DistributorQuotePanel({
 
   useLayoutEffect(() => {
     contextRef.current = context;
-    generation.current += 1;
+    const samePrincipalSession = scopeRef.current === scope;
+    scopeRef.current = scope;
+    if (!samePrincipalSession) generation.current += 1;
     readAbort.current?.abort();
-    quoteIntent.current = undefined;
-    uploadIntents.current = {};
+    const quoteHasEvidence = Boolean(
+      quoteIntent.current?.body.terms_document_id ||
+      quoteIntent.current?.body.quality_document_id,
+    );
+    const preserveQuote =
+      samePrincipalSession && canCreate && (!quoteHasEvidence || canUpload);
+    const preserveUpload = samePrincipalSession && canCreate && canUpload;
+    if (!preserveQuote) {
+      quoteIntent.current = undefined;
+      setDraft({
+        distributor_id: "",
+        sku_id: "",
+        unit_cost: "",
+        quote_date: "",
+        valid_until: "",
+        pack_basis: "",
+      });
+      setUncertainQuote(false);
+    }
+    if (!preserveUpload) {
+      uploadIntents.current = {};
+      setFiles({});
+      setTermsId("");
+      setQualityId("");
+      setUploadStatus({});
+    }
     setRows([]);
     setComparisons([]);
     setDetail(undefined);
-    setTermsId("");
-    setQualityId("");
-    setFiles({});
-    setUploadStatus({});
     setFeedback("");
     setBusy(false);
-    setUncertainQuote(false);
     // Scope and exact grants define the lifetime of sensitive data in this panel.
     return () => {
       generation.current += 1;
       readAbort.current?.abort();
       readAbort.current = undefined;
     };
-  }, [context]);
+  }, [context, scope, canCreate, canUpload]);
 
   async function load(nextPage = page, nextMode = mode) {
     if (
@@ -210,22 +233,23 @@ export function DistributorQuotePanel({
   }
 
   async function upload(type: "quote_terms" | "quote_quality") {
-    if (!canUpload || !canCreate || !files[type]) return;
+    if (!canUpload || !canCreate || !files[type] || busy || actionLock.current)
+      return;
+    actionLock.current = true;
     const intent = uploadIntents.current[type] ?? {
       file: files[type]!,
       key: makeKey(),
       uncertain: false,
     };
     uploadIntents.current[type] = intent;
-    const expected = generation.current;
-    const expectedContext = contextRef.current;
+    const expectedContext = scopeRef.current;
     setUploadStatus((current) => ({ ...current, [type]: "pending" }));
     setFeedback("");
     try {
       const result = await procurementApi.stage(intent.file, type, intent.key);
       if (
-        expected !== generation.current ||
-        expectedContext !== contextRef.current
+        expectedContext !== scopeRef.current ||
+        uploadIntents.current[type] !== intent
       )
         return;
       const receipt = result.body.data;
@@ -246,15 +270,16 @@ export function DistributorQuotePanel({
       uploadIntents.current[type] = undefined;
     } catch (error) {
       if (
-        expected !== generation.current ||
-        expectedContext !== contextRef.current
+        expectedContext !== scopeRef.current ||
+        uploadIntents.current[type] !== intent
       )
         return;
       const uncertain =
         error instanceof ApiError &&
         (error.kind === "network" ||
           error.kind === "timeout" ||
-          error.code === "REQUEST_IN_PROGRESS");
+          error.code === "REQUEST_IN_PROGRESS" ||
+          (error.kind === "contract" && (error.status ?? 0) >= 200));
       intent.uncertain = uncertain;
       setUploadStatus((current) => ({
         ...current,
@@ -264,8 +289,8 @@ export function DistributorQuotePanel({
       if (error instanceof ApiError && [401, 403].includes(error.status ?? 0))
         await onAuthorizationFailure?.();
       if (
-        expected === generation.current &&
-        expectedContext === contextRef.current
+        expectedContext === scopeRef.current &&
+        uploadIntents.current[type] === intent
       )
         setFeedback(
           uncertain
@@ -275,11 +300,18 @@ export function DistributorQuotePanel({
               )
             : t("The file could not be staged.", "تعذر تجهيز الملف."),
         );
+    } finally {
+      actionLock.current = false;
     }
   }
 
   function selectFile(type: "quote_terms" | "quote_quality", file?: File) {
-    if (uploadIntents.current[type]?.uncertain) return;
+    if (
+      uploadStatus[type] === "pending" ||
+      uploadIntents.current[type]?.uncertain ||
+      busy
+    )
+      return;
     uploadIntents.current[type] = undefined;
     setFiles((current) => ({ ...current, [type]: file }));
     setUploadStatus((current) => ({ ...current, [type]: "idle" }));
@@ -324,7 +356,17 @@ export function DistributorQuotePanel({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!canCreate) return;
+    if (
+      !canCreate ||
+      busy ||
+      actionLock.current ||
+      (files.quote_terms && !termsId) ||
+      (files.quote_quality && !qualityId) ||
+      uploadStatus.quote_terms === "pending" ||
+      uploadStatus.quote_quality === "pending"
+    )
+      return;
+    actionLock.current = true;
     const body = quoteIntent.current?.body ?? {
       distributor_id: draft.distributor_id,
       sku_id: draft.sku_id,
@@ -337,15 +379,15 @@ export function DistributorQuotePanel({
     };
     const intent = quoteIntent.current ?? { body, key: makeKey() };
     quoteIntent.current = intent;
-    const expectedContext = contextRef.current;
+    const expectedContext = scopeRef.current;
     const expected = ++generation.current;
     setBusy(true);
     setFeedback("");
     try {
       await procurementApi.create(intent.body, intent.key);
       if (
-        expectedContext !== contextRef.current ||
-        expected !== generation.current
+        expectedContext !== scopeRef.current ||
+        quoteIntent.current !== intent
       )
         return;
       quoteIntent.current = undefined;
@@ -365,15 +407,17 @@ export function DistributorQuotePanel({
       if (canList) await load(1, "list");
     } catch (error) {
       if (
-        expectedContext !== contextRef.current ||
-        expected !== generation.current
+        expectedContext !== scopeRef.current ||
+        quoteIntent.current !== intent
       )
         return;
-      const uncertain =
+      const uncertain = !(
         error instanceof ApiError &&
-        (error.kind === "network" ||
-          error.kind === "timeout" ||
-          error.code === "REQUEST_IN_PROGRESS");
+        error.status !== undefined &&
+        error.status < 500 &&
+        error.code !== "REQUEST_IN_PROGRESS" &&
+        error.kind !== "contract"
+      );
       setUncertainQuote(uncertain);
       if (!uncertain) quoteIntent.current = undefined;
       if (error instanceof ApiError && [401, 403].includes(error.status ?? 0)) {
@@ -394,7 +438,7 @@ export function DistributorQuotePanel({
       }
       if (
         expected === generation.current &&
-        expectedContext === contextRef.current
+        expectedContext === scopeRef.current
       )
         setFeedback(
           uncertain
@@ -408,9 +452,10 @@ export function DistributorQuotePanel({
               ),
         );
     } finally {
+      actionLock.current = false;
       if (
-        expectedContext === contextRef.current &&
-        expected === generation.current
+        expectedContext === scopeRef.current &&
+        quoteIntent.current === intent
       )
         setBusy(false);
     }
@@ -529,6 +574,7 @@ export function DistributorQuotePanel({
                 {mode === "compare" && (
                   <th>{t("Comparison status", "حالة المقارنة")}</th>
                 )}
+                {canDownload && <th>{t("Evidence", "المستندات")}</th>}
               </tr>
             </thead>
             <tbody>
@@ -550,28 +596,37 @@ export function DistributorQuotePanel({
                         : t("Review required", "يتطلب المراجعة")}
                     </td>
                   )}
-                  {canDownload && row.terms_document_id && (
+                  {canDownload && (
                     <td>
-                      <button
-                        className="admin-button-secondary"
-                        type="button"
-                        disabled={busy}
-                        onClick={() => void download(row.terms_document_id!)}
-                      >
-                        {t("Download terms", "تنزيل الشروط")}
-                      </button>
-                    </td>
-                  )}
-                  {canDownload && row.quality_document_id && (
-                    <td>
-                      <button
-                        className="admin-button-secondary"
-                        type="button"
-                        disabled={busy}
-                        onClick={() => void download(row.quality_document_id!)}
-                      >
-                        {t("Download quality evidence", "تنزيل دليل الجودة")}
-                      </button>
+                      <div className="flex flex-wrap gap-2">
+                        {row.terms_document_id && (
+                          <button
+                            className="admin-button-secondary"
+                            type="button"
+                            disabled={busy}
+                            onClick={() =>
+                              void download(row.terms_document_id!)
+                            }
+                          >
+                            {t("Download terms", "تنزيل الشروط")}
+                          </button>
+                        )}
+                        {row.quality_document_id && (
+                          <button
+                            className="admin-button-secondary"
+                            type="button"
+                            disabled={busy}
+                            onClick={() =>
+                              void download(row.quality_document_id!)
+                            }
+                          >
+                            {t(
+                              "Download quality evidence",
+                              "تنزيل دليل الجودة",
+                            )}
+                          </button>
+                        )}
+                      </div>
                     </td>
                   )}
                 </tr>
@@ -611,8 +666,40 @@ export function DistributorQuotePanel({
         <dl className="mt-4">
           <dt>{t("Quotation detail", "تفاصيل العرض")}</dt>
           <dd>
-            {detail.unit_cost} EGP · {detail.quote_date} · {detail.pack_basis}
+            {t("Distributor", "الموزع")}: {detail.distributor_id} ·{" "}
+            {t("SKU", "الصنف")}: {detail.sku_id}
+            <br />
+            {t("Unit cost", "تكلفة الوحدة")}: {detail.unit_cost} EGP ·{" "}
+            {t("Quote date", "تاريخ العرض")}: {detail.quote_date}
+            <br />
+            {t("Valid until", "صالح حتى")}:{" "}
+            {detail.valid_until ?? t("Unknown", "غير معروف")} ·{" "}
+            {t("Pack basis", "أساس العبوة")}: {detail.pack_basis}
           </dd>
+          {canDownload && detail.terms_document_id && (
+            <dd>
+              <button
+                type="button"
+                className="admin-button-secondary"
+                disabled={busy}
+                onClick={() => void download(detail.terms_document_id!)}
+              >
+                {t("Download terms", "تنزيل الشروط")}
+              </button>
+            </dd>
+          )}
+          {canDownload && detail.quality_document_id && (
+            <dd>
+              <button
+                type="button"
+                className="admin-button-secondary"
+                disabled={busy}
+                onClick={() => void download(detail.quality_document_id!)}
+              >
+                {t("Download quality evidence", "تنزيل دليل الجودة")}
+              </button>
+            </dd>
+          )}
         </dl>
       )}
       {canCreate && (
@@ -715,6 +802,7 @@ export function DistributorQuotePanel({
                     type="file"
                     accept="application/pdf,image/jpeg,image/png"
                     disabled={
+                      uploadStatus[type] === "pending" ||
                       Boolean(uploadIntents.current[type]?.uncertain) ||
                       uncertainQuote
                     }
@@ -748,7 +836,17 @@ export function DistributorQuotePanel({
                 )}
               </div>
             ))}
-          <button className="admin-button" disabled={busy}>
+          <button
+            className="admin-button"
+            disabled={
+              busy ||
+              actionLock.current ||
+              Boolean(files.quote_terms && !termsId) ||
+              Boolean(files.quote_quality && !qualityId) ||
+              uploadStatus.quote_terms === "pending" ||
+              uploadStatus.quote_quality === "pending"
+            }
+          >
             {uncertainQuote
               ? t("Retry original quotation", "إعادة الطلب الأصلي")
               : t("Record quotation", "تسجيل العرض")}

@@ -46,6 +46,10 @@ final class ProcurementEvidenceController
         $normalized = ['document_type' => $type, 'sha256' => $prepared->sha256,
             'mime_type' => $prepared->mimeType, 'byte_size' => (string) $prepared->byteSize];
         $hash = hash('sha256', $this->canonical(['F14-API-034', '/'.$request->path(), $normalized]));
+        $replay = $this->replayStageIfPresent($request, $key, $hash, $preflightUser, $preflightSession);
+        if ($replay !== null) {
+            return $replay;
+        }
         $this->uploads->scan($prepared);
         $lease = $this->storage->store('evidence', $prepared);
         $storageKey = $lease->key;
@@ -107,7 +111,7 @@ final class ProcurementEvidenceController
                 return ['replay' => false, 'body' => ['id' => $evidenceId, 'staging_handle' => $rawHandle,
                     'document_type' => $type, 'mime_type' => $prepared->mimeType,
                     'byte_size' => (string) $prepared->byteSize, 'sha256' => $prepared->sha256,
-                    'original_name' => $prepared->originalName, 'expires_at' => $session->absolute_expires_at]];
+                    'original_name' => $prepared->originalName, 'expires_at' => $this->utc($session->absolute_expires_at)]];
             }, 3);
         } catch (\Throwable $exception) {
             $this->storage->release($lease);
@@ -142,7 +146,7 @@ final class ProcurementEvidenceController
 
             return $this->success(['document_type' => $stage->document_type, 'state' => $stage->state,
                 'mime_type' => $evidence->mime_type, 'byte_size' => (string) $evidence->byte_size,
-                'sha256' => $evidence->sha256, 'expires_at' => $stage->expires_at]);
+                'sha256' => $evidence->sha256, 'expires_at' => $this->utc($stage->expires_at)]);
         }, 3);
     }
 
@@ -152,7 +156,7 @@ final class ProcurementEvidenceController
         $this->readRequest($request);
         $this->noQuery($request);
         $evidenceId = $this->decimalId($evidenceId);
-        $row = DB::transaction(function () use ($request, $evidenceId): stdClass {
+        [$row, $initialStage] = DB::transaction(function () use ($request, $evidenceId): array {
             [$user] = $this->authorization->authorize($request, 'F14-API-036');
             $evidence = DB::table('document_evidence')->where('id', $evidenceId)->first();
             abort_unless($evidence && in_array($evidence->document_type, self::TYPES, true), 404);
@@ -163,16 +167,21 @@ final class ProcurementEvidenceController
             $parentRead = $evidence->document_type === 'distributor_terms' ? 'F07-API-002' : 'F07-API-007';
             $this->authorization->authorize($request, $parentRead);
 
-            return $evidence;
+            return [$evidence, $stage];
         }, 3);
         [$bytes, $digest] = $this->storage->openRead($row->storage_key, 10 * 1024 * 1024);
         abort_unless(strlen($bytes) === (int) $row->byte_size && hash_equals($row->sha256, $digest), 503);
         // Revalidate after the filesystem read so a revoked grant/session does not deliver bytes.
-        DB::transaction(function () use ($request, $evidenceId, $row): void {
+        DB::transaction(function () use ($request, $evidenceId, $row, $initialStage): void {
             $this->authorization->authorize($request, 'F14-API-036');
             $current = DB::table('document_evidence')->where('id', $evidenceId)->first();
+            $stage = DB::table('procurement_evidence_staging')->where('evidence_id', $evidenceId)->first();
             abort_unless($current && hash_equals($current->sha256, $row->sha256)
                 && $current->storage_key === $row->storage_key
+                && $stage && $stage->state === 'consumed' && Carbon::parse($stage->expires_at)->gt(now())
+                && $stage->document_type === $current->document_type
+                && (string) $stage->actor_admin_id === (string) $initialStage->actor_admin_id
+                && hash_equals($stage->session_binding, $initialStage->session_binding)
                 && $this->boundParent($evidenceId, $current->document_type), 404);
             $this->authorization->authorize($request, $current->document_type === 'distributor_terms'
                 ? 'F07-API-002' : 'F07-API-007');
@@ -201,6 +210,7 @@ final class ProcurementEvidenceController
 
     private function multipart(Request $request): void
     {
+        $this->noQuery($request);
         abort_if($request->headers->has('Authorization'), 401);
         abort_unless($request->headers->get('Origin') === config('admin_identity.origin'), 419);
         abort_if($request->headers->get('Sec-Fetch-Site') === 'cross-site', 403);
@@ -211,6 +221,43 @@ final class ProcurementEvidenceController
         sort($keys);
         abort_unless($keys === ['document_type', 'file'] && array_keys($request->allFiles()) === ['file'], 400);
         abort_if(strlen($request->getContent()) > 10 * 1024 * 1024 + 65536, 413);
+    }
+
+    private function replayStageIfPresent(Request $request, string $key, string $hash, stdClass $preflightUser,
+        stdClass $preflightSession): ?Response
+    {
+        return DB::transaction(function () use ($request, $key, $hash, $preflightUser, $preflightSession): ?Response {
+            // Preserve S03 rank: scoped I receipt is locked before current actor/session/grant rows.
+            $receipt = DB::table('idempotency_records')->where('actor_scope', 'admin:'.$preflightUser->id)
+                ->where('operation', 'F14-API-034')->where('request_key', $key)->lockForUpdate()->first();
+            if (! $receipt) {
+                return null;
+            }
+            [$user, $session] = $this->authorization->authorize($request, 'F14-API-034');
+            abort_unless((string) $user->id === (string) $preflightUser->id
+                && hash_equals($session->handle_hash, $preflightSession->handle_hash), 401);
+            if (! hash_equals($receipt->request_hash, $hash)) {
+                $this->error(409, 'IDEMPOTENCY_CONFLICT');
+            }
+            if ($receipt->state !== 'completed') {
+                $this->error(409, 'REQUEST_IN_PROGRESS');
+            }
+            $stage = DB::table('procurement_evidence_staging')->where('evidence_id', $receipt->result_id)->first();
+            abort_unless($stage && (string) $stage->actor_admin_id === (string) $user->id
+                && hash_equals($stage->session_binding, $session->handle_hash), 404);
+            $state = $stage->state === 'consumed' ? 'consumed'
+                : (Carbon::parse($stage->expires_at)->lte(now()) ? 'expired' : 'staged');
+            $body = ['status' => true, 'message' => '', 'data' => ['id' => (string) $stage->evidence_id,
+                'staging_handle' => null, 'state' => $state]];
+            $this->authorization->touch($session);
+
+            return response()->json($body, 201)->header('Cache-Control', 'no-store');
+        }, 1);
+    }
+
+    private function utc(string $value): string
+    {
+        return Carbon::parse($value, 'UTC')->utc()->format('Y-m-d\\TH:i:s.u\\Z');
     }
 
     private function idempotencyKey(Request $request): string
