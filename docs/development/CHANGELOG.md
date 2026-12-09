@@ -6,6 +6,14 @@
 
 # Engineering changelog
 
+## 2026-12-09 — F07 Stage 1 final focused acceptance corrections
+
+- Added the optional distributor-terms initial upload/bind/download journey using existing projected F07/F14 grants; no new route or permission.
+- Corrected quote action ownership and uncertain evidence upload retry behavior across success, definitive errors, 5xx, cancellation, malformed successful responses, principal changes and native file-input reset.
+- Added focused MySQL failure tests for scanner failure, corrupt/missing bytes and atomic rollback of evidence staging, distributor binding and quote consumption. Private storage read failures return a generic 503.
+- Local verification: full Laravel 99 tests (98 passed, 1 Firebase skip, 2,495 assertions); Admin Web 101 tests; lint/typecheck/full format/build passed. See [evidence](TEST_EVIDENCE.md#f07-stage-01-final-focused-acceptance-corrections-2026-12-09).
+- READY_FOR_REVIEW pending independent review. No self-acceptance, new policy, production grant, schema change, gate closure, PO/F06/later stage, CI or deployment.
+
 ## 2026-12-09 — F07 Stage 1 procurement evidence and quotations (synthetic)
 
 - Recorded owner decision DR-F07-PROC-001 accepting corrected D-F14-PROC-01/02 and D-F07-03 for bounded synthetic implementation only.

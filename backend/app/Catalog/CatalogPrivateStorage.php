@@ -43,7 +43,11 @@ final class CatalogPrivateStorage
     {
         $this->assertOwnedKey($key);
         $disk = Storage::disk('catalog_private');
-        $stream = $disk->readStream($key);
+        try {
+            $stream = $disk->readStream($key);
+        } catch (\Throwable) {
+            abort(503);
+        }
         abort_unless(is_resource($stream), 503);
         $contents = '';
         try {
@@ -58,7 +62,11 @@ final class CatalogPrivateStorage
         } finally {
             fclose($stream);
         }
-        abort_unless($contents !== '' && $disk->size($key) === strlen($contents), 503);
+        try {
+            abort_unless($contents !== '' && $disk->size($key) === strlen($contents), 503);
+        } catch (\Throwable) {
+            abort(503);
+        }
 
         return [$contents, hash('sha256', $contents)];
     }

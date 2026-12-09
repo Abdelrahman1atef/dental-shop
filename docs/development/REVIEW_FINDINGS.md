@@ -488,6 +488,22 @@ The owner explicitly accepted the corrected D-F14-PROC-01, D-F14-PROC-02 and D-F
 
 Disposition: no code defect finding is self-closed by this record. Independent review is required for this bounded implementation. All operational gates remain OPEN; CAT-B02 NOT RUN; F02-API-015/022/023 policy BLOCKED.
 
+## F07 Stage 1 — final focused acceptance correction dispositions (2026-12-09)
+
+Reviewed source baseline: `3670102089018e8963920fe2c82aaafb9c07ef2b`. This is the author's correction record for finite CHANGES_REQUIRED findings only. The earlier distributor scope remains accepted; D-F14-PROC-01/02 and D-F07-03 remain authorized under DR-F07-PROC-001. Status: READY_FOR_REVIEW pending independent recheck, not self-accepted.
+
+| Finding | Local disposition | Evidence / residual |
+|---|---|---|
+| PROC-R01 / R01-C | Distributor terms initial attachment consumer added to existing panel. Uses only exact current F14-034 and F07-003/004 for staging/binding and F07-002 + F14-036 for download. Optional binding only; existing links cannot be replaced/cleared. | RTL/MSW and local MySQL tests cover create attachment, initial PATCH, same-ID/no-op and authorized download. No new route, DTO or grant. Browser rendering not run. |
+| PROC-R02 | Existing distinct-ID/type checks and session binding preserved. | Full MySQL suite includes correct typed binding and independent two-parent stage consumption race; dedicated delayed same-session revocation barrier remains NOT RUN. |
+| PROC-R03 | Missing or unreadable private object failures now map to generic 503; response does not include file content/path. | MySQL tests corrupt and remove accepted bytes and assert no successful content. Production proxy/access log redaction is NOT CONFIRMED. |
+| PROC-R04 | Fault injection added for staging audit, distributor initial-binding audit, and quote audit transaction failures; stages/parents/receipts are asserted rolled back. | Focused MySQL 11 tests/364 assertions and full suite 99/98/1 skip, 2,495 assertions pass. Existing independent upload replay and competing-consumption races execute in the full suite. Idempotency receipt-completion fault injection and ambiguous database commit/crash recovery are NOT RUN; retain possibly committed files. |
+| PROC-R05-C | Quote busy/action ownership is independent of the retry receipt and releases after success or definitive rejection, without letting stale action owners unlock a newer action. | RTL/MSW create-only second success, 422 correction, list refresh failure and late principal response; full Admin Web suite 101 tests. |
+| PROC-R05-D | 5xx, cancel, network/timeout, REQUEST_IN_PROGRESS and malformed successful upload responses retain the exact file/type/key for explicit same-intent retry. A completed staged upload cannot be submitted again; pending file blocks quote submit; accepted quote clears native input. | RTL/MSW retries through 503, cancellation and malformed 201 using identical file/key; same-key/body quote recovery remains covered. |
+| PROC-R05-E | Draft, file, cost, list/detail and async results are fenced/cleared on principal/scope or relevant grant loss; same-session unrelated grant changes preserve immutable intent; post-create reads check current exact list grant. | Automated deferred response/scope tests and permission UI tests. A delayed capability revocation during an actual in-flight DB command/file read remains NOT RUN. |
+
+The local full Laravel run required separate disposable catalog and procurement private roots; an exploratory run that shared those roots failed unrelated catalog/F02 profile tests and is superseded by the final passing run. Migrations were not repeated because this correction changed no schema. No independent reviewer execution, CI, rendered UI, production storage/scanner, access-proxy verification or operational gate closure is claimed. All operational gates remain OPEN; DEP-017/033 remain OPEN; CAT-B02 NOT RUN; F02-API-015/022/023 remain policy BLOCKED. No PO/F06/later stage work is included.
+
 ### Focused review correction dispositions — PROC-R01..R05 (2026-12-09)
 
 These are implementation dispositions by the author, not independent acceptance. The bounded change is READY_FOR_REVIEW; residual evidence gaps are explicit below.

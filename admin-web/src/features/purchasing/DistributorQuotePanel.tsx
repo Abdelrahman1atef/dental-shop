@@ -12,8 +12,21 @@ import {
 type Access = { read_operations: string[]; write_operations: string[] };
 type QuoteIntent = { body: Record<string, unknown>; key: string };
 type UploadIntent = { file: File; key: string; uncertain: boolean };
+type ActionKind = "upload" | "quote";
 const PAGE_SIZE = 20;
 const makeKey = () => crypto.randomUUID();
+
+function uncertainMutation(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return false;
+  if (["network", "timeout", "cancelled"].includes(error.kind)) return true;
+  if (error.code === "REQUEST_IN_PROGRESS") return true;
+  if ((error.status ?? 0) >= 500) return true;
+  return (
+    error.kind === "contract" &&
+    (error.status ?? 0) >= 200 &&
+    (error.status ?? 0) < 300
+  );
+}
 
 export function DistributorQuotePanel({
   access,
@@ -37,13 +50,22 @@ export function DistributorQuotePanel({
   const context = `${scope}|${[...access.read_operations, "|", ...access.write_operations].join(",")}`;
   const contextRef = useRef(context);
   const scopeRef = useRef(scope);
+  const accessRef = useRef(access);
+  accessRef.current = access;
   const generation = useRef(0);
   const actionLock = useRef(false);
+  const actionToken = useRef(0);
+  const actionKind = useRef<ActionKind | undefined>(undefined);
   const quoteIntent = useRef<QuoteIntent | undefined>(undefined);
   const uploadIntents = useRef<
     Partial<Record<"quote_terms" | "quote_quality", UploadIntent>>
   >({});
   const readAbort = useRef<AbortController | undefined>(undefined);
+  const downloadAbort = useRef<AbortController | undefined>(undefined);
+  const uploadAbort = useRef<AbortController | undefined>(undefined);
+  const fileInputRefs = useRef<
+    Partial<Record<"quote_terms" | "quote_quality", HTMLInputElement | null>>
+  >({});
   const [rows, setRows] = useState<Quote[]>([]);
   const [comparisons, setComparisons] = useState<QuoteComparison[]>([]);
   const [busy, setBusy] = useState(false);
@@ -74,22 +96,35 @@ export function DistributorQuotePanel({
     >
   >({});
   const [uncertainQuote, setUncertainQuote] = useState(false);
+  const uncertainQuoteRef = useRef(uncertainQuote);
+  uncertainQuoteRef.current = uncertainQuote;
 
   useLayoutEffect(() => {
     contextRef.current = context;
     const samePrincipalSession = scopeRef.current === scope;
+    const pendingQuote = quoteIntent.current;
+    const quoteHasEvidence = Boolean(
+      pendingQuote?.body.terms_document_id ||
+      pendingQuote?.body.quality_document_id,
+    );
+    const invalidAction =
+      !samePrincipalSession ||
+      (actionKind.current === "quote" &&
+        (!canCreate || (quoteHasEvidence && !canUpload))) ||
+      (actionKind.current === "upload" && (!canCreate || !canUpload));
+    if (invalidAction) {
+      actionToken.current += 1;
+      actionKind.current = undefined;
+      actionLock.current = false;
+    }
     scopeRef.current = scope;
     if (!samePrincipalSession) generation.current += 1;
     readAbort.current?.abort();
-    const quoteHasEvidence = Boolean(
-      quoteIntent.current?.body.terms_document_id ||
-      quoteIntent.current?.body.quality_document_id,
-    );
-    const preserveQuote =
-      samePrincipalSession && canCreate && (!quoteHasEvidence || canUpload);
+    downloadAbort.current?.abort();
+    const preserveQuote = samePrincipalSession && canCreate;
     const preserveUpload = samePrincipalSession && canCreate && canUpload;
     if (!preserveQuote) {
-      quoteIntent.current = undefined;
+      if (!samePrincipalSession) quoteIntent.current = undefined;
       setDraft({
         distributor_id: "",
         sku_id: "",
@@ -98,20 +133,40 @@ export function DistributorQuotePanel({
         valid_until: "",
         pack_basis: "",
       });
-      setUncertainQuote(false);
+      setUncertainQuote(
+        samePrincipalSession && quoteIntent.current !== undefined,
+      );
+    } else if (
+      samePrincipalSession &&
+      pendingQuote &&
+      uncertainQuoteRef.current
+    ) {
+      setDraft({
+        distributor_id: String(pendingQuote.body.distributor_id ?? ""),
+        sku_id: String(pendingQuote.body.sku_id ?? ""),
+        unit_cost: String(pendingQuote.body.unit_cost ?? ""),
+        quote_date: String(pendingQuote.body.quote_date ?? ""),
+        valid_until: String(pendingQuote.body.valid_until ?? ""),
+        pack_basis: String(pendingQuote.body.pack_basis ?? ""),
+      });
     }
     if (!preserveUpload) {
+      uploadAbort.current?.abort();
+      uploadAbort.current = undefined;
       uploadIntents.current = {};
       setFiles({});
       setTermsId("");
       setQualityId("");
       setUploadStatus({});
+      for (const input of Object.values(fileInputRefs.current)) {
+        if (input) input.value = "";
+      }
     }
     setRows([]);
     setComparisons([]);
     setDetail(undefined);
     setFeedback("");
-    setBusy(false);
+    setBusy(actionLock.current);
     // Scope and exact grants define the lifetime of sensitive data in this panel.
     return () => {
       generation.current += 1;
@@ -120,10 +175,24 @@ export function DistributorQuotePanel({
     };
   }, [context, scope, canCreate, canUpload]);
 
+  useEffect(
+    () => () => {
+      actionToken.current += 1;
+      actionKind.current = undefined;
+      actionLock.current = false;
+      readAbort.current?.abort();
+      downloadAbort.current?.abort();
+      uploadAbort.current?.abort();
+    },
+    [],
+  );
+
   async function load(nextPage = page, nextMode = mode) {
     if (
-      (nextMode === "list" && !canList) ||
-      (nextMode === "compare" && !canCompare)
+      (nextMode === "list" &&
+        !accessRef.current.read_operations.includes("F07-API-006")) ||
+      (nextMode === "compare" &&
+        !accessRef.current.read_operations.includes("F07-API-009"))
     )
       return;
     const expectedContext = contextRef.current;
@@ -192,7 +261,8 @@ export function DistributorQuotePanel({
   }, [context]);
 
   async function lookupDetail() {
-    if (!canDetail || !detailId) return;
+    if (!accessRef.current.read_operations.includes("F07-API-007") || !detailId)
+      return;
     const expected = ++generation.current;
     const expectedContext = contextRef.current;
     setBusy(true);
@@ -233,8 +303,17 @@ export function DistributorQuotePanel({
   }
 
   async function upload(type: "quote_terms" | "quote_quality") {
-    if (!canUpload || !canCreate || !files[type] || busy || actionLock.current)
+    if (
+      !accessRef.current.write_operations.includes("F14-API-034") ||
+      !accessRef.current.write_operations.includes("F07-API-008") ||
+      !files[type] ||
+      busy ||
+      actionLock.current ||
+      uploadStatus[type] === "done"
+    )
       return;
+    const owner = ++actionToken.current;
+    actionKind.current = "upload";
     actionLock.current = true;
     const intent = uploadIntents.current[type] ?? {
       file: files[type]!,
@@ -243,15 +322,21 @@ export function DistributorQuotePanel({
     };
     uploadIntents.current[type] = intent;
     const expectedContext = scopeRef.current;
+    const stillOwnsAction = () =>
+      actionToken.current === owner && expectedContext === scopeRef.current;
+    const controller = new AbortController();
+    uploadAbort.current?.abort();
+    uploadAbort.current = controller;
     setUploadStatus((current) => ({ ...current, [type]: "pending" }));
     setFeedback("");
     try {
-      const result = await procurementApi.stage(intent.file, type, intent.key);
-      if (
-        expectedContext !== scopeRef.current ||
-        uploadIntents.current[type] !== intent
-      )
-        return;
+      const result = await procurementApi.stage(
+        intent.file,
+        type,
+        intent.key,
+        controller.signal,
+      );
+      if (!stillOwnsAction() || uploadIntents.current[type] !== intent) return;
       const receipt = result.body.data;
       if ("state" in receipt && receipt.state !== "staged") {
         setFeedback(
@@ -261,7 +346,10 @@ export function DistributorQuotePanel({
           ),
         );
         uploadIntents.current[type] = undefined;
+        setFiles((current) => ({ ...current, [type]: undefined }));
         setUploadStatus((current) => ({ ...current, [type]: "idle" }));
+        const input = fileInputRefs.current[type];
+        if (input) input.value = "";
         return;
       }
       if (type === "quote_terms") setTermsId(receipt.id);
@@ -269,29 +357,19 @@ export function DistributorQuotePanel({
       setUploadStatus((current) => ({ ...current, [type]: "done" }));
       uploadIntents.current[type] = undefined;
     } catch (error) {
-      if (
-        expectedContext !== scopeRef.current ||
-        uploadIntents.current[type] !== intent
-      )
-        return;
-      const uncertain =
-        error instanceof ApiError &&
-        (error.kind === "network" ||
-          error.kind === "timeout" ||
-          error.code === "REQUEST_IN_PROGRESS" ||
-          (error.kind === "contract" && (error.status ?? 0) >= 200));
+      if (!stillOwnsAction() || uploadIntents.current[type] !== intent) return;
+      const uncertain = uncertainMutation(error);
       intent.uncertain = uncertain;
       setUploadStatus((current) => ({
         ...current,
         [type]: uncertain ? "pending" : "idle",
       }));
       if (!uncertain) uploadIntents.current[type] = undefined;
-      if (error instanceof ApiError && [401, 403].includes(error.status ?? 0))
+      if (error instanceof ApiError && [401, 403].includes(error.status ?? 0)) {
         await onAuthorizationFailure?.();
-      if (
-        expectedContext === scopeRef.current &&
-        uploadIntents.current[type] === intent
-      )
+        if (!stillOwnsAction()) return;
+      }
+      if (stillOwnsAction())
         setFeedback(
           uncertain
             ? t(
@@ -301,7 +379,12 @@ export function DistributorQuotePanel({
             : t("The file could not be staged.", "تعذر تجهيز الملف."),
         );
     } finally {
-      actionLock.current = false;
+      if (actionToken.current === owner) {
+        if (uploadAbort.current === controller) uploadAbort.current = undefined;
+        actionKind.current = undefined;
+        actionLock.current = false;
+        setBusy(false);
+      }
     }
   }
 
@@ -320,14 +403,21 @@ export function DistributorQuotePanel({
   }
 
   async function download(id: string) {
-    if (!canDownload) return;
+    const hasDownloadGrant = () =>
+      accessRef.current.read_operations.includes("F14-API-036") &&
+      accessRef.current.read_operations.includes("F07-API-007");
+    if (!hasDownloadGrant()) return;
     const expectedContext = contextRef.current;
     const expectedGeneration = generation.current;
+    const controller = new AbortController();
+    downloadAbort.current?.abort();
+    downloadAbort.current = controller;
     try {
-      const result = await procurementApi.download(id);
+      const result = await procurementApi.download(id, controller.signal);
       if (
         expectedGeneration !== generation.current ||
-        expectedContext !== contextRef.current
+        expectedContext !== contextRef.current ||
+        !hasDownloadGrant()
       )
         return;
       const url = URL.createObjectURL(result.body);
@@ -339,11 +429,15 @@ export function DistributorQuotePanel({
     } catch (error) {
       if (
         expectedGeneration !== generation.current ||
-        expectedContext !== contextRef.current
+        expectedContext !== contextRef.current ||
+        !hasDownloadGrant()
       )
         return;
-      if (error instanceof ApiError && [401, 403].includes(error.status ?? 0))
+      if (error instanceof ApiError && [401, 403].includes(error.status ?? 0)) {
         await onAuthorizationFailure?.();
+        if (expectedContext !== contextRef.current || !hasDownloadGrant())
+          return;
+      }
       if (
         expectedGeneration === generation.current &&
         expectedContext === contextRef.current
@@ -360,12 +454,20 @@ export function DistributorQuotePanel({
       !canCreate ||
       busy ||
       actionLock.current ||
+      (uncertainQuote &&
+        Boolean(
+          quoteIntent.current?.body.terms_document_id ||
+          quoteIntent.current?.body.quality_document_id,
+        ) &&
+        !accessRef.current.write_operations.includes("F14-API-034")) ||
       (files.quote_terms && !termsId) ||
       (files.quote_quality && !qualityId) ||
       uploadStatus.quote_terms === "pending" ||
       uploadStatus.quote_quality === "pending"
     )
       return;
+    const owner = ++actionToken.current;
+    actionKind.current = "quote";
     actionLock.current = true;
     const body = quoteIntent.current?.body ?? {
       distributor_id: draft.distributor_id,
@@ -380,16 +482,13 @@ export function DistributorQuotePanel({
     const intent = quoteIntent.current ?? { body, key: makeKey() };
     quoteIntent.current = intent;
     const expectedContext = scopeRef.current;
-    const expected = ++generation.current;
+    const stillOwnsAction = () =>
+      actionToken.current === owner && expectedContext === scopeRef.current;
     setBusy(true);
     setFeedback("");
     try {
       await procurementApi.create(intent.body, intent.key);
-      if (
-        expectedContext !== scopeRef.current ||
-        quoteIntent.current !== intent
-      )
-        return;
+      if (!stillOwnsAction() || quoteIntent.current !== intent) return;
       quoteIntent.current = undefined;
       setUncertainQuote(false);
       setDraft({
@@ -403,21 +502,16 @@ export function DistributorQuotePanel({
       setTermsId("");
       setQualityId("");
       setFiles({});
+      setUploadStatus({});
+      for (const input of Object.values(fileInputRefs.current)) {
+        if (input) input.value = "";
+      }
       setFeedback(t("Quotation recorded.", "تم تسجيل عرض السعر."));
-      if (canList) await load(1, "list");
+      if (accessRef.current.read_operations.includes("F07-API-006"))
+        await load(1, "list");
     } catch (error) {
-      if (
-        expectedContext !== scopeRef.current ||
-        quoteIntent.current !== intent
-      )
-        return;
-      const uncertain = !(
-        error instanceof ApiError &&
-        error.status !== undefined &&
-        error.status < 500 &&
-        error.code !== "REQUEST_IN_PROGRESS" &&
-        error.kind !== "contract"
-      );
+      if (!stillOwnsAction() || quoteIntent.current !== intent) return;
+      const uncertain = uncertainMutation(error);
       setUncertainQuote(uncertain);
       if (!uncertain) quoteIntent.current = undefined;
       if (error instanceof ApiError && [401, 403].includes(error.status ?? 0)) {
@@ -426,6 +520,10 @@ export function DistributorQuotePanel({
         setTermsId("");
         setQualityId("");
         setFiles({});
+        setUploadStatus({});
+        for (const input of Object.values(fileInputRefs.current)) {
+          if (input) input.value = "";
+        }
         setDraft({
           distributor_id: "",
           sku_id: "",
@@ -436,10 +534,7 @@ export function DistributorQuotePanel({
         });
         await onAuthorizationFailure?.();
       }
-      if (
-        expected === generation.current &&
-        expectedContext === scopeRef.current
-      )
+      if (stillOwnsAction())
         setFeedback(
           uncertain
             ? t(
@@ -452,12 +547,11 @@ export function DistributorQuotePanel({
               ),
         );
     } finally {
-      actionLock.current = false;
-      if (
-        expectedContext === scopeRef.current &&
-        quoteIntent.current === intent
-      )
+      if (actionToken.current === owner) {
+        actionKind.current = undefined;
+        actionLock.current = false;
         setBusy(false);
+      }
     }
   }
 
@@ -806,6 +900,9 @@ export function DistributorQuotePanel({
                       Boolean(uploadIntents.current[type]?.uncertain) ||
                       uncertainQuote
                     }
+                    ref={(element) => {
+                      fileInputRefs.current[type] = element;
+                    }}
                     onChange={(event) =>
                       selectFile(type, event.currentTarget.files?.[0])
                     }
@@ -816,6 +913,7 @@ export function DistributorQuotePanel({
                   type="button"
                   disabled={
                     !files[type] ||
+                    uploadStatus[type] === "done" ||
                     (uploadStatus[type] === "pending" &&
                       !uploadIntents.current[type]?.uncertain) ||
                     uncertainQuote
@@ -841,6 +939,12 @@ export function DistributorQuotePanel({
             disabled={
               busy ||
               actionLock.current ||
+              (uncertainQuote &&
+                Boolean(
+                  quoteIntent.current?.body.terms_document_id ||
+                  quoteIntent.current?.body.quality_document_id,
+                ) &&
+                !canUpload) ||
               Boolean(files.quote_terms && !termsId) ||
               Boolean(files.quote_quality && !qualityId) ||
               uploadStatus.quote_terms === "pending" ||

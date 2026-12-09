@@ -302,6 +302,111 @@ final class ProcurementQuotesMySqlTest extends TestCase
         ])->where('state', 'staged')->count());
     }
 
+    public function test_procurement_upload_scanner_and_corrupt_content_fail_closed_without_false_effects(): void
+    {
+        $beforeFiles = Storage::disk('catalog_private')->allFiles('evidence');
+        $beforeEvidence = DB::table('document_evidence')->count();
+        $beforeStage = DB::table('procurement_evidence_staging')->count();
+        $beforeReceipts = DB::table('idempotency_records')->where('operation', 'F14-API-034')->count();
+        $beforeAudits = DB::table('audit_events')->where('event_type', 'procurement.evidence_staged')->count();
+        foreach ([['unavailable', 503], ['rejected', 422]] as [$outcome, $status]) {
+            config(['catalog_evidence.synthetic_scanner_outcome' => $outcome]);
+            $this->multipart('POST', self::BASE.'/procurement-evidence/staging', ['document_type' => 'quote_terms'],
+                UploadedFile::fake()->createWithContent('scanner.pdf', self::validPdf()),
+                ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertStatus($status);
+            $this->assertSame($beforeEvidence, DB::table('document_evidence')->count());
+            $this->assertSame($beforeStage, DB::table('procurement_evidence_staging')->count());
+            $this->assertSame($beforeReceipts, DB::table('idempotency_records')->where('operation', 'F14-API-034')->count());
+            $this->assertSame($beforeAudits, DB::table('audit_events')->where('event_type', 'procurement.evidence_staged')->count());
+            $this->assertSame($beforeFiles, Storage::disk('catalog_private')->allFiles('evidence'));
+        }
+        config(['catalog_evidence.synthetic_scanner_outcome' => 'clean']);
+        $this->multipart('POST', self::BASE.'/procurement-evidence/staging', ['document_type' => 'quote_terms'],
+            UploadedFile::fake()->createWithContent('bad.pdf', '%PDF-1.4 malformed'),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertUnprocessable();
+        $this->assertSame($beforeEvidence, DB::table('document_evidence')->count());
+
+        $distributor = $this->distributor();
+        $sku = $this->sku();
+        $stage = $this->multipart('POST', self::BASE.'/procurement-evidence/staging', ['document_type' => 'quote_terms'],
+            UploadedFile::fake()->createWithContent('corruptible.pdf', self::validPdf()),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $evidenceId = (string) $stage->json('data.id');
+        $this->exchange('POST', self::BASE.'/distributor-quotes', ['distributor_id' => $distributor, 'sku_id' => $sku,
+            'unit_cost' => '1.000000', 'quote_date' => '2026-12-09', 'pack_basis' => 'single',
+            'terms_document_id' => $evidenceId], ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $storageKey = (string) DB::table('document_evidence')->where('id', $evidenceId)->value('storage_key');
+        $path = Storage::disk('catalog_private')->path($storageKey);
+        $storedBytes = (string) file_get_contents($path);
+        $marker = 'Synthetic terms fixture';
+        $corruptBytes = str_replace($marker, str_repeat('X', strlen($marker)), $storedBytes);
+        $this->assertNotSame($storedBytes, $corruptBytes);
+        $this->assertSame(strlen($storedBytes), strlen($corruptBytes));
+        $this->assertSame(strlen($corruptBytes), file_put_contents($path, $corruptBytes));
+        clearstatcache(true, $path);
+        $this->assertNotSame(DB::table('document_evidence')->where('id', $evidenceId)->value('sha256'), hash_file('sha256', $path));
+        $missing = $this->exchange('GET', self::BASE.'/procurement-evidence/'.$evidenceId.'/content');
+        $this->assertGreaterThanOrEqual(500, $missing->status());
+        $this->assertNotSame(self::validPdf(), $missing->getContent());
+        Storage::disk('catalog_private')->put($storageKey, self::validPdf());
+        Storage::disk('catalog_private')->delete($storageKey);
+        $missingAgain = $this->exchange('GET', self::BASE.'/procurement-evidence/'.$evidenceId.'/content');
+        $this->assertGreaterThanOrEqual(500, $missingAgain->status());
+        $this->assertNotSame(self::validPdf(), $missingAgain->getContent());
+    }
+
+    public function test_procurement_transaction_audit_fault_rolls_back_upload_and_typed_parent_binding(): void
+    {
+        $beforeFiles = Storage::disk('catalog_private')->allFiles('evidence');
+        $failNextAudit = false;
+        DB::connection()->beforeExecuting(static function (string $query) use (&$failNextAudit): void {
+            if ($failNextAudit && str_contains(strtolower($query), 'insert into `audit_events`')) {
+                $failNextAudit = false;
+                throw new \RuntimeException('Synthetic procurement audit fault');
+            }
+        });
+        $failNextAudit = true;
+        $key = (string) Str::uuid();
+        $this->multipart('POST', self::BASE.'/procurement-evidence/staging', ['document_type' => 'distributor_terms'],
+            UploadedFile::fake()->createWithContent('rollback.pdf', self::validPdf()),
+            ['HTTP_IDEMPOTENCY_KEY' => $key])->assertStatus(500);
+        $this->assertSame(0, DB::table('document_evidence')->count());
+        $this->assertSame(0, DB::table('procurement_evidence_staging')->count());
+        $this->assertSame(0, DB::table('idempotency_records')->where('operation', 'F14-API-034')
+            ->where('request_key', strtolower($key))->count());
+        $this->assertSame($beforeFiles, Storage::disk('catalog_private')->allFiles('evidence'));
+
+        $stage = $this->multipart('POST', self::BASE.'/procurement-evidence/staging', ['document_type' => 'distributor_terms'],
+            UploadedFile::fake()->createWithContent('pending-rollback.pdf', self::validPdf()),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $evidenceId = (string) $stage->json('data.id');
+        $priorMatchingDistributors = DB::table('distributors')->where('legal_name', 'Must roll back')->count();
+        $failNextAudit = true;
+        $this->exchange('POST', self::BASE.'/distributors', ['legal_name' => 'Must roll back', 'terms_document_id' => $evidenceId],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertStatus(500);
+        $this->assertSame($priorMatchingDistributors, DB::table('distributors')->where('legal_name', 'Must roll back')->count());
+        $this->assertSame('staged', DB::table('procurement_evidence_staging')->where('evidence_id', $evidenceId)->value('state'));
+        $this->assertSame(1, DB::table('document_evidence')->where('id', $evidenceId)->count());
+
+        $quoteDistributor = $this->distributor();
+        $quoteSku = $this->sku();
+        $quoteStage = $this->multipart('POST', self::BASE.'/procurement-evidence/staging', ['document_type' => 'quote_terms'],
+            UploadedFile::fake()->createWithContent('quote-rollback.pdf', self::validPdf()),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $quoteEvidenceId = (string) $quoteStage->json('data.id');
+        $beforeQuotes = DB::table('distributor_quotes')->count();
+        $quoteKey = (string) Str::uuid();
+        $failNextAudit = true;
+        $this->exchange('POST', self::BASE.'/distributor-quotes', ['distributor_id' => $quoteDistributor,
+            'sku_id' => $quoteSku, 'unit_cost' => '1.000000', 'quote_date' => '2026-12-09',
+            'pack_basis' => 'single', 'terms_document_id' => $quoteEvidenceId],
+            ['HTTP_IDEMPOTENCY_KEY' => $quoteKey])->assertStatus(500);
+        $this->assertSame($beforeQuotes, DB::table('distributor_quotes')->count());
+        $this->assertSame('staged', DB::table('procurement_evidence_staging')->where('evidence_id', $quoteEvidenceId)->value('state'));
+        $this->assertSame(0, DB::table('idempotency_records')->where('operation', 'F07-API-008')
+            ->where('request_key', strtolower($quoteKey))->count());
+    }
+
     public function test_independent_processes_replay_one_quote_intent_once(): void
     {
         $distributorId = $this->distributor();

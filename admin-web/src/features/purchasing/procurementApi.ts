@@ -103,7 +103,12 @@ export const procurementApi = {
         })
         .parse(body),
     }),
-  stage: (file: File, type: z.infer<typeof documentType>, key: string) => {
+  stage: (
+    file: File,
+    type: z.infer<typeof documentType>,
+    key: string,
+    signal?: AbortSignal,
+  ) => {
     const form = new FormData();
     form.set("file", file);
     form.set("document_type", type);
@@ -114,6 +119,7 @@ export const procurementApi = {
       {
         idempotencyKey: key,
         body: form,
+        signal,
       },
     );
   },

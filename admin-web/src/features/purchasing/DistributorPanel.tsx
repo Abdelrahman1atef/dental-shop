@@ -2,12 +2,15 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
+import { procurementApi } from "./procurementApi";
 import { distributorApi, type Distributor } from "./distributorApi";
 
 type Access = { read_operations: string[]; write_operations: string[] };
 type Draft = { legal_name: string; contact_details: string | null };
+type DistributorInput = Draft & { terms_document_id?: string };
 type Selected = { value: Distributor; etag: string };
-type CreateIntent = { key: string; body: Draft; scope: string };
+type CreateIntent = { key: string; body: DistributorInput; scope: string };
+type TermsUploadIntent = { key: string; file: File; uncertain: boolean };
 type PatchReconciliation = "none" | "needed" | "failed" | "review";
 type Filters = {
   search: string;
@@ -17,6 +20,7 @@ type Filters = {
 };
 
 const PAGE_SIZE = 20;
+const TERMS_TYPE = "distributor_terms" as const;
 const emptyFilters: Filters = {
   search: "",
   status: "",
@@ -35,6 +39,18 @@ function statusLabel(
   }[status];
 }
 
+function uncertainMutation(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return false;
+  if (["network", "timeout", "cancelled"].includes(error.kind)) return true;
+  if (error.code === "REQUEST_IN_PROGRESS" || (error.status ?? 0) >= 500)
+    return true;
+  return (
+    error.kind === "contract" &&
+    (error.status ?? 0) >= 200 &&
+    (error.status ?? 0) < 300
+  );
+}
+
 export function DistributorPanel({
   access,
   scope,
@@ -51,6 +67,9 @@ export function DistributorPanel({
   const canDetail = access.read_operations.includes("F07-API-002");
   const canCreate = access.write_operations.includes("F07-API-003");
   const canEdit = access.write_operations.includes("F07-API-004");
+  const canUpload = access.write_operations.includes("F14-API-034");
+  const canReadEvidence =
+    canDetail && access.read_operations.includes("F14-API-036");
   const visibleJourney = canList || canCreate;
   const accessKey = [
     ...access.read_operations,
@@ -70,6 +89,10 @@ export function DistributorPanel({
   const [total, setTotal] = useState(0);
   const [filters, setFilters] = useState<Filters>(emptyFilters);
   const createIntent = useRef<CreateIntent | undefined>(undefined);
+  const termsUploadIntent = useRef<TermsUploadIntent | undefined>(undefined);
+  const termsUploadAction = useRef(0);
+  const termsUploadRunning = useRef(false);
+  const termsInput = useRef<HTMLInputElement | null>(null);
   const intentScope = useRef(scope);
   const [intentPending, setIntentPending] = useState(false);
   const [createReceipt, setCreateReceipt] = useState<string>();
@@ -77,10 +100,20 @@ export function DistributorPanel({
     useState<PatchReconciliation>("none");
   const generation = useRef(0);
   const current = useRef<AbortController | null>(null);
+  const downloadAbort = useRef<AbortController | null>(null);
+  const termsUploadAbort = useRef<AbortController | null>(null);
   const context = useRef(contextKey);
   const accessRef = useRef(access);
+  const scopeRef = useRef(scope);
   context.current = contextKey;
   accessRef.current = access;
+  scopeRef.current = scope;
+  const [termsFile, setTermsFile] = useState<File>();
+  const [termsEvidenceId, setTermsEvidenceId] = useState("");
+  const [termsUploadStatus, setTermsUploadStatus] = useState<
+    "idle" | "pending" | "done"
+  >("idle");
+  const [termsDownloadBusy, setTermsDownloadBusy] = useState(false);
 
   function isCurrent(expected: number, expectedContext: string) {
     return (
@@ -141,8 +174,22 @@ export function DistributorPanel({
       intentScope.current = scope;
     }
     const preservedIntent = createIntent.current;
+    const preserveTermsUpload =
+      sameScope && canUpload && (canCreate || canEdit);
+    if (!preserveTermsUpload) {
+      termsUploadAction.current += 1;
+      termsUploadRunning.current = false;
+      termsUploadAbort.current?.abort();
+      termsUploadAbort.current = null;
+      termsUploadIntent.current = undefined;
+      setTermsFile(undefined);
+      setTermsEvidenceId("");
+      setTermsUploadStatus("idle");
+      if (termsInput.current) termsInput.current.value = "";
+    }
     generation.current += 1;
     current.current?.abort();
+    downloadAbort.current?.abort();
     current.current = null;
     setRows([]);
     setSelected(undefined);
@@ -151,7 +198,7 @@ export function DistributorPanel({
     setMode(restoreCreateIntent ? "create" : "view");
     setDraft(restoreCreateIntent ? preservedIntent.body : undefined);
     setFeedback("");
-    setBusy(false);
+    setBusy(termsUploadRunning.current);
     setListError(false);
     setPage(1);
     setLastPage(1);
@@ -167,7 +214,17 @@ export function DistributorPanel({
     };
     // Scope and exact capability changes define the protected data lifetime.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [contextKey]);
+  }, [contextKey, canUpload, canCreate, canEdit, scope]);
+
+  useLayoutEffect(
+    () => () => {
+      termsUploadAction.current += 1;
+      current.current?.abort();
+      downloadAbort.current?.abort();
+      termsUploadAbort.current?.abort();
+    },
+    [],
+  );
 
   async function detail(
     id: string,
@@ -219,8 +276,177 @@ export function DistributorPanel({
     return isCurrent(expected, expectedContext);
   }
 
+  function clearTermsUpload() {
+    termsUploadIntent.current = undefined;
+    setTermsFile(undefined);
+    setTermsEvidenceId("");
+    setTermsUploadStatus("idle");
+    if (termsInput.current) termsInput.current.value = "";
+  }
+
+  function selectTermsFile(file?: File) {
+    if (
+      busy ||
+      termsUploadStatus === "pending" ||
+      termsUploadIntent.current?.uncertain
+    )
+      return;
+    termsUploadIntent.current = undefined;
+    setTermsFile(file);
+    setTermsEvidenceId("");
+    setTermsUploadStatus("idle");
+  }
+
+  function canStageTermsNow() {
+    const write = accessRef.current.write_operations;
+    return (
+      write.includes("F14-API-034") &&
+      ((mode === "create" && write.includes("F07-API-003")) ||
+        (mode === "edit" &&
+          write.includes("F07-API-004") &&
+          !selected?.value.terms_document_id))
+    );
+  }
+
+  async function uploadTerms() {
+    if (
+      !termsFile ||
+      !canStageTermsNow() ||
+      busy ||
+      termsUploadStatus === "done"
+    )
+      return;
+    const expectedScope = scopeRef.current;
+    const action = ++termsUploadAction.current;
+    const controller = new AbortController();
+    termsUploadAbort.current?.abort();
+    termsUploadAbort.current = controller;
+    const intent = termsUploadIntent.current ?? {
+      file: termsFile,
+      key: crypto.randomUUID(),
+      uncertain: false,
+    };
+    termsUploadIntent.current = intent;
+    const ownsIntent = () =>
+      action === termsUploadAction.current &&
+      expectedScope === scopeRef.current &&
+      termsUploadIntent.current === intent;
+    termsUploadRunning.current = true;
+    setBusy(true);
+    setTermsUploadStatus("pending");
+    setFeedback("");
+    try {
+      const result = await procurementApi.stage(
+        intent.file,
+        TERMS_TYPE,
+        intent.key,
+        controller.signal,
+      );
+      if (!ownsIntent() || !canStageTermsNow()) return;
+      const receipt = result.body.data;
+      if ("state" in receipt && receipt.state !== "staged") {
+        clearTermsUpload();
+        setFeedback(
+          t(
+            "This upload is no longer available for binding. Select the file again to start a new upload.",
+            "لم يعد هذا الرفع متاحًا للربط. اختر الملف مجددًا لبدء رفع جديد.",
+          ),
+        );
+        return;
+      }
+      setTermsEvidenceId(receipt.id);
+      setTermsUploadStatus("done");
+      termsUploadIntent.current = undefined;
+      setFeedback(
+        t("Terms document is ready to attach.", "مستند الشروط جاهز للإرفاق."),
+      );
+    } catch (error) {
+      if (!ownsIntent()) return;
+      const uncertain = uncertainMutation(error);
+      intent.uncertain = uncertain;
+      const scopeStillCurrent = expectedScope === scopeRef.current;
+      if (!uncertain) termsUploadIntent.current = undefined;
+      setTermsUploadStatus(uncertain ? "pending" : "idle");
+      if (error instanceof ApiError && [401, 403].includes(error.status ?? 0)) {
+        await onAuthorizationFailure?.();
+        if (!scopeStillCurrent || action !== termsUploadAction.current) return;
+      }
+      if (scopeStillCurrent && action === termsUploadAction.current) {
+        setFeedback(
+          uncertain
+            ? t(
+                "Upload result is unknown. Retry the same file to resolve its original receipt.",
+                "نتيجة الرفع غير مؤكدة. أعد رفع الملف نفسه للتحقق من الإيصال الأصلي.",
+              )
+            : t(
+                "The file could not be staged. Your selected file is available for a new attempt.",
+                "تعذر تجهيز الملف. ما زال الملف المحدد متاحًا لمحاولة جديدة.",
+              ),
+        );
+      }
+    } finally {
+      if (
+        action === termsUploadAction.current &&
+        expectedScope === scopeRef.current
+      ) {
+        if (termsUploadAbort.current === controller)
+          termsUploadAbort.current = null;
+        termsUploadRunning.current = false;
+        setBusy(false);
+      }
+    }
+  }
+
+  async function downloadTerms(id: string) {
+    const authorized = () =>
+      accessRef.current.read_operations.includes("F07-API-002") &&
+      accessRef.current.read_operations.includes("F14-API-036");
+    if (!authorized()) return;
+    const expectedScope = scopeRef.current;
+    const expectedContext = context.current;
+    const controller = new AbortController();
+    downloadAbort.current?.abort();
+    downloadAbort.current = controller;
+    setTermsDownloadBusy(true);
+    try {
+      const result = await procurementApi.download(id, controller.signal);
+      if (
+        expectedScope !== scopeRef.current ||
+        expectedContext !== context.current ||
+        !authorized()
+      )
+        return;
+      const url = URL.createObjectURL(result.body);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "evidence";
+      anchor.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      if (
+        expectedScope !== scopeRef.current ||
+        expectedContext !== context.current ||
+        !authorized()
+      )
+        return;
+      if (error instanceof ApiError && [401, 403].includes(error.status ?? 0)) {
+        await onAuthorizationFailure?.();
+        if (expectedScope !== scopeRef.current || !authorized()) return;
+      }
+      setFeedback(
+        t(
+          "Terms document could not be downloaded.",
+          "تعذر تنزيل مستند الشروط.",
+        ),
+      );
+    } finally {
+      if (expectedScope === scopeRef.current) setTermsDownloadBusy(false);
+    }
+  }
+
   function beginCreate() {
     if (!canCreate || intentPending) return;
+    clearTermsUpload();
     setSelected(undefined);
     setCreateReceipt(undefined);
     setDraft({ legal_name: "", contact_details: null });
@@ -231,6 +457,7 @@ export function DistributorPanel({
 
   function beginEdit() {
     if (!canEdit || !selected?.etag) return;
+    clearTermsUpload();
     setDraft({
       legal_name: selected.value.legal_name,
       contact_details: selected.value.contact_details,
@@ -241,6 +468,7 @@ export function DistributorPanel({
   }
 
   function backToList() {
+    clearTermsUpload();
     setSelected(undefined);
     setCreateReceipt(undefined);
     setDraft(undefined);
@@ -252,7 +480,7 @@ export function DistributorPanel({
   async function reconcilePatch(
     expected: number,
     expectedContext: string,
-    values: Draft,
+    values: DistributorInput,
   ): Promise<boolean> {
     if (!accessRef.current.read_operations.includes("F07-API-002")) {
       setPatchReconciliation("failed");
@@ -275,7 +503,16 @@ export function DistributorPanel({
         return false;
       }
       setSelected({ value: refreshed.body.data, etag: refreshed.etag });
-      setDraft(values);
+      setDraft({
+        legal_name: values.legal_name,
+        contact_details: values.contact_details,
+      });
+      if (
+        values.terms_document_id &&
+        refreshed.body.data.terms_document_id === values.terms_document_id
+      ) {
+        clearTermsUpload();
+      }
       setMode("edit");
       setPatchReconciliation("review");
       return true;
@@ -298,7 +535,10 @@ export function DistributorPanel({
     const expected = ++generation.current;
     setBusy(true);
     setFeedback("");
-    const refreshed = await reconcilePatch(expected, expectedContext, draft);
+    const refreshed = await reconcilePatch(expected, expectedContext, {
+      ...draft,
+      ...(termsEvidenceId ? { terms_document_id: termsEvidenceId } : {}),
+    });
     if (!isCurrent(expected, expectedContext)) return;
     setFeedback(
       refreshed
@@ -317,11 +557,26 @@ export function DistributorPanel({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !draft) return;
+    if (termsFile && !termsEvidenceId) {
+      setFeedback(
+        t(
+          "Upload the selected terms document before saving, or remove the file.",
+          "ارفع مستند الشروط المحدد قبل الحفظ أو أزل الملف.",
+        ),
+      );
+      return;
+    }
     const form = event.currentTarget;
     const values = new FormData(form);
-    const body: Draft = {
+    const facts: Draft = {
       legal_name: String(values.get("legal_name") ?? ""),
       contact_details: String(values.get("contact_details") ?? "") || null,
+    };
+    const body: DistributorInput = {
+      ...facts,
+      ...(!selected?.value.terms_document_id && termsEvidenceId
+        ? { terms_document_id: termsEvidenceId }
+        : {}),
     };
     const expectedContext = context.current;
     const expected = ++generation.current;
@@ -365,17 +620,18 @@ export function DistributorPanel({
           !accessRef.current.write_operations.includes("F07-API-003")
         )
           return;
-        if (!result.etag) throw new Error("Missing ETag");
+        if (!result.etag) throw new ApiError("contract", "POST", result.status);
         createIntent.current = undefined;
         setIntentPending(false);
         setDraft(undefined);
         setMode("view");
+        clearTermsUpload();
         if (result.etag.endsWith('-receipt"')) {
           const id = result.body.data.id;
           setSelected(undefined);
           setCreateReceipt(id);
           setFeedback("");
-          if (canDetail) {
+          if (accessRef.current.read_operations.includes("F07-API-002")) {
             const opened = await detail(id);
             if (context.current !== expectedContext) return;
             if (opened) {
@@ -392,7 +648,8 @@ export function DistributorPanel({
           setCreateReceipt(undefined);
           setFeedback(t("Distributor record created.", "تم إنشاء سجل الموزع."));
         }
-        if (canList) await load(page, filters, expectedContext);
+        if (accessRef.current.read_operations.includes("F07-API-001"))
+          await load(page, filters, expectedContext);
       } else if (selected) {
         if (!accessRef.current.write_operations.includes("F07-API-004")) return;
         try {
@@ -406,21 +663,22 @@ export function DistributorPanel({
             !accessRef.current.write_operations.includes("F07-API-004")
           )
             return;
-          if (!result.etag) throw new Error("Missing ETag");
+          if (!result.etag)
+            throw new ApiError("contract", "PATCH", result.status);
           setSelected({ value: result.body.data, etag: result.etag });
           setDraft(undefined);
           setMode("view");
+          clearTermsUpload();
           setFeedback(
             t("Distributor facts updated.", "تم تحديث بيانات الموزع."),
           );
-          if (canList) await load(page, filters, expectedContext);
+          if (accessRef.current.read_operations.includes("F07-API-001"))
+            await load(page, filters, expectedContext);
         } catch (error) {
           if (!isCurrent(expected, expectedContext)) return;
           const uncertain =
-            error instanceof ApiError &&
-            (["network", "timeout", "cancelled"].includes(error.kind) ||
-              error.status === 412 ||
-              (error.status ?? 0) >= 500);
+            uncertainMutation(error) ||
+            (error instanceof ApiError && error.status === 412);
           setDraft(body);
           if (
             error instanceof ApiError &&
@@ -467,11 +725,7 @@ export function DistributorPanel({
     } catch (error) {
       if (!isCurrent(expected, expectedContext)) return;
       if (isCreate) {
-        const pending =
-          error instanceof ApiError &&
-          (["network", "timeout", "cancelled"].includes(error.kind) ||
-            (error.status ?? 0) >= 500 ||
-            (error.status === 409 && error.code === "REQUEST_IN_PROGRESS"));
+        const pending = uncertainMutation(error);
         if (pending) setIntentPending(true);
         else {
           createIntent.current = undefined;
@@ -508,6 +762,13 @@ export function DistributorPanel({
   const showForm =
     (mode === "create" && canCreate) ||
     (mode === "edit" && canEdit && selected);
+  const canAttachTerms =
+    canUpload &&
+    ((mode === "create" && canCreate) ||
+      (mode === "edit" &&
+        canEdit &&
+        selected &&
+        !selected.value.terms_document_id));
   return (
     <section
       id="distributors"
@@ -740,6 +1001,7 @@ export function DistributorPanel({
           <button
             type="button"
             className="admin-button-secondary"
+            disabled={busy || termsUploadStatus === "pending"}
             onClick={backToList}
           >
             {canList ? t("Back to list", "العودة للقائمة") : t("Back", "رجوع")}
@@ -758,6 +1020,22 @@ export function DistributorPanel({
                 {selected.value.terms_document_id ??
                   t("No attached evidence", "لا يوجد مستند مرفق")}
               </dd>
+              {selected.value.terms_document_id && canReadEvidence && (
+                <dd>
+                  <button
+                    type="button"
+                    className="admin-button-secondary"
+                    disabled={termsDownloadBusy}
+                    onClick={() =>
+                      void downloadTerms(selected.value.terms_document_id!)
+                    }
+                  >
+                    {termsDownloadBusy
+                      ? t("Downloading…", "جارٍ التنزيل…")
+                      : t("Download terms document", "تنزيل مستند الشروط")}
+                  </button>
+                </dd>
+              )}
               <dt>{t("Status", "الحالة")}</dt>
               <dd>{statusLabel(selected.value.status, t)}</dd>
             </dl>
@@ -851,7 +1129,9 @@ export function DistributorPanel({
               type="button"
               className="admin-button-secondary"
               onClick={backToList}
-              disabled={intentPending}
+              disabled={
+                intentPending || busy || termsUploadStatus === "pending"
+              }
             >
               {t("Cancel", "إلغاء")}
             </button>
@@ -860,6 +1140,7 @@ export function DistributorPanel({
             <button
               type="button"
               className="admin-button-secondary"
+              disabled={busy || termsUploadStatus === "pending"}
               onClick={() => {
                 setDraft(undefined);
                 setMode("view");
@@ -898,10 +1179,69 @@ export function DistributorPanel({
               className="mt-1 block w-full rounded border border-slate-400 bg-white px-3 py-2"
             />
           </label>
+          {canAttachTerms && (
+            <div className="grid gap-2">
+              <label className="admin-field">
+                {t("Terms document (optional)", "مستند الشروط (اختياري)")}
+                <input
+                  ref={termsInput}
+                  aria-label={t(
+                    "Terms document (optional)",
+                    "مستند الشروط (اختياري)",
+                  )}
+                  type="file"
+                  accept="application/pdf,image/jpeg,image/png"
+                  disabled={busy || termsUploadStatus === "pending"}
+                  onChange={(event) =>
+                    selectTermsFile(event.currentTarget.files?.[0])
+                  }
+                />
+              </label>
+              <button
+                type="button"
+                className="admin-button-secondary"
+                disabled={
+                  !termsFile ||
+                  busy ||
+                  termsUploadStatus === "done" ||
+                  (termsUploadStatus === "pending" &&
+                    !termsUploadIntent.current?.uncertain)
+                }
+                onClick={() => void uploadTerms()}
+              >
+                {termsUploadStatus === "pending"
+                  ? t("Retry original upload", "إعادة الرفع الأصلي")
+                  : termsUploadStatus === "done"
+                    ? t("Terms document ready", "مستند الشروط جاهز")
+                    : t("Upload terms document", "رفع مستند الشروط")}
+              </button>
+              {termsEvidenceId && (
+                <p role="status">
+                  {t(
+                    "Terms document ready to attach.",
+                    "مستند الشروط جاهز للإرفاق.",
+                  )}
+                </p>
+              )}
+              {termsFile &&
+                !termsEvidenceId &&
+                termsUploadStatus !== "pending" && (
+                  <p role="status">
+                    {t(
+                      "Upload the selected file before saving.",
+                      "ارفع الملف المحدد قبل الحفظ.",
+                    )}
+                  </p>
+                )}
+            </div>
+          )}
           <button
             className="admin-button"
             disabled={
-              busy || (mode === "edit" && patchReconciliation !== "none")
+              busy ||
+              (termsFile !== undefined && termsEvidenceId === "") ||
+              termsUploadStatus === "pending" ||
+              (mode === "edit" && patchReconciliation !== "none")
             }
           >
             {intentPending

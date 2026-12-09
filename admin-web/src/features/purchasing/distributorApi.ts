@@ -37,6 +37,7 @@ export const distributorApi = {
         .strictObject({
           legal_name: z.string().min(1).max(255),
           contact_details: z.string().max(255).nullable().optional(),
+          terms_document_id: identifier.optional(),
         })
         .parse(body),
     }),
@@ -51,6 +52,7 @@ export const distributorApi = {
           .strictObject({
             legal_name: z.string().min(1).max(255).optional(),
             contact_details: z.string().max(255).nullable().optional(),
+            terms_document_id: identifier.optional(),
           })
           .parse(body),
       },

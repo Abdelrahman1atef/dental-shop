@@ -156,6 +156,9 @@ it("shows an independent read-only detail journey only with its exact grant", as
   expect(screen.getByText("No attached evidence")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Edit facts" })).toBeNull();
   expect(screen.queryByLabelText("Legal name")).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "Download terms document" }),
+  ).toBeNull();
 });
 
 it("gives create-only users an explicit form without list or detail requests", async () => {
@@ -197,8 +200,237 @@ it("gives create-only users an explicit form without list or detail requests", a
   );
   await screen.findByText("Distributor record created.");
   expect(create).toHaveBeenCalledTimes(1);
+  expect(screen.queryByLabelText("Terms document (optional)")).toBeNull();
   expect(list).not.toHaveBeenCalled();
   expect(screen.queryByLabelText("Unit cost")).toBeNull();
+});
+
+it("creates a distributor with optional terms using only its exact create and upload grants", async () => {
+  await english();
+  Object.defineProperty(document, "cookie", {
+    configurable: true,
+    value: "__Host-dental-admin-csrf=csrf-fixture",
+  });
+  const uploads: Array<{ key: string | null; contentType: string | null }> = [];
+  let createBody: Record<string, unknown> | undefined;
+  server.use(
+    http.post("*/api/v1/admin/procurement-evidence/staging", ({ request }) => {
+      uploads.push({
+        key: request.headers.get("Idempotency-Key"),
+        contentType: request.headers.get("Content-Type"),
+      });
+      return HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: {
+            id: "41",
+            staging_handle: "A".repeat(43),
+            document_type: "distributor_terms",
+            mime_type: "application/pdf",
+            byte_size: "16",
+            sha256: "a".repeat(64),
+            original_name: "terms.pdf",
+            expires_at: "2026-12-09T12:00:00.000000Z",
+          },
+        },
+        { status: 201 },
+      );
+    }),
+    http.post("*/api/v1/admin/distributors", async ({ request }) => {
+      createBody = (await request.json()) as Record<string, unknown>;
+      return HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: { ...record("12", "Terms supplier"), terms_document_id: "41" },
+        },
+        { status: 201, headers: { ETag: '"distributor-12-v1"' } },
+      );
+    }),
+  );
+  render(
+    <DistributorPanel
+      access={{
+        read_operations: [],
+        write_operations: ["F07-API-003", "F14-API-034"],
+      }}
+      scope="staff:terms-create"
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "New distributor" }));
+  fireEvent.change(screen.getByLabelText("Legal name"), {
+    target: { value: "Terms supplier" },
+  });
+  const fileInput = screen.getByLabelText(
+    "Terms document (optional)",
+  ) as HTMLInputElement;
+  const file = new File(["synthetic terms"], "terms.pdf", {
+    type: "application/pdf",
+  });
+  fireEvent.change(fileInput, { target: { files: [file] } });
+  expect(
+    screen
+      .getByRole("button", { name: "Create pending record" })
+      .hasAttribute("disabled"),
+  ).toBe(true);
+  fireEvent.click(
+    screen.getByRole("button", { name: "Upload terms document" }),
+  );
+  await screen.findByText("Terms document ready to attach.");
+  fireEvent.click(
+    screen.getByRole("button", { name: "Create pending record" }),
+  );
+  await screen.findByText("Distributor record created.");
+  expect(uploads).toHaveLength(1);
+  expect(uploads[0].contentType).toMatch(/^multipart\/form-data; boundary=/);
+  expect(uploads[0].key).toBeTruthy();
+  expect(createBody?.terms_document_id).toBe("41");
+  expect(fileInput.value).toBe("");
+});
+
+it("attaches terms to an existing distributor with its ETag and downloads only with both read grants", async () => {
+  await english();
+  Object.defineProperty(document, "cookie", {
+    configurable: true,
+    value: "__Host-dental-admin-csrf=csrf-fixture",
+  });
+  const patches: Array<{ etag: string | null; body: unknown }> = [];
+  let detailVersion = 1;
+  let detailReads = 0;
+  const urlDescriptor = Object.getOwnPropertyDescriptor(URL, "createObjectURL");
+  const createObjectURL = vi.fn(() => "blob:synthetic-evidence");
+  Object.defineProperty(URL, "createObjectURL", {
+    configurable: true,
+    value: createObjectURL,
+  });
+  const click = vi
+    .spyOn(HTMLAnchorElement.prototype, "click")
+    .mockImplementation(() => undefined);
+  server.use(
+    http.get("*/api/v1/admin/distributors", () =>
+      HttpResponse.json({
+        ...emptyPage(),
+        data: [record("13", "Existing supplier")],
+      }),
+    ),
+    http.get("*/api/v1/admin/distributors/13", () => {
+      detailReads += 1;
+      return HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: {
+            ...record("13", "Existing supplier"),
+            version: detailVersion,
+            terms_document_id: detailVersion === 1 ? null : "42",
+          },
+        },
+        { headers: { ETag: `"distributor-13-v${detailVersion}"` } },
+      );
+    }),
+    http.post("*/api/v1/admin/procurement-evidence/staging", () =>
+      HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: {
+            id: "42",
+            staging_handle: "B".repeat(43),
+            document_type: "distributor_terms",
+            mime_type: "application/pdf",
+            byte_size: "16",
+            sha256: "b".repeat(64),
+            original_name: "terms.pdf",
+            expires_at: "2026-12-09T12:00:00.000000Z",
+          },
+        },
+        { status: 201 },
+      ),
+    ),
+    http.patch("*/api/v1/admin/distributors/13", async ({ request }) => {
+      patches.push({
+        etag: request.headers.get("If-Match"),
+        body: await request.json(),
+      });
+      detailVersion = 2;
+      return HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: {
+            ...record("13", "Existing supplier"),
+            version: 2,
+            terms_document_id: "42",
+          },
+        },
+        { headers: { ETag: '"distributor-13-v2"' } },
+      );
+    }),
+    http.get(
+      "*/api/v1/admin/procurement-evidence/42/content",
+      () =>
+        new HttpResponse(
+          new Blob(["private synthetic terms"], { type: "application/pdf" }),
+          { headers: { "Content-Type": "application/pdf" } },
+        ),
+    ),
+  );
+  try {
+    render(
+      <DistributorPanel
+        access={{
+          read_operations: ["F07-API-001", "F07-API-002", "F14-API-036"],
+          write_operations: ["F07-API-004", "F14-API-034"],
+        }}
+        scope="staff:terms-edit"
+      />,
+    );
+    await screen.findByText("Existing supplier — Pending");
+    const editButton = await screen.findByRole("button", {
+      name: "Edit facts",
+    });
+    await waitFor(() =>
+      expect(editButton.hasAttribute("disabled")).toBe(false),
+    );
+    fireEvent.click(editButton);
+    await waitFor(() => expect(detailReads).toBe(1));
+    await screen.findByLabelText("Terms document (optional)");
+    const file = new File(["synthetic terms"], "terms.pdf", {
+      type: "application/pdf",
+    });
+    fireEvent.change(screen.getByLabelText("Terms document (optional)"), {
+      target: { files: [file] },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Upload terms document" }),
+    );
+    await screen.findByText("Terms document ready to attach.");
+    fireEvent.click(screen.getByRole("button", { name: "Save facts" }));
+    await screen.findByText("42");
+    expect(patches).toEqual([
+      {
+        etag: '"distributor-13-v1"',
+        body: {
+          legal_name: "Existing supplier",
+          contact_details: null,
+          terms_document_id: "42",
+        },
+      },
+    ]);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Download terms document" }),
+    );
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalledTimes(1));
+    expect(click).toHaveBeenCalledTimes(1);
+  } finally {
+    click.mockRestore();
+    if (urlDescriptor)
+      Object.defineProperty(URL, "createObjectURL", urlDescriptor);
+    else
+      delete (URL as unknown as { createObjectURL?: unknown }).createObjectURL;
+    vi.restoreAllMocks();
+  }
 });
 
 it("sends exact S02 filters and traverses bounded pages without assuming page one is complete", async () => {
