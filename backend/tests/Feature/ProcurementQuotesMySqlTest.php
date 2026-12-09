@@ -545,15 +545,33 @@ final class ProcurementQuotesMySqlTest extends TestCase
         $makerCookies = $this->cookies;
 
         $this->cookies = $ownerCookies;
-        $approved = $this->exchange('POST', self::BASE.'/purchase-orders/'.$id.'/approve', ['reason' => 'Synthetic owner approval'], [
-            'HTTP_IF_MATCH' => $submitted->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(),
-        ])->assertOk()->assertJsonPath('data.status', 'approved');
+        $approvalBody = ['reason' => 'Synthetic owner approval'];
+        $approvalKey = (string) Str::uuid();
+        $approvalHeaders = ['HTTP_IF_MATCH' => $submitted->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => $approvalKey];
+        $approvePath = self::BASE.'/purchase-orders/'.$id.'/approve';
+        $approvalRequest = ['method' => 'POST', 'path' => $approvePath, 'body' => $approvalBody,
+            'headers' => $approvalHeaders, 'cookies' => $ownerCookies, 'csrf' => $ownerCookies[AdminIdentity::CSRF],
+            'barrier_point' => 'session', 'private_root' => $this->storageRoot];
+        $approvalWorkers = $this->startWorkers([$approvalRequest, $approvalRequest]);
+        try {
+            file_put_contents($approvalWorkers['barrierPath'].DIRECTORY_SEPARATOR.'release', 'release', LOCK_EX);
+            $approvalResults = $this->collectWorkers($approvalWorkers);
+        } catch (Throwable $exception) {
+            $this->releaseWorkers($approvalWorkers);
+            throw $exception;
+        }
+        $this->assertSame([200, 200], collect($approvalResults)->pluck('status')->sort()->values()->all(), json_encode($approvalResults));
+        $this->assertEquals($approvalResults[0]['body'], $approvalResults[1]['body']);
+        $approved = $this->exchange('GET', self::BASE.'/purchase-orders/'.$id)->assertOk()
+            ->assertJsonPath('data.status', 'approved');
         $approval = DB::table('approvals')->where('subject_type', 'purchase_order')->where('subject_id', $id)
             ->where('decision', 'approved')->first();
         $this->assertNotNull($approval);
         $this->assertSame((string) $id, (string) $approval->subject_id);
         $this->assertSame(1, (int) $approval->subject_version);
         $this->assertSame(DB::table('purchase_orders')->where('id', $id)->value('owner_approval_id'), $approval->id);
+        $this->assertSame(1, DB::table('approvals')->where('subject_id', $id)->where('decision', 'approved')->count());
+        $this->assertSame(1, DB::table('audit_events')->where('event_type', 'purchasing.purchase_order_F07-API-015')->where('subject_id', $id)->count());
 
         $this->cookies = $makerCookies;
         $access = $this->exchange('GET', self::BASE.'/me')->assertOk();
@@ -580,10 +598,25 @@ final class ProcurementQuotesMySqlTest extends TestCase
         $databaseNow = Carbon::parse(DB::selectOne('SELECT UTC_TIMESTAMP(6) AS current_utc')->current_utc, 'UTC');
         $committedAt = $databaseNow->copy()->subMilliseconds(100)->format('Y-m-d\TH:i:s.u\Z');
         $this->assertTrue($databaseNow->copy()->subMilliseconds(100)->gt(Carbon::parse($approval->decided_at, 'UTC')));
-        $committed = $this->exchange('POST', self::BASE.'/purchase-orders/'.$id.'/commit', [
-            'committed_at' => $committedAt, 'evidence_id' => $evidenceId,
-        ], ['HTTP_IF_MATCH' => $approved->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])
-            ->assertOk()->assertJsonPath('data.status', 'committed')->assertJsonPath('data.commitment_evidence_id', $evidenceId);
+        $commitBody = ['committed_at' => $committedAt, 'evidence_id' => $evidenceId];
+        $commitKey = (string) Str::uuid();
+        $commitHeaders = ['HTTP_IF_MATCH' => $approved->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => $commitKey];
+        $commitPath = self::BASE.'/purchase-orders/'.$id.'/commit';
+        $commitRequest = ['method' => 'POST', 'path' => $commitPath, 'body' => $commitBody,
+            'headers' => $commitHeaders, 'cookies' => $makerCookies, 'csrf' => $makerCookies[AdminIdentity::CSRF],
+            'barrier_point' => 'session', 'private_root' => $this->storageRoot];
+        $commitWorkers = $this->startWorkers([$commitRequest, $commitRequest]);
+        try {
+            file_put_contents($commitWorkers['barrierPath'].DIRECTORY_SEPARATOR.'release', 'release', LOCK_EX);
+            $commitResults = $this->collectWorkers($commitWorkers);
+        } catch (Throwable $exception) {
+            $this->releaseWorkers($commitWorkers);
+            throw $exception;
+        }
+        $this->assertSame([200, 200], collect($commitResults)->pluck('status')->sort()->values()->all(), json_encode($commitResults));
+        $this->assertEquals($commitResults[0]['body'], $commitResults[1]['body']);
+        $committed = $this->exchange('GET', self::BASE.'/purchase-orders/'.$id)->assertOk()
+            ->assertJsonPath('data.status', 'committed')->assertJsonPath('data.commitment_evidence_id', $evidenceId);
         $this->assertSame($evidenceId, (string) DB::table('purchase_orders')->where('id', $id)->value('commitment_evidence_id'));
         $this->assertSame('consumed', DB::table('procurement_evidence_staging')->where('evidence_id', $evidenceId)->value('state'));
         $this->assertSame((string) $this->staffIds[0], (string) DB::table('audit_events')
@@ -593,6 +626,9 @@ final class ProcurementQuotesMySqlTest extends TestCase
         $this->exchange('GET', self::BASE.'/procurement-evidence/'.$evidenceId.'/content')->assertOk()
             ->assertContent(self::validPdf());
         $this->assertSame('committed', $committed->json('data.status'));
+        $this->assertSame(1, DB::table('audit_events')->where('event_type', 'purchasing.purchase_order_F07-API-017')->where('subject_id', $id)->count());
+        $this->assertSame(1, DB::table('idempotency_records')->where('operation', 'F07-API-015')->where('request_key', strtolower($approvalKey))->count());
+        $this->assertSame(1, DB::table('idempotency_records')->where('operation', 'F07-API-017')->where('request_key', strtolower($commitKey))->count());
     }
 
     public function test_independent_processes_create_one_purchase_order_for_same_idempotent_intent(): void

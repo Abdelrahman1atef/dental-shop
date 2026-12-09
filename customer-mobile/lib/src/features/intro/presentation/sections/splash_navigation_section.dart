@@ -4,12 +4,11 @@ import 'package:go_router/go_router.dart';
 
 import '../../cubit/intro_cubit.dart';
 import '../../cubit/intro_states.dart';
+import '../widgets/splash_logo_widget.dart';
 
 /// Listens for the splash decision and navigates to the resolved route.
 class SplashNavigationSection extends StatelessWidget {
-  final Widget child;
-
-  const SplashNavigationSection({super.key, required this.child});
+  const SplashNavigationSection({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -18,7 +17,7 @@ class SplashNavigationSection extends StatelessWidget {
       listener: (context, state) {
         context.go((state as SplashNavigate).route);
       },
-      child: child,
+      child: const Scaffold(body: Center(child: SplashLogoWidget())),
     );
   }
 }

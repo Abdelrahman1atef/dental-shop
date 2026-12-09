@@ -11,14 +11,27 @@ export function inspectGraph(root, ts) {
   if (configFile.error) throw new Error(`ARCH-WEB-001 ${configPath}: ${ts.flattenDiagnosticMessageText(configFile.error.messageText, '\n')}`);
   const config = ts.parseJsonConfigFileContent(configFile.config, fs, root, undefined, configPath);
   if (config.errors.length) throw new Error(config.errors.map((e) => `ARCH-WEB-001 ${ts.flattenDiagnosticMessageText(e.messageText, '\n')}`).join('\n'));
+  const sourceRoot = path.join(root, 'src');
+  const discovered = fs.readDirectory(sourceRoot, sourceExtensions, ['**/node_modules/**'], ['**/*'])
+    .filter((f) => !/\.(test|spec)\.[cm]?[jt]sx?$/.test(f) && !/\.d\.ts$/.test(f));
   const files = config.fileNames.filter((f) => /[\\/]src[\\/]/.test(f) && !/\.(test|spec)\.[cm]?[jt]sx?$/.test(f) && !/\.d\.ts$/.test(f));
   if (!files.length) throw new Error(`ARCH-WEB-001 ${configPath}: no production source files discovered`);
-  const program = ts.createProgram(files, { ...config.options, noEmit: true });
+  const normalizedDiscovered = new Set(discovered.map((f) => path.resolve(f)));
+  const normalizedConfigured = new Set(files.map((f) => path.resolve(f)));
+  const missingFromConfig = [...normalizedDiscovered].filter((f) => !normalizedConfigured.has(f));
+  if (missingFromConfig.length) throw new Error(`ARCH-WEB-001 tsconfig omits production sources: ${missingFromConfig.map((f) => path.relative(root, f)).join(', ')}`);
+  const program = ts.createProgram(config.fileNames, { ...config.options, noEmit: true });
   const syntax = program.getSyntacticDiagnostics();
   if (syntax.length) throw new Error(syntax.map((d) => {
     const pos = d.file.getLineAndCharacterOfPosition(d.start ?? 0);
     return `ARCH-WEB-002 ${path.relative(root, d.file.fileName)}:${pos.line + 1} ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`;
   }).join('\n'));
+  const semantic = program.getSemanticDiagnostics().filter((d) => d.code === 2307 || d.code === 2305 || d.code === 2306);
+  if (semantic.length) throw new Error(semantic.map((d) => {
+    const pos = d.file.getLineAndCharacterOfPosition(d.start ?? 0);
+    return `ARCH-WEB-007 ${path.relative(root, d.file.fileName)}:${pos.line + 1} ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`;
+  }).join('\n'));
+  const checker = program.getTypeChecker();
   const graph = new Map(files.map((f) => [path.resolve(f), new Set()]));
   const diagnosticsOut = [];
   for (const file of files) {
@@ -30,6 +43,11 @@ export function inspectGraph(root, ts) {
       if (ts.isCallExpression(node) && node.arguments.length === 1 && ts.isStringLiteral(node.arguments[0]) && (node.expression.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(node.expression) && node.expression.text === 'require'))) specifier = node.arguments[0].text;
       if (specifier) {
         const resolved = ts.resolveModuleName(specifier, file, config.options, fs).resolvedModule?.resolvedFileName;
+        if (!resolved && isInternalSpecifier(specifier, config.options.paths ?? {})
+          && !internalAssetExists(specifier, file, root, config.options, fs)) {
+          const pos = source.getLineAndCharacterOfPosition(node.getStart(source));
+          diagnosticsOut.push(`ARCH-WEB-007 ${path.relative(root, file)}:${pos.line + 1} unresolved internal dependency (${specifier})`);
+        }
         if (resolved && path.resolve(resolved) !== path.resolve(root) && /[\\/]customer-(?:web|mobile)[\\/]src[\\/]|[\\/]admin-web[\\/]src[\\/]/.test(path.resolve(resolved)) && !path.resolve(resolved).startsWith(path.resolve(root) + path.sep)) {
           const pos = source.getLineAndCharacterOfPosition(node.getStart(source));
           diagnosticsOut.push(`ARCH-WEB-006 ${path.relative(root, file)}:${pos.line + 1} cross-application import is forbidden (${specifier})`);
@@ -46,9 +64,9 @@ export function inspectGraph(root, ts) {
           }
         }
       }
-      if (layer(root, file).startsWith('feature:') && ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'fetch') {
+      if (layer(root, file).startsWith('feature:') && isTransportCall(node, checker, ts)) {
         const pos = source.getLineAndCharacterOfPosition(node.getStart(source));
-        diagnosticsOut.push(`ARCH-WEB-005 ${path.relative(root, file)}:${pos.line + 1} feature bypasses the typed shared API client`);
+        diagnosticsOut.push(`ARCH-WEB-005 ${path.relative(root, file)}:${pos.line + 1} feature bypasses the typed shared Axios/API client`);
       }
       ts.forEachChild(node, visit);
     };
@@ -57,6 +75,71 @@ export function inspectGraph(root, ts) {
   const cycles = findCycles(graph);
   for (const cycle of cycles) diagnosticsOut.push(`ARCH-WEB-004 ${cycle.map((f) => path.relative(root, f)).join(' -> ')}`);
   return { files: files.length, edges: [...graph.values()].reduce((n, e) => n + e.size, 0), diagnostics: diagnosticsOut };
+}
+
+function isInternalSpecifier(specifier, paths) {
+  if (specifier.startsWith('.')) return true;
+  return Object.keys(paths).some((pattern) => {
+    const wildcard = pattern.indexOf('*');
+    if (wildcard < 0) return specifier === pattern;
+    const prefix = pattern.slice(0, wildcard);
+    const suffix = pattern.slice(wildcard + 1);
+    return specifier.startsWith(prefix) && specifier.endsWith(suffix);
+  });
+}
+
+function internalAssetExists(specifier, importer, root, options, fs) {
+  const candidates = [];
+  if (specifier.startsWith('.')) candidates.push(path.resolve(path.dirname(importer), specifier));
+  const baseUrl = options.baseUrl ? path.resolve(root, options.baseUrl) : root;
+  for (const [pattern, targets] of Object.entries(options.paths ?? {})) {
+    const wildcard = pattern.indexOf('*');
+    let captured;
+    if (wildcard < 0) {
+      if (specifier !== pattern) continue;
+      captured = '';
+    } else {
+      const prefix = pattern.slice(0, wildcard);
+      const suffix = pattern.slice(wildcard + 1);
+      if (!specifier.startsWith(prefix) || !specifier.endsWith(suffix)) continue;
+      captured = specifier.slice(prefix.length, specifier.length - suffix.length);
+    }
+    for (const target of targets) candidates.push(path.resolve(baseUrl, target.replace('*', captured)));
+  }
+  return candidates.some((candidate) => [candidate, ...sourceExtensions.map((extension) => candidate + extension), path.join(candidate, 'index.ts'), path.join(candidate, 'index.tsx')].some((entry) => fs.fileExists(entry)));
+}
+
+function isTransportCall(node, checker, ts) {
+  if (!ts.isCallExpression(node)) return false;
+  const expression = node.expression;
+  if (ts.isIdentifier(expression) && expression.text === 'fetch') {
+    const symbol = checker.getSymbolAtLocation(expression);
+    const moduleName = importModule(symbol, ts);
+    if (moduleName && /^(axios|node-fetch|cross-fetch|ky)$/.test(moduleName)) return true;
+    return !symbol?.declarations?.some((declaration) => declaration.getSourceFile() === node.getSourceFile());
+  }
+  if (ts.isPropertyAccessExpression(expression)) {
+    const name = expression.name.text;
+    const receiver = expression.expression.getText();
+    if (name === 'fetch' && ['window', 'globalThis', 'self', 'document.defaultView'].includes(receiver)) return true;
+  }
+  if (ts.isPropertyAccessExpression(expression)) {
+    const receiver = checker.getSymbolAtLocation(expression.expression);
+    const receiverModule = importModule(receiver, ts);
+    if (receiverModule && /^(axios|node-fetch|cross-fetch|ky)$/.test(receiverModule)) return true;
+  }
+  const symbol = checker.getSymbolAtLocation(expression);
+  const moduleName = importModule(symbol, ts);
+  return Boolean(moduleName && /^(axios|node-fetch|cross-fetch|ky)$/.test(moduleName));
+}
+
+function importModule(symbol, ts) {
+  for (const declaration of symbol?.declarations ?? []) {
+    let current = declaration;
+    while (current && !ts.isImportDeclaration(current)) current = current.parent;
+    if (current?.moduleSpecifier && ts.isStringLiteral(current.moduleSpecifier)) return current.moduleSpecifier.text;
+  }
+  return undefined;
 }
 
 function layer(root, file) {

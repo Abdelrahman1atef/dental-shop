@@ -1206,3 +1206,65 @@ Source review at f0d1850f4248b781a13221a8f28dbb916051668a and external xcross 2b
 - The two full-app Prettier checks remain failed on the unrelated files listed above; changed-file format checks pass.
 - No business MySQL migration/clean-upgrade/rollback/race, Flutter APK/build, Customer Web/Flutter UI browser/device run, CI dispatch, deployment, provider/live service, production log/storage/scanner or operational gate was exercised. Browser journeys are explicitly prohibited by root `AGENTS.md`; Flutter APK is not required for this static/test-support task.
 - No change to approved feature contracts, business rules, grants, production capability, F07/PO behavior, or open operational decisions. Existing seven historical F01 semantic differences were not modified.
+
+## ARCH-BASELINE-01 — focused corrections and final local verification (2026-12-09)
+
+This dated addendum supersedes the earlier unresolved ARCH-R01..R07 rows above where explicitly stated. Baseline was reviewed `734c3d8bbe5f6e5cf93ee2dc4dcf9f58e2c687b1`; source review and local execution are distinct. Current outcome is **READY_FOR_REVIEW**, not independent acceptance. PO evidence is separately identified and does not expand the architecture task.
+
+| Finding | Local disposition | Evidence |
+| --- | --- | --- |
+| ARCH-R01 Laravel | Corrected. AST/name resolution checks namespace, alias and fully-qualified boundaries plus controller/service responsibility; valid and adversarial fixtures. | `php artisan test --testsuite=Architecture`: 7/7, 14 assertions; Pint and PHP syntax pass. |
+| ARCH-R02 React | Corrected. TypeScript program discovery/resolution detects Axios/fetch bypasses, aliases/re-exports, unresolved internal edges, and tsconfig-excluded source; fixtures cover valid and adversarial imports. | Both web `test:arch`: six checker tests plus actual golden test; included again in both full suites. |
+| ARCH-R03 Flutter | Corrected in checker and three legacy compositions, preserving View–Section–Widget/GetIt conventions. | `flutter test --no-pub`: 64 tests passed; `flutter analyze`: no issues. Flutter formatter and APK/build were not run under mobile instructions/scope. |
+| ARCH-R04 workflows | Corrected using parsed YAML structure across all workflow files; checks disabled steps, comments/no-op commands, conditions/bypass, swallowed failures and triggers. | Python runner/meta suite covers positive and negative workflow fixtures. |
+| ARCH-R05 runner | Corrected: required scopes/tools, nonzero test counts, stale report invalidation, source-change fingerprint, exit checks, UTF-8 and Flutter count parsing. | 15 Python meta tests; final all-scope runner report confirms 13/13 checks, source unchanged during execution. |
+| ARCH-R06 traceability | Corrected: stable rule-level IDs; each source section maps to executable checks or explicit manual/runtime disposition. | Matrix generated from 112 current instruction sources; 3,680 rule/section rows; unique/stable ID and drift tests pass. |
+| ARCH-R07 Customer Web | Corrected. Full current-source tests and outstanding formatting violations resolved without removing tests. | Customer Web: 7 files/32 tests, lint/typecheck/build/format pass. Admin Web: 10 files/108 tests and same checks pass. |
+
+### Final architecture and application commands
+
+| Command | Result |
+| --- | --- |
+| `python scripts/architecture/verify_architecture.py --scope all` | Exit 0; 13/13 checks. Machine report `.architecture-runs/latest.json`, run id `2026-12-09T20:49:55.716127+00:00`, baseline `734c3d8...`, `source_changed_during_run=false`. Includes backend AST/golden, both web AST/golden, Flutter architecture/golden, docs/OpenAPI/foundation validators and Python meta tests. |
+| `php artisan test --testsuite=Architecture` | Exit 0; 7 tests, 14 assertions. |
+| `php -l app/Purchasing/PurchaseOrderController.php`; `php -l tests/Feature/ProcurementQuotesMySqlTest.php`; `vendor/bin/pint --test ...` | All exit 0. |
+| `python -m unittest discover -s scripts/architecture -p 'test_*.py' -v` | Exit 0; 15 tests. Includes runner failure/zero-count/source-change and workflow structure regressions plus matrix IDs. |
+| `python docs/audit/validate_docs.py` | Exit 0; seven pre-existing F01 FR-ACC-005/BR-069 literal differences remain unchanged. |
+| `python docs/audit/test_openapi_coverage.py` | Exit 0; 23 tests. |
+| `python docs/audit/validate_foundation.py` | Exit 0; 1,258 local link targets across 185 Markdown files; 274 source operations, 144 requirements/rules and 90 test references validated. Operationally blocked/open source operations are expected. |
+| `git -c core.whitespace=cr-at-eol diff --check` | Exit 0. Repository tracks Flutter files with CRLF and `-text`; this setting treats those line endings correctly. Plain `git diff --check` reports CR as trailing whitespace on added Dart lines. |
+| `npm test -- --reporter=dot --maxWorkers=1` in `customer-web/` | Exit 0; 7 files/32 tests. Serial one-worker mode avoids prior host worker-start/timeouts and runs all suites. |
+| `npm test -- --reporter=dot --maxWorkers=1` in `admin-web/` | Exit 0; 10 files/108 tests. |
+| Web `npm run lint`, `npm run typecheck`, `npm run build`, `npm run format:check` | All four checks passed in each web app. Builds retain existing Vite/Zod annotation notices; Customer Web retains its bundle-size advisory. |
+| `flutter test --no-pub`; `flutter analyze` | Exit 0; 64 tests and no analyzer issues. No Flutter formatter/APK/build. |
+
+### PO evidence — separately traceable scope
+
+`PurchaseOrderController::completedReplay()` now consumes the already-parsed canonical request array, so exact approve/commit retries no longer throw while decoding an array as JSON. Focused `ProcurementQuotesMySqlTest` passed 18 tests/653 assertions; its independent approve/commit replay race test passed 1 test/72 assertions. The final full isolated MySQL Laravel suite passed 114 tests (113 passed, one Firebase emulator skip), 2,807 assertions. The concurrency test uses independent worker processes/connections and proves one durable effect with equivalent safe replies.
+
+Verified disposable MySQL 8.4.13 profiles were loopback ports 3316 and 3317, labeled `codex.disposable=true` with task-specific scope. Strict SQL mode and database-scoped test account were verified before writes. On the populated-upgrade profile, the final two PO migrations were rolled back and reapplied. Counts and serialized-row SHA-256 fingerprints remained unchanged for identity, roles/assignments, sessions, owner bootstrap, catalog/SKUs, evidence, audit/idempotency and distributor/quote rows. PO tables and PO-specific stages/history were empty before and after. No owner DB, preview port 3309, real credentials or `storage/` files were accessed. This does not cover all PO-IMP-R01..R06 concurrency/fault vectors, close DEP-004/014/017/033, or imply PO independent acceptance.
+
+Populated-profile preservation fingerprints (ordered rows serialized by the existing verification script; before and after rollback/reapply values were identical):
+
+| Table | Rows | SHA-256 |
+| --- | ---: | --- |
+| `admin_users` | 1 | `7b99c7179f42f4e1e182e82dfa5d04995be2e4b69a2e030dd51b588044fab817` |
+| `admin_roles` | 1 | `09da4065d58c03f65636583119b2c8259cc818124ce3665832a9f29320fd41ea` |
+| `admin_role_assignments` | 1 | `207dc6966f18fe376387479da040a90e2a1766f7ba487c449292fa96d65c038d` |
+| `admin_sessions` | 1 | `ed0191b4f3f2410151a289e7f34056d3956b598b651b417243d43e5449215dc5` |
+| `admin_owner_bootstrap` | 1 | `76ad4b4b85d77b9c3b8548324b7ff022846e9adefba6a83e5179a4f7c9859591` |
+| `categories` | 1 | `a1cd34441b83bbe33976dea511577981298cef5dcc558a4c38892a27aa0e09c4` |
+| `skus` | 1 | `73e23a29570c5fda73ce93d829c8567a06a760998e7f11d9eb56b0d67e001a4d` |
+| `document_evidence` | 1 | `d645ade79ccecbcc81f4d0d1cf223afe352c62ba2ca9db7024da9b069f44b523` |
+| `audit_events` | 1 | `71d3d446e4fcb5db68de4521ecab7850005de9e0edce3934e40b45b6cf126f8a` |
+| `idempotency_records` | 0 | `35786c7117b4e38d0f169239752ce71158266ae2f6e4aa230fbbb87bd699c0e3` |
+| `distributors` | 1 | `d71fc02e2ae26a3fc3fe6b0bf770e83add133ab033a7cff49738b0de6d18d066` |
+| `distributor_quotes` | 1 | `902d06a988640dcb0f9f846a176a1729c8ebf2afc1dde44d0f46e028d8b1d387` |
+
+The migration registry showed the two PO migrations in the final migration batch. Rollback was performed against that verified disposable profile only; identity/F02 and accepted distributor/quote rows remained populated and byte-stable by the fingerprints above. PO aggregate/revision/approval and PO-specific evidence tables had zero rows; this rehearsal demonstrates populated-upgrade preservation, not populated PO rollback behavior.
+
+### Resolved earlier attempts and limits
+
+Earlier in this correction pass, focused PO tests exposed two replay failures; the decoder/hash implementation was corrected and the final focused/full suites above passed. An initial worker race returned 503 because the worker lacked the private synthetic root; the fixture now passes that root and the independent race passes. The first source-matrix generation exposed broken prose links; link rendering was corrected and final documentation validation passes. The first unified runner attempt failed its own test-count parser on UTF-8 Node output and Flutter progress beginning `+0`; parser tests were added and the final run passes. These initial failures are retained rather than hidden.
+
+No browser journey was run because root `AGENTS.md` prohibits it. No independent reviewer test execution, CI dispatch, deployment, production logging/proxy, live scanner/storage or launch evidence is claimed. Seven inherited F01 semantic warnings remain out of scope. All operational gates remain OPEN; CAT-B02 NOT RUN; F02-API-015/022/023 remain policy BLOCKED. No Stage 2 work is included.

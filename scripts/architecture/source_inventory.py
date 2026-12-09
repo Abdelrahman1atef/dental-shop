@@ -1,6 +1,14 @@
+"""Build deterministic instruction and rule-level architecture traceability."""
+from __future__ import annotations
+
+import hashlib
+import re
 from pathlib import Path
 
-AGENT_ROOTS = [".agents/rules", ".agents/skills", ".agents/workflows", "customer-mobile/.agents/rules", "customer-mobile/.agents/skills", "customer-mobile/.agents/workflows"]
+AGENT_ROOTS = [
+    ".agents/rules", ".agents/skills", ".agents/workflows",
+    "customer-mobile/.agents/rules", "customer-mobile/.agents/skills", "customer-mobile/.agents/workflows",
+]
 
 
 def instruction_sources(root: Path) -> list[str]:
@@ -22,72 +30,114 @@ def source_kind(path: str) -> str:
     return "Workflow"
 
 
-def mapping(path: str) -> tuple[str, str, str]:
-    if path.endswith("AGENTS.md"):
-        return "All apps", "ARCH-G01..06", "Authority and scope: human source review; implementation/test commands are exercised by app suites and runner meta-tests."
-    if "/rules/" in path:
-        if "/laravel/" in path or "/api/" in path or "/database/" in path:
-            return "Backend / contracts", "ARCH-BE; ARCH-API/DB", "Syntax/source discovery in PHPUnit; runtime contract, MySQL, security and transaction rules remain in their named integration suites."
-        if "/react/" in path:
-            return "Admin Web + Customer Web", "ARCH-WEB", "Full TypeScript AST import graph and direct-fetch boundaries; RTL/MSW suites cover behavioral rules."
-        if "customer-mobile/.agents/rules/" in path:
-            return "Customer Mobile", "ARCH-MOB", "Dart AST parse, relative import graph, cycle and package-alias fixtures; UI/state/auth rules not statically automated remain human/runtime checks."
-        return "All apps", "ARCH-G01..06; SECURITY; TEST", "Automated checks cover source discovery and scoped suite execution; business/security behavior needs specific runtime tests and review."
+def stable_id(prefix: str, value: str) -> str:
+    return f"{prefix}-{hashlib.sha256(value.encode('utf-8')).hexdigest()[:10].upper()}"
+
+
+def extract_rules(root: Path, source: str) -> list[tuple[str, int, str, str]]:
+    text = (root / source).read_text(encoding="utf-8")
+    heading = "Document scope"
+    rules: list[tuple[str, int, str, str]] = []
+    in_fence = False
+    for number, raw in enumerate(text.splitlines(), 1):
+        line = raw.strip()
+        if line.startswith("```") or line.startswith("~~~"):
+            in_fence = not in_fence
+            continue
+        if in_fence or not line or line.startswith("|") or line.startswith("<!--"):
+            continue
+        if line.startswith("#"):
+            heading = re.sub(r"^#+\s*", "", line).strip()
+            rules.append((stable_id("RULE", source + "\0heading\0" + heading), number, heading, "Section scope; see the complete source for normative detail."))
+            continue
+        match = re.match(r"^(?:[-*+]\s+|\d+[.)]\s+)(.+)$", line)
+        if match:
+            statement = re.sub(r"\s+", " ", match.group(1)).strip()
+            rules.append((stable_id("RULE", source + "\0" + heading + "\0" + statement), number, heading, statement))
+            continue
+        if line.startswith("> "):
+            line = line[2:].strip()
+        if line and not line.startswith("---"):
+            statement = re.sub(r"\s+", " ", line).strip()
+            if len(statement) > 18:
+                rules.append((stable_id("RULE", source + "\0" + heading + "\0" + statement), number, heading, statement))
+    rules = rules or [(stable_id("RULE", source), 1, "Document scope", "No separately structured rule text; manual source review is required.")]
+    occurrences: dict[str, int] = {}
+    unique = []
+    for rule_id, line, section, statement in rules:
+        ordinal = occurrences.get(rule_id, 0)
+        occurrences[rule_id] = ordinal + 1
+        if ordinal:
+            rule_id = stable_id("RULE", source + "\0duplicate\0" + rule_id + "\0" + str(ordinal))
+        unique.append((rule_id, line, section, statement))
+    return unique
+
+
+def trace(path: str, heading: str, statement: str) -> tuple[str, str]:
+    text = (heading + " " + statement).lower()
+    if any(token in text for token in ("flutter", "cubit", "widget", "section", "repository", "datasource", "data source", "apiconsumer", "getit", "blocprovider", "router")):
+        return "ARCH-MOB-001..017", "Executable: `customer-mobile/test/architecture/architecture_rules_test.dart`; `flutter test --no-pub test/architecture` (manual localization/design review remains separate)."
+    if any(token in text for token in ("react", "axios", "fetch", "feature-based", "cross-app", "frontend", "web app", "admin web", "customer web")):
+        return "ARCH-WEB-001..007", "Executable: `tools/architecture/typescript_architecture.test.mjs`; per-app `npm run test:arch` (RTL/runtime behavior remains in app tests)."
+    if any(token in text for token in ("laravel", "controller", "service", "php", "namespace", "eloquent", "transaction", "backend")):
+        return "ARCH-BE-001..005", "Executable: `backend/tests/Architecture/ArchitectureRulesTest.php`; `php artisan test --testsuite=Architecture` (MySQL/security behavior remains runtime evidence)."
+    if any(token in text for token in ("workflow", "github actions", "manual-only", "verification runner", "check command", "ci trigger")) or "/workflows/" in path:
+        return "ARCH-WF-001..006 / ARCH-RUN-001..006", "Executable: `scripts/architecture/test_runner.py`; `python -m unittest discover -s scripts/architecture -p 'test_*.py'`."
+    if any(token in text for token in ("api", "contract", "dto", "openapi", "pagination", "decimal", "operation id")):
+        return "ARCH-CONTRACT-001", "Executable: shared API error-envelope producer/consumer golden tests; other feature DTO semantics require named API integration tests and manual source conformance."
     if "/skills/" in path:
-        return "Task dependent", "META-INVENTORY", "Procedural guidance inventory; apply only to the named task and run affected app tests. Skills do not independently authorize behavior."
-    return "Task dependent", "META-INVENTORY", "Workflow instruction inventory; workflow checker protects manual-only trigger and required verification steps. Task-specific commands remain conditional."
+        return "META-RULE-TRACE", "Manual: apply this task-specific procedure only when its trigger applies; verify the named affected suite and record evidence. Skill text is not itself authorization."
+    return "META-RULE-TRACE", "Runtime/manual: source authority and affected feature behavior require task-scoped human review and the applicable unit, integration, security or operational evidence; no static pass is claimed."
 
 
 def render_matrix(root: Path) -> str:
     sources = instruction_sources(root)
+    all_rules = [(source, rule) for source in sources for rule in extract_rules(root, source)]
     lines = [
-        "# Architecture rule-to-verification matrix",
-        "",
-        "Generated from the current repository instruction tree by `scripts/architecture/build_source_matrix.py`. Each entry is a tracked rule/skill/workflow/AGENTS source; this table does not claim every sentence is static or automatically proven.",
-        "",
-        f"Inventory: **{len(sources)}** instruction sources ({sum('/rules/' in p for p in sources)} rule files, {sum('/skills/' in p for p in sources)} skills, {sum('/workflows/' in p for p in sources)} workflows, {sum(p.endswith('AGENTS.md') for p in sources)} AGENTS files). Effective S01–S05 controls are listed separately below.",
-        "",
-        "## Stable executable check IDs",
-        "",
-        "| ID | Scope | Executable evidence |",
-        "| --- | --- | --- |",
-        "| ARCH-BE-001..003 | Laravel source | `backend/tests/Architecture/ArchitectureRulesTest.php`: source discovery, PHP parse and business-to-HTTP dependency boundary. |",
-        "| ARCH-WEB-001..006 | Each React app | `tools/architecture/typescript_architecture.mjs`: tsconfig/source discovery, parser diagnostics, feature/core boundaries, cycles, direct feature `fetch`, cross-app edges. |",
-        "| ARCH-MOB-001..005 | Flutter source | `customer-mobile/test/architecture/architecture_rules_test.dart`: `lib/src` discovery, Dart AST parse, package alias, cycles, unresolved relative import. |",
-        "| ARCH-CONTRACT-001 | Laravel + both React apps + Flutter | Shared `docs/architecture/golden/api-error-envelope-v1.json`; actual server renderer, Zod failure schemas and Dio failure mapper plus negative mismatch. |",
-        "| ARCH-WF-001..005 / ARCH-RUN-001..003 | Workflow and local runner | `scripts/architecture/test_runner.py`: manual-only trigger, required step, no-op/swallowed failure, scoped plan, failure propagation, current report. |",
-        "| META-INVENTORY | Rules/skills/workflows | Current matrix source list is compared with discovered tracked instruction files by `test_source_matrix.py`. |",
-        "",
-        "## Effective technical and contract authority",
-        "",
-        "| Source | Invariant governed | Verification / disposition |",
-        "| --- | --- | --- |",
-        "| `docs/01_Database_Design_and_Rules_PROPOSED.md` + `docs/architecture/effective-database.md` | Effective S01 v1.2 physical schema and correction chain | Actual migration/MySQL checks when schema changes; architecture scan alone does not establish migration safety. |",
-        "| `docs/02_API_Design_and_Rules_APPROVED.md`, `docs/architecture/api-operation-index.json`, `docs/architecture/openapi-draft.json` | S02 DTO, method, auth flags, errors, IDs, decimal/date/null/pagination | OpenAPI coverage validator and actual Laravel/API consumer golden; incomplete design/runtime coverage remains visible. |",
-        "| `docs/03_Laravel_Backend_Architecture_and_Rules_APPROVED.md`, `docs/architecture/permissions.md` | S03 transactions, locks, grants, replay, audit and security | PHPUnit architecture + actual integration/MySQL suites; operational policy remains separate. |",
-        "| `docs/04_React_Web_Architecture_and_Rules_APPROVED.md` | S04 independent app/layer architecture and client boundaries | Both independent TypeScript AST graphs + full app tests. |",
-        "| `docs/05_Final_Technical_Review_and_Agent_Rules_APPROVED.md`, `docs/development/MOBILE_COMPATIBILITY.md` | S05 and mobile consumer compatibility | Dart-aware architecture suite and applicable existing tests; no Flutter architecture/configuration redesign. |",
-        "| `docs/architecture/contracts.md`, `docs/architecture/cross-layer-traceability.md`, `docs/features/F01.md`–`F14.md` | Shared interfaces and approved feature requirements | Source review and affected contract/runtime suites; gated or unimplemented operations are not activated by this baseline. |",
-        "",
-        "## Instruction-by-instruction inventory",
-        "",
-        "| ID | Source | Kind | Scope | Mapping | Evidence or disposition |",
-        "| --- | --- | --- | --- | --- | --- |",
+        "# Architecture rule-to-verification matrix", "",
+        "Generated by `scripts/architecture/source_inventory.py`. Stable IDs are derived from the exact source path and normalized rule statement; a material text change creates a new ID, while discovery order and file movement do not renumber other rules.", "",
+        f"Instruction inventory: **{len(sources)}** sources; **{len(all_rules)}** structured rule/section entries. Counts: {sum('/rules/' in p for p in sources)} rule files, {sum('/skills/' in p for p in sources)} skills, {sum('/workflows/' in p for p in sources)} workflows, {sum(p.endswith('AGENTS.md') for p in sources)} AGENTS files.", "",
+        "Every entry has either a named executable suite or an explicit manual/runtime disposition. A mapped architecture test does not prove business security, migration safety, visual behavior or operational acceptance. S01–S05 authority is tracked separately below.", "",
+        "## Stable executable architecture IDs", "",
+        "| ID | Scope | Executable test |", "| --- | --- | --- |",
+        "| ARCH-BE-001..005 | Laravel | `backend/tests/Architecture/ArchitectureRulesTest.php`: AST source discovery/parse, PSR-4 namespace, alias/FQCN service boundary, thin controller transaction/persistence boundary. |",
+        "| ARCH-WEB-001..007 | Both independent React apps | `tools/architecture/typescript_architecture.test.mjs`: complete tsconfig source discovery, semantic internal imports, aliases/re-exports/dynamic imports, Axios/fetch transports, cycles and boundary fixtures. |",
+        "| ARCH-MOB-001..017 | Flutter | `customer-mobile/test/architecture/architecture_rules_test.dart`: Dart AST, View/Section/Widget, Cubit, repository/DataSource/ApiConsumer, router BlocProvider and GetIt boundaries. |",
+        "| ARCH-CONTRACT-001 | Laravel + Admin + Customer + Flutter | Shared API error-envelope golden at `docs/architecture/golden/api-error-envelope-v1.json`, tested through actual server renderer, Zod schemas and Dio mapper. |",
+        "| ARCH-WF-001..006 / ARCH-RUN-001..006 | Workflows and runner | `scripts/architecture/test_runner.py`: YAML structure, trigger/conditional/failure checks, freshness, test count, source fingerprint and missing-tool behavior. |",
+        "| META-RULE-TRACE | Instruction corpus | `scripts/architecture/test_source_matrix.py`: every discovered stable instruction source and rule entry is represented exactly once. |", "",
+        "## Effective technical authority", "",
+        "| Source | Invariant | Evidence class |", "| --- | --- | --- |",
+        "| Effective S01 v1.2 and correction chain | MySQL physical schema, constraints, migration ordering | Actual isolated MySQL clean/populated/rollback tests; never static-only. |",
+        "| S02, API index and progressive OpenAPI | Exact operations, DTOs, flags, IDs, decimal/date/null/pagination | OpenAPI coverage plus actual HTTP/consumer golden tests. |",
+        "| S03 and permissions | Current authorization, lock graph, idempotency, audit, replay | Real auth/MySQL integration, independent connections, rollback/race tests. |",
+        "| S04 | Independent React applications/layers and transport boundary | Separate TypeScript AST graph per app plus RTL/MSW runtime tests. |",
+        "| S05 and mobile compatibility | Conventional monolith, React and preserved Flutter boundaries | PHP/TypeScript/Dart architecture suites and app tests; manual design/behavior checks remain. |",
+        "| F01–F14 approved specifications and deltas | Business behavior and scope | Human source review plus affected TC/SC runtime tests; no rule map authorizes gated behavior. |", "",
+        "## Instruction source index", "",
+        "| Stable source ID | Path | Kind | Rule entries |", "| --- | --- | --- | --- |",
     ]
-    for number, source in enumerate(sources, 1):
-        scope, ids, evidence = mapping(source)
-        lines.append(f"| INS-{number:03d} | `{source}` | {source_kind(source)} | {scope} | {ids} | {evidence} |")
+    for source in sources:
+        entries = extract_rules(root, source)
+        lines.append(f"| {stable_id('INS', source)} | `{source}` | {source_kind(source)} | {len(entries)} |")
+    lines += ["", "## Rule-level traceability", "", "| Stable rule ID | Source:line | Section | Source statement | Test or disposition |", "| --- | --- | --- | --- | --- |"]
+    for source, (rule_id, line, heading, statement) in all_rules:
+        ids, evidence = trace(source, heading, statement)
+        # Rule text is quoted evidence, not a second Markdown document. Escape
+        # link delimiters so source-relative links are never reinterpreted from
+        # the generated matrix's different directory.
+        safe_statement = statement.replace("|", "\\|").replace("[", "&#91;").replace("]", "&#93;")
+        if len(safe_statement) > 240:
+            safe_statement = safe_statement[:237] + "..."
+        safe_heading = heading.replace("|", "\\|").replace("[", "&#91;").replace("]", "&#93;")
+        lines.append(f"| {rule_id} ({ids}) | `{source}:{line}` | {safe_heading} | {safe_statement} | {evidence} |")
     lines += [
-        "",
-        "## Human/runtime/operational dispositions",
-        "",
-        "- Authorization, identity separation, current MFA, sensitive cache/data and secure replay require actual runtime security tests; AST rules are supporting evidence only.",
-        "- Database locks, idempotency atomicity, money/stock integrity, migrations and races require isolated real MySQL evidence when affected; no architecture static scan substitutes.",
-        "- Flutter View/Section/Widget composition, Cubit state transitions, GetIt registrations, localization, design tokens and no-format convention require scoped source review plus `flutter analyze`/`flutter test`; this baseline does not mass-refactor legacy screens.",
-        "- Browser/device visual behavior, provider assurance, production storage/scanner, privacy/legal, backup/restore, CI and deployment are manual/operational gates and remain NOT RUN unless separately authorized and evidenced.",
-        "- There is no blanket legacy allowlist. The Admin Web aggregate `IdentityPanel` is now located under `src/app/` as an app composition root; it is not a feature-to-feature exception.",
-        "- Known Flutter structural deviations remain open under the existing View/Section/Widget rules: `features/intro/presentation/widgets/language_bottom_sheet.dart` reads and builds Cubit state inside a Widget; `features/auth/presentation/views/firebase_customer_auth_view.dart` hosts BlocListener/BlocBuilder inside a View; `features/auth/presentation/views/firebase_customer_identity_settings_view.dart` also hosts state builders in a View. These are legacy source-review findings, not test skips or approved exceptions; no broad UI refactor was authorized by ARCH-BASELINE-01.",
-        "",
+        "", "## Explicit non-static and operational dispositions", "",
+        "- Authentication grants, owner designation, MFA freshness, customer/admin principal separation, no cost leakage, identity/permission revocation and idempotent effect safety require named runtime security/HTTP tests; the AST checks do not prove these.",
+        "- MySQL locks, idempotency atomicity, transaction rollback, migration compatibility, quote/PO approval hash integrity and independent-process races require isolated actual MySQL. Do not treat SQLite/mocks as a substitute.",
+        "- Flutter localization, visual accessibility, text scaling, touch target and rendered navigation remain manual/runtime reviews; static architecture checks only enforce source composition and dependencies.",
+        "- Browser/device, provider, real storage/scanner, privacy/legal, backup/restore, CI and deployment are operational/manual gates and are NOT RUN unless separately authorized.",
+        "- No blanket legacy allowlist is created. The previously documented Flutter view/widget violations were corrected by pure widget + section state composition; any future violation fails `ARCH-MOB`.", "",
     ]
     return "\n".join(lines)
 
@@ -96,4 +146,4 @@ if __name__ == "__main__":
     repo = Path(__file__).resolve().parents[2]
     target = repo / "docs/architecture/architecture-test-matrix.md"
     target.write_text(render_matrix(repo), encoding="utf-8", newline="\n")
-    print(f"Wrote {target.relative_to(repo)} ({len(instruction_sources(repo))} instruction sources)")
+    print(f"Wrote {target.relative_to(repo)} ({len(instruction_sources(repo))} sources; {sum(len(extract_rules(repo, source)) for source in instruction_sources(repo))} rules)")

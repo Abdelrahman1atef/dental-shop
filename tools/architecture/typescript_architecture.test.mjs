@@ -44,3 +44,22 @@ test('ARCH-WEB checker ignores comments and strings and reports malformed syntax
   const cycle = fixture({ 'src/features/a/a.ts': "import '../b/b';", 'src/features/b/b.ts': "import '../a/a';" });
   assert.ok(inspectGraph(cycle, ts).diagnostics.some((d) => d.includes('ARCH-WEB-004')));
 });
+
+test('ARCH-WEB rejects aliased transport clients, browser fetch aliases and unresolved internal imports', () => {
+  const root = fixture({
+    'src/features/a/a.ts': "import request from 'axios';\nimport { fetch as webFetch } from 'cross-fetch';\nrequest.get('/x');\nwebFetch('/y');\nwindow.fetch('/z');",
+    'src/features/a/transport.d.ts': "declare module 'axios' { const client: { get(path: string): void }; export default client; }\ndeclare module 'cross-fetch' { export function fetch(path: string): void; }",
+  });
+  const result = inspectGraph(root, ts);
+  assert.equal(result.diagnostics.filter((d) => d.includes('ARCH-WEB-005')).length, 3);
+  const unresolved = fixture({ 'src/features/a/a.ts': "import '@/features/missing/not-here';" });
+  assert.ok(inspectGraph(unresolved, ts).diagnostics.some((d) => d.includes('ARCH-WEB-007')));
+});
+
+test('ARCH-WEB rejects source files excluded by tsconfig instead of silently under-scanning', () => {
+  const root = fixture({ 'src/core/included.ts': 'export const included = true;', 'src/core/omitted.ts': 'export const omitted = true;' });
+  const config = JSON.parse(fs.readFileSync(path.join(root, 'tsconfig.json'), 'utf8'));
+  config.exclude = ['src/core/omitted.ts'];
+  fs.writeFileSync(path.join(root, 'tsconfig.json'), JSON.stringify(config));
+  assert.throws(() => inspectGraph(root, ts), /ARCH-WEB-001 tsconfig omits production sources/);
+});

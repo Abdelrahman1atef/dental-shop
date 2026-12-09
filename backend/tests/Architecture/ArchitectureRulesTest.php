@@ -77,10 +77,53 @@ final class ArchitectureRulesTest extends TestCase
         mkdir($root.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Services', 0777, true);
         file_put_contents($root.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Services'.DIRECTORY_SEPARATOR.'Bad.php', '<?php namespace App\\Services; use App\\Http\\Controllers\\X; class Bad {} ');
         try {
-            self::assertStringContainsString('ARCH-BE-003', implode("\n", ArchitectureRules::scan($root)));
+            self::assertStringContainsString('ARCH-BE-004', implode("\n", ArchitectureRules::scan($root)));
         } finally {
             unlink($root.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Services'.DIRECTORY_SEPARATOR.'Bad.php');
             rmdir($root.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Services');
+            rmdir($root.DIRECTORY_SEPARATOR.'app');
+            rmdir($root);
+        }
+    }
+
+    public function test_php_ast_resolves_alias_and_fully_qualified_http_dependencies_and_psr4_namespaces(): void
+    {
+        $root = sys_get_temp_dir().DIRECTORY_SEPARATOR.'arch-fixture-'.bin2hex(random_bytes(5));
+        mkdir($root.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Services', 0777, true);
+        file_put_contents($root.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Services'.DIRECTORY_SEPARATOR.'Alias.php',
+            '<?php namespace App\\Services; use App\\Http\\Controllers\\HealthController as HttpBoundary; final class Alias { public function run(): void { $controller = new HttpBoundary(); } }');
+        file_put_contents($root.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Services'.DIRECTORY_SEPARATOR.'FullyQualified.php',
+            '<?php namespace App\\Services; final class FullyQualified { public function run(): string { return \\Illuminate\\Http\\JsonResponse::class; } }');
+        file_put_contents($root.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Services'.DIRECTORY_SEPARATOR.'WrongNamespace.php',
+            '<?php namespace App\\Wrong; final class WrongNamespace {}');
+        try {
+            $result = implode("\n", ArchitectureRules::scan($root));
+            self::assertStringContainsString('ARCH-BE-003', $result);
+            self::assertStringContainsString('ARCH-BE-004', $result);
+            self::assertStringContainsString('App\\Http\\Controllers\\HealthController', $result);
+            self::assertStringContainsString('Illuminate\\Http\\JsonResponse', $result);
+        } finally {
+            foreach (glob($root.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Services'.DIRECTORY_SEPARATOR.'*.php') ?: [] as $file) {
+                unlink($file);
+            }
+            rmdir($root.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Services');
+            rmdir($root.DIRECTORY_SEPARATOR.'app');
+            rmdir($root);
+        }
+    }
+
+    public function test_http_controller_cannot_own_transaction_lock_or_persistence_sequence(): void
+    {
+        $root = sys_get_temp_dir().DIRECTORY_SEPARATOR.'arch-fixture-'.bin2hex(random_bytes(5));
+        mkdir($root.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Http'.DIRECTORY_SEPARATOR.'Controllers', 0777, true);
+        file_put_contents($root.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Http'.DIRECTORY_SEPARATOR.'Controllers'.DIRECTORY_SEPARATOR.'Heavy.php',
+            '<?php namespace App\\Http\\Controllers; use Illuminate\\Support\\Facades\\DB as Store; final class Heavy { public function save(): void { Store::transaction(fn () => Store::table("records")->lockForUpdate()->update([])); } }');
+        try {
+            self::assertStringContainsString('ARCH-BE-005', implode("\n", ArchitectureRules::scan($root)));
+        } finally {
+            unlink($root.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Http'.DIRECTORY_SEPARATOR.'Controllers'.DIRECTORY_SEPARATOR.'Heavy.php');
+            rmdir($root.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Http'.DIRECTORY_SEPARATOR.'Controllers');
+            rmdir($root.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Http');
             rmdir($root.DIRECTORY_SEPARATOR.'app');
             rmdir($root);
         }

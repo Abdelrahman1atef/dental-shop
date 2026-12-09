@@ -81,7 +81,8 @@ export default function App() {
       if (
         epoch !== authFlowEpoch.current ||
         (expectedUid !== null && firebaseAuth?.currentUser?.uid !== expectedUid)
-      ) return undefined;
+      )
+        return undefined;
       const result = await operation();
       return epoch === authFlowEpoch.current ? result : undefined;
     } finally {
@@ -173,19 +174,29 @@ export default function App() {
           if (
             epoch !== authFlowEpoch.current ||
             firebaseAuth?.currentUser?.uid !== user.uid
-          ) return false;
+          )
+            return false;
           try {
-            await exchangeIdentity("/auth/session", success(sessionSchema), token, {
-              customerCsrf: readCustomerCsrfCookie(),
-            });
+            await exchangeIdentity(
+              "/auth/session",
+              success(sessionSchema),
+              token,
+              {
+                customerCsrf: readCustomerCsrfCookie(),
+              },
+            );
           } catch (error) {
-            if (!(error instanceof ApiError) || error.code !== "IDENTITY_SYNC_REQUIRED") {
+            if (
+              !(error instanceof ApiError) ||
+              error.code !== "IDENTITY_SYNC_REQUIRED"
+            ) {
               throw error;
             }
             if (
               epoch !== authFlowEpoch.current ||
               firebaseAuth?.currentUser?.uid !== user.uid
-            ) return false;
+            )
+              return false;
             await exchangeIdentity(
               "/auth/identity-sync",
               success(customerSchema),
@@ -195,10 +206,16 @@ export default function App() {
             if (
               epoch !== authFlowEpoch.current ||
               firebaseAuth?.currentUser?.uid !== user.uid
-            ) return false;
-            await exchangeIdentity("/auth/session", success(sessionSchema), token, {
-              customerCsrf: readCustomerCsrfCookie(),
-            });
+            )
+              return false;
+            await exchangeIdentity(
+              "/auth/session",
+              success(sessionSchema),
+              token,
+              {
+                customerCsrf: readCustomerCsrfCookie(),
+              },
+            );
           }
           return true;
         },
@@ -207,7 +224,8 @@ export default function App() {
         !established ||
         epoch !== authFlowEpoch.current ||
         firebaseAuth?.currentUser?.uid !== user.uid
-      ) return;
+      )
+        return;
       setLogoutPending(false);
       if (firebaseAuth?.currentUser?.uid === user.uid) {
         await runFirebaseTransition(epoch, user.uid, () =>
@@ -261,7 +279,8 @@ export default function App() {
         if (
           epoch !== authFlowEpoch.current ||
           firebaseAuth?.currentUser?.uid !== pendingUser.uid
-        ) return;
+        )
+          return;
         const profile = {
           mobile,
           ...(displayName ? { display_name: displayName } : {}),
@@ -280,7 +299,8 @@ export default function App() {
             if (
               epoch !== authFlowEpoch.current ||
               firebaseAuth?.currentUser?.uid !== pendingUser.uid
-            ) return false;
+            )
+              return false;
             await exchangeIdentity(
               "/auth/register",
               success(customerSchema),
@@ -305,16 +325,8 @@ export default function App() {
       } else {
         const credential = await runFirebaseTransition(epoch, null, () =>
           mode === "register"
-            ? createUserWithEmailAndPassword(
-                instance,
-                email.trim(),
-                password,
-              )
-            : signInWithEmailAndPassword(
-                instance,
-                email.trim(),
-                password,
-              ),
+            ? createUserWithEmailAndPassword(instance, email.trim(), password)
+            : signInWithEmailAndPassword(instance, email.trim(), password),
         );
         if (!credential || epoch !== authFlowEpoch.current) return;
         if (firebaseAuth?.currentUser?.uid !== credential.user.uid) return;
@@ -387,11 +399,7 @@ export default function App() {
       throw new Error("Customer session is unavailable");
     const credential = await runFirebaseTransition(epoch, null, () =>
       identityPassword
-        ? signInWithEmailAndPassword(
-            instance,
-            customer.email,
-            identityPassword,
-          )
+        ? signInWithEmailAndPassword(instance, customer.email, identityPassword)
         : signInWithPopup(instance, new GoogleAuthProvider()),
     );
     if (!credential || epoch !== authFlowEpoch.current) {
@@ -405,7 +413,8 @@ export default function App() {
     if (
       epoch !== authFlowEpoch.current ||
       firebaseAuth?.currentUser?.uid !== user.uid
-    ) throw new Error("Customer identity changed");
+    )
+      throw new Error("Customer identity changed");
     const csrf = await runCustomerCookieMutation(
       () =>
         epoch === authFlowEpoch.current &&
@@ -415,7 +424,8 @@ export default function App() {
         if (
           epoch !== authFlowEpoch.current ||
           firebaseAuth?.currentUser?.uid !== user.uid
-        ) throw new Error("Customer identity changed");
+        )
+          throw new Error("Customer identity changed");
         const proof = readCustomerCsrfCookie();
         if (!proof) throw new Error("Customer CSRF context is unavailable");
         // Bind the transient Firebase proof to the current cookie customer.
@@ -447,12 +457,22 @@ export default function App() {
       if (!credential || epoch !== authFlowEpoch.current) return;
       activeUid = credential.user.uid;
       const token = await credential.user.getIdToken(true);
-      if (epoch !== authFlowEpoch.current || firebaseAuth?.currentUser?.uid !== activeUid) return;
+      if (
+        epoch !== authFlowEpoch.current ||
+        firebaseAuth?.currentUser?.uid !== activeUid
+      )
+        return;
       await runCustomerCookieMutation(
-        () => epoch === authFlowEpoch.current && firebaseAuth?.currentUser?.uid === activeUid,
+        () =>
+          epoch === authFlowEpoch.current &&
+          firebaseAuth?.currentUser?.uid === activeUid,
         async () => {
           if (!readCustomerCsrfCookie()) await api.bootstrapCsrf();
-          if (epoch !== authFlowEpoch.current || firebaseAuth?.currentUser?.uid !== activeUid) return;
+          if (
+            epoch !== authFlowEpoch.current ||
+            firebaseAuth?.currentUser?.uid !== activeUid
+          )
+            return;
           await exchangeIdentity(
             "/auth/identity-sync",
             success(customerSchema),
@@ -461,22 +481,35 @@ export default function App() {
           );
         },
       );
-      if (epoch !== authFlowEpoch.current || firebaseAuth?.currentUser?.uid !== activeUid) return;
+      if (
+        epoch !== authFlowEpoch.current ||
+        firebaseAuth?.currentUser?.uid !== activeUid
+      )
+        return;
       await runFirebaseTransition(epoch, activeUid, () =>
         linkWithPopup(credential.user, new GoogleAuthProvider()),
       );
-      if (epoch !== authFlowEpoch.current || firebaseAuth?.currentUser?.uid !== activeUid) return;
+      if (
+        epoch !== authFlowEpoch.current ||
+        firebaseAuth?.currentUser?.uid !== activeUid
+      )
+        return;
       const linkedToken = await credential.user.getIdToken(true);
       await runCustomerCookieMutation(
-        () => epoch === authFlowEpoch.current && firebaseAuth?.currentUser?.uid === activeUid,
-        () => exchangeIdentity(
-          "/auth/identity-sync",
-          success(customerSchema),
-          linkedToken,
-          { customerCsrf: readCustomerCsrfCookie() },
-        ),
+        () =>
+          epoch === authFlowEpoch.current &&
+          firebaseAuth?.currentUser?.uid === activeUid,
+        () =>
+          exchangeIdentity(
+            "/auth/identity-sync",
+            success(customerSchema),
+            linkedToken,
+            { customerCsrf: readCustomerCsrfCookie() },
+          ),
       );
-      await runFirebaseTransition(epoch, activeUid, () => firebaseSignOut(instance));
+      await runFirebaseTransition(epoch, activeUid, () =>
+        firebaseSignOut(instance),
+      );
       if (epoch !== authFlowEpoch.current) return;
       setIdentityPassword("");
       setNotice(
@@ -486,10 +519,17 @@ export default function App() {
       );
     } catch (error) {
       if (
-        activeUid && epoch === authFlowEpoch.current &&
+        activeUid &&
+        epoch === authFlowEpoch.current &&
         firebaseAuth?.currentUser?.uid === activeUid
-      ) await runFirebaseTransition(epoch, activeUid, () => firebaseSignOut(firebaseAuth!)).catch(() => undefined);
-      if (epoch === authFlowEpoch.current) setNotice(providerConflict(error) ? text.providerConflict : text.generic);
+      )
+        await runFirebaseTransition(epoch, activeUid, () =>
+          firebaseSignOut(firebaseAuth!),
+        ).catch(() => undefined);
+      if (epoch === authFlowEpoch.current)
+        setNotice(
+          providerConflict(error) ? text.providerConflict : text.generic,
+        );
     }
   }
   async function linkPassword() {
@@ -506,12 +546,22 @@ export default function App() {
       if (!credential || epoch !== authFlowEpoch.current) return;
       activeUid = credential.user.uid;
       const token = await credential.user.getIdToken(true);
-      if (epoch !== authFlowEpoch.current || firebaseAuth?.currentUser?.uid !== activeUid) return;
+      if (
+        epoch !== authFlowEpoch.current ||
+        firebaseAuth?.currentUser?.uid !== activeUid
+      )
+        return;
       await runCustomerCookieMutation(
-        () => epoch === authFlowEpoch.current && firebaseAuth?.currentUser?.uid === activeUid,
+        () =>
+          epoch === authFlowEpoch.current &&
+          firebaseAuth?.currentUser?.uid === activeUid,
         async () => {
           if (!readCustomerCsrfCookie()) await api.bootstrapCsrf();
-          if (epoch !== authFlowEpoch.current || firebaseAuth?.currentUser?.uid !== activeUid) return;
+          if (
+            epoch !== authFlowEpoch.current ||
+            firebaseAuth?.currentUser?.uid !== activeUid
+          )
+            return;
           await exchangeIdentity(
             "/auth/identity-sync",
             success(customerSchema),
@@ -520,14 +570,20 @@ export default function App() {
           );
         },
       );
-      if (epoch !== authFlowEpoch.current || firebaseAuth?.currentUser?.uid !== activeUid) return;
+      if (
+        epoch !== authFlowEpoch.current ||
+        firebaseAuth?.currentUser?.uid !== activeUid
+      )
+        return;
       await runFirebaseTransition(epoch, activeUid, () =>
         linkWithCredential(
           credential.user,
           EmailAuthProvider.credential(customer.email, identityPassword),
         ),
       );
-      await runFirebaseTransition(epoch, activeUid, () => firebaseSignOut(instance));
+      await runFirebaseTransition(epoch, activeUid, () =>
+        firebaseSignOut(instance),
+      );
       if (epoch !== authFlowEpoch.current) return;
       setIdentityPassword("");
       setNotice(
@@ -537,10 +593,17 @@ export default function App() {
       );
     } catch (error) {
       if (
-        activeUid && epoch === authFlowEpoch.current &&
+        activeUid &&
+        epoch === authFlowEpoch.current &&
         firebaseAuth?.currentUser?.uid === activeUid
-      ) await runFirebaseTransition(epoch, activeUid, () => firebaseSignOut(firebaseAuth!)).catch(() => undefined);
-      if (epoch === authFlowEpoch.current) setNotice(providerConflict(error) ? text.providerConflict : text.generic);
+      )
+        await runFirebaseTransition(epoch, activeUid, () =>
+          firebaseSignOut(firebaseAuth!),
+        ).catch(() => undefined);
+      if (epoch === authFlowEpoch.current)
+        setNotice(
+          providerConflict(error) ? text.providerConflict : text.generic,
+        );
     }
   }
   async function requestEmailChange() {
@@ -553,13 +616,19 @@ export default function App() {
       await runFirebaseTransition(epoch, user.uid, () =>
         verifyBeforeUpdateEmail(user, newEmail.trim(), emailActionSettings),
       );
-      if (epoch !== authFlowEpoch.current || firebaseAuth?.currentUser?.uid !== user.uid) return;
+      if (
+        epoch !== authFlowEpoch.current ||
+        firebaseAuth?.currentUser?.uid !== user.uid
+      )
+        return;
       setNotice(
         language === "ar"
           ? "افتح رابط التحقق لإتمام تغيير البريد، ثم سجّل الدخول مجددًا."
           : "Open the verification link to finish changing email, then sign in again.",
       );
-      await runFirebaseTransition(epoch, user.uid, () => firebaseSignOut(instance));
+      await runFirebaseTransition(epoch, user.uid, () =>
+        firebaseSignOut(instance),
+      );
     } catch {
       if (epoch === authFlowEpoch.current) setNotice(text.generic);
     }
@@ -574,16 +643,29 @@ export default function App() {
       const etag =
         current?.status === "authenticated" ? current.etag : undefined;
       if (!instance || !auth || !customer || !etag) return;
-      const { token, csrf, user } = await reauthenticateCustomer(customer, epoch);
-      if (epoch !== authFlowEpoch.current || firebaseAuth?.currentUser?.uid !== user.uid) return;
+      const { token, csrf, user } = await reauthenticateCustomer(
+        customer,
+        epoch,
+      );
+      if (
+        epoch !== authFlowEpoch.current ||
+        firebaseAuth?.currentUser?.uid !== user.uid
+      )
+        return;
       await api.mutate("PATCH", "/me", success(customerSchema), {
         body: { mobile },
         ifMatch: etag,
         customerCsrf: csrf,
         identityProof: token,
       });
-      if (epoch !== authFlowEpoch.current || firebaseAuth?.currentUser?.uid !== user.uid) return;
-      await runFirebaseTransition(epoch, user.uid, () => firebaseSignOut(instance));
+      if (
+        epoch !== authFlowEpoch.current ||
+        firebaseAuth?.currentUser?.uid !== user.uid
+      )
+        return;
+      await runFirebaseTransition(epoch, user.uid, () =>
+        firebaseSignOut(instance),
+      );
       setIdentityPassword("");
       if (epoch === authFlowEpoch.current) await auth.refresh();
     } catch {
@@ -602,7 +684,17 @@ export default function App() {
       );
   }
   return (
-    <div className="customer-shell"><header className="customer-header"><div className="brand-lockup"><span className="brand-mark" aria-hidden="true">DS</span><span>{t("title")}</span></div><label className="sr-only" htmlFor="customer-language">{t("language")}</label>
+    <div className="customer-shell">
+      <header className="customer-header">
+        <div className="brand-lockup">
+          <span className="brand-mark" aria-hidden="true">
+            DS
+          </span>
+          <span>{t("title")}</span>
+        </div>
+        <label className="sr-only" htmlFor="customer-language">
+          {t("language")}
+        </label>
         <select
           id="customer-language"
           className="language-control"
@@ -612,189 +704,314 @@ export default function App() {
           <option value="en">English</option>
           <option value="ar">العربية</option>
         </select>
-      </header><main className="customer-main"><div className="customer-content">
-      {auth?.state.status === "initializing" && (
-        <section className="auth-card"><p role="status">
-          {language === "ar" ? "جارٍ التحقق من الجلسة…" : "Checking session…"}
-        </p></section>
-      )}
-      {auth?.state.status === "authenticated" ? (
-        <section aria-label="Customer account" className="account-card"><p className="page-eyebrow">{text.ready}</p><h1 className="page-title">{language === "ar" ? "إعدادات الحساب" : "Account settings"}</h1><div className="account-grid"><section className="account-section"><h2>{language === "ar" ? "بيانات الحساب" : "Account details"}</h2><p className="identity-value">{text.email}: <bdi>{(auth.state.customer as Customer).email}</bdi></p><p className="identity-value">{text.mobile}: <bdi>{(auth.state.customer as Customer).mobile}</bdi></p></section><section className="account-section"><h2>{language === "ar" ? "الأمان وطرق الدخول" : "Security and sign-in methods"}</h2><label className="field-label">
-            {text.password}
-            <input
-              type="password"
-              autoComplete="current-password"
-              value={identityPassword}
-              onChange={(event) => setIdentityPassword(event.target.value)}
-              className="field-control"
-            />
-          </label>
-          <div className="button-row"><button className="button-secondary" onClick={() => void linkGoogle()}>{text.linkGoogle}</button><button className="button-secondary" onClick={() => void linkPassword()}>
-            {language === "ar"
-              ? "إضافة كلمة مرور لحساب Google"
-              : "Add a password to a Google account"}
-          </button></div></section><section className="account-section"><h2>{language === "ar" ? "تحديث بيانات الاتصال" : "Update contact details"}</h2><label className="field-label">
-            {language === "ar" ? "بريد جديد" : "New email"}
-            <input
-              type="email"
-              value={newEmail}
-              onChange={(event) => setNewEmail(event.target.value)}
-              className="field-control"
-            />
-          </label>
-          <button className="button-secondary" onClick={() => void requestEmailChange()}>
-            {language === "ar"
-              ? "تغيير البريد عبر Firebase"
-              : "Change email through Firebase"}
-          </button>
-          <label className="field-label">
-            {text.mobile}
-            <input
-              inputMode="tel"
-              value={mobile}
-              onChange={(event) => setMobile(event.target.value)}
-              className="field-control"
-            />
-          </label>
-          <button className="button-secondary" onClick={() => void updateMobile()}>
-            {language === "ar"
-              ? "تحديث الهاتف بعد إعادة المصادقة"
-              : "Update mobile after reauthentication"}
-          </button>
-          </section><button className="button-primary" onClick={() => void logout()}>{text.logout}</button></div>{notice && <p role="status" className="notice">{notice}</p>}
-        </section>
-      ) : (
-        <section className="auth-card"><p className="page-eyebrow">{language === "ar" ? "حساب العميل" : "CUSTOMER ACCOUNT"}</p><p className="page-title" role="heading" aria-level={1}>{t("title")}</p><p className="auth-flow-title">{mode === "complete" ? text.complete : mode === "register" ? text.signUp : text.signIn}</p><p className="page-description">{language === "ar" ? "استخدم بريدك الإلكتروني الموثق لإدارة حسابك." : "Use your verified email to access and manage your account."}</p>
-          {!firebaseConfigured && <p role="status" className="notice">{text.configured}</p>}
-          {mode !== "complete" && (
-            <div className="segmented-control">
-              <button aria-pressed={mode === "login"} onClick={() => setMode("login")}>{text.signIn}</button>
-              <button aria-pressed={mode === "register"} onClick={() => setMode("register")}>{text.signUp}</button>
-            </div>
-          )}
-          <form className="form-stack" onSubmit={(event) => void submit(event)}>
-            {mode !== "complete" && (
-              <label className="field-label">
-                {text.email}
-                <input
-                  required
-                  type="email"
-                  autoComplete="email"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  className="field-control"
-                />
-              </label>
-            )}
-            {mode !== "complete" && (
-              <label className="field-label">
-                {text.password}
-                <input
-                  required
-                  minLength={12}
-                  type="password"
-                  autoComplete={
-                    mode === "register" ? "new-password" : "current-password"
-                  }
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  className="field-control"
-                />
-              </label>
-            )}
-            {mode === "complete" && (
-              <>
-                <p className="identity-value">
-                  {text.complete}: {pendingUser?.email}
-                </p>
-                <label className="field-label">
-                  {text.mobile}
-                  <input
-                    required
-                    inputMode="tel"
-                    pattern="(?:\\+201[0125][0-9]{8}|01[0125][0-9]{8})"
-                    value={mobile}
-                    onChange={(event) => setMobile(event.target.value)}
-                    className="field-control"
-                  />
-                </label>
-                <label className="field-label">
-                  {text.name}
-                  <input
-                    value={displayName}
-                    onChange={(event) => setDisplayName(event.target.value)}
-                    className="field-control"
-                  />
-                </label>
-              </>
-            )}
-            <button
-              disabled={busy || !firebaseConfigured}
-              className="button-primary"
-            >
-              {busy ? "…" : mode === "complete" ? text.complete : text.submit}
-            </button>
-          </form>
-          {mode !== "complete" && (
-            <div className="form-stack"><div className="auth-divider">{language === "ar" ? "أو" : "OR"}</div>
-              <button className="button-secondary"
-                disabled={busy || !firebaseConfigured}
-                onClick={() => void google()}
-              >
-                {text.google}
-              </button>
-              <button className="button-quiet"
-                disabled={busy || !firebaseConfigured || !email}
-                onClick={() => void resetPassword()}
-              >
-                {text.reset}
-              </button>
-            </div>
-          )}
-          {pendingUser && mode !== "complete" && (
-            <button className="button-secondary"
-              onClick={() =>
-                void sendEmailVerification(pendingUser, emailActionSettings)
-                  .then(() => setNotice(text.verification))
-                  .catch(() => setNotice(text.generic))
-              }
-            >
-              {text.resend}
-            </button>
-          )}
-          {mode === "complete" && (
-            <button
-              onClick={() => {
-                setMode("login");
-                setPendingUser(null);
-              }}
-            >
-              {text.back}
-            </button>
-          )}
-          {notice && <p role="status" className="notice">{notice}</p>}
-          {auth?.state.status === "unavailable" && (
-            <p role="status" className="notice">{text.generic}</p>
-          )}
-          {auth?.state.status === "denied" && (
-            <p role="alert">{text.generic}</p>
-          )}
-          {auth?.state.status === "logout-unconfirmed" && (
-            <>
-              <p role="alert" className="notice">
+      </header>
+      <main className="customer-main">
+        <div className="customer-content">
+          {auth?.state.status === "initializing" && (
+            <section className="auth-card">
+              <p role="status">
                 {language === "ar"
-                  ? "لم نتأكد من إنهاء جلسة الخادم؛ لن نستعيد بيانات العميل تلقائيًا."
-                  : "Server logout is unconfirmed; customer data will not be restored automatically."}
+                  ? "جارٍ التحقق من الجلسة…"
+                  : "Checking session…"}
               </p>
-              <button onClick={() => void auth.signOut()}>
-                {language === "ar"
-                  ? "إعادة محاولة تسجيل الخروج"
-                  : "Retry server logout"}
-              </button>
-            </>
+            </section>
           )}
-        </section>
-      )}
-      </div></main></div>
+          {auth?.state.status === "authenticated" ? (
+            <section aria-label="Customer account" className="account-card">
+              <p className="page-eyebrow">{text.ready}</p>
+              <h1 className="page-title">
+                {language === "ar" ? "إعدادات الحساب" : "Account settings"}
+              </h1>
+              <div className="account-grid">
+                <section className="account-section">
+                  <h2>
+                    {language === "ar" ? "بيانات الحساب" : "Account details"}
+                  </h2>
+                  <p className="identity-value">
+                    {text.email}:{" "}
+                    <bdi>{(auth.state.customer as Customer).email}</bdi>
+                  </p>
+                  <p className="identity-value">
+                    {text.mobile}:{" "}
+                    <bdi>{(auth.state.customer as Customer).mobile}</bdi>
+                  </p>
+                </section>
+                <section className="account-section">
+                  <h2>
+                    {language === "ar"
+                      ? "الأمان وطرق الدخول"
+                      : "Security and sign-in methods"}
+                  </h2>
+                  <label className="field-label">
+                    {text.password}
+                    <input
+                      type="password"
+                      autoComplete="current-password"
+                      value={identityPassword}
+                      onChange={(event) =>
+                        setIdentityPassword(event.target.value)
+                      }
+                      className="field-control"
+                    />
+                  </label>
+                  <div className="button-row">
+                    <button
+                      className="button-secondary"
+                      onClick={() => void linkGoogle()}
+                    >
+                      {text.linkGoogle}
+                    </button>
+                    <button
+                      className="button-secondary"
+                      onClick={() => void linkPassword()}
+                    >
+                      {language === "ar"
+                        ? "إضافة كلمة مرور لحساب Google"
+                        : "Add a password to a Google account"}
+                    </button>
+                  </div>
+                </section>
+                <section className="account-section">
+                  <h2>
+                    {language === "ar"
+                      ? "تحديث بيانات الاتصال"
+                      : "Update contact details"}
+                  </h2>
+                  <label className="field-label">
+                    {language === "ar" ? "بريد جديد" : "New email"}
+                    <input
+                      type="email"
+                      value={newEmail}
+                      onChange={(event) => setNewEmail(event.target.value)}
+                      className="field-control"
+                    />
+                  </label>
+                  <button
+                    className="button-secondary"
+                    onClick={() => void requestEmailChange()}
+                  >
+                    {language === "ar"
+                      ? "تغيير البريد عبر Firebase"
+                      : "Change email through Firebase"}
+                  </button>
+                  <label className="field-label">
+                    {text.mobile}
+                    <input
+                      inputMode="tel"
+                      value={mobile}
+                      onChange={(event) => setMobile(event.target.value)}
+                      className="field-control"
+                    />
+                  </label>
+                  <button
+                    className="button-secondary"
+                    onClick={() => void updateMobile()}
+                  >
+                    {language === "ar"
+                      ? "تحديث الهاتف بعد إعادة المصادقة"
+                      : "Update mobile after reauthentication"}
+                  </button>
+                </section>
+                <button
+                  className="button-primary"
+                  onClick={() => void logout()}
+                >
+                  {text.logout}
+                </button>
+              </div>
+              {notice && (
+                <p role="status" className="notice">
+                  {notice}
+                </p>
+              )}
+            </section>
+          ) : (
+            <section className="auth-card">
+              <p className="page-eyebrow">
+                {language === "ar" ? "حساب العميل" : "CUSTOMER ACCOUNT"}
+              </p>
+              <p className="page-title" role="heading" aria-level={1}>
+                {t("title")}
+              </p>
+              <p className="auth-flow-title">
+                {mode === "complete"
+                  ? text.complete
+                  : mode === "register"
+                    ? text.signUp
+                    : text.signIn}
+              </p>
+              <p className="page-description">
+                {language === "ar"
+                  ? "استخدم بريدك الإلكتروني الموثق لإدارة حسابك."
+                  : "Use your verified email to access and manage your account."}
+              </p>
+              {!firebaseConfigured && (
+                <p role="status" className="notice">
+                  {text.configured}
+                </p>
+              )}
+              {mode !== "complete" && (
+                <div className="segmented-control">
+                  <button
+                    aria-pressed={mode === "login"}
+                    onClick={() => setMode("login")}
+                  >
+                    {text.signIn}
+                  </button>
+                  <button
+                    aria-pressed={mode === "register"}
+                    onClick={() => setMode("register")}
+                  >
+                    {text.signUp}
+                  </button>
+                </div>
+              )}
+              <form
+                className="form-stack"
+                onSubmit={(event) => void submit(event)}
+              >
+                {mode !== "complete" && (
+                  <label className="field-label">
+                    {text.email}
+                    <input
+                      required
+                      type="email"
+                      autoComplete="email"
+                      value={email}
+                      onChange={(event) => setEmail(event.target.value)}
+                      className="field-control"
+                    />
+                  </label>
+                )}
+                {mode !== "complete" && (
+                  <label className="field-label">
+                    {text.password}
+                    <input
+                      required
+                      minLength={12}
+                      type="password"
+                      autoComplete={
+                        mode === "register"
+                          ? "new-password"
+                          : "current-password"
+                      }
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      className="field-control"
+                    />
+                  </label>
+                )}
+                {mode === "complete" && (
+                  <>
+                    <p className="identity-value">
+                      {text.complete}: {pendingUser?.email}
+                    </p>
+                    <label className="field-label">
+                      {text.mobile}
+                      <input
+                        required
+                        inputMode="tel"
+                        pattern="(?:\\+201[0125][0-9]{8}|01[0125][0-9]{8})"
+                        value={mobile}
+                        onChange={(event) => setMobile(event.target.value)}
+                        className="field-control"
+                      />
+                    </label>
+                    <label className="field-label">
+                      {text.name}
+                      <input
+                        value={displayName}
+                        onChange={(event) => setDisplayName(event.target.value)}
+                        className="field-control"
+                      />
+                    </label>
+                  </>
+                )}
+                <button
+                  disabled={busy || !firebaseConfigured}
+                  className="button-primary"
+                >
+                  {busy
+                    ? "…"
+                    : mode === "complete"
+                      ? text.complete
+                      : text.submit}
+                </button>
+              </form>
+              {mode !== "complete" && (
+                <div className="form-stack">
+                  <div className="auth-divider">
+                    {language === "ar" ? "أو" : "OR"}
+                  </div>
+                  <button
+                    className="button-secondary"
+                    disabled={busy || !firebaseConfigured}
+                    onClick={() => void google()}
+                  >
+                    {text.google}
+                  </button>
+                  <button
+                    className="button-quiet"
+                    disabled={busy || !firebaseConfigured || !email}
+                    onClick={() => void resetPassword()}
+                  >
+                    {text.reset}
+                  </button>
+                </div>
+              )}
+              {pendingUser && mode !== "complete" && (
+                <button
+                  className="button-secondary"
+                  onClick={() =>
+                    void sendEmailVerification(pendingUser, emailActionSettings)
+                      .then(() => setNotice(text.verification))
+                      .catch(() => setNotice(text.generic))
+                  }
+                >
+                  {text.resend}
+                </button>
+              )}
+              {mode === "complete" && (
+                <button
+                  onClick={() => {
+                    setMode("login");
+                    setPendingUser(null);
+                  }}
+                >
+                  {text.back}
+                </button>
+              )}
+              {notice && (
+                <p role="status" className="notice">
+                  {notice}
+                </p>
+              )}
+              {auth?.state.status === "unavailable" && (
+                <p role="status" className="notice">
+                  {text.generic}
+                </p>
+              )}
+              {auth?.state.status === "denied" && (
+                <p role="alert">{text.generic}</p>
+              )}
+              {auth?.state.status === "logout-unconfirmed" && (
+                <>
+                  <p role="alert" className="notice">
+                    {language === "ar"
+                      ? "لم نتأكد من إنهاء جلسة الخادم؛ لن نستعيد بيانات العميل تلقائيًا."
+                      : "Server logout is unconfirmed; customer data will not be restored automatically."}
+                  </p>
+                  <button onClick={() => void auth.signOut()}>
+                    {language === "ar"
+                      ? "إعادة محاولة تسجيل الخروج"
+                      : "Retry server logout"}
+                  </button>
+                </>
+              )}
+            </section>
+          )}
+        </div>
+      </main>
+    </div>
   );
 }

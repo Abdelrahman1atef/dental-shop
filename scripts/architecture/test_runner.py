@@ -46,9 +46,25 @@ class RunnerTests(unittest.TestCase):
         errors = "\n".join(runner.validate_workflow(broken))
         self.assertIn("ARCH-WF-002", errors)
         self.assertIn("ARCH-WF-003", errors)
-        self.assertIn("ARCH-WF-004", errors)
-        self.assertIn("ARCH-WF-001", errors)
         self.assertIn("ARCH-WF-005", errors)
+        self.assertIn("ARCH-WF-006", errors)
+
+    def test_workflow_yaml_structure_detects_disabled_steps_conditional_bypass_and_comment_false_positive(self):
+        source = (runner.ROOT / ".github/workflows/foundation.yml").read_text(encoding="utf-8")
+        disabled = source.replace("- run: php artisan test", "- if: false\n        run: php artisan test", 1)
+        errors = "\n".join(runner.validate_workflow(disabled))
+        self.assertIn("ARCH-WF-004", errors)
+        conditional = source.replace("- run: php artisan test", "- if: inputs.skip == 'true'\n        run: php artisan test", 1)
+        self.assertIn("ARCH-WF-004", "\n".join(runner.validate_workflow(conditional)))
+        commented = source.replace("- run: php artisan test", "- run: # php artisan test", 1)
+        self.assertIn("ARCH-WF-006", "\n".join(runner.validate_workflow(commented)))
+        harmless = source.replace("permissions:", "# push: is documentation, not a trigger\npermissions:", 1)
+        self.assertEqual(runner.validate_workflow(harmless), [])
+
+    def test_workflow_trigger_alias_and_nested_disabled_workflow_are_rejected(self):
+        source = (runner.ROOT / ".github/workflows/foundation.yml").read_text(encoding="utf-8")
+        extra = source.replace("on:\n  workflow_dispatch:", "on:\n  schedule:\n    - cron: '0 0 * * *'\n  workflow_dispatch:", 1)
+        self.assertIn("ARCH-WF-002", "\n".join(runner.validate_workflow(extra)))
 
     def test_command_failure_is_not_swallowed_and_report_is_fresh(self):
         class FakeResult:
@@ -61,11 +77,7 @@ class RunnerTests(unittest.TestCase):
             workflow_path = fake_root / ".github/workflows/foundation.yml"
             workflow_path.parent.mkdir(parents=True)
             workflow_path.write_text((runner.ROOT / ".github/workflows/foundation.yml").read_text(encoding="utf-8"), encoding="utf-8")
-            git = type("Git", (), {"stdout": "fixture-sha", "returncode": 0})()
-            diff = type("Diff", (), {"stdout": b"current", "returncode": 0})()
-            status = type("Status", (), {"stdout": b" M file.py", "returncode": 0})()
-            untracked = type("Untracked", (), {"stdout": b"", "returncode": 0})()
-            with patch.object(runner.shutil, "which", return_value="present"), patch.object(Path, "is_dir", return_value=True), patch.object(runner.subprocess, "run", side_effect=[git, diff, status, untracked]), patch.object(runner, "ROOT", fake_root):
+            with patch.object(runner.shutil, "which", return_value="present"), patch.object(Path, "is_dir", return_value=True), patch.object(runner, "source_fingerprint", side_effect=[("fixture-sha", "before"), ("fixture-sha", "before")]), patch.object(runner, "ROOT", fake_root):
                 exit_code, report = runner.run("backend", executor=lambda *a, **k: FakeResult())
                 self.assertEqual(exit_code, 1)
                 self.assertEqual(report["status"], "FAIL")
@@ -73,6 +85,38 @@ class RunnerTests(unittest.TestCase):
                 self.assertEqual(report["results"][0]["exit_code"], 17)
                 current = json.loads((fake_root / ".architecture-runs/latest.json").read_text(encoding="utf-8"))
                 self.assertEqual(current["run_id"], report["run_id"])
+
+    def test_zero_count_exit_zero_fails_and_source_mutation_during_run_invalidates_report(self):
+        class EmptySuccess:
+            returncode = 0
+            stdout = '{"tests":0,"passed":0}'
+            stderr = ""
+
+        self.assertFalse(runner.validate_execution("backend", [], EmptySuccess())["passed"])
+        self.assertFalse(runner.validate_execution("meta", [], type("R", (), {"returncode": 0, "stdout": "", "stderr": ""})())["passed"])
+        class CountedSuccess:
+            returncode = 0
+            stdout = '{"tests":2,"passed":2}'
+            stderr = ""
+
+        with tempfile.TemporaryDirectory() as temp:
+            fake_root = Path(temp)
+            fingerprints = [("fixture-sha", "before"), ("fixture-sha", "after")]
+            with patch.object(runner, "ROOT", fake_root), patch.object(runner, "plan", return_value=[("backend", ["php", "artisan", "test"], "backend")]), patch.object(runner, "validate_all_workflows", return_value=[]), patch.object(runner, "tool_available", return_value=True), patch.object(runner, "source_fingerprint", side_effect=fingerprints), patch.object(Path, "is_dir", return_value=True):
+                code, report = runner.run("backend", executor=lambda *a, **k: CountedSuccess())
+            self.assertEqual(code, 1)
+            self.assertEqual(report["status"], "FAIL")
+            self.assertTrue(report["source_changed_during_run"])
+
+    def test_web_suite_counts_are_read_from_node_reporter_without_accepting_zero(self):
+        node = type("R", (), {"returncode": 0, "stdout": "ℹ tests 6\nℹ pass 6\n", "stderr": ""})()
+        self.assertEqual(6, runner.validate_execution("admin-web", ["npm", "run", "test:arch"], node)["tests_executed"])
+        zero = type("R", (), {"returncode": 0, "stdout": "ℹ tests 0\nℹ pass 0\n", "stderr": ""})()
+        self.assertFalse(runner.validate_execution("customer-web", ["npm", "run", "test:arch"], zero)["passed"])
+
+    def test_flutter_progress_uses_final_count_not_initial_zero(self):
+        progress = type("R", (), {"returncode": 0, "stdout": "00:00 +0: loading\n00:01 +1: architecture passes\n00:02 +3: All tests passed!\n", "stderr": ""})()
+        self.assertEqual(3, runner.validate_execution("customer-mobile", ["flutter", "test"], progress)["tests_executed"])
 
 
 if __name__ == "__main__":

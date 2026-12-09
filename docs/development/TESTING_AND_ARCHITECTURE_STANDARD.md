@@ -81,4 +81,12 @@ ARCH-BASELINE-01 is support work at roadmap 4/10, not a new business stage. No n
 
 ## 8. ARCH-BASELINE-01 execution addendum (2026-12-09)
 
-The executable source inventory and current results are maintained in [TEST_VERIFICATION_SOURCE_INVENTORY](TEST_VERIFICATION_SOURCE_INVENTORY.md), [the generated rule-to-test matrix](../architecture/architecture-test-matrix.md), and [TEST_EVIDENCE](TEST_EVIDENCE.md#arch-baseline-01-implementation-2026-12-09). The scoped local runner is `python scripts/architecture/verify_architecture.py --scope <all|backend|admin-web|customer-web|customer-mobile|contracts|meta>`; it never dispatches CI or starts a browser. Local `READY_FOR_REVIEW` remains distinct from independent acceptance. Existing Flutter view/widget composition deviations and pre-existing full-app web formatting warnings are recorded, not suppressed.
+The executable source inventory and current results are maintained in [TEST_VERIFICATION_SOURCE_INVENTORY](TEST_VERIFICATION_SOURCE_INVENTORY.md), [the generated rule-to-test matrix](../architecture/architecture-test-matrix.md), and [TEST_EVIDENCE](TEST_EVIDENCE.md#arch-baseline-01-implementation-2026-12-09). The scoped local runner is `python scripts/architecture/verify_architecture.py --scope <all|backend|admin-web|customer-web|customer-mobile|contracts|meta>`; it never dispatches CI or starts a browser. Local `READY_FOR_REVIEW` remains distinct from independent acceptance. The initial deviations and formatting warnings below are historical and superseded by the latest final-state evidence when explicitly marked there.
+
+### Structural workflow parser prerequisite
+
+The workflow regression checker uses the test-only structural YAML parser pinned in `scripts/architecture/requirements.txt`. Install it in the active Python environment with `python -m pip install -r scripts/architecture/requirements.txt`. The runner fails closed if it is missing; no application runtime dependency is added.
+
+### Final focused correction status (2026-12-09)
+
+The AST checks now cover PHP alias/FQCN/namespace boundaries and TypeScript resolved transports, imports, aliases and tsconfig source completeness. Flutter's three previously recorded composition violations were corrected through existing View–Section–Widget conventions; Customer Web full tests and both full-app format checks now pass. The exact current results and PO evidence are in the latest `TEST_EVIDENCE.md` addenda. Do not treat earlier open residuals as current; independent review remains pending.

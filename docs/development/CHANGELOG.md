@@ -346,3 +346,10 @@ Added one proposed, implementation-ready integrated design covering source trace
 ## 2026-12-09 — ARCH-BASELINE-01 consolidated verification guidance
 
 Added testing and architecture verification standard, source inventory and implementation brief, with links and support-task status/evidence. Documentation-only; no executable test or workflow trigger changed. Preserve prior architecture gate, PO correction obligations and all operational exclusions.
+
+## 2026-12-09 — ARCH-BASELINE-01 focused enforcement and PO replay correction
+
+- Added AST/name-resolved Laravel boundaries, TypeScript resolved import/transport checks, Flutter convention enforcement, structural workflow validation, hardened all-scope result runner and adversarial checker/meta fixtures.
+- Corrected three existing Flutter View/Widget compositions through Sections; completed Customer Web full-suite execution and full web format checks; generated stable rule-level traceability for 112 current instruction sources.
+- Corrected PO completed-replay request decoding and added independent MySQL approve/commit same-key replay coverage. PO tests and populated-upgrade preservation are tracked separately from architecture evidence.
+- Local final all-scope verification passed 13/13; all affected app suites/checks and docs validators are recorded in TEST_EVIDENCE. READY_FOR_REVIEW only; no independent acceptance, CI, browser run, deployment, Stage 2 or operational gate closure.

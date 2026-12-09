@@ -244,6 +244,12 @@ final class PurchaseOrderController
     {
         $this->identity()->ensureSynthetic();
         $input = $this->decision($this->body($request));
+        $id = $this->id($id, 'id');
+        $this->bodyAlreadyRead($request);
+        $etag = $this->match($request, $id);
+        if (($replay = $this->completedReplay($request, 'F07-API-015', $etag, true)) !== null) {
+            return $replay;
+        }
         $proofFingerprints = $this->preflightPoProofs($request, $this->id($id, 'id'), 'F07-API-015', 'submitted');
 
         return $this->transition($request, $id, 'F07-API-015', $input, function ($user, $session, $po, $lines) use ($input, $request, $proofFingerprints): array {
@@ -288,6 +294,12 @@ final class PurchaseOrderController
     {
         $this->identity()->ensureSynthetic();
         $input = $this->commitInput($this->body($request));
+        $id = $this->id($id, 'id');
+        $this->bodyAlreadyRead($request);
+        $etag = $this->match($request, $id);
+        if (($replay = $this->completedReplay($request, 'F07-API-017', $etag)) !== null) {
+            return $replay;
+        }
         $proofFingerprints = $this->preflightPoProofs($request, $this->id($id, 'id'), 'F07-API-017', 'approved');
 
         return $this->transition($request, $id, 'F07-API-017', $input, function ($user, $session, $po, $lines) use ($input, $request, $proofFingerprints): array {
@@ -439,15 +451,7 @@ final class PurchaseOrderController
             abort_unless($receipt, 500);
             [$user,$session] = $this->authorization->authorize($request, $operation, null, [], $ownerOnly);
             $request->attributes->set('purchasingOwner', $this->identity()->currentOwner($user));
-            if ($operation === 'F07-API-012' && collect($input['items'] ?? [])->contains(fn ($line) => ($line['source_document_id'] ?? null) !== null)) {
-                $this->authorization->authorize($request, 'F14-API-034', ['PERM-06'], [], false, true);
-            }
-            if (in_array($operation, ['F07-API-015', 'F07-API-016'], true) && ($input['evidence_id'] ?? null) !== null) {
-                $this->authorization->authorize($request, 'F14-API-034', ['PERM-07'], [], true, true);
-            }
-            if ($operation === 'F07-API-017' && ($input['evidence_id'] ?? null) !== null) {
-                $this->authorization->authorize($request, 'F14-API-034', ['PERM-06', 'PERM-07'], [], false, true);
-            }
+            $this->authorizeCommandEvidence($request, $operation, $input, $ownerOnly);
             if (! hash_equals($receipt->request_hash, $hash)) {
                 $this->error(409, 'IDEMPOTENCY_CONFLICT');
             }
@@ -474,6 +478,45 @@ final class PurchaseOrderController
         }, 3);
 
         return $response;
+    }
+
+    /** Idempotent approve/commit replay is checked before state-sensitive file preflight. */
+    private function completedReplay(Request $request, string $operation, ?string $etag, bool $ownerOnly = false): ?Response
+    {
+        $observed = $this->identity()->session($request);
+        abort_unless($observed, 401);
+        [$user] = $this->authorization->authorize($request, $operation, null, [], $ownerOnly);
+        $input = IdentityInput::read($request, 65536);
+        abort_unless(is_array($input), 422);
+        $this->authorizeCommandEvidence($request, $operation, $input, $ownerOnly);
+        $key = $this->key($request);
+        $scope = 'admin:'.$observed->admin_user_id;
+        $hash = hash('sha256', $this->canonical([$operation, '/'.$request->path(), $input, $etag]));
+        $receipt = DB::table('idempotency_records')->where('actor_scope', $scope)->where('operation', $operation)
+            ->where('request_key', $key)->first();
+        if (! $receipt || $receipt->state !== 'completed') {
+            return null;
+        }
+        if (! hash_equals((string) $receipt->request_hash, $hash)) {
+            $this->error(409, 'IDEMPOTENCY_CONFLICT');
+        }
+        $saved = json_decode((string) $receipt->safe_result, true, flags: JSON_THROW_ON_ERROR);
+        abort_unless(isset($saved['data'], $saved['etag']), 404);
+
+        return $this->mutation($saved['data'], (int) $receipt->response_status, $saved['etag'], $saved['location'] ?? null);
+    }
+
+    private function authorizeCommandEvidence(Request $request, string $operation, array $input, bool $ownerOnly): void
+    {
+        if ($operation === 'F07-API-012' && collect($input['items'] ?? [])->contains(fn ($line) => is_array($line) && ($line['source_document_id'] ?? null) !== null)) {
+            $this->authorization->authorize($request, 'F14-API-034', ['PERM-06'], [], false, true);
+        }
+        if (in_array($operation, ['F07-API-015', 'F07-API-016'], true) && ($input['evidence_id'] ?? null) !== null) {
+            $this->authorization->authorize($request, 'F14-API-034', ['PERM-07'], [], true, true);
+        }
+        if ($operation === 'F07-API-017' && ($input['evidence_id'] ?? null) !== null) {
+            $this->authorization->authorize($request, 'F14-API-034', ['PERM-06', 'PERM-07'], [], false, true);
+        }
     }
 
     private function lockLineEvidence(Request $request, stdClass $user, stdClass $session, array $items): array

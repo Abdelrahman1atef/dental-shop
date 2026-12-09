@@ -568,3 +568,20 @@ The owner-authorized implementation adds executable architecture checks for Lara
 | WEB-FORMAT-01 — full-app Prettier checks | **FAIL on existing unrelated files; changed files PASS.** | Admin Purchasing PO files and older Customer Web files listed in TEST_EVIDENCE. Do not interpret as an architecture checker failure. |
 
 Root `AGENTS.md` prohibits browser test journeys. Flutter formatting is prohibited by the scoped mobile rule; no formatter was run for Flutter. No CI/workflow dispatch, deployment, provider access, MySQL business migration, unrelated app build or operational verification occurred. Existing PO review and all business/operational gates remain unchanged.
+
+### ARCH-BASELINE-01 focused review corrections — superseding disposition
+
+The implementation and earlier status table above predate the focused corrections at reviewed baseline `734c3d8bbe5f6e5cf93ee2dc4dcf9f58e2c687b1`; the old MOB-LEGACY-01..03 and WEB-FORMAT-01 rows are historical and are superseded only as follows. This is an author disposition, not independent acceptance.
+
+| Finding | Current local disposition | Evidence / limitation |
+| --- | --- | --- |
+| ARCH-R01 | RESOLVED locally: Laravel AST/name resolution checks namespaces, aliases, FQCN references, layer edges and nontrivial controller/service responsibility. | Seven architecture tests/14 assertions; valid and adversarial fixtures. |
+| ARCH-R02 | RESOLVED locally: TypeScript program checks transport bypasses, alias/re-export/import resolution and source completeness. | Six checker tests in each web app, plus actual golden tests and both full suites. |
+| ARCH-R03 | RESOLVED locally: Flutter checker enforces View–Section–Widget, Cubit/repository/data-source/ApiConsumer/router BlocProvider/GetIt conventions; three recorded legacy compositions moved into Sections. | 64 Flutter tests and analyzer pass; no formatter/APK/build. No Flutter architecture redesign. |
+| ARCH-R04 | RESOLVED locally: structural YAML workflow validation covers all workflow files and rejects disabled/bypassed/no-op/swallowed/automatic execution. | Positive/adversarial workflow fixtures pass; no workflow was dispatched or enabled. |
+| ARCH-R05 | RESOLVED locally: runner rejects missing tools/suites/zero tests/stale reports/source mutation and records real exit/counts. | Fifteen meta tests and final 13/13 all-scope report. |
+| ARCH-R06 | RESOLVED locally: stable rule-level IDs and executable/manual/runtime dispositions replace file-only inventory. | 112 source files and 3,680 rows; generated drift and uniqueness tests pass. |
+| ARCH-R07 | RESOLVED locally: serial complete Customer Web suite succeeds and all full-app web formatting violations were corrected. | Customer Web 32 tests/7 files; Admin Web 108 tests/10 files; lint/typecheck/build/format pass in both. Existing build advisory warnings remain. |
+| PO replay/upgrade evidence | PO source correction and local synthetic evidence are recorded separately from ARCH findings. | Focused MySQL suite 18/653, approve/commit concurrent replay 1/72, full Laravel 113 pass/1 Firebase skip/2,807 assertions; populated migration rollback/reapply preserved baseline row fingerprints. Remaining full PO concurrency/fault matrix is not claimed. |
+
+Root `AGENTS.md` prohibits browser journeys; none were run. No CI, independent test execution or operational gate closure is claimed. Seven inherited F01 semantic warnings remain unchanged. PO and all business gates retain their existing statuses.
