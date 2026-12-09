@@ -25,6 +25,13 @@ final class AdminIdentity
         'F07-API-002' => ['PERM-05', 'PERM-06'],
         'F07-API-003' => ['PERM-05'],
         'F07-API-004' => ['PERM-05'],
+        'F07-API-006' => ['PERM-05'],
+        'F07-API-007' => ['PERM-05'],
+        'F07-API-008' => ['PERM-05'],
+        'F07-API-009' => ['PERM-05'],
+        'F14-API-034' => ['PERM-05'],
+        'F14-API-035' => ['PERM-05'],
+        'F14-API-036' => ['PERM-05'],
     ];
 
     public const COOKIE = '__Host-dental-admin';
@@ -190,9 +197,18 @@ final class AdminIdentity
     {
         $read = [];
         $write = [];
-        $mfaRequired = $user->mfa_initialized_at !== null || $this->owner($user);
-        if ($session->stage === 'active' && (! $mfaRequired || $this->proof($session, 'mfa'))) {
+        $mfaValid = $this->proof($session, 'mfa');
+        if ($session->stage === 'active') {
             foreach (self::PURCHASING_SOURCE_PERMISSIONS as $operation => $required) {
+                $financeClass = in_array($operation, ['F07-API-006', 'F07-API-007', 'F07-API-008',
+                    'F07-API-009', 'F14-API-034', 'F14-API-035', 'F14-API-036'], true);
+                if ($financeClass && ! $mfaValid) {
+                    continue;
+                }
+                $mfaRequired = $user->mfa_initialized_at !== null || $this->owner($user);
+                if (! $financeClass && $mfaRequired && ! $mfaValid) {
+                    continue;
+                }
                 $granted = DB::table('admin_role_assignments as assignment')
                     ->join('admin_roles as role', 'role.id', '=', 'assignment.role_id')
                     ->where('assignment.admin_user_id', $user->id)->whereNull('assignment.revoked_at')
@@ -203,7 +219,8 @@ final class AdminIdentity
                         return is_array($codes) && array_intersect($required, $codes) !== [];
                     });
                 if ($granted) {
-                    if (in_array($operation, ['F07-API-001', 'F07-API-002'], true)) {
+                    if (in_array($operation, ['F07-API-001', 'F07-API-002', 'F07-API-006', 'F07-API-007',
+                        'F07-API-009', 'F14-API-035', 'F14-API-036'], true)) {
                         $read[] = $operation;
                     } else {
                         $write[] = $operation;
@@ -261,6 +278,18 @@ final class AdminIdentity
         foreach (["$purpose|$ip" => 30, "$purpose|$ip|".mb_strtolower($identity) => 5] as $context => $maximum) {
             $key = bin2hex($this->digest('rate-limit', $context));
             if (RateLimiter::tooManyAttempts($key, $maximum)) {
+                abort(429, '', ['Retry-After' => (string) RateLimiter::availableIn($key)]);
+            }
+            RateLimiter::hit($key, 60);
+        }
+    }
+
+    public function limitProcurementEvidenceUpload(Request $request, stdClass $user): void
+    {
+        $ip = (string) $request->ip();
+        foreach (["procurement-evidence|ip|$ip", 'procurement-evidence|admin|'.$user->id] as $context) {
+            $key = bin2hex($this->digest('rate-limit', $context));
+            if (RateLimiter::tooManyAttempts($key, 10)) {
                 abort(429, '', ['Retry-After' => (string) RateLimiter::availableIn($key)]);
             }
             RateLimiter::hit($key, 60);

@@ -175,7 +175,7 @@ final class AdminIdentityMySqlTest extends TestCase
                 ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertUnprocessable();
         }
         $this->exchange('POST', self::BASE.'/distributors', $body + ['terms_document_id' => '999999'],
-            ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertStatus(409)->assertJsonPath('code', 'POLICY_NOT_APPROVED');
+            ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertForbidden();
         $this->assertDatabaseCount('distributors', 0);
 
         $created = $this->exchange('POST', self::BASE.'/distributors', $body,

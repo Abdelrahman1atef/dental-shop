@@ -8,6 +8,8 @@ use App\Identity\Customer\AuthenticateCustomer;
 use App\Identity\Customer\CustomerIdentityController;
 use App\Identity\Customer\ResolveFirebaseIdentity;
 use App\Purchasing\DistributorController;
+use App\Purchasing\DistributorQuoteController;
+use App\Purchasing\ProcurementEvidenceController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('auth')->controller(CustomerIdentityController::class)->group(function (): void {
@@ -71,5 +73,16 @@ if (app()->environment('testing') && config('admin_identity.enabled')) {
         Route::get('distributors/{id}', 'show')->name('F07-API-002');
         Route::post('distributors', 'store')->name('F07-API-003');
         Route::patch('distributors/{id}', 'update')->name('F07-API-004');
+    });
+    Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(ProcurementEvidenceController::class)->group(function (): void {
+        Route::post('procurement-evidence/staging', 'stage')->name('F14-API-034');
+        Route::get('procurement-evidence/staging/{opaqueHandle}', 'metadata')->name('F14-API-035');
+        Route::get('procurement-evidence/{evidenceId}/content', 'content')->name('F14-API-036');
+    });
+    Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(DistributorQuoteController::class)->group(function (): void {
+        Route::get('distributor-quotes/compare', 'compare')->name('F07-API-009');
+        Route::get('distributor-quotes', 'index')->name('F07-API-006');
+        Route::post('distributor-quotes', 'store')->name('F07-API-008');
+        Route::get('distributor-quotes/{id}', 'show')->name('F07-API-007');
     });
 }

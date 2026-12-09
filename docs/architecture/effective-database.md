@@ -72,6 +72,16 @@ Historical customer-row upgrades remain a controlled gate; no Firebase UID is
 fabricated and existing commercial records are not reassigned. See actual
 MySQL evidence in [TEST_EVIDENCE](../development/TEST_EVIDENCE.md).
 
+## F07 Stage 1 procurement evidence and quote delta (DR-F07-PROC-001, synthetic only)
+
+The owner-approved, bounded synthetic migration `2026_12_08_000002_create_procurement_quote_tables` adds canonical `distributor_quotes` and the narrow `procurement_evidence_staging` association. This is not production migration authorization and does not close DEP-017 or any operational gate.
+
+`distributor_quotes` uses unsigned BIGINT `id`, `distributor_id`, and `sku_id`; `unit_cost DECIMAL(18,6)`; `currency CHAR(3)` constrained to EGP; `quote_date DATE`; nullable `valid_until DATE`; `pack_basis VARCHAR(180)`; nullable restricted `terms_document_id` and `quality_document_id`; and DATETIME(6) timestamps. It has RESTRICT FKs to distributors, SKUs and typed evidence; a composite `(sku_id, quote_date, distributor_id)` lookup index; nonnegative cost, EGP, pack-basis length and date-order checks. Quotes are append-only.
+
+`procurement_evidence_staging` associates one immutable `document_evidence` row to a one-way `handle_hash CHAR(64)`, exact allowlisted `document_type`, owner actor/session identifiers and hashes, `expires_at`, and staged/consumed state with nullable `consumed_at`. It has unique evidence/hash constraints, actor-session and state-expiry indexes, restricted FKs and checks for type, expiry and state coherence. No raw handle, cleanup claim, deletion worker, retention rule or physical expiry deletion is stored or authorized. Existing `document_evidence` bytes/rows remain retained; expired staging is denied. Migration rollback is accepted only while both new tables are empty.
+
+The clean install, populated identity/F02/F07 upgrade, empty down/up and populated rollback refusal were executed on isolated loopback MySQL 8.4; exact results are in [TEST_EVIDENCE](../development/TEST_EVIDENCE.md#f07-stage-01-controlled-procurement-evidence-and-quotes-2026-12-09). The effective approved owner decision is [DR-F07-PROC-001](../governance/approvals/OWNER_DECISIONS_2026-12-09_F07_PROCUREMENT.md). No operational gate or production rollout is implied.
+
 ## F02-DRAFT-01 — approved synthetic implementation delta (2026-12-07)
 
 Stage A adds `categories`, `skus` and the canonical S01 `idempotency_records` through the forward migration `2026_12_07_000001_create_catalog_draft_tables`. Category administrative projections include nullable `regulatory_class` and `version`; SKU public IDs remain opaque 26-character strings, price is unset and currency is EGP. Categories/SKUs are draft management data only. No media, evidence, eligibility or review tables are created. The migration's `down()` is a local rollback facility; production data rollback is not authorized.

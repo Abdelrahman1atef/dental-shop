@@ -1277,8 +1277,9 @@
       "flags": "F; L",
       "request": "`{sku_id?:id,distributor_id?:id,from?:date,to?:date,sort_by?:enum(id,quote_date,unit_cost)}`",
       "response": "`L(Quote)` — 200",
-      "guardsAndTraceability": "authorized projection and filters only; FR-PUR-002; PERM-05",
-      "sourceLine": 396
+      "guardsAndTraceability": "authorized financial projection and filters; PERM-05 plus exact F07-006 capability and current finance MFA; FR-PUR-002",
+      "sourceLine": 396,
+      "controlledSource": "development/F07_STAGE_01_PREREQUISITES_PROPOSED.md"
     },
     {
       "operationId": "F07-API-007",
@@ -1299,8 +1300,9 @@
       "flags": "F; I",
       "request": "`{distributor_id:id,sku_id:id,unit_cost:cost,quote_date:date,valid_until?:date&#124;null,terms_document_id?:evidence&#124;null,quality_document_id?:evidence&#124;null,pack_basis:s180}`",
       "response": "`Quote` — 201 (existing 200 if specified)",
-      "guardsAndTraceability": "source quote, same pack basis; append-only; no automatic selection; FR-PUR-002; PERM-05",
-      "sourceLine": 398
+      "guardsAndTraceability": "accept supplied distributor x SKU quote facts without changing distributor status; nullable typed staged proof only; append-only; no automatic selection; FR-PUR-002; PERM-05 plus exact F07-008 capability and current finance MFA",
+      "sourceLine": 398,
+      "controlledSource": "development/F07_STAGE_01_PREREQUISITES_PROPOSED.md"
     },
     {
       "operationId": "F07-API-009",
@@ -1308,10 +1310,11 @@
       "method": "GET",
       "path": "/admin/distributor-quotes/compare",
       "flags": "F; L",
-      "request": "`{sku_id:id,sort_by?:enum(id,unit_cost,quote_date)}`",
-      "response": "`L(Quote)` — 200",
-      "guardsAndTraceability": "show terms/quality, normalize pack basis only if known; no auto rank/selection; FR-PUR-002; PERM-05",
-      "sourceLine": 399
+      "request": "`{sku_id:id,sort_by?:enum(id,unit_cost,quote_date),sort_direction?:enum(asc,desc),page?:int,per_page?:int}`",
+      "response": "`L(Quote + comparison_status + comparison_reason)` — 200",
+      "guardsAndTraceability": "deterministic unknown / criteria_unapproved until DEP-033; no ranking or selection; FR-PUR-002; PERM-05",
+      "sourceLine": 399,
+      "controlledSource": "development/F07_STAGE_01_PREREQUISITES_PROPOSED.md"
     },
     {
       "operationId": "F07-API-010",
@@ -3164,6 +3167,42 @@
       "guardsAndTraceability": "DR-F02-DRAFT-002 private same-origin JPEG/PNG preview; owner normal MFA, explicit catalog grant, SKU/media linkage, private no-store/nosniff.",
       "disposition": "controlled",
       "controlledSource": "development/F02_DRAFT_CATALOG_DESIGN_PROPOSED.md"
+    },
+    {
+      "operationId": "F14-API-034",
+      "feature": "F14",
+      "method": "POST",
+      "path": "/admin/procurement-evidence/staging",
+      "flags": "F; I",
+      "request": "`multipart {file:binary,document_type:enum(distributor_terms,quote_terms,quote_quality)}` + `Idempotency-Key:uuid`",
+      "response": "`StagingEvidenceReceipt` — 201",
+      "guardsAndTraceability": "PERM-05 plus exact operation capability and current finance MFA; actor/session-bound private typed stage; corrected D-F14-PROC-01/02; DEP-017 open",
+      "sourceLine": 0,
+      "controlledSource": "development/F07_STAGE_01_PREREQUISITES_PROPOSED.md"
+    },
+    {
+      "operationId": "F14-API-035",
+      "feature": "F14",
+      "method": "GET",
+      "path": "/admin/procurement-evidence/staging/{opaque_handle}",
+      "flags": "F; -",
+      "request": "`{}`",
+      "response": "`StagingEvidenceMetadata` — 200",
+      "guardsAndTraceability": "PERM-05 plus exact operation capability and current finance MFA; same actor/session; expired/foreign handle 404; corrected D-F14-PROC-01/02; DEP-017 open",
+      "sourceLine": 0,
+      "controlledSource": "development/F07_STAGE_01_PREREQUISITES_PROPOSED.md"
+    },
+    {
+      "operationId": "F14-API-036",
+      "feature": "F14",
+      "method": "GET",
+      "path": "/admin/procurement-evidence/{evidence_id}/content",
+      "flags": "F; -",
+      "request": "`{}`",
+      "response": "private binary evidence — 200",
+      "guardsAndTraceability": "PERM-05 plus exact operation capability, current finance MFA and F07-002 or F07-007 bound-parent read; corrected D-F14-PROC-01/02; DEP-017 open",
+      "sourceLine": 0,
+      "controlledSource": "development/F07_STAGE_01_PREREQUISITES_PROPOSED.md"
     }
   ]
 }

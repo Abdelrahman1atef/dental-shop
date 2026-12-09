@@ -46,8 +46,12 @@ const session = z.object({
     ),
   }),
   purchasing_access: z.object({
-    read_operations: z.array(z.string().regex(/^F07-API-00[12]$/)),
-    write_operations: z.array(z.string().regex(/^F07-API-00[34]$/)),
+    read_operations: z.array(
+      z.string().regex(/^(F07-API-00[12679]|F14-API-03[56])$/),
+    ),
+    write_operations: z.array(
+      z.string().regex(/^(F07-API-00[348]|F14-API-034)$/),
+    ),
   }),
 });
 const code = z.string().regex(/^[A-Za-z0-9_-]{43}$/);

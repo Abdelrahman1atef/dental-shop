@@ -79,6 +79,10 @@ Draft role design; owner-approved financial controls remain binding. Conditional
 
 F12's minimum intake/tracking contract requires customer ownership checks and explicitly granted staff access; the existing SUPPORT role does not imply final complaint assignment, closure, reopening or escalation powers. These remain CS-01. No complaint transition grants cancellation, refund, QC release, writeoff or approval rights. Those actions use the existing domain permissions. Corrected SOD dependency references above supersede source-sheet mislinks; original cells remain preserved in the frozen permission workbook.
 
+## F07 Stage 1 synthetic procurement capabilities (DR-F07-PROC-001)
+
+The capability projection enumerates F07-006/007/008/009 and F14-034/035/036 individually. Each operation requires its exact operation capability and source `PERM-05`; every F-class request also requires current session finance MFA. No role-name or owner wildcard applies, and no production assignment or grant seed is authorized. Quote reads return cost only to the authorized F projection. Evidence staging/content additionally checks the exact bound parent and its F07-002 or F07-007 read capability; unbound or foreign evidence returns no content. Supplying initial typed terms/quality evidence on the existing distributor/quote commands additionally requires the evidence operation capability and current finance MFA; the existing null-evidence distributor A-class path remains unchanged. F07-005 is absent/default-deny. Catalog F14-022/023/024 grants remain catalog-only and confer no procurement access. Named test fixture capabilities are synthetic verification only; business role assignment remains unapproved.
+
 ## IDENTITY-03 customer boundary
 
 Firebase establishes customer identity; Laravel remains authoritative for

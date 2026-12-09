@@ -1,5 +1,47 @@
 # Test evidence
 
+## F07 Stage 1 — controlled procurement evidence and quotes (2026-12-09)
+
+**Authority:** owner approval DR-F07-PROC-001, verbatim statement and bounded scope at [the decision record](../governance/approvals/OWNER_DECISIONS_2026-12-09_F07_PROCUREMENT.md). **Submission status:** READY_FOR_REVIEW — bounded synthetic implementation. Previous independent source GREEN for F07-API-001..004 is recorded separately; no independent execution of this new slice is claimed.
+
+### Local MySQL and Laravel
+
+The test profile was verified before writes: Docker context `desktop-linux`; pinned `mysql:8.4` image digest `sha256:dda33f…`; MySQL 8.4.13; strict mode `ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION`; `dental_test` account on database `dental_shop_test` with no CREATE DATABASE privilege. Clean disposable container `dental-f07-proc-clean-20261209` (id `c31a57a5e40e…`) was labeled `codex.disposable=true`, `codex.scope=F07-PROC-001`, bound only to `127.0.0.1:3316`; populated upgrade container `dental-f07-proc-upgrade-20261209` (id `9eb22a161a49…`) used scope `F07-PROC-001-UPGRADE`, bound only to `127.0.0.1:3317`. Both were MySQL 8.4.13. A previously visible owner preview at 3309 was not accessed. Test roots were outside the repository; no owner DB or `storage/` file was used. The task-specific disposable containers remain available; no volume/container cleanup was performed.
+
+| Check | Actual result |
+| --- | --- |
+| Clean `php artisan migrate --force` on isolated 3316 | PASS, all 9 registered migrations including the quote/staging migration. |
+| Populated upgrade on isolated 3317 from accepted identity/F02 A/B schema | PASS. Before/after counts for synthetic admin, role, assignment, owner bootstrap, session, audit, category, SKU, document evidence and pending distributor remained 1 each; role permissions remained `PERM-05`; no F07 grants were seeded. New migration applied through the actual registry. |
+| New migration empty down then up on disposable upgrade schema | PASS. Empty down/up succeeded before a synthetic quote row was added. |
+| Populated rollback guard | PASS as expected refusal: exit 1, `Procurement evidence and quote history prevent destructive rollback.` Quote and both tables remained. |
+| MySQL constraints | PASS: restricted distributor/SKU/evidence deletes, negative cost, non-EGP currency and unsupported evidence type rejected; a `0.000001` EGP quote persisted exactly. Schema inspection confirmed unsigned BIGINT IDs, DECIMAL(18,6), the approved unique/composite indexes, FKs and CHECK constraints. |
+| Focused `php artisan test --filter=ProcurementQuotesMySqlTest --display-errors` (3316) | PASS: 3 tests, 113 assertions. Covers typed private staging/replay, quote binding/consumption, exact cost string, pending distributor unchanged, paging/detail/compare unknown, private download headers, invalid fields/queries, denied F07-005 and unauthorized evidence binding. An independent two-process same-key quote create verified one quote row, one idempotency record and one audit event. |
+| Full `php artisan test --display-errors` (3316, `APP_ENV=testing`, `ADMIN_IDENTITY_SYNTHETIC=true`, `DENTAL_MYSQL_TEST=1`) | PASS: 91 tests, 90 passed, 1 Firebase Auth Emulator skip, 2,244 assertions. This is the final run after adding the independent quote race and applying Pint. `CATALOG_PRIVATE_ROOT` and `PROCUREMENT_TEST_PRIVATE_ROOT` pointed outside the repository. |
+| `php artisan route:list --path=procurement-evidence` and `--path=distributor-quotes` | PASS: exactly seven registrations (F14-034/035/036 and F07-006/007/008/009), within the existing synthetic-enabled route group; `/compare` precedes `/{id}`. F07-005 is absent. |
+
+**Concurrency limitation:** duplicate quote creation was raced with independent PHP processes/connections. Independent-process duplicate upload/replay and two-parent consumption of one evidence stage were not run. Prior F07 distributor process-race evidence is separate and is not substituted. Scanner and storage integration are synthetic only; production scanner/storage assurance and any expiry deletion are NOT RUN/not authorized.
+
+### Admin Web and static checks
+
+| Command | Actual result |
+| --- | --- |
+| `npm test -- --run src/features/purchasing/DistributorQuotePanel.test.tsx` | PASS: 1 file, 3 tests, including detail-only grant path. |
+| `npm test -- --reporter=dot` | PASS: 8 files, 93 tests. |
+| `npm run lint` | PASS, exit 0. |
+| `npm run typecheck` | PASS, exit 0. |
+| `npm run format:check` | PASS after Prettier corrected the newly added test file; first check identified only that formatting issue. |
+| `npm run build` | PASS. Vite reported existing Rollup pure-annotation notices in installed Zod files; bundle 497.67 kB JS / 157.41 kB gzip. |
+| `php -l` on new Laravel controller/service/migration files | PASS, no syntax errors. |
+| `vendor/bin/pint --test` on changed Laravel files | PASS after Pint applied formatting to four changed files; no behavior changes intended. |
+| `python docs/audit/test_openapi_coverage.py` | PASS: 23 tests. Progressive design coverage is 53/288; incomplete paths and release gates remain explicitly OPEN/BLOCKED. |
+| `python docs/audit/validate_foundation.py` | PASS: 1,168 local links across 178 Markdown files; 274 source operations, 144 requirement/rule references, 90 test references; expected release-gate output remains OPEN/BLOCKED. |
+| `python docs/audit/validate_docs.py` | PASS; seven inherited F01 FR-ACC-005/BR-069 literal differences remain unchanged. |
+| `git diff --check` | PASS; Git emitted only line-ending conversion notices for two existing identity files. |
+
+### Not run and scope retained
+
+Independent-process upload replay and double-consume races, production storage/scanner, actual rendered browser/device screenshots, CI, independent test execution, Customer Web, Flutter, deployment and live integrations are **NOT RUN**. Root AGENTS.md requires automated checks instead of browser test journeys; therefore no rendered or WCAG claim is made. No F07-005, PO, F06, later F07, production grant, retention/deletion or comparison criterion is implemented. DEP-017, DEP-033 and all operational gates remain OPEN; CAT-B02 remains NOT RUN; F02-API-015/022/023 remain policy BLOCKED.
+
 ## 2026-12-05 — FOUNDATION-01
 
 Environment: Windows, PHP 8.3.36, Composer 2, Node 24.12.0, npm 11.8.0, Python 3.10 and isolated MySQL 8.4. The [status](PROJECT_STATUS.md) records the Git identity available for this run.

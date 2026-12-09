@@ -10,6 +10,7 @@ import {
 } from "@/features/catalog/DraftCatalog";
 import { clearCatalogEvidenceIntents } from "@/features/catalog/CatalogEvidencePanel";
 import { DistributorPanel } from "@/features/purchasing/DistributorPanel";
+import { DistributorQuotePanel } from "@/features/purchasing/DistributorQuotePanel";
 
 type DisplayCode = {
   kind: "recovery" | "emergency" | "activation" | "staff";
@@ -1192,6 +1193,13 @@ export function IdentityPanel() {
             )}
             {session.stage === "active" && (
               <DistributorPanel
+                access={session.purchasing_access}
+                scope={`${session.user.id}:${session.session_context}`}
+                onAuthorizationFailure={refresh}
+              />
+            )}
+            {session.stage === "active" && (
+              <DistributorQuotePanel
                 access={session.purchasing_access}
                 scope={`${session.user.id}:${session.session_context}`}
                 onAuthorizationFailure={refresh}

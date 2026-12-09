@@ -6130,6 +6130,944 @@
           }
         }
       }
+    },
+    "/admin/distributor-quotes/compare": {
+      "get": {
+        "operationId": "F07-API-009",
+        "summary": "Compare documented quotation facts without ranking",
+        "security": [
+          {
+            "AdminWebSession": []
+          }
+        ],
+        "x-release-gates": [
+          "S02-V03",
+          "S03-G03",
+          "S04-G03",
+          "DEP-033"
+        ],
+        "parameters": [
+          {
+            "name": "sku_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+            }
+          },
+          {
+            "name": "sort_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "id",
+                "quote_date",
+                "unit_cost"
+              ],
+              "default": "id"
+            }
+          },
+          {
+            "name": "sort_direction",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "default": "desc"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Comparison remains unknown until DEP-033 criteria are approved",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "message",
+                    "data",
+                    "pagination"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/QuoteComparison"
+                      }
+                    },
+                    "pagination": {
+                      "$ref": "#/components/schemas/Pagination"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Admin400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Admin401Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Admin403ForbiddenCsrfFailedMfaRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/Admin404ResourceNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Admin409IdempotencyConflictRequestInProgressInvalidStateTransition"
+          },
+          "413": {
+            "$ref": "#/components/responses/Admin413TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/Admin415UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/Admin422ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/Admin429RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Admin500InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Admin503ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/admin/distributor-quotes": {
+      "get": {
+        "operationId": "F07-API-006",
+        "summary": "List authorized quotation facts",
+        "security": [
+          {
+            "AdminWebSession": []
+          }
+        ],
+        "x-release-gates": [
+          "S02-V03",
+          "S03-G03",
+          "S04-G03"
+        ],
+        "parameters": [
+          {
+            "name": "sku_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+            }
+          },
+          {
+            "name": "distributor_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,19}$"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "sort_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "id",
+                "quote_date",
+                "unit_cost"
+              ],
+              "default": "id"
+            }
+          },
+          {
+            "name": "sort_direction",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "default": "desc"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized paginated quotations",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "message",
+                    "data",
+                    "pagination"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Quote"
+                      }
+                    },
+                    "pagination": {
+                      "$ref": "#/components/schemas/Pagination"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Admin400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Admin401Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Admin403ForbiddenCsrfFailedMfaRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/Admin404ResourceNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Admin409IdempotencyConflictRequestInProgressInvalidStateTransition"
+          },
+          "413": {
+            "$ref": "#/components/responses/Admin413TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/Admin415UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/Admin422ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/Admin429RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Admin500InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Admin503ServiceUnavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "F07-API-008",
+        "summary": "Append supplied quotation facts",
+        "security": [
+          {
+            "AdminWebSession": []
+          }
+        ],
+        "x-release-gates": [
+          "S02-V03",
+          "S03-G03",
+          "S04-G03"
+        ],
+        "parameters": [
+          {
+            "name": "X-Admin-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Quotation recorded",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Quote"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Admin400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Admin401Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Admin403ForbiddenCsrfFailedMfaRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/Admin404ResourceNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Admin409IdempotencyConflictRequestInProgressInvalidStateTransition"
+          },
+          "413": {
+            "$ref": "#/components/responses/Admin413TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/Admin415UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/Admin422ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/Admin429RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Admin500InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Admin503ServiceUnavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "distributor_id",
+                  "sku_id",
+                  "unit_cost",
+                  "quote_date",
+                  "pack_basis"
+                ],
+                "properties": {
+                  "distributor_id": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]{0,19}$"
+                  },
+                  "sku_id": {
+                    "type": "string",
+                    "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+                  },
+                  "unit_cost": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9][0-9]{0,11})\\.[0-9]{6}$"
+                  },
+                  "quote_date": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "valid_until": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "terms_document_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^[1-9][0-9]{0,19}$"
+                  },
+                  "quality_document_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^[1-9][0-9]{0,19}$"
+                  },
+                  "pack_basis": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 180
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/distributor-quotes/{id}": {
+      "get": {
+        "operationId": "F07-API-007",
+        "summary": "Read one authorized quotation",
+        "security": [
+          {
+            "AdminWebSession": []
+          }
+        ],
+        "x-release-gates": [
+          "S02-V03",
+          "S03-G03",
+          "S04-G03"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,19}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized result",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Quote"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Admin400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Admin401Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Admin403ForbiddenCsrfFailedMfaRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/Admin404ResourceNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Admin409IdempotencyConflictRequestInProgressInvalidStateTransition"
+          },
+          "413": {
+            "$ref": "#/components/responses/Admin413TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/Admin415UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/Admin422ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/Admin429RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Admin500InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Admin503ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/admin/procurement-evidence/staging": {
+      "post": {
+        "operationId": "F14-API-034",
+        "summary": "Stage private typed procurement evidence",
+        "security": [
+          {
+            "AdminWebSession": []
+          }
+        ],
+        "x-release-gates": [
+          "S02-V03",
+          "S03-G03",
+          "S04-G03",
+          "DEP-017",
+          "DEP-018"
+        ],
+        "parameters": [
+          {
+            "name": "X-Admin-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Initial upload or safe replay receipt",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/StagingEvidenceReceipt"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Admin400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Admin401Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Admin403ForbiddenCsrfFailedMfaRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/Admin404ResourceNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Admin409IdempotencyConflictRequestInProgressInvalidStateTransition"
+          },
+          "413": {
+            "$ref": "#/components/responses/Admin413TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/Admin415UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/Admin422ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/Admin429RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Admin500InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Admin503ServiceUnavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "file",
+                  "document_type"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "document_type": {
+                    "type": "string",
+                    "enum": [
+                      "distributor_terms",
+                      "quote_terms",
+                      "quote_quality"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/procurement-evidence/staging/{opaque_handle}": {
+      "get": {
+        "operationId": "F14-API-035",
+        "summary": "Read same-session staged evidence metadata",
+        "security": [
+          {
+            "AdminWebSession": []
+          }
+        ],
+        "x-release-gates": [
+          "S02-V03",
+          "S03-G03",
+          "S04-G03",
+          "DEP-017",
+          "DEP-018"
+        ],
+        "parameters": [
+          {
+            "name": "opaque_handle",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{43}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized result",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/StagingEvidenceMetadata"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Admin400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Admin401Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Admin403ForbiddenCsrfFailedMfaRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/Admin404ResourceNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Admin409IdempotencyConflictRequestInProgressInvalidStateTransition"
+          },
+          "413": {
+            "$ref": "#/components/responses/Admin413TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/Admin415UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/Admin422ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/Admin429RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Admin500InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Admin503ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/admin/procurement-evidence/{evidence_id}/content": {
+      "get": {
+        "operationId": "F14-API-036",
+        "summary": "Download privately bound procurement evidence",
+        "security": [
+          {
+            "AdminWebSession": []
+          }
+        ],
+        "x-release-gates": [
+          "S02-V03",
+          "S03-G03",
+          "S04-G03",
+          "DEP-017",
+          "DEP-018"
+        ],
+        "parameters": [
+          {
+            "name": "evidence_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,19}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized private bytes",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Content-Type-Options": {
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Admin400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Admin401Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Admin403ForbiddenCsrfFailedMfaRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/Admin404ResourceNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Admin409IdempotencyConflictRequestInProgressInvalidStateTransition"
+          },
+          "413": {
+            "$ref": "#/components/responses/Admin413TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/Admin415UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/Admin422ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/Admin429RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Admin500InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Admin503ServiceUnavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -7325,6 +8263,360 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 4294967295
+          }
+        }
+      },
+      "Quote": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "distributor_id",
+          "sku_id",
+          "unit_cost",
+          "currency",
+          "quote_date",
+          "valid_until",
+          "terms_document_id",
+          "quality_document_id",
+          "pack_basis"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "distributor_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "sku_id": {
+            "type": "string",
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+          },
+          "unit_cost": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,11})\\.[0-9]{6}$"
+          },
+          "currency": {
+            "const": "EGP"
+          },
+          "quote_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "valid_until": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "terms_document_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "quality_document_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "pack_basis": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180
+          }
+        }
+      },
+      "QuoteComparison": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "distributor_id",
+          "sku_id",
+          "unit_cost",
+          "currency",
+          "quote_date",
+          "valid_until",
+          "terms_document_id",
+          "quality_document_id",
+          "pack_basis",
+          "comparison_status",
+          "comparison_reason"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "distributor_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "sku_id": {
+            "type": "string",
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+          },
+          "unit_cost": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,11})\\.[0-9]{6}$"
+          },
+          "currency": {
+            "const": "EGP"
+          },
+          "quote_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "valid_until": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "terms_document_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "quality_document_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "pack_basis": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180
+          },
+          "comparison_status": {
+            "type": "string",
+            "enum": [
+              "comparable",
+              "non_comparable",
+              "unknown"
+            ]
+          },
+          "comparison_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "criteria_unapproved",
+              "terms_absent",
+              "quality_absent",
+              null
+            ]
+          }
+        }
+      },
+      "PaginatedQuote": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "message",
+          "data",
+          "pagination"
+        ],
+        "properties": {
+          "status": {
+            "const": true
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Quote"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination"
+          }
+        }
+      },
+      "PaginatedQuoteComparison": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "message",
+          "data",
+          "pagination"
+        ],
+        "properties": {
+          "status": {
+            "const": true
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuoteComparison"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination"
+          }
+        }
+      },
+      "StagingEvidenceInitial": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "staging_handle",
+          "document_type",
+          "mime_type",
+          "byte_size",
+          "sha256",
+          "original_name",
+          "expires_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "staging_handle": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          },
+          "document_type": {
+            "type": "string",
+            "enum": [
+              "distributor_terms",
+              "quote_terms",
+              "quote_quality"
+            ]
+          },
+          "mime_type": {
+            "type": "string",
+            "enum": [
+              "application/pdf",
+              "image/jpeg",
+              "image/png"
+            ]
+          },
+          "byte_size": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "original_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "StagingEvidenceReplay": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "staging_handle",
+          "state"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "staging_handle": {
+            "type": "null"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "staged",
+              "consumed",
+              "expired"
+            ]
+          }
+        }
+      },
+      "StagingEvidenceReceipt": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/StagingEvidenceInitial"
+          },
+          {
+            "$ref": "#/components/schemas/StagingEvidenceReplay"
+          }
+        ]
+      },
+      "StagingEvidenceMetadata": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "document_type",
+          "state",
+          "mime_type",
+          "byte_size",
+          "sha256",
+          "expires_at"
+        ],
+        "properties": {
+          "document_type": {
+            "type": "string",
+            "enum": [
+              "distributor_terms",
+              "quote_terms",
+              "quote_quality"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "staged",
+              "consumed"
+            ]
+          },
+          "mime_type": {
+            "type": "string",
+            "enum": [
+              "application/pdf",
+              "image/jpeg",
+              "image/png"
+            ]
+          },
+          "byte_size": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       }

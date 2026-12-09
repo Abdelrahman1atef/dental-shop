@@ -6,6 +6,14 @@
 
 # Engineering changelog
 
+## 2026-12-09 — F07 Stage 1 procurement evidence and quotations (synthetic)
+
+- Recorded owner decision DR-F07-PROC-001 accepting corrected D-F14-PROC-01/02 and D-F07-03 for bounded synthetic implementation only.
+- Added scoped F14-API-034..036 typed private evidence staging/metadata/content and F07-API-006..009 quote list/detail/append-only create/unknown comparison projection, plus canonical quote and staging schema.
+- Added current PERM-05 + exact-operation + MFA enforcement and typed initial evidence binding; F14 catalog permissions remain isolated, F07-005 absent, and no production grants or seeds added.
+- Added the scoped Admin Web quote journey with explicit unknown comparison state. No ranking, PO, supplier approval, cleanup/deletion or operational retention behavior was added.
+- See [local test evidence](TEST_EVIDENCE.md#f07-stage-01-controlled-procurement-evidence-and-quotes-2026-12-09). Implementation is READY_FOR_REVIEW; DEP-017/033 and all operational gates remain OPEN.
+
 ## 2026-12-08 — F07 Stage 1 bounded synthetic distributor foundation
 
 - Added the synthetic-only canonical `distributors` table and F07-API-001..004 routes for permission-aware list/detail/create/fact edit; evidence-bearing mutations remain fail-closed.

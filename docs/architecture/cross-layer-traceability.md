@@ -4,6 +4,17 @@ Join [authority](../governance/authority.md) and [GAP decisions](../governance/g
 
 This mapping is structural. Slice delivery must attach executed test evidence to the affected identifiers.
 
+## F07 Stage 1 procurement evidence and quotations — synthetic scope (DR-F07-PROC-001)
+
+| Requirement / rule | Operations | Implemented scope | Evidence / disposition |
+| --- | --- | --- | --- |
+| FR-PUR-002, WF-04, PERM-05 | F07-API-006/007/008 | Finance/MFA scoped quote list/detail/append-only facts, canonical `distributor_quotes`, exact decimal strings, staged typed initial evidence; distributor approval state is not changed | `DistributorQuoteController`, migration, `ProcurementQuotesMySqlTest`, Admin Web `DistributorQuotePanel`; local evidence in [bounded implementation record](../development/TEST_EVIDENCE.md#f07-stage-01-controlled-procurement-evidence-and-quotes-2026-12-09). |
+| FR-PUR-002, BR-061 proposal only, DEP-033 | F07-API-009 | Stable paginated comparison projection reports `unknown / criteria_unapproved` for every row; no ranking or selection | Same backend/UI contract tests; BR-061 is not fully satisfied and DEP-033 remains OPEN. |
+| F14 typed private evidence, DEP-017 | F14-API-034/035/036; F07-003/004/008 typed link fields | Synthetic staging, authorized metadata/content, actor/session-bound one-way handle, scan-before-use, initial typed link only; no cleanup/deletion worker | `ProcurementEvidenceController`, `PurchasingAuthorization`, existing private storage/scanner boundary and MySQL tests. DEP-017 and operational storage/scanning remain OPEN. |
+| Prior bounded distributor facts | F07-API-001..004 | Independently reviewed GREEN source scope, preserved and extended only for authorized initial terms binding | Prior exact evidence and review disposition remain separately recorded; current implementation does not claim new independent acceptance. |
+
+F07-005 and F07-010..019 remain absent/unimplemented. No PO, receiving, stock, production grant or operational evidence behavior is authorized by this trace.
+
 [FOUNDATION-01](../development/TASK_REGISTER.md) records S02 transport, S03 exception handling and S04 web foundation evidence. Its fixtures cover shared mechanics only. Operation-specific DTO, route and consumer evidence remains open at the affected gates.
 
 

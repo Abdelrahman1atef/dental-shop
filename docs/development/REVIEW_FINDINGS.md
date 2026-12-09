@@ -475,3 +475,15 @@ The independent source review of `8f07bc4134f27ac94101814d03043146bc9a1aee` is *
 No application code, API index, OpenAPI, route, migration, grants or runtime tests changed. Exact controlled acceptance is still required before implementing the proposed operation IDs/schema/DTO additions.
 
 The R05-A/B follow-ups are narrow safeguards for future reuse and do not reopen accepted identity/F02 behavior or authorize quote/evidence implementation.
+
+## F07 Stage 1 — bounded procurement evidence and quotations (2026-12-09)
+
+The owner explicitly accepted the corrected D-F14-PROC-01, D-F14-PROC-02 and D-F07-03 package for bounded synthetic implementation only, recorded as DR-F07-PROC-001. The code and local verification are submitted READY_FOR_REVIEW. This is not independent acceptance, F07 DONE, production authorization or gate closure. Prior independent GREEN review for F07-API-001..004 is retained separately.
+
+- **Scope implemented:** F14-API-034..036, F07-API-006..009, typed initial evidence linkage for approved distributor/quote fields, canonical quote/staging migration and scoped Admin Web panel. F07-005 remains absent/default-deny; no PO or later F07/F06 operation is implemented.
+- **Comparison:** all returned rows show `unknown / criteria_unapproved`; DEP-033 criteria are not inferred and BR-061 is not claimed complete.
+- **Evidence lifecycle:** synthetic staging is actor/session-bound, typed, scan-before-use and private. Expired content/binding is denied; no cleanup worker or physical deletion exists. DEP-017 remains OPEN.
+- **Permissions:** exact synthetic operation capability plus PERM-05 and current applicable MFA; no role wildcard or production grant/seed. Existing F14 catalog grants remain unchanged.
+- **Local evidence:** see [2026-12-09 test record](TEST_EVIDENCE.md#f07-stage-01-controlled-procurement-evidence-and-quotes-2026-12-09). The focused quote/evidence MySQL HTTP tests and full Laravel suite passed locally. Isolated clean/populated migration checks passed. An independent-process duplicate quote creation race passed; upload-replay and two-parent stage-consumption races, rendered browser evidence, independent execution and CI remain NOT RUN.
+
+Disposition: no code defect finding is self-closed by this record. Independent review is required for this bounded implementation. All operational gates remain OPEN; CAT-B02 NOT RUN; F02-API-015/022/023 policy BLOCKED.

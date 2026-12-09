@@ -7,6 +7,7 @@ use App\Identity\IdentityInput;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -110,7 +111,9 @@ final class DistributorController
             }
             abort_unless($receipt->state === 'processing' && $insertedReceipt === 1, 409);
             if (($data['terms_document_id'] ?? null) !== null) {
-                $this->error(409, 'POLICY_NOT_APPROVED');
+                [$evidenceUser, $evidenceSession] = $this->authorizeEvidenceBinding($request);
+                abort_unless((string) $evidenceUser->id === (string) $user->id, 401);
+                $this->consumeDistributorTerms((string) $data['terms_document_id'], $evidenceUser, $evidenceSession);
             }
 
             $now = now();
@@ -123,7 +126,7 @@ final class DistributorController
             $row = DB::table('distributors')->where('id', $id)->lockForUpdate()->first();
             abort_unless($row, 500);
             $dto = $this->dto($row);
-            $this->audit($request, $user, 'F07-API-003', $id, null, 1, ['legal_name', 'contact_details']);
+            $this->audit($request, $user, 'F07-API-003', $id, null, 1, array_keys($data));
             DB::table('idempotency_records')->where('actor_scope', $scope)->where('operation', 'F07-API-003')
                 ->where('request_key', $key)->update(['state' => 'completed', 'result_type' => 'distributor',
                     'result_id' => $id, 'response_status' => 201, 'safe_result' => json_encode([
@@ -147,11 +150,30 @@ final class DistributorController
 
         return DB::transaction(function () use ($request, $id, $data): Response {
             $user = $this->authorized($request, 'F07-API-004');
+            $observedTerms = array_key_exists('terms_document_id', $data)
+                ? DB::table('distributors')->where('id', $id)->value('terms_document_id') : null;
+            $binding = null;
+            if ($observedTerms === null && array_key_exists('terms_document_id', $data) && $data['terms_document_id'] !== null
+                && (string) $observedTerms !== (string) $data['terms_document_id']) {
+                $binding = $this->authorizeEvidenceBinding($request);
+                abort_unless((string) $binding[0]->id === (string) $user->id, 401);
+            }
             $row = DB::table('distributors')->where('id', $id)->lockForUpdate()->first();
             abort_unless($row, 404);
             $this->precondition($request, $row);
-            if (($data['terms_document_id'] ?? null) !== null) {
-                $this->error(409, 'POLICY_NOT_APPROVED');
+            if (array_key_exists('terms_document_id', $data)) {
+                $currentEvidenceId = $row->terms_document_id === null ? null : (string) $row->terms_document_id;
+                $requestedEvidenceId = $data['terms_document_id'];
+                if ($currentEvidenceId !== null && $requestedEvidenceId !== $currentEvidenceId) {
+                    $this->error(409, 'INVALID_STATE_TRANSITION');
+                }
+                if ($currentEvidenceId === null && $requestedEvidenceId !== null) {
+                    abort_unless($binding !== null, 403);
+                    $this->consumeDistributorTerms((string) $requestedEvidenceId, $binding[0], $binding[1]);
+                }
+                if ($currentEvidenceId !== null && $requestedEvidenceId === null) {
+                    $this->error(409, 'INVALID_STATE_TRANSITION');
+                }
             }
             $changes = [];
             foreach ($data as $field => $value) {
@@ -182,14 +204,42 @@ final class DistributorController
         abort_unless($session && $session->stage === 'active'
             && (string) $session->admin_user_id === (string) $user->id
             && (string) $session->auth_version === (string) $user->auth_version, 401);
-        if (($user->mfa_initialized_at !== null || $this->identity->owner($user))
+        $finance = str_starts_with($operation, 'F14-API-03');
+        if (($finance || $user->mfa_initialized_at !== null || $this->identity->owner($user))
             && ! $this->identity->proof($session, 'mfa')) {
             $this->identity->mfaRequired();
         }
         $this->identity->csrf($request, $session);
         abort_unless($this->identity->currentPurchasingGrant($user, $operation), 403);
+        $request->attributes->set('purchasingUser', $user);
+        $request->attributes->set('purchasingSession', $session);
 
         return $user;
+    }
+
+    /** @return array{0:stdClass,1:stdClass} */
+    private function authorizeEvidenceBinding(Request $request): array
+    {
+        $user = $this->authorized($request, 'F14-API-034');
+        $session = $request->attributes->get('purchasingSession');
+        abort_unless($session instanceof stdClass, 401);
+
+        return [$user, $session];
+    }
+
+    private function consumeDistributorTerms(string $evidenceId, stdClass $user, stdClass $session): void
+    {
+        $stage = DB::table('procurement_evidence_staging')->where('evidence_id', $evidenceId)->lockForUpdate()->first();
+        abort_unless($stage && $stage->document_type === 'distributor_terms'
+            && (string) $stage->actor_admin_id === (string) $user->id
+            && hash_equals($stage->session_binding, $session->handle_hash)
+            && $stage->state === 'staged' && Carbon::parse($stage->expires_at)->gt(now()), 404);
+        $evidence = DB::table('document_evidence')->where('id', $evidenceId)->first();
+        abort_unless($evidence && $evidence->document_type === 'distributor_terms'
+            && (string) $evidence->provided_by_admin_id === (string) $user->id, 404);
+        DB::table('procurement_evidence_staging')->where('id', $stage->id)->update([
+            'state' => 'consumed', 'consumed_at' => now(),
+        ]);
     }
 
     private function readRequest(Request $request): void
