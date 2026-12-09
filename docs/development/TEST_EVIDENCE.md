@@ -1,5 +1,20 @@
 # Test evidence
 
+### F07 Stage 1 Purchase Orders & Approvals controlled delta (2026-12-09)
+
+**Disposition:** documentation-only prerequisite package, PROPOSED / READY_FOR_REVIEW. Independent source review GREEN for the prior bounded distributor/evidence/quote scope is recorded separately; it does not accept PO deltas. No PO route, migration, API registry/OpenAPI path, grant, UI or runtime test was added. Application/MySQL tests, builds, CI, browser and operational checks were **NOT RUN** for this design-only boundary.
+
+| Command/check | Actual result |
+|---|---|
+| `python docs/audit/validate_docs.py` | PASS, exit 0. Seven inherited F01 FR-ACC-005/BR-069 literal differences remain; F01 unchanged. |
+| `python docs/audit/test_openapi_coverage.py` | PASS, exit 0; 23 tests. No PO operation or path was registered. |
+| `python docs/audit/validate_foundation.py` | PASS, exit 0; 1,180 local link targets / 179 Markdown files; 274 source operations, 144 requirements/rules, 90 test references. OpenAPI design coverage remains 53/288; runtime coverage is not inferred; existing release gates remain OPEN/BLOCKED. |
+| Canonical PO snapshot vector | PASS, exit 0 using PowerShell UTF-8 SHA-256 over the exact documented line without newline: 761 UTF-8 bytes, `5baf4f32c0f9448f71178dd9ddd05ab6b76455cfacb71bc23f28173f1b49b984`. |
+| `git diff --check` | PASS, exit 0. |
+| Changed-diff secret-pattern scan | PASS, zero sensitive-pattern matches. |
+
+The actual migration registry has no `approvals`, `purchase_orders`, `purchase_order_lines` or PO revision migration; PO and approval runtime routes/services are absent. This documentation records a proposed canonical shared approvals table and exact dependent migration order without claiming implementation. The PO hash vector is a synthetic test fixture, not supplier evidence. No independent test execution is claimed. DEP-004/014/017/033 and all operational gates remain OPEN; CAT-B02 NOT RUN; F02-API-015/022/023 policy BLOCKED. Source proposal: [F07 PO & Approvals controlled delta](F07_PO_APPROVALS_CONTROLLED_DELTA_PROPOSED.md).
+
 ### F07 Stage 1 final focused acceptance corrections (2026-12-09)
 
 This local correction pass starts from independent review baseline `3670102089018e8963920fe2c82aaafb9c07ef2b`; it does not reopen the accepted distributor foundation or alter the accepted D-F14-PROC-01/02 and D-F07-03 contracts. DR-F07-PROC-001 remains the authority. No schema, route, permission, OpenAPI operation, business policy, or production grant changed. The new distributor-terms UI uses only existing F14-034/F07-003/004/F07-002/F14-036 capabilities.

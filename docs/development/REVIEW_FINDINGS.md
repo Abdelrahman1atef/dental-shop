@@ -1,5 +1,11 @@
 # Review findings
 
+## F07 Stage 1 — Purchase Orders & Approvals controlled delta boundary (2026-12-09)
+
+Independent source review of `68e4d99bc79e182c74b4116c3e33eb3a6c0569e4` is GREEN for the bounded synthetic distributor, procurement-evidence, and quotation source scope only. This is review disposition, not an owner decision, independent test execution, operational acceptance or F07 DONE. Residual evidence gaps (delayed file-read authorization revocation, idempotency receipt-completion rollback, ambiguous commit boundary, UI grant-transition edge cases and operational proxy log checks) remain tracked in [TEST_EVIDENCE](TEST_EVIDENCE.md#f07-stage-01-purchase-orders--approvals-controlled-delta-2026-12-09).
+
+The PO package [F07_PO_APPROVALS_CONTROLLED_DELTA_PROPOSED.md](F07_PO_APPROVALS_CONTROLLED_DELTA_PROPOSED.md) is PROPOSED / READY_FOR_REVIEW only. It verifies the actual absence of `approvals`, `purchase_orders`, `purchase_order_lines` and PO runtime routes; resolves the canonical immutable-revision vector, exact F07-010..017 source contracts/grants, PO evidence extension, migration ordering and lock graph. D-F07-01/02/05 and PO-specific D-F14/grant/DTO deltas remain unaccepted because DR-F07-PROC-001 excludes PO. No route, schema, registry/OpenAPI entry, permission seed, or application implementation was changed. Required next action is independent review and explicit acceptance of the exact package; no new owner decision ID is recorded or implied. DEP-004/014/017/033 and all operational gates remain OPEN; CAT-B02 NOT RUN; F02-API-015/022/023 policy BLOCKED.
+
 [FD-01–FD-10](FOUNDATION_SETUP_REPORT.md) record the initial foundation work. The independent reviewer verified baseline `9a828daa6db8f5cddc33846fe0745cbe20495410`, original S01–S05, the app foundations, agent inventory and [baseline CI](https://github.com/Abdelrahman1atef/dental-shop/actions/runs/47522894299).
 
 | ID | FOUNDATION-03 disposition |

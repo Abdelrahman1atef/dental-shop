@@ -6,6 +6,12 @@
 
 # Engineering changelog
 
+## 2026-12-09 — F07 Stage 1 PO & Approvals controlled delta proposal
+
+- Added one focused proposal for D-F07-01/02/05, PO-specific typed evidence, exact F07-010..017 authority mapping, canonical submission hash vector, schema/migration order and S03 lock/test requirements.
+- Recorded independent GREEN source review of the prior bounded distributor/evidence/quote scope separately from owner decisions and local execution. DR-F07-PROC-001 still excludes PO; no new owner decision was created.
+- Documentation-only. No PO migration, route, permission, API registry/OpenAPI, application code or runtime test was added. PROPOSED / READY_FOR_REVIEW pending independent review and explicit controlled acceptance; operational gates remain open.
+
 ## 2026-12-09 — F07 Stage 1 final focused acceptance corrections
 
 - Added the optional distributor-terms initial upload/bind/download journey using existing projected F07/F14 grants; no new route or permission.

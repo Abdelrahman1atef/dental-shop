@@ -1,5 +1,9 @@
 # Implementation roadmap
 
+### Sequence 4/10 — F07 Stage 1 PO & Approvals prerequisite boundary (2026-12-09)
+
+The independent source review of `68e4d99bc79e182c74b4116c3e33eb3a6c0569e4` is GREEN for the bounded distributor/evidence/quote source scope; this does not establish independent test execution, operational readiness or F07 DONE. [PO & Approvals delta package](F07_PO_APPROVALS_CONTROLLED_DELTA_PROPOSED.md) is PROPOSED / READY_FOR_REVIEW. No PO routes, schema, grants or OpenAPI entries are added until exact controlled acceptance. Roadmap position is sequence 4 of 10, not a feature completion percentage. PO submission/approval is next after acceptance; receiving/QC, count/adjustment, and landed cost/alerts remain later F07/F06 stages. DEP-004/014/017/033 and all operational gates remain open.
+
 Use S05-D24 and the [cross-layer traceability index](../architecture/cross-layer-traceability.md). Each slice starts with its Fxx source requirements and the [operation registry](../architecture/api-operation-index.json). Use S05 Appendix C to identify DB entities, backend owner, web owner, scenarios and tests for the affected IDs. Check the [gate register](../governance/foundation-registers.md) before scheduling implementation. Record exact IDs and validation evidence in the review handoff for the slice commit.
 
 | Sequence | Slice | Dependencies to reconcile |
