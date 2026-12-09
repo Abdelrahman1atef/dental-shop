@@ -6,3 +6,7 @@ A feature is DONE only with approved FR/BR/operation IDs and no affected unresol
 
 
 Authority: S05 §7 and the scoped sources listed in docs/README.md.
+
+## Architecture acceptance requirement
+
+Apply [architecture regression rules](10-architecture-regression.md). An affected slice cannot be independently accepted as architecture-conformant without actual relevant architecture-check evidence, or an explicit, bounded independent-review disposition for a named unavailable check. New violations are CHANGES_REQUIRED; pre-existing exceptions require source authority, narrow identifiers, rationale and a tracked resolution. NOT RUN is not PASS. An architecture pass never establishes full DONE, operational gate closure or authorization for a successor stage.

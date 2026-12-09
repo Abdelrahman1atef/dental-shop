@@ -6,3 +6,7 @@ PHPUnit backend, real MySQL independent connections for constraints/locking/conc
 
 
 Authority: S05 §7 and the scoped sources listed in docs/README.md.
+
+## Mandatory architecture tests
+
+[Architecture regression rules](10-architecture-regression.md) define the additional owner-required architecture gate. Add and run executable, deterministic architecture tests alongside existing suites. Use the existing pinned test toolchains; test rules with intentionally failing fixtures as well as valid fixtures. Static checks do not prove runtime security, transaction correctness, concurrency or business policy; retain direct integration/negative/race tests. Do not run Flutter auto-formatting; apply its existing scoped analyzer/test rules. Do not run unrelated app builds, browser journeys or GitHub Actions without the applicable authorization.
