@@ -13,7 +13,16 @@ This mapping is structural. Slice delivery must attach executed test evidence to
 | F14 typed private evidence, DEP-017 | F14-API-034/035/036; F07-003/004/008 typed link fields | Synthetic staging, authorized metadata/content, actor/session-bound one-way handle, scan-before-use, initial typed link only; no cleanup/deletion worker | `ProcurementEvidenceController`, `PurchasingAuthorization`, existing private storage/scanner boundary and MySQL tests. DEP-017 and operational storage/scanning remain OPEN. |
 | Prior bounded distributor facts | F07-API-001..004 | Independently reviewed GREEN source scope, preserved and extended only for authorized initial terms binding | Prior exact evidence and review disposition remain separately recorded; current implementation does not claim new independent acceptance. |
 
-F07-005 and F07-010..019 remain absent/unimplemented. No PO, receiving, stock, production grant or operational evidence behavior is authorized by this trace.
+F07-005 remains absent. At the time of the preceding quote/evidence slice, F07-010..019 were not yet implemented; the bounded PO implementation is recorded in the following DR-F07-PO-001 section. No receiving, stock, production grant or operational evidence behavior is included.
+
+## F07 Stage 1 PO & Approvals — bounded synthetic scope (DR-F07-PO-001)
+
+| Requirement / rule | Operations | Implemented scope | Evidence / disposition |
+|---|---|---|---|
+| FR-PUR-001, BR-024, WF-04, PERM-06/07, DEP-014 | F07-API-010..017 | Canonical PO draft/list/detail/PATCH, immutable submit revision, reject-to-draft history, designated-owner approval guard, and off-platform commitment assertion; typed evidence uses the accepted `po_line_source`, `po_owner_decision`, and `po_commitment` types. | `PurchaseOrderController`, `PurchasingAuthorization`, migrations `2026_12_09_000001/000002`, Admin Web `PurchaseOrderPanel`; local tests in [PO implementation evidence](../development/TEST_EVIDENCE.md#f07-stage-1-po--approvals-bounded-implementation-2026-12-09). |
+| F14-016/017 PO-only overlay; DEP-014/017 | F14-API-016/017; F14-API-034..036 | Approval history is restricted to a specifically readable PO; PO-bound evidence content requires the current authorized PO reader and type-specific grant. Catalog evidence remains unchanged. | OpenAPI and backend routes/controllers follow DR-F07-PO-001. Synthetic scope only; no general approval browsing, operational retention/deletion or production storage claim. |
+
+Owner approval of the bounded technical delta is recorded separately from implementation review. Submission status is READY_FOR_REVIEW, not independent acceptance or DONE. Owner-authored PO approval remains denied pending DEP-014; PO submission without established unit/provenance evidence fails closed. DEP-004/014/017/033 and all operational gates remain OPEN. F07-005, F06, receiving/QC, inventory and later stages remain excluded.
 
 [FOUNDATION-01](../development/TASK_REGISTER.md) records S02 transport, S03 exception handling and S04 web foundation evidence. Its fixtures cover shared mechanics only. Operation-specific DTO, route and consumer evidence remains open at the affected gates.
 

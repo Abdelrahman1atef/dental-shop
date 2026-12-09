@@ -47,11 +47,47 @@ const session = z.object({
   }),
   purchasing_access: z.object({
     read_operations: z.array(
-      z.string().regex(/^(F07-API-00[12679]|F14-API-03[56])$/),
+      z
+        .string()
+        .regex(/^(F07-API-(00[12679]|01[01])|F14-API-(01[67]|03[56]))$/),
     ),
     write_operations: z.array(
-      z.string().regex(/^(F07-API-00[348]|F14-API-034)$/),
+      z.string().regex(/^(F07-API-(00[348]|01[234567])|F14-API-034)$/),
     ),
+    procurement_evidence_types: z
+      .object({
+        "F14-API-034": z.array(
+          z.enum([
+            "distributor_terms",
+            "quote_terms",
+            "quote_quality",
+            "po_line_source",
+            "po_owner_decision",
+            "po_commitment",
+          ]),
+        ),
+        "F14-API-035": z.array(
+          z.enum([
+            "distributor_terms",
+            "quote_terms",
+            "quote_quality",
+            "po_line_source",
+            "po_owner_decision",
+            "po_commitment",
+          ]),
+        ),
+        "F14-API-036": z.array(
+          z.enum([
+            "distributor_terms",
+            "quote_terms",
+            "quote_quality",
+            "po_line_source",
+            "po_owner_decision",
+            "po_commitment",
+          ]),
+        ),
+      })
+      .optional(),
   }),
 });
 const code = z.string().regex(/^[A-Za-z0-9_-]{43}$/);

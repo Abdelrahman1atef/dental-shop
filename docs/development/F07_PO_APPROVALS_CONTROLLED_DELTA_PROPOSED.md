@@ -1,13 +1,13 @@
 # F07 Stage 1 — Purchase Orders & Approvals controlled delta
 
 **Version:** corrected proposal v2, 2026-12-09
-**Disposition:** YELLOW — design direction accepted with conditions; all deltas below remain PROPOSED and require explicit owner acceptance before dependent implementation.
+**Disposition:** corrected v2 accepted by owner for bounded synthetic implementation only under [DR-F07-PO-001](../governance/approvals/OWNER_DECISIONS_2026-12-09_F07_PO.md); implementation is submitted READY_FOR_REVIEW and independent acceptance is pending.
 **Reviewed main:** `88cc0782eabf414f394deb9fcf6f9086045e5839`.
 **Scope:** documentation only for F07-API-010..017 and the exact affected PO evidence/read overlays described here.
 
 The independent review at `88cc0782eabf414f394deb9fcf6f9086045e5839` accepts the direction only with the corrections in this version. It is not an owner decision, independent test execution, operational acceptance, or F07 DONE. The bounded distributor/evidence/quote source scope at `68e4d99bc79e182c74b4116c3e33eb3a6c0569e4` remains accepted for synthetic progression without reopening it. DR-F07-F06-001/002 authorize Stage 1 subject to prerequisites; DR-F07-PROC-001 excludes PO. No owner approval is invented here.
 
-This corrected package supersedes the preceding PO proposal at `88cc078` and older PO candidate passages in [F07_STAGE_01_PREREQUISITES_PROPOSED.md](F07_STAGE_01_PREREQUISITES_PROPOSED.md). It does not change accepted D-F14-PROC-01/02 or D-F07-03. No PO migration, operation registry/OpenAPI entry, route, grant, seed, UI, or runtime behavior is authorized by this document.
+This corrected package supersedes the preceding PO proposal at `88cc078` and older PO candidate passages in [F07_STAGE_01_PREREQUISITES_PROPOSED.md](F07_STAGE_01_PREREQUISITES_PROPOSED.md). The owner accepted this exact v2 scope for bounded synthetic implementation under DR-F07-PO-001; this status update records that decision and does not enlarge its exclusions. It does not change accepted D-F14-PROC-01/02 or D-F07-03. It is not operational approval, independent implementation acceptance, or F07 DONE.
 
 ## 1. Source facts and finite review dispositions
 

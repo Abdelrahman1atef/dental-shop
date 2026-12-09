@@ -6,6 +6,13 @@
 
 # Engineering changelog
 
+## 2026-12-09 — F07 Stage 1 bounded PO & Approvals implementation
+
+- Recorded the owner's exact DR-F07-PO-001 approval for corrected controlled delta v2 at baseline `aaa2830f3a7071f1faa1f5e7baca85369d2d777d`.
+- Added canonical PO/line/approval/revision/evidence-history migrations, F07-API-010..017, PO-only F14-016/017 reads and accepted PO evidence-type authorization overlays; no production grants or seeds.
+- Added a capability-gated Admin Web PO journey and focused MySQL/API and UI regressions.
+- Local evidence is recorded in [TEST_EVIDENCE](TEST_EVIDENCE.md#f07-stage-1-po--approvals-bounded-implementation-2026-12-09). Status is READY_FOR_REVIEW, not independently accepted or F07 DONE. DEP-004/014/017/033 and all operational gates remain OPEN; F07-005 and later stages remain excluded.
+
 ## 2026-12-09 — F07 PO controlled delta review corrections v2
 
 - Corrected the proposed immutable PO snapshot, unit/source checks, monotonic owner-authorship gate and typed proof history across draft line replacement.

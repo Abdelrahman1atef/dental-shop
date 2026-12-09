@@ -6,6 +6,7 @@ use App\Identity\AdminIdentity;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -26,6 +27,10 @@ final class ProcurementQuotesMySqlTest extends TestCase
     private array $skuIds = [];
 
     private array $categoryIds = [];
+
+    private array $staffIds = [];
+
+    private array $staffRoleIds = [];
 
     private string $storageRoot = '';
 
@@ -55,6 +60,8 @@ final class ProcurementQuotesMySqlTest extends TestCase
         $codes = array_values(array_unique(array_merge($codes, [
             'PERM-05', 'F07-API-001', 'F07-API-002', 'F07-API-003', 'F07-API-004',
             'F07-API-006', 'F07-API-007', 'F07-API-008', 'F07-API-009',
+            'PERM-06', 'PERM-07', 'F07-API-010', 'F07-API-011', 'F07-API-012', 'F07-API-013',
+            'F07-API-014', 'F07-API-015', 'F07-API-016', 'F07-API-017', 'F14-API-016', 'F14-API-017',
             'F14-API-034', 'F14-API-035', 'F14-API-036',
         ])));
         DB::table('admin_roles')->where('id', $role->id)->update(['permission_codes' => json_encode($codes, JSON_THROW_ON_ERROR)]);
@@ -64,6 +71,18 @@ final class ProcurementQuotesMySqlTest extends TestCase
     {
         if ($this->ownerId !== null && isset($this->app)) {
             DB::transaction(function (): void {
+                $poIds = DB::table('purchase_orders')->whereIn('created_by', array_merge([$this->ownerId], $this->staffIds))->pluck('id');
+                if ($poIds->isNotEmpty()) {
+                    DB::table('audit_events')->where('subject_type', 'purchase_order')->whereIn('subject_id', $poIds)->delete();
+                    DB::table('purchase_order_line_evidence_history')->whereIn('purchase_order_id', $poIds)->delete();
+                    DB::table('purchase_order_revisions')->whereIn('purchase_order_id', $poIds)->delete();
+                    DB::table('purchase_order_lines')->whereIn('purchase_order_id', $poIds)->delete();
+                    DB::table('purchase_orders')->whereIn('id', $poIds)->update([
+                        'status' => 'draft', 'owner_approval_id' => null, 'committed_at' => null, 'commitment_evidence_id' => null,
+                    ]);
+                    DB::table('approvals')->where('subject_type', 'purchase_order')->whereIn('subject_id', $poIds)->delete();
+                    DB::table('purchase_orders')->whereIn('id', $poIds)->delete();
+                }
                 $quoteIds = DB::table('distributor_quotes')->whereIn('distributor_id', $this->distributorIds)->pluck('id');
                 if ($quoteIds->isNotEmpty()) {
                     DB::table('audit_events')->where('subject_type', 'distributor_quote')->whereIn('subject_id', $quoteIds)->delete();
@@ -71,9 +90,25 @@ final class ProcurementQuotesMySqlTest extends TestCase
                 DB::table('distributor_quotes')->whereIn('distributor_id', $this->distributorIds)->delete();
                 DB::table('distributors')->whereIn('id', $this->distributorIds)->delete();
                 DB::table('procurement_evidence_staging')->where('actor_admin_id', $this->ownerId)->delete();
+                if ($this->staffIds !== []) {
+                    DB::table('procurement_evidence_staging')->whereIn('actor_admin_id', $this->staffIds)->delete();
+                }
                 DB::table('idempotency_records')->where('actor_scope', 'admin:'.$this->ownerId)
-                    ->whereIn('operation', ['F07-API-003', 'F07-API-008', 'F14-API-034'])->delete();
+                    ->whereIn('operation', ['F07-API-003', 'F07-API-008', 'F07-API-012', 'F07-API-013',
+                        'F07-API-014', 'F07-API-015', 'F07-API-016', 'F07-API-017', 'F14-API-034'])->delete();
                 DB::table('audit_events')->where('actor_admin_id', $this->ownerId)->delete();
+                if ($this->staffIds !== []) {
+                    DB::table('audit_events')->whereIn('actor_admin_id', $this->staffIds)->delete();
+                    DB::table('document_evidence')->whereIn('provided_by_admin_id', $this->staffIds)->delete();
+                    DB::table('idempotency_records')->whereIn('actor_scope', array_map(fn ($id) => 'admin:'.$id, $this->staffIds))->delete();
+                    DB::table('admin_sessions')->whereIn('admin_user_id', $this->staffIds)->delete();
+                    DB::table('admin_security_proofs')->whereIn('admin_user_id', $this->staffIds)->delete();
+                    DB::table('auth_factors')->whereIn('admin_user_id', $this->staffIds)->delete();
+                    DB::table('admin_identity_replays')->whereIn('actor_id', $this->staffIds)->delete();
+                    DB::table('admin_role_assignments')->whereIn('admin_user_id', $this->staffIds)->delete();
+                    DB::table('admin_roles')->whereIn('id', $this->staffRoleIds)->delete();
+                    DB::table('admin_users')->whereIn('id', $this->staffIds)->delete();
+                }
                 DB::table('document_evidence')->where('provided_by_admin_id', $this->ownerId)->delete();
                 DB::table('skus')->whereIn('id', $this->skuIds)->delete();
                 DB::table('categories')->whereIn('id', $this->categoryIds)->delete();
@@ -277,6 +312,250 @@ final class ProcurementQuotesMySqlTest extends TestCase
         ], ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
         $this->assertSame(2, DB::table('procurement_evidence_staging')->whereIn('evidence_id', [$termsId, $qualityId])
             ->where('state', 'consumed')->count());
+    }
+
+    public function test_purchase_order_create_list_detail_and_draft_patch_use_canonical_contract(): void
+    {
+        $distributor = $this->distributor();
+        $sku = $this->sku();
+        $body = ['distributor_id' => $distributor, 'currency' => 'USD', 'items' => [[
+            'sku_id' => $sku, 'ordered_qty' => 2, 'unit_cost' => '12.340000',
+        ]]];
+        $this->exchange('POST', self::BASE.'/purchase-orders', $body,
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertUnprocessable();
+        $this->assertSame(0, DB::table('purchase_orders')->count());
+
+        unset($body['currency']);
+        $createKey = (string) Str::uuid();
+        $created = $this->exchange('POST', self::BASE.'/purchase-orders', $body,
+            ['HTTP_IDEMPOTENCY_KEY' => $createKey]);
+        $created->assertCreated()->assertHeader('Location')->assertHeader('ETag')
+            ->assertJsonPath('data.status', 'draft')->assertJsonPath('data.currency', 'EGP')
+            ->assertJsonPath('data.items.0.unit_cost', '12.340000')->assertJsonPath('data.items.0.received_qty', 0);
+        $id = (string) $created->json('data.id');
+        $this->assertMatchesRegularExpression('/\APO-[A-Z0-9]{24}\z/', $created->json('data.po_number'));
+        $this->assertSame(1, DB::table('purchase_orders')->where('id', $id)->where('owner_authored', 1)->count());
+        $replay = $this->exchange('POST', self::BASE.'/purchase-orders', $body,
+            ['HTTP_IDEMPOTENCY_KEY' => $createKey])->assertCreated();
+        $this->assertSame($id, (string) $replay->json('data.id'));
+        $this->assertSame($created->headers->get('ETag'), $replay->headers->get('ETag'));
+        $changedIntent = $body;
+        $changedIntent['items'][0]['ordered_qty'] = 3;
+        $this->exchange('POST', self::BASE.'/purchase-orders', $changedIntent,
+            ['HTTP_IDEMPOTENCY_KEY' => $createKey])->assertStatus(409);
+        $this->assertSame(1, DB::table('purchase_orders')->where('id', $id)->count());
+
+        $listed = $this->exchange('GET', self::BASE.'/purchase-orders?sort_by=id&page=1&per_page=1')->assertOk();
+        $this->assertSame($id, (string) $listed->json('data.0.id'));
+        $this->assertSame('1', (string) $listed->json('pagination.current_page'));
+        $this->exchange('GET', self::BASE.'/purchase-orders/'.$id)->assertOk()
+            ->assertHeader('ETag', $created->headers->get('ETag'));
+
+        $auditBeforeNoop = DB::table('audit_events')->where('subject_type', 'purchase_order')->where('subject_id', $id)->count();
+        $noop = $this->exchange('PATCH', self::BASE.'/purchase-orders/'.$id,
+            ['items' => [['sku_id' => $sku, 'ordered_qty' => 2, 'unit_cost' => '12.340000']]],
+            ['HTTP_IF_MATCH' => $created->headers->get('ETag')])->assertOk();
+        $this->assertSame($created->headers->get('ETag'), $noop->headers->get('ETag'));
+        $this->assertSame($auditBeforeNoop, DB::table('audit_events')->where('subject_type', 'purchase_order')->where('subject_id', $id)->count());
+
+        $patchBody = ['items' => [['sku_id' => $sku, 'ordered_qty' => 3, 'unit_cost' => '12.340001']]];
+        $updated = $this->exchange('PATCH', self::BASE.'/purchase-orders/'.$id, $patchBody,
+            ['HTTP_IF_MATCH' => $created->headers->get('ETag')]);
+        $updated->assertOk()->assertHeader('ETag')->assertJsonPath('data.items.0.ordered_qty', 3)
+            ->assertJsonPath('data.items.0.unit_cost', '12.340001');
+        $this->exchange('PATCH', self::BASE.'/purchase-orders/'.$id, $patchBody,
+            ['HTTP_IF_MATCH' => $created->headers->get('ETag')])->assertStatus(412);
+        $this->exchange('PATCH', self::BASE.'/purchase-orders/'.$id, ['currency' => 'USD'],
+            ['HTTP_IF_MATCH' => $updated->headers->get('ETag')])->assertUnprocessable();
+        $this->exchange('GET', self::BASE.'/purchase-orders?unexpected=1')->assertBadRequest();
+        $this->exchange('GET', self::BASE.'/purchase-orders/999999999999999999999')->assertUnprocessable();
+    }
+
+    public function test_purchase_order_submission_rejection_resubmission_preserves_revisions_and_denies_owner_self_approval(): void
+    {
+        $distributor = $this->distributor();
+        DB::table('distributors')->where('id', $distributor)->update(['status' => 'approved']); // isolated approved source fixture
+        $sku = $this->sku();
+        $proof = $this->multipart('POST', self::BASE.'/procurement-evidence/staging', ['document_type' => 'po_line_source'],
+            UploadedFile::fake()->createWithContent('source.pdf', self::validPdf()),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $evidenceId = (string) $proof->json('data.id');
+        $poInput = ['distributor_id' => $distributor, 'items' => [[
+            'sku_id' => $sku, 'ordered_qty' => 2, 'unit_cost' => '12.340000', 'source_document_id' => $evidenceId,
+        ]]];
+        $failedKey = (string) Str::uuid();
+        $failAudit = false;
+        DB::connection()->beforeExecuting(static function (string $query) use (&$failAudit): void {
+            if ($failAudit && str_contains(strtolower($query), 'insert into `audit_events`')) {
+                $failAudit = false;
+                throw new \RuntimeException('Synthetic PO audit fault');
+            }
+        });
+        $beforeOrders = DB::table('purchase_orders')->count();
+        $failAudit = true;
+        $this->exchange('POST', self::BASE.'/purchase-orders', $poInput,
+            ['HTTP_IDEMPOTENCY_KEY' => $failedKey])->assertStatus(500);
+        $this->assertSame($beforeOrders, DB::table('purchase_orders')->count());
+        $this->assertSame('staged', DB::table('procurement_evidence_staging')->where('evidence_id', $evidenceId)->value('state'));
+        $this->assertSame(0, DB::table('purchase_order_line_evidence_history')->where('evidence_id', $evidenceId)->count());
+        $this->assertSame(0, DB::table('idempotency_records')->where('operation', 'F07-API-012')
+            ->where('request_key', strtolower($failedKey))->count());
+
+        $created = $this->exchange('POST', self::BASE.'/purchase-orders', $poInput,
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $id = (string) $created->json('data.id');
+        $this->assertSame($evidenceId, (string) DB::table('purchase_order_lines')->where('purchase_order_id', $id)->value('source_document_id'));
+        $this->assertSame(1, DB::table('purchase_order_line_evidence_history')->where('purchase_order_id', $id)->count());
+        $this->assertSame('consumed', DB::table('procurement_evidence_staging')->where('evidence_id', $evidenceId)->value('state'));
+
+        $unproven = $this->exchange('POST', self::BASE.'/purchase-orders/'.$id.'/submit', [], [
+            'HTTP_IF_MATCH' => $created->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(),
+        ]);
+        $unproven->assertOk();
+        $this->assertSame(1, DB::table('purchase_order_revisions')->where('purchase_order_id', $id)->count());
+        $first = DB::table('purchase_order_revisions')->where('purchase_order_id', $id)->first();
+        $this->assertSame(hash('sha256', $first->canonical_content), $first->content_hash);
+        $this->assertStringContainsString('"source_document_id":"'.$evidenceId.'"', $first->canonical_content);
+
+        $rejected = $this->exchange('POST', self::BASE.'/purchase-orders/'.$id.'/reject', ['reason' => 'Synthetic correction'], [
+            'HTTP_IF_MATCH' => $unproven->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(),
+        ])->assertOk()->assertJsonPath('data.status', 'draft');
+        $this->assertSame(1, DB::table('approvals')->where('subject_type', 'purchase_order')->where('decision', 'rejected')->count());
+        $approval = DB::table('approvals')->where('subject_type', 'purchase_order')->where('decision', 'rejected')->first();
+        $approvalList = $this->exchange('GET', self::BASE.'/approvals?subject_type=purchase_order&subject_id='.$id.'&page=1&per_page=20')->assertOk();
+        $this->assertSame((string) $approval->id, (string) $approvalList->json('data.0.id'));
+        $this->exchange('GET', self::BASE.'/approvals/'.$approval->id)->assertOk()
+            ->assertJsonPath('data.evidence_id', null)->assertJsonPath('data.decision', 'rejected');
+        $resubmitted = $this->exchange('POST', self::BASE.'/purchase-orders/'.$id.'/submit', [], [
+            'HTTP_IF_MATCH' => $rejected->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(),
+        ])->assertOk()->assertJsonPath('data.status', 'submitted');
+        $this->assertSame(2, DB::table('purchase_order_revisions')->where('purchase_order_id', $id)->count());
+        $this->assertSame($first->canonical_content, DB::table('purchase_order_revisions')->where('purchase_order_id', $id)
+            ->where('revision_no', 1)->value('canonical_content'));
+        $this->exchange('POST', self::BASE.'/purchase-orders/'.$id.'/approve', [], [
+            'HTTP_IF_MATCH' => $resubmitted->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(),
+        ])->assertStatus(409); // owner-authored order remains DEP-014 blocked
+        $this->assertSame('submitted', DB::table('purchase_orders')->where('id', $id)->value('status'));
+        $migration = require database_path('migrations/2026_12_09_000001_create_purchase_order_tables.php');
+        try {
+            $migration->down();
+            $this->fail('Populated PO history must refuse destructive rollback.');
+        } catch (\LogicException $exception) {
+            $this->assertStringContainsString('prevents destructive rollback', $exception->getMessage());
+        }
+        $this->assertTrue(Schema::hasTable('purchase_order_revisions'));
+        $this->exchange('GET', self::BASE.'/procurement-evidence/'.$evidenceId.'/content')->assertOk()
+            ->assertContent(self::validPdf());
+    }
+
+    public function test_distinct_staff_maker_owner_approval_and_factual_commitment(): void
+    {
+        $distributor = $this->distributor();
+        DB::table('distributors')->where('id', $distributor)->update(['status' => 'approved']);
+        $sku = $this->sku();
+        $ownerCookies = $this->cookies;
+        $this->loginStaff(['PERM-06', 'F07-API-010', 'F07-API-011', 'F07-API-012', 'F07-API-013',
+            'F07-API-014', 'F14-API-034', 'F14-API-035', 'F14-API-036']);
+        $source = $this->multipart('POST', self::BASE.'/procurement-evidence/staging', ['document_type' => 'po_line_source'],
+            UploadedFile::fake()->createWithContent('maker-source.pdf', self::validPdf()),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $created = $this->exchange('POST', self::BASE.'/purchase-orders', ['distributor_id' => $distributor, 'items' => [[
+            'sku_id' => $sku, 'ordered_qty' => 1, 'unit_cost' => '2.000001', 'source_document_id' => (string) $source->json('data.id'),
+        ]]], ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $id = (string) $created->json('data.id');
+        $this->assertSame(0, (int) DB::table('purchase_orders')->where('id', $id)->value('owner_authored'));
+        $submitted = $this->exchange('POST', self::BASE.'/purchase-orders/'.$id.'/submit', [], [
+            'HTTP_IF_MATCH' => $created->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(),
+        ])->assertOk()->assertJsonPath('data.status', 'submitted');
+
+        $this->cookies = $ownerCookies;
+        $approved = $this->exchange('POST', self::BASE.'/purchase-orders/'.$id.'/approve', [], [
+            'HTTP_IF_MATCH' => $submitted->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(),
+        ])->assertOk()->assertJsonPath('data.status', 'approved');
+        $approval = DB::table('approvals')->where('subject_type', 'purchase_order')->where('subject_id', $id)
+            ->where('decision', 'approved')->first();
+        $this->assertNotNull($approval);
+        $this->assertSame((string) $id, (string) $approval->subject_id);
+        $this->assertSame(1, (int) $approval->subject_version);
+        $this->assertSame(DB::table('purchase_orders')->where('id', $id)->value('owner_approval_id'), $approval->id);
+
+        $commitProof = $this->multipart('POST', self::BASE.'/procurement-evidence/staging', ['document_type' => 'po_commitment'],
+            UploadedFile::fake()->createWithContent('off-platform-commitment.pdf', self::validPdf()),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $evidenceId = (string) $commitProof->json('data.id');
+        $future = now()->utc()->addSecond()->toISOString();
+        $this->exchange('POST', self::BASE.'/purchase-orders/'.$id.'/commit', [
+            'committed_at' => $future, 'evidence_id' => $evidenceId,
+        ], ['HTTP_IF_MATCH' => $approved->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertUnprocessable();
+        $this->assertSame('staged', DB::table('procurement_evidence_staging')->where('evidence_id', $evidenceId)->value('state'));
+        $this->travel(2)->seconds();
+        $committedAt = now()->utc()->toISOString();
+        $committed = $this->exchange('POST', self::BASE.'/purchase-orders/'.$id.'/commit', [
+            'committed_at' => $committedAt, 'evidence_id' => $evidenceId,
+        ], ['HTTP_IF_MATCH' => $approved->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])
+            ->assertOk()->assertJsonPath('data.status', 'committed')->assertJsonPath('data.commitment_evidence_id', $evidenceId);
+        $this->assertSame($evidenceId, (string) DB::table('purchase_orders')->where('id', $id)->value('commitment_evidence_id'));
+        $this->assertSame('consumed', DB::table('procurement_evidence_staging')->where('evidence_id', $evidenceId)->value('state'));
+        $this->assertGreaterThan(strtotime((string) $approval->decided_at), strtotime((string) DB::table('purchase_orders')->where('id', $id)->value('committed_at')));
+        $this->exchange('GET', self::BASE.'/procurement-evidence/'.$evidenceId.'/content')->assertOk()
+            ->assertContent(self::validPdf());
+        $this->assertSame('committed', $committed->json('data.status'));
+    }
+
+    public function test_independent_processes_create_one_purchase_order_for_same_idempotent_intent(): void
+    {
+        $distributor = $this->distributor();
+        $sku = $this->sku();
+        $key = (string) Str::uuid();
+        $body = ['distributor_id' => $distributor, 'items' => [[
+            'sku_id' => $sku, 'ordered_qty' => 1, 'unit_cost' => '1.000001',
+        ]]];
+        $request = ['method' => 'POST', 'path' => self::BASE.'/purchase-orders', 'body' => $body,
+            'headers' => ['HTTP_IDEMPOTENCY_KEY' => $key], 'cookies' => $this->cookies,
+            'csrf' => $this->cookies[AdminIdentity::CSRF], 'barrier_point' => 'session'];
+        $workers = $this->startWorkers([$request, $request]);
+        try {
+            file_put_contents($workers['barrierPath'].DIRECTORY_SEPARATOR.'release', 'release', LOCK_EX);
+            $results = $this->collectWorkers($workers);
+        } catch (Throwable $exception) {
+            $this->releaseWorkers($workers);
+            throw $exception;
+        }
+        $this->assertSame([201, 201], collect($results)->pluck('status')->sort()->values()->all(), json_encode($results));
+        $ids = array_map(fn (array $result): string => (string) $result['body']['data']['id'], $results);
+        $this->assertSame($ids[0], $ids[1]);
+        $this->assertSame(1, DB::table('purchase_orders')->where('id', $ids[0])->count());
+        $this->assertSame(1, DB::table('idempotency_records')->where('operation', 'F07-API-012')
+            ->where('request_key', strtolower($key))->count());
+        $this->assertSame(1, DB::table('audit_events')->where('event_type', 'purchasing.purchase_order_F07-API-012')
+            ->where('subject_id', $ids[0])->count());
+    }
+
+    public function test_independent_processes_with_same_po_etag_allow_only_one_patch_effect(): void
+    {
+        $distributor = $this->distributor();
+        $sku = $this->sku();
+        $created = $this->exchange('POST', self::BASE.'/purchase-orders', ['distributor_id' => $distributor, 'items' => [[
+            'sku_id' => $sku, 'ordered_qty' => 1, 'unit_cost' => '1.000001',
+        ]]], ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $id = (string) $created->json('data.id');
+        $request = ['method' => 'PATCH', 'path' => self::BASE.'/purchase-orders/'.$id,
+            'body' => ['items' => [['sku_id' => $sku, 'ordered_qty' => 2, 'unit_cost' => '1.000001']]],
+            'headers' => ['HTTP_IF_MATCH' => $created->headers->get('ETag')], 'cookies' => $this->cookies,
+            'csrf' => $this->cookies[AdminIdentity::CSRF], 'barrier_point' => 'session'];
+        $workers = $this->startWorkers([$request, $request]);
+        try {
+            file_put_contents($workers['barrierPath'].DIRECTORY_SEPARATOR.'release', 'release', LOCK_EX);
+            $results = $this->collectWorkers($workers);
+        } catch (Throwable $exception) {
+            $this->releaseWorkers($workers);
+            throw $exception;
+        }
+        $this->assertSame([200, 412], collect($results)->pluck('status')->sort()->values()->all(), json_encode($results));
+        $this->assertSame('2', (string) DB::table('purchase_order_lines')->where('purchase_order_id', $id)->value('ordered_qty'));
+        $this->assertSame(2, DB::table('purchase_orders')->where('id', $id)->value('version'));
+        $this->assertSame(1, DB::table('audit_events')->where('event_type', 'purchasing.purchase_order_F07-API-013')
+            ->where('subject_id', $id)->count());
     }
 
     public function test_distributor_terms_wrong_type_and_missing_evidence_grant_have_no_effect(): void
@@ -604,6 +883,32 @@ final class ProcurementQuotesMySqlTest extends TestCase
         $secret = base64_decode(Crypt::decryptString($cipher));
         $this->exchange('POST', self::BASE.'/auth/mfa/challenges/'.$challenge.'/verify', ['proof' => $this->totp($secret)])->assertOk();
         $this->ownerId = (string) DB::table('admin_owner_bootstrap')->value('owner_id');
+    }
+
+    private function loginStaff(array $permissions): void
+    {
+        $now = now();
+        $staffId = (string) DB::table('admin_users')->insertGetId(['username' => 'po-maker-'.Str::lower(Str::random(8)),
+            'display_name' => 'Synthetic PO Maker', 'password_hash' => password_hash('Synthetic PO maker phrase 2026', PASSWORD_ARGON2ID),
+            'status' => 'active', 'version' => 1, 'auth_version' => 1, 'mfa_initialized_at' => $now,
+            'created_at' => $now, 'updated_at' => $now]);
+        $this->staffIds[] = $staffId;
+        $roleId = (string) DB::table('admin_roles')->insertGetId(['code' => 'fixture-po-'.Str::lower(Str::random(8)),
+            'name' => 'Synthetic PO Maker', 'permission_codes' => json_encode(array_values(array_unique($permissions)), JSON_THROW_ON_ERROR),
+            'version' => 1, 'created_at' => $now, 'updated_at' => $now]);
+        $this->staffRoleIds[] = $roleId;
+        DB::table('admin_role_assignments')->insert(['admin_user_id' => $staffId, 'role_id' => $roleId,
+            'assigned_by' => $this->ownerId, 'assigned_at' => $now, 'created_at' => $now, 'updated_at' => $now]);
+        $secret = random_bytes(20);
+        DB::table('auth_factors')->insert(['admin_user_id' => $staffId, 'factor_type' => 'totp', 'enrollment_state' => 'active',
+            'secret_ciphertext' => Crypt::encryptString(base64_encode($secret)), 'last_accepted_step' => intdiv($now->timestamp, 30) - 1,
+            'verified_at' => $now, 'created_at' => $now, 'updated_at' => $now]);
+        $this->cookies = [];
+        $this->exchange('GET', '/sanctum/admin/csrf-cookie')->assertNoContent();
+        $this->exchange('POST', self::BASE.'/auth/login', ['username' => DB::table('admin_users')->where('id', $staffId)->value('username'),
+            'password' => 'Synthetic PO maker phrase 2026'])->assertOk();
+        $challenge = $this->exchange('POST', self::BASE.'/auth/mfa/challenges')->assertOk()->json('data.challenge_id');
+        $this->exchange('POST', self::BASE.'/auth/mfa/challenges/'.$challenge.'/verify', ['proof' => $this->totp($secret)])->assertOk();
     }
 
     private function distributor(): string

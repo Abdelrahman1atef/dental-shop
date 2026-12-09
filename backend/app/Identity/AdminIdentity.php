@@ -32,6 +32,16 @@ final class AdminIdentity
         'F14-API-034' => ['PERM-05'],
         'F14-API-035' => ['PERM-05'],
         'F14-API-036' => ['PERM-05'],
+        'F07-API-010' => ['PERM-06', 'PERM-07'],
+        'F07-API-011' => ['PERM-06', 'PERM-07'],
+        'F07-API-012' => ['PERM-06'],
+        'F07-API-013' => ['PERM-06'],
+        'F07-API-014' => ['PERM-06'],
+        'F07-API-015' => ['PERM-07'],
+        'F07-API-016' => ['PERM-07'],
+        'F07-API-017' => ['PERM-06', 'PERM-07'],
+        'F14-API-016' => ['PERM-06', 'PERM-07'],
+        'F14-API-017' => ['PERM-06', 'PERM-07'],
     ];
 
     public const COOKIE = '__Host-dental-admin';
@@ -116,6 +126,25 @@ final class AdminIdentity
                 ->where('a.admin_user_id', $user->id)->whereNull('a.revoked_at')->where('r.code', 'owner')->exists();
     }
 
+    public function currentOwner(stdClass $user): bool
+    {
+        $marker = DB::table('admin_owner_bootstrap')->where('owner_id', $user->id)->lockForUpdate()->first();
+        if (! $marker) {
+            return false;
+        }
+        $roles = DB::table('admin_role_assignments as a')->join('admin_roles as r', 'r.id', '=', 'a.role_id')
+            ->where('a.admin_user_id', $user->id)->whereNull('a.revoked_at')->orderBy('r.id')->get(['r.id', 'r.code']);
+        foreach ($roles as $candidate) {
+            $role = DB::table('admin_roles')->where('id', $candidate->id)->lockForUpdate()->first();
+            $assignment = DB::table('admin_role_assignments')->where('admin_user_id', $user->id)->where('role_id', $candidate->id)->whereNull('revoked_at')->lockForUpdate()->first();
+            if ($role && $assignment && $role->code === 'owner') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function ownerPermission(stdClass $user, string $permission): bool
     {
         return $this->owner($user) && DB::table('admin_roles')->where('code', 'owner')
@@ -163,9 +192,10 @@ final class AdminIdentity
     }
 
     /** The operation code is an explicit grant; role names never imply it. */
-    public function currentPurchasingGrant(stdClass $user, string $operation): bool
+    public function currentPurchasingGrant(stdClass $user, string $operation, ?array $sourcePermissions = null,
+        array $requiredOperations = [], bool $ownerOnly = false): bool
     {
-        $required = self::PURCHASING_SOURCE_PERMISSIONS[$operation] ?? null;
+        $required = $sourcePermissions ?? (self::PURCHASING_SOURCE_PERMISSIONS[$operation] ?? null);
         if ($required === null) {
             return false;
         }
@@ -183,8 +213,16 @@ final class AdminIdentity
                 continue;
             }
             $codes = json_decode($role->permission_codes, true, flags: JSON_THROW_ON_ERROR);
+            $perm07 = in_array('PERM-07', $required, true) && is_array($codes) && in_array('PERM-07', $codes, true);
+            if ($perm07 && ($role->code !== 'owner'
+                || ! DB::table('admin_owner_bootstrap')->where('owner_id', $user->id)->lockForUpdate()->exists())) {
+                continue;
+            }
             if (is_array($codes) && in_array($operation, $codes, true)
-                && array_intersect($required, $codes) !== []) {
+                && array_intersect($required, $codes) !== []
+                && collect($requiredOperations)->every(fn (string $requiredOperation): bool => in_array($requiredOperation, $codes, true))
+                && (! $ownerOnly || ($role->code === 'owner'
+                    && DB::table('admin_owner_bootstrap')->where('owner_id', $user->id)->lockForUpdate()->exists()))) {
                 return true;
             }
         }
@@ -200,8 +238,9 @@ final class AdminIdentity
         $mfaValid = $this->proof($session, 'mfa');
         if ($session->stage === 'active') {
             foreach (self::PURCHASING_SOURCE_PERMISSIONS as $operation => $required) {
-                $financeClass = in_array($operation, ['F07-API-006', 'F07-API-007', 'F07-API-008',
-                    'F07-API-009', 'F14-API-034', 'F14-API-035', 'F14-API-036'], true);
+                $financeClass = str_starts_with($operation, 'F07-API-01')
+                    || in_array($operation, ['F07-API-006', 'F07-API-007', 'F07-API-008', 'F07-API-009',
+                        'F14-API-016', 'F14-API-017', 'F14-API-034', 'F14-API-035', 'F14-API-036'], true);
                 if ($financeClass && ! $mfaValid) {
                     continue;
                 }
@@ -220,7 +259,8 @@ final class AdminIdentity
                     });
                 if ($granted) {
                     if (in_array($operation, ['F07-API-001', 'F07-API-002', 'F07-API-006', 'F07-API-007',
-                        'F07-API-009', 'F14-API-035', 'F14-API-036'], true)) {
+                        'F07-API-009', 'F07-API-010', 'F07-API-011', 'F07-API-017', 'F14-API-016',
+                        'F14-API-017', 'F14-API-035', 'F14-API-036'], true)) {
                         $read[] = $operation;
                     } else {
                         $write[] = $operation;
@@ -229,7 +269,37 @@ final class AdminIdentity
             }
         }
 
-        return ['read_operations' => $read, 'write_operations' => $write];
+        return ['read_operations' => $read, 'write_operations' => $write,
+            'procurement_evidence_types' => $this->procurementEvidenceProjection($user, $mfaValid)];
+    }
+
+    private function procurementEvidenceProjection(stdClass $user, bool $mfaValid): array
+    {
+        if (! $mfaValid) {
+            return ['F14-API-034' => [], 'F14-API-035' => [], 'F14-API-036' => []];
+        }
+        $types = [
+            'distributor_terms' => ['PERM-05', 'F07-API-002'],
+            'quote_terms' => ['PERM-05', 'F07-API-007'],
+            'quote_quality' => ['PERM-05', 'F07-API-007'],
+            'po_line_source' => ['PERM-06', 'F07-API-011'],
+            'po_owner_decision' => ['PERM-07', 'F07-API-011'],
+            'po_commitment' => ['PERM-06', 'F07-API-011'],
+        ];
+        $result = ['F14-API-034' => [], 'F14-API-035' => [], 'F14-API-036' => []];
+        foreach ($types as $type => [$permission, $parentRead]) {
+            foreach (['F14-API-034', 'F14-API-035'] as $op) {
+                if ($this->currentPurchasingGrant($user, $op, [$permission], [], $type === 'po_owner_decision')) {
+                    $result[$op][] = $type;
+                }
+            }
+            if ($this->currentPurchasingGrant($user, 'F14-API-036', [$permission], [$parentRead],
+                $type === 'po_owner_decision')) {
+                $result['F14-API-036'][] = $type;
+            }
+        }
+
+        return $result;
     }
 
     public function bootstrap(string $username, string $name, string $password): void

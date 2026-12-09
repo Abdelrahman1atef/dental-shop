@@ -16,7 +16,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class ProcurementEvidenceController
 {
-    private const TYPES = ['distributor_terms', 'quote_terms', 'quote_quality'];
+    private const TYPES = ['distributor_terms', 'quote_terms', 'quote_quality', 'po_line_source', 'po_owner_decision', 'po_commitment'];
 
     public function __construct(
         private readonly PurchasingAuthorization $authorization,
@@ -37,7 +37,7 @@ final class ProcurementEvidenceController
             throw ValidationException::withMessages(['file' => [__('api.VALIDATION_ERROR')]]);
         }
         $key = $this->idempotencyKey($request);
-        [$preflightUser, $preflightSession] = DB::transaction(fn () => $this->authorization->authorize($request, 'F14-API-034'), 3);
+        [$preflightUser, $preflightSession] = DB::transaction(fn () => $this->authorizeType($request, 'F14-API-034', $type), 3);
         $this->identity()->limitProcurementEvidenceUpload($request, $preflightUser);
         $prepared = $this->uploads->prepare($file, 'evidence', false);
         if (str_starts_with($prepared->mimeType, 'image/') && (int) $prepared->byteSize > 5 * 1024 * 1024) {
@@ -46,7 +46,7 @@ final class ProcurementEvidenceController
         $normalized = ['document_type' => $type, 'sha256' => $prepared->sha256,
             'mime_type' => $prepared->mimeType, 'byte_size' => (string) $prepared->byteSize];
         $hash = hash('sha256', $this->canonical(['F14-API-034', '/'.$request->path(), $normalized]));
-        $replay = $this->replayStageIfPresent($request, $key, $hash, $preflightUser, $preflightSession);
+        $replay = $this->replayStageIfPresent($request, $key, $hash, $preflightUser, $preflightSession, $type);
         if ($replay !== null) {
             return $replay;
         }
@@ -66,7 +66,7 @@ final class ProcurementEvidenceController
                 $receipt = DB::table('idempotency_records')->where('actor_scope', $scope)->where('operation', 'F14-API-034')
                     ->where('request_key', $key)->lockForUpdate()->first();
                 abort_unless($receipt, 500);
-                [$user, $session] = $this->authorization->authorize($request, 'F14-API-034');
+                [$user, $session] = $this->authorizeType($request, 'F14-API-034', $type);
                 abort_unless((string) $user->id === (string) $preflightUser->id
                     && hash_equals($session->handle_hash, $preflightSession->handle_hash), 401);
                 if (! hash_equals($receipt->request_hash, $hash)) {
@@ -135,9 +135,10 @@ final class ProcurementEvidenceController
         abort_unless(preg_match('/\\A[A-Za-z0-9_-]{43}\\z/', $opaqueHandle), 404);
 
         return DB::transaction(function () use ($request, $opaqueHandle): Response {
-            [$user, $session] = $this->authorization->authorize($request, 'F14-API-035');
             $stage = DB::table('procurement_evidence_staging')->where('handle_hash', hash('sha256', $opaqueHandle, true))
                 ->lockForUpdate()->first();
+            abort_unless($stage, 404);
+            [$user, $session] = $this->authorizeType($request, 'F14-API-035', $stage->document_type);
             abort_unless($stage && (string) $stage->actor_admin_id === (string) $user->id
                 && hash_equals($stage->session_binding, $session->handle_hash), 404);
             abort_unless(Carbon::parse($stage->expires_at)->gt(now()), 404);
@@ -157,15 +158,18 @@ final class ProcurementEvidenceController
         $this->noQuery($request);
         $evidenceId = $this->decimalId($evidenceId);
         [$row, $initialStage] = DB::transaction(function () use ($request, $evidenceId): array {
-            [$user] = $this->authorization->authorize($request, 'F14-API-036');
             $evidence = DB::table('document_evidence')->where('id', $evidenceId)->first();
             abort_unless($evidence && in_array($evidence->document_type, self::TYPES, true), 404);
+            [$user] = $this->authorizeType($request, 'F14-API-036', $evidence->document_type);
             $stage = DB::table('procurement_evidence_staging')->where('evidence_id', $evidenceId)->first();
+            $poType = str_starts_with($evidence->document_type, 'po_');
             abort_unless($stage && $stage->state === 'consumed'
-                && Carbon::parse($stage->expires_at)->gt(now()), 404);
+                && ($poType || Carbon::parse($stage->expires_at)->gt(now())), 404);
             abort_unless($this->boundParent($evidenceId, $evidence->document_type), 404);
-            $parentRead = $evidence->document_type === 'distributor_terms' ? 'F07-API-002' : 'F07-API-007';
-            $this->authorization->authorize($request, $parentRead);
+            $parentRead = match ($evidence->document_type) {
+                'distributor_terms' => 'F07-API-002', 'quote_terms','quote_quality' => 'F07-API-007', default => 'F07-API-011'
+            };
+            $this->authorizeType($request, 'F14-API-036', $evidence->document_type, $parentRead);
 
             return [$evidence, $stage];
         }, 3);
@@ -173,18 +177,21 @@ final class ProcurementEvidenceController
         abort_unless(strlen($bytes) === (int) $row->byte_size && hash_equals($row->sha256, $digest), 503);
         // Revalidate after the filesystem read so a revoked grant/session does not deliver bytes.
         DB::transaction(function () use ($request, $evidenceId, $row, $initialStage): void {
-            $this->authorization->authorize($request, 'F14-API-036');
+            $this->authorizeType($request, 'F14-API-036', $row->document_type);
             $current = DB::table('document_evidence')->where('id', $evidenceId)->first();
             $stage = DB::table('procurement_evidence_staging')->where('evidence_id', $evidenceId)->first();
             abort_unless($current && hash_equals($current->sha256, $row->sha256)
                 && $current->storage_key === $row->storage_key
-                && $stage && $stage->state === 'consumed' && Carbon::parse($stage->expires_at)->gt(now())
+                && $stage && $stage->state === 'consumed'
+                && (str_starts_with($current->document_type, 'po_') || Carbon::parse($stage->expires_at)->gt(now()))
                 && $stage->document_type === $current->document_type
-                && (string) $stage->actor_admin_id === (string) $initialStage->actor_admin_id
-                && hash_equals($stage->session_binding, $initialStage->session_binding)
+                && (str_starts_with($current->document_type, 'po_') || ((string) $stage->actor_admin_id === (string) $initialStage->actor_admin_id
+                    && hash_equals($stage->session_binding, $initialStage->session_binding)))
                 && $this->boundParent($evidenceId, $current->document_type), 404);
-            $this->authorization->authorize($request, $current->document_type === 'distributor_terms'
-                ? 'F07-API-002' : 'F07-API-007');
+            $parentRead = match ($current->document_type) {
+                'distributor_terms' => 'F07-API-002', 'quote_terms','quote_quality' => 'F07-API-007', default => 'F07-API-011'
+            };
+            $this->authorizeType($request, 'F14-API-036', $current->document_type, $parentRead);
             $this->audit($request, request()->attributes->get('purchasingUser'),
                 'procurement.evidence_downloaded', $evidenceId,
                 ['operation' => 'F14-API-036', 'mime_type' => $current->mime_type]);
@@ -203,9 +210,34 @@ final class ProcurementEvidenceController
         if ($type === 'distributor_terms') {
             return DB::table('distributors')->where('terms_document_id', $id)->exists();
         }
+        if ($type === 'po_line_source') {
+            return DB::table('purchase_order_lines')->where('source_document_id', $id)->exists()
+                && DB::table('purchase_order_line_evidence_history')->where('evidence_id', $id)->exists();
+        }
+        if ($type === 'po_owner_decision') {
+            return DB::table('approvals')->where('evidence_id', $id)->where('subject_type', 'purchase_order')->exists();
+        }
+        if ($type === 'po_commitment') {
+            return DB::table('purchase_orders')->where('commitment_evidence_id', $id)->exists();
+        }
         $column = $type === 'quote_terms' ? 'terms_document_id' : 'quality_document_id';
 
         return DB::table('distributor_quotes')->where($column, $id)->exists();
+    }
+
+    /** Resolve type from trusted persisted evidence before returning metadata or protected bytes. */
+    private function authorizeType(Request $request, string $operation, string $type, ?string $parentRead = null): array
+    {
+        $permissions = match ($type) {
+            'distributor_terms','quote_terms','quote_quality' => ['PERM-05'],
+            'po_line_source' => ['PERM-06'],
+            'po_owner_decision' => ['PERM-07'],
+            'po_commitment' => ['PERM-06', 'PERM-07'],
+            default => abort(404),
+        };
+
+        return $this->authorization->authorize($request, $operation, $permissions,
+            $parentRead === null ? [] : [$parentRead], $type === 'po_owner_decision', true);
     }
 
     private function multipart(Request $request): void
@@ -224,16 +256,16 @@ final class ProcurementEvidenceController
     }
 
     private function replayStageIfPresent(Request $request, string $key, string $hash, stdClass $preflightUser,
-        stdClass $preflightSession): ?Response
+        stdClass $preflightSession, string $type): ?Response
     {
-        return DB::transaction(function () use ($request, $key, $hash, $preflightUser, $preflightSession): ?Response {
+        return DB::transaction(function () use ($request, $key, $hash, $preflightUser, $preflightSession, $type): ?Response {
             // Preserve S03 rank: scoped I receipt is locked before current actor/session/grant rows.
             $receipt = DB::table('idempotency_records')->where('actor_scope', 'admin:'.$preflightUser->id)
                 ->where('operation', 'F14-API-034')->where('request_key', $key)->lockForUpdate()->first();
             if (! $receipt) {
                 return null;
             }
-            [$user, $session] = $this->authorization->authorize($request, 'F14-API-034');
+            [$user, $session] = $this->authorizeType($request, 'F14-API-034', $type);
             abort_unless((string) $user->id === (string) $preflightUser->id
                 && hash_equals($session->handle_hash, $preflightSession->handle_hash), 401);
             if (! hash_equals($receipt->request_hash, $hash)) {

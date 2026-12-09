@@ -12,7 +12,8 @@ final class PurchasingAuthorization
     public function __construct(private readonly AdminIdentity $identity) {}
 
     /** @return array{0:stdClass,1:stdClass} */
-    public function authorize(Request $request, string $operation): array
+    public function authorize(Request $request, string $operation, ?array $sourcePermissions = null,
+        array $requiredOperations = [], bool $ownerOnly = false, bool $forceFinance = false): array
     {
         $observed = $this->identity->session($request);
         abort_unless($observed, 401);
@@ -22,14 +23,17 @@ final class PurchasingAuthorization
         abort_unless($session && $session->stage === 'active'
             && (string) $session->admin_user_id === (string) $user->id
             && (string) $session->auth_version === (string) $user->auth_version, 401);
-        $finance = str_starts_with($operation, 'F14-API-03')
+        $finance = $forceFinance || str_starts_with($operation, 'F14-API-03')
+            || str_starts_with($operation, 'F07-API-01')
+            || in_array($operation, ['F14-API-016', 'F14-API-017'], true)
             || in_array($operation, ['F07-API-006', 'F07-API-007', 'F07-API-008', 'F07-API-009'], true);
         if (($finance || $user->mfa_initialized_at !== null || $this->identity->owner($user))
             && ! $this->identity->proof($session, 'mfa')) {
             $this->identity->mfaRequired();
         }
         $this->identity->csrf($request, $session);
-        abort_unless($this->identity->currentPurchasingGrant($user, $operation), 403);
+        abort_unless($this->identity->currentPurchasingGrant($user, $operation, $sourcePermissions,
+            $requiredOperations, $ownerOnly), 403);
         $request->attributes->set('purchasingUser', $user);
         $request->attributes->set('purchasingSession', $session);
         $this->touch($session);

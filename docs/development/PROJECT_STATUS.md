@@ -2,11 +2,11 @@
 
 | Field | Current state |
 | --- | --- |
-| Phase | Roadmap sequence 4/10; F07/F06 design APPROVED (bounded); F07 Stage 1 distributor and evidence/quote source scope independently GREEN for synthetic progression; PO & Approvals deltas PROPOSED, not accepted |
+| Phase | Roadmap sequence 4/10; F07/F06 design APPROVED (bounded); F07 Stage 1 distributor/evidence/quotes accepted for synthetic progression; PO & Approvals bounded implementation READY_FOR_REVIEW |
 | Repository | [Private dental-shop repository](https://github.com/Abdelrahman1atef/dental-shop) |
 | Reviewed baseline | [`9a828daa6db8f5cddc33846fe0745cbe20495410`](https://github.com/Abdelrahman1atef/dental-shop/commit/9a828daa6db8f5cddc33846fe0745cbe20495410), tree `41f66d01adec4c5f40e56a0d1fe1b94842f44c2b`, 335 tracked files. Baseline verified independently. Implementation authorization remains separate. |
 | Baseline CI | [Foundation run 47522894299](https://github.com/Abdelrahman1atef/dental-shop/actions/runs/47522894299), successful for all five jobs, including PHP 8.4 with isolated MySQL. |
-| Current task | F07 Stage 1 — focused PO controlled-delta corrections. Independent review of `88cc0782eabf414f394deb9fcf6f9086045e5839` was YELLOW/changes required. Corrected documentation package is locally READY_FOR_REVIEW; all PO deltas remain unaccepted and no PO implementation is enabled. |
+| Current task | F07 Stage 1 — bounded PO & Approvals implementation under owner decision DR-F07-PO-001. Local implementation and verification are READY_FOR_REVIEW only; no independent acceptance or operational readiness is implied. |
 | Reference and current source | IDENTITY-03 accepted synthetic baseline [`c1c3a4e5fdd60f4ffce2865665c579571a68eec2`](https://github.com/Abdelrahman1atef/dental-shop/commit/c1c3a4e5fdd60f4ffce2865665c579571a68eec2); subsequent documentation-only acceptance and design preparation. |
 | Review state | IDENTITY-03 APPROVED for synthetic progression by independent source review and owner acceptance on 2026-12-07. ID03-R01, F-SYN-01..03 and tracked FA-30 accepted within that scope. [Review record](REVIEW_FINDINGS.md#identity-03--owner-acceptance-for-synthetic-progression-2026-12-07). Local evidence remains distinct from independent execution and CI; no operational gate closed. |
 | Firebase project registration | Owner-directed client app registrations exist in project `dental-shop-1f31a`: Customer Web `1:603405248810:web:e70ebcd8b038163f3bd653`; Android `1:603405248810:android:04135b0d00979bbc3bd653` (`com.dentalshop.customer`). No provider, OAuth, domain, email, or production authentication configuration was enabled. iOS was not registered because the repository bundle identifier is still a placeholder. |
@@ -28,7 +28,11 @@ The final finite correction set adds the authorized initial distributor-terms Ad
 
 ### Purchase Orders & Approvals controlled prerequisite (2026-12-09)
 
-The focused proposal [F07_PO_APPROVALS_CONTROLLED_DELTA_PROPOSED.md](F07_PO_APPROVALS_CONTROLLED_DELTA_PROPOSED.md) records canonical schema gaps (including the absent shared `approvals` table), PO revision/hash vector, exact S02 operation/permission map, staged evidence type extensions, and lock/test requirements. Status is PROPOSED / READY_FOR_REVIEW only. DR-F07-PROC-001 explicitly excludes PO; no PO schema/API/grants/runtime or application tests were added. Independent review and explicit acceptance of the exact package are required before dependent implementation. Roadmap remains sequence 4/10, Stage 1 Procurement; all gates remain open.
+The focused proposal [F07_PO_APPROVALS_CONTROLLED_DELTA_PROPOSED.md](F07_PO_APPROVALS_CONTROLLED_DELTA_PROPOSED.md) records the controlled scope that the owner explicitly accepted as [DR-F07-PO-001](../governance/approvals/OWNER_DECISIONS_2026-12-09_F07_PO.md) for bounded synthetic implementation. This supersedes the earlier statement that acceptance was pending; it does not imply independent acceptance, full F07 DONE or operational readiness. The implementation handoff and evidence are recorded below and in TEST_EVIDENCE. Roadmap remains sequence 4/10, Stage 1 Procurement; all gates remain open.
+
+### PO & Approvals implementation handoff (2026-12-09)
+
+F07-API-010..017 and the accepted PO-scoped F14-016/017 overlays are implemented for bounded synthetic progression and locally verified. Submission status is READY_FOR_REVIEW pending independent review. Local MySQL and Admin Web evidence, and any remaining unexecuted checks, are recorded in [TEST_EVIDENCE](TEST_EVIDENCE.md#f07-stage-1-po--approvals-bounded-implementation-2026-12-09). Owner-authored PO approval remains fail-closed pending DEP-014; quote-only submission remains fail-closed without approved source-unit equivalence. DEP-004/014/017/033 and every operational gate remain OPEN; F07-005, receiving/QC, inventory, landed cost and later stages are not implemented. CAT-B02 remains NOT RUN; F02-API-015/022/023 remain policy BLOCKED.
 
 ### Focused review corrections at 96d8a1e (2026-12-09)
 

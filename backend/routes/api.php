@@ -10,6 +10,7 @@ use App\Identity\Customer\ResolveFirebaseIdentity;
 use App\Purchasing\DistributorController;
 use App\Purchasing\DistributorQuoteController;
 use App\Purchasing\ProcurementEvidenceController;
+use App\Purchasing\PurchaseOrderController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('auth')->controller(CustomerIdentityController::class)->group(function (): void {
@@ -84,5 +85,17 @@ if (app()->environment('testing') && config('admin_identity.enabled')) {
         Route::get('distributor-quotes', 'index')->name('F07-API-006');
         Route::post('distributor-quotes', 'store')->name('F07-API-008');
         Route::get('distributor-quotes/{id}', 'show')->name('F07-API-007');
+    });
+    Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(PurchaseOrderController::class)->group(function (): void {
+        Route::get('purchase-orders', 'index')->name('F07-API-010');
+        Route::get('purchase-orders/{id}', 'show')->whereNumber('id')->name('F07-API-011');
+        Route::post('purchase-orders', 'store')->name('F07-API-012');
+        Route::patch('purchase-orders/{id}', 'update')->whereNumber('id')->name('F07-API-013');
+        Route::post('purchase-orders/{id}/submit', 'submit')->whereNumber('id')->name('F07-API-014');
+        Route::post('purchase-orders/{id}/approve', 'approve')->whereNumber('id')->name('F07-API-015');
+        Route::post('purchase-orders/{id}/reject', 'reject')->whereNumber('id')->name('F07-API-016');
+        Route::post('purchase-orders/{id}/commit', 'commit')->whereNumber('id')->name('F07-API-017');
+        Route::get('approvals', 'approvalIndex')->name('F14-API-016');
+        Route::get('approvals/{approvalId}', 'approvalShow')->whereNumber('approvalId')->name('F14-API-017');
     });
 }
