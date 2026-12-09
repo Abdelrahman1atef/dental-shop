@@ -10,10 +10,13 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ApiError, api } from "@/core/api/client";
 import { localization } from "@/core/localization";
-import { IdentityPanel } from "./IdentityPanel";
-import { identityApi, type AdminSession } from "./identityApi";
+import { IdentityPanel } from "@/app/IdentityPanel";
+import {
+  identityApi,
+  type AdminSession,
+} from "@/features/identity/identityApi";
 
-vi.mock("./identityApi", () => ({
+vi.mock("@/features/identity/identityApi", () => ({
   identityApi: {
     me: vi.fn(),
     login: vi.fn(),
@@ -109,6 +112,7 @@ it("preserves enrollment on same-session polling and detached codes until acknow
   await act(async () => {
     render(<IdentityPanel />);
   });
+  expect(identityApi.me).toHaveBeenCalled();
   await click("Set up authenticator");
   await act(async () => {
     await vi.advanceTimersByTimeAsync(60_000);

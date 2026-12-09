@@ -7,6 +7,11 @@ metadata:
 ---
 # Serializing JSON Manually in Flutter
 
+> Customer Mobile API models must follow the current S02 contracts and `05_networking_and_data_layer.md`.
+> Use the existing parsing utilities for IDs, decimals, nullability and envelope handling; do not
+> add generated serializers or permissive numeric casts to satisfy a generic example below. API
+> payloads use the approved `ApiConsumer` path; this guide does not authorize direct HTTP clients.
+
 ## Contents
 - [Core Guidelines](#core-guidelines)
 - [Workflow: Implementing a Serializable Model](#workflow-implementing-a-serializable-model)

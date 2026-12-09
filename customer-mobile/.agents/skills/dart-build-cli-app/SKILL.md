@@ -7,6 +7,11 @@ metadata:
 ---
 # Building Dart CLI Applications
 
+> This generic CLI guide does not describe the Customer Mobile Flutter application. Do not use
+> its formatting, entrypoint, dependency, or build instructions to override the mobile rules.
+> Customer Mobile uses Flutter entrypoints, the approved feature architecture, and no automatic
+> formatter; consult the scoped mobile rules and workflow instead.
+
 ## Contents
 - [Project Setup & Architecture](#project-setup--architecture)
 - [Argument Parsing & Command Routing](#argument-parsing--command-routing)

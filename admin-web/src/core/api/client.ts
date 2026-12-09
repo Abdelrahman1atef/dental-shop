@@ -35,7 +35,7 @@ const pagination = z
       page.has_more === page.current_page < page.last_page,
   );
 
-const failure = z.object({
+export const apiFailureSchema = z.object({
   status: z.literal(false),
   message: z.string(),
   code: z.string().regex(/^[A-Z][A-Z0-9_]*$/),
@@ -58,7 +58,7 @@ export interface ApiBinaryResult {
 }
 
 export type Pagination = z.infer<typeof pagination>;
-export type ApiFailure = z.infer<typeof failure>;
+export type ApiFailure = z.infer<typeof apiFailureSchema>;
 export interface ApiSuccess<T> {
   status: true;
   message: string;
@@ -130,7 +130,7 @@ function normalize(error: unknown, method: Method): ApiError {
   const response = error.response;
   if (!response) return new ApiError("network", method);
 
-  const result = failure.safeParse(response.data);
+  const result = apiFailureSchema.safeParse(response.data);
   return new ApiError(
     result.success ? "http" : "contract",
     method,
@@ -263,7 +263,7 @@ export const api = {
     } catch (error) {
       if (axios.isAxiosError(error) && error.response?.data instanceof Blob) {
         try {
-          const parsed = failure.safeParse(
+          const parsed = apiFailureSchema.safeParse(
             JSON.parse(await error.response.data.text()),
           );
           if (parsed.success) {

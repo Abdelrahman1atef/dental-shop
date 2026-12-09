@@ -1,5 +1,10 @@
 # Workflow: Implementing Live Streaming (Broadcaster & Viewer) with VideoSDK
 
+> **Conditional provider workflow:** this template does not authorize a VideoSDK or
+> other external provider integration. Use it only when a task's current owner decision
+> explicitly approves that provider, data flow, credentials and operational boundary.
+> Otherwise follow the existing local architecture and do not add provider code.
+
 This workflow serves as a reusable architectural template for building live streaming features in Flutter using **VideoSDK** for WebRTC (audio/video transmission) and a WebSocket service (like **Pusher**) for real-time interactions (e.g., chat, likes, live interactions). 
 
 ## 1. Architectural Overview

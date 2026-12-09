@@ -1,5 +1,12 @@
 # Project Discovery & Phases — Full-Context Build Workflow
 
+> **Applicability:** this is a generic new-project planning workflow. For this existing
+> monorepo, repository source, approved feature documents and owner-supplied context are
+> valid inputs; do not block scoped maintenance or implementation waiting for the user to
+> provide one of the artifact types below. Follow root `AGENTS.md`, current feature
+> authority and effective API/database contracts first. This workflow does not authorize
+> writing a project-wide `phases.md` for an unrelated task.
+
 > **Trigger**: say **"discover project"**, **"build phases"**, **"read brd"**, **"project setup"**,
 > **"create phases"** — or run this workflow at the very start of a new project (or when a major
 > requirements update arrives).

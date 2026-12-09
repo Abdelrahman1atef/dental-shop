@@ -18,6 +18,22 @@ use Throwable;
 
 final class ApiExceptionTest extends TestCase
 {
+    public function test_shared_golden_failure_envelope_matches_the_actual_exception_renderer(): void
+    {
+        Route::get('/api/v1/architecture-golden-failure', function (): never {
+            abort(403);
+        });
+
+        $golden = json_decode(file_get_contents(dirname(__DIR__, 3).'/docs/architecture/golden/api-error-envelope-v1.json'), true, flags: JSON_THROW_ON_ERROR);
+        $response = $this->getJson('/api/v1/architecture-golden-failure', ['Accept-Language' => 'en']);
+
+        $response->assertForbidden()->assertJsonPath('status', $golden['status'])
+            ->assertJsonPath('code', $golden['code'])->assertJsonPath('data', $golden['data']);
+        self::assertSame(array_keys($golden), array_keys($response->json()));
+        self::assertNotSame('', $response->json('message'));
+        self::assertTrue(Str::isUuid($response->headers->get('X-Request-ID')));
+    }
+
     public static function failures(): array
     {
         return [

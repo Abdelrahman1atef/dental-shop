@@ -26,6 +26,7 @@ test-results/
 .DS_Store
 Thumbs.db
 /output/
+/.architecture-runs/
 
 # Local database files and delivery archives
 *.sqlite

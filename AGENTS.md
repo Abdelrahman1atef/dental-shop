@@ -97,7 +97,7 @@ For each assigned UI feature, read the [owner-supplied Figma CSS export review](
 
 ## Mandatory architecture regression gate (owner instruction — 2026-12-09)
 
-Read [architecture regression rules](.agents/rules/global/10-architecture-regression.md) before changing code, dependencies, contracts, tests or architecture rules. Execute the affected architecture suite in addition to applicable unit, integration, contract, security and regression checks. Rule conformance must be demonstrated by executable checks where practical, not by documentation alone. Preserve the approved architecture and Flutter-specific conventions. Until the initial executable baseline is implemented and independently reviewed, report the architecture gate as NOT RUN or BLOCKED, never PASS. This rule does not authorize a feature, architecture change, CI or deployment.
+Read [architecture regression rules](.agents/rules/global/10-architecture-regression.md) before changing code, dependencies, contracts, tests or architecture rules. Execute the affected architecture suite in addition to applicable unit, integration, contract, security and regression checks. Rule conformance must be demonstrated by executable checks where practical, not by documentation alone. Preserve the approved architecture and Flutter-specific conventions. The ARCH-BASELINE-01 executable baseline has local evidence recorded in `docs/development/TEST_EVIDENCE.md`; report local check statuses precisely. Independent acceptance is pending, so do not report overall architecture acceptance until that review. This rule does not authorize a feature, architecture change, CI or deployment.
 
 ## Verification standard and active architecture baseline
 

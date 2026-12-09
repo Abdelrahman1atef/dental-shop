@@ -7,6 +7,12 @@ metadata:
 ---
 # Implementing Dart and Flutter Test Coverage
 
+> **Customer Mobile applicability:** this is a generic coverage reference, not the app's
+> test or architecture contract. Use the existing `flutter_test` suite and repository
+> fakes. Do not add `mockito`, generated mocks, a coverage dependency, or a coverage
+> pipeline unless a separately scoped task requires and approves it. Keep coverage
+> collection local and opt-in; it is not part of the unified architecture check.
+
 ## Contents
 - [Testing Fundamentals](#testing-fundamentals)
 - [Coverage Directives](#coverage-directives)

@@ -5,6 +5,10 @@ description: Load when writing or reviewing any Dart file — applies Global Rul
 
 # Skill: Global Rule 13 — Code Style & Quality
 
+> For Customer Mobile, the required analyzer command is `flutter analyze`. The generic
+> `dart analyze` wording below does not replace the Flutter project command. Do not run
+> automatic formatting; see `09_coding_standards_quality.md`.
+
 Source: `.agents/rules/00_global_rules.md` §13.
 
 ## The Rule

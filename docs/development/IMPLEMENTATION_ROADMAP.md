@@ -182,4 +182,4 @@ The finite correction pass adds the existing-capability distributor terms initia
 
 ## Cross-cutting verification support — ARCH-BASELINE-01 (2026-12-09)
 
-[Testing standard](TESTING_AND_ARCHITECTURE_STANDARD.md) and [implementation task](ARCH_BASELINE_01_IMPLEMENTATION.md) record owner-authorized local architecture/meta-check baseline. OPEN / NOT RUN until implemented; independent review required. Support task does not change sequence 4/10 or authorize F06/next business stage. Keep existing PO correction scope and gates.
+[Testing standard](TESTING_AND_ARCHITECTURE_STANDARD.md), [implementation task](ARCH_BASELINE_01_IMPLEMENTATION.md), and [rule-to-test matrix](../architecture/architecture-test-matrix.md) record the owner-authorized local architecture/meta-check baseline. Implementation and local suites are complete and **READY_FOR_REVIEW**; independent review remains pending. Existing Flutter view/widget composition and full-app web-format findings are listed in TEST_EVIDENCE. This support task does not change business roadmap sequence 4/10 or authorize F06/next business stage. Keep existing PO correction scope and gates.

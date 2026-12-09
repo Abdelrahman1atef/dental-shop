@@ -7,6 +7,8 @@ metadata:
 ---
 # Testing and Mocking Dart Applications
 
+> **Not applicable to Customer Mobile.** The app's approved rules require `flutter_test` and existing hand-written fakes. Do not add `mockito`, `build_runner`, generated mocks, or generated state/model artifacts. This generic reference must not override the mobile architecture rules.
+
 ## Contents
 - [Structuring Code for Testability](#structuring-code-for-testability)
 - [Managing Dependencies](#managing-dependencies)

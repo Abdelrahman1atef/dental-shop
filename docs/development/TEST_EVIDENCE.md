@@ -1166,3 +1166,43 @@ Validation actually run from the repository root: `python docs/audit/validate_do
 ## ARCH-BASELINE-01 — documentation only (2026-12-09)
 
 Source review at f0d1850f4248b781a13221a8f28dbb916051668a and external xcross 2b4f55fa418a2a69fd47c774be13443f11ec310b; non-truncated tracked inventories recorded in [verification source inventory](TEST_VERIFICATION_SOURCE_INVENTORY.md). [Testing standard](TESTING_AND_ARCHITECTURE_STANDARD.md) and [implementation brief](ARCH_BASELINE_01_IMPLEMENTATION.md) prepared. No application/test implementation, local test execution, migration, build, browser, CI or operational check performed; all new architecture/meta-check execution NOT RUN. No earlier test results upgraded.
+## ARCH-BASELINE-01 implementation (2026-12-09)
+
+**Disposition:** `READY_FOR_REVIEW` for the architecture verification support task. Local execution only; independent review/acceptance remains pending. Roadmap remains sequence 4/10. Baseline was synchronized `main` at `5287b18e14bac48c2ad90b9c97f9d7ebcfa83fbe` (`HEAD == origin/main` before edits). The final source SHA and all-scope runner report are recorded at commit handoff.
+
+### Implemented verification coverage
+
+- `ARCH-BE-001..003`: Laravel source discovery, PHP syntax parsing and business/HTTP dependency checks, with valid/invalid fixture tests.
+- `ARCH-WEB-001..006`: AST-based import graph/source checks independently for Admin Web and Customer Web. The Admin Web `IdentityPanel` composition aggregate was moved from `features/identity` to `src/app` to align the actual graph with S04; its imports and existing tests were updated, with no behavior change.
+- `ARCH-MOB-001..005`: Dart AST source discovery, syntax/import/cycle checks and positive/negative fixtures, using the already locked `analyzer` package as a direct test-only dependency. No production Flutter dependency changed.
+- `ARCH-CONTRACT-001`: a shared synthetic API failure envelope is consumed by Laravel's actual response renderer, both React Zod schemas and Flutter's actual Dio mapper, with malformed-contract tests.
+- `ARCH-WF-001..005`, `ARCH-RUN-001..003`, `META-INVENTORY`: runner scope/failure/no-op/manual-only checks, current result reporting, Windows batch dispatch and a test proving each of the 112 current instruction files appears exactly once in the generated matrix.
+- Comprehensive source inventory: 112 instruction documents (29 rules, 56 skills, 23 workflows, 4 `AGENTS.md` files), with S01–S05 authority traced separately in [the matrix](../architecture/architecture-test-matrix.md). No xcross source code, copied test code or dependency was added.
+
+### Actual local runs
+
+| Command | Result |
+| --- | --- |
+| `composer test` from `backend/` | Exit 0; project PHPUnit runner: 112 tests, 21 passed, 91 skipped, 67 assertions. The repository runner reports the aggregate skip count but did not emit individual skip reasons. No MySQL business test profile was enabled for this architecture-support task. |
+| `php artisan test --testsuite=Architecture` | Exit 0; 5 tests, 9 assertions. |
+| `php artisan test tests/Feature/ApiExceptionTest.php` | Exit 0; 12 tests, 46 assertions, including actual response-renderer golden contract. |
+| `php -l` on the three changed PHP test files; `vendor/bin/pint` then `vendor/bin/pint --test` on those files | Syntax checks passed. The first Pint check identified three normal formatting fixers; targeted Pint corrected only the changed tests, and the repeated check passed. |
+| `npm test -- --reporter=dot --maxWorkers=1` from `admin-web/` | Exit 0; 108 tests in 10 files. Includes TypeScript architecture AST self-tests and the actual client golden test. A prior default-worker attempt under host memory pressure exited 1 with 17 failures, led by 5-second IdentityContinuity timeouts; the affected continuity suite passed in the serial run after its mock path was aligned with the moved composition component. |
+| Customer Web full-suite runs | An earlier `npm test -- --reporter=dot` exited 0 with 32 tests in 7 files before a type-only `ApiFailure` inference correction. On the current source, `npm test -- --reporter=dot --maxWorkers=1` exited 1: 13 passed, 3 timed out at 5 seconds, and a Vitest fork worker failed to start; only 16 tests across six files were reported before the worker error. The current-source `test:arch` and golden suites pass in the all-scope runner; lint, typecheck, build and changed-file formatting also pass. Host memory was 80–95% during these repeated runs. Treat the complete Customer Web current-source suite as **NOT CONFIRMED** due process/worker timeouts, not as a code pass. |
+| `npm run lint && npm run typecheck && npm run build` in both React apps | Exit 0 in each app. Vite emitted existing Rollup/Zod annotation warnings; Customer Web also emitted its existing >500 kB bundle-size warning. |
+| Changed-file Prettier checks in both React apps | Exit 0 for every changed TS/TSX file. Full-app `npm run format:check` exited 1 on existing untouched files: Admin `src/features/purchasing/purchaseOrderApi.ts`, `PurchaseOrderPanel.test.tsx`, `PurchaseOrderPanel.tsx`; Customer `src/App.identity.test.tsx`, `src/App.tsx`, `src/core/api/client.test.tsx`. These unrelated format deviations were not rewritten. |
+| `flutter analyze` from `customer-mobile/` | Exit 0; “No issues found” (317.6 seconds). |
+| `flutter test` from `customer-mobile/` | Exit 0; 63 tests passed, including architecture and shared-golden tests. |
+| `python -m unittest discover -s scripts/architecture -p 'test_*.py' -v` | Exit 0; 8 runner/source-inventory regression tests passed. |
+| `python scripts/architecture/source_inventory.py` | Exit 0; generated matrix contains 112 instruction sources. |
+
+`flutter pub get --offline` resolved the existing locked `analyzer` 10.0.1 as a direct development-only dependency; it did not upgrade package versions. Flutter tooling auto-added platform/build excludes to `analysis_options.yaml`; that incidental change was restored. No Dart/Flutter formatter or code generator was run, in accordance with mobile rules.
+
+`python scripts/architecture/verify_architecture.py --scope all` previously exited 0 with **13/13 checks PASS**: backend architecture/API golden; Admin Web; Customer Web; Flutter; the three documentation/OpenAPI/foundation validators; backend, Admin, Customer and Flutter contract goldens; and runner/meta tests. A final re-run is performed after the runner's Flutter commands were changed to `--no-pub`, avoiding SDK auto-migration of tracked Flutter settings. The machine-readable `.architecture-runs/latest.json` records each run timestamp, pre-commit baseline SHA, diff fingerprint, check names and exact exits. The runner executes only local source/tests/docs checks, no CI or browser.
+
+### Open findings and exclusions
+
+- Three existing Flutter composition deviations remain open and are named in [the matrix](../architecture/architecture-test-matrix.md): `features/intro/presentation/widgets/language_bottom_sheet.dart` directly reads/builds Cubit state in a Widget; `features/auth/presentation/views/firebase_customer_auth_view.dart` hosts a listener/builder in a View; `features/auth/presentation/views/firebase_customer_identity_settings_view.dart` hosts state builders in a View. They were not refactored or allowlisted in this baseline.
+- The two full-app Prettier checks remain failed on the unrelated files listed above; changed-file format checks pass.
+- No business MySQL migration/clean-upgrade/rollback/race, Flutter APK/build, Customer Web/Flutter UI browser/device run, CI dispatch, deployment, provider/live service, production log/storage/scanner or operational gate was exercised. Browser journeys are explicitly prohibited by root `AGENTS.md`; Flutter APK is not required for this static/test-support task.
+- No change to approved feature contracts, business rules, grants, production capability, F07/PO behavior, or open operational decisions. Existing seven historical F01 semantic differences were not modified.

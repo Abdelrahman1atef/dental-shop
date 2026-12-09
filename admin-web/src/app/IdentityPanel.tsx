@@ -2,8 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { api, ApiError } from "@/core/api/client";
-import { identityApi } from "./identityApi";
-import type { AdminSession, AuditEvent, Staff } from "./identityApi";
+import { identityApi } from "@/features/identity/identityApi";
+import type {
+  AdminSession,
+  AuditEvent,
+  Staff,
+} from "@/features/identity/identityApi";
 import {
   clearDraftCatalogIntents,
   DraftCatalog,

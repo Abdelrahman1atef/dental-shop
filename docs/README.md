@@ -38,3 +38,5 @@ Read the owner and Governance sources above first, then the [approved stack](Den
 - [Testing and Architecture Verification Standard](development/TESTING_AND_ARCHITECTURE_STANDARD.md)
 - [Verification source inventory](development/TEST_VERIFICATION_SOURCE_INVENTORY.md)
 - [ARCH-BASELINE-01 implementation brief](development/ARCH_BASELINE_01_IMPLEMENTATION.md)
+- [Architecture rule-to-test matrix](architecture/architecture-test-matrix.md)
+- Local runner: `python scripts/architecture/verify_architecture.py --scope all` (or `backend`, `admin-web`, `customer-web`, `customer-mobile`, `contracts`, `meta`); produces a fresh local-only report in `.architecture-runs/`.

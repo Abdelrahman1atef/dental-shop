@@ -4,6 +4,11 @@ trigger: always_on
 
 # 04. State Management with Cubit and StateStatus
 
+> **Terminology and precedence:** despite this legacy filename, Customer Mobile uses
+> Cubit only for feature state. `BlocBuilder`/`BlocListener` are Flutter widget APIs that
+> can observe a Cubit; do not introduce event-driven `Bloc` classes. The master rule
+> `00_global_rules.md` and `05_state_management` control any conflicting generic wording.
+
 This document defines how to manage the application state using `flutter_bloc` and the `StateStatus` class for status tracking.
 
 ---

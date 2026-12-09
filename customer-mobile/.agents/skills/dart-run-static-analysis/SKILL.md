@@ -7,6 +7,8 @@ metadata:
 ---
 # Analyzing and Fixing Dart Code
 
+> Customer Mobile verification: use `flutter analyze` and `flutter test`. Its scoped rules prohibit automatic formatting; do not run `dart format` or formatter MCP tools for this app. Generic formatter examples apply only to other projects that explicitly permit formatting.
+
 ## Contents
 - [Analysis Configuration](#analysis-configuration)
 - [Diagnostic Suppression](#diagnostic-suppression)
@@ -54,7 +56,7 @@ Use this workflow to resolve outdated API usages, apply quick fixes, and migrate
 - [ ] 2. Review the proposed fixes to ensure they align with the intended architecture.
 - [ ] 3. If additional fixes are required, verify that the corresponding linter rules are enabled in `analysis_options.yaml`.
 - [ ] 4. Apply the fixes using the `dart_fix` MCP tool or CLI command `dart fix --apply`.
-- [ ] 5. Format the modified code using the `dart_format` MCP tool or CLI command `dart format .`.
+- [ ] 5. Format only when the target project's own rules permit it. Customer Mobile is excluded.
 - [ ] 6. Run the static analysis workflow to verify all diagnostics are resolved.
 
 ## Examples

@@ -553,3 +553,18 @@ No schema, route or grant changed in this correction pass. Prior distributor sco
 ## ARCH-BASELINE-01 — verification source review (2026-12-09)
 
 [Testing standard](TESTING_AND_ARCHITECTURE_STANDARD.md) consolidates current local test policy and xcross-inspired independent checker, workflow and golden-contract tests. [Inventory](TEST_VERIFICATION_SOURCE_INVENTORY.md) is a tracked-tree snapshot, not executed evidence. Current source lacks a dedicated cross-app architecture/meta-test baseline; [implementation brief](ARCH_BASELINE_01_IMPLEMENTATION.md) requires actual checks, rule reconciliation and negative fixtures. OPEN, no independent runtime verification. Existing PO correction findings remain applicable.
+
+## ARCH-BASELINE-01 — implementation and local acceptance handoff (2026-12-09)
+
+The owner-authorized implementation adds executable architecture checks for Laravel, both React applications and Flutter; checker and runner self-tests; shared API error-envelope goldens; a local scoped verification runner; and a rule-to-test matrix covering all 112 current instruction sources. Exact commands and results are in [TEST_EVIDENCE](TEST_EVIDENCE.md#arch-baseline-01-implementation-2026-12-09). Local status: **READY_FOR_REVIEW**; no independent acceptance is claimed.
+
+| Finding / residual | Local disposition | Evidence / limit |
+| --- | --- | --- |
+| ARCH-G01..06 — app/checker/workflow/contract baseline | Implemented and locally executed. | See machine-readable `.architecture-runs/latest.json` from the final all-scope run and source matrix. Full Laravel suite has environment-dependent skips; no MySQL business suite or browser was run. |
+| INS-AUDIT — rule/skill/workflow consistency | Current 112-source inventory mapped; stale generic Flutter guidance qualified for this app. | Matrix source drift test passed. This maps each instruction file and static/runtime/manual responsibility; it does not mean every sentence is mechanically enforced. |
+| MOB-LEGACY-01 — intro language widget owns Cubit interaction/builders | **OPEN legacy deviation.** | `customer-mobile/lib/src/features/intro/presentation/widgets/language_bottom_sheet.dart`; existing View/Section/Widget rule; not refactored in this cross-cutting baseline. |
+| MOB-LEGACY-02 — auth View contains state listener/builder | **OPEN legacy deviation.** | `customer-mobile/lib/src/features/auth/presentation/views/firebase_customer_auth_view.dart`; existing View/Section/Widget rule; no broad screen rewrite authorized. |
+| MOB-LEGACY-03 — identity-settings View contains state builders | **OPEN legacy deviation.** | `customer-mobile/lib/src/features/auth/presentation/views/firebase_customer_identity_settings_view.dart`; same scope limit. |
+| WEB-FORMAT-01 — full-app Prettier checks | **FAIL on existing unrelated files; changed files PASS.** | Admin Purchasing PO files and older Customer Web files listed in TEST_EVIDENCE. Do not interpret as an architecture checker failure. |
+
+Root `AGENTS.md` prohibits browser test journeys. Flutter formatting is prohibited by the scoped mobile rule; no formatter was run for Flutter. No CI/workflow dispatch, deployment, provider access, MySQL business migration, unrelated app build or operational verification occurred. Existing PO review and all business/operational gates remain unchanged.

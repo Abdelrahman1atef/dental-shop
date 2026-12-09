@@ -51,7 +51,7 @@ const pagination = z
       page.has_more === page.current_page < page.last_page,
   );
 
-const failure = z.object({
+export const apiFailureSchema = z.object({
   status: z.literal(false),
   message: z.string(),
   code: z.string().regex(/^[A-Z][A-Z0-9_]*$/),
@@ -68,7 +68,7 @@ export interface ApiResult<T> {
 }
 
 export type Pagination = z.infer<typeof pagination>;
-export type ApiFailure = z.infer<typeof failure>;
+export type ApiFailure = z.infer<typeof apiFailureSchema>;
 export interface ApiSuccess<T> {
   status: true;
   message: string;
@@ -140,7 +140,7 @@ function normalize(error: unknown, method: Method): ApiError {
   const response = error.response;
   if (!response) return new ApiError("network", method);
 
-  const result = failure.safeParse(response.data);
+  const result = apiFailureSchema.safeParse(response.data);
   return new ApiError(
     result.success ? "http" : "contract",
     method,
@@ -202,7 +202,9 @@ async function send<T>(
       headers: {
         "If-Match": options.ifMatch,
         "Idempotency-Key": options.idempotencyKey,
-        Authorization: options.bearerToken ? `Bearer ${options.bearerToken}` : undefined,
+        Authorization: options.bearerToken
+          ? `Bearer ${options.bearerToken}`
+          : undefined,
         "X-Customer-CSRF": options.customerCsrf,
         "X-Customer-Identity-Proof": options.identityProof,
       },
@@ -273,7 +275,10 @@ export const api = {
 
 export function readCustomerCsrfCookie() {
   const name = "__Host-dental-customer-csrf=";
-  const item = document.cookie.split(";").map((value) => value.trim()).find((value) => value.startsWith(name));
+  const item = document.cookie
+    .split(";")
+    .map((value) => value.trim())
+    .find((value) => value.startsWith(name));
   return item ? decodeURIComponent(item.slice(name.length)) : undefined;
 }
 

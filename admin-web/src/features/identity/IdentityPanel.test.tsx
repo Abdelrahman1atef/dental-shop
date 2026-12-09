@@ -9,7 +9,7 @@ import {
 import { http, HttpResponse } from "msw";
 import { expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { IdentityPanel } from "./IdentityPanel";
+import { IdentityPanel } from "@/app/IdentityPanel";
 import { localization } from "@/core/localization";
 import { server } from "@/test/setup";
 

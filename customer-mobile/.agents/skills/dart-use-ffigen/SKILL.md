@@ -7,6 +7,11 @@ metadata:
 ---
 # Generating FFI Bindings using package:ffigen
 
+> **Conditional reference only:** Customer Mobile has no approved FFI implementation
+> task in its current architecture baseline. Do not introduce native bindings or run
+> generators for this app by inference. If a future approved task adds FFI, apply this
+> guidance while preserving the repository's no-auto-format Flutter convention.
+
 ## Contents
 - [Introduction](#introduction)
 - [Constraints](#constraints)

@@ -64,6 +64,20 @@ Source snapshots: Dental Shop `f0d1850f4248b781a13221a8f28dbb916051668a`; [xcros
 
 ## Dental Shop rule/skill/workflow inventory
 
+### ARCH-BASELINE-01 current implementation addendum (2026-12-09)
+
+The previous lists above are historical source snapshots. The current executable discovery is generated from root and scoped `AGENTS.md` plus all Markdown files under the six `.agents/rules`, `.agents/skills`, and `.agents/workflows` roots. It finds **112 instruction sources: 4 AGENTS files, 29 rule files, 56 skills, and 23 workflows** (the exact current counts are also in the generated [rule-to-test matrix](../architecture/architecture-test-matrix.md)). It intentionally excludes ignored owner-preview output, `storage/`, generated builds and dependencies. `scripts/architecture/test_source_matrix.py` verifies every current source appears exactly once in the matrix; newly added instruction documents fail that drift test until classified.
+
+New executable sources:
+
+- `backend/tests/Architecture/ArchitectureRules.php` and `ArchitectureRulesTest.php` — discover PHP application sources, parse them with PHP tokens and enforce the scoped HTTP/business dependency boundary with invalid/valid fixtures.
+- `tools/architecture/typescript_architecture.mjs` and `typescript_architecture.test.mjs` — TypeScript AST import graph and per-app feature/core/cross-app checks, including alias, relative, dynamic, re-export, cycle, parser-error, missing-root and false-positive fixtures.
+- `customer-mobile/test/architecture/architecture_rules_test.dart` — Dart AST source/import graph and negative fixtures; `api_error_golden_contract_test.dart` verifies the production error mapper against the shared golden.
+- `scripts/architecture/verify_architecture.py`, `test_runner.py`, `source_inventory.py`, and `test_source_matrix.py` — scoped command plans, manual-only workflow checks, failure/no-op handling, Windows executable dispatch, fresh-run reporting, and source-inventory drift tests.
+- React API schema consumer goldens under each app's `src/core/api/architecture_contract.test.ts`; Laravel's `ApiExceptionTest` exercises the actual response renderer against the same shared JSON fixture.
+
+Current local execution is captured in [TEST_EVIDENCE](TEST_EVIDENCE.md#arch-baseline-01-implementation-2026-12-09). It is not independent execution or CI. Three Flutter view/widget composition deviations are manually identified in the generated matrix; they remain open for separate scoped correction and are not suppressed. Browser/device testing is prohibited by root `AGENTS.md`; no rendered or WCAG claim is made. Full-app web format checks exposed pre-existing unrelated files and are reported separately from changed-file formatting.
+
 - `.agents/rules/api/00-contracts.md`
 - `.agents/rules/database/00-physical-schema.md`
 - `.agents/rules/global/00-global-and-authority.md`

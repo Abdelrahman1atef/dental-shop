@@ -7,6 +7,11 @@ metadata:
 ---
 # Writing Flutter Widget Tests
 
+> **Customer Mobile applicability:** follow this app's state-management and test rules:
+> keep orchestration in Cubits/Sections, use `flutter_test` and the existing hand-written
+> fakes, and do not add mock-generation or integration/browser/device runs without an
+> explicitly scoped task. This generic example does not authorize changing app structure.
+
 ## Contents
 - [Setup & Configuration](#setup--configuration)
 - [Core Components](#core-components)

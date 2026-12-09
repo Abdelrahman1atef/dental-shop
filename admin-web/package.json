@@ -12,7 +12,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test:arch": "node ../tools/architecture/typescript_architecture.mjs . && node --test ../tools/architecture/typescript_architecture.test.mjs && vitest run src/core/api/architecture_contract.test.ts",
+    "test": "npm run test:arch && vitest run",
     "test:e2e": "playwright test"
   },
   "dependencies": {

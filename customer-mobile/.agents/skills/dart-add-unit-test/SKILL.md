@@ -7,6 +7,8 @@ metadata:
 ---
 # Testing Dart and Flutter Applications
 
+> Customer Mobile applicability: follow `customer-mobile/.agents/rules/00_global_rules.md` and use `flutter_test`. Prefer hand-written fakes at existing interfaces. Do not add generated mocks, `build_runner`, or generated state/model code for this app. The generic pure-Dart examples below do not define this Flutter app's dependencies or architecture.
+
 ## Contents
 - [Structuring Test Files](#structuring-test-files)
 - [Writing Tests](#writing-tests)
@@ -30,13 +32,12 @@ Utilize `package:test` as the standard testing library for Dart applications.
 * Validate outcomes using the `expect()` function alongside matchers (e.g., `equals()`, `isTrue`, `throwsA()`).
 * Write asynchronous tests using standard `async`/`await` syntax. The test runner automatically waits for the `Future` to complete.
 * Manage test setup and teardown using `setUp()` and `tearDown()` callbacks.
-* If testing code that relies on dependency injection, use `package:mockito` alongside `package:test` to generate mock objects, configure fixed scenarios, and verify interactions.
+* For Customer Mobile, use existing or hand-written fakes at the approved repository/data-source boundary. Do not generate mocks.
 
 ## Executing Tests
 Select the appropriate test runner based on the project type and test location.
 
-* If working on a pure Dart project, execute tests using the `dart test` command.
-* If working on a Flutter project, execute tests using the `flutter test` command.
+* For Customer Mobile, execute tests using `flutter test`; do not substitute `dart test`.
 * If running integration tests, explicitly specify the directory path, as the default runner ignores it: `dart test integration_test` or `flutter test integration_test`.
 
 ## Test Implementation Workflow

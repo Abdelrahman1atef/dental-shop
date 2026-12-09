@@ -16,3 +16,9 @@ A new compliant feature is discovered automatically and an intentionally violati
 
 ## Delivery
 Work directly on main. Sync carefully without reset/force-push or discarding user changes; review actual diff and exact SHA; no branch/PR unless requested. Commit and push after applicable local checks, verify origin/main. Stop at READY_FOR_REVIEW (or accurate CHANGES_REQUIRED/BLOCKED); no self-approval or next stage. Owner-facing handoff Arabic, code/docs English. Preserve all exclusions and open gates in standard. No xcross copying/dependencies or CI/browser/deployment/live providers without explicit authorization.
+
+## Implementation execution record (2026-12-09)
+
+Implemented on synchronized `main` baseline `5287b18e14bac48c2ad90b9c97f9d7ebcfa83fbe`; exact resulting SHA is recorded in the owner handoff and `TEST_EVIDENCE.md`. Added PHP, TypeScript and Dart architecture checks and their negative/positive fixtures; a manual-workflow and runner regression suite; one shared API failure-envelope golden consumed by Laravel, both React apps and Flutter; a 112-source traceability matrix; and the local scoped runner. Updated the current instruction inventory and corrected derived conflicting guidance without changing approved architecture or business behavior.
+
+Local outcomes, skipped tests, the existing Flutter composition deviations, pre-existing full-app web formatting warnings, tool/build warnings and non-executed operational/browser/CI checks are recorded in [TEST_EVIDENCE](TEST_EVIDENCE.md#arch-baseline-01-implementation-2026-12-09). Disposition: **READY_FOR_REVIEW** pending independent acceptance; no self-approval or business-stage authorization is implied.

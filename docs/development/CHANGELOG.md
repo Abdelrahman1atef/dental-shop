@@ -6,6 +6,13 @@
 
 # Engineering changelog
 
+## 2026-12-09 — ARCH-BASELINE-01 local architecture verification
+
+- Added local source architecture suites for Laravel, Admin Web, Customer Web and Flutter, including valid/invalid checker fixtures, workflow/runner self-tests and shared API error-envelope golden tests against actual producers/consumers.
+- Added the scoped `python scripts/architecture/verify_architecture.py --scope ...` runner, fresh local result report, and generated rule-to-test matrix for 112 current `AGENTS.md`/rule/skill/workflow sources.
+- Corrected conflicting generic mobile guidance for Cubit-only state, Flutter commands/no-format, generated mocks/serialization, project discovery and conditional provider workflows. Moved Admin Web's identity composition panel to the app root so the source graph respects existing layer boundaries.
+- Local verification is recorded in [TEST_EVIDENCE](TEST_EVIDENCE.md#arch-baseline-01-implementation-2026-12-09). Status: READY_FOR_REVIEW, not independently accepted. Three existing Flutter view/widget composition deviations and full-app web formatting warnings remain open; no business feature, CI trigger, deployment or operational gate changed.
+
 ## 2026-12-09 — F07 Stage 1 PO implementation focused corrections
 
 - Corrected S02 list sorting/projection metadata and the API registry's reference to the owner-accepted PO controlled source; the foundation validator now accepts this exact decision-backed overlay.

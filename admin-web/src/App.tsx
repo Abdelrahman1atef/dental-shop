@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { IdentityPanel } from "@/features/identity/IdentityPanel";
+import { IdentityPanel } from "@/app/IdentityPanel";
 
 export default function App() {
   const { t, i18n } = useTranslation();

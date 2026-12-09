@@ -7,10 +7,10 @@ This document defines the mandatory pattern for implementing infinite scrolling 
 ## 1. Architecture Layers
 
 ### Domain Layer (Results)
-The API response should ideally contain metadata about pagination, but if not, the Repository should determine if there are more pages based on the list length.
+The API response is authoritative for server-backed pagination. S02 list responses expose `current_page`, `per_page`, `total`, `last_page`, and `has_more`; preserve this metadata through the repository. Do not infer the last page from a short page because filtering, authorization, or a changing dataset can make row count misleading. A non-API local adapter may infer exhaustion only when its own contract explicitly defines a fixed page size and the transport supplies no pagination metadata.
 
 ### Logic Layer (Cubit)
-The `Cubit` (or `Bloc`) is responsible for managing the `PagingController`.
+The `Cubit` is responsible for managing the `PagingController`. Do not introduce Bloc event/state architecture; the project master rule is Cubit-only.
 
 **Mandatory Patterns:**
 1.  **Initialize**: Create the `PagingController` in the Cubit.
@@ -38,13 +38,12 @@ class MyCubit extends Cubit<MyState> {
     final result = await _repository.getItems(pageKey);
     
     result.fold(
-      onSuccess: (data) {
-        final isLastPage = data.length < ConstantsManager.pageSize;
-        if (isLastPage) {
-          pagingController.appendLastPage(data);
+      onSuccess: (result) {
+        final items = result.data;
+        if (!result.pagination.hasMore) {
+          pagingController.appendLastPage(items);
         } else {
-          final nextPageKey = pageKey + 1;
-          pagingController.appendPage(data, nextPageKey);
+          pagingController.appendPage(items, result.pagination.currentPage + 1);
         }
       },
       onFailure: (error) {
