@@ -1,5 +1,21 @@
 # Test evidence
 
+### F07 Stage 1 PO controlled delta focused review corrections (2026-12-09)
+
+**Disposition:** documentation-only corrected proposal v2, READY_FOR_REVIEW; the review of `88cc0782eabf414f394deb9fcf6f9086045e5839` was YELLOW/PO-R01..R04. No PO or F14 read route, schema, permission, grant, API-index/OpenAPI operation, UI or application behavior changed. No owner acceptance is implied. Application/MySQL tests, builds, CI, browser and operational checks were **NOT RUN**.
+
+| Command/check | Actual result |
+|---|---|
+| Corrected v2 canonical JSON extraction + SHA-256, Python stdlib | PASS: exact fenced UTF-8 bytes are 999 bytes; SHA-256 `83bbd846b824ac9a1f2a10b643ea1405b5ce5425d2310a12961f734b5e697796`. |
+| Independent extraction + SHA-256, PowerShell/.NET | PASS: 999 bytes; same digest. Historical v1 digest is retained and marked superseded. |
+| `python docs/audit/validate_docs.py` | PASS, exit 0; seven inherited F01 FR-ACC-005/BR-069 literal differences remain unchanged. |
+| `python docs/audit/test_openapi_coverage.py` | PASS, exit 0; 23 tests. No proposed PO/read operation was registered. |
+| `python docs/audit/validate_foundation.py` | PASS, exit 0; 1,188 local link targets / 179 Markdown files; 274 source operations, 144 requirements/rules and 90 test references; design coverage 53/288. Operational gates remain OPEN/BLOCKED. |
+| `git diff --check` | PASS, exit 0. |
+| Changed-document secret-pattern scan | PASS, exit 0; zero sensitive-pattern matches in the changed documentation diff. |
+
+The package remains PROPOSED pending independent review and explicit owner acceptance. D-F07-01/02/05, PO evidence types/access, and PO-only F14-016/017 reads are not approved. DEP-004/014/017/033 and all operational gates remain OPEN; F07-005 absent; CAT-B02 NOT RUN; F02-API-015/022/023 policy BLOCKED.
+
 ### F07 Stage 1 Purchase Orders & Approvals controlled delta (2026-12-09)
 
 **Disposition:** documentation-only prerequisite package, PROPOSED / READY_FOR_REVIEW. Independent source review GREEN for the prior bounded distributor/evidence/quote scope is recorded separately; it does not accept PO deltas. No PO route, migration, API registry/OpenAPI path, grant, UI or runtime test was added. Application/MySQL tests, builds, CI, browser and operational checks were **NOT RUN** for this design-only boundary.

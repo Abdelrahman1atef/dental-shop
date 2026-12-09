@@ -6,6 +6,12 @@
 
 # Engineering changelog
 
+## 2026-12-09 — F07 PO controlled delta review corrections v2
+
+- Corrected the proposed immutable PO snapshot, unit/source checks, monotonic owner-authorship gate and typed proof history across draft line replacement.
+- Added type-specific same-role permission/MFA rules, a PO-only F14-016/017 historical approval read overlay, and a separate post-bind PO proof-read rule; all remain unaccepted proposals.
+- Recorded YELLOW review of `88cc078` and dispositions for PO-R01..R04. Documentation only; no schema, operation, grant, route, OpenAPI, UI or runtime behavior changed. READY_FOR_REVIEW pending independent review and explicit owner acceptance.
+
 ## 2026-12-09 — F07 Stage 1 PO & Approvals controlled delta proposal
 
 - Added one focused proposal for D-F07-01/02/05, PO-specific typed evidence, exact F07-010..017 authority mapping, canonical submission hash vector, schema/migration order and S03 lock/test requirements.

@@ -1,5 +1,9 @@
 # Implementation roadmap
 
+### Sequence 4/10 — F07 Stage 1 PO controlled-delta correction v2 (2026-12-09)
+
+Review of `88cc0782eabf414f394deb9fcf6f9086045e5839` was YELLOW. The single package [F07 PO & Approvals controlled delta v2](F07_PO_APPROVALS_CONTROLLED_DELTA_PROPOSED.md) corrects PO-R01..R04 and remains PROPOSED / READY_FOR_REVIEW. Independent review and explicit owner acceptance of the exact manifest are required before F07-010..017 or affected F14-016/017/evidence behavior. No PO or read-overlay runtime, schema, grant or OpenAPI change is present. PO & Approvals remains the current Stage 1 slice; receiving/QC, counts/adjustments and landed cost/alerts remain later work. DEP-004/014/017/033 and all operational gates remain open.
+
 ### Sequence 4/10 — F07 Stage 1 PO & Approvals prerequisite boundary (2026-12-09)
 
 The independent source review of `68e4d99bc79e182c74b4116c3e33eb3a6c0569e4` is GREEN for the bounded distributor/evidence/quote source scope; this does not establish independent test execution, operational readiness or F07 DONE. [PO & Approvals delta package](F07_PO_APPROVALS_CONTROLLED_DELTA_PROPOSED.md) is PROPOSED / READY_FOR_REVIEW. No PO routes, schema, grants or OpenAPI entries are added until exact controlled acceptance. Roadmap position is sequence 4 of 10, not a feature completion percentage. PO submission/approval is next after acceptance; receiving/QC, count/adjustment, and landed cost/alerts remain later F07/F06 stages. DEP-004/014/017/033 and all operational gates remain open.
