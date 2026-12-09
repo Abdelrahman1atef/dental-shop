@@ -328,3 +328,7 @@ Added one proposed, implementation-ready integrated design covering source trace
 - Removed a cleanup worker/claim schema because current private storage refuses deletion while evidence metadata references a blob; expiry denies access and retains the object pending DEP-017. Added the F07-004 bound-evidence replacement restriction.
 - Removed the unsupported approved-distributor quote-recording guard. Made F07-009 comparison status deterministic until DEP-033 criteria exist and removed raw pack-text mismatch as proof.
 - Documentation only. No operation registry, OpenAPI, route, grant, schema or application behavior changed. Explicit controlled owner acceptance remains required.
+
+## 2026-12-09 — ARCH-BASELINE-01 consolidated verification guidance
+
+Added testing and architecture verification standard, source inventory and implementation brief, with links and support-task status/evidence. Documentation-only; no executable test or workflow trigger changed. Preserve prior architecture gate, PO correction obligations and all operational exclusions.

@@ -32,3 +32,9 @@ Read the owner and Governance sources above first, then the [approved stack](Den
 - [Foundation report](development/FOUNDATION_SETUP_REPORT.md)
 - [Implementation sequence](development/IMPLEMENTATION_ROADMAP.md)
 - [Project status](development/PROJECT_STATUS.md), [task register](development/TASK_REGISTER.md), [engineering changelog](development/CHANGELOG.md), [test evidence](development/TEST_EVIDENCE.md) and [review findings](development/REVIEW_FINDINGS.md)
+
+## Testing and architecture verification
+
+- [Testing and Architecture Verification Standard](development/TESTING_AND_ARCHITECTURE_STANDARD.md)
+- [Verification source inventory](development/TEST_VERIFICATION_SOURCE_INVENTORY.md)
+- [ARCH-BASELINE-01 implementation brief](development/ARCH_BASELINE_01_IMPLEMENTATION.md)

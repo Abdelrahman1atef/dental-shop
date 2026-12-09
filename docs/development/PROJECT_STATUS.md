@@ -126,3 +126,7 @@ The prior READY_FOR_REVIEW submission at `2fd5f2732eab8a43f8ce765dc876fdbf720753
 ## F07 Stage 1 — corrected controlled proposal (2026-12-08)
 
 The quote/evidence prerequisite package was corrected after source reconciliation. It now specifies class F for F14-034..036 (034 is F+I), exact PERM-05 plus operation capabilities and parent-read capabilities, canonical pagination response keys, replay DTO variants that never expose a handle or file metadata on replay, and 401/403/404 boundaries. Expired evidence is denied with no physical deletion/cleanup worker pending DEP-017. Quote recording has no invented distributor-approval precondition. F07-009 comparison output remains unknown until versioned DEP-033 criteria; raw pack text mismatch is not proof. F07-004 cannot replace/clear an existing evidence link without a reviewed typed history delta. These remain proposals; no new operation IDs/routes/grants/schema are registered. Explicit controlled acceptance remains the stop condition.
+
+## Architecture verification support task — 2026-12-09
+
+Owner authorized architecture tests and adoption of applicable testing ideas from xcross. [Testing standard](TESTING_AND_ARCHITECTURE_STANDARD.md), [source inventory](TEST_VERIFICATION_SOURCE_INVENTORY.md) and [ARCH-BASELINE-01 brief](ARCH_BASELINE_01_IMPLEMENTATION.md) are committed documentation. Architecture/meta-check implementation OPEN; execution NOT RUN; independent acceptance pending. Roadmap remains 4/10 and PO-IMP-R01..R06 correction obligations remain separate. No new business slice or gate closure.

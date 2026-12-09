@@ -1137,3 +1137,7 @@ This was a documentation-only correction against the current synchronized `main`
 - No independent execution is claimed. Operational gates remain OPEN; CAT-B02 remains NOT RUN; F02-API-015/022/023 remain policy BLOCKED.
 
 Validation actually run from the repository root: `python docs/audit/validate_docs.py` exited 0 with seven inherited F01 FR-ACC-005/BR-069 literal differences (F01 unchanged); `python docs/audit/test_openapi_coverage.py` exited 0 (23 tests); `python docs/audit/validate_foundation.py` exited 0 (1,156 local links across 177 Markdown files; 274 source operations; expected release gates OPEN/BLOCKED); `git diff --check` exited 0 after removing one trailing blank line. Changed-document secret-pattern scan for private-key headers and common cloud/API credential assignments found 0 matches. No test was added or run because this is a documentation-only prerequisite correction.
+
+## ARCH-BASELINE-01 — documentation only (2026-12-09)
+
+Source review at f0d1850f4248b781a13221a8f28dbb916051668a and external xcross 2b4f55fa418a2a69fd47c774be13443f11ec310b; non-truncated tracked inventories recorded in [verification source inventory](TEST_VERIFICATION_SOURCE_INVENTORY.md). [Testing standard](TESTING_AND_ARCHITECTURE_STANDARD.md) and [implementation brief](ARCH_BASELINE_01_IMPLEMENTATION.md) prepared. No application/test implementation, local test execution, migration, build, browser, CI or operational check performed; all new architecture/meta-check execution NOT RUN. No earlier test results upgraded.
