@@ -7195,6 +7195,19 @@
               ],
               "default": "id"
             }
+          },
+          {
+            "name": "sort_direction",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "default": "desc"
+            }
           }
         ],
         "responses": {
@@ -7229,7 +7242,7 @@
                     "data": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/PurchaseOrder"
+                        "$ref": "#/components/schemas/PurchaseOrderList"
                       }
                     },
                     "pagination": {
@@ -8258,6 +8271,19 @@
                 "decided_at"
               ],
               "default": "id"
+            }
+          },
+          {
+            "name": "sort_direction",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "default": "desc"
             }
           }
         ],
@@ -10123,7 +10149,7 @@
           "data": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/PurchaseOrder"
+              "$ref": "#/components/schemas/PurchaseOrderList"
             }
           },
           "pagination": {
@@ -10246,7 +10272,9 @@
       "DecisionInput": {
         "type": "object",
         "additionalProperties": false,
-        "required": [],
+        "required": [
+          "reason"
+        ],
         "properties": {
           "reason": {
             "type": "string",
@@ -10459,6 +10487,76 @@
               "null"
             ],
             "pattern": "^[1-9][0-9]{0,19}$"
+          }
+        }
+      },
+      "PurchaseOrderList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "po_number",
+          "distributor_id",
+          "status",
+          "owner_approval_id",
+          "committed_at",
+          "currency",
+          "version",
+          "items"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "po_number": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50
+          },
+          "distributor_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "submitted",
+              "approved",
+              "committed",
+              "partially_received",
+              "received",
+              "cancelled"
+            ]
+          },
+          "owner_approval_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "committed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "currency": {
+            "const": "EGP"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4294967295
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/POLine"
+            }
           }
         }
       }

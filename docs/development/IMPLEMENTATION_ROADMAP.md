@@ -1,5 +1,9 @@
 # Implementation roadmap
 
+### Sequence 4/10 — F07 Stage 1 PO focused implementation corrections (2026-12-09)
+
+Independent source review of `56fd3a39b6ba936c6315ba6ad6ad7da1892656a8` returned YELLOW / CHANGES_REQUIRED for PO-IMP-R01..R06. The owner-authorized v2 implementation has received a focused local correction and is again submitted READY_FOR_REVIEW, not approved/DONE. Evidence is in [TEST_EVIDENCE](TEST_EVIDENCE.md#f07-stage-1-po-focused-implementation-corrections-2026-12-09). The previous distributor/evidence/quote scope remains accepted for synthetic progression. Stage 1 is still PO & Approvals; Stage 2 receiving/QC, Stage 3 counts/adjustments and Stage 4 landed cost/alerts remain future work. No percentage-complete or launch-readiness claim is made. DEP-004/014/017/033 and all operational gates remain OPEN; CAT-B02 NOT RUN; F02-API-015/022/023 policy BLOCKED.
+
 ### Sequence 4/10 — F07 Stage 1 PO controlled-delta correction v2 (2026-12-09)
 
 Review of `88cc0782eabf414f394deb9fcf6f9086045e5839` was YELLOW. The single package [F07 PO & Approvals controlled delta v2](F07_PO_APPROVALS_CONTROLLED_DELTA_PROPOSED.md) corrects PO-R01..R04 and remains PROPOSED / READY_FOR_REVIEW. Independent review and explicit owner acceptance of the exact manifest are required before F07-010..017 or affected F14-016/017/evidence behavior. No PO or read-overlay runtime, schema, grant or OpenAPI change is present. PO & Approvals remains the current Stage 1 slice; receiving/QC, counts/adjustments and landed cost/alerts remain later work. DEP-004/014/017/033 and all operational gates remain open.

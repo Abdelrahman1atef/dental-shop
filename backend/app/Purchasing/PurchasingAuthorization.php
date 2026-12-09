@@ -23,10 +23,13 @@ final class PurchasingAuthorization
         abort_unless($session && $session->stage === 'active'
             && (string) $session->admin_user_id === (string) $user->id
             && (string) $session->auth_version === (string) $user->auth_version, 401);
-        $finance = $forceFinance || str_starts_with($operation, 'F14-API-03')
-            || str_starts_with($operation, 'F07-API-01')
-            || in_array($operation, ['F14-API-016', 'F14-API-017'], true)
-            || in_array($operation, ['F07-API-006', 'F07-API-007', 'F07-API-008', 'F07-API-009'], true);
+        $finance = $forceFinance || in_array($operation, [
+            'F14-API-034', 'F14-API-035', 'F14-API-036',
+            'F07-API-006', 'F07-API-007', 'F07-API-008', 'F07-API-009',
+            'F07-API-010', 'F07-API-011', 'F07-API-012', 'F07-API-013',
+            'F07-API-014', 'F07-API-015', 'F07-API-016', 'F07-API-017',
+        ], true)
+            || in_array($operation, ['F14-API-016', 'F14-API-017'], true);
         if (($finance || $user->mfa_initialized_at !== null || $this->identity->owner($user))
             && ! $this->identity->proof($session, 'mfa')) {
             $this->identity->mfaRequired();

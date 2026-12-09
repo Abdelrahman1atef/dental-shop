@@ -158,9 +158,12 @@ final class ProcurementEvidenceController
         $this->noQuery($request);
         $evidenceId = $this->decimalId($evidenceId);
         [$row, $initialStage] = DB::transaction(function () use ($request, $evidenceId): array {
+            // Establish an authenticated, currently granted finance read before
+            // probing whether this evidence ID exists. The candidate type and
+            // parent scope are checked only after this non-enumerating boundary.
+            $this->authorization->authorize($request, 'F14-API-036', ['PERM-05', 'PERM-06', 'PERM-07'], [], false, true);
             $evidence = DB::table('document_evidence')->where('id', $evidenceId)->first();
             abort_unless($evidence && in_array($evidence->document_type, self::TYPES, true), 404);
-            [$user] = $this->authorizeType($request, 'F14-API-036', $evidence->document_type);
             $stage = DB::table('procurement_evidence_staging')->where('evidence_id', $evidenceId)->first();
             $poType = str_starts_with($evidence->document_type, 'po_');
             abort_unless($stage && $stage->state === 'consumed'
@@ -169,7 +172,7 @@ final class ProcurementEvidenceController
             $parentRead = match ($evidence->document_type) {
                 'distributor_terms' => 'F07-API-002', 'quote_terms','quote_quality' => 'F07-API-007', default => 'F07-API-011'
             };
-            $this->authorizeType($request, 'F14-API-036', $evidence->document_type, $parentRead);
+            $this->authorizeContentScope($request, $evidence->document_type, $parentRead);
 
             return [$evidence, $stage];
         }, 3);
@@ -177,7 +180,7 @@ final class ProcurementEvidenceController
         abort_unless(strlen($bytes) === (int) $row->byte_size && hash_equals($row->sha256, $digest), 503);
         // Revalidate after the filesystem read so a revoked grant/session does not deliver bytes.
         DB::transaction(function () use ($request, $evidenceId, $row, $initialStage): void {
-            $this->authorizeType($request, 'F14-API-036', $row->document_type);
+            $this->authorization->authorize($request, 'F14-API-036', ['PERM-05', 'PERM-06', 'PERM-07'], [], false, true);
             $current = DB::table('document_evidence')->where('id', $evidenceId)->first();
             $stage = DB::table('procurement_evidence_staging')->where('evidence_id', $evidenceId)->first();
             abort_unless($current && hash_equals($current->sha256, $row->sha256)
@@ -191,7 +194,7 @@ final class ProcurementEvidenceController
             $parentRead = match ($current->document_type) {
                 'distributor_terms' => 'F07-API-002', 'quote_terms','quote_quality' => 'F07-API-007', default => 'F07-API-011'
             };
-            $this->authorizeType($request, 'F14-API-036', $current->document_type, $parentRead);
+            $this->authorizeContentScope($request, $current->document_type, $parentRead);
             $this->audit($request, request()->attributes->get('purchasingUser'),
                 'procurement.evidence_downloaded', $evidenceId,
                 ['operation' => 'F14-API-036', 'mime_type' => $current->mime_type]);
@@ -211,8 +214,17 @@ final class ProcurementEvidenceController
             return DB::table('distributors')->where('terms_document_id', $id)->exists();
         }
         if ($type === 'po_line_source') {
-            return DB::table('purchase_order_lines')->where('source_document_id', $id)->exists()
-                && DB::table('purchase_order_line_evidence_history')->where('evidence_id', $id)->exists();
+            $matches = DB::table('purchase_order_line_evidence_history as history')
+                ->join('document_evidence as evidence', 'evidence.id', '=', 'history.evidence_id')
+                ->where('history.evidence_id', $id)
+                ->where('evidence.document_type', 'po_line_source')
+                ->whereColumn('history.evidence_sha256', 'evidence.sha256')
+                ->whereColumn('history.bound_by', 'evidence.provided_by_admin_id')
+                ->count();
+
+            // A single immutable parent/SKU binding authorizes historical proof
+            // after the editable current line no longer references that ID.
+            return $matches === 1;
         }
         if ($type === 'po_owner_decision') {
             return DB::table('approvals')->where('evidence_id', $id)->where('subject_type', 'purchase_order')->exists();
@@ -238,6 +250,21 @@ final class ProcurementEvidenceController
 
         return $this->authorization->authorize($request, $operation, $permissions,
             $parentRead === null ? [] : [$parentRead], $type === 'po_owner_decision', true);
+    }
+
+    private function authorizeContentScope(Request $request, string $type, string $parentRead): void
+    {
+        $permissions = match ($type) {
+            'distributor_terms', 'quote_terms', 'quote_quality' => ['PERM-05'],
+            'po_line_source' => ['PERM-06'],
+            'po_owner_decision' => ['PERM-07'],
+            'po_commitment' => ['PERM-06', 'PERM-07'],
+            default => abort(404),
+        };
+        $ownerOnly = $type === 'po_owner_decision';
+        $user = $request->attributes->get('purchasingUser');
+        abort_unless($user && $this->identity()->currentPurchasingGrant($user, 'F14-API-036', $permissions,
+            [$parentRead], $ownerOnly), 404);
     }
 
     private function multipart(Request $request): void

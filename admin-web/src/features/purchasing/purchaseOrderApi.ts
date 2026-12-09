@@ -36,6 +36,7 @@ const po = z.strictObject({
   items: z.array(line),
   commitment_evidence_id: id.nullable(),
 });
+const poList = po.omit({ commitment_evidence_id: true });
 const approval = z.strictObject({
   id,
   subject_type: z.literal("purchase_order"),
@@ -63,6 +64,7 @@ const evidenceTypes = [
   "po_commitment",
 ] as const;
 export type PurchaseOrder = z.infer<typeof po>;
+export type PurchaseOrderListItem = z.infer<typeof poList>;
 export type PurchaseOrderApproval = z.infer<typeof approval>;
 
 export const purchaseOrderApi = {
@@ -71,12 +73,13 @@ export const purchaseOrderApi = {
       page: number;
       per_page: number;
       sort_by: "id" | "created_at";
+      sort_direction?: "asc" | "desc";
       distributor_id?: string;
       status?: PurchaseOrder["status"];
       search?: string;
     },
     signal?: AbortSignal,
-  ) => api.list("/admin/purchase-orders", paginated(po), { query, signal }),
+  ) => api.list("/admin/purchase-orders", paginated(poList), { query, signal }),
   detail: (orderId: string, signal?: AbortSignal) =>
     api.get(`/admin/purchase-orders/${id.parse(orderId)}`, success(po), {
       signal,
@@ -143,7 +146,7 @@ export const purchaseOrderApi = {
         : action === "approve" || action === "reject"
           ? z
               .strictObject({
-                reason: z.string().max(500).optional(),
+                reason: z.string().max(500),
                 evidence_id: id.nullable().optional(),
               })
               .parse(body)

@@ -1322,10 +1322,11 @@
       "method": "GET",
       "path": "/admin/purchase-orders",
       "flags": "F; L",
-      "request": "`{distributor_id?:id,status?:enum(draft,submitted,approved,committed,partially_received,received,cancelled),search?:s100,sort_by?:enum(id,created_at)}`",
-      "response": "`L(PO)` — 200",
+      "request": "`{distributor_id?:id,status?:enum(draft,submitted,approved,committed,partially_received,received,cancelled),search?:s100,sort_by?:enum(id,created_at),sort_direction?:enum(asc,desc),page?:int,per_page?:int}`",
+      "response": "`L(PO List)` — 200; list projection omits commitment_evidence_id",
       "guardsAndTraceability": "authorized projection and filters only; FR-PUR-001; PERM-06/07",
-      "sourceLine": 400
+    "sourceLine": 400,
+    "controlledSource": "development/F07_PO_APPROVALS_CONTROLLED_DELTA_PROPOSED.md"
     },
     {
       "operationId": "F07-API-011",
@@ -2961,10 +2962,11 @@
       "method": "GET",
       "path": "/admin/approvals",
       "flags": "A; L",
-      "request": "`{subject_type?:s40,subject_id?:id,decision?:enum(approved,rejected),sort_by?:enum(id,decided_at)}`",
+      "request": "`{subject_type?:s40,subject_id?:id,decision?:enum(approved,rejected),sort_by?:enum(id,decided_at),sort_direction?:enum(asc,desc),page?:int,per_page?:int}`",
       "response": "`L(Approval)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-AUD-004; scoped domain grant; finance subject F",
-      "sourceLine": 584
+    "sourceLine": 584,
+    "controlledSource": "development/F07_PO_APPROVALS_CONTROLLED_DELTA_PROPOSED.md"
     },
     {
       "operationId": "F14-API-017",

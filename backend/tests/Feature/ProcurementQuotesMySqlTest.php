@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Identity\AdminIdentity;
+use App\Purchasing\PurchaseOrderController;
+use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -10,6 +12,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Tests\TestCase;
 
 final class ProcurementQuotesMySqlTest extends TestCase
@@ -27,6 +30,27 @@ final class ProcurementQuotesMySqlTest extends TestCase
     private array $skuIds = [];
 
     private array $categoryIds = [];
+
+    public function test_po_revision_canonicalizer_matches_approved_v2_vector(): void
+    {
+        $source = file_get_contents(base_path('../docs/development/F07_PO_APPROVALS_CONTROLLED_DELTA_PROPOSED.md'));
+        self::assertIsString($source);
+        self::assertSame(1, preg_match('/### Corrected version-2 fixture bytes.*?```json\R(.*?)\R```/s', $source, $match));
+        $bytes = $match[1];
+        self::assertSame(999, strlen($bytes));
+        self::assertSame('83bbd846b824ac9a1f2a10b643ea1405b5ce5425d2310a12961f734b5e697796', hash('sha256', $bytes));
+        $fixture = json_decode($bytes, true, 64, JSON_THROW_ON_ERROR);
+        $method = new \ReflectionMethod(PurchaseOrderController::class, 'canonicalRevision');
+        self::assertSame($bytes, $method->invoke(app(PurchaseOrderController::class), $fixture));
+    }
+
+    public function test_class_a_distributor_read_does_not_inherit_finance_mfa_requirement(): void
+    {
+        $this->loginStaff(['PERM-05', 'F07-API-001']);
+        DB::table('admin_users')->where('id', $this->staffIds[0])->update(['mfa_initialized_at' => null]);
+
+        $this->exchange('GET', self::BASE.'/distributors')->assertOk();
+    }
 
     private array $staffIds = [];
 
@@ -195,6 +219,10 @@ final class ProcurementQuotesMySqlTest extends TestCase
         $compare = $this->exchange('GET', self::BASE.'/distributor-quotes/compare?sku_id='.$sku.'&page=1&per_page=1')->assertOk();
         $this->assertSame('unknown', $compare->json('data.0.comparison_status'));
         $this->assertSame('criteria_unapproved', $compare->json('data.0.comparison_reason'));
+        $ownerCookies = $this->cookies;
+        $this->cookies = [];
+        $this->exchange('GET', self::BASE.'/procurement-evidence/999999999999/content')->assertUnauthorized();
+        $this->cookies = $ownerCookies;
         $download = $this->exchange('GET', self::BASE.'/procurement-evidence/'.$evidenceId.'/content')->assertOk();
         $this->assertSame($bytes, $download->getContent());
         $download->assertHeader('Content-Type', 'application/pdf')->assertHeader('X-Content-Type-Options', 'nosniff');
@@ -363,6 +391,15 @@ final class ProcurementQuotesMySqlTest extends TestCase
             ['HTTP_IF_MATCH' => $created->headers->get('ETag')]);
         $updated->assertOk()->assertHeader('ETag')->assertJsonPath('data.items.0.ordered_qty', 3)
             ->assertJsonPath('data.items.0.unit_cost', '12.340001');
+        $second = $this->exchange('POST', self::BASE.'/purchase-orders', ['distributor_id' => $distributor, 'items' => [[
+            'sku_id' => $sku, 'ordered_qty' => 1, 'unit_cost' => '4.000000',
+        ]]], ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $descending = $this->exchange('GET', self::BASE.'/purchase-orders?sort_by=id&sort_direction=desc&page=1&per_page=20')->assertOk();
+        $ascending = $this->exchange('GET', self::BASE.'/purchase-orders?sort_by=id&sort_direction=asc&page=1&per_page=20')->assertOk();
+        $this->assertSame((string) $second->json('data.id'), (string) $descending->json('data.0.id'));
+        $this->assertSame((string) $created->json('data.id'), (string) $ascending->json('data.0.id'));
+        $this->assertArrayNotHasKey('commitment_evidence_id', $descending->json('data.0'));
+        $this->exchange('GET', self::BASE.'/purchase-orders?sort_direction=sideways')->assertUnprocessable();
         $this->exchange('PATCH', self::BASE.'/purchase-orders/'.$id, $patchBody,
             ['HTTP_IF_MATCH' => $created->headers->get('ETag')])->assertStatus(412);
         $this->exchange('PATCH', self::BASE.'/purchase-orders/'.$id, ['currency' => 'USD'],
@@ -426,13 +463,44 @@ final class ProcurementQuotesMySqlTest extends TestCase
         $this->assertSame((string) $approval->id, (string) $approvalList->json('data.0.id'));
         $this->exchange('GET', self::BASE.'/approvals/'.$approval->id)->assertOk()
             ->assertJsonPath('data.evidence_id', null)->assertJsonPath('data.decision', 'rejected');
+
+        // A rejected draft can remove and later restore the exact same-PO/SKU
+        // immutable proof without restaging or requiring a second upload grant.
+        $line = ['sku_id' => $sku, 'ordered_qty' => 2, 'unit_cost' => '12.340000', 'source_document_id' => null];
+        $removed = $this->exchange('PATCH', self::BASE.'/purchase-orders/'.$id, ['items' => [$line]], [
+            'HTTP_IF_MATCH' => $rejected->headers->get('ETag'),
+        ])->assertOk();
+        $this->assertNull(DB::table('purchase_order_lines')->where('purchase_order_id', $id)->value('source_document_id'));
+        $this->assertSame(1, DB::table('purchase_order_line_evidence_history')->where('purchase_order_id', $id)->count());
+        $this->exchange('GET', self::BASE.'/procurement-evidence/'.$evidenceId.'/content')->assertOk()
+            ->assertContent(self::validPdf()); // immutable PO history stays readable after line removal.
+        $ownerRole = DB::table('admin_roles')->where('code', 'owner')->first();
+        $ownerCodes = json_decode($ownerRole->permission_codes, true, flags: JSON_THROW_ON_ERROR);
+        DB::table('admin_roles')->where('id', $ownerRole->id)->update([
+            'permission_codes' => json_encode(array_values(array_diff($ownerCodes, ['F14-API-034'])), JSON_THROW_ON_ERROR),
+        ]);
+        try {
+            $line['source_document_id'] = $evidenceId;
+            $restored = $this->exchange('PATCH', self::BASE.'/purchase-orders/'.$id, ['items' => [$line]], [
+                'HTTP_IF_MATCH' => $removed->headers->get('ETag'),
+            ])->assertOk();
+            $this->assertSame($evidenceId, (string) DB::table('purchase_order_lines')->where('purchase_order_id', $id)->value('source_document_id'));
+            $this->assertSame('consumed', DB::table('procurement_evidence_staging')->where('evidence_id', $evidenceId)->value('state'));
+            $this->assertSame(1, DB::table('purchase_order_line_evidence_history')->where('purchase_order_id', $id)->count());
+        } finally {
+            DB::table('admin_roles')->where('id', $ownerRole->id)->update(['permission_codes' => json_encode($ownerCodes, JSON_THROW_ON_ERROR)]);
+        }
+
         $resubmitted = $this->exchange('POST', self::BASE.'/purchase-orders/'.$id.'/submit', [], [
-            'HTTP_IF_MATCH' => $rejected->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(),
+            'HTTP_IF_MATCH' => $restored->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(),
         ])->assertOk()->assertJsonPath('data.status', 'submitted');
         $this->assertSame(2, DB::table('purchase_order_revisions')->where('purchase_order_id', $id)->count());
         $this->assertSame($first->canonical_content, DB::table('purchase_order_revisions')->where('purchase_order_id', $id)
             ->where('revision_no', 1)->value('canonical_content'));
         $this->exchange('POST', self::BASE.'/purchase-orders/'.$id.'/approve', [], [
+            'HTTP_IF_MATCH' => $resubmitted->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(),
+        ])->assertUnprocessable();
+        $this->exchange('POST', self::BASE.'/purchase-orders/'.$id.'/approve', ['reason' => 'Synthetic owner decision'], [
             'HTTP_IF_MATCH' => $resubmitted->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(),
         ])->assertStatus(409); // owner-authored order remains DEP-014 blocked
         $this->assertSame('submitted', DB::table('purchase_orders')->where('id', $id)->value('status'));
@@ -442,6 +510,13 @@ final class ProcurementQuotesMySqlTest extends TestCase
             $this->fail('Populated PO history must refuse destructive rollback.');
         } catch (\LogicException $exception) {
             $this->assertStringContainsString('prevents destructive rollback', $exception->getMessage());
+        }
+        $evidenceMigration = require database_path('migrations/2026_12_09_000002_extend_procurement_evidence_for_po.php');
+        try {
+            $evidenceMigration->down();
+            $this->fail('The PO type constraint must refuse rollback while PO data exists.');
+        } catch (HttpExceptionInterface $exception) {
+            $this->assertSame(409, $exception->getStatusCode());
         }
         $this->assertTrue(Schema::hasTable('purchase_order_revisions'));
         $this->exchange('GET', self::BASE.'/procurement-evidence/'.$evidenceId.'/content')->assertOk()
@@ -454,8 +529,8 @@ final class ProcurementQuotesMySqlTest extends TestCase
         DB::table('distributors')->where('id', $distributor)->update(['status' => 'approved']);
         $sku = $this->sku();
         $ownerCookies = $this->cookies;
-        $this->loginStaff(['PERM-06', 'F07-API-010', 'F07-API-011', 'F07-API-012', 'F07-API-013',
-            'F07-API-014', 'F14-API-034', 'F14-API-035', 'F14-API-036']);
+        $this->loginStaff(['PERM-06', 'PERM-07', 'F07-API-010', 'F07-API-011', 'F07-API-012', 'F07-API-013',
+            'F07-API-014', 'F07-API-017', 'F14-API-034', 'F14-API-035', 'F14-API-036']);
         $source = $this->multipart('POST', self::BASE.'/procurement-evidence/staging', ['document_type' => 'po_line_source'],
             UploadedFile::fake()->createWithContent('maker-source.pdf', self::validPdf()),
             ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
@@ -467,9 +542,10 @@ final class ProcurementQuotesMySqlTest extends TestCase
         $submitted = $this->exchange('POST', self::BASE.'/purchase-orders/'.$id.'/submit', [], [
             'HTTP_IF_MATCH' => $created->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(),
         ])->assertOk()->assertJsonPath('data.status', 'submitted');
+        $makerCookies = $this->cookies;
 
         $this->cookies = $ownerCookies;
-        $approved = $this->exchange('POST', self::BASE.'/purchase-orders/'.$id.'/approve', [], [
+        $approved = $this->exchange('POST', self::BASE.'/purchase-orders/'.$id.'/approve', ['reason' => 'Synthetic owner approval'], [
             'HTTP_IF_MATCH' => $submitted->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(),
         ])->assertOk()->assertJsonPath('data.status', 'approved');
         $approval = DB::table('approvals')->where('subject_type', 'purchase_order')->where('subject_id', $id)
@@ -479,24 +555,41 @@ final class ProcurementQuotesMySqlTest extends TestCase
         $this->assertSame(1, (int) $approval->subject_version);
         $this->assertSame(DB::table('purchase_orders')->where('id', $id)->value('owner_approval_id'), $approval->id);
 
+        $this->cookies = $makerCookies;
+        $access = $this->exchange('GET', self::BASE.'/me')->assertOk();
+        $this->assertContains('F07-API-017', $access->json('data.purchasing_access.write_operations'));
+        $this->assertNotContains('F07-API-017', $access->json('data.purchasing_access.read_operations'));
+        $this->assertContains('po_commitment', $access->json('data.purchasing_access.procurement_evidence_types.F14-API-034'));
         $commitProof = $this->multipart('POST', self::BASE.'/procurement-evidence/staging', ['document_type' => 'po_commitment'],
             UploadedFile::fake()->createWithContent('off-platform-commitment.pdf', self::validPdf()),
             ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
         $evidenceId = (string) $commitProof->json('data.id');
-        $future = now()->utc()->addSecond()->toISOString();
+        DB::table('approvals')->where('id', $approval->id)->update(['subject_hash' => str_repeat('0', 64)]);
+        $tampered = $this->exchange('POST', self::BASE.'/purchase-orders/'.$id.'/commit', [
+            'committed_at' => Carbon::parse($approval->decided_at, 'UTC')->addSecond()->format('Y-m-d\\TH:i:s.u\\Z'), 'evidence_id' => $evidenceId,
+        ], ['HTTP_IF_MATCH' => $approved->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertConflict();
+        $this->assertSame('approved', DB::table('purchase_orders')->where('id', $id)->value('status'));
+        $this->assertSame('staged', DB::table('procurement_evidence_staging')->where('evidence_id', $evidenceId)->value('state'));
+        DB::table('approvals')->where('id', $approval->id)->update(['subject_hash' => $approval->subject_hash]);
+        $future = Carbon::parse(DB::selectOne('SELECT UTC_TIMESTAMP(6) AS current_utc')->current_utc, 'UTC')->addSecond()->format('Y-m-d\TH:i:s.u\Z');
         $this->exchange('POST', self::BASE.'/purchase-orders/'.$id.'/commit', [
             'committed_at' => $future, 'evidence_id' => $evidenceId,
         ], ['HTTP_IF_MATCH' => $approved->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertUnprocessable();
         $this->assertSame('staged', DB::table('procurement_evidence_staging')->where('evidence_id', $evidenceId)->value('state'));
         $this->travel(2)->seconds();
-        $committedAt = now()->utc()->toISOString();
+        $databaseNow = Carbon::parse(DB::selectOne('SELECT UTC_TIMESTAMP(6) AS current_utc')->current_utc, 'UTC');
+        $committedAt = $databaseNow->copy()->subMilliseconds(100)->format('Y-m-d\TH:i:s.u\Z');
+        $this->assertTrue($databaseNow->copy()->subMilliseconds(100)->gt(Carbon::parse($approval->decided_at, 'UTC')));
         $committed = $this->exchange('POST', self::BASE.'/purchase-orders/'.$id.'/commit', [
             'committed_at' => $committedAt, 'evidence_id' => $evidenceId,
         ], ['HTTP_IF_MATCH' => $approved->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])
             ->assertOk()->assertJsonPath('data.status', 'committed')->assertJsonPath('data.commitment_evidence_id', $evidenceId);
         $this->assertSame($evidenceId, (string) DB::table('purchase_orders')->where('id', $id)->value('commitment_evidence_id'));
         $this->assertSame('consumed', DB::table('procurement_evidence_staging')->where('evidence_id', $evidenceId)->value('state'));
-        $this->assertGreaterThan(strtotime((string) $approval->decided_at), strtotime((string) DB::table('purchase_orders')->where('id', $id)->value('committed_at')));
+        $this->assertSame((string) $this->staffIds[0], (string) DB::table('audit_events')
+            ->where('event_type', 'purchasing.purchase_order_F07-API-017')->where('subject_id', $id)->value('actor_admin_id'));
+        $this->assertTrue(Carbon::parse((string) DB::table('purchase_orders')->where('id', $id)->value('committed_at'), 'UTC')
+            ->greaterThan(Carbon::parse((string) $approval->decided_at, 'UTC')));
         $this->exchange('GET', self::BASE.'/procurement-evidence/'.$evidenceId.'/content')->assertOk()
             ->assertContent(self::validPdf());
         $this->assertSame('committed', $committed->json('data.status'));
@@ -814,7 +907,9 @@ final class ProcurementQuotesMySqlTest extends TestCase
             $processes[$id] = $process;
             $pipes[$id] = $workerPipes;
         }
-        $deadline = microtime(true) + 30;
+        // Laravel worker startup can exceed 30s in a full isolated MySQL run.
+        // Keep the barrier bounded while allowing both independent processes to boot.
+        $deadline = microtime(true) + 120;
         do {
             if (count(glob($barrierPath.DIRECTORY_SEPARATOR.'*.session') ?: []) === count($requests)) {
                 return compact('input', 'barrierPath', 'processes', 'pipes');

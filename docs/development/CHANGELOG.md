@@ -6,6 +6,13 @@
 
 # Engineering changelog
 
+## 2026-12-09 — F07 Stage 1 PO implementation focused corrections
+
+- Corrected S02 list sorting/projection metadata and the API registry's reference to the owner-accepted PO controlled source; the foundation validator now accepts this exact decision-backed overlay.
+- Hardened PO approval/commit revision/hash and UTC time checks, strict decision reason/ID/body validation, PERM-06/07 source evaluation and class-A versus finance-MFA classification. Preserved same-PO/SKU typed source proof through reject/edit/resubmit, including removal and restoration without a second upload capability.
+- Updated PO Admin Web evidence/retry/state handling and focused regression tests. No new operation ID, grant seed, business policy, supplier integration or production behavior was added.
+- Local verification and residual NOT RUN cases are recorded in [TEST_EVIDENCE](TEST_EVIDENCE.md#f07-stage-1-po-focused-implementation-corrections-2026-12-09). Status: READY_FOR_REVIEW; independent review remains pending. Operational gates remain open.
+
 ## 2026-12-09 — F07 Stage 1 bounded PO & Approvals implementation
 
 - Recorded the owner's exact DR-F07-PO-001 approval for corrected controlled delta v2 at baseline `aaa2830f3a7071f1faa1f5e7baca85369d2d777d`.

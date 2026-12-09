@@ -40,6 +40,9 @@ const po = {
   ],
   commitment_evidence_id: null,
 };
+const poListItem = Object.fromEntries(
+  Object.entries(po).filter(([field]) => field !== "commitment_evidence_id"),
+);
 
 async function english() {
   await localization.changeLanguage("en");
@@ -63,7 +66,7 @@ it("uses the exact bounded list contract and does not call detail for list-only 
   server.use(
     http.get("*/api/v1/admin/purchase-orders", ({ request }) => {
       query = new URL(request.url).search;
-      return HttpResponse.json({ ...empty, data: [po] });
+      return HttpResponse.json({ ...empty, data: [poListItem] });
     }),
     http.get("*/api/v1/admin/purchase-orders/15", () => {
       detail();
@@ -116,6 +119,13 @@ it("allows a create-only user to create a pending draft without list or detail r
   fireEvent.change(screen.getByLabelText("Unit cost (EGP)"), {
     target: { value: "12.340000" },
   });
+  fireEvent.click(screen.getByRole("button", { name: "Add line" }));
+  const skuInputs = screen.getAllByLabelText("Public SKU ID");
+  const costInputs = screen.getAllByLabelText("Unit cost (EGP)");
+  fireEvent.change(skuInputs[1], {
+    target: { value: "01ARZ3NDEKTSV4RRFFQ69G5FAW" },
+  });
+  fireEvent.change(costInputs[1], { target: { value: "0.000001" } });
   fireEvent.click(screen.getByRole("button", { name: "Create draft" }));
   await screen.findByText(/Draft purchase order created/);
   expect(writes).toHaveLength(1);
@@ -127,9 +137,128 @@ it("allows a create-only user to create a pending draft without list or detail r
         ordered_qty: 1,
         unit_cost: "12.340000",
       },
+      {
+        sku_id: "01ARZ3NDEKTSV4RRFFQ69G5FAW",
+        ordered_qty: 1,
+        unit_cost: "0.000001",
+      },
     ],
   });
   expect(screen.queryByRole("button", { name: "Open" })).toBeNull();
+});
+
+it("keeps an uncertain create on its original idempotency key and hides returned detail without F07-011", async () => {
+  await english();
+  const keys: string[] = [];
+  let calls = 0;
+  server.use(
+    http.post("*/api/v1/admin/purchase-orders", async ({ request }) => {
+      keys.push(request.headers.get("Idempotency-Key") ?? "");
+      calls++;
+      if (calls === 1)
+        return HttpResponse.json(
+          {
+            status: false,
+            message: "Unavailable",
+            code: "SERVICE_UNAVAILABLE",
+            data: null,
+          },
+          { status: 503 },
+        );
+      return HttpResponse.json(
+        { status: true, message: "", data: po },
+        { status: 201, headers: { ETag: '"purchase-order-15-v1"' } },
+      );
+    }),
+  );
+  render(
+    <PurchaseOrderPanel
+      access={{ read_operations: [], write_operations: ["F07-API-012"] }}
+      scope="maker:session"
+    />,
+  );
+  fireEvent.change(screen.getByLabelText("Distributor ID"), {
+    target: { value: "4" },
+  });
+  fireEvent.change(screen.getByLabelText("Public SKU ID"), {
+    target: { value: "01ARZ3NDEKTSV4RRFFQ69G5FAV" },
+  });
+  fireEvent.change(screen.getByLabelText("Unit cost (EGP)"), {
+    target: { value: "12.340000" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Create draft" }));
+  await screen.findByText(/result is uncertain/i);
+  fireEvent.click(screen.getByRole("button", { name: "Create draft" }));
+  await screen.findByText(/Draft purchase order created/);
+  expect(keys).toHaveLength(2);
+  expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/i);
+  expect(keys[1]).toBe(keys[0]);
+  expect(screen.queryByText("PO-SYNTHETIC-15 — draft")).toBeNull();
+  expect(screen.queryByText("12.340000 EGP")).toBeNull();
+});
+
+it("retries an uncertain submit with the original ETag and idempotency key", async () => {
+  await english();
+  const keys: string[] = [];
+  const matches: string[] = [];
+  let calls = 0;
+  server.use(
+    http.get("*/api/v1/admin/purchase-orders/15", () =>
+      HttpResponse.json(
+        { status: true, message: "", data: po },
+        { headers: { ETag: '"purchase-order-15-v1"' } },
+      ),
+    ),
+    http.post(
+      "*/api/v1/admin/purchase-orders/15/submit",
+      async ({ request }) => {
+        keys.push(request.headers.get("Idempotency-Key") ?? "");
+        matches.push(request.headers.get("If-Match") ?? "");
+        calls++;
+        if (calls === 1)
+          return HttpResponse.json(
+            {
+              status: false,
+              message: "Unavailable",
+              code: "SERVICE_UNAVAILABLE",
+              data: null,
+            },
+            { status: 503 },
+          );
+        return HttpResponse.json(
+          {
+            status: true,
+            message: "",
+            data: { ...po, status: "submitted", version: 2 },
+          },
+          { headers: { ETag: '"purchase-order-15-v2"' } },
+        );
+      },
+    ),
+  );
+  render(
+    <PurchaseOrderPanel
+      access={{
+        read_operations: ["F07-API-011"],
+        write_operations: ["F07-API-014"],
+      }}
+      scope="maker:session"
+    />,
+  );
+  fireEvent.change(screen.getByLabelText("PO ID"), { target: { value: "15" } });
+  fireEvent.click(screen.getByRole("button", { name: "Open" }));
+  await screen.findByText("PO-SYNTHETIC-15 — draft");
+  fireEvent.click(
+    screen.getByRole("button", { name: "Submit for owner decision" }),
+  );
+  await screen.findByText(/result is uncertain/i);
+  fireEvent.click(
+    screen.getByRole("button", { name: "Submit for owner decision" }),
+  );
+  await screen.findByText("PO-SYNTHETIC-15 — submitted");
+  expect(keys).toHaveLength(2);
+  expect(keys[1]).toBe(keys[0]);
+  expect(matches).toEqual(['"purchase-order-15-v1"', '"purchase-order-15-v1"']);
 });
 
 it("supports exact-ID read-only detail only with F07-011", async () => {
