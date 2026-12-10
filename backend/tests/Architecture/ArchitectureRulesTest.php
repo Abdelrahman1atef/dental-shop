@@ -2,28 +2,108 @@
 
 namespace Tests\Architecture;
 
+use PhpParser\Node\Expr\MethodCall;
+use PhpParser\Node\Expr\PropertyFetch;
+use PhpParser\Node\Expr\Variable;
+use PhpParser\Node\Identifier;
+use PhpParser\Node\Stmt\Class_;
+use PhpParser\NodeFinder;
+use PhpParser\ParserFactory;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
 final class ArchitectureRulesTest extends TestCase
 {
+    /** Exact reviewed source baseline, used only as a non-regression ceiling. */
+    private const LEGACY_CONTROLLER_BASELINE = [
+        'app/Identity/AdminIdentityController.php::enrollment' => ['transaction' => false, 'lock' => true, 'writes' => 2],
+        'app/Identity/AdminIdentityController.php::recover' => ['transaction' => true, 'lock' => false, 'writes' => 3],
+        'app/Identity/AdminIdentityController.php::verify' => ['transaction' => false, 'lock' => true, 'writes' => 2],
+        'app/Identity/Customer/CustomerIdentityController.php::register' => ['transaction' => true, 'lock' => true, 'writes' => 2],
+        'app/Identity/Customer/CustomerIdentityController.php::synchronizeIdentity' => ['transaction' => true, 'lock' => true, 'writes' => 2],
+        'app/Purchasing/DistributorController.php::store' => ['transaction' => true, 'lock' => true, 'writes' => 3],
+        'app/Purchasing/DistributorQuoteController.php::store' => ['transaction' => true, 'lock' => true, 'writes' => 4],
+        'app/Purchasing/ProcurementEvidenceController.php::stage' => ['transaction' => true, 'lock' => true, 'writes' => 4],
+    ];
+
     public function test_backend_source_graph_is_discovered_and_php_parses(): void
     {
         $result = ArchitectureRules::scan(dirname(__DIR__, 2));
         self::assertGreaterThan(0, count($result));
         self::assertStringStartsWith('files=', $result[0]);
-        $legacy = array_map(static fn (string $finding): string => preg_replace('/:\\d+ coordinates transaction=.*$/', '', $finding), array_slice($result, 1));
-        sort($legacy);
-        self::assertSame([
-            'ARCH-BE-005 app\\Identity\\AdminIdentityController.php::enrollment',
-            'ARCH-BE-005 app\\Identity\\AdminIdentityController.php::recover',
-            'ARCH-BE-005 app\\Identity\\AdminIdentityController.php::verify',
-            'ARCH-BE-005 app\\Identity\\Customer\\CustomerIdentityController.php::register',
-            'ARCH-BE-005 app\\Identity\\Customer\\CustomerIdentityController.php::synchronizeIdentity',
-            'ARCH-BE-005 app\\Purchasing\\DistributorController.php::store',
-            'ARCH-BE-005 app\\Purchasing\\DistributorQuoteController.php::store',
-            'ARCH-BE-005 app\\Purchasing\\ProcurementEvidenceController.php::stage',
-        ], $legacy, 'Only the reviewed legacy command-responsibility findings are present; any new/worsened finding fails.');
+        self::assertSame([], self::baselineRegressions(array_slice($result, 1)),
+            'Known diagnostics may improve or disappear; new or worsened evidence fails.');
+    }
+
+    public function test_legacy_diagnostic_baseline_normalizes_paths_and_accepts_reductions(): void
+    {
+        $known = 'ARCH-BE-005 app\\Purchasing\\DistributorController.php::store:71 coordinates transaction=true, lock=true, writes=3; delegate nontrivial commands to a cohesive service';
+        $improved = 'ARCH-BE-005 app/Purchasing/DistributorController.php::store:71 coordinates transaction=false, lock=false, writes=2; delegate nontrivial commands to a cohesive service';
+
+        self::assertSame([], self::baselineRegressions([$known]));
+        self::assertSame([], self::baselineRegressions([$improved]));
+        self::assertSame([], self::baselineRegressions([]), 'Removing a legacy finding is an improvement.');
+    }
+
+    public function test_legacy_diagnostic_baseline_rejects_worsening_and_new_handlers(): void
+    {
+        $worsened = 'ARCH-BE-005 app/Purchasing/DistributorController.php::store:71 coordinates transaction=true, lock=true, writes=4; delegate nontrivial commands to a cohesive service';
+        $new = 'ARCH-BE-005 app/Purchasing/NewController.php::store:12 coordinates transaction=true, lock=true, writes=3; delegate nontrivial commands to a cohesive service';
+
+        self::assertNotSame([], self::baselineRegressions([$worsened]), 'A known handler with more writes is worse.');
+        self::assertNotSame([], self::baselineRegressions([$new]), 'An unreviewed handler is never auto-accepted.');
+    }
+
+    /** @param list<string> $diagnostics @return list<string> */
+    private static function baselineRegressions(array $diagnostics): array
+    {
+        $regressions = [];
+        foreach ($diagnostics as $diagnostic) {
+            if (! preg_match('/^(ARCH-BE-\\d{3}) (.+)::([A-Za-z0-9_]+):\\d+ coordinates transaction=(true|false), lock=(true|false), writes=(\\d+);/', $diagnostic, $match)) {
+                $regressions[] = 'unrecognized or non-baseline diagnostic: '.$diagnostic;
+
+                continue;
+            }
+            $key = str_replace(chr(92), '/', $match[2]).'::'.$match[3];
+            $baseline = self::LEGACY_CONTROLLER_BASELINE[$key] ?? null;
+            if ($match[1] !== 'ARCH-BE-005' || $baseline === null) {
+                $regressions[] = 'new finding: '.$key.' ('.$match[1].')';
+
+                continue;
+            }
+            $actual = ['transaction' => $match[4] === 'true', 'lock' => $match[5] === 'true', 'writes' => (int) $match[6]];
+            if (($actual['transaction'] && ! $baseline['transaction'])
+                || ($actual['lock'] && ! $baseline['lock']) || $actual['writes'] > $baseline['writes']) {
+                $regressions[] = 'worsened finding: '.$key.' baseline='.json_encode($baseline).' actual='.json_encode($actual);
+            }
+        }
+
+        return $regressions;
+    }
+
+    public function test_purchase_order_command_handlers_delegate_effects_to_workflow_service(): void
+    {
+        $source = file_get_contents(dirname(__DIR__, 2).'/app/Purchasing/PurchaseOrderController.php');
+        self::assertIsString($source);
+        $parser = (new ParserFactory)->createForHostVersion();
+        $ast = $parser->parse($source);
+        self::assertNotNull($ast);
+        $classes = (new NodeFinder)->findInstanceOf($ast, Class_::class);
+        $controller = current(array_filter($classes, fn ($class) => $class->name?->toString() === 'PurchaseOrderController'));
+        self::assertNotFalse($controller);
+        foreach (['approve', 'reject', 'commit'] as $handler) {
+            $method = current(array_filter($controller->getMethods(), fn ($candidate) => $candidate->name->toString() === $handler));
+            self::assertNotFalse($method, $handler.' handler exists');
+            $delegations = (new NodeFinder)->find($method->stmts, static fn ($node) => $node instanceof MethodCall
+                && $node->name instanceof Identifier
+                && $node->name->toString() === $handler
+                && $node->var instanceof PropertyFetch
+                && $node->var->name instanceof Identifier
+                && $node->var->name->toString() === 'workflow'
+                && $node->var->var instanceof Variable
+                && $node->var->var->name === 'this');
+            self::assertNotSame([], $delegations, $handler.' delegates its effect to the cohesive workflow service');
+        }
     }
 
     public function test_checker_reports_bad_php_fixture(): void

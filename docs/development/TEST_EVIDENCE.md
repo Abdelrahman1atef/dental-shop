@@ -1315,3 +1315,59 @@ The migration registry showed the two PO migrations in the final migration batch
 Earlier in this correction pass, focused PO tests exposed two replay failures; the decoder/hash implementation was corrected and the final focused/full suites above passed. An initial worker race returned 503 because the worker lacked the private synthetic root; the fixture now passes that root and the independent race passes. The first source-matrix generation exposed broken prose links; link rendering was corrected and final documentation validation passes. The first unified runner attempt failed its own test-count parser on UTF-8 Node output and Flutter progress beginning `+0`; parser tests were added and the final run passes. These initial failures are retained rather than hidden.
 
 No browser journey was run because root `AGENTS.md` prohibits it. No independent reviewer test execution, CI dispatch, deployment, production logging/proxy, live scanner/storage or launch evidence is claimed. Seven inherited F01 semantic warnings remain out of scope. All operational gates remain OPEN; CAT-B02 NOT RUN; F02-API-015/022/023 remain policy BLOCKED. No Stage 2 work is included.
+
+
+## ARCH-BASELINE-01 and F07 PO bounded evidence closure — 2026-12-10
+
+**Reviewed baseline:** `4e8ecb91fd2ac338ecebaaad2c8077e3c490ac33`. **Local checkout before edits:** same SHA as `origin/main`; no pre-existing tracked modifications were present. `storage/` was untracked and left untouched. This is a corrective local execution record, not independent reviewer execution or acceptance.
+
+### Verified isolated MySQL profile
+
+The authorized foundation testing service at loopback 3308 was inspected and left untouched because it has a persistent volume and pre-existing synthetic rows. The active test target was the task-labeled disposable MySQL container `dental-f07-proc-clean-20261209`, bound only to loopback port 3316, with no mounts and labels `codex.disposable=true`, `codex.scope=F07-PROC-001`. Read-only verification confirmed MySQL 8.4.13, database `dental_shop_test`, database-scoped account `dental_test`, strict SQL mode including `STRICT_TRANS_TABLES`/`NO_ZERO_DATE`/`NO_ENGINE_SUBSTITUTION`, and UTC `+00:00`. The test profile used `APP_ENV=testing`, synthetic identity, owner preview disabled, `DENTAL_MYSQL_TEST=1`, and private roots under `C:\Users\man12\AppData\Local\Temp\dental-shop-procurement-test-2622aad229d145bbb7972a068d711c95`. Credentials are omitted. No owner DB, port 3309, real files, tracked storage or migrations were used. Existing migration fingerprints and rollback/refusal evidence are carried forward because no schema changed.
+
+### New and repeated local execution
+
+| Check | Exact command / scope | Result |
+| --- | --- | --- |
+| Focused PO + procurement HTTP/MySQL | `php artisan test tests/Feature/ProcurementQuotesMySqlTest.php --display-errors` with the verified profile | PASS: 18 tests, 673 assertions. Includes the new receipt completion fault rollback for approve and commit, successful same-key retries, completed commit replay returning equivalent safe data, changed-intent conflict, forbidden query rejection, and existing independent same-key approval/commit process races. |
+| Laravel architecture suite | `php artisan test --testsuite=Architecture --display-errors` | PASS: 11 tests, 32 assertions. Includes exact normalized PHP legacy upper-bound fixtures and AST delegation of PO approve/reject/commit effects to `PurchaseOrderWorkflowService`. |
+| Admin Web focused PO UI | `npm test -- --run src/features/purchasing/PurchaseOrderPanel.test.tsx` | PASS: 7 tests. New journey covers two-line draft edit, submit, reject-to-draft, resubmit, approve, required reason, exact ETags and operation keys. It does not cover the commit/upload UI or deferred permission-loss journey. |
+| Flutter full suite | `flutter test --no-pub` | PASS: 67 tests. Exact cycle baseline tests distinguish nine historical DFS diagnostics from one SCC and 108 cyclic directed edges; equal-count replacement/addition fail, reduction/removal pass. |
+| Flutter focused analysis | `dart analyze lib/main.dart test/architecture/architecture_rules_test.dart` | PASS: no issues found. No formatter was run. |
+| PHP changed-file formatting/syntax | `vendor/bin/pint` on the two changed PHP tests, followed by architecture test and changed-file syntax checks | PASS after targeted formatting. First Pint `--test` identified expected format changes in those two test files; fixed with Pint. |
+
+A first new focused replay assertion failed because PHP compared JSON-object key insertion order; it was corrected to compare decoded object semantics and the final focused MySQL test passed. Two early DOM attempts exposed test sequencing/matcher mistakes; after replacing unsupported matcher use and waiting for action ownership to release, the focused 7-test run passed. These were test-harness issues; no production behavior was changed to accommodate them.
+
+### Exact architecture debt baseline
+
+The PHP regression suite records eight open existing handlers keyed by normalized rule/path/symbol, with transaction/lock/write ceilings: `AdminIdentityController::enrollment`, `recover`, `verify`; `CustomerIdentityController::register`, `synchronizeIdentity`; `DistributorController::store`; `DistributorQuoteController::store`; `ProcurementEvidenceController::stage`. No new handler is auto-accepted. A known finding may be removed or reduced; an added/worsened finding fails. These are open pre-existing BE-D02/D04 deviations, not accepted exceptions and not proof that controller behavior is correct. They must be reviewed before reuse of the affected command path; project maintainers own scoped remediation.
+
+Flutter's immutable [`legacy_cycle_baseline.json`](../../customer-mobile/test/architecture/legacy_cycle_baseline.json) is pinned to source commit `4e8ecb91fd2ac338ecebaaad2c8077e3c490ac33` and contains normalized repository-relative SCC members and exact directed internal edges. The historical DFS emitted nine cycle diagnostics; Tarjan SCC representation is one component with 108 edges. This remains an open `ARCH-MOB-LEGACY-CYCLE-01` finding under the existing Flutter dependency-layer rule, not a clean scan or a blanket core exemption. The checker prevents new/worsened edges and permits reduction/removal; dynamic runtime dependencies remain outside static proof.
+
+### Still NOT CONFIRMED
+
+- The deterministic interleaving where an identical receipt completes between the initial receipt probe and the state-sensitive preflight was not exercised. Existing independent worker tests still prove same-key approve and commit return one durable effect, but do not prove this exact fallback interleaving.
+- A conflicting approve-vs-reject race and competing distinct commit intents were not added. No claim is made that these mutually exclusive races were tested by the same-key cases.
+- The new pass did not test revoking F14-036, parent read, source PERM, MFA or session during private-file read/preflight; nor did it exhaustively repeat legacy uploader/renewed-session/expiry combinations. The source still has preflight and post-I/O authorization guards, but runtime timing evidence is open.
+- The new Admin journey stops after approval. Commit upload/commit control, uncertain approval/commit same-key retry, stale download, and permission/session-loss deferred callbacks are NOT RUN in this pass.
+- Final full-suite and runner results are recorded below. No independent test execution, CI, browser, scanner/proxy or production evidence is implied.
+
+Architecture and PO evidence are separate. Roadmap remains sequence 4/10, F07 Stage 1 PO & Approvals. DEP-004/014/017/033 and all operational gates remain OPEN; CAT-B02 NOT RUN; F02-API-015/022/023 policy BLOCKED. F07-005, F06, F07-018/019 and Stage 2 remain excluded.
+
+### Final suite and verification closure — 2026-12-10
+
+| Scope | Command | Result |
+| --- | --- | --- |
+| Full Laravel on verified disposable MySQL | `php artisan test --display-errors` | PASS: 122 tests, 121 passed, 1 Firebase emulator skip, 2,856 assertions. |
+| Admin Web full suite | `npm run test -- --reporter=dot --maxWorkers=1` | PASS: 10 files, 109 tests. |
+| Admin Web lint/type/build/format | `npm run lint`; `npm run typecheck` (cmd.exe, profiles disabled); `npm run build`; `npm run format:check` | PASS. Build emitted two existing Zod/Rollup annotation warnings. |
+| Flutter suite and focused analysis | `flutter test --no-pub`; `dart analyze lib/main.dart test/architecture/architecture_rules_test.dart` | PASS: 67 tests; analyzer reported no issues. No Flutter formatter/build. |
+| Architecture meta tests | `python -m unittest discover -s scripts/architecture -p 'test_*.py' -v` | PASS: 21 tests. |
+| Unified architecture verification | `python scripts/architecture/verify_architecture.py --scope all` | PASS: 13/13 planned checks, 0 blocked, source unchanged during execution. Report run ID and final SHA/diff fingerprints are in `.architecture-runs/latest.json`; this is a regression/evidence runner, not a claim of clean architecture conformance. |
+| Documentation/API/foundation validators | `python docs/audit/validate_docs.py`; `python docs/audit/test_openapi_coverage.py`; `python docs/audit/validate_foundation.py` | PASS; OpenAPI coverage 23 tests. Seven inherited F01 semantic warnings remain. Foundation validator checked 1,269 links, 274 operations, 144 requirement/rule refs, 90 test refs; operational gates remain open. |
+| Changed PHP style/syntax | `vendor/bin/pint --test` on changed PHP files; `php -l` on each changed PHP file | PASS. |
+| Diff whitespace | `git -c core.whitespace=cr-at-eol diff --check` | PASS (run after final documentation edits). |
+
+The unified runner initially failed because the new source inventory duplicated a literal rule path; the citation was changed to a link label and the meta suite plus runner then passed. Earlier application test-harness and formatter findings were fixed and final affected suites pass. No CI, browser, independent reviewer execution, production scanner/proxy or live data is claimed.
+
+**Final disposition: CHANGES_REQUIRED.** Remaining NOT CONFIRMED items are the deterministic receipt-completion interleaving between initial lookup and preflight; conflicting approve/reject and distinct commit-intent races; delayed current-authorization revocation during file I/O plus exhaustive legacy uploader-session/expiry cases; and Admin commit/upload, uncertain approval/commit retry and deferred permission/session-loss flows. These gaps are bounded runtime evidence, not evidence that the commands failed. The eight PHP architecture findings and one Flutter SCC/108-edge legacy cycle remain open, with regression ceilings preventing new/worsened findings. No schema changed; prior migration fingerprints and rollback/refusal evidence are carried forward, not repeated. DEP-004/014/017/033 and all operational gates remain OPEN; CAT-B02 NOT RUN; F02-API-015/022/023 policy BLOCKED.

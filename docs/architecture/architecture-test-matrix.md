@@ -17,6 +17,15 @@ Every entry has either a named executable suite or an explicit manual/runtime di
 | ARCH-WF-001..006 / ARCH-RUN-001..006 | Workflows and runner | `scripts/architecture/test_runner.py`: duplicate-key YAML, Foundation job/scope placement, active commands, masking/trigger checks, stale report invalidation, actual executed-v-blocked counts, clean-HEAD/diff fingerprint, strict meaningful child summaries and timeout/missing-tool behavior. |
 | META-RULE-TRACE | Instruction corpus | `scripts/architecture/test_source_matrix.py`: every discovered stable instruction source and rule entry is represented exactly once. |
 
+## Open legacy non-regression baselines (not accepted exceptions)
+
+| Stable finding | Exact identity | Source authority and rationale | Reuse milestone / owner |
+| --- | --- | --- | --- |
+| ARCH-BE-LEGACY-01..08 | `AdminIdentityController::enrollment/recover/verify`; `CustomerIdentityController::register/synchronizeIdentity`; `DistributorController::store`; `DistributorQuoteController::store`; `ProcurementEvidenceController::stage` (exact normalized rule/path/symbol ceilings and transaction/lock/write evidence are executable in `ArchitectureRulesTest.php`). | BE-D02/D04 allow simple CRUD to stay direct and require cohesive services for nontrivial command workflows. These eight existing multi-effect handlers remain visible baseline debt; no path-level exemption is granted. | Before extending/reusing each affected command. Project maintainers own scoped extraction under the affected feature review. |
+| ARCH-MOB-LEGACY-CYCLE-01 | Nine historical DFS diagnostics are pinned as exact SCC membership and directed edge signatures in [`legacy_cycle_baseline.json`](../../customer-mobile/test/architecture/legacy_cycle_baseline.json): one SCC, 108 internal directed edges at source commit `4e8ecb91fd2ac338ecebaaad2c8077e3c490ac33`. | Flutter dependency-layer rules and [the global architecture regression rule](../../.agents/rules/global/10-architecture-regression.md). This is an open cyclic source graph, not a clean scan or an architecture exception. | Before changing/traversing a recorded edge; maintainers own incremental cycle removal and must not add/worsen edges. |
+
+The checks enforce non-regression against these precise reviewed graphs. They do not prove controller behavior or dynamic Dart runtime dependencies. Clean-source conformance remains distinct from baseline non-regression.
+
 ## Effective technical authority
 
 | Source | Invariant | Evidence class |

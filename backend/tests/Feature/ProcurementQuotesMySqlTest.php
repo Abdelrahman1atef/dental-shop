@@ -552,6 +552,20 @@ final class ProcurementQuotesMySqlTest extends TestCase
         $approvalRequest = ['method' => 'POST', 'path' => $approvePath, 'body' => $approvalBody,
             'headers' => $approvalHeaders, 'cookies' => $ownerCookies, 'csrf' => $ownerCookies[AdminIdentity::CSRF],
             'barrier_point' => 'session', 'private_root' => $this->storageRoot];
+        $failApprovalReceipt = true;
+        DB::connection()->beforeExecuting(static function (string $query) use (&$failApprovalReceipt): void {
+            if ($failApprovalReceipt && str_contains(strtolower($query), 'update `idempotency_records`')) {
+                $failApprovalReceipt = false;
+                throw new \RuntimeException('Synthetic receipt completion fault.');
+            }
+        });
+        $this->exchange('POST', $approvePath, $approvalBody, $approvalHeaders)->assertServerError();
+        $this->assertSame('submitted', DB::table('purchase_orders')->where('id', $id)->value('status'));
+        $this->assertSame(0, DB::table('approvals')->where('subject_id', $id)->where('decision', 'approved')->count());
+        $this->assertSame(0, DB::table('audit_events')->where('event_type', 'purchasing.purchase_order_F07-API-015')
+            ->where('subject_id', $id)->count());
+        $this->assertSame(0, DB::table('idempotency_records')->where('operation', 'F07-API-015')
+            ->where('request_key', strtolower($approvalKey))->count());
         $approvalWorkers = $this->startWorkers([$approvalRequest, $approvalRequest]);
         try {
             file_put_contents($approvalWorkers['barrierPath'].DIRECTORY_SEPARATOR.'release', 'release', LOCK_EX);
@@ -605,6 +619,20 @@ final class ProcurementQuotesMySqlTest extends TestCase
         $commitRequest = ['method' => 'POST', 'path' => $commitPath, 'body' => $commitBody,
             'headers' => $commitHeaders, 'cookies' => $makerCookies, 'csrf' => $makerCookies[AdminIdentity::CSRF],
             'barrier_point' => 'session', 'private_root' => $this->storageRoot];
+        $failCommitReceipt = true;
+        DB::connection()->beforeExecuting(static function (string $query) use (&$failCommitReceipt): void {
+            if ($failCommitReceipt && str_contains(strtolower($query), 'update `idempotency_records`')) {
+                $failCommitReceipt = false;
+                throw new \RuntimeException('Synthetic receipt completion fault.');
+            }
+        });
+        $this->exchange('POST', $commitPath, $commitBody, $commitHeaders)->assertServerError();
+        $this->assertSame('approved', DB::table('purchase_orders')->where('id', $id)->value('status'));
+        $this->assertSame('staged', DB::table('procurement_evidence_staging')->where('evidence_id', $evidenceId)->value('state'));
+        $this->assertSame(0, DB::table('audit_events')->where('event_type', 'purchasing.purchase_order_F07-API-017')
+            ->where('subject_id', $id)->count());
+        $this->assertSame(0, DB::table('idempotency_records')->where('operation', 'F07-API-017')
+            ->where('request_key', strtolower($commitKey))->count());
         $commitWorkers = $this->startWorkers([$commitRequest, $commitRequest]);
         try {
             file_put_contents($commitWorkers['barrierPath'].DIRECTORY_SEPARATOR.'release', 'release', LOCK_EX);
@@ -629,6 +657,20 @@ final class ProcurementQuotesMySqlTest extends TestCase
         $this->assertSame(1, DB::table('audit_events')->where('event_type', 'purchasing.purchase_order_F07-API-017')->where('subject_id', $id)->count());
         $this->assertSame(1, DB::table('idempotency_records')->where('operation', 'F07-API-015')->where('request_key', strtolower($approvalKey))->count());
         $this->assertSame(1, DB::table('idempotency_records')->where('operation', 'F07-API-017')->where('request_key', strtolower($commitKey))->count());
+
+        $this->cookies = $makerCookies;
+        $sameReplay = $this->exchange('POST', $commitPath, $commitBody, $commitHeaders)->assertOk();
+        $this->assertEquals($commitResults[0]['body'], $sameReplay->json());
+        $this->assertEquals($commitResults[1]['body'], $sameReplay->json());
+        $changedIntent = ['committed_at' => Carbon::parse($committedAt, 'UTC')->addMicrosecond()->format('Y-m-d\\TH:i:s.u\\Z'),
+            'evidence_id' => $evidenceId];
+        $this->exchange('POST', $commitPath, $changedIntent, $commitHeaders)->assertConflict();
+        $this->exchange('POST', $commitPath, $commitBody + ['unexpected' => true], $commitHeaders)->assertUnprocessable();
+        $this->exchange('POST', $commitPath.'?unexpected=1', $commitBody, $commitHeaders)->assertBadRequest();
+        $this->assertSame(1, DB::table('audit_events')->where('event_type', 'purchasing.purchase_order_F07-API-017')
+            ->where('subject_id', $id)->count());
+        $this->assertSame(1, DB::table('idempotency_records')->where('operation', 'F07-API-017')
+            ->where('request_key', strtolower($commitKey))->count());
     }
 
     public function test_independent_processes_create_one_purchase_order_for_same_idempotent_intent(): void

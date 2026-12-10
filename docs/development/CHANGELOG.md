@@ -6,6 +6,14 @@
 
 # Engineering changelog
 
+## 2026-12-10 — ARCH / PO bounded evidence closure update
+
+- Replaced count-only PHP and Flutter architecture tolerances with exact reviewed non-regression evidence; added a route-handler effect-delegation assertion for the extracted PO workflow service.
+- Added PO MySQL assertions for approval/commit receipt-completion rollback, same-key recovery, completed commit replay and malformed-query/changed-intent rejection.
+- Added Admin Web multi-line draft edit and reject/resubmit/approve DOM coverage. Commit UI and selected revocation/concurrency races remain open as documented.
+- Re-ran Flutter full tests/analyze and focused isolated MySQL/architecture/Admin suites. Full Laravel/Admin and unified final runner results are recorded separately; no schema or feature contract changed.
+
+
 ## 2026-12-10 — ARCH-BASELINE-01 / F07 PO finite corrections
 
 - Extended Laravel controller discovery to parsed route identities plus conventions, and tested a routed non-conventional handler. PO submission now delegates to a cohesive command service; eight existing nontrivial handlers remain precisely tracked.

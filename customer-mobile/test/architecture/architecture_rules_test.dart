@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:convert';
 
 import 'package:analyzer/dart/analysis/utilities.dart';
 import 'package:analyzer/dart/ast/ast.dart';
@@ -6,19 +7,44 @@ import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class ScanResult {
-  const ScanResult(this.files, this.edges, this.violations);
+  const ScanResult(this.files, this.edges, this.violations, [this.cycles = const []]);
   final int files;
   final int edges;
   final List<String> violations;
+  final List<CycleEvidence> cycles;
 }
 
-ScanResult scan(Map<String, String> sources) {
+class CycleEvidence {
+  CycleEvidence(Iterable<String> members, Iterable<String> edges)
+      : members = members.toList()..sort(),
+        edges = edges.toList()..sort();
+
+  final List<String> members;
+  final List<String> edges;
+
+  String get signature => '${members.join(',')}|${edges.join(',')}';
+}
+
+ScanResult scan(Map<String, String> sources, {String? rootPath}) {
   if (sources.isEmpty) {
     return const ScanResult(0, 0, ['ARCH-MOB-001 no Dart sources discovered']);
   }
   final graph = <String, Set<String>>{};
   String canonical(String value) => Platform.isWindows ? value.replaceAll('/', r'\').toLowerCase() : value;
   final canonicalSources = sources.map((key, value) => MapEntry(canonical(key), value));
+  String displayPath(String value) {
+    final normalized = value.replaceAll('\\', '/');
+    if (rootPath == null) return normalized;
+    final normalizedRoot = rootPath.replaceAll('\\', '/');
+    if (Platform.isWindows) {
+      final candidate = normalized.toLowerCase();
+      final root = normalizedRoot.toLowerCase();
+      if (candidate.startsWith('$root/')) return candidate.substring(root.length + 1);
+    } else if (normalized.startsWith('$normalizedRoot/')) {
+      return normalized.substring(normalizedRoot.length + 1);
+    }
+    return normalized;
+  }
   final violations = <String>[];
   for (final entry in sources.entries) {
     graph[canonical(entry.key)] = {};
@@ -54,16 +80,83 @@ ScanResult scan(Map<String, String> sources) {
     }
     violations.addAll(_layerViolations(entry.key, imports, unit.unit));
   }
-  final visiting = <String>{}; final visited = <String>{}; final stack = <String>[];
-  void visit(String file) {
-    if (visited.contains(file)) return;
-    if (!visiting.add(file)) { final at = stack.indexOf(file); violations.add('ARCH-MOB-004 ${[...stack.skip(at), file].join(' -> ')}'); return; }
-    stack.add(file);
-    for (final next in graph[file]!) { visit(next); }
-    stack.removeLast(); visiting.remove(file); visited.add(file);
+  final cycles = _cyclicComponents(graph).map((component) {
+    final members = component.map(displayPath).toList()..sort();
+    final memberSet = component.toSet();
+    final edges = <String>[];
+    for (final from in component) {
+      for (final to in graph[from]!.where(memberSet.contains)) {
+        edges.add('${displayPath(from)} -> ${displayPath(to)}');
+      }
+    }
+    return CycleEvidence(members, edges);
+  }).toList()
+    ..sort((a, b) => a.signature.compareTo(b.signature));
+  for (final cycle in cycles) {
+    violations.add('ARCH-MOB-004 SCC members=[${cycle.members.join(', ')}] edges=[${cycle.edges.join('; ')}]');
   }
-  for (final file in graph.keys) { visit(file); }
-  return ScanResult(sources.length, graph.values.fold(0, (count, edges) => count + edges.length), violations);
+  return ScanResult(sources.length, graph.values.fold(0, (count, edges) => count + edges.length), violations, cycles);
+}
+
+List<Set<String>> _cyclicComponents(Map<String, Set<String>> graph) {
+  var nextIndex = 0;
+  final index = <String, int>{};
+  final low = <String, int>{};
+  final stack = <String>[];
+  final onStack = <String>{};
+  final components = <Set<String>>[];
+
+  void connect(String node) {
+    index[node] = nextIndex;
+    low[node] = nextIndex;
+    nextIndex++;
+    stack.add(node);
+    onStack.add(node);
+    final children = graph[node]!.toList()..sort();
+    for (final child in children) {
+      if (!index.containsKey(child)) {
+        connect(child);
+        low[node] = low[node]! < low[child]! ? low[node]! : low[child]!;
+      } else if (onStack.contains(child)) {
+        low[node] = low[node]! < index[child]! ? low[node]! : index[child]!;
+      }
+    }
+    if (low[node] == index[node]) {
+      final component = <String>{};
+      String current;
+      do {
+        current = stack.removeLast();
+        onStack.remove(current);
+        component.add(current);
+      } while (current != node);
+      if (component.length > 1 || graph[node]!.contains(node)) components.add(component);
+    }
+  }
+
+  final nodes = graph.keys.toList()..sort();
+  for (final node in nodes) {
+    if (!index.containsKey(node)) connect(node);
+  }
+  return components;
+}
+
+List<String> cycleGraphRegressions(List<CycleEvidence> current, List<CycleEvidence> baseline) {
+  final baselineEdges = <String, Set<String>>{};
+  for (final cycle in baseline) {
+    for (final edge in cycle.edges) {
+      baselineEdges[edge] = cycle.members.toSet();
+    }
+  }
+  final regressions = <String>[];
+  for (final cycle in current) {
+    for (final edge in cycle.edges) {
+      final oldMembers = baselineEdges[edge];
+      if (oldMembers == null || !cycle.members.every(oldMembers.contains)) {
+        regressions.add('new or worsened cyclic edge: $edge (SCC ${cycle.members.join(',')})');
+      }
+    }
+  }
+  return regressions;
 }
 
 List<String> _layerViolations(String path, List<String> imports, CompilationUnit unit) {
@@ -164,25 +257,60 @@ ScanResult scanProject(Directory root) {
   for (final entry in source.listSync(recursive: true).whereType<File>()) {
     if (entry.path.endsWith('.dart')) files[entry.absolute.path] = entry.readAsStringSync();
   }
-  return scan(files);
+  return scan(files, rootPath: root.absolute.path);
 }
 
 void main() {
   test('ARCH-MOB discovers and parses the full production source set', () {
     final result = scanProject(Directory.current);
     expect(result.files, greaterThan(0));
-    final legacyCycles = result.violations.where((item) => item.startsWith('ARCH-MOB-004 ')).toList();
     final otherViolations = result.violations.where((item) => !item.startsWith('ARCH-MOB-004 ')).toList();
     expect(otherViolations, isEmpty, reason: otherViolations.join('\n'));
-    expect(legacyCycles, hasLength(9), reason: 'This exact pre-existing full-lib cycle baseline must not grow.');
-    final cycleFiles = legacyCycles.join('\n').replaceAll('\\', '/').toLowerCase();
-    for (final expected in [
-      '/core/router/app_router.dart',
-      '/core/locator/service_locator.dart',
-      '/core/common/widgets/feedback/custom_toast_widget.dart',
-    ]) {
-      expect(cycleFiles, contains(expected.toLowerCase()));
-    }
+    final baselineFile = File('test/architecture/legacy_cycle_baseline.json');
+    expect(baselineFile.existsSync(), isTrue, reason: 'The reviewed graph baseline must be explicit and versioned.');
+    final snapshot = jsonDecode(baselineFile.readAsStringSync()) as Map<String, dynamic>;
+    expect(snapshot['source_commit'], '4e8ecb91fd2ac338ecebaaad2c8077e3c490ac33');
+    expect(snapshot['historical_dfs_cycle_diagnostics'], 9,
+        reason: 'The former DFS diagnostic count is historical, not the SCC count.');
+    final baseline = (snapshot['cycles'] as List<dynamic>).map((item) {
+      final row = item as Map<String, dynamic>;
+      return CycleEvidence((row['members'] as List<dynamic>).cast<String>(),
+          (row['edges'] as List<dynamic>).cast<String>());
+    }).toList();
+    expect(result.cycles.expand((cycle) => cycle.members).every((path) => path.startsWith('lib/')), isTrue,
+        reason: 'Production graph signatures must use normalized repository-relative paths.');
+    expect(cycleGraphRegressions(result.cycles, baseline), isEmpty,
+        reason: 'Known cycles may shrink or disappear; new or worsened cyclic edges fail.');
+  });
+
+  test('ARCH-MOB cycle baseline rejects replacement/addition and permits reduction/removal', () {
+    final baseline = [
+      CycleEvidence(['lib/a.dart', 'lib/b.dart', 'lib/c.dart'], [
+        'lib/a.dart -> lib/b.dart', 'lib/b.dart -> lib/a.dart',
+        'lib/b.dart -> lib/c.dart', 'lib/c.dart -> lib/b.dart',
+      ]),
+      CycleEvidence(['lib/d.dart', 'lib/e.dart'], ['lib/d.dart -> lib/e.dart', 'lib/e.dart -> lib/d.dart']),
+    ];
+    final reduced = [
+      CycleEvidence(['lib/a.dart', 'lib/b.dart'], ['lib/a.dart -> lib/b.dart', 'lib/b.dart -> lib/a.dart']),
+    ];
+    expect(cycleGraphRegressions(reduced, baseline), isEmpty);
+    expect(cycleGraphRegressions([], baseline), isEmpty);
+
+    final equalCountReplacement = [
+      CycleEvidence(['lib/a.dart', 'lib/c.dart'], ['lib/a.dart -> lib/c.dart', 'lib/c.dart -> lib/a.dart']),
+      baseline[1],
+    ];
+    expect(cycleGraphRegressions(equalCountReplacement, baseline), isNotEmpty,
+        reason: 'Equal SCC/edge counts cannot hide a different cyclic dependency.');
+    final additionalEdge = [
+      CycleEvidence(['lib/a.dart', 'lib/b.dart', 'lib/c.dart'], [
+        'lib/a.dart -> lib/b.dart', 'lib/b.dart -> lib/a.dart',
+        'lib/b.dart -> lib/c.dart', 'lib/c.dart -> lib/b.dart', 'lib/a.dart -> lib/c.dart',
+      ]),
+    ];
+    expect(cycleGraphRegressions(additionalEdge, baseline), isNotEmpty,
+        reason: 'An additional cyclic internal edge is a regression even when SCC count is unchanged.');
   });
   test('ARCH-MOB resolves relative imports and rejects package aliases', () {
     final root = Directory.systemTemp.createTempSync('mobile-arch-');

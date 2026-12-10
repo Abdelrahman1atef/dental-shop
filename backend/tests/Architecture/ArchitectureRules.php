@@ -118,7 +118,7 @@ final class ArchitectureRules
                             if (($detector->transaction && $detector->writes > 1)
                                 || ($detector->locking && $detector->writes > 1)
                                 || $detector->writes > 2) {
-                                $this->violations[] = 'ARCH-BE-005 '.$this->relative.'::'.$node->name->toString().':'.$node->getStartLine().' coordinates transaction='.$detector->transaction.', lock='.$detector->locking.', writes='.$detector->writes.'; delegate nontrivial commands to a cohesive service';
+                                $this->violations[] = 'ARCH-BE-005 '.$this->relative.'::'.$node->name->toString().':'.$node->getStartLine().' coordinates transaction='.($detector->transaction ? 'true' : 'false').', lock='.($detector->locking ? 'true' : 'false').', writes='.$detector->writes.'; delegate nontrivial commands to a cohesive service';
                             }
                         }
 

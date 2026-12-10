@@ -1,9 +1,16 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { afterEach, expect, it, vi } from "vitest";
 import { localization } from "@/core/localization";
 import { server } from "@/test/setup";
 import { PurchaseOrderPanel } from "./PurchaseOrderPanel";
+import type { PurchaseOrder } from "./purchaseOrderApi";
 
 afterEach(() => cleanup());
 const empty = {
@@ -284,4 +291,202 @@ it("supports exact-ID read-only detail only with F07-011", async () => {
   expect(
     screen.queryByRole("button", { name: "Submit for owner decision" }),
   ).toBeNull();
+});
+
+it("runs the multi-line edit, submit, reject/resubmit and approval journey", async () => {
+  await english();
+  let order: PurchaseOrder = {
+    ...po,
+    status: "draft",
+    currency: "EGP",
+    committed_at: null,
+    commitment_evidence_id: null,
+    items: [
+      ...po.items,
+      {
+        ...po.items[0],
+        id: "19",
+        sku_id: "01ARZ3NDEKTSV4RRFFQ69G5FAW",
+        ordered_qty: 3,
+        unit_cost: "0.000001",
+      },
+    ],
+  };
+  const actions: Array<{
+    path: string;
+    etag: string;
+    key: string;
+    body: unknown;
+  }> = [];
+  let patchBody:
+    | {
+        distributor_id: string;
+        items: Array<{
+          sku_id: string;
+          ordered_qty: number;
+          unit_cost: string;
+        }>;
+      }
+    | undefined;
+  server.use(
+    http.get("*/api/v1/admin/approvals", () => HttpResponse.json(empty)),
+    http.get("*/api/v1/admin/purchase-orders/15", () =>
+      HttpResponse.json(
+        { status: true, message: "", data: order },
+        { headers: { ETag: `"purchase-order-15-v${order.version}"` } },
+      ),
+    ),
+    http.patch("*/api/v1/admin/purchase-orders/15", async ({ request }) => {
+      patchBody = (await request.json()) as NonNullable<typeof patchBody>;
+      order = {
+        ...order,
+        version: order.version + 1,
+        distributor_id: patchBody.distributor_id,
+        items: patchBody.items.map((item, i) => ({
+          ...order.items[i],
+          ...item,
+        })),
+      };
+      return HttpResponse.json(
+        { status: true, message: "", data: order },
+        { headers: { ETag: `"purchase-order-15-v${order.version}"` } },
+      );
+    }),
+    http.post(
+      "*/api/v1/admin/purchase-orders/15/:action",
+      async ({ request, params }) => {
+        const action = String(params.action);
+        const body = await request.json();
+        actions.push({
+          path: new URL(request.url).pathname,
+          etag: request.headers.get("If-Match") ?? "",
+          key: request.headers.get("Idempotency-Key") ?? "",
+          body,
+        });
+        order = {
+          ...order,
+          version: order.version + 1,
+          status:
+            action === "submit"
+              ? "submitted"
+              : action === "reject"
+                ? "draft"
+                : action === "approve"
+                  ? "approved"
+                  : "committed",
+          commitment_evidence_id:
+            action === "commit" ? "70" : order.commitment_evidence_id,
+          committed_at:
+            action === "commit"
+              ? "2026-12-10T09:30:00.123456Z"
+              : order.committed_at,
+        };
+        return HttpResponse.json(
+          { status: true, message: "", data: order },
+          { headers: { ETag: `"purchase-order-15-v${order.version}"` } },
+        );
+      },
+    ),
+  );
+  render(
+    <PurchaseOrderPanel
+      access={{
+        read_operations: [
+          "F07-API-011",
+          "F14-API-036",
+          "F14-API-016",
+          "F14-API-017",
+        ],
+        write_operations: [
+          "F07-API-013",
+          "F07-API-014",
+          "F07-API-015",
+          "F07-API-016",
+          "F07-API-017",
+        ],
+        procurement_evidence_types: {
+          "F14-API-034": ["po_owner_decision", "po_commitment"],
+          "F14-API-036": ["po_owner_decision", "po_commitment"],
+        },
+      }}
+      scope="synthetic-owner:current-session"
+    />,
+  );
+  fireEvent.change(screen.getByLabelText("PO ID"), { target: { value: "15" } });
+  fireEvent.click(screen.getByRole("button", { name: "Open" }));
+  await screen.findByText("PO-SYNTHETIC-15 — draft");
+  fireEvent.click(screen.getByRole("button", { name: "Edit draft" }));
+  fireEvent.change(screen.getAllByLabelText("Quantity")[1], {
+    target: { value: "4" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+  await screen.findByText(/Draft changes saved/);
+  if (!patchBody) throw new Error("The draft patch request was not observed.");
+  expect(patchBody.items).toHaveLength(2);
+  expect(patchBody.items[1].ordered_qty).toBe(4);
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "Submit for owner decision" }),
+  );
+  await screen.findByText("PO-SYNTHETIC-15 — submitted");
+  await waitFor(() =>
+    expect(
+      (
+        screen.getByRole("button", {
+          name: "Reject to draft",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false),
+  );
+  fireEvent.change(screen.getByLabelText("Decision reason"), {
+    target: { value: "Reviewed synthetic evidence" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Reject to draft" }));
+  await screen.findByText("PO-SYNTHETIC-15 — draft");
+  await waitFor(() =>
+    expect(
+      (
+        screen.getByRole("button", {
+          name: "Submit for owner decision",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false),
+  );
+  expect(actions.at(-1)?.body).toEqual({
+    reason: "Reviewed synthetic evidence",
+  });
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "Submit for owner decision" }),
+  );
+  await screen.findByText("PO-SYNTHETIC-15 — submitted");
+  await waitFor(() =>
+    expect(
+      (screen.getByRole("button", { name: "Approve" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(false),
+  );
+  fireEvent.change(screen.getByLabelText("Decision reason"), {
+    target: { value: "Approved after revision" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+  await screen.findByText("PO-SYNTHETIC-15 — approved");
+  expect(actions.at(-1)?.body).toEqual({ reason: "Approved after revision" });
+
+  expect(actions.map((action) => action.path.split("/").at(-1))).toEqual([
+    "submit",
+    "reject",
+    "submit",
+    "approve",
+  ]);
+  expect(actions.map((action) => action.etag)).toEqual([
+    '"purchase-order-15-v2"',
+    '"purchase-order-15-v3"',
+    '"purchase-order-15-v4"',
+    '"purchase-order-15-v5"',
+  ]);
+  expect(actions.every((action) => /^[0-9a-f-]{36}$/i.test(action.key))).toBe(
+    true,
+  );
+  expect(actions).toHaveLength(4);
 });
