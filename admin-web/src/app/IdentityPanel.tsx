@@ -16,6 +16,7 @@ import { clearCatalogEvidenceIntents } from "@/features/catalog/CatalogEvidenceP
 import { DistributorPanel } from "@/features/purchasing/DistributorPanel";
 import { DistributorQuotePanel } from "@/features/purchasing/DistributorQuotePanel";
 import { PurchaseOrderPanel } from "@/features/purchasing/PurchaseOrderPanel";
+import { ReceivingPanel } from "@/features/receiving/ReceivingPanel";
 
 type DisplayCode = {
   kind: "recovery" | "emergency" | "activation" | "staff";
@@ -1217,6 +1218,23 @@ export function IdentityPanel() {
                 onAuthorizationFailure={refresh}
               />
             )}
+            {session.stage === "active" &&
+              session.purchasing_access.receiving_access && (
+                <ReceivingPanel
+                  access={{
+                    read_operations:
+                      session.purchasing_access.receiving_access
+                        .read_operations,
+                    write_operations:
+                      session.purchasing_access.receiving_access
+                        .write_operations,
+                    procurement_evidence_types:
+                      session.purchasing_access.procurement_evidence_types,
+                  }}
+                  scope={`${session.user.id}:${session.session_context}`}
+                  onAuthorizationFailure={refresh}
+                />
+              )}
           </>
         )}
       </fieldset>

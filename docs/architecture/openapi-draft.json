@@ -6866,7 +6866,10 @@
                     "enum": [
                       "distributor_terms",
                       "quote_terms",
-                      "quote_quality"
+                      "quote_quality",
+                      "receipt_source_document",
+                      "qc_inspection_record",
+                      "lot_hold_reason"
                     ]
                   }
                 }
@@ -8449,8 +8452,972 @@
           }
         }
       }
+    },
+    "/admin/inventory/lots": {
+      "get": {
+        "operationId": "F06-API-001",
+        "summary": "List receiving-scoped inventory lots",
+        "security": [
+          {
+            "AdminWebSession": []
+          }
+        ],
+        "x-release-gates": [
+          "DEP-012",
+          "DEP-017",
+          "S02-V03",
+          "S03-G03",
+          "S04-G03"
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "sku_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+            }
+          },
+          {
+            "name": "blocked",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "expiry_before",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "sort_by",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "id",
+                "expiry_date"
+              ],
+              "default": "id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Receiving-scoped lot page; sku_id is the opaque public ID",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedLot"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Admin400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Admin401Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Admin403Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/Admin422ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/Admin429RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Admin500InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Admin503ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/admin/inventory/lots/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "F06-API-002",
+        "summary": "Read safe lot and balance detail",
+        "security": [
+          {
+            "AdminWebSession": []
+          }
+        ],
+        "x-release-gates": [
+          "DEP-012",
+          "DEP-017",
+          "S02-V03",
+          "S03-G03",
+          "S04-G03"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Lot, balance and active hold source IDs",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "ETag": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"v[1-9][0-9]*-f06-lot-[1-9][0-9]*\"$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Lot"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Admin400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Admin401Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Admin403Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Admin404ResourceNotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Admin422ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/Admin429RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Admin500InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Admin503ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/admin/receipts": {
+      "get": {
+        "operationId": "F06-API-004",
+        "summary": "List receiving receipts",
+        "security": [
+          {
+            "AdminWebSession": []
+          }
+        ],
+        "x-release-gates": [
+          "DEP-012",
+          "DEP-017",
+          "S02-V03",
+          "S03-G03",
+          "S04-G03"
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "purchase_order_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,19}$"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "received",
+                "qc_pending",
+                "completed",
+                "disputed"
+              ]
+            }
+          },
+          {
+            "name": "sort_by",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "id",
+                "received_at"
+              ],
+              "default": "id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Receipt page",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Admin400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Admin401Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Admin403Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/Admin422ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/Admin429RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Admin500InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Admin503ServiceUnavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "F06-API-006",
+        "summary": "Record physical receipt into quarantine",
+        "security": [
+          {
+            "AdminWebSession": []
+          }
+        ],
+        "x-release-gates": [
+          "DEP-012",
+          "DEP-017",
+          "S02-V03",
+          "S03-G03",
+          "S04-G03"
+        ],
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"v[1-9][0-9]*-f06-rpo-[1-9][0-9]*-receiving-v1\"$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Admin-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiptInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created receipt in qc_pending",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Location": {
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"v[1-9][0-9]*-f06-receipt-[1-9][0-9]*\"$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Receipt"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Admin400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Admin401Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Admin403Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Admin404ResourceNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Admin409IdempotencyConflictRequestInProgressInvalidStateTransition"
+          },
+          "412": {
+            "$ref": "#/components/responses/Admin412VersionConflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Admin422ValidationError"
+          },
+          "428": {
+            "$ref": "#/components/responses/Admin428PreconditionRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/Admin429RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Admin500InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Admin503ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/admin/receipts/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "F06-API-005",
+        "summary": "Read canonical receipt detail and QC",
+        "security": [
+          {
+            "AdminWebSession": []
+          }
+        ],
+        "x-release-gates": [
+          "DEP-012",
+          "DEP-017",
+          "S02-V03",
+          "S03-G03",
+          "S04-G03"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Canonical receipt retains source_document_id; evidence ID does not authorize private reads",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "ETag": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"v[1-9][0-9]*-f06-receipt-[1-9][0-9]*\"$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Receipt"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Admin400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Admin401Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Admin403Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Admin404ResourceNotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Admin422ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/Admin429RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Admin500InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Admin503ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/admin/receiving/purchase-orders/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "F06-API-023",
+        "summary": "Read a committed nonfinancial PO for receiving",
+        "security": [
+          {
+            "AdminWebSession": []
+          }
+        ],
+        "x-release-gates": [
+          "DEP-012",
+          "DEP-017",
+          "S02-V03",
+          "S03-G03",
+          "S04-G03"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Receiving-only PO variant; no cost or commitment evidence fields",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "ETag": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"v[1-9][0-9]*-f06-rpo-[1-9][0-9]*-receiving-v1\"$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ReceivingPO"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Admin400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Admin401Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Admin403Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Admin404ResourceNotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Admin422ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/Admin429RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Admin500InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Admin503ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/admin/inventory/lots/{id}/block": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "F06-API-008",
+        "summary": "Add a source-linked protective lot hold",
+        "security": [
+          {
+            "AdminWebSession": []
+          }
+        ],
+        "x-release-gates": [
+          "DEP-012",
+          "DEP-017",
+          "S02-V03",
+          "S03-G03",
+          "S04-G03"
+        ],
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"v[1-9][0-9]*-f06-lot-[1-9][0-9]*\"$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Admin-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlockLotInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated lot",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "ETag": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"v[1-9][0-9]*-f06-lot-[1-9][0-9]*\"$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Lot"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Admin400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Admin401Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Admin403Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Admin404ResourceNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Admin409IdempotencyConflictRequestInProgressInvalidStateTransition"
+          },
+          "412": {
+            "$ref": "#/components/responses/Admin412VersionConflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Admin422ValidationError"
+          },
+          "428": {
+            "$ref": "#/components/responses/Admin428PreconditionRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/Admin429RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Admin500InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Admin503ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/admin/receipts/{id}/qc": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "F06-API-007",
+        "summary": "Record authorized QC rejection or quantity block",
+        "security": [
+          {
+            "AdminWebSession": []
+          }
+        ],
+        "x-release-gates": [
+          "DEP-012",
+          "DEP-017",
+          "S02-V03",
+          "S03-G03",
+          "S04-G03"
+        ],
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"v[1-9][0-9]*-f06-receipt-[1-9][0-9]*\"$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Admin-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QCInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated receipt; release operation is not exposed",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "ETag": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"v[1-9][0-9]*-f06-receipt-[1-9][0-9]*\"$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Receipt"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Admin400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Admin401Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Admin403Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Admin404ResourceNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Admin409IdempotencyConflictRequestInProgressInvalidStateTransition"
+          },
+          "412": {
+            "$ref": "#/components/responses/Admin412VersionConflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Admin422ValidationError"
+          },
+          "428": {
+            "$ref": "#/components/responses/Admin428PreconditionRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/Admin429RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Admin500InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Admin503ServiceUnavailable"
+          }
+        }
+      }
     }
-  },
+},
   "components": {
     "schemas": {
       "ApiError": {
@@ -10559,8 +11526,894 @@
             }
           }
         }
+      },
+    "StockBalance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "lot_id",
+        "released_qty",
+        "quarantine_qty",
+        "blocked_qty",
+        "reserved_qty",
+        "version",
+        "physical_qty",
+        "available_qty"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,19}$"
+        },
+        "lot_id": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,19}$"
+        },
+        "released_qty": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "quarantine_qty": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "blocked_qty": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "reserved_qty": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967295
+        },
+        "physical_qty": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "available_qty": {
+          "type": "integer"
+        }
       }
     },
+    "Lot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "sku_id",
+        "internal_code",
+        "manufacturer_lot",
+        "expiry_date",
+        "manufactured_date",
+        "blocked",
+        "block_reason",
+        "version",
+        "stock"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,19}$"
+        },
+        "sku_id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "internal_code": {
+          "type": "string"
+        },
+        "manufacturer_lot": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "expiry_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "manufactured_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "blocked": {
+          "type": "boolean"
+        },
+        "block_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967295
+        },
+        "stock": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "lot_id",
+            "released_qty",
+            "quarantine_qty",
+            "blocked_qty",
+            "reserved_qty",
+            "version",
+            "physical_qty",
+            "available_qty"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,19}$"
+            },
+            "lot_id": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,19}$"
+            },
+            "released_qty": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            "quarantine_qty": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            "blocked_qty": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            "reserved_qty": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4294967295
+            },
+            "physical_qty": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            "available_qty": {
+              "type": "integer"
+            }
+          }
+        },
+        "active_holds": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "hold_event_id",
+              "source_qc_record_id",
+              "goods_receipt_id",
+              "scope",
+              "reason",
+              "created_at"
+            ],
+            "properties": {
+              "hold_event_id": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,19}$"
+              },
+              "source_qc_record_id": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,19}$"
+              },
+              "goods_receipt_id": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,19}$"
+              },
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "lot",
+                  "consignment"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "maxLength": 500
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        }
+      }
+    },
+    "QCQuantitySummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "accepted_qty",
+        "rejected_qty",
+        "blocked_pending_qty",
+        "uninspected_qty",
+        "unresolved_qty"
+      ],
+      "properties": {
+        "accepted_qty": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "rejected_qty": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "blocked_pending_qty": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "uninspected_qty": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "unresolved_qty": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        }
+      }
+    },
+    "QCRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "quantity",
+        "result",
+        "inspected_at"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,19}$"
+        },
+        "quantity": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967295
+        },
+        "result": {
+          "type": "string",
+          "enum": [
+            "release",
+            "reject",
+            "block"
+          ]
+        },
+        "inspected_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "ReceiptLine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "goods_receipt_id",
+        "po_line_id",
+        "lot_id",
+        "received_qty",
+        "accepted_qty",
+        "rejected_qty"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,19}$"
+        },
+        "goods_receipt_id": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,19}$"
+        },
+        "po_line_id": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,19}$"
+        },
+        "lot_id": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,19}$"
+        },
+        "received_qty": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967295
+        },
+        "accepted_qty": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "rejected_qty": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "qc_summary": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "accepted_qty",
+            "rejected_qty",
+            "blocked_pending_qty",
+            "uninspected_qty",
+            "unresolved_qty"
+          ],
+          "properties": {
+            "accepted_qty": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            "rejected_qty": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            "blocked_pending_qty": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            "uninspected_qty": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            "unresolved_qty": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            }
+          }
+        },
+        "qc_records": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "quantity",
+              "result",
+              "inspected_at"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,19}$"
+              },
+              "quantity": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4294967295
+              },
+              "result": {
+                "type": "string",
+                "enum": [
+                  "release",
+                  "reject",
+                  "block"
+                ]
+              },
+              "inspected_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        }
+      }
+    },
+    "Receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "receipt_number",
+        "purchase_order_id",
+        "source_document_id",
+        "received_at",
+        "status",
+        "version",
+        "items"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,19}$"
+        },
+        "receipt_number": {
+          "type": "string"
+        },
+        "purchase_order_id": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,19}$"
+        },
+        "source_document_id": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,19}$"
+        },
+        "received_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "received",
+            "qc_pending",
+            "completed",
+            "disputed"
+          ]
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967295
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "goods_receipt_id",
+              "po_line_id",
+              "lot_id",
+              "received_qty",
+              "accepted_qty",
+              "rejected_qty"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,19}$"
+              },
+              "goods_receipt_id": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,19}$"
+              },
+              "po_line_id": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,19}$"
+              },
+              "lot_id": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,19}$"
+              },
+              "received_qty": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4294967295
+              },
+              "accepted_qty": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              "rejected_qty": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              "qc_summary": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "accepted_qty",
+                  "rejected_qty",
+                  "blocked_pending_qty",
+                  "uninspected_qty",
+                  "unresolved_qty"
+                ],
+                "properties": {
+                  "accepted_qty": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 4294967295
+                  },
+                  "rejected_qty": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 4294967295
+                  },
+                  "blocked_pending_qty": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 4294967295
+                  },
+                  "uninspected_qty": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 4294967295
+                  },
+                  "unresolved_qty": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 4294967295
+                  }
+                }
+              },
+              "qc_records": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "quantity",
+                    "result",
+                    "inspected_at"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]{0,19}$"
+                    },
+                    "quantity": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 4294967295
+                    },
+                    "result": {
+                      "type": "string",
+                      "enum": [
+                        "release",
+                        "reject",
+                        "block"
+                      ]
+                    },
+                    "inspected_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "ReceivingPOLine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "sku_id",
+        "ordered_qty",
+        "received_qty",
+        "remaining_qty"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,19}$"
+        },
+        "sku_id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "ordered_qty": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967295
+        },
+        "received_qty": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "remaining_qty": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        }
+      }
+    },
+    "ReceivingPO": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "status",
+        "version",
+        "lines"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,19}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "committed",
+            "partially_received"
+          ]
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967295
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "sku_id",
+              "ordered_qty",
+              "received_qty",
+              "remaining_qty"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,19}$"
+              },
+              "sku_id": {
+                "type": "string",
+                "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+              },
+              "ordered_qty": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4294967295
+              },
+              "received_qty": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              "remaining_qty": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              }
+            }
+          }
+        }
+      }
+    },
+    "ReceiptInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "purchase_order_id",
+        "source_document_id",
+        "received_at",
+        "items"
+      ],
+      "properties": {
+        "purchase_order_id": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,19}$"
+        },
+        "source_document_id": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,19}$"
+        },
+        "received_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?Z$"
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "po_line_id",
+              "received_qty"
+            ],
+            "properties": {
+              "po_line_id": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,19}$"
+              },
+              "received_qty": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4294967295
+              },
+              "manufacturer_lot": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "expiry_date": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date"
+              },
+              "manufactured_date": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date"
+              }
+            }
+          }
+        }
+      }
+    },
+    "QCInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "items"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "line_id",
+              "quantity",
+              "result"
+            ],
+            "properties": {
+              "line_id": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,19}$"
+              },
+              "quantity": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4294967295
+              },
+              "result": {
+                "type": "string",
+                "enum": [
+                  "reject",
+                  "block"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "evidence_id": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,19}$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "BlockLotInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_qc_record_id",
+        "reason"
+      ],
+      "properties": {
+        "source_qc_record_id": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,19}$"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "evidence_id": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,19}$"
+        }
+      }
+    },
+    "PaginatedLot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "message",
+        "data",
+        "pagination"
+      ],
+      "properties": {
+        "status": {
+          "const": true
+        },
+        "message": {
+          "type": "string"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Lot"
+          }
+        },
+        "pagination": {
+          "$ref": "#/components/schemas/Pagination"
+        }
+      }
+    },
+    "PaginatedReceipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "message",
+        "data",
+        "pagination"
+      ],
+      "properties": {
+        "status": {
+          "const": true
+        },
+        "message": {
+          "type": "string"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Receipt"
+          }
+        },
+        "pagination": {
+          "$ref": "#/components/schemas/Pagination"
+        }
+      }
+    }
+},
     "responses": {
       "ResourceNotFound": {
         "description": "Missing or out-of-scope resource",

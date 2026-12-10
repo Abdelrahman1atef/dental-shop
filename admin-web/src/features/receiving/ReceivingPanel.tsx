@@ -1,0 +1,640 @@
+import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { ApiError } from "@/core/api/client";
+import {
+  receivingApi,
+  type EvidenceType,
+  type QCInput,
+  type ReceiptInput,
+} from "./receivingApi";
+
+type Access = {
+  read_operations: string[];
+  write_operations: string[];
+  procurement_evidence_types?: Record<string, string[]>;
+};
+type Pending =
+  | { kind: "receive"; body: ReceiptInput; etag: string; key: string }
+  | { kind: "qc"; id: string; body: QCInput; etag: string; key: string }
+  | {
+      kind: "hold";
+      id: string;
+      body: {
+        source_qc_record_id: string;
+        reason: string;
+        evidence_id?: string;
+      };
+      etag: string;
+      key: string;
+    };
+const intentKey = (scope: string) => `dental.admin.receiving.pending.${scope}`;
+const newKey = () => crypto.randomUUID();
+
+export function ReceivingPanel({
+  access,
+  scope,
+  onAuthorizationFailure,
+}: {
+  access: Access;
+  scope: string;
+  onAuthorizationFailure?: () => Promise<unknown>;
+}) {
+  const { i18n } = useTranslation();
+  const ar = i18n.resolvedLanguage !== "en";
+  const t = (en: string, arabic: string) => (ar ? arabic : en);
+  const canLots = access.read_operations.includes("F06-API-001");
+  const canReceipts = access.read_operations.includes("F06-API-004");
+  const canPO = access.read_operations.includes("F06-API-023");
+  const canReceive =
+    access.write_operations.includes("F06-API-006") &&
+    (access.procurement_evidence_types?.["F14-API-034"] ?? []).includes(
+      "receipt_source_document",
+    );
+  const canQC =
+    access.write_operations.includes("F06-API-007") &&
+    (access.procurement_evidence_types?.["F14-API-034"] ?? []).includes(
+      "qc_inspection_record",
+    );
+  const canHold =
+    access.write_operations.includes("F06-API-008") &&
+    (access.procurement_evidence_types?.["F14-API-034"] ?? []).includes(
+      "lot_hold_reason",
+    );
+  const [lots, setLots] = useState<
+    Array<{
+      id: string;
+      sku_id: string;
+      internal_code: string;
+      blocked: boolean;
+      block_reason: string | null;
+      stock: {
+        released_qty: number;
+        quarantine_qty: number;
+        blocked_qty: number;
+      };
+    }>
+  >([]);
+  const [receipts, setReceipts] = useState<
+    Array<{
+      id: string;
+      receipt_number: string;
+      status: string;
+      received_at: string;
+    }>
+  >([]);
+  const [poId, setPoId] = useState("");
+  const [po, setPO] = useState<Awaited<
+    ReturnType<typeof receivingApi.purchaseOrder>
+  > | null>(null);
+  const [receiptId, setReceiptId] = useState("");
+  const [receipt, setReceipt] = useState<Awaited<
+    ReturnType<typeof receivingApi.receipt>
+  > | null>(null);
+  const [lotId, setLotId] = useState("");
+  const [lot, setLot] = useState<Awaited<
+    ReturnType<typeof receivingApi.lot>
+  > | null>(null);
+  const [evidenceId, setEvidenceId] = useState("");
+  const [stageType, setStageType] = useState<EvidenceType>(
+    ((access.procurement_evidence_types?.["F14-API-034"] ?? [])[0] as
+      EvidenceType | undefined) ?? "receipt_source_document",
+  );
+  const [file, setFile] = useState<File | null>(null);
+  const [lineId, setLineId] = useState("");
+  const [qcId, setQcId] = useState("");
+  const [quantity, setQuantity] = useState("1");
+  const [reason, setReason] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<Pending | null>(() => {
+    try {
+      return JSON.parse(
+        sessionStorage.getItem(intentKey(scope)) ?? "null",
+      ) as Pending | null;
+    } catch {
+      return null;
+    }
+  });
+  useEffect(() => {
+    if (pending)
+      sessionStorage.setItem(intentKey(scope), JSON.stringify(pending));
+    else sessionStorage.removeItem(intentKey(scope));
+  }, [pending, scope]);
+
+  const showError = useCallback(
+    (error: unknown) => {
+      if (error instanceof ApiError && error.status === 403)
+        void onAuthorizationFailure?.();
+      setNotice(
+        error instanceof ApiError
+          ? (error.code ?? error.kind)
+          : ar
+            ? "تعذر تنفيذ الطلب."
+            : "The request failed.",
+      );
+    },
+    [onAuthorizationFailure, ar],
+  );
+  const refreshLists = useCallback(async () => {
+    try {
+      if (canLots)
+        setLots(
+          (await receivingApi.lots({ page: 1, per_page: 30, sort_by: "id" }))
+            .body.data,
+        );
+      if (canReceipts)
+        setReceipts(
+          (
+            await receivingApi.receipts({
+              page: 1,
+              per_page: 30,
+              sort_by: "id",
+            })
+          ).body.data,
+        );
+    } catch (error) {
+      showError(error);
+    }
+  }, [canLots, canReceipts, showError]);
+  useEffect(() => {
+    void refreshLists();
+  }, [refreshLists]);
+  async function run(intent: Pending) {
+    setBusy(true);
+    setNotice(t("Saving…", "جارٍ الحفظ…"));
+    try {
+      if (intent.kind === "receive")
+        await receivingApi.receive(intent.body, intent.etag, intent.key);
+      else if (intent.kind === "qc")
+        await receivingApi.inspect(
+          intent.id,
+          intent.body,
+          intent.etag,
+          intent.key,
+        );
+      else
+        await receivingApi.blockLot(
+          intent.id,
+          intent.body,
+          intent.etag,
+          intent.key,
+        );
+      setPending(null);
+      setNotice(t("Saved.", "تم الحفظ."));
+      await refreshLists();
+      if (intent.kind === "qc") await loadReceipt(intent.id);
+      if (intent.kind === "hold") await loadLot(intent.id);
+    } catch (error) {
+      showError(error);
+      if (
+        !(error instanceof ApiError) ||
+        error.kind === "network" ||
+        error.kind === "timeout"
+      )
+        setNotice(
+          t(
+            "Response uncertain. Retry the saved request with the same key.",
+            "نتيجة الطلب غير مؤكدة. أعد المحاولة بنفس المفتاح.",
+          ),
+        );
+      else setPending(null);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function loadReceipt(id: string) {
+    try {
+      setReceiptId(id);
+      setReceipt(await receivingApi.receipt(id));
+    } catch (error) {
+      showError(error);
+    }
+  }
+  async function loadLot(id: string) {
+    try {
+      setLotId(id);
+      setLot(await receivingApi.lot(id));
+    } catch (error) {
+      showError(error);
+    }
+  }
+  async function lookupPO(event: React.FormEvent) {
+    event.preventDefault();
+    try {
+      setPO(await receivingApi.purchaseOrder(poId));
+    } catch (error) {
+      showError(error);
+    }
+  }
+  async function stageEvidence(event: React.FormEvent) {
+    event.preventDefault();
+    if (!file) return;
+    try {
+      const result = await receivingApi.stage(file, stageType, newKey());
+      const item = result.body.data;
+      if (
+        item.staging_handle &&
+        item.state !== "consumed" &&
+        item.state !== "expired"
+      ) {
+        setEvidenceId(item.id);
+        setNotice(
+          t(
+            "Evidence staged for this session.",
+            "تم تجهيز الدليل لهذه الجلسة.",
+          ),
+        );
+      } else
+        setNotice(
+          t(
+            "The upload was already used or expired. Choose the file again.",
+            "سبق استخدام الملف أو انتهت صلاحيته. اختر الملف مجدداً.",
+          ),
+        );
+    } catch (error) {
+      showError(error);
+    }
+  }
+  function submitReceipt(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!po || !evidenceId || !po.body.data.lines.length) return;
+    const line = po.body.data.lines[0];
+    const body: ReceiptInput = {
+      purchase_order_id: po.body.data.id,
+      source_document_id: evidenceId,
+      received_at: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
+      items: [{ po_line_id: line.id, received_qty: Number(quantity) }],
+    };
+    const intent: Pending = {
+      kind: "receive",
+      body,
+      etag: po.etag ?? "",
+      key: newKey(),
+    };
+    setPending(intent);
+    void run(intent);
+  }
+  function submitQC(result: "reject" | "block") {
+    if (!receipt?.etag || !lineId) return;
+    const body: QCInput = {
+      items: [
+        {
+          line_id: lineId,
+          quantity: Number(quantity),
+          result,
+          ...(reason ? { reason } : {}),
+          ...(evidenceId ? { evidence_id: evidenceId } : {}),
+        },
+      ],
+    };
+    const intent: Pending = {
+      kind: "qc",
+      id: receiptId,
+      body,
+      etag: receipt.etag,
+      key: newKey(),
+    };
+    setPending(intent);
+    void run(intent);
+  }
+  function submitHold(event: React.FormEvent) {
+    event.preventDefault();
+    if (!lot?.etag || !lineId) return;
+    const qcRecord = receipt?.body.data.items
+      .flatMap((item) => item.qc_records ?? [])
+      .find((record) => record.id === qcId && record.result === "block");
+    if (!qcRecord) {
+      setNotice(
+        t(
+          "Select a blocking QC record from the receipt detail.",
+          "اختر سجل حظر QC من تفاصيل الإيصال.",
+        ),
+      );
+      return;
+    }
+    const body = {
+      source_qc_record_id: qcRecord.id,
+      reason,
+      ...(evidenceId ? { evidence_id: evidenceId } : {}),
+    };
+    const intent: Pending = {
+      kind: "hold",
+      id: lotId,
+      body,
+      etag: lot.etag,
+      key: newKey(),
+    };
+    setPending(intent);
+    void run(intent);
+  }
+
+  return (
+    <section className="admin-card" aria-labelledby="receiving-title">
+      <header>
+        <h2 id="receiving-title">
+          {t("Receiving, QC & lots", "الاستلام وفحص الجودة والدفعات")}
+        </h2>
+        <p>
+          {t(
+            "Incoming stock stays in quarantine until an approved policy permits release.",
+            "تظل الكميات الواردة في الحجر حتى تسمح سياسة معتمدة بالإفراج عنها.",
+          )}
+        </p>
+      </header>
+      {notice && <p role="status">{notice}</p>}
+      {pending && (
+        <button type="button" disabled={busy} onClick={() => void run(pending)}>
+          {t("Retry saved request", "إعادة الطلب المحفوظ")}
+        </button>
+      )}
+      {(canLots || canReceipts) && (
+        <div className="receiving-columns">
+          {canLots && (
+            <section>
+              <h3>{t("Inventory lots", "دفعات المخزون")}</h3>
+              <button type="button" onClick={() => void refreshLists()}>
+                {t("Refresh", "تحديث")}
+              </button>
+              <ul>
+                {lots.map((item) => (
+                  <li key={item.id}>
+                    <button type="button" onClick={() => void loadLot(item.id)}>
+                      {item.internal_code} · {item.sku_id}
+                    </button>{" "}
+                    — {t("Released", "متاح")}: {item.stock.released_qty},{" "}
+                    {t("Quarantine", "حجر")}: {item.stock.quarantine_qty},{" "}
+                    {t("Blocked", "محظور")}: {item.stock.blocked_qty}
+                    {item.blocked
+                      ? ` · ${item.block_reason ?? t("Protected", "محمي")}`
+                      : ""}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {canReceipts && (
+            <section>
+              <h3>{t("Receipts", "الإيصالات")}</h3>
+              <button type="button" onClick={() => void refreshLists()}>
+                {t("Refresh", "تحديث")}
+              </button>
+              <ul>
+                {receipts.map((item) => (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      onClick={() => void loadReceipt(item.id)}
+                    >
+                      {item.receipt_number} · {item.status}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+      )}
+      {canPO && (
+        <section>
+          <h3>{t("Committed purchase order", "أمر شراء معتمد")}</h3>
+          <form onSubmit={lookupPO}>
+            <label>
+              {t("Purchase order ID", "معرّف أمر الشراء")}
+              <input
+                inputMode="numeric"
+                value={poId}
+                onChange={(event) => setPoId(event.target.value)}
+                required
+              />
+            </label>
+            <button>{t("Load", "تحميل")}</button>
+          </form>
+          {po && (
+            <div>
+              <p>
+                {po.body.data.id} · {po.body.data.status}
+              </p>
+              <ul>
+                {po.body.data.lines.map((line) => (
+                  <li key={line.id}>
+                    {line.sku_id}: {line.remaining_qty} / {line.ordered_qty}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      )}
+      {(canReceive || canQC || canHold) && (
+        <form onSubmit={stageEvidence} className="receiving-stage">
+          <h3>{t("Stage typed evidence", "تجهيز دليل محدد النوع")}</h3>
+          <label>
+            {t("Evidence type", "نوع الدليل")}
+            <select
+              value={stageType}
+              onChange={(event) =>
+                setStageType(event.target.value as EvidenceType)
+              }
+            >
+              {canReceive && (
+                <option value="receipt_source_document">
+                  {t("Receipt source document", "مستند مصدر الإيصال")}
+                </option>
+              )}
+              {canQC && (
+                <option value="qc_inspection_record">
+                  {t("QC inspection record", "سجل فحص الجودة")}
+                </option>
+              )}
+              {canHold && (
+                <option value="lot_hold_reason">
+                  {t("Lot hold reason", "سبب حماية الدفعة")}
+                </option>
+              )}
+            </select>
+          </label>
+          <label>
+            {t("Evidence file", "ملف الدليل")}
+            <input
+              type="file"
+              accept="application/pdf,image/jpeg,image/png"
+              onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+              required
+            />
+          </label>
+          <button disabled={!file}>{t("Stage file", "تجهيز الملف")}</button>
+          {evidenceId && (
+            <p>
+              {t("Authorized evidence ID", "معرّف الدليل المصرح")}: {evidenceId}
+            </p>
+          )}
+        </form>
+      )}
+      {canReceive && po && (
+        <form onSubmit={submitReceipt}>
+          <h3>
+            {t("Record partial or full receipt", "تسجيل استلام جزئي أو كامل")}
+          </h3>
+          <label>
+            {t(
+              "Quantity for first remaining line",
+              "الكمية للسطر المتبقي الأول",
+            )}
+            <input
+              type="number"
+              min="1"
+              max={po.body.data.lines[0]?.remaining_qty ?? 1}
+              value={quantity}
+              onChange={(event) => setQuantity(event.target.value)}
+              required
+            />
+          </label>
+          <button disabled={busy || !evidenceId || !po.etag}>
+            {t("Receive into quarantine", "استلام إلى الحجر")}
+          </button>
+        </form>
+      )}
+      {receipt && (
+        <section>
+          <h3>
+            {receipt.body.data.receipt_number} · {receipt.body.data.status}
+          </h3>
+          <p>
+            {t("Source document", "مستند المصدر")}:{" "}
+            {receipt.body.data.source_document_id}
+          </p>
+          <label>
+            {t("Receipt line", "سطر الإيصال")}
+            <select
+              value={lineId}
+              onChange={(event) => setLineId(event.target.value)}
+            >
+              <option value="">—</option>
+              {receipt.body.data.items.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.id} · {item.received_qty}
+                </option>
+              ))}
+            </select>
+          </label>
+          {receipt.body.data.items.map((item) => (
+            <div key={item.id}>
+              <p>
+                {item.lot_id}:{" "}
+                {item.qc_summary
+                  ? `${t("unresolved", "غير محسوم")} ${item.qc_summary.unresolved_qty}`
+                  : t("QC pending", "فحص الجودة معلق")}
+              </p>
+              {(item.qc_records ?? []).map((record) => (
+                <p key={record.id}>
+                  {record.result} · {record.quantity} · {record.id}
+                  {record.result === "block" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQcId(record.id);
+                        setLotId(item.lot_id);
+                        void loadLot(item.lot_id);
+                      }}
+                    >
+                      {t("Use for lot protection", "استخدم لحماية الدفعة")}
+                    </button>
+                  )}
+                </p>
+              ))}
+            </div>
+          ))}
+          {canQC && (
+            <div>
+              <label>
+                {t("QC quantity", "كمية الفحص")}
+                <input
+                  type="number"
+                  min="1"
+                  value={quantity}
+                  onChange={(event) => setQuantity(event.target.value)}
+                />
+              </label>
+              <label>
+                {t("Reason", "السبب")}
+                <input
+                  value={reason}
+                  maxLength={500}
+                  onChange={(event) => setReason(event.target.value)}
+                />
+              </label>
+              <button
+                type="button"
+                disabled={busy || !receipt.etag}
+                onClick={() => submitQC("reject")}
+              >
+                {t("Reject quantity", "رفض الكمية")}
+              </button>
+              <button
+                type="button"
+                disabled={busy || !receipt.etag}
+                onClick={() => submitQC("block")}
+              >
+                {t("Block pending QC quantity", "حظر كمية فحص معلقة")}
+              </button>
+              <p>
+                {t(
+                  "Release is unavailable under the current approval.",
+                  "الإفراج غير متاح وفق الاعتماد الحالي.",
+                )}
+              </p>
+            </div>
+          )}
+        </section>
+      )}
+      {lot && (
+        <section>
+          <h3>
+            {lot.body.data.internal_code} · {lot.body.data.sku_id}
+          </h3>
+          <p>
+            {t("Physical", "فعلي")}: {lot.body.data.stock.physical_qty};{" "}
+            {t("Available", "متاح")}: {lot.body.data.stock.available_qty}
+          </p>
+          <ul>
+            {(lot.body.data.active_holds ?? []).map(
+              (hold: {
+                hold_event_id: string;
+                reason: string;
+                scope: string;
+              }) => (
+                <li key={hold.hold_event_id}>
+                  {hold.scope}: {hold.reason}
+                </li>
+              ),
+            )}
+          </ul>
+          {canHold && (
+            <form onSubmit={submitHold}>
+              <label>
+                {t("Blocking QC record ID", "معرّف سجل QC الحاظر")}
+                <input
+                  value={qcId}
+                  onChange={(event) => setQcId(event.target.value)}
+                  required
+                />
+              </label>
+              <label>
+                {t("Protective reason", "سبب الحماية")}
+                <input
+                  value={reason}
+                  maxLength={500}
+                  onChange={(event) => setReason(event.target.value)}
+                  required
+                />
+              </label>
+              <button disabled={busy || !lot.etag}>
+                {t("Protect this lot", "حماية هذه الدفعة")}
+              </button>
+            </form>
+          )}
+        </section>
+      )}
+    </section>
+  );
+}

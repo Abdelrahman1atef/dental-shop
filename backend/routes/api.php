@@ -7,6 +7,8 @@ use App\Identity\AuditIdentityFailures;
 use App\Identity\Customer\AuthenticateCustomer;
 use App\Identity\Customer\CustomerIdentityController;
 use App\Identity\Customer\ResolveFirebaseIdentity;
+use App\Inventory\ReceivingCommandController;
+use App\Inventory\ReceivingReadController;
 use App\Purchasing\DistributorController;
 use App\Purchasing\DistributorQuoteController;
 use App\Purchasing\ProcurementEvidenceController;
@@ -79,6 +81,18 @@ if (app()->environment('testing') && config('admin_identity.enabled')) {
         Route::post('procurement-evidence/staging', 'stage')->name('F14-API-034');
         Route::get('procurement-evidence/staging/{opaqueHandle}', 'metadata')->name('F14-API-035');
         Route::get('procurement-evidence/{evidenceId}/content', 'content')->name('F14-API-036');
+    });
+    Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(ReceivingReadController::class)->group(function (): void {
+        Route::get('inventory/lots', 'lots')->name('F06-API-001');
+        Route::get('inventory/lots/{id}', 'lot')->whereNumber('id')->name('F06-API-002');
+        Route::get('receipts', 'receipts')->name('F06-API-004');
+        Route::get('receipts/{id}', 'receipt')->whereNumber('id')->name('F06-API-005');
+        Route::get('receiving/purchase-orders/{id}', 'purchaseOrder')->whereNumber('id')->name('F06-API-023');
+    });
+    Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(ReceivingCommandController::class)->group(function (): void {
+        Route::post('receipts', 'receive')->name('F06-API-006');
+        Route::post('receipts/{id}/qc', 'inspect')->whereNumber('id')->name('F06-API-007');
+        Route::post('inventory/lots/{id}/block', 'blockLot')->whereNumber('id')->name('F06-API-008');
     });
     Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(DistributorQuoteController::class)->group(function (): void {
         Route::get('distributor-quotes/compare', 'compare')->name('F07-API-009');

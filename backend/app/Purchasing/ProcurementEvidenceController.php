@@ -16,7 +16,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class ProcurementEvidenceController
 {
-    private const TYPES = ['distributor_terms', 'quote_terms', 'quote_quality', 'po_line_source', 'po_owner_decision', 'po_commitment'];
+    private const TYPES = ['distributor_terms', 'quote_terms', 'quote_quality', 'po_line_source', 'po_owner_decision', 'po_commitment',
+        'receipt_source_document', 'qc_inspection_record', 'lot_hold_reason'];
 
     public function __construct(
         private readonly PurchasingAuthorization $authorization,
@@ -161,7 +162,7 @@ final class ProcurementEvidenceController
             // Establish an authenticated, currently granted finance read before
             // probing whether this evidence ID exists. The candidate type and
             // parent scope are checked only after this non-enumerating boundary.
-            $this->authorization->authorize($request, 'F14-API-036', ['PERM-05', 'PERM-06', 'PERM-07'], [], false, true);
+            $this->authorization->authorize($request, 'F14-API-036', ['PERM-05', 'PERM-06', 'PERM-07', 'PERM-F06-EVIDENCE-READ'], [], false, true);
             $evidence = DB::table('document_evidence')->where('id', $evidenceId)->first();
             abort_unless($evidence && in_array($evidence->document_type, self::TYPES, true), 404);
             $stage = DB::table('procurement_evidence_staging')->where('evidence_id', $evidenceId)->first();
@@ -169,9 +170,7 @@ final class ProcurementEvidenceController
             abort_unless($stage && $stage->state === 'consumed'
                 && ($poType || Carbon::parse($stage->expires_at)->gt(now())), 404);
             abort_unless($this->boundParent($evidenceId, $evidence->document_type), 404);
-            $parentRead = match ($evidence->document_type) {
-                'distributor_terms' => 'F07-API-002', 'quote_terms','quote_quality' => 'F07-API-007', default => 'F07-API-011'
-            };
+            $parentRead = $this->parentReadOperation($evidence->document_type);
             $this->authorizeContentScope($request, $evidence->document_type, $parentRead);
             $this->assertLegacyContentSession($request, $evidence->document_type, $stage);
 
@@ -181,7 +180,7 @@ final class ProcurementEvidenceController
         abort_unless(strlen($bytes) === (int) $row->byte_size && hash_equals($row->sha256, $digest), 503);
         // Revalidate after the filesystem read so a revoked grant/session does not deliver bytes.
         DB::transaction(function () use ($request, $evidenceId, $row, $initialStage): void {
-            $this->authorization->authorize($request, 'F14-API-036', ['PERM-05', 'PERM-06', 'PERM-07'], [], false, true);
+            $this->authorization->authorize($request, 'F14-API-036', ['PERM-05', 'PERM-06', 'PERM-07', 'PERM-F06-EVIDENCE-READ'], [], false, true);
             $current = DB::table('document_evidence')->where('id', $evidenceId)->first();
             $stage = DB::table('procurement_evidence_staging')->where('evidence_id', $evidenceId)->first();
             abort_unless($current && hash_equals($current->sha256, $row->sha256)
@@ -192,9 +191,7 @@ final class ProcurementEvidenceController
                 && (str_starts_with($current->document_type, 'po_') || ((string) $stage->actor_admin_id === (string) $initialStage->actor_admin_id
                     && hash_equals($stage->session_binding, $initialStage->session_binding)))
                 && $this->boundParent($evidenceId, $current->document_type), 404);
-            $parentRead = match ($current->document_type) {
-                'distributor_terms' => 'F07-API-002', 'quote_terms','quote_quality' => 'F07-API-007', default => 'F07-API-011'
-            };
+            $parentRead = $this->parentReadOperation($current->document_type);
             $this->authorizeContentScope($request, $current->document_type, $parentRead);
             $this->assertLegacyContentSession($request, $current->document_type, $stage);
             $this->audit($request, request()->attributes->get('purchasingUser'),
@@ -234,6 +231,15 @@ final class ProcurementEvidenceController
         if ($type === 'po_commitment') {
             return DB::table('purchase_orders')->where('commitment_evidence_id', $id)->exists();
         }
+        if ($type === 'receipt_source_document') {
+            return DB::table('goods_receipts')->where('source_document_id', $id)->exists();
+        }
+        if ($type === 'qc_inspection_record') {
+            return DB::table('qc_records')->where('evidence_id', $id)->exists();
+        }
+        if ($type === 'lot_hold_reason') {
+            return DB::table('lot_hold_events')->where('evidence_id', $id)->where('action', 'block')->exists();
+        }
         $column = $type === 'quote_terms' ? 'terms_document_id' : 'quality_document_id';
 
         return DB::table('distributor_quotes')->where($column, $id)->exists();
@@ -247,11 +253,23 @@ final class ProcurementEvidenceController
             'po_line_source' => ['PERM-06'],
             'po_owner_decision' => ['PERM-07'],
             'po_commitment' => ['PERM-06', 'PERM-07'],
+            'receipt_source_document','qc_inspection_record','lot_hold_reason' => $this->f06EvidencePermissions($operation, $type),
             default => abort(404),
         };
+        $parentOperations = in_array($type, ['receipt_source_document', 'qc_inspection_record', 'lot_hold_reason'], true)
+            ? ($type === 'receipt_source_document'
+                ? [$operation === 'F14-API-034' ? 'F06-API-006' : 'F06-API-005']
+                : ($type === 'qc_inspection_record' ? [$operation === 'F14-API-034' ? 'F06-API-007' : 'F06-API-005']
+                    : [$operation === 'F14-API-034' ? 'F06-API-008' : 'F06-API-002']))
+            : ($parentRead === null ? [] : [$parentRead]);
 
-        return $this->authorization->authorize($request, $operation, $permissions,
-            $parentRead === null ? [] : [$parentRead], $type === 'po_owner_decision', true);
+        [$user, $session] = $this->authorization->authorize($request, $operation, $permissions,
+            $parentOperations, $type === 'po_owner_decision', true, in_array($type, ['receipt_source_document', 'qc_inspection_record', 'lot_hold_reason'], true));
+        if (in_array($type, ['receipt_source_document', 'qc_inspection_record', 'lot_hold_reason'], true)) {
+            abort_if($this->identity()->owner($user), 403);
+        }
+
+        return [$user, $session];
     }
 
     private function authorizeContentScope(Request $request, string $type, string $parentRead): void
@@ -261,12 +279,18 @@ final class ProcurementEvidenceController
             'po_line_source' => ['PERM-06'],
             'po_owner_decision' => ['PERM-07'],
             'po_commitment' => ['PERM-06', 'PERM-07'],
+            'receipt_source_document' => ['PERM-F06-EVIDENCE-READ', 'PERM-08'],
+            'qc_inspection_record' => ['PERM-F06-EVIDENCE-READ', 'PERM-09'],
+            'lot_hold_reason' => ['PERM-F06-EVIDENCE-READ', 'PERM-09'],
             default => abort(404),
         };
         $ownerOnly = $type === 'po_owner_decision';
         $user = $request->attributes->get('purchasingUser');
+        if (in_array($type, ['receipt_source_document', 'qc_inspection_record', 'lot_hold_reason'], true)) {
+            abort_if($user && $this->identity()->owner($user), 404);
+        }
         abort_unless($user && $this->identity()->currentPurchasingGrant($user, 'F14-API-036', $permissions,
-            [$parentRead], $ownerOnly), 404);
+            [$parentRead], $ownerOnly, in_array($type, ['receipt_source_document', 'qc_inspection_record', 'lot_hold_reason'], true)), 404);
     }
 
     private function assertLegacyContentSession(Request $request, string $type, stdClass $stage): void
@@ -279,6 +303,26 @@ final class ProcurementEvidenceController
         abort_unless($user && $session
             && (string) $stage->actor_admin_id === (string) $user->id
             && hash_equals((string) $stage->session_binding, (string) $session->handle_hash), 404);
+    }
+
+    private function f06EvidencePermissions(string $operation, string $type): array
+    {
+        $evidencePermission = $operation === 'F14-API-034' ? 'PERM-F06-EVIDENCE-STAGE' : 'PERM-F06-EVIDENCE-READ';
+        $parentPermission = $type === 'lot_hold_reason' ? 'PERM-09'
+            : ($type === 'qc_inspection_record' ? 'PERM-09' : 'PERM-08');
+
+        return [$evidencePermission, $parentPermission];
+    }
+
+    private function parentReadOperation(string $type): string
+    {
+        return match ($type) {
+            'distributor_terms' => 'F07-API-002',
+            'quote_terms','quote_quality' => 'F07-API-007',
+            'receipt_source_document','qc_inspection_record' => 'F06-API-005',
+            'lot_hold_reason' => 'F06-API-002',
+            default => 'F07-API-011',
+        };
     }
 
     private function multipart(Request $request): void

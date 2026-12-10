@@ -97,6 +97,20 @@ final class ProcurementQuotesMySqlTest extends TestCase
             DB::transaction(function (): void {
                 $poIds = DB::table('purchase_orders')->whereIn('created_by', array_merge([$this->ownerId], $this->staffIds))->pluck('id');
                 if ($poIds->isNotEmpty()) {
+                    $receiptIds = DB::table('goods_receipts')->whereIn('purchase_order_id', $poIds)->pluck('id');
+                    if ($receiptIds->isNotEmpty()) {
+                        $receiptLineIds = DB::table('receipt_lines')->whereIn('goods_receipt_id', $receiptIds)->pluck('id');
+                        $lotIds = DB::table('receipt_lines')->whereIn('goods_receipt_id', $receiptIds)->pluck('lot_id');
+                        DB::table('audit_events')->where('subject_type', 'goods_receipt')->whereIn('subject_id', $receiptIds)->delete();
+                        DB::table('lot_active_holds')->whereIn('goods_receipt_id', $receiptIds)->delete();
+                        DB::table('lot_hold_events')->whereIn('goods_receipt_id', $receiptIds)->delete();
+                        DB::table('qc_records')->whereIn('receipt_line_id', $receiptLineIds)->delete();
+                        DB::table('stock_movements')->whereIn('lot_id', $lotIds)->delete();
+                        DB::table('stock_balances')->whereIn('lot_id', $lotIds)->delete();
+                        DB::table('receipt_lines')->whereIn('goods_receipt_id', $receiptIds)->delete();
+                        DB::table('goods_receipts')->whereIn('id', $receiptIds)->delete();
+                        DB::table('lots')->whereIn('id', $lotIds)->delete();
+                    }
                     DB::table('audit_events')->where('subject_type', 'purchase_order')->whereIn('subject_id', $poIds)->delete();
                     DB::table('purchase_order_line_evidence_history')->whereIn('purchase_order_id', $poIds)->delete();
                     DB::table('purchase_order_revisions')->whereIn('purchase_order_id', $poIds)->delete();
@@ -689,6 +703,307 @@ final class ProcurementQuotesMySqlTest extends TestCase
             ->where('subject_id', $id)->count());
         $this->assertSame(1, DB::table('idempotency_records')->where('operation', 'F07-API-017')
             ->where('request_key', strtolower($commitKey))->count());
+    }
+
+    public function test_po_commitment_evidence_projection_accepts_either_source_permission_in_one_role(): void
+    {
+        $this->loginStaff(['PERM-06', 'F07-API-011', 'F14-API-034', 'F14-API-035', 'F14-API-036']);
+
+        $access = $this->exchange('GET', self::BASE.'/me')->assertOk();
+        $this->assertContains('po_commitment', $access->json('data.purchasing_access.procurement_evidence_types.F14-API-034'));
+        $this->assertContains('po_commitment', $access->json('data.purchasing_access.procurement_evidence_types.F14-API-035'));
+        $this->assertContains('po_commitment', $access->json('data.purchasing_access.procurement_evidence_types.F14-API-036'));
+    }
+
+    public function test_f06_projection_and_denials_are_exact_and_expired_evidence_handle_is_unreadable(): void
+    {
+        $this->loginStaff(['PERM-08', 'PERM-F06-RECEIVING-PO-READ', 'PERM-F06-EVIDENCE-STAGE',
+            'PERM-F06-EVIDENCE-READ', 'F06-API-001', 'F06-API-002', 'F06-API-004', 'F06-API-005', 'F06-API-006', 'F06-API-023', 'F14-API-034', 'F14-API-035']);
+        $projection = $this->exchange('GET', self::BASE.'/me')->assertOk();
+        $this->assertSame(['F06-API-001', 'F06-API-002', 'F06-API-004', 'F06-API-005', 'F06-API-023'],
+            $projection->json('data.purchasing_access.receiving_access.read_operations'));
+        $this->assertSame(['F06-API-006'], $projection->json('data.purchasing_access.receiving_access.write_operations'));
+        $this->assertSame([], $projection->json('data.purchasing_access.receiving_access.evidence_read_types'));
+        $this->assertContains('receipt_source_document', $projection->json('data.purchasing_access.procurement_evidence_types.F14-API-034'));
+        $this->exchange('GET', self::BASE.'/stock-movements')->assertNotFound();
+        $this->exchange('POST', self::BASE.'/inventory/lots/1/unblock', [])->assertNotFound();
+        $staged = $this->multipart('POST', self::BASE.'/procurement-evidence/staging', ['document_type' => 'receipt_source_document'],
+            UploadedFile::fake()->createWithContent('expired-source.pdf', self::validPdf()),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $handle = (string) $staged->json('data.staging_handle');
+        DB::table('procurement_evidence_staging')->where('evidence_id', $staged->json('data.id'))
+            ->update(['created_at' => now()->subMinutes(16), 'expires_at' => now()->subSecond()]);
+        $this->exchange('GET', self::BASE.'/procurement-evidence/staging/'.$handle)->assertNotFound();
+
+    }
+
+    public function test_f06_hold_fk_is_exact_and_checks_are_enforced_on_mysql(): void
+    {
+        $rows = DB::select("SELECT kcu.TABLE_NAME,kcu.COLUMN_NAME,kcu.ORDINAL_POSITION,c.COLUMN_TYPE,kcu.REFERENCED_TABLE_NAME,kcu.REFERENCED_COLUMN_NAME FROM information_schema.KEY_COLUMN_USAGE kcu JOIN information_schema.COLUMNS c ON c.TABLE_SCHEMA=kcu.TABLE_SCHEMA AND c.TABLE_NAME=kcu.TABLE_NAME AND c.COLUMN_NAME=kcu.COLUMN_NAME WHERE kcu.CONSTRAINT_SCHEMA=DATABASE() AND kcu.CONSTRAINT_NAME='lot_active_holds_event_fk' ORDER BY kcu.ORDINAL_POSITION");
+        $this->assertSame(['hold_event_id', 'action', 'lot_id', 'source_qc_record_id', 'goods_receipt_id', 'scope'], array_map(fn ($row) => $row->COLUMN_NAME, $rows));
+        $this->assertSame(['id', 'action', 'lot_id', 'source_qc_record_id', 'goods_receipt_id', 'scope'], array_map(fn ($row) => $row->REFERENCED_COLUMN_NAME, $rows));
+        $this->assertSame(['bigint unsigned', "enum('block','unblock')", 'bigint unsigned', 'bigint unsigned', 'bigint unsigned', "enum('lot','consignment')"], array_map(fn ($row) => strtolower($row->COLUMN_TYPE), $rows));
+        $constraints = DB::table('information_schema.TABLE_CONSTRAINTS')->where('CONSTRAINT_SCHEMA', DB::getDatabaseName())
+            ->where('CONSTRAINT_NAME', 'lot_active_holds_event_fk')->get();
+        $this->assertSame('YES', $constraints->first()->ENFORCED);
+        $blockCheck = DB::selectOne("SELECT tc.ENFORCED,cc.CHECK_CLAUSE FROM information_schema.TABLE_CONSTRAINTS tc JOIN information_schema.CHECK_CONSTRAINTS cc USING(CONSTRAINT_CATALOG,CONSTRAINT_SCHEMA,CONSTRAINT_NAME) WHERE tc.CONSTRAINT_SCHEMA=DATABASE() AND tc.TABLE_NAME='lot_active_holds' AND tc.CONSTRAINT_TYPE='CHECK' AND cc.CHECK_CLAUSE LIKE '%action%block%'");
+        $this->assertSame('YES', $blockCheck->ENFORCED);
+        $this->assertStringContainsString('block', strtolower($blockCheck->CHECK_CLAUSE));
+        $unique = DB::table('information_schema.STATISTICS')->where('TABLE_SCHEMA', DB::getDatabaseName())
+            ->where('TABLE_NAME', 'lot_hold_events')->where('INDEX_NAME', 'lot_hold_events_target_key')->orderBy('SEQ_IN_INDEX')->pluck('COLUMN_NAME')->all();
+        $this->assertSame(['id', 'action', 'lot_id', 'source_qc_record_id', 'goods_receipt_id', 'scope'], $unique);
+    }
+
+    public function test_f06_receipt_projection_preserves_opaque_sku_source_evidence_and_idempotency(): void
+    {
+        [$poId, $poLineId, $skuPublicId, $orderedQty] = $this->committedReceivingOrder(5);
+        $permissions = ['PERM-08', 'PERM-F06-RECEIVING-PO-READ', 'PERM-F06-EVIDENCE-STAGE', 'F06-API-001', 'F06-API-023', 'F06-API-006', 'F06-API-005', 'F14-API-034'];
+        $this->loginStaff($permissions);
+        $po = $this->exchange('GET', self::BASE.'/receiving/purchase-orders/'.$poId)->assertOk();
+        $po->assertJsonPath('data.lines.0.sku_id', $skuPublicId);
+        $this->assertNotSame($this->skuIds[0], $po->json('data.lines.0.sku_id'));
+        $stage = $this->multipart('POST', self::BASE.'/procurement-evidence/staging', ['document_type' => 'receipt_source_document'],
+            UploadedFile::fake()->createWithContent('receipt.pdf', self::validPdf()), ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()]);
+        $this->assertSame(201, $stage->status(), $stage->getContent());
+        $evidenceId = (string) $stage->json('data.id');
+        $body = ['purchase_order_id' => $poId, 'source_document_id' => $evidenceId,
+            'received_at' => now('UTC')->subSecond()->format('Y-m-d\\TH:i:s\\Z'),
+            'items' => [['po_line_id' => $poLineId, 'received_qty' => 2]]];
+        $key = (string) Str::uuid();
+        $headers = ['HTTP_IF_MATCH' => $po->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => $key];
+        $received = $this->exchange('POST', self::BASE.'/receipts', $body, $headers);
+        $this->assertSame(201, $received->status(), $received->getContent());
+        $received->assertJsonPath('data.source_document_id', $evidenceId)->assertJsonPath('data.items.0.received_qty', 2);
+        $this->assertSame($received->json('data.id'), $this->exchange('POST', self::BASE.'/receipts', $body, $headers)->assertCreated()->json('data.id'));
+        $this->assertSame('consumed', DB::table('procurement_evidence_staging')->where('evidence_id', $evidenceId)->value('state'));
+        $this->exchange('GET', self::BASE.'/inventory/lots?sku_id='.$skuPublicId)->assertOk()
+            ->assertJsonPath('data.0.sku_id', $skuPublicId)->assertJsonPath('data.0.stock.quarantine_qty', 2);
+        $this->assertSame($orderedQty, (int) DB::table('purchase_order_lines')->where('id', $poLineId)->value('ordered_qty'));
+        $freshPO = $this->exchange('GET', self::BASE.'/receiving/purchase-orders/'.$poId)->assertOk();
+        $secondStage = $this->multipart('POST', self::BASE.'/procurement-evidence/staging', ['document_type' => 'receipt_source_document'],
+            UploadedFile::fake()->createWithContent('receipt-overage.pdf', self::validPdf()), ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $over = $body;
+        $over['source_document_id'] = (string) $secondStage->json('data.id');
+        $over['items'][0]['received_qty'] = 4;
+        $this->exchange('POST', self::BASE.'/receipts', $over, ['HTTP_IF_MATCH' => $freshPO->headers->get('ETag'),
+            'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertStatus(409)->assertJsonPath('code', 'ALLOCATION_EXCEEDED');
+        $this->assertSame(1, DB::table('goods_receipts')->where('purchase_order_id', $poId)->count());
+        $this->assertSame('staged', DB::table('procurement_evidence_staging')->where('evidence_id', $secondStage->json('data.id'))->value('state'));
+    }
+
+    public function test_f06_independent_receipt_race_cannot_exceed_the_committed_quantity(): void
+    {
+        [$poId, $poLineId] = $this->committedReceivingOrder(5);
+        $this->loginStaff(['PERM-08', 'PERM-F06-RECEIVING-PO-READ', 'PERM-F06-EVIDENCE-STAGE',
+            'F06-API-023', 'F06-API-006', 'F14-API-034']);
+        $po = $this->exchange('GET', self::BASE.'/receiving/purchase-orders/'.$poId)->assertOk();
+        $stages = [];
+        foreach (['race-a.pdf', 'race-b.pdf'] as $name) {
+            $stages[] = $this->multipart('POST', self::BASE.'/procurement-evidence/staging',
+                ['document_type' => 'receipt_source_document'], UploadedFile::fake()->createWithContent($name, self::validPdf()),
+                ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated()->json('data.id');
+        }
+        $requests = [];
+        foreach ($stages as $index => $evidenceId) {
+            $requests[] = ['method' => 'POST', 'path' => self::BASE.'/receipts', 'body' => [
+                'purchase_order_id' => $poId, 'source_document_id' => (string) $evidenceId,
+                'received_at' => now('UTC')->subSecond()->format('Y-m-d\\TH:i:s\\Z'),
+                'items' => [['po_line_id' => $poLineId, 'received_qty' => 3]],
+            ], 'headers' => ['HTTP_IF_MATCH' => $po->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()],
+                'cookies' => $this->cookies, 'csrf' => $this->cookies[AdminIdentity::CSRF], 'barrier_point' => 'session'];
+        }
+        $workers = $this->startWorkers($requests);
+        try {
+            file_put_contents($workers['barrierPath'].DIRECTORY_SEPARATOR.'release', 'release', LOCK_EX);
+            $results = $this->collectWorkers($workers);
+        } catch (Throwable $exception) {
+            $this->releaseWorkers($workers);
+            throw $exception;
+        }
+        $this->assertSame([201, 412], collect($results)->pluck('status')->sort()->values()->all(), json_encode($results));
+        $this->assertSame(1, DB::table('goods_receipts')->where('purchase_order_id', $poId)->count());
+        $receiptLine = DB::table('receipt_lines')->where('po_line_id', $poLineId)->first();
+        $this->assertSame(3, (int) $receiptLine->received_qty);
+        $this->assertSame(1, DB::table('stock_movements')->where('source_type', 'receipt_line')->where('source_id', $receiptLine->id)->count());
+        $this->assertEqualsCanonicalizing(['consumed', 'staged'], DB::table('procurement_evidence_staging')
+            ->whereIn('evidence_id', $stages)->pluck('state')->all());
+    }
+
+    public function test_f06_receipt_rechecks_authorization_after_grant_revocation(): void
+    {
+        [$poId, $poLineId] = $this->committedReceivingOrder(5);
+        $this->loginStaff(['PERM-08', 'PERM-F06-RECEIVING-PO-READ', 'PERM-F06-EVIDENCE-STAGE',
+            'F06-API-023', 'F06-API-006', 'F14-API-034']);
+        $po = $this->exchange('GET', self::BASE.'/receiving/purchase-orders/'.$poId)->assertOk();
+        $stage = $this->multipart('POST', self::BASE.'/procurement-evidence/staging',
+            ['document_type' => 'receipt_source_document'], UploadedFile::fake()->createWithContent('revoked-receipt.pdf', self::validPdf()),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $evidenceId = (string) $stage->json('data.id');
+        $key = (string) Str::uuid();
+        $body = ['purchase_order_id' => $poId, 'source_document_id' => $evidenceId,
+            'received_at' => now('UTC')->subSecond()->format('Y-m-d\\TH:i:s\\Z'),
+            'items' => [['po_line_id' => $poLineId, 'received_qty' => 1]]];
+        $revoked = false;
+        DB::listen(function ($query) use (&$revoked): void {
+            if (! $revoked && str_contains(strtolower($query->sql), 'insert ignore into `idempotency_records`')
+                && in_array('F06-API-006', $query->bindings, true)) {
+                $this->mutateRoleCodesSeparately($this->staffRoleIds[0],
+                    fn (array $codes): array => array_values(array_diff($codes, ['F06-API-006'])));
+                $revoked = true;
+            }
+        });
+
+        $response = $this->exchange('POST', self::BASE.'/receipts', $body, [
+            'HTTP_IF_MATCH' => $po->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => $key,
+        ]);
+        $this->assertTrue($revoked, 'The test must revoke the active grant after preflight and before transactional reauthorization.');
+        $response->assertForbidden();
+        $this->assertSame(0, DB::table('goods_receipts')->where('purchase_order_id', $poId)->count());
+        $this->assertSame(0, DB::table('stock_movements')->count());
+        $this->assertSame(0, DB::table('idempotency_records')->where('operation', 'F06-API-006')
+            ->where('request_key', strtolower($key))->count());
+        $this->assertSame('staged', DB::table('procurement_evidence_staging')->where('evidence_id', $evidenceId)->value('state'));
+    }
+
+    public function test_f06_audit_failure_rolls_back_receipt_inventory_and_evidence_consumption(): void
+    {
+        [$poId, $poLineId] = $this->committedReceivingOrder(5);
+        $this->loginStaff(['PERM-08', 'PERM-F06-RECEIVING-PO-READ', 'PERM-F06-EVIDENCE-STAGE',
+            'F06-API-023', 'F06-API-006', 'F14-API-034']);
+        $po = $this->exchange('GET', self::BASE.'/receiving/purchase-orders/'.$poId)->assertOk();
+        $stage = $this->multipart('POST', self::BASE.'/procurement-evidence/staging',
+            ['document_type' => 'receipt_source_document'], UploadedFile::fake()->createWithContent('fault-receipt.pdf', self::validPdf()),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $evidenceId = (string) $stage->json('data.id');
+        $key = (string) Str::uuid();
+        $body = ['purchase_order_id' => $poId, 'source_document_id' => $evidenceId,
+            'received_at' => now('UTC')->subSecond()->format('Y-m-d\\TH:i:s\\Z'),
+            'items' => [['po_line_id' => $poLineId, 'received_qty' => 2]]];
+        DB::listen(function ($query): void {
+            if (str_contains(strtolower($query->sql), 'insert into `audit_events`')
+                && in_array('inventory.receipt_recorded', $query->bindings, true)) {
+                throw new \RuntimeException('F06 audit fault-injection fixture');
+            }
+        });
+        $this->exchange('POST', self::BASE.'/receipts', $body, [
+            'HTTP_IF_MATCH' => $po->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => $key,
+        ])->assertStatus(500);
+        $this->assertSame('committed', DB::table('purchase_orders')->where('id', $poId)->value('status'));
+        $this->assertSame(0, DB::table('goods_receipts')->where('purchase_order_id', $poId)->count());
+        $this->assertSame(0, DB::table('receipt_lines')->count());
+        $this->assertSame(0, DB::table('stock_movements')->count());
+        $this->assertSame(0, DB::table('stock_balances')->count());
+        $this->assertSame('staged', DB::table('procurement_evidence_staging')->where('evidence_id', $evidenceId)->value('state'));
+        $this->assertSame(0, DB::table('idempotency_records')->where('operation', 'F06-API-006')
+            ->where('request_key', strtolower($key))->count());
+    }
+
+    public function test_f06_lot_hold_overlap_and_systemic_qc_are_atomic_with_conserved_ledger(): void
+    {
+        [$poId, $firstLineId] = $this->committedReceivingOrder(2);
+        $secondSkuPublicId = $this->sku();
+        $secondSkuId = $this->skuIds[array_key_last($this->skuIds)];
+        $secondLineId = (string) DB::table('purchase_order_lines')->insertGetId([
+            'created_at' => now(), 'updated_at' => now(), 'purchase_order_id' => $poId, 'sku_id' => $secondSkuId,
+            'ordered_qty' => 2, 'unit_cost' => '2.000001', 'distributor_quote_id' => null, 'source_document_id' => null,
+        ]);
+        $this->loginStaff(['PERM-08', 'PERM-09', 'PERM-F06-RECEIVING-PO-READ', 'PERM-F06-EVIDENCE-STAGE',
+            'F06-API-001', 'F06-API-002', 'F06-API-005', 'F06-API-006', 'F06-API-007', 'F06-API-008', 'F06-API-023', 'F14-API-034']);
+        $po = $this->exchange('GET', self::BASE.'/receiving/purchase-orders/'.$poId)->assertOk();
+        $source = $this->multipart('POST', self::BASE.'/procurement-evidence/staging', ['document_type' => 'receipt_source_document'],
+            UploadedFile::fake()->createWithContent('receipt-systemic.pdf', self::validPdf()), ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $receipt = $this->exchange('POST', self::BASE.'/receipts', [
+            'purchase_order_id' => $poId, 'source_document_id' => (string) $source->json('data.id'),
+            'received_at' => now('UTC')->subSecond()->format('Y-m-d\\TH:i:s\\Z'),
+            'items' => [['po_line_id' => $firstLineId, 'received_qty' => 2], ['po_line_id' => $secondLineId, 'received_qty' => 2]],
+        ], ['HTTP_IF_MATCH' => $po->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $receiptId = (string) $receipt->json('data.id');
+        $first = $receipt->json('data.items.0');
+        $second = $receipt->json('data.items.1');
+
+        // Isolated fixture represents an existing QC block without a hold projection,
+        // allowing the separately authorized F06-008 path to be exercised.
+        $qcIds = [];
+        foreach ([$first, $first] as $index => $line) {
+            $qcIds[] = (string) DB::table('qc_records')->insertGetId([
+                'created_at' => now(), 'receipt_line_id' => $line['id'], 'return_line_id' => null,
+                'quantity' => 1, 'result' => 'block', 'reason' => 'Synthetic source finding '.$index,
+                'inspected_by' => $this->staffIds[0], 'inspected_at' => now(), 'operation_key' => 'fixture:qc:'.Str::uuid(), 'evidence_id' => null,
+            ]);
+        }
+        $initialMovements = DB::table('stock_movements')->whereIn('lot_id', [$first['lot_id'], $second['lot_id']])->count();
+        foreach ($qcIds as $index => $qcId) {
+            $lot = $this->exchange('GET', self::BASE.'/inventory/lots/'.$first['lot_id'])->assertOk();
+            $this->exchange('POST', self::BASE.'/inventory/lots/'.$first['lot_id'].'/block', [
+                'source_qc_record_id' => $qcId, 'reason' => 'Protective source-linked hold '.($index + 1),
+            ], ['HTTP_IF_MATCH' => $lot->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertOk();
+        }
+        $this->assertSame($initialMovements, DB::table('stock_movements')->whereIn('lot_id', [$first['lot_id'], $second['lot_id']])->count());
+        $this->assertSame(2, DB::table('lot_active_holds')->where('lot_id', $first['lot_id'])->count());
+
+        // This is the explicitly isolated synthetic release policy fixture: its
+        // movement seeds an already released quantity for the systemic hold test.
+        DB::table('stock_balances')->where('lot_id', $first['lot_id'])->update(['released_qty' => 1, 'quarantine_qty' => 1]);
+        DB::table('stock_movements')->insert(['created_at' => now(), 'lot_id' => $first['lot_id'], 'sku_id' => $this->skuIds[0],
+            'movement_type' => 'fixture_release', 'released_delta' => 1, 'quarantine_delta' => -1, 'blocked_delta' => 0,
+            'source_type' => 'receipt_line', 'source_id' => $first['id'], 'operation_key' => 'fixture:release:'.Str::uuid(),
+            'actor_admin_id' => $this->staffIds[0], 'occurred_at' => now(), 'reason' => 'Approved isolated policy fixture']);
+        $receiptRead = $this->exchange('GET', self::BASE.'/receipts/'.$receiptId)->assertOk();
+        $qcEvidence = $this->multipart('POST', self::BASE.'/procurement-evidence/staging', ['document_type' => 'qc_inspection_record'],
+            UploadedFile::fake()->createWithContent('qc-systemic.pdf', self::validPdf()), ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $qc = $this->exchange('POST', self::BASE.'/receipts/'.$receiptId.'/qc', ['items' => [[
+            'line_id' => $second['id'], 'quantity' => 1, 'result' => 'block', 'reason' => 'Systemic consignment finding',
+            'evidence_id' => (string) $qcEvidence->json('data.id'),
+        ]]], ['HTTP_IF_MATCH' => $receiptRead->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertOk();
+        $systemQcId = (string) DB::table('qc_records')->where('evidence_id', $qcEvidence->json('data.id'))->value('id');
+        $this->assertSame(2, DB::table('lot_active_holds')->where('source_qc_record_id', $systemQcId)->count());
+        $this->assertSame(0, (int) DB::table('stock_balances')->where('lot_id', $first['lot_id'])->value('released_qty'));
+        $this->assertSame(1, (int) DB::table('stock_balances')->where('lot_id', $first['lot_id'])->value('blocked_qty'));
+        $this->assertSame(1, (int) DB::table('stock_balances')->where('lot_id', $first['lot_id'])->value('quarantine_qty'));
+        $this->assertSame(3, DB::table('lot_active_holds')->where('lot_id', $first['lot_id'])->count());
+        $this->assertSame('qc_pending', $qc->json('data.status'));
+        $this->assertSame(2, $qc->json('data.items.1.qc_summary.unresolved_qty'));
+        $this->assertSame(4, DB::table('stock_movements')->whereIn('lot_id', [$first['lot_id'], $second['lot_id']])->count());
+        $this->assertSame(4, (int) DB::table('stock_balances')->whereIn('lot_id', [$first['lot_id'], $second['lot_id']])
+            ->selectRaw('SUM(released_qty + quarantine_qty + blocked_qty) AS total')->value('total'));
+        $this->assertSame(26, strlen($secondSkuPublicId));
+        $this->assertSame($secondSkuPublicId, $this->exchange('GET', self::BASE.'/inventory/lots/'.$second['lot_id'])->assertOk()->json('data.sku_id'));
+    }
+
+    /** @return array{0:string,1:string,2:string,3:int} */
+    private function committedReceivingOrder(int $quantity): array
+    {
+        $distributorId = $this->distributor();
+        DB::table('distributors')->where('id', $distributorId)->update(['status' => 'approved']);
+        $skuPublicId = $this->sku();
+        $skuId = $this->skuIds[array_key_last($this->skuIds)];
+        $now = now();
+        $evidenceId = (string) DB::table('document_evidence')->insertGetId([
+            'created_at' => $now, 'storage_key' => 'synthetic/commitment/'.Str::uuid(),
+            'sha256' => hash('sha256', (string) Str::uuid()), 'mime_type' => 'application/pdf', 'byte_size' => 8,
+            'document_type' => 'po_commitment', 'original_name' => 'fixture.pdf', 'provided_by_admin_id' => $this->ownerId,
+            'provided_by_customer_id' => null, 'source_label' => 'synthetic fixture',
+        ]);
+        $poId = (string) DB::table('purchase_orders')->insertGetId([
+            'created_at' => $now, 'updated_at' => $now, 'po_number' => 'F06-'.Str::upper(Str::random(14)),
+            'distributor_id' => $distributorId, 'status' => 'draft', 'owner_approval_id' => null,
+            'committed_at' => null, 'created_by' => $this->ownerId, 'currency' => 'EGP',
+            'version' => 1, 'owner_authored' => false, 'commitment_evidence_id' => null,
+        ]);
+        $approvalId = (string) DB::table('approvals')->insertGetId([
+            'created_at' => $now, 'subject_type' => 'purchase_order', 'subject_id' => $poId, 'subject_version' => 1,
+            'subject_hash' => hash('sha256', (string) Str::uuid()), 'decision' => 'approved', 'approver_id' => $this->ownerId,
+            'requested_by' => $this->ownerId, 'reason' => 'Synthetic receiving fixture', 'decided_at' => $now,
+            'operation_key' => 'fixture:'.Str::uuid(), 'evidence_id' => null,
+        ]);
+        DB::table('purchase_orders')->where('id', $poId)->update(['status' => 'committed', 'owner_approval_id' => $approvalId,
+            'committed_at' => $now->copy()->subSecond(), 'commitment_evidence_id' => $evidenceId, 'updated_at' => $now]);
+        $lineId = (string) DB::table('purchase_order_lines')->insertGetId([
+            'created_at' => $now, 'updated_at' => $now, 'purchase_order_id' => $poId, 'sku_id' => $skuId,
+            'ordered_qty' => $quantity, 'unit_cost' => '2.000001', 'distributor_quote_id' => null, 'source_document_id' => null,
+        ]);
+
+        return [$poId, $lineId, $skuPublicId, $quantity];
     }
 
     public function test_independent_processes_create_one_purchase_order_for_same_idempotent_intent(): void

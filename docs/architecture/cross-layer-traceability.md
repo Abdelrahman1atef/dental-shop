@@ -4,6 +4,14 @@ Join [authority](../governance/authority.md) and [GAP decisions](../governance/g
 
 This mapping is structural. Slice delivery must attach executed test evidence to the affected identifiers.
 
+## F06 Stage 2 receiving and QC — bounded synthetic implementation (DR-F06-STAGE2-OWNER-01)
+
+| Requirement / rule | Operations | Implemented scope | Evidence / disposition |
+| --- | --- | --- | --- |
+| FR-INV-001, F06-DES-01..08 | F06-API-001/002/004/005/006/007/008/023 | Canonical lot, receipt, QC, hold history, immutable movements and balance projections; opaque SKU public IDs; cumulative receiving; QC reject/block; source-linked protective and systemic consignment holds | `ReceivingReadController`, `ReceivingCommandController`, `ReceivingCommandService`, migration `2026_12_10_000001`; MySQL acceptance in [F06 implementation evidence](../development/TEST_EVIDENCE.md#f06-stage-2-bounded-synthetic-implementation--2026-12-10). |
+| F14 typed evidence, F14-035 actor/session/expiry | F14-API-034/035/036 extensions | Three additive F06 evidence types preserve existing six permission mappings; identifiers are not content grants; expired handles stay unreadable | `ProcurementEvidenceController`, `PurchasingAuthorization`; permission and expiry checks in `ProcurementQuotesMySqlTest`. |
+| Bounded change control | Six retained F06 delta IDs | F06-003/009 and live release/reinspection stay absent or fail-closed; no excluded F03/F07/F09/later-stage behavior | Owner authorization at reviewed commit `92d574a028b6426449d8c966d245e5b0e841b68d`; READY_FOR_REVIEW only, independent implementation review pending. |
+
 ## F07 Stage 1 procurement evidence and quotations — synthetic scope (DR-F07-PROC-001)
 
 | Requirement / rule | Operations | Implemented scope | Evidence / disposition |

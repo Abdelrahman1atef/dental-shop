@@ -49,10 +49,16 @@ const session = z.object({
     read_operations: z.array(
       z
         .string()
-        .regex(/^(F07-API-(00[12679]|01[01])|F14-API-(01[67]|03[56]))$/),
+        .regex(
+          /^(F06-API-(00[1245]|023)|F07-API-(00[12679]|01[01])|F14-API-(01[67]|03[56]))$/,
+        ),
     ),
     write_operations: z.array(
-      z.string().regex(/^(F07-API-(00[348]|01[234567])|F14-API-034)$/),
+      z
+        .string()
+        .regex(
+          /^(F06-API-(006|007|008)|F07-API-(00[348]|01[234567])|F14-API-034)$/,
+        ),
     ),
     procurement_evidence_types: z
       .object({
@@ -64,6 +70,9 @@ const session = z.object({
             "po_line_source",
             "po_owner_decision",
             "po_commitment",
+            "receipt_source_document",
+            "qc_inspection_record",
+            "lot_hold_reason",
           ]),
         ),
         "F14-API-035": z.array(
@@ -74,6 +83,9 @@ const session = z.object({
             "po_line_source",
             "po_owner_decision",
             "po_commitment",
+            "receipt_source_document",
+            "qc_inspection_record",
+            "lot_hold_reason",
           ]),
         ),
         "F14-API-036": z.array(
@@ -84,8 +96,26 @@ const session = z.object({
             "po_line_source",
             "po_owner_decision",
             "po_commitment",
+            "receipt_source_document",
+            "qc_inspection_record",
+            "lot_hold_reason",
           ]),
         ),
+      })
+      .optional(),
+    receiving_access: z
+      .object({
+        read_operations: z.array(z.string().regex(/^F06-API-(00[1245]|023)$/)),
+        write_operations: z.array(z.string().regex(/^F06-API-00[678]$/)),
+        evidence_read_types: z
+          .array(
+            z.enum([
+              "receipt_source_document",
+              "qc_inspection_record",
+              "lot_hold_reason",
+            ]),
+          )
+          .optional(),
       })
       .optional(),
   }),

@@ -1,5 +1,27 @@
 # Test evidence
 
+## F06 Stage 2 bounded synthetic implementation — 2026-12-10
+
+**Disposition: READY_FOR_REVIEW — bounded implementation only.** Owner authorization is [recorded against reviewed commit `92d574a028b6426449d8c966d245e5b0e841b68d`](../governance/approvals/OWNER_DECISIONS_2026-12-10_F06_STAGE_2.md). Independent implementation review remains pending. The original six controlled delta IDs are retained. F06-003/009, live release/reinspection, F03, F06-010..022, F07-005/018/019, F09, costing, alerts, later stages and operational gates remain excluded/open.
+
+### Applied implementation coverage
+
+Backend read projections implement F06-001/002/004/005/023 with opaque SKU public IDs and filters, canonical Receipt `source_document_id`, safe QC/hold detail IDs and ETags. F06-006 performs idempotent cumulative partial/full arrival into quarantine with immutable movement, PO version, audit and typed evidence binding. F06-007 permits rejection/quantity block only, creates atomic exact-receipt systemic consignment protection and reclassifies released stock; no live release path exists. F06-008 creates source-linked flag-only hold history/projection without zero-delta movement. Typed F14 evidence extensions retain existing six type mappings, exact actor/session/expiry rules, and separate identifiers from private metadata/content authorization. Unapproved routes stay absent/default-deny.
+
+### Local verification (current run)
+
+| Check | Result |
+|---|---|
+| Disposable MySQL | MySQL 8.4.13 container `dental-f06-stage2-clean-20261210`, loopback 3318, disposable label, no mounted volumes; scoped synthetic credentials; no owner DB or repository storage used. The independent worker guard is limited to verified disposable ports 3316/3318, loopback, `dental_shop_test`, and `dental_test`. |
+| Migration install/preservation/rollback | PASS: clean `migrate:fresh`; populated upgrade preserved three pre-existing typed F14 evidence rows; FK ordered columns/types and enforced `CHECK` verified through INFORMATION_SCHEMA. Populated rollback with F06 typed evidence refused and left tables/migration/data intact; after removing only the synthetic F06 fixture, empty rollback and reapply passed, preserving baseline evidence. |
+| Full Laravel suite | PASS: 133 tests, 132 passed, 1 skipped, 3,282 assertions on the clean disposable MySQL schema. |
+| Focused F06/F14 acceptance | PASS: 9 tests / 343 assertions after final formatting, covering exact hold FK/check, opaque SKU/source evidence/idempotency and over-receipt, cumulative independent-process receipt race, delayed grant revocation, fault-injected audit rollback, overlapping holds/systemic QC ledger conservation, expired evidence handle and preserved F14 `po_commitment` either-permission same-role mapping. |
+| Admin Web | PASS: full suite, 116 tests; lint, TypeScript, formatting check and production build. Receiving tests cover grant-scoped evidence choices and exact key/body retry recovery. |
+| Architecture and contracts | PASS: 13/13 architecture checks; 23 OpenAPI coverage tests; OpenAPI and foundation validators, including 275 registered source operations. |
+| PHP formatting | PASS: Pint format and `pint --test`. |
+
+The tests above do not constitute independent review, production/operational acceptance, CI or browser evidence. No browser test or CI was run.
+
 ### F07 Stage 1 PO final bounded runtime acceptance (2026-12-10)
 
 **Disposition: READY_FOR_REVIEW — bounded PO runtime evidence only.** Local execution is not independent test execution, owner acceptance, full F07 completion or launch readiness. The reviewed source baseline was `d390cba83d7b992c0a9ed893dcb0a003cf0d667e`; the checkout and `origin/main` matched before changes. Architecture and PO evidence remain separate. No schema changed and migration rehearsals are carried forward, not repeated. Untracked `storage/` was preserved.

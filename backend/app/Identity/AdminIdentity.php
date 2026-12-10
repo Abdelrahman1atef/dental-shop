@@ -21,6 +21,14 @@ final class AdminIdentity
     private const CATALOG_STAGE_B_WRITE = ['F02-API-018', 'F02-API-020', 'F02-API-021', 'F14-API-022'];
 
     private const PURCHASING_SOURCE_PERMISSIONS = [
+        'F06-API-001' => ['PERM-08'],
+        'F06-API-002' => ['PERM-08'],
+        'F06-API-004' => ['PERM-08'],
+        'F06-API-005' => ['PERM-08'],
+        'F06-API-006' => ['PERM-08'],
+        'F06-API-007' => ['PERM-09'],
+        'F06-API-008' => ['PERM-09'],
+        'F06-API-023' => ['PERM-F06-RECEIVING-PO-READ'],
         'F07-API-001' => ['PERM-05', 'PERM-06'],
         'F07-API-002' => ['PERM-05', 'PERM-06'],
         'F07-API-003' => ['PERM-05'],
@@ -193,7 +201,7 @@ final class AdminIdentity
 
     /** The operation code is an explicit grant; role names never imply it. */
     public function currentPurchasingGrant(stdClass $user, string $operation, ?array $sourcePermissions = null,
-        array $requiredOperations = [], bool $ownerOnly = false): bool
+        array $requiredOperations = [], bool $ownerOnly = false, bool $requireAllPermissions = false): bool
     {
         $required = $sourcePermissions ?? (self::PURCHASING_SOURCE_PERMISSIONS[$operation] ?? null);
         if ($required === null) {
@@ -231,8 +239,14 @@ final class AdminIdentity
                 || ! collect($requiredOperations)->every(fn (string $requiredOperation): bool => in_array($requiredOperation, $codes, true))) {
                 continue;
             }
-            $sourceAllowed = false;
+            $sourceAllowed = $requireAllPermissions
+                ? collect($required)->every(fn (string $permission): bool => in_array($permission, $codes, true)
+                    && ($permission !== 'PERM-07' || ($role->code === 'owner' && $ownerMarker)))
+                : false;
             foreach ($required as $permission) {
+                if ($requireAllPermissions) {
+                    break;
+                }
                 if (! in_array($permission, $codes, true)) {
                     continue;
                 }
@@ -296,6 +310,8 @@ final class AdminIdentity
                         'F07-API-009', 'F07-API-010', 'F07-API-011', 'F14-API-016',
                         'F14-API-017', 'F14-API-035', 'F14-API-036'], true)) {
                         $read[] = $operation;
+                    } elseif (in_array($operation, ['F06-API-001', 'F06-API-002', 'F06-API-004', 'F06-API-005', 'F06-API-023'], true)) {
+                        $read[] = $operation;
                     } else {
                         $write[] = $operation;
                     }
@@ -303,8 +319,13 @@ final class AdminIdentity
             }
         }
 
+        $receivingRead = array_values(array_intersect($read, ['F06-API-001', 'F06-API-002', 'F06-API-004', 'F06-API-005', 'F06-API-023']));
+        $receivingWrite = array_values(array_intersect($write, ['F06-API-006', 'F06-API-007', 'F06-API-008']));
+
         return ['read_operations' => $read, 'write_operations' => $write,
-            'procurement_evidence_types' => $this->procurementEvidenceProjection($user, $mfaValid)];
+            'procurement_evidence_types' => $this->procurementEvidenceProjection($user, $mfaValid),
+            'receiving_access' => ['read_operations' => $receivingRead, 'write_operations' => $receivingWrite,
+                'evidence_read_types' => []]];
     }
 
     private function procurementEvidenceProjection(stdClass $user, bool $mfaValid): array
@@ -318,10 +339,17 @@ final class AdminIdentity
             'quote_quality' => ['PERM-05', 'F07-API-007'],
             'po_line_source' => ['PERM-06', 'F07-API-011'],
             'po_owner_decision' => ['PERM-07', 'F07-API-011'],
+            // Either source permission is sufficient within one active role;
+            // currentPurchasingGrant keeps that OR from crossing role rows.
             'po_commitment' => [['PERM-06', 'PERM-07'], 'F07-API-011'],
         ];
         $result = ['F14-API-034' => [], 'F14-API-035' => [], 'F14-API-036' => []];
         foreach ($types as $type => [$permissions, $parentRead]) {
+            // The nested form documents an OR set. Flatten it before the grant
+            // check while preserving its same-active-role boundary.
+            if (isset($permissions[0]) && is_array($permissions[0])) {
+                $permissions = $permissions[0];
+            }
             foreach (['F14-API-034', 'F14-API-035'] as $op) {
                 if ($this->currentPurchasingGrant($user, $op, (array) $permissions, [], $type === 'po_owner_decision')) {
                     $result[$op][] = $type;
@@ -329,6 +357,25 @@ final class AdminIdentity
             }
             if ($this->currentPurchasingGrant($user, 'F14-API-036', (array) $permissions, [$parentRead],
                 $type === 'po_owner_decision')) {
+                $result['F14-API-036'][] = $type;
+            }
+        }
+
+        $f06Types = [
+            'receipt_source_document' => ['PERM-08', 'F06-API-006', 'F06-API-005'],
+            'qc_inspection_record' => ['PERM-09', 'F06-API-007', 'F06-API-005'],
+            'lot_hold_reason' => ['PERM-09', 'F06-API-008', 'F06-API-002'],
+        ];
+        foreach ($f06Types as $type => [$parentPermission, $parentWrite, $parentRead]) {
+            foreach ([['F14-API-034', 'PERM-F06-EVIDENCE-STAGE', $parentWrite],
+                ['F14-API-035', 'PERM-F06-EVIDENCE-READ', $parentRead]] as [$operation, $evidencePermission, $parentOperation]) {
+                if ($this->currentPurchasingGrant($user, $operation, [$evidencePermission, $parentPermission],
+                    [$parentOperation], false, true)) {
+                    $result[$operation][] = $type;
+                }
+            }
+            if ($this->currentPurchasingGrant($user, 'F14-API-036', ['PERM-F06-EVIDENCE-READ', $parentPermission],
+                [$parentRead], false, true)) {
                 $result['F14-API-036'][] = $type;
             }
         }

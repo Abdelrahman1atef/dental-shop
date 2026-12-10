@@ -1969,16 +1969,23 @@
       "GAP-15:L170"
     ],
     "precedence": "latest owner addenda; see governance/authority.md",
-    "record_status": "OWNER SCOPE APPROVED; DESIGN NOT YET SIGNED",
+    "record_status": "OWNER SCOPE APPROVED; BOUNDED STAGE 2 IMPLEMENTATION AUTHORIZED",
     "maintained_api_contracts": [
-      "POST /admin/receipts"
+      "GET /admin/inventory/lots",
+      "GET /admin/inventory/lots/{id}",
+      "GET /admin/receipts",
+      "GET /admin/receipts/{id}",
+      "GET /admin/receiving/purchase-orders/{id}",
+      "POST /admin/receipts",
+      "POST /admin/receipts/{id}/qc",
+      "POST /admin/inventory/lots/{id}/block"
     ],
     "maintained_entities": [
       "GoodsReceipt",
       "Lot",
       "QCRecord"
     ],
-    "contract_status": "Candidate technical contracts; explicit corrections supersede imported reference fields; new SupportCase/CaseEvent extension is draft.",
+    "contract_status": "Bounded synthetic Stage 2 contracts authorized by OWNER_DECISIONS_2026-12-10_F06_STAGE_2.md; implementation READY_FOR_REVIEW; other FR-INV operations remain outside scope.",
     "source_reference_status": "Original rows retained; exact source statement and current approved deltas must be read together."
   },
   {

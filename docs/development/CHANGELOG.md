@@ -394,3 +394,10 @@ Added testing and architecture verification standard, source inventory and imple
 
 - Corrected the prerequisite design after YELLOW / DESIGN CHANGES_REQUIRED review of `9f89e2ad524284e51cc3cecfed60b29a3cbea1c1`; retained the six controlled delta IDs and made approval boundaries explicit.
 - Updated project status, roadmap, task register, review findings and test evidence. Proposed F06-API-023 avoids both the active registry and unapproved F06-API-021/022 integrated-design proposals; it is not registered. F06 Stage 2 remains READY_FOR_REVIEW / PROPOSED. No runtime, migration, grant, route, registry/OpenAPI activation, UI, CI or deployment work was done.
+
+## 2026-12-10 — bounded synthetic F06 Stage 2 implementation
+
+- Recorded the explicit bounded owner authorization at reviewed design commit `92d574a028b6426449d8c966d245e5b0e841b68d` and preserved all six controlled delta IDs.
+- Implemented canonical receiving tables, typed evidence extensions, immutable arrival/QC/hold ledgers, safe read projections, cumulative receipt/QC commands, systemic consignment protection, source-linked lot holds and corresponding Super Admin UI.
+- Updated operation registry, OpenAPI, F06 prerequisite contracts, requirements traceability, task/status/review and test evidence. Local checks are reported in TEST_EVIDENCE; final independent implementation review is pending.
+- F06-003/009 and live release/reinspection remain fail-closed. No Stage 3, unrelated application, Flutter, CI, browser testing, deployment or operational gate closure.

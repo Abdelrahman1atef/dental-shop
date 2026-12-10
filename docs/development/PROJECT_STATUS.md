@@ -2,19 +2,19 @@
 
 | Field | Current state |
 | --- | --- |
-| Phase | Roadmap sequence 4/10; bounded synthetic F07 Stage 1 and ARCH-BASELINE-01 accepted at `48370e80dc516cd762ecc1f80456b9cae7142987`; F06 Stage 2 prerequisite correction is documentation-only and READY_FOR_REVIEW / PROPOSED |
+| Phase | Roadmap sequence 4/10; bounded synthetic F07 Stage 1 and ARCH-BASELINE-01 accepted at `48370e80dc516cd762ecc1f80456b9cae7142987`; bounded synthetic F06 Stage 2 is submitted READY_FOR_REVIEW pending independent implementation review |
 | Repository | [Private dental-shop repository](https://github.com/Abdelrahman1atef/dental-shop) |
 | Reviewed baseline | [`9a828daa6db8f5cddc33846fe0745cbe20495410`](https://github.com/Abdelrahman1atef/dental-shop/commit/9a828daa6db8f5cddc33846fe0745cbe20495410), tree `41f66d01adec4c5f40e56a0d1fe1b94842f44c2b`, 335 tracked files. Baseline verified independently. Implementation authorization remains separate. |
 | Baseline CI | [Foundation run 47522894299](https://github.com/Abdelrahman1atef/dental-shop/actions/runs/47522894299), successful for all five jobs, including PHP 8.4 with isolated MySQL. |
-| Current task | Finite closure correction of F06 Stage 2 design after review baseline `1024c5546b1ea001ad9d4c415be0ecb012db358e`; six deltas are locally addressed and submitted READY_FOR_REVIEW / PROPOSED, not owner-approved. No Stage 2 implementation is authorized. Stage 1 and ARCH-BASELINE-01 remain accepted within their bounded owner decision. |
+| Current task | Owner-authorized bounded synthetic F06 Stage 2 implementation at reviewed design commit `92d574a028b6426449d8c966d245e5b0e841b68d`; implementation submission is READY_FOR_REVIEW pending independent implementation review. Stage 1 and ARCH-BASELINE-01 remain accepted within their separate bounded owner decision. |
 
-### Current F06 design closure — 2026-12-10
+### Earlier F06 design closure — superseded by later owner authorization
 
-The focused follow-up to baseline `1024c5546b1ea001ad9d4c415be0ecb012db358e` closes the locally assigned design findings in D-F06-PO-READ-01, GRANT-01, EVIDENCE-01, LOCK-01, HOLD-01 and QC-XOR-01. Source review findings are locally addressed, not independently accepted. Stage 2 remains design-only READY_FOR_REVIEW / PROPOSED. No runtime, migration, grants, routes or registry/OpenAPI activation. F06-003, F06-009/unblock, live release, reinspection and other policy-gated branches remain denied; gates open, CAT-B02 NOT RUN, F02-015/022/023 blocked.
+Historical design checkpoint before the subsequent explicit owner authorization. Its review disposition remains accurate for that checkpoint only; current implementation status and authority are recorded below and in the F06 Stage 2 evidence.
 
 ### Superseding bounded evidence update — 2026-12-10
 
-This intermediate update is superseded by the final bounded runtime update below. Its 18-test focused count and pending UI/full-suite wording describe the earlier checkpoint, not the current final execution. See the [final PO-FINAL-01..04 evidence](TEST_EVIDENCE.md#f07-stage-1-po-final-bounded-runtime-acceptance-2026-12-10).
+This historical update is superseded by the later F06 bounded implementation evidence below. Its 18-test focused count and pending UI/full-suite wording describe the earlier checkpoint, not the current execution.
 
 ### Current corrective verification — 2026-12-10
 
@@ -27,12 +27,16 @@ That earlier run passed 121 tests with one Firebase emulator skip and 2,856 asse
 ### Final PO runtime evidence — 2026-12-10
 
 The current verified disposable MySQL 8.4.13 run passed the complete Laravel suite: 124 passed, one Firebase emulator skip, 3,012 assertions. Procurement focused suite: 21 tests/829 assertions. PO-FINAL-01 deterministic receipt-probe/preflight interleaving, PO-FINAL-02 approve/reject and competing commitment races, and PO-FINAL-03 delayed typed-evidence authorization revocation passed on real independent MySQL connections. Admin Web passed 114 tests; uncertain approval and commitment retries, exact original body/ETag/key reuse, one evidence upload and scope-loss fencing are covered by PO-FINAL-04. Admin lint, typecheck, format and build passed; PHP Pint/syntax passed. See the [case-level evidence](TEST_EVIDENCE.md#f07-stage-1-po-final-bounded-runtime-acceptance-2026-12-10). Independent source review and these local results are not independent test execution or owner acceptance. No schema changed; migration evidence is carried forward. No Stage 2 work began. DEP-004/014/017/033 and all operational gates remain OPEN; CAT-B02 NOT RUN; F02-API-015/022/023 policy BLOCKED.
+
+### F06 Stage 2 bounded synthetic implementation — 2026-12-10
+
+Owner authorization is recorded against reviewed design commit `92d574a028b6426449d8c966d245e5b0e841b68d`; independent design review is the basis, and independent implementation review remains pending. Bounded routes, migrations, domain services, evidence extensions and Admin Web receiving/QC/lot interfaces are implemented under the six preserved controlled deltas. Exact local checks and current residuals are recorded in [F06 Stage 2 evidence](TEST_EVIDENCE.md#f06-stage-2-bounded-synthetic-implementation-2026-12-10). The submission stops at READY_FOR_REVIEW. F06-003/009, live release/reinspection, F03, F06-010..022, F07-005/018/019, F09, costing, alerts, later stages and operational gates remain excluded or open.
 | Reference and current source | IDENTITY-03 accepted synthetic baseline [`c1c3a4e5fdd60f4ffce2865665c579571a68eec2`](https://github.com/Abdelrahman1atef/dental-shop/commit/c1c3a4e5fdd60f4ffce2865665c579571a68eec2); subsequent documentation-only acceptance and design preparation. |
 | Review state | IDENTITY-03 APPROVED for synthetic progression by independent source review and owner acceptance on 2026-12-07. ID03-R01, F-SYN-01..03 and tracked FA-30 accepted within that scope. [Review record](REVIEW_FINDINGS.md#identity-03--owner-acceptance-for-synthetic-progression-2026-12-07). Local evidence remains distinct from independent execution and CI; no operational gate closed. |
 | Firebase project registration | Owner-directed client app registrations exist in project `dental-shop-1f31a`: Customer Web `1:603405248810:web:e70ebcd8b038163f3bd653`; Android `1:603405248810:android:04135b0d00979bbc3bd653` (`com.dentalshop.customer`). No provider, OAuth, domain, email, or production authentication configuration was enabled. iOS was not registered because the repository bundle identifier is still a placeholder. |
 | Remaining gates | DEP-016, DEP-017, DEP-018, DEP-022 operational evidence, S03-G03/S04-G03 topology, S04-G01/F14-API-013, DG-06, provider/OAuth/email configuration, privacy/legal and deployment evidence remain open. Emulator/production-provider, real browser/device and CI evidence are not inferred from local synthetic checks. |
 | Planned communications | F13 decision `DR-F13-COMMS-001` approves provider direction only; see [communications plan](F13_COMMUNICATIONS_PLAN.md). No F13 implementation starts in this slice. |
-| Next recommended slice | Independent review of the corrected F06 Stage 2 prerequisites; then obtain explicit owner disposition for the six controlled deltas before any implementation. Keep F07-005 absent/default-deny, all operational gates OPEN, CAT-B02 NOT RUN, and F02-API-015/022/023 policy BLOCKED. |
+| Next recommended slice | Independent implementation review of the bounded F06 Stage 2 submission. Keep F07-005 absent/default-deny, all operational gates OPEN, CAT-B02 NOT RUN, and F02-API-015/022/023 policy BLOCKED. |
 
 ### ARCH-BASELINE-01 — current implementation handoff (2026-12-09)
 
@@ -171,4 +175,4 @@ The preceding OPEN/NOT RUN note and intermediate handoff are historical. ARCH-R0
 
 The owner accepted the bounded synthetic F07 Stage 1 implementation and ARCH-BASELINE-01 non-regression verification baseline at reviewed commit `48370e80dc516cd762ecc1f80456b9cae7142987`; exact statement and scope are recorded in [OWNER_DECISIONS_2026-12-10_F07_PO_ARCH_ACCEPTANCE](../governance/approvals/OWNER_DECISIONS_2026-12-10_F07_PO_ARCH_ACCEPTANCE.md). This accepts Stage 1 synthetic progression, not every F07 operation: F07-005 remains absent/default-deny. It is not full architecture conformance, independent execution, F07 DONE or operational acceptance. Eight exact PHP handler findings and one Flutter SCC/108 internal edges remain OPEN debt, not exceptions.
 
-The documentation-only [F06 Stage 2 Receiving & QC prerequisite package](F06_STAGE_02_PREREQUISITES_PROPOSED.md) is submitted `READY_FOR_REVIEW / PROPOSED` for F06-API-001..009 plus proposed, unregistered F06-API-023. The proposal avoids both the active registry and unapproved integrated-design F06-API-021/022 count-hold proposals. Its six controlled deltas remain unapproved. Independent design review and separate explicit owner acceptance are required before implementation. DEP-003/004/012/014/017/033 and all operational gates remain OPEN; CAT-B02 NOT RUN; F02-API-015/022/023 policy BLOCKED. No F06 runtime, migration, route, grant, operation registry/OpenAPI activation, permission seed, or UI was changed.
+The [F06 Stage 2 package](F06_STAGE_02_PREREQUISITES_PROPOSED.md) is owner-authorized for bounded synthetic implementation at reviewed commit `92d574a028b6426449d8c966d245e5b0e841b68d`; see the current implementation submission above. This earlier entry is preserved as the pre-authorization checkpoint. DEP-003/004/012/014/017/033 and all operational gates remain OPEN; CAT-B02 NOT RUN; F02-API-015/022/023 policy BLOCKED.

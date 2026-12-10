@@ -13,7 +13,8 @@ final class PurchasingAuthorization
 
     /** @return array{0:stdClass,1:stdClass} */
     public function authorize(Request $request, string $operation, ?array $sourcePermissions = null,
-        array $requiredOperations = [], bool $ownerOnly = false, bool $forceFinance = false): array
+        array $requiredOperations = [], bool $ownerOnly = false, bool $forceFinance = false,
+        bool $requireAllPermissions = false): array
     {
         $observed = $this->identity->session($request);
         abort_unless($observed, 401);
@@ -35,8 +36,11 @@ final class PurchasingAuthorization
             $this->identity->mfaRequired();
         }
         $this->identity->csrf($request, $session);
+        if (str_starts_with($operation, 'F06-API-')) {
+            abort_if($this->identity->owner($user), 403);
+        }
         abort_unless($this->identity->currentPurchasingGrant($user, $operation, $sourcePermissions,
-            $requiredOperations, $ownerOnly), 403);
+            $requiredOperations, $ownerOnly, $requireAllPermissions), 403);
         $request->attributes->set('purchasingUser', $user);
         $request->attributes->set('purchasingSession', $session);
         $this->touch($session);
