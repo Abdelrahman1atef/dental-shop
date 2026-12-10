@@ -382,3 +382,8 @@ Added testing and architecture verification standard, source inventory and imple
 - Recorded the owner's bounded acceptance of synthetic F07 Stage 1 and ARCH-BASELINE-01 at reviewed SHA `48370e80dc516cd762ecc1f80456b9cae7142987`; F07-005 remains absent/default-deny and operational gates remain open.
 - Added F06 Stage 2 Receiving & QC prerequisite design for F06-API-001..009: proposed nonfinancial PO lookup/ETag, exact permission boundaries, typed evidence, receipt/QC ledger and locks, overlapping hold reasons, and deferred return-line FK.
 - Updated task, status, review, roadmap and test-evidence records. Documentation-only; no runtime, schema, route, operation registry/OpenAPI activation, seed, UI, CI or deployment changes. Stage 2 remains `READY_FOR_REVIEW / PROPOSED`; independent review and explicit owner authorization required before implementation.
+
+## 2026-12-10 — F06 Stage 2 focused prerequisite design correction
+
+- Corrected the prerequisite design after YELLOW / DESIGN CHANGES_REQUIRED review of `9f89e2ad524284e51cc3cecfed60b29a3cbea1c1`; retained the six controlled delta IDs and made approval boundaries explicit.
+- Updated project status, roadmap, task register, review findings and test evidence. Proposed F06-API-023 avoids both the active registry and unapproved F06-API-021/022 integrated-design proposals; it is not registered. F06 Stage 2 remains READY_FOR_REVIEW / PROPOSED. No runtime, migration, grant, route, registry/OpenAPI activation, UI, CI or deployment work was done.

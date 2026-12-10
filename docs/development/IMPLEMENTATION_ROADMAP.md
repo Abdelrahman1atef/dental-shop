@@ -1,8 +1,12 @@
 # Implementation roadmap
 
+### Sequence 4/10 — F06 Stage 2 Receiving & QC prerequisite design correction (2026-12-10)
+
+The owner-approved bounded synthetic F07 Stage 1 and ARCH-BASELINE-01 decision remains accepted at reviewed SHA `48370e80dc516cd762ecc1f80456b9cae7142987`. The focused F06 Stage 2 design review of `9f89e2ad524284e51cc3cecfed60b29a3cbea1c1` returned YELLOW / DESIGN CHANGES_REQUIRED. The corrected six-delta package is submitted READY_FOR_REVIEW / PROPOSED; it authorizes no implementation. F06-API-001..009 plus proposed unregistered F06-API-023 only; the proposal avoids unapproved integrated-design IDs 021/022. DEP-003/004/012/014/017/033 and all operational gates remain OPEN; CAT-B02 NOT RUN; F02-API-015/022/023 policy BLOCKED.
+
 ### Sequence 4/10 — ARCH-BASELINE-01 / F07 PO finite corrective pass (2026-12-10)
 
-The independent source review accepts ARCH-BASELINE-01 for bounded non-regression verification; eight PHP handler findings and one Flutter SCC/108 internal edges remain OPEN. PO-FINAL-01..04 are READY_FOR_REVIEW after local execution: full isolated-MySQL Laravel 124 passed/1 Firebase skip/3,012 assertions; Admin Web 114 tests plus lint/typecheck/format/build pass. Focused evidence and exact race ordering are in the [final evidence](TEST_EVIDENCE.md#f07-stage-1-po-final-bounded-runtime-acceptance-2026-12-10). This is not independent test execution, owner acceptance, F07 DONE or launch readiness. Current roadmap work remains sequence 4/10, F07 Stage 1 PO & Approvals; no percentage-complete claim is made. No Stage 2 work began. DEP-004/014/017/033 and all operational gates stay OPEN; CAT-B02 NOT RUN; F02-API-015/022/023 policy BLOCKED.
+The independent source review accepts ARCH-BASELINE-01 for bounded non-regression verification; eight PHP handler findings and one Flutter SCC/108 internal edges remain OPEN. PO-FINAL-01..04 are READY_FOR_REVIEW after local execution: full isolated-MySQL Laravel 124 passed/1 Firebase skip/3,012 assertions; Admin Web 114 tests plus lint/typecheck/format/build pass. Focused evidence and exact race ordering are in the [final evidence](TEST_EVIDENCE.md#f07-stage-1-po-final-bounded-runtime-acceptance-2026-12-10). This is not independent test execution or F07 DONE. Current roadmap work remains sequence 4/10, F06 Stage 2 prerequisite correction/review; no percentage-complete claim is made. No Stage 2 implementation began. DEP-004/014/017/033 and all operational gates stay OPEN; CAT-B02 NOT RUN; F02-API-015/022/023 policy BLOCKED.
 
 ### Sequence 4/10 — F07 Stage 1 PO focused implementation corrections (2026-12-09)
 
