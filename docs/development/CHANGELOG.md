@@ -377,3 +377,8 @@ Added testing and architecture verification standard, source inventory and imple
 - Corrected three existing Flutter View/Widget compositions through Sections; completed Customer Web full-suite execution and full web format checks; generated stable rule-level traceability for 112 current instruction sources.
 - Corrected PO completed-replay request decoding and added independent MySQL approve/commit same-key replay coverage. PO tests and populated-upgrade preservation are tracked separately from architecture evidence.
 - Local final all-scope verification passed 13/13; all affected app suites/checks and docs validators are recorded in TEST_EVIDENCE. READY_FOR_REVIEW only; no independent acceptance, CI, browser run, deployment, Stage 2 or operational gate closure.
+## 2026-12-10 — bounded F07 Stage 1 owner acceptance and F06 Stage 2 design handoff
+
+- Recorded the owner's bounded acceptance of synthetic F07 Stage 1 and ARCH-BASELINE-01 at reviewed SHA `48370e80dc516cd762ecc1f80456b9cae7142987`; F07-005 remains absent/default-deny and operational gates remain open.
+- Added F06 Stage 2 Receiving & QC prerequisite design for F06-API-001..009: proposed nonfinancial PO lookup/ETag, exact permission boundaries, typed evidence, receipt/QC ledger and locks, overlapping hold reasons, and deferred return-line FK.
+- Updated task, status, review, roadmap and test-evidence records. Documentation-only; no runtime, schema, route, operation registry/OpenAPI activation, seed, UI, CI or deployment changes. Stage 2 remains `READY_FOR_REVIEW / PROPOSED`; independent review and explicit owner authorization required before implementation.
