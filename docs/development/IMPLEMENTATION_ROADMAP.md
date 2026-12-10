@@ -1,5 +1,9 @@
 # Implementation roadmap
 
+### Sequence 4/10 — ARCH-BASELINE-01 / F07 PO finite corrective pass (2026-12-10)
+
+Current local disposition is **CHANGES_REQUIRED**. Architecture checkers, structural workflow validation and the runner's 13/13 local suite pass, as do current React and Flutter test suites. PO submit now delegates to a cohesive service; eight legacy Laravel controller findings and nine Flutter source cycles remain visible. PO-R08/R09 source corrections lack isolated MySQL replay, rollback, concurrency and delayed-revocation evidence. See the [final evidence](TEST_EVIDENCE.md#arch-baseline-01--f07-po-final-corrective-execution-2026-12-10). Current roadmap work remains F07 Stage 1 PO & Approvals; no percentage-complete claim is made. No Stage 2 work began. DEP-004/014/017/033 and all operational gates stay OPEN; CAT-B02 NOT RUN; F02-API-015/022/023 policy BLOCKED.
+
 ### Sequence 4/10 — F07 Stage 1 PO focused implementation corrections (2026-12-09)
 
 Independent source review of `56fd3a39b6ba936c6315ba6ad6ad7da1892656a8` returned YELLOW / CHANGES_REQUIRED for PO-IMP-R01..R06. The owner-authorized v2 implementation has received a focused local correction and is again submitted READY_FOR_REVIEW, not approved/DONE. Evidence is in [TEST_EVIDENCE](TEST_EVIDENCE.md#f07-stage-1-po-focused-implementation-corrections-2026-12-09). The previous distributor/evidence/quote scope remains accepted for synthetic progression. Stage 1 is still PO & Approvals; Stage 2 receiving/QC, Stage 3 counts/adjustments and Stage 4 landed cost/alerts remain future work. No percentage-complete or launch-readiness claim is made. DEP-004/014/017/033 and all operational gates remain OPEN; CAT-B02 NOT RUN; F02-API-015/022/023 policy BLOCKED.

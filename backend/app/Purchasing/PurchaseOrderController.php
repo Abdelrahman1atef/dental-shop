@@ -20,6 +20,8 @@ final class PurchaseOrderController
     public function __construct(
         private readonly PurchasingAuthorization $authorization,
         private readonly CatalogPrivateStorage $storage,
+        private readonly PurchaseOrderRevisionService $revisions,
+        private readonly PurchaseOrderSubmissionService $submission,
     ) {}
 
     public function index(Request $request): Response
@@ -218,46 +220,43 @@ final class PurchaseOrderController
         $submitted = json_decode($request->getContent(), false, 64, JSON_THROW_ON_ERROR);
         abort_unless($submitted instanceof stdClass && get_object_vars($submitted) === [], 422);
 
-        return $this->transition($request, $id, 'F07-API-014', [], function ($user, $session, $po, $lines): array {
-            $distributor = DB::table('distributors')->where('id', $po->distributor_id)->lockForUpdate()->first();
-            abort_unless($distributor && $distributor->status === 'approved', 409);
-            abort_unless($lines !== [], 409);
-            foreach ($lines as $line) {
-                abort_unless($line->source_document_id !== null, 409); // fail closed until exact unit/provenance is established
-                abort_if($line->distributor_quote_id !== null && ! $this->quoteMatches($line, $po), 409);
-                $evidence = DB::table('document_evidence')->where('id', $line->source_document_id)->lockForUpdate()->first();
-                abort_unless($evidence && $evidence->document_type === 'po_line_source', 409);
-            }
-            $revisionNo = (int) DB::table('purchase_order_revisions')->where('purchase_order_id', $po->id)->max('revision_no') + 1;
-            $canonical = $this->revision($po, $lines, $distributor, $revisionNo);
-            $hash = hash('sha256', $canonical);
-            DB::table('purchase_order_revisions')->insert(['created_at' => now(), 'purchase_order_id' => (string) $po->id,
-                'revision_no' => $revisionNo, 'submitted_by' => (string) $user->id, 'canonical_content' => $canonical, 'content_hash' => $hash]);
-            DB::table('purchase_orders')->where('id', $po->id)->update(['status' => 'submitted', 'version' => (int) $po->version + 1, 'updated_at' => now()]);
-            $updated = DB::table('purchase_orders')->where('id', $po->id)->first();
-
-            return ['row' => $updated, 'effect' => ['revision_no' => $revisionNo, 'hash' => $hash]];
-        });
+        return $this->transition($request, $id, 'F07-API-014', [],
+            fn ($user, $session, $po, $lines): array => $this->submission->submit($user, $po, $lines));
     }
 
     public function approve(Request $request, string $id): Response
     {
         $this->identity()->ensureSynthetic();
-        $input = $this->decision($this->body($request));
+        $this->noQuery($request);
+        $requestInput = IdentityInput::read($request, 65536);
+        abort_unless(is_array($requestInput), 422);
+        $input = $this->decision($requestInput);
         $id = $this->id($id, 'id');
         $this->bodyAlreadyRead($request);
         $etag = $this->match($request, $id);
-        if (($replay = $this->completedReplay($request, 'F07-API-015', $etag, true)) !== null) {
+        if (($replay = $this->completedReplay($request, 'F07-API-015', $etag, $requestInput, true)) !== null) {
             return $replay;
         }
-        $proofFingerprints = $this->preflightPoProofs($request, $this->id($id, 'id'), 'F07-API-015', 'submitted');
+        try {
+            $proofFingerprints = $this->preflightPoProofs($request, $this->id($id, 'id'), 'F07-API-015', 'submitted');
+        } catch (\Throwable $error) {
+            // Another identical command may have completed after the receipt
+            // probe but before state-sensitive proof preflight. Resolve only
+            // an exact, freshly authorized completed receipt; otherwise retain
+            // the original validation/policy failure.
+            $replay = $this->completedReplay($request, 'F07-API-015', $etag, $requestInput, true);
+            if ($replay !== null) {
+                return $replay;
+            }
+            throw $error;
+        }
 
         return $this->transition($request, $id, 'F07-API-015', $input, function ($user, $session, $po, $lines) use ($input, $request, $proofFingerprints): array {
             abort_unless($po->status === 'submitted', 409);
             abort_if((bool) $po->owner_authored, 409); // DEP-014 independent review path is not accepted.
             $revision = $this->currentRevision($po, $lines);
             $this->reconstruct($po, $lines, $revision);
-            $this->assertProofFingerprints($request, $proofFingerprints, $po, $lines);
+            $this->assertProofFingerprints($proofFingerprints, $po, $lines);
             $evidenceId = $input['evidence_id'] ?? null;
             if ($evidenceId !== null) {
                 $this->consumeEvidence($request, $user, $session, $evidenceId, 'po_owner_decision');
@@ -267,7 +266,7 @@ final class PurchaseOrderController
                 'version' => (int) $po->version + 1, 'updated_at' => now()]);
 
             return ['row' => DB::table('purchase_orders')->where('id', $po->id)->first()];
-        }, true);
+        }, true, $proofFingerprints);
     }
 
     public function reject(Request $request, string $id): Response
@@ -293,14 +292,25 @@ final class PurchaseOrderController
     public function commit(Request $request, string $id): Response
     {
         $this->identity()->ensureSynthetic();
-        $input = $this->commitInput($this->body($request));
+        $this->noQuery($request);
+        $requestInput = IdentityInput::read($request, 65536);
+        abort_unless(is_array($requestInput), 422);
+        $input = $this->commitInput($requestInput);
         $id = $this->id($id, 'id');
         $this->bodyAlreadyRead($request);
         $etag = $this->match($request, $id);
-        if (($replay = $this->completedReplay($request, 'F07-API-017', $etag)) !== null) {
+        if (($replay = $this->completedReplay($request, 'F07-API-017', $etag, $requestInput)) !== null) {
             return $replay;
         }
-        $proofFingerprints = $this->preflightPoProofs($request, $this->id($id, 'id'), 'F07-API-017', 'approved');
+        try {
+            $proofFingerprints = $this->preflightPoProofs($request, $this->id($id, 'id'), 'F07-API-017', 'approved');
+        } catch (\Throwable $error) {
+            $replay = $this->completedReplay($request, 'F07-API-017', $etag, $requestInput);
+            if ($replay !== null) {
+                return $replay;
+            }
+            throw $error;
+        }
 
         return $this->transition($request, $id, 'F07-API-017', $input, function ($user, $session, $po, $lines) use ($input, $request, $proofFingerprints): array {
             abort_unless($po->status === 'approved' && $po->owner_approval_id !== null, 409);
@@ -314,7 +324,7 @@ final class PurchaseOrderController
                 && (int) $approval->subject_version === (int) $latestRevision
                 && hash_equals((string) $revision->content_hash, (string) $approval->subject_hash), 409);
             $this->reconstruct($po, $lines, $revision);
-            $this->assertProofFingerprints($request, $proofFingerprints, $po, $lines);
+            $this->assertProofFingerprints($proofFingerprints, $po, $lines);
             $when = $this->strictUtc($input['committed_at']);
             $decidedAt = Carbon::createFromFormat('!Y-m-d H:i:s.u', $approval->decided_at, 'UTC');
             $databaseNow = DB::selectOne('SELECT UTC_TIMESTAMP(6) AS current_utc')->current_utc;
@@ -326,7 +336,7 @@ final class PurchaseOrderController
                 'updated_at' => $now->format('Y-m-d H:i:s.u')]);
 
             return ['row' => DB::table('purchase_orders')->where('id', $po->id)->first()];
-        });
+        }, false, $proofFingerprints);
     }
 
     public function approvalIndex(Request $request): Response
@@ -372,7 +382,8 @@ final class PurchaseOrderController
         }, 3);
     }
 
-    private function transition(Request $request, string $rawId, string $operation, array $input, callable $effect, bool $ownerOnly = false): Response
+    private function transition(Request $request, string $rawId, string $operation, array $input, callable $effect,
+        bool $ownerOnly = false, array $proofFingerprints = []): Response
     {
         $this->identity()->ensureSynthetic();
         $this->noQuery($request);
@@ -381,7 +392,14 @@ final class PurchaseOrderController
         $key = $this->key($request);
         $etag = $this->match($request, $id);
 
-        return $this->command($request, $operation, $key, $input, $etag, function ($user, $session) use ($request, $operation, $id, $etag, $effect): array {
+        return $this->command($request, $operation, $key, $input, $etag, function ($user, $session) use ($request, $operation, $id, $etag, $effect, $proofFingerprints): array {
+            // Reauthorize each proof after file preflight, before business-root locks.
+            foreach ($proofFingerprints as $proof) {
+                [$permissions, $parentRead] = $this->proofAuthorization($proof['type']);
+                [$reader, $readerSession] = $this->authorization->authorize($request, 'F14-API-036',
+                    $permissions, [$parentRead], false, true);
+                $this->assertLegacyProofReader($proof, $reader, $readerSession);
+            }
             $pre = DB::table('purchase_orders')->where('id', $id)->first();
             abort_unless($pre, 404);
             $distributor = DB::table('distributors')->where('id', $pre->distributor_id)->lockForUpdate()->first();
@@ -481,29 +499,33 @@ final class PurchaseOrderController
     }
 
     /** Idempotent approve/commit replay is checked before state-sensitive file preflight. */
-    private function completedReplay(Request $request, string $operation, ?string $etag, bool $ownerOnly = false): ?Response
+    private function completedReplay(Request $request, string $operation, ?string $etag, array $input, bool $ownerOnly = false): ?Response
     {
         $observed = $this->identity()->session($request);
         abort_unless($observed, 401);
-        [$user] = $this->authorization->authorize($request, $operation, null, [], $ownerOnly);
-        $input = IdentityInput::read($request, 65536);
-        abort_unless(is_array($input), 422);
-        $this->authorizeCommandEvidence($request, $operation, $input, $ownerOnly);
         $key = $this->key($request);
         $scope = 'admin:'.$observed->admin_user_id;
         $hash = hash('sha256', $this->canonical([$operation, '/'.$request->path(), $input, $etag]));
-        $receipt = DB::table('idempotency_records')->where('actor_scope', $scope)->where('operation', $operation)
-            ->where('request_key', $key)->first();
-        if (! $receipt || $receipt->state !== 'completed') {
-            return null;
-        }
-        if (! hash_equals((string) $receipt->request_hash, $hash)) {
-            $this->error(409, 'IDEMPOTENCY_CONFLICT');
-        }
-        $saved = json_decode((string) $receipt->safe_result, true, flags: JSON_THROW_ON_ERROR);
-        abort_unless(isset($saved['data'], $saved['etag']), 404);
 
-        return $this->mutation($saved['data'], (int) $receipt->response_status, $saved['etag'], $saved['location'] ?? null);
+        return DB::transaction(function () use ($request, $operation, $key, $scope, $hash, $ownerOnly, $input, $observed): ?Response {
+            // S03 rank: lock the scoped idempotency receipt before locking the
+            // actor/session/role/grant rows in authorize().
+            $receipt = DB::table('idempotency_records')->where('actor_scope', $scope)->where('operation', $operation)
+                ->where('request_key', $key)->lockForUpdate()->first();
+            [$user] = $this->authorization->authorize($request, $operation, null, [], $ownerOnly);
+            abort_unless((string) $user->id === (string) $observed->admin_user_id, 401);
+            $this->authorizeCommandEvidence($request, $operation, $input, $ownerOnly);
+            if (! $receipt || $receipt->state !== 'completed') {
+                return null;
+            }
+            if (! hash_equals((string) $receipt->request_hash, $hash)) {
+                $this->error(409, 'IDEMPOTENCY_CONFLICT');
+            }
+            $saved = json_decode((string) $receipt->safe_result, true, flags: JSON_THROW_ON_ERROR);
+            abort_unless(isset($saved['data'], $saved['etag']), 404);
+
+            return $this->mutation($saved['data'], (int) $receipt->response_status, $saved['etag'], $saved['location'] ?? null);
+        }, 3);
     }
 
     private function authorizeCommandEvidence(Request $request, string $operation, array $input, bool $ownerOnly): void
@@ -611,7 +633,7 @@ final class PurchaseOrderController
         $dto = ['id' => (string) $po->id, 'po_number' => $po->po_number, 'distributor_id' => (string) $po->distributor_id, 'status' => $po->status,
             'owner_approval_id' => $po->owner_approval_id === null ? null : (string) $po->owner_approval_id, 'committed_at' => $po->committed_at === null ? null : Carbon::parse($po->committed_at, 'UTC')->toISOString(),
             'currency' => 'EGP', 'version' => (int) $po->version, 'items' => array_map(fn ($l) => ['id' => (string) $l->id, 'sku_id' => $l->public_id,
-                'ordered_qty' => (int) $l->ordered_qty, 'unit_cost' => $this->cost((string) $l->unit_cost), 'received_qty' => 0,
+                'ordered_qty' => (int) $l->ordered_qty, 'unit_cost' => $this->revisions->cost((string) $l->unit_cost), 'received_qty' => 0,
                 'distributor_quote_id' => $l->distributor_quote_id === null ? null : (string) $l->distributor_quote_id,
                 'source_document_id' => $l->source_document_id === null ? null : (string) $l->source_document_id], $items->all())];
         if (! $list) {
@@ -619,68 +641,6 @@ final class PurchaseOrderController
         }
 
         return $dto;
-    }
-
-    private function revision(stdClass $po, array $lines, stdClass $dist, int $revisionNo): string
-    {
-        $terms = null;
-        $termsHash = null;
-        if ($dist->terms_document_id !== null) {
-            $terms = (string) $dist->terms_document_id;
-            $termsDocument = DB::table('document_evidence')->where('id', $terms)->first();
-            abort_unless($termsDocument && $termsDocument->document_type === 'distributor_terms'
-                && preg_match('/\A[a-f0-9]{64}\z/i', (string) $termsDocument->sha256), 409);
-            $termsHash = (string) $termsDocument->sha256;
-        }
-        $items = [];
-        foreach ($lines as $line) {
-            $source = $line->source_document_id === null ? null : (string) $line->source_document_id;
-            $sourceHash = null;
-            if ($source !== null) {
-                $sourceDocument = DB::table('document_evidence')->where('id', $source)->first();
-                $history = DB::table('purchase_order_line_evidence_history')->where('purchase_order_id', $po->id)
-                    ->where('sku_id', (string) $line->sku_id)->where('evidence_id', $source)->first();
-                abort_unless($sourceDocument && $sourceDocument->document_type === 'po_line_source' && $history
-                    && hash_equals((string) $history->evidence_sha256, (string) $sourceDocument->sha256)
-                    && preg_match('/\A[a-f0-9]{64}\z/i', (string) $sourceDocument->sha256), 409);
-                $sourceHash = (string) $sourceDocument->sha256;
-            }
-            $quote = $line->distributor_quote_id === null ? null : DB::table('distributor_quotes')->where('id', $line->distributor_quote_id)->first();
-            if ($quote) {
-                $quote = (array) $quote;
-            }
-            $items[] = ['sku_id' => (string) $line->sku_id, 'ordered_qty' => (int) $line->ordered_qty, 'unit_cost' => $this->cost((string) $line->unit_cost),
-                'distributor_quote_id' => $line->distributor_quote_id === null ? null : (string) $line->distributor_quote_id,
-                'source_document_id' => $source, 'source_document_sha256' => $sourceHash,
-                'quote_source' => $quote === null ? null : ['id' => (string) $quote['id'], 'distributor_id' => (string) $quote['distributor_id'], 'sku_id' => (string) $quote['sku_id'],
-                    'currency' => $quote['currency'], 'quote_date' => (string) $quote['quote_date'], 'valid_until' => $quote['valid_until'] === null ? null : (string) $quote['valid_until'],
-                    'unit_cost' => $this->cost((string) $quote['unit_cost']), 'pack_basis' => $quote['pack_basis'],
-                    'terms_document_id' => $quote['terms_document_id'] === null ? null : (string) $quote['terms_document_id'],
-                    'terms_sha256' => $this->typedEvidenceHash($quote['terms_document_id'], 'quote_terms'),
-                    'quality_document_id' => $quote['quality_document_id'] === null ? null : (string) $quote['quality_document_id'],
-                    'quality_sha256' => $this->typedEvidenceHash($quote['quality_document_id'], 'quote_quality')]];
-        }
-        usort($items, fn ($a, $b) => strlen($a['sku_id']) <=> strlen($b['sku_id']) ?: strcmp($a['sku_id'], $b['sku_id']));
-        $object = ['schema' => 'F07-PO-REVISION-2', 'purchase_order_id' => (string) $po->id, 'revision_no' => $revisionNo, 'po_number' => $po->po_number,
-            'currency' => 'EGP', 'distributor' => ['id' => (string) $dist->id, 'status' => $dist->status, 'terms_document_id' => $terms, 'terms_sha256' => $termsHash],
-            'owner_authored' => (bool) $po->owner_authored, 'items' => $items];
-
-        return $this->canonicalRevision($object);
-    }
-
-    private function canonicalRevision(array $object): string
-    {
-        abort_unless(array_keys($object) === ['schema', 'purchase_order_id', 'revision_no', 'po_number', 'currency', 'distributor', 'owner_authored', 'items']
-            && array_keys($object['distributor'] ?? []) === ['id', 'status', 'terms_document_id', 'terms_sha256']
-            && is_array($object['items'] ?? null), 500);
-        foreach ($object['items'] as $item) {
-            abort_unless(is_array($item) && array_keys($item) === ['sku_id', 'ordered_qty', 'unit_cost', 'distributor_quote_id', 'source_document_id', 'source_document_sha256', 'quote_source'], 500);
-            if ($item['quote_source'] !== null) {
-                abort_unless(is_array($item['quote_source']) && array_keys($item['quote_source']) === ['id', 'distributor_id', 'sku_id', 'currency', 'quote_date', 'valid_until', 'unit_cost', 'pack_basis', 'terms_document_id', 'terms_sha256', 'quality_document_id', 'quality_sha256'], 500);
-            }
-        }
-
-        return json_encode($object, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
     }
 
     private function currentRevision(stdClass $po, array $lines): stdClass
@@ -696,7 +656,7 @@ final class PurchaseOrderController
         abort_unless($revision && hash_equals($revision->content_hash, hash('sha256', $revision->canonical_content)), 409);
         $dist = DB::table('distributors')->where('id', $po->distributor_id)->first();
         abort_unless($dist && $dist->status === 'approved', 409);
-        $current = $this->revision($po, $lines, $dist, (int) $revision->revision_no);
+        $current = $this->revisions->revision($po, $lines, $dist, (int) $revision->revision_no);
         abort_unless(hash_equals($revision->canonical_content, $current), 409);
     }
 
@@ -727,9 +687,13 @@ final class PurchaseOrderController
             abort_unless($dist && $dist->status === 'approved', 409);
             $refs = $this->proofReferences($po, $lines, $dist);
             foreach ($refs as $proof) {
-                $permissions = $this->proofPermissions($proof['type']);
-                $this->authorization->authorize($request, 'F14-API-036', $permissions, ['F07-API-011'], false, true);
+                [$permissions, $parentRead] = $this->proofAuthorization($proof['type']);
+                [$reader, $readerSession] = $this->authorization->authorize($request, 'F14-API-036', $permissions, [$parentRead], false, true);
                 $this->assertProofBinding($proof, $po);
+                $this->assertLegacyProofReader($proof, $reader, $readerSession);
+                $stage = DB::table('procurement_evidence_staging')->where('evidence_id', $proof['id'])->first();
+                $refs[$proof['id']]['stage_actor_admin_id'] = (string) $stage->actor_admin_id;
+                $refs[$proof['id']]['stage_session_binding'] = (string) $stage->session_binding;
             }
 
             return $refs;
@@ -776,7 +740,7 @@ final class PurchaseOrderController
             $quote = DB::table('distributor_quotes')->where('id', $line->distributor_quote_id)->first();
             abort_unless($quote && (string) $quote->distributor_id === (string) $po->distributor_id
                 && (string) $quote->sku_id === (string) $line->sku_id && $quote->currency === 'EGP'
-                && $this->cost((string) $quote->unit_cost) === $this->cost((string) $line->unit_cost), 409);
+                && $this->revisions->cost((string) $quote->unit_cost) === $this->revisions->cost((string) $line->unit_cost), 409);
             $add($quote->terms_document_id === null ? null : (string) $quote->terms_document_id,
                 'quote_terms', ['quote_id' => (string) $quote->id]);
             $add($quote->quality_document_id === null ? null : (string) $quote->quality_document_id,
@@ -787,11 +751,13 @@ final class PurchaseOrderController
         return $refs;
     }
 
-    private function proofPermissions(string $type): array
+    /** The F07 parent read grant is part of each typed evidence authorization. */
+    private function proofAuthorization(string $type): array
     {
         return match ($type) {
-            'distributor_terms', 'quote_terms', 'quote_quality' => ['PERM-05'],
-            'po_line_source' => ['PERM-06'],
+            'distributor_terms' => [['PERM-05'], 'F07-API-002'],
+            'quote_terms', 'quote_quality' => [['PERM-05'], 'F07-API-007'],
+            'po_line_source' => [['PERM-06'], 'F07-API-011'],
             default => abort(409),
         };
     }
@@ -820,41 +786,34 @@ final class PurchaseOrderController
         }, 409);
     }
 
-    private function assertProofFingerprints(Request $request, array $expected, stdClass $po, array $lines): void
+    private function assertLegacyProofReader(array $proof, stdClass $reader, stdClass $session): void
+    {
+        if (str_starts_with($proof['type'], 'po_')) {
+            return;
+        }
+        $stage = DB::table('procurement_evidence_staging')->where('evidence_id', $proof['id'])->first();
+        abort_unless($stage && $stage->state === 'consumed'
+            && (string) $stage->actor_admin_id === (string) $reader->id
+            && hash_equals((string) $stage->session_binding, (string) $session->handle_hash), 404);
+    }
+
+    private function assertProofFingerprints(array $expected, stdClass $po, array $lines): void
     {
         $dist = DB::table('distributors')->where('id', $po->distributor_id)->first();
         abort_unless($dist, 409);
         $current = $this->proofReferences($po, $lines, $dist);
         abort_unless(array_keys($current) === array_keys($expected), 409);
         foreach ($current as $id => $proof) {
-            $this->authorization->authorize($request, 'F14-API-036', $this->proofPermissions($proof['type']), ['F07-API-011'], false, true);
             $this->assertProofBinding($proof, $po);
+            $stage = DB::table('procurement_evidence_staging')->where('evidence_id', $id)->first();
             $row = $proof['row'];
             abort_unless(hash_equals($expected[$id]['bytes_sha256'], (string) $row->sha256)
                 && $expected[$id]['byte_size'] === (string) $row->byte_size
                 && hash_equals($expected[$id]['storage_key'], (string) $row->storage_key)
-                && $expected[$id]['type'] === $row->document_type, 409);
+                && $expected[$id]['type'] === $row->document_type && $stage
+                && (string) $stage->actor_admin_id === $expected[$id]['stage_actor_admin_id']
+                && hash_equals((string) $stage->session_binding, $expected[$id]['stage_session_binding']), 409);
         }
-    }
-
-    private function quoteMatches(stdClass $line, stdClass $po): bool
-    {
-        $q = DB::table('distributor_quotes')->where('id', $line->distributor_quote_id)->first();
-
-        return $q && $q->currency === 'EGP' && (string) $q->distributor_id === (string) $po->distributor_id && (string) $q->sku_id === (string) $line->sku_id
-            && $this->cost((string) $q->unit_cost) === $this->cost((string) $line->unit_cost) && $line->source_document_id !== null;
-    }
-
-    private function typedEvidenceHash(?string $id, string $type): ?string
-    {
-        if ($id === null) {
-            return null;
-        }
-        $document = DB::table('document_evidence')->where('id', $id)->first();
-        abort_unless($document && $document->document_type === $type
-            && preg_match('/\A[a-f0-9]{64}\z/i', (string) $document->sha256), 409);
-
-        return (string) $document->sha256;
     }
 
     private function consumeEvidence(Request $request, stdClass $user, stdClass $session, string $id, string $type): string
@@ -1112,13 +1071,6 @@ final class PurchaseOrderController
         return $v;
     }
 
-    private function cost(string $v): string
-    {
-        abort_unless(preg_match('/\A([0-9]+)(?:\.([0-9]{1,6}))?\z/', $v, $m), 503);
-
-        return $m[1].'.'.str_pad($m[2] ?? '', 6, '0');
-    }
-
     private function material(array $data, stdClass $po, $lines, $skus): bool
     {
         if (isset($data['distributor_id']) && (string) $data['distributor_id'] !== (string) $po->distributor_id) {
@@ -1137,7 +1089,7 @@ final class PurchaseOrderController
             }
             $line = $lines->first(fn ($current) => (string) $current->sku_id === (string) $sku->id);
             if (! $line || (int) $line->ordered_qty !== $item['ordered_qty']
-                || $this->cost((string) $line->unit_cost) !== $this->cost($item['unit_cost'])
+                || $this->revisions->cost((string) $line->unit_cost) !== $this->revisions->cost($item['unit_cost'])
                 || ($line->distributor_quote_id === null ? null : (string) $line->distributor_quote_id)
                     !== ($item['distributor_quote_id'] ?? null)
                 || ($line->source_document_id === null ? null : (string) $line->source_document_id)

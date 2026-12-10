@@ -569,6 +569,24 @@ The owner-authorized implementation adds executable architecture checks for Lara
 
 Root `AGENTS.md` prohibits browser test journeys. Flutter formatting is prohibited by the scoped mobile rule; no formatter was run for Flutter. No CI/workflow dispatch, deployment, provider access, MySQL business migration, unrelated app build or operational verification occurred. Existing PO review and all business/operational gates remain unchanged.
 
+### ARCH-BASELINE-01 / F07 PO finite corrective acceptance — current disposition (2026-12-09)
+
+Review baseline: `60e3085c3245cc0ba705f508d674ec7d60816184`. The current corrective pass is **CHANGES_REQUIRED**. It does not supersede prior PO or architecture acceptance records except where this table identifies a new local source correction. No independent execution was performed.
+
+| Finding | Current local disposition | Evidence and remaining requirement |
+|---|---|---|
+| ARCH-R01 | Checker now discovers conventionally named feature controllers and distinguishes simple single-record updates from multi-write/lock commands. Feature-local positive/negative fixtures were added. | Production scan remains red with nine `ARCH-BE-005` methods in Identity/Purchasing, including `PurchaseOrderController::submit`; the PO orchestration extraction is NOT DONE. Do not suppress these with a broad path exemption. |
+| ARCH-R02 | TypeScript checker resolves direct/aliased global fetch, bracket access, Axios re-export and shared-helper bypasses outside the approved API client boundary; source discovery rejects tsconfig omissions. | Checker suite 8/8 and Admin/Customer full suites pass. Dynamic runtime construction beyond static symbol/declaration evidence remains manual. |
+| ARCH-R03 | Flutter checker scans all `lib/`, resolves relative conditional import/export targets, blocks feature direct transport use and retains current core/GetIt/Firebase conventions. Main entrypoint's internal import was normalized. | Full source scan/test fails on eight existing dependency cycles in core/router/locator/common-widget/extensions. The complete full-lib architecture gate remains open; these cycles are not ignored. |
+| ARCH-R04/R05 | YAML duplicate-key parsing, job/scope command placement, failure masking checks, stale-report replacement, SHA+diff fingerprint, executed-v-blocked counts, strict summaries and timeout handling were added. | Corrected Python runner/source-matrix suite: 21 tests passed. Root all-scope runner is still executing/under review in this record and must not be inferred PASS; see TEST_EVIDENCE for its final result. |
+| ARCH-R06 | Stable source inventory and existing rule IDs preserved; only the architecture summary rows in the matrix were updated. | No mass regeneration of the 3,680 traceability rows. |
+| ARCH-R07 | Current Admin Web 108 and Customer Web 32 tests pass, including new checker fixtures. | Existing app formatting/build evidence is carried forward only; no new builds or browser tests were run. |
+| PO-R08 | Approve/commit now validate empty query before replay, lock the I receipt before current authorization and return only an exact authorized completed result. Preflight failures recheck for a concurrently completed exact receipt. | Source correction plus pure unit suites only. MySQL concurrency/replay-after-state-change assertions NOT RUN in this environment. |
+| PO-R09 | Preflight and in-transaction fingerprint checks now request F07-002 for distributor terms, F07-007 for quote terms/quality and F07-011 for PO proof, with their existing source permissions/MFA. | Four-case mapping unit test passes. Actual HTTP denial/revocation and delayed post-file-I/O authorization tests NOT RUN. |
+| PO residual matrix | No schema, route, permission or business policy changed. | Receipt-completion rollback, approve-vs-reject/competing commit independent processes, complete Admin approve/reject/commit MSW journey, populated migration fingerprints and verified MySQL profile are NOT RUN. The task remains CHANGES_REQUIRED. |
+
+Keep DEP-004/014/017/033 and all operational gates OPEN; CAT-B02 NOT RUN; F02-API-015/022/023 policy BLOCKED. No F07-005, F06, F07-018/019 or Stage 2 work is authorized here.
+
 ### ARCH-BASELINE-01 focused review corrections — superseding disposition
 
 The implementation and earlier status table above predate the focused corrections at reviewed baseline `734c3d8bbe5f6e5cf93ee2dc4dcf9f58e2c687b1`; the old MOB-LEGACY-01..03 and WEB-FORMAT-01 rows are historical and are superseded only as follows. This is an author disposition, not independent acceptance.
@@ -585,3 +603,22 @@ The implementation and earlier status table above predate the focused correction
 | PO replay/upgrade evidence | PO source correction and local synthetic evidence are recorded separately from ARCH findings. | Focused MySQL suite 18/653, approve/commit concurrent replay 1/72, full Laravel 113 pass/1 Firebase skip/2,807 assertions; populated migration rollback/reapply preserved baseline row fingerprints. Remaining full PO concurrency/fault matrix is not claimed. |
 
 Root `AGENTS.md` prohibits browser journeys; none were run. No CI, independent test execution or operational gate closure is claimed. Seven inherited F01 semantic warnings remain unchanged. PO and all business gates retain their existing statuses.
+
+### ARCH-BASELINE-01 / F07 PO final focused corrections (2026-12-10)
+
+Reviewed source baseline: `60e3085c3245cc0ba705f508d674ec7d60816184`. This local disposition supersedes only the immediately preceding `CHANGES_REQUIRED` correction table; it does not self-accept or close findings. Overall remains **CHANGES_REQUIRED**.
+
+| Finding | Local disposition | Remaining evidence / risk |
+|---|---|---|
+| ARCH-R01 | Checker discovers conventional feature controllers and tests simple versus nontrivial handlers; PO submit orchestration now delegates to `PurchaseOrderSubmissionService`, and immutable revision construction is owned by `PurchaseOrderRevisionService`. | Eight legacy `ARCH-BE-005` handlers remain: `AdminIdentityController::{enrollment,recover,verify}`, `CustomerIdentityController::{register,synchronizeIdentity}`, `DistributorController::store`, `DistributorQuoteController::store`, and `ProcurementEvidenceController::stage`. They predate this narrow correction and are not broadly exempted; new/worsened findings fail the fixed-baseline assertion. Re-review these command paths before related feature reuse; broad Identity/Purchasing refactors remain outside this finite task. |
+| ARCH-R02 | Static TS program resolves aliases/re-exports/dynamic literal import acquisition and rejects bypasses outside the approved API client; incomplete source discovery fails. | Checker/meta fixtures and both current web suites pass; arbitrary runtime-built transport remains a manual review boundary. |
+| ARCH-R03 | Flutter test checker covers full `lib/`, relative/conditional graph edges and transport boundary. | Nine current `ARCH-MOB-004` cycles remain reported as legacy source findings; checker/test pass does not mean the graph is clean. |
+| ARCH-R04/R05 | Structural workflow and hardened runner source corrections pass their positive/adversarial tests. | Stable final all-scope run: 13/13, zero blocked, no source change during run. No workflow dispatch. |
+| ARCH-R06 | Stable IDs and existing inventory retained; only affected traceability row summaries changed. | No inventory-wide regeneration. |
+| ARCH-R07 | Current Admin Web 108/108 and Customer Web 32/32 suites pass; Flutter 65/65 passes. | Dart targeted analysis clean. Web format/build/lint/typecheck evidence is carried forward because React app sources were unchanged by this corrective pass. No browser. |
+| PO-R08 | Approve/commit replay source path validates query/input and exact hash, locks a completed receipt before current authorization and retries lookup after a state-sensitive preflight failure. | MySQL replay-after-state-change and deterministic completion-between-probe/preflight race are NOT RUN. No receipt-completion rollback or independent-process PO conflict test ran. |
+| PO-R09 | Type-to-parent read mapping remains explicit; after file preflight, exact source/F14/parent grants are rechecked before business-root locks. Legacy distributor/quote reads stay uploader/session-bound; PO proof follows its separately authorized path. | Four pure unit tests / 13 assertions plus syntax/style only. HTTP/MFA/revocation/lock-rank and delayed file-read authorization tests are NOT RUN without a verified isolated MySQL profile. |
+
+The ARCH-R01 boundary follows the current [backend architecture standard](TESTING_AND_ARCHITECTURE_STANDARD.md): approved simple descriptive CRUD may remain direct, while nontrivial command transactions delegate to cohesive services; no mass refactor by file length. The eight remaining paths are existing accepted feature surfaces intentionally outside this narrow correction. They remain visible and are not a broad Purchasing exception; rerun the checker before reusing these command paths in an adjacent feature and route any refactor through that feature's scoped review.
+
+No schema, route, grant, seed, operation, policy or PO UI changed. PO and architecture evidence are separate. The accepted PO migration evidence is carried forward, not repeated because schema is unchanged. DEP-004/014/017/033 and every operational gate remain OPEN; CAT-B02 NOT RUN; F02-API-015/022/023 policy BLOCKED. No independent execution/acceptance or F07 DONE is claimed.

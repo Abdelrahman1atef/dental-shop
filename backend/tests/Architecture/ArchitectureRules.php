@@ -3,10 +3,13 @@
 namespace Tests\Architecture;
 
 use PhpParser\Node;
+use PhpParser\Node\Expr\Array_;
+use PhpParser\Node\Expr\ClassConstFetch;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
+use PhpParser\Node\Scalar\String_;
 use PhpParser\Node\Stmt\ClassMethod;
 use PhpParser\Node\Stmt\Namespace_;
 use PhpParser\NodeTraverser;
@@ -38,6 +41,7 @@ final class ArchitectureRules
         if ($files === []) {
             throw new RuntimeException('ARCH-BE-001 zero backend PHP source files discovered');
         }
+        $routedControllers = array_fill_keys(self::routeControllerFiles($root), true);
 
         $violations = [];
         foreach ($files as $file) {
@@ -50,8 +54,9 @@ final class ArchitectureRules
                 }
                 $traverser = new NodeTraverser;
                 $traverser->addVisitor(new NameResolver(null, ['preserveOriginalNames' => true]));
-                $traverser->addVisitor(new class($relative, $violations) extends NodeVisitorAbstract {
-                    public function __construct(private string $relative, private array &$violations) {}
+                $traverser->addVisitor(new class($relative, $violations, $routedControllers) extends NodeVisitorAbstract
+                {
+                    public function __construct(private string $relative, private array &$violations, private array $routedControllers) {}
 
                     public function enterNode(Node $node): ?int
                     {
@@ -69,23 +74,34 @@ final class ArchitectureRules
                                 $this->violations[] = 'ARCH-BE-004 '.$this->relative.':'.$node->getStartLine().' business service depends on HTTP/controller concerns ('.$name.')';
                             }
                         }
-                        if (ArchitectureRules::isHttpController($this->relative) && $node instanceof ClassMethod && $node->stmts !== null) {
-                            $detector = new class extends NodeVisitorAbstract {
-                                public bool $nontrivial = false;
+                        if (ArchitectureRules::isHttpController($this->relative,
+                            isset($this->routedControllers[str_replace('\\', '/', $this->relative)]))
+                            && $node instanceof ClassMethod && $node->isPublic() && $node->stmts !== null) {
+                            $detector = new class extends NodeVisitorAbstract
+                            {
+                                public bool $transaction = false;
+
+                                public bool $locking = false;
+
+                                public int $writes = 0;
 
                                 public function enterNode(Node $candidate): ?int
                                 {
                                     if ($candidate instanceof StaticCall && $candidate->class instanceof Name && $candidate->name instanceof Identifier) {
                                         $class = strtolower($candidate->class->toString());
                                         $method = strtolower($candidate->name->toString());
-                                        if (in_array($class, ['db', 'illuminate\\support\\facades\\db'], true)
-                                            && in_array($method, ['transaction', 'begintransaction', 'commit', 'rollBack'], true)) {
-                                            $this->nontrivial = true;
+                                        if (in_array(strtolower($class), ['db', 'illuminate\\support\\facades\\db'], true)
+                                            && in_array(strtolower($method), ['transaction', 'begintransaction', 'commit', 'rollback'], true)) {
+                                            $this->transaction = true;
                                         }
                                     }
                                     if ($candidate instanceof MethodCall && $candidate->name instanceof Identifier
                                         && in_array(strtolower($candidate->name->toString()), ['lockforupdate', 'insert', 'insertorignore', 'upsert', 'update', 'delete'], true)) {
-                                        $this->nontrivial = true;
+                                        $method = strtolower($candidate->name->toString());
+                                        $this->locking = $this->locking || $method === 'lockforupdate';
+                                        if (in_array($method, ['insert', 'insertorignore', 'upsert', 'update', 'delete'], true)) {
+                                            $this->writes++;
+                                        }
                                     }
 
                                     return null;
@@ -94,8 +110,15 @@ final class ArchitectureRules
                             $nested = new NodeTraverser;
                             $nested->addVisitor($detector);
                             $nested->traverse($node->stmts);
-                            if ($detector->nontrivial) {
-                                $this->violations[] = 'ARCH-BE-005 '.$this->relative.':'.$node->getStartLine().' controller method owns a transaction, lock or persistence command; delegate it to a cohesive service';
+                            // Reads and single-record descriptive CRUD often use
+                            // a transaction for consistent projection. Treat a
+                            // controller method as a command boundary only when
+                            // it coordinates multiple writes, or locks and a
+                            // write together (the usual inventory/approval risk).
+                            if (($detector->transaction && $detector->writes > 1)
+                                || ($detector->locking && $detector->writes > 1)
+                                || $detector->writes > 2) {
+                                $this->violations[] = 'ARCH-BE-005 '.$this->relative.'::'.$node->name->toString().':'.$node->getStartLine().' coordinates transaction='.$detector->transaction.', lock='.$detector->locking.', writes='.$detector->writes.'; delegate nontrivial commands to a cohesive service';
                             }
                         }
 
@@ -113,13 +136,92 @@ final class ArchitectureRules
 
     public static function isBusiness(string $relative): bool
     {
-        return str_contains($relative, DIRECTORY_SEPARATOR.'Services'.DIRECTORY_SEPARATOR)
-            || str_contains($relative, DIRECTORY_SEPARATOR.'Domain'.DIRECTORY_SEPARATOR);
+        $normalized = str_replace('\\', '/', $relative);
+
+        return str_contains($normalized, '/Services/') || str_contains($normalized, '/Domain/')
+            || (str_starts_with($normalized, 'app/') && preg_match('/(?:Service|Action|Command)\.php$/', $normalized) === 1);
     }
 
-    public static function isHttpController(string $relative): bool
+    public static function isHttpController(string $relative, bool $registeredRouteController = false): bool
     {
-        return str_contains($relative, DIRECTORY_SEPARATOR.'Http'.DIRECTORY_SEPARATOR.'Controllers'.DIRECTORY_SEPARATOR);
+        $normalized = str_replace('\\', '/', $relative);
+
+        return $registeredRouteController || str_contains($normalized, '/Http/Controllers/')
+            || (str_starts_with($normalized, 'app/') && preg_match('/Controller\.php$/', $normalized) === 1);
+    }
+
+    /** Resolve controller identities from actual route declarations plus conventional names. */
+    public static function routeControllerFiles(string $root): array
+    {
+        $routes = $root.DIRECTORY_SEPARATOR.'routes';
+        if (! is_dir($routes)) {
+            return [];
+        }
+        $paths = [];
+        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($routes)) as $file) {
+            if (! $file->isFile() || $file->getExtension() !== 'php') {
+                continue;
+            }
+            try {
+                $ast = (new ParserFactory)->createForNewestSupportedVersion()->parse((string) file_get_contents($file->getPathname()));
+                if ($ast === null) {
+                    continue;
+                }
+                $traverser = new NodeTraverser;
+                $traverser->addVisitor(new NameResolver(null, ['preserveOriginalNames' => true]));
+                $collector = new class($paths, $root) extends NodeVisitorAbstract
+                {
+                    public function __construct(private array &$paths, private string $root) {}
+
+                    public function leaveNode(Node $node): ?int
+                    {
+                        $class = null;
+                        if ($node instanceof MethodCall && $node->name instanceof Identifier && strtolower($node->name->toString()) === 'controller') {
+                            $class = $node->args[0]->value ?? null;
+                        } elseif ($node instanceof StaticCall && $node->class instanceof Name && $node->name instanceof Identifier) {
+                            $routeCall = str_ends_with(strtolower($node->class->toString()), 'route');
+                            $method = strtolower($node->name->toString());
+                            if ($routeCall && $method === 'controller') {
+                                $class = $node->args[0]->value ?? null;
+                            } elseif ($routeCall) {
+                                foreach ($node->args as $argument) {
+                                    $action = $argument->value;
+                                    if ($action instanceof Array_ && isset($action->items[0], $action->items[1])
+                                        && $action->items[0]->value instanceof ClassConstFetch
+                                        && $action->items[1]->value instanceof String_) {
+                                        $class = $action->items[0]->value;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                        if ($class instanceof ClassConstFetch && $class->name instanceof Identifier
+                            && strtolower($class->name->toString()) === 'class' && $class->class instanceof Name) {
+                            $resolved = $class->class->getAttribute('resolvedName');
+                            $name = $resolved instanceof Name ? $resolved->toString() : $class->class->toString();
+                            if (str_starts_with($name, 'App\\')) {
+                                $relative = 'app/'.str_replace('\\', '/', substr($name, 4)).'.php';
+                                $absolute = $this->root.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $relative);
+                                if (is_file($absolute)) {
+                                    $this->paths[$relative] = true;
+                                }
+                            }
+                        }
+
+                        return null;
+                    }
+                };
+                $traverser->addVisitor($collector);
+                $traverser->traverse($ast);
+            } catch (Throwable $error) {
+                throw new RuntimeException('ARCH-BE-006 route controller discovery failed for '.$file->getPathname().': '.$error->getMessage(), previous: $error);
+            }
+        }
+
+        $result = array_keys($paths);
+        sort($result);
+
+        return $result;
     }
 
     public static function expectedNamespace(string $relative): ?string

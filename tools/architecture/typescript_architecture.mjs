@@ -64,7 +64,9 @@ export function inspectGraph(root, ts) {
           }
         }
       }
-      if (layer(root, file).startsWith('feature:') && isTransportCall(node, checker, ts)) {
+      const relativeFile = path.relative(root, file).replaceAll('\\', '/');
+      const approvedTransportBoundary = relativeFile === 'src/core/api/client.ts';
+      if (!approvedTransportBoundary && isTransportCall(node, checker, ts)) {
         const pos = source.getLineAndCharacterOfPosition(node.getStart(source));
         diagnosticsOut.push(`ARCH-WEB-005 ${path.relative(root, file)}:${pos.line + 1} feature bypasses the typed shared Axios/API client`);
       }
@@ -112,25 +114,70 @@ function internalAssetExists(specifier, importer, root, options, fs) {
 function isTransportCall(node, checker, ts) {
   if (!ts.isCallExpression(node)) return false;
   const expression = node.expression;
-  if (ts.isIdentifier(expression) && expression.text === 'fetch') {
-    const symbol = checker.getSymbolAtLocation(expression);
-    const moduleName = importModule(symbol, ts);
-    if (moduleName && /^(axios|node-fetch|cross-fetch|ky)$/.test(moduleName)) return true;
-    return !symbol?.declarations?.some((declaration) => declaration.getSourceFile() === node.getSourceFile());
+  if (expression.kind === ts.SyntaxKind.ImportKeyword && node.arguments.length === 1
+    && ts.isStringLiteral(node.arguments[0]) && /^(axios|node-fetch|cross-fetch|ky)$/.test(node.arguments[0].text)) return true;
+  if (isGlobalFetchExpression(expression, checker, ts)) return true;
+  if (ts.isPropertyAccessExpression(expression) || ts.isElementAccessExpression(expression)) {
+    if (isTransportSymbol(checker.getSymbolAtLocation(expression.expression), checker, ts, new Set())) return true;
   }
-  if (ts.isPropertyAccessExpression(expression)) {
-    const name = expression.name.text;
-    const receiver = expression.expression.getText();
-    if (name === 'fetch' && ['window', 'globalThis', 'self', 'document.defaultView'].includes(receiver)) return true;
+  return isTransportSymbol(checker.getSymbolAtLocation(expression), checker, ts, new Set());
+}
+
+function isGlobalFetchExpression(node, checker, ts) {
+  if (ts.isIdentifier(node) && node.text === 'fetch') {
+    return !importModule(checker.getSymbolAtLocation(node), ts);
   }
-  if (ts.isPropertyAccessExpression(expression)) {
-    const receiver = checker.getSymbolAtLocation(expression.expression);
-    const receiverModule = importModule(receiver, ts);
-    if (receiverModule && /^(axios|node-fetch|cross-fetch|ky)$/.test(receiverModule)) return true;
+  if (ts.isPropertyAccessExpression(node) && node.name.text === 'fetch'
+    && ['window', 'globalThis', 'self', 'document.defaultView'].includes(node.expression.getText())) return true;
+  return ts.isElementAccessExpression(node) && node.argumentExpression && ts.isStringLiteral(node.argumentExpression)
+    && node.argumentExpression.text === 'fetch' && ['window', 'globalThis', 'self'].includes(node.expression.getText());
+}
+
+function isTransportSymbol(symbol, checker, ts, seen) {
+  if (!symbol || seen.has(symbol)) return false;
+  seen.add(symbol);
+  if (symbol.flags & ts.SymbolFlags.Alias) {
+    const target = checker.getAliasedSymbol(symbol);
+    if (target !== symbol && isTransportSymbol(target, checker, ts, seen)) return true;
   }
-  const symbol = checker.getSymbolAtLocation(expression);
   const moduleName = importModule(symbol, ts);
-  return Boolean(moduleName && /^(axios|node-fetch|cross-fetch|ky)$/.test(moduleName));
+  if (moduleName && /^(axios|node-fetch|cross-fetch|ky)$/.test(moduleName)) return true;
+  for (const declaration of symbol.declarations ?? []) {
+    if (ts.isVariableDeclaration(declaration) && declaration.initializer) {
+      const init = declaration.initializer;
+      if (isGlobalFetchExpression(init, checker, ts)) return true;
+      if (ts.isCallExpression(init) && init.expression.kind === ts.SyntaxKind.ImportKeyword
+        && init.arguments[0] && ts.isStringLiteral(init.arguments[0])
+        && /^(axios|node-fetch|cross-fetch|ky)$/.test(init.arguments[0].text)) return true;
+      if ((ts.isIdentifier(init) || ts.isPropertyAccessExpression(init) || ts.isElementAccessExpression(init))
+        && isTransportSymbol(checker.getSymbolAtLocation(init), checker, ts, seen)) return true;
+    }
+    if (ts.isImportSpecifier(declaration) || ts.isImportClause(declaration) || ts.isNamespaceImport(declaration)) {
+      let current = declaration;
+      while (current && !ts.isImportDeclaration(current)) current = current.parent;
+      if (current?.moduleSpecifier && ts.isStringLiteral(current.moduleSpecifier)
+        && /^(axios|node-fetch|cross-fetch|ky)$/.test(current.moduleSpecifier.text)) return true;
+      const moduleSymbol = current?.moduleSpecifier && checker.getSymbolAtLocation(current.moduleSpecifier);
+      if (moduleSymbol) {
+        const importedName = ts.isImportSpecifier(declaration)
+          ? (declaration.propertyName ?? declaration.name).text
+          : ts.isImportClause(declaration) ? 'default' : '*';
+        for (const exported of checker.getExportsOfModule(moduleSymbol)) {
+          if (importedName === '*' || exported.name === importedName) {
+            if (isTransportSymbol(exported, checker, ts, seen)) return true;
+          }
+        }
+      }
+    }
+    if (ts.isExportSpecifier(declaration)) {
+      const exportDeclaration = declaration.parent?.parent;
+      if (ts.isExportDeclaration(exportDeclaration) && exportDeclaration.moduleSpecifier && ts.isStringLiteral(exportDeclaration.moduleSpecifier)
+        && /^(axios|node-fetch|cross-fetch|ky)$/.test(exportDeclaration.moduleSpecifier.text)) return true;
+      const target = checker.getExportSpecifierLocalTargetSymbol?.(declaration);
+      if (target && isTransportSymbol(target, checker, ts, seen)) return true;
+    }
+  }
+  return false;
 }
 
 function importModule(symbol, ts) {

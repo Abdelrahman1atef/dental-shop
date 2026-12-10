@@ -10,11 +10,11 @@ Every entry has either a named executable suite or an explicit manual/runtime di
 
 | ID | Scope | Executable test |
 | --- | --- | --- |
-| ARCH-BE-001..005 | Laravel | `backend/tests/Architecture/ArchitectureRulesTest.php`: AST source discovery/parse, PSR-4 namespace, alias/FQCN service boundary, thin controller transaction/persistence boundary. |
-| ARCH-WEB-001..007 | Both independent React apps | `tools/architecture/typescript_architecture.test.mjs`: complete tsconfig source discovery, semantic internal imports, aliases/re-exports/dynamic imports, Axios/fetch transports, cycles and boundary fixtures. |
-| ARCH-MOB-001..017 | Flutter | `customer-mobile/test/architecture/architecture_rules_test.dart`: Dart AST, View/Section/Widget, Cubit, repository/DataSource/ApiConsumer, router BlocProvider and GetIt boundaries. |
+| ARCH-BE-001..005 | Laravel | `backend/tests/Architecture/ArchitectureRulesTest.php`: PHP AST/name resolution and conventional feature-local `*Controller` discovery; simple one-record descriptive updates are allowed, multi-write/lock workflows are diagnosed. PO submit delegates to `PurchaseOrderSubmissionService`; eight pre-existing Identity/Purchasing controller handlers remain visible and the exact baseline fails if they grow or worsen. See 2026-12-10 finite correction evidence. |
+| ARCH-WEB-001..007 | Both independent React apps | `tools/architecture/typescript_architecture.test.mjs`: complete tsconfig source discovery, semantic internal imports, aliases/re-exports/dynamic imports, aliased/global/re-exported Axios/fetch transport acquisition outside `src/core/api/client.ts`, cycles and adversarial fixtures. |
+| ARCH-MOB-001..017 | Flutter | `customer-mobile/test/architecture/architecture_rules_test.dart`: full `lib/` discovery including entrypoints, resolved relative/conditional import and export edges, View/Section/Widget, Cubit, repository/DataSource/ApiConsumer, direct feature transport, router BlocProvider and existing core/feature GetIt conventions. The production scan reports nine existing `ARCH-MOB-004` cycles; the test tracks the exact baseline but does not treat the source graph as clean. |
 | ARCH-CONTRACT-001 | Laravel + Admin + Customer + Flutter | Shared API error-envelope golden at `docs/architecture/golden/api-error-envelope-v1.json`, tested through actual server renderer, Zod schemas and Dio mapper. |
-| ARCH-WF-001..006 / ARCH-RUN-001..006 | Workflows and runner | `scripts/architecture/test_runner.py`: YAML structure, trigger/conditional/failure checks, freshness, test count, source fingerprint and missing-tool behavior. |
+| ARCH-WF-001..006 / ARCH-RUN-001..006 | Workflows and runner | `scripts/architecture/test_runner.py`: duplicate-key YAML, Foundation job/scope placement, active commands, masking/trigger checks, stale report invalidation, actual executed-v-blocked counts, clean-HEAD/diff fingerprint, strict meaningful child summaries and timeout/missing-tool behavior. |
 | META-RULE-TRACE | Instruction corpus | `scripts/architecture/test_source_matrix.py`: every discovered stable instruction source and rule entry is represented exactly once. |
 
 ## Effective technical authority

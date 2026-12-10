@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Identity\AdminIdentity;
-use App\Purchasing\PurchaseOrderController;
+use App\Purchasing\PurchaseOrderRevisionService;
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
@@ -40,8 +40,8 @@ final class ProcurementQuotesMySqlTest extends TestCase
         self::assertSame(999, strlen($bytes));
         self::assertSame('83bbd846b824ac9a1f2a10b643ea1405b5ce5425d2310a12961f734b5e697796', hash('sha256', $bytes));
         $fixture = json_decode($bytes, true, 64, JSON_THROW_ON_ERROR);
-        $method = new \ReflectionMethod(PurchaseOrderController::class, 'canonicalRevision');
-        self::assertSame($bytes, $method->invoke(app(PurchaseOrderController::class), $fixture));
+        $method = new \ReflectionMethod(PurchaseOrderRevisionService::class, 'canonicalRevision');
+        self::assertSame($bytes, $method->invoke(app(PurchaseOrderRevisionService::class), $fixture));
     }
 
     public function test_class_a_distributor_read_does_not_inherit_finance_mfa_requirement(): void

@@ -173,6 +173,7 @@ final class ProcurementEvidenceController
                 'distributor_terms' => 'F07-API-002', 'quote_terms','quote_quality' => 'F07-API-007', default => 'F07-API-011'
             };
             $this->authorizeContentScope($request, $evidence->document_type, $parentRead);
+            $this->assertLegacyContentSession($request, $evidence->document_type, $stage);
 
             return [$evidence, $stage];
         }, 3);
@@ -195,6 +196,7 @@ final class ProcurementEvidenceController
                 'distributor_terms' => 'F07-API-002', 'quote_terms','quote_quality' => 'F07-API-007', default => 'F07-API-011'
             };
             $this->authorizeContentScope($request, $current->document_type, $parentRead);
+            $this->assertLegacyContentSession($request, $current->document_type, $stage);
             $this->audit($request, request()->attributes->get('purchasingUser'),
                 'procurement.evidence_downloaded', $evidenceId,
                 ['operation' => 'F14-API-036', 'mime_type' => $current->mime_type]);
@@ -265,6 +267,18 @@ final class ProcurementEvidenceController
         $user = $request->attributes->get('purchasingUser');
         abort_unless($user && $this->identity()->currentPurchasingGrant($user, 'F14-API-036', $permissions,
             [$parentRead], $ownerOnly), 404);
+    }
+
+    private function assertLegacyContentSession(Request $request, string $type, stdClass $stage): void
+    {
+        if (str_starts_with($type, 'po_')) {
+            return;
+        }
+        $user = $request->attributes->get('purchasingUser');
+        $session = $request->attributes->get('purchasingSession');
+        abort_unless($user && $session
+            && (string) $stage->actor_admin_id === (string) $user->id
+            && hash_equals((string) $stage->session_binding, (string) $session->handle_hash), 404);
     }
 
     private function multipart(Request $request): void

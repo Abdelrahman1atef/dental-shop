@@ -63,3 +63,28 @@ test('ARCH-WEB rejects source files excluded by tsconfig instead of silently und
   fs.writeFileSync(path.join(root, 'tsconfig.json'), JSON.stringify(config));
   assert.throws(() => inspectGraph(root, ts), /ARCH-WEB-001 tsconfig omits production sources/);
 });
+
+test('ARCH-WEB catches aliased global and re-exported transport while preserving the approved client boundary', () => {
+  const root = fixture({
+    'src/core/api/client.ts': "import axios from 'axios'; export const client = axios.create(); export async function request(url: string) { return fetch(url); }",
+    'src/core/transport.ts': "export { default as http } from 'axios';",
+    'src/core/fetcher.ts': "const send = globalThis['fetch']; export const get = (url: string) => send(url);",
+    'src/features/a/a.ts': "import { http } from '@/core/transport'; import { get } from '@/core/fetcher'; http.get('/x'); get('/y');",
+    'src/core/axios.d.ts': "declare module 'axios' { const axios: { create(): { get(path: string): void }; get(path: string): void }; export default axios; }",
+  });
+  const result = inspectGraph(root, ts);
+  assert.equal(result.diagnostics.filter((diagnostic) => diagnostic.includes('ARCH-WEB-005')).length, 2, result.diagnostics.join('\n'));
+});
+
+test('ARCH-WEB rejects aliased fetch in shared helpers, not just feature source', () => {
+  const root = fixture({ 'src/core/bad.ts': 'const transport = fetch; export const get = (url: string) => transport(url);' });
+  assert.ok(inspectGraph(root, ts).diagnostics.some((diagnostic) => diagnostic.includes('ARCH-WEB-005')));
+});
+
+test('ARCH-WEB rejects literal dynamic imports that acquire an unapproved transport client', () => {
+  const root = fixture({
+    'src/features/a/a.ts': "async function client() { return await import('axios'); }",
+    'src/core/axios.d.ts': "declare module 'axios' { const axios: unknown; export default axios; }",
+  });
+  assert.ok(inspectGraph(root, ts).diagnostics.some((diagnostic) => diagnostic.includes('ARCH-WEB-005')));
+});

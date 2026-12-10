@@ -6,6 +6,14 @@
 
 # Engineering changelog
 
+## 2026-12-10 — ARCH-BASELINE-01 / F07 PO finite corrections
+
+- Extended Laravel controller discovery to parsed route identities plus conventions, and tested a routed non-conventional handler. PO submission now delegates to a cohesive command service; eight existing nontrivial handlers remain precisely tracked.
+- Extracted PO submit effects to `PurchaseOrderSubmissionService` and canonical revision/source logic to `PurchaseOrderRevisionService`; corrected typed PO evidence reauthorization so parent-read/MFA checks occur before business-root locks and retained uploader-session scope for legacy distributor/quote proof.
+- Added pure session-scope and approved canonical-byte-vector tests. Eight legacy nontrivial controller findings remain tracked; the exact checker baseline still detects new/worsened cases.
+- Fixed Flutter architecture-test path normalization and removed an unused AST fixture helper. The final unified local architecture runner passed 13/13; Flutter passed 65 tests; current React suites passed 108 and 32 tests.
+- PO MySQL replay/rollback/concurrency and delayed revocation evidence remain NOT RUN. Status is CHANGES_REQUIRED, not independent acceptance. No schema, route, grant, business policy, CI, deployment or Stage 2 scope changed; all operational gates remain open.
+
 ## 2026-12-09 — ARCH-BASELINE-01 local architecture verification
 
 - Added local source architecture suites for Laravel, Admin Web, Customer Web and Flutter, including valid/invalid checker fixtures, workflow/runner self-tests and shared API error-envelope golden tests against actual producers/consumers.

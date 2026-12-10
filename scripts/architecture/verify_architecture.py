@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
@@ -70,7 +71,18 @@ def platform_command(argv: list[str], windows: bool | None = None, resolver: Cal
 def validate_workflow(text: str) -> list[str]:
     try:
         import yaml
-        document = yaml.load(text, Loader=yaml.BaseLoader)
+        class UniqueLoader(yaml.BaseLoader):
+            pass
+        def construct_mapping(loader, node, deep=False):
+            mapping = {}
+            for key_node, value_node in node.value:
+                key = loader.construct_object(key_node, deep=deep)
+                if key in mapping:
+                    raise ValueError(f"duplicate YAML key: {key}")
+                mapping[key] = loader.construct_object(value_node, deep=deep)
+            return mapping
+        UniqueLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, construct_mapping)
+        document = yaml.load(text, Loader=UniqueLoader)
     except Exception as error:  # Structural parser is mandatory, never fall back to grep.
         return [f"ARCH-WF-001 YAML parse/tool failure: {error}"]
     errors: list[str] = []
@@ -82,9 +94,18 @@ def validate_workflow(text: str) -> list[str]:
     jobs = document.get("jobs")
     if not isinstance(jobs, dict) or not jobs:
         return errors + ["ARCH-WF-003 workflow must define jobs"]
-    required = ("php artisan test", "npm test", "validate_foundation.py", "test_openapi_coverage.py")
-    commands: list[str] = []
     scope_choices = {"all", "backend", "web", "contracts"}
+    inputs = ((triggers.get("workflow_dispatch") or {}).get("inputs") or {}) if isinstance(triggers, dict) else {}
+    scope = inputs.get("scope") if isinstance(inputs, dict) else None
+    choices = ((scope or {}).get("options") or []) if isinstance(scope, dict) else []
+    if set(choices) != scope_choices or len(choices) != len(scope_choices):
+        errors.append("ARCH-WF-003 dispatch scope options do not match the supported foundation scopes")
+    required_by_job = {
+        "backend": ("php artisan test",),
+        "web": ("npm test",),
+        "contracts": ("python docs/audit/validate_foundation.py", "python docs/audit/test_openapi_coverage.py"),
+    }
+    seen_required = {name: set() for name in required_by_job}
     for job_name, job in jobs.items():
         if not isinstance(job, dict):
             errors.append(f"ARCH-WF-003 job {job_name} must be a mapping")
@@ -92,6 +113,8 @@ def validate_workflow(text: str) -> list[str]:
         condition = str(job.get("if", "")).strip()
         if condition and not valid_scope_condition(condition, scope_choices):
             errors.append(f"ARCH-WF-004 job {job_name} has an unauthorized conditional bypass")
+        if str(job.get("continue-on-error", "")).strip().lower() in {"true", "${{ true }}"}:
+            errors.append(f"ARCH-WF-005 job {job_name} swallows failures")
         steps = job.get("steps")
         if not isinstance(steps, list) or not steps:
             errors.append(f"ARCH-WF-003 job {job_name} has no steps")
@@ -106,18 +129,24 @@ def validate_workflow(text: str) -> list[str]:
                 errors.append(f"ARCH-WF-004 job {job_name} step {number} conditionally bypasses a command")
             if str(step.get("continue-on-error", "")).lower() == "true":
                 errors.append(f"ARCH-WF-005 job {job_name} step {number} swallows command failure")
+            if step.get("if") and re.search(r"failure\(\)|always\(\)|cancelled\(\)|\|\|\s*true", str(step.get("if")), re.I):
+                errors.append(f"ARCH-WF-005 job {job_name} step {number} condition may mask failure")
             command = step.get("run")
             if command is not None:
                 command = str(command)
-                if not command.strip() or no_op_command(command):
+                active = "\n".join(line for line in command.splitlines() if not line.lstrip().startswith(("#", "<!--")))
+                if not active.strip() or no_op_command(active):
                     errors.append(f"ARCH-WF-006 job {job_name} step {number} has a commented, empty or no-op command")
-                if swallowed_failure(command):
+                if swallowed_failure(active):
                     errors.append(f"ARCH-WF-005 job {job_name} step {number} can swallow command failure")
-                commands.append(command)
-    flattened = "\n".join(commands)
-    for expected in required:
-        if expected not in flattened:
-            errors.append(f"ARCH-WF-003 required verification command missing: {expected}")
+                if job_name in required_by_job:
+                    for expected in required_by_job[job_name]:
+                        if re.search(rf"(?m)^\s*(?:[A-Z_][A-Z0-9_]*=\S+\s+)*{re.escape(expected)}\b", active):
+                            seen_required[job_name].add(expected)
+    for job_name, expected_commands in required_by_job.items():
+        for expected in expected_commands:
+            if expected not in seen_required[job_name]:
+                errors.append(f"ARCH-WF-003 required verification command missing from {job_name}: {expected}")
     return errors
 
 
@@ -161,19 +190,25 @@ def validate_all_workflows(root: Path) -> list[str]:
 
 
 def run(scope: str, executor: Callable = subprocess.run) -> tuple[int, dict]:
-    workflow_errors = validate_all_workflows(ROOT)
-    if workflow_errors:
-        raise RuntimeError("\n".join(workflow_errors))
-    commands = plan(scope)
-    results = []
     report_dir = ROOT / ".architecture-runs"
     report_dir.mkdir(exist_ok=True)
     report_path = report_dir / "latest.json"
-    if report_path.exists():
-        report_path.unlink()
-    baseline_sha, before = source_fingerprint(ROOT)
     started = datetime.now(timezone.utc).isoformat()
-    write_report(report_path, {"run_id": started, "baseline_sha": baseline_sha, "scope": scope, "status": "RUNNING", "checks_planned": len(commands), "checks_executed": 0, "results": []})
+    baseline_sha, before = "unknown", "unknown"
+    results = []
+    commands = []
+    write_report(report_path, {"run_id": started, "baseline_sha": baseline_sha, "scope": scope, "status": "RUNNING", "checks_planned": 0, "checks_executed": 0, "results": []})
+    try:
+        baseline_sha, before = source_fingerprint(ROOT)
+        commands = plan(scope)
+        write_report(report_path, {"run_id": started, "baseline_sha": baseline_sha, "scope": scope, "status": "RUNNING", "checks_planned": len(commands), "checks_executed": 0, "results": []})
+        workflow_errors = validate_all_workflows(ROOT)
+        if workflow_errors:
+            raise RuntimeError("\n".join(workflow_errors))
+    except Exception as error:
+        report = {"run_id": started, "baseline_sha": baseline_sha, "scope": scope, "status": "FAIL", "checks_planned": len(commands), "checks_executed": 0, "results": [], "reason": str(error)}
+        write_report(report_path, report)
+        return 1, report
     for name, argv, cwd in commands:
         print(f"RUNNING {name}", flush=True)
         workdir = ROOT / cwd
@@ -185,16 +220,28 @@ def run(scope: str, executor: Callable = subprocess.run) -> tuple[int, dict]:
             print(f"BLOCKED {name}: required root or tool unavailable", flush=True)
             continue
         command = platform_command(argv)
-        completed = executor(command, cwd=workdir, text=True, encoding="utf-8", errors="replace", capture_output=True, check=False, shell=isinstance(command, str))
+        try:
+            completed = executor(command, cwd=workdir, text=True, encoding="utf-8", errors="replace", capture_output=True, check=False, shell=isinstance(command, str), timeout=900)
+        except subprocess.TimeoutExpired as error:
+            completed = subprocess.CompletedProcess(command, 124, error.stdout or "", (error.stderr or "") + "\nverification command timed out after 900 seconds")
+        except (OSError, FileNotFoundError) as error:
+            result = {"name": name, "command": argv, "cwd": str(workdir), "status": "BLOCKED", "exit_code": None, "reason": f"cannot execute required tool: {error}"}
+            results.append(result)
+            continue
         check = validate_execution(name, argv, completed)
         result_status = "PASS" if completed.returncode == 0 and check["passed"] else "FAIL"
         results.append({"name": name, "command": command, "logical_command": argv, "cwd": str(workdir), "status": result_status, "exit_code": completed.returncode, **check, "stdout": completed.stdout[-12000:], "stderr": completed.stderr[-12000:]})
         print(f"{result_status} {name} exit={completed.returncode}", flush=True)
-        write_report(report_path, {"run_id": started, "baseline_sha": baseline_sha, "scope": scope, "status": "RUNNING", "checks_planned": len(commands), "checks_executed": len(results), "results": results})
-    sha, after = source_fingerprint(ROOT)
-    changed_during = before != after
-    overall = "PASS" if results and len(results) == len(commands) and all(result["status"] == "PASS" for result in results) and not changed_during else "FAIL"
-    report = {"run_id": started, "baseline_sha": baseline_sha, "working_diff_sha256": before, "post_run_diff_sha256": after, "source_changed_during_run": changed_during, "scope": scope, "status": overall, "checks_planned": len(commands), "checks_executed": len(results), "results": results}
+        write_report(report_path, {"run_id": started, "baseline_sha": baseline_sha, "scope": scope, "status": "RUNNING", "checks_planned": len(commands), "checks_executed": sum(1 for item in results if item["status"] != "BLOCKED"), "results": results})
+    try:
+        sha, after = source_fingerprint(ROOT)
+    except Exception as error:
+        sha, after = "unavailable", "unavailable"
+        results.append({"name": "source-fingerprint:after", "status": "FAIL", "exit_code": None, "reason": str(error)})
+    changed_during = (baseline_sha, before) != (sha, after)
+    executed = sum(1 for result in results if result["status"] != "BLOCKED")
+    overall = "PASS" if results and len(results) == len(commands) and executed == len(commands) and all(result["status"] == "PASS" for result in results) and not changed_during else ("BLOCKED" if executed == 0 else "FAIL")
+    report = {"run_id": started, "baseline_sha": baseline_sha, "post_run_sha": sha, "working_diff_sha256": before, "post_run_diff_sha256": after, "source_changed_during_run": changed_during, "scope": scope, "status": overall, "checks_planned": len(commands), "checks_executed": executed, "checks_blocked": len(commands) - executed, "results": results}
     write_report(report_path, report)
     return (0 if overall == "PASS" else 1), report
 
@@ -245,20 +292,52 @@ def validate_execution(name: str, argv: list[str], result: subprocess.CompletedP
         if not match:
             return {"passed": False, "tests_executed": 0, "validation": "missing PHPUnit test count"}
         count = int(match.group(1))
+        passed_match = re.search(r'"passed"\s*:\s*(\d+)', output)
+        skipped_match = re.search(r'"skipped"\s*:\s*(\d+)', output)
+        if passed_match and int(passed_match.group(1)) <= 0:
+            return {"passed": False, "tests_executed": 0, "validation": "no passed PHPUnit tests"}
+        if skipped_match and int(skipped_match.group(1)) >= count:
+            return {"passed": False, "tests_executed": 0, "validation": "all PHPUnit tests skipped"}
     elif name in {"admin-web", "customer-web"}:
         match = re.search(r"(?:# tests|ℹ tests)\s+(\d+)", output)
         if not match:
             return {"passed": False, "tests_executed": 0, "validation": "missing Node test count"}
-        count = int(match.group(1))
+        node_count = int(match.group(1))
+        node_pass = re.search(r"(?:# pass|ℹ pass)\s+(\d+)", output)
+        node_fail = re.search(r"(?:# fail|ℹ fail)\s+(\d+)", output)
+        golden = re.search(r"Tests\s+(\d+) passed", output)
+        source = re.search(r"ARCH-WEB:\s+(\d+) source files, (\d+) resolved edges", output)
+        if not node_pass or int(node_pass.group(1)) <= 0 or (node_fail and int(node_fail.group(1)) != 0) or not golden or int(golden.group(1)) <= 0 or not source or int(source.group(1)) <= 0:
+            return {"passed": False, "tests_executed": 0, "validation": "web architecture source scan, checker tests, or API golden tests missing/empty"}
+        count = node_count + int(golden.group(1))
     elif name.startswith("contracts:admin-web") or name.startswith("contracts:customer-web"):
         match = re.search(r"Tests\s+(\d+) passed", output)
         if not match:
             return {"passed": False, "tests_executed": 0, "validation": "missing Vitest test count"}
         count = int(match.group(1))
+    elif name.startswith("contracts:validate_docs.py"):
+        try:
+            payload = json.loads(output)
+        except json.JSONDecodeError:
+            return {"passed": False, "tests_executed": 0, "validation": "docs validator did not emit structured JSON"}
+        if not isinstance(payload, dict) or payload.get("broken_navigation_links") != [] or payload.get("field_attribute_mismatches") != []:
+            return {"passed": False, "tests_executed": 0, "validation": "docs validator reported broken navigation or source mismatches"}
+        count = 1
+    elif name.startswith("contracts:validate_foundation.py"):
+        if not re.search(r"(?m)^PASS: \d+ source operations, \d+ requirements and rules, \d+ test references", output):
+            return {"passed": False, "tests_executed": 0, "validation": "foundation validator missing its structured PASS count"}
+        count = 1
+    elif name.startswith("contracts:test_openapi_coverage.py"):
+        match = re.search(r"Ran (\d+) tests? in [\d.]+s\s+OK", output)
+        if not match or int(match.group(1)) <= 0:
+            return {"passed": False, "tests_executed": 0, "validation": "OpenAPI coverage suite missing a positive unittest summary"}
+        count = int(match.group(1))
     elif name == "customer-mobile":
         matches = re.findall(r"\+(\d+)\s*:", output)
         if matches:
             count = max(int(value) for value in matches)
+            if not re.search(r"All tests passed", output) and not re.search(r"\b\d+ tests?, \d+ passed", output):
+                return {"passed": False, "tests_executed": 0, "validation": "Flutter test completion summary missing"}
         elif "All tests passed" in output:
             match = re.search(r"Executed\s+(\d+)\s+tests?", output)
             if not match:
@@ -271,6 +350,9 @@ def validate_execution(name: str, argv: list[str], result: subprocess.CompletedP
         if not match:
             return {"passed": False, "tests_executed": 0, "validation": "missing unittest count"}
         count = int(match.group(1))
+        passed = re.search(r"(?m)^OK\s*$", output)
+        if not passed:
+            return {"passed": False, "tests_executed": 0, "validation": "unittest completion count mismatch"}
     else:
         if not output.strip():
             return {"passed": False, "tests_executed": 0, "validation": "empty successful output"}
