@@ -2,9 +2,11 @@
 
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 
 $root = dirname(__DIR__, 2);
 putenv('APP_ENV=testing');
@@ -38,6 +40,7 @@ if (getenv('DENTAL_MYSQL_TEST') !== '1' || getenv('DENTAL_MYSQL_TEST_PORT') !== 
 
 [$script, $inputPath, $barrierPath, $workerId] = $argv;
 $input = json_decode(file_get_contents($inputPath), true, flags: JSON_THROW_ON_ERROR)['workers'][(string) $workerId];
+$barrierPoint = $input['barrier_point'] ?? 'session';
 if (isset($input['private_root'])) {
     $root = (string) (getenv('PROCUREMENT_TEST_PRIVATE_ROOT') ?: '');
     if ($root === '' || ! str_starts_with(strtolower($input['private_root']), strtolower($root))) {
@@ -46,16 +49,35 @@ if (isset($input['private_root'])) {
     config(['filesystems.disks.catalog_private.root' => $input['private_root']]);
 }
 $armed = true;
-DB::listen(function (QueryExecuted $query) use (&$armed, $barrierPath, $workerId): void {
-    if (! $armed || ! str_contains(strtolower($query->sql), 'from `admin_sessions`')) {
+$probePending = false;
+DB::listen(function (QueryExecuted $query) use (&$armed, &$probePending, $barrierPoint, $barrierPath, $workerId): void {
+    $sql = strtolower($query->sql);
+    if ($barrierPoint === 'after-replay-probe' && str_contains($sql, 'idempotency_records')
+        && str_contains($sql, 'for update')) {
+        $probePending = true;
+    }
+    if ($armed && str_contains($sql, 'from `admin_sessions`')) {
+        $armed = false;
+        file_put_contents($barrierPath.DIRECTORY_SEPARATOR.$workerId.'.session', 'reached', LOCK_EX);
+        $deadline = microtime(true) + 120;
+        while (! is_file($barrierPath.DIRECTORY_SEPARATOR.'release')) {
+            if (microtime(true) > $deadline) {
+                throw new RuntimeException('Procurement worker session barrier timed out.');
+            }
+            usleep(1000);
+        }
+    }
+});
+Event::listen(TransactionCommitted::class, function () use (&$probePending, $barrierPoint, $barrierPath, $workerId): void {
+    if (! $probePending || $barrierPoint !== 'after-replay-probe') {
         return;
     }
-    $armed = false;
-    file_put_contents($barrierPath.DIRECTORY_SEPARATOR.$workerId.'.session', 'reached', LOCK_EX);
-    $deadline = microtime(true) + 30;
-    while (! is_file($barrierPath.DIRECTORY_SEPARATOR.'release')) {
+    $probePending = false;
+    file_put_contents($barrierPath.DIRECTORY_SEPARATOR.$workerId.'.after-replay-probe', 'committed', LOCK_EX);
+    $deadline = microtime(true) + 120;
+    while (! is_file($barrierPath.DIRECTORY_SEPARATOR.'release-probe')) {
         if (microtime(true) > $deadline) {
-            throw new RuntimeException('Procurement worker barrier timed out.');
+            throw new RuntimeException('Procurement worker replay-probe barrier timed out.');
         }
         usleep(1000);
     }

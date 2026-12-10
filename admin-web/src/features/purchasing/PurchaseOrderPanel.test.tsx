@@ -32,7 +32,7 @@ const po = {
   status: "draft",
   owner_approval_id: null,
   committed_at: null,
-  currency: "EGP",
+  currency: "EGP" as const,
   version: 1,
   items: [
     {
@@ -489,4 +489,482 @@ it("runs the multi-line edit, submit, reject/resubmit and approval journey", asy
     true,
   );
   expect(actions).toHaveLength(4);
+});
+
+it("retries a commitment with its original UTC body, ETag and key without restaging proof", async () => {
+  await english();
+  const approved: PurchaseOrder = {
+    ...po,
+    status: "approved",
+    version: 6,
+  };
+  const actions: Array<{ key: string; etag: string; body: unknown }> = [];
+  const uploads: Array<{ key: string; type: string }> = [];
+  let committed: PurchaseOrder | undefined;
+  server.use(
+    http.get("*/api/v1/admin/purchase-orders/15", () =>
+      HttpResponse.json(
+        { status: true, message: "", data: committed ?? approved },
+        { headers: { ETag: '"purchase-order-15-v6"' } },
+      ),
+    ),
+    http.post("*/api/v1/admin/procurement-evidence/staging", ({ request }) => {
+      uploads.push({
+        key: request.headers.get("Idempotency-Key") ?? "",
+        type: "po_commitment",
+      });
+      return HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: {
+            id: "70",
+            staging_handle: "A".repeat(43),
+            document_type: "po_commitment",
+            mime_type: "application/pdf",
+            byte_size: "9",
+            sha256: "a".repeat(64),
+            original_name: null,
+            expires_at: "2026-12-10T10:30:00.000000Z",
+          },
+        },
+        { status: 201 },
+      );
+    }),
+    http.post(
+      "*/api/v1/admin/purchase-orders/15/commit",
+      async ({ request }) => {
+        const body = await request.json();
+        actions.push({
+          key: request.headers.get("Idempotency-Key") ?? "",
+          etag: request.headers.get("If-Match") ?? "",
+          body,
+        });
+        if (!committed) {
+          committed = {
+            ...approved,
+            status: "committed",
+            version: 7,
+            committed_at: "2026-12-10T10:30:00.123456Z",
+            commitment_evidence_id: "70",
+          };
+          return HttpResponse.json(
+            {
+              status: false,
+              message: "Response lost after server acceptance",
+              code: "SERVICE_UNAVAILABLE",
+              data: null,
+            },
+            { status: 503 },
+          );
+        }
+        return HttpResponse.json(
+          { status: true, message: "", data: committed },
+          { headers: { ETag: '"purchase-order-15-v7"' } },
+        );
+      },
+    ),
+  );
+  render(
+    <PurchaseOrderPanel
+      access={{
+        read_operations: ["F07-API-011"],
+        write_operations: ["F07-API-017"],
+        procurement_evidence_types: {
+          "F14-API-034": ["po_commitment"],
+        },
+      }}
+      scope="owner:commit-session"
+    />,
+  );
+  fireEvent.change(screen.getByLabelText("PO ID"), { target: { value: "15" } });
+  fireEvent.click(screen.getByRole("button", { name: "Open" }));
+  await screen.findByText("PO-SYNTHETIC-15 — approved");
+  fireEvent.change(screen.getByPlaceholderText("2026-12-09T10:20:30.123456Z"), {
+    target: { value: "2026-12-10T10:30:00.123456Z" },
+  });
+  const file = new File(["synthetic commitment"], "commitment.pdf", {
+    type: "application/pdf",
+  });
+  fireEvent.change(
+    screen
+      .getByText("Commitment evidence")
+      .closest("label")!
+      .querySelector("input")!,
+    { target: { files: [file] } },
+  );
+  await waitFor(() =>
+    expect(
+      (
+        screen.getByRole("button", {
+          name: "Record off-platform commitment",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false),
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "Record off-platform commitment" }),
+  );
+  await screen.findByText(/result is uncertain/i);
+  const original = actions[0];
+  expect(original.body).toEqual({
+    evidence_id: "70",
+    committed_at: "2026-12-10T10:30:00.123456Z",
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Record off-platform commitment" }),
+  );
+  await screen.findByText("PO-SYNTHETIC-15 — committed");
+  expect(actions).toHaveLength(2);
+  expect(actions[1]).toEqual(original);
+  expect(original.etag).toBe('"purchase-order-15-v6"');
+  expect(original.key).toMatch(/^[0-9a-f-]{36}$/i);
+  expect(uploads).toHaveLength(1);
+  expect(uploads[0].type).toBe("po_commitment");
+});
+
+it("retries an uncertain approval with the original decision body, ETag and key", async () => {
+  await english();
+  const submitted: PurchaseOrder = { ...po, status: "submitted", version: 5 };
+  const actions: Array<{ key: string; etag: string; body: unknown }> = [];
+  let approved: PurchaseOrder | undefined;
+  server.use(
+    http.get("*/api/v1/admin/purchase-orders/15", () =>
+      HttpResponse.json(
+        { status: true, message: "", data: approved ?? submitted },
+        { headers: { ETag: '"purchase-order-15-v5"' } },
+      ),
+    ),
+    http.post(
+      "*/api/v1/admin/purchase-orders/15/approve",
+      async ({ request }) => {
+        const body = await request.json();
+        actions.push({
+          key: request.headers.get("Idempotency-Key") ?? "",
+          etag: request.headers.get("If-Match") ?? "",
+          body,
+        });
+        if (!approved) {
+          approved = { ...submitted, status: "approved", version: 6 };
+          return HttpResponse.json(
+            {
+              status: false,
+              message: "Response lost after server acceptance",
+              code: "SERVICE_UNAVAILABLE",
+              data: null,
+            },
+            { status: 503 },
+          );
+        }
+        return HttpResponse.json(
+          { status: true, message: "", data: approved },
+          { headers: { ETag: '"purchase-order-15-v6"' } },
+        );
+      },
+    ),
+  );
+  render(
+    <PurchaseOrderPanel
+      access={{
+        read_operations: ["F07-API-011"],
+        write_operations: ["F07-API-015"],
+      }}
+      scope="owner:approval-retry"
+    />,
+  );
+  fireEvent.change(screen.getByLabelText("PO ID"), { target: { value: "15" } });
+  fireEvent.click(screen.getByRole("button", { name: "Open" }));
+  await screen.findByText("PO-SYNTHETIC-15 — submitted");
+  fireEvent.change(screen.getByLabelText("Decision reason"), {
+    target: { value: "Approved after verified synthetic review" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+  await screen.findByText(/result is uncertain/i);
+  const original = actions[0];
+  expect(original.body).toEqual({
+    reason: "Approved after verified synthetic review",
+  });
+  await waitFor(() =>
+    expect(
+      (screen.getByRole("button", { name: "Approve" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(false),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+  await screen.findByText("PO-SYNTHETIC-15 — approved");
+  expect(actions).toHaveLength(2);
+  expect(actions[1]).toEqual(original);
+  expect(original.etag).toBe('"purchase-order-15-v5"');
+  expect(original.key).toMatch(/^[0-9a-f-]{36}$/i);
+});
+
+it("drops deferred PO reads, mutation feedback and evidence downloads after scope loss", async () => {
+  await english();
+  const committed: PurchaseOrder = {
+    ...po,
+    status: "committed",
+    commitment_evidence_id: "70",
+  };
+  let resolveDownload: ((response: Response) => void) | undefined;
+  let downloadStarted: (() => void) | undefined;
+  const started = new Promise<void>((resolve) => (downloadStarted = resolve));
+  server.use(
+    http.get("*/api/v1/admin/purchase-orders/15", () =>
+      HttpResponse.json(
+        { status: true, message: "", data: committed },
+        { headers: { ETag: '"purchase-order-15-v7"' } },
+      ),
+    ),
+    http.get(
+      "*/api/v1/admin/procurement-evidence/70/content",
+      () =>
+        new Promise((resolve) => {
+          resolveDownload = resolve;
+          downloadStarted?.();
+        }),
+    ),
+  );
+  const createObjectUrl = vi.fn(() => "blob:synthetic");
+  class TestURL extends URL {
+    static createObjectURL = createObjectUrl;
+    static revokeObjectURL = vi.fn();
+  }
+  vi.stubGlobal("URL", TestURL);
+  const allowed = {
+    read_operations: ["F07-API-011", "F14-API-036"],
+    write_operations: [],
+    procurement_evidence_types: { "F14-API-036": ["po_commitment"] },
+  };
+  const view = render(
+    <PurchaseOrderPanel access={allowed} scope="owner:download-session" />,
+  );
+  fireEvent.change(screen.getByLabelText("PO ID"), { target: { value: "15" } });
+  fireEvent.click(screen.getByRole("button", { name: "Open" }));
+  await screen.findByText("PO-SYNTHETIC-15 — committed");
+  fireEvent.click(
+    screen.getByRole("button", { name: "Download commitment evidence" }),
+  );
+  await started;
+  view.rerender(
+    <PurchaseOrderPanel
+      access={{ read_operations: [], write_operations: [] }}
+      scope="other:session"
+    />,
+  );
+  resolveDownload?.(HttpResponse.arrayBuffer(new Uint8Array([1, 2, 3]).buffer));
+  await waitFor(() => expect(screen.queryByText(/PO-SYNTHETIC-15/)).toBeNull());
+  await waitFor(() => expect(createObjectUrl).not.toHaveBeenCalled());
+  expect(screen.queryByText("Purchase order updated.")).toBeNull();
+  vi.unstubAllGlobals();
+});
+
+it("does not surface a deferred commit result after the authenticated scope changes", async () => {
+  await english();
+  const approved: PurchaseOrder = { ...po, status: "approved", version: 6 };
+  let resolveCommit: ((response: Response) => void) | undefined;
+  let commitStarted: (() => void) | undefined;
+  const started = new Promise<void>((resolve) => (commitStarted = resolve));
+  server.use(
+    http.get("*/api/v1/admin/purchase-orders/15", () =>
+      HttpResponse.json(
+        { status: true, message: "", data: approved },
+        { headers: { ETag: '"purchase-order-15-v6"' } },
+      ),
+    ),
+    http.post("*/api/v1/admin/procurement-evidence/staging", () =>
+      HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: {
+            id: "70",
+            staging_handle: "A".repeat(43),
+            document_type: "po_commitment",
+            mime_type: "application/pdf",
+            byte_size: "9",
+            sha256: "a".repeat(64),
+            original_name: null,
+            expires_at: "2026-12-10T10:30:00.000000Z",
+          },
+        },
+        { status: 201 },
+      ),
+    ),
+    http.post(
+      "*/api/v1/admin/purchase-orders/15/commit",
+      () =>
+        new Promise((resolve) => {
+          resolveCommit = resolve;
+          commitStarted?.();
+        }),
+    ),
+  );
+  const access = {
+    read_operations: ["F07-API-011"],
+    write_operations: ["F07-API-017"],
+    procurement_evidence_types: { "F14-API-034": ["po_commitment"] },
+  };
+  const view = render(
+    <PurchaseOrderPanel access={access} scope="owner:commit-before-switch" />,
+  );
+  fireEvent.change(screen.getByLabelText("PO ID"), { target: { value: "15" } });
+  fireEvent.click(screen.getByRole("button", { name: "Open" }));
+  await screen.findByText("PO-SYNTHETIC-15 — approved");
+  fireEvent.change(screen.getByPlaceholderText("2026-12-09T10:20:30.123456Z"), {
+    target: { value: "2026-12-10T10:30:00.123456Z" },
+  });
+  const file = new File(["synthetic"], "commitment.pdf", {
+    type: "application/pdf",
+  });
+  fireEvent.change(
+    screen
+      .getByText("Commitment evidence")
+      .closest("label")!
+      .querySelector("input")!,
+    { target: { files: [file] } },
+  );
+  await waitFor(() =>
+    expect(
+      (
+        screen.getByRole("button", {
+          name: "Record off-platform commitment",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false),
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "Record off-platform commitment" }),
+  );
+  await started;
+  view.rerender(
+    <PurchaseOrderPanel
+      access={{ read_operations: [], write_operations: [] }}
+      scope="different-principal:session"
+    />,
+  );
+  resolveCommit?.(
+    HttpResponse.json(
+      {
+        status: true,
+        message: "",
+        data: {
+          ...approved,
+          status: "committed",
+          version: 7,
+          committed_at: "2026-12-10T10:30:00.123456Z",
+          commitment_evidence_id: "70",
+        },
+      },
+      { headers: { ETag: '"purchase-order-15-v7"' } },
+    ),
+  );
+  await waitFor(() => expect(screen.queryByText(/PO-SYNTHETIC-15/)).toBeNull());
+  expect(screen.queryByText("Purchase order updated.")).toBeNull();
+  expect(screen.queryByText(/result is uncertain/i)).toBeNull();
+});
+
+it("does not retain a pending commitment intent or private fields for a different principal", async () => {
+  await english();
+  const approved: PurchaseOrder = { ...po, status: "approved", version: 6 };
+  let resolveCommit: ((response: Response) => void) | undefined;
+  let startedCommit: (() => void) | undefined;
+  const started = new Promise<void>((resolve) => (startedCommit = resolve));
+  let postCount = 0;
+  server.use(
+    http.get("*/api/v1/admin/purchase-orders/15", () =>
+      HttpResponse.json(
+        { status: true, message: "", data: approved },
+        { headers: { ETag: '"purchase-order-15-v6"' } },
+      ),
+    ),
+    http.post("*/api/v1/admin/procurement-evidence/staging", () =>
+      HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: {
+            id: "70",
+            staging_handle: "A".repeat(43),
+            document_type: "po_commitment",
+            mime_type: "application/pdf",
+            byte_size: "9",
+            sha256: "a".repeat(64),
+            original_name: null,
+            expires_at: "2026-12-10T10:30:00.000000Z",
+          },
+        },
+        { status: 201 },
+      ),
+    ),
+    http.post("*/api/v1/admin/purchase-orders/15/commit", () => {
+      postCount++;
+      return new Promise((resolve) => {
+        resolveCommit = resolve;
+        startedCommit?.();
+      });
+    }),
+  );
+  const allowed = {
+    read_operations: ["F07-API-011"],
+    write_operations: ["F07-API-017"],
+    procurement_evidence_types: { "F14-API-034": ["po_commitment"] },
+  };
+  const view = render(
+    <PurchaseOrderPanel access={allowed} scope="owner:pending-commit" />,
+  );
+  fireEvent.change(screen.getByLabelText("PO ID"), { target: { value: "15" } });
+  fireEvent.click(screen.getByRole("button", { name: "Open" }));
+  await screen.findByText("PO-SYNTHETIC-15 — approved");
+  fireEvent.change(screen.getByPlaceholderText("2026-12-09T10:20:30.123456Z"), {
+    target: { value: "2026-12-10T10:30:00.123456Z" },
+  });
+  const file = new File(["synthetic"], "commitment.pdf", {
+    type: "application/pdf",
+  });
+  fireEvent.change(
+    screen
+      .getByText("Commitment evidence")
+      .closest("label")!
+      .querySelector("input")!,
+    { target: { files: [file] } },
+  );
+  await waitFor(() =>
+    expect(
+      (
+        screen.getByRole("button", {
+          name: "Record off-platform commitment",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false),
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "Record off-platform commitment" }),
+  );
+  await started;
+  view.rerender(
+    <PurchaseOrderPanel
+      access={{ read_operations: [], write_operations: [] }}
+      scope="another-owner:session"
+    />,
+  );
+  resolveCommit?.(
+    HttpResponse.json(
+      {
+        status: true,
+        message: "",
+        data: {
+          ...approved,
+          status: "committed",
+          version: 7,
+          commitment_evidence_id: "70",
+        },
+      },
+      { headers: { ETag: '"purchase-order-15-v7"' } },
+    ),
+  );
+  await waitFor(() => expect(screen.queryByText(/PO-SYNTHETIC-15/)).toBeNull());
+  expect(postCount).toBe(1);
+  expect(screen.queryByText("Purchase order updated.")).toBeNull();
+  expect(screen.queryByText(/result is uncertain/i)).toBeNull();
+  expect(screen.queryByDisplayValue("2026-12-10T10:30:00.123456Z")).toBeNull();
 });

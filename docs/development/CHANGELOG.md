@@ -6,6 +6,14 @@
 
 # Engineering changelog
 
+## 2026-12-10 — F07 PO final bounded runtime evidence
+
+- Added deterministic test-only MySQL barriers for receipt completion between the initial replay probe and state-dependent preflight, plus independent approve/reject and distinct commitment races.
+- Added delayed post-file-read authorization revocation and current PO historical-proof access assertions on the verified disposable MySQL profile.
+- Added Admin DOM/MSW evidence for uncertain approval and commitment retries with the original key/body/ETag, no commitment restaging, and deferred mutation/download fencing across principal/scope changes.
+- Full isolated MySQL Laravel and Admin Web suites, changed PHP style/syntax, Admin lint/typecheck/format/build and architecture checks passed. One initial full-suite environment invocation without `CATALOG_PRIVATE_ROOT` failed and was corrected with a separate temporary root; see the test evidence for exact results.
+- Submitted the finite PO scope READY_FOR_REVIEW. Architecture independent source review accepts bounded regression only; legacy debt and all operational gates remain open. No schema, business rule, route, grant or Stage 2 scope changed.
+
 ## 2026-12-10 — ARCH / PO bounded evidence closure update
 
 - Replaced count-only PHP and Flutter architecture tolerances with exact reviewed non-regression evidence; added a route-handler effect-delegation assertion for the extracted PO workflow service.

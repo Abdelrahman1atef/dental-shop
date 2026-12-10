@@ -566,14 +566,9 @@ final class ProcurementQuotesMySqlTest extends TestCase
             ->where('subject_id', $id)->count());
         $this->assertSame(0, DB::table('idempotency_records')->where('operation', 'F07-API-015')
             ->where('request_key', strtolower($approvalKey))->count());
-        $approvalWorkers = $this->startWorkers([$approvalRequest, $approvalRequest]);
-        try {
-            file_put_contents($approvalWorkers['barrierPath'].DIRECTORY_SEPARATOR.'release', 'release', LOCK_EX);
-            $approvalResults = $this->collectWorkers($approvalWorkers);
-        } catch (Throwable $exception) {
-            $this->releaseWorkers($approvalWorkers);
-            throw $exception;
-        }
+        $approvalRequest['barrier_point'] = 'after-replay-probe';
+        [$approvalFirst, $approvalSecond] = $this->replayProbeRace($approvalRequest, $approvalRequest);
+        $approvalResults = [$approvalFirst, $approvalSecond];
         $this->assertSame([200, 200], collect($approvalResults)->pluck('status')->sort()->values()->all(), json_encode($approvalResults));
         $this->assertEquals($approvalResults[0]['body'], $approvalResults[1]['body']);
         $approved = $this->exchange('GET', self::BASE.'/purchase-orders/'.$id)->assertOk()
@@ -633,14 +628,9 @@ final class ProcurementQuotesMySqlTest extends TestCase
             ->where('subject_id', $id)->count());
         $this->assertSame(0, DB::table('idempotency_records')->where('operation', 'F07-API-017')
             ->where('request_key', strtolower($commitKey))->count());
-        $commitWorkers = $this->startWorkers([$commitRequest, $commitRequest]);
-        try {
-            file_put_contents($commitWorkers['barrierPath'].DIRECTORY_SEPARATOR.'release', 'release', LOCK_EX);
-            $commitResults = $this->collectWorkers($commitWorkers);
-        } catch (Throwable $exception) {
-            $this->releaseWorkers($commitWorkers);
-            throw $exception;
-        }
+        $commitRequest['barrier_point'] = 'after-replay-probe';
+        [$commitFirst, $commitSecond] = $this->replayProbeRace($commitRequest, $commitRequest);
+        $commitResults = [$commitFirst, $commitSecond];
         $this->assertSame([200, 200], collect($commitResults)->pluck('status')->sort()->values()->all(), json_encode($commitResults));
         $this->assertEquals($commitResults[0]['body'], $commitResults[1]['body']);
         $committed = $this->exchange('GET', self::BASE.'/purchase-orders/'.$id)->assertOk()
@@ -667,6 +657,34 @@ final class ProcurementQuotesMySqlTest extends TestCase
         $this->exchange('POST', $commitPath, $changedIntent, $commitHeaders)->assertConflict();
         $this->exchange('POST', $commitPath, $commitBody + ['unexpected' => true], $commitHeaders)->assertUnprocessable();
         $this->exchange('POST', $commitPath.'?unexpected=1', $commitBody, $commitHeaders)->assertBadRequest();
+        $makerRoleId = $this->staffRoleIds[0];
+        $makerRole = DB::table('admin_roles')->where('id', $makerRoleId)->first();
+        $makerCodes = json_decode($makerRole->permission_codes, true, flags: JSON_THROW_ON_ERROR);
+        foreach (['F07-API-017', 'F14-API-034', 'PERM-06'] as $revokedCode) {
+            DB::table('admin_roles')->where('id', $makerRoleId)->update([
+                'permission_codes' => json_encode(array_values(array_diff($makerCodes, [$revokedCode])), JSON_THROW_ON_ERROR),
+            ]);
+            $deniedReplay = $this->exchange('POST', $commitPath, $commitBody, $commitHeaders);
+            $this->assertSame(403, $deniedReplay->status(), $revokedCode.' must be checked before receipt disclosure.');
+            $this->assertSame('FORBIDDEN', $deniedReplay->json('code'));
+            DB::table('admin_roles')->where('id', $makerRoleId)->update([
+                'permission_codes' => json_encode($makerCodes, JSON_THROW_ON_ERROR),
+            ]);
+        }
+        $makerSession = DB::table('admin_sessions')->where('handle_hash', app(AdminIdentity::class)->digest(
+            'session', $makerCookies[AdminIdentity::COOKIE]))->first();
+        $mfaVerifiedAt = $makerSession->mfa_verified_at;
+        DB::table('admin_sessions')->where('handle_hash', $makerSession->handle_hash)->update([
+            'mfa_verified_at' => Carbon::now()->subDays(1)->format('Y-m-d H:i:s.u'),
+        ]);
+        $this->exchange('POST', $commitPath, $commitBody, $commitHeaders)
+            ->assertStatus(403)->assertJsonPath('code', 'MFA_REQUIRED');
+        DB::table('admin_sessions')->where('handle_hash', $makerSession->handle_hash)->update(['mfa_verified_at' => $mfaVerifiedAt]);
+        DB::table('admin_sessions')->where('handle_hash', $makerSession->handle_hash)->update([
+            'revoked_at' => Carbon::now()->format('Y-m-d H:i:s.u'),
+        ]);
+        $this->exchange('POST', $commitPath, $commitBody, $commitHeaders)->assertUnauthorized();
+        DB::table('admin_sessions')->where('handle_hash', $makerSession->handle_hash)->update(['revoked_at' => null]);
         $this->assertSame(1, DB::table('audit_events')->where('event_type', 'purchasing.purchase_order_F07-API-017')
             ->where('subject_id', $id)->count());
         $this->assertSame(1, DB::table('idempotency_records')->where('operation', 'F07-API-017')
@@ -727,6 +745,202 @@ final class ProcurementQuotesMySqlTest extends TestCase
         $this->assertSame(2, DB::table('purchase_orders')->where('id', $id)->value('version'));
         $this->assertSame(1, DB::table('audit_events')->where('event_type', 'purchasing.purchase_order_F07-API-013')
             ->where('subject_id', $id)->count());
+    }
+
+    public function test_independent_approve_and_reject_can_transition_one_submitted_revision_once(): void
+    {
+        $fixture = $this->prepareSubmittedOrder();
+        $id = $fixture['id'];
+        $ownerCookies = $fixture['owner_cookies'];
+        $etag = $fixture['submitted_etag'];
+        $approveKey = (string) Str::uuid();
+        $rejectKey = (string) Str::uuid();
+        $approve = ['method' => 'POST', 'path' => self::BASE.'/purchase-orders/'.$id.'/approve',
+            'body' => ['reason' => 'Synthetic approval race'],
+            'headers' => ['HTTP_IF_MATCH' => $etag, 'HTTP_IDEMPOTENCY_KEY' => $approveKey],
+            'cookies' => $ownerCookies, 'csrf' => $ownerCookies[AdminIdentity::CSRF], 'private_root' => $this->storageRoot];
+        $reject = ['method' => 'POST', 'path' => self::BASE.'/purchase-orders/'.$id.'/reject',
+            'body' => ['reason' => 'Synthetic rejection race'],
+            'headers' => ['HTTP_IF_MATCH' => $etag, 'HTTP_IDEMPOTENCY_KEY' => $rejectKey],
+            'cookies' => $ownerCookies, 'csrf' => $ownerCookies[AdminIdentity::CSRF], 'private_root' => $this->storageRoot];
+
+        $workers = $this->startWorkers([$approve, $reject]);
+        try {
+            file_put_contents($workers['barrierPath'].DIRECTORY_SEPARATOR.'release', 'release', LOCK_EX);
+            $results = $this->collectWorkers($workers);
+        } catch (Throwable $exception) {
+            $this->releaseWorkers($workers);
+            throw $exception;
+        }
+
+        $statuses = collect($results)->pluck('status')->sort()->values()->all();
+        $this->assertSame(1, count(array_filter($statuses, fn (int $status): bool => $status === 200)), json_encode($results));
+        $this->assertSame(1, count(array_filter($statuses, fn (int $status): bool => in_array($status, [409, 412], true))), json_encode($results));
+        $po = DB::table('purchase_orders')->where('id', $id)->first();
+        $decisions = DB::table('approvals')->where('subject_type', 'purchase_order')->where('subject_id', $id)->get();
+        $this->assertCount(1, $decisions);
+        $this->assertSame(1, DB::table('purchase_order_revisions')->where('purchase_order_id', $id)->count());
+        $this->assertSame(3, (int) $po->version);
+        $this->assertContains($po->status, ['draft', 'approved']);
+        if ($po->status === 'approved') {
+            $this->assertSame('approved', $decisions[0]->decision);
+            $this->assertSame((string) $decisions[0]->id, (string) $po->owner_approval_id);
+            $event = 'purchasing.purchase_order_F07-API-015';
+        } else {
+            $this->assertSame('rejected', $decisions[0]->decision);
+            $this->assertNull($po->owner_approval_id);
+            $event = 'purchasing.purchase_order_F07-API-016';
+        }
+        $this->assertSame(1, DB::table('audit_events')->where('subject_type', 'purchase_order')->where('subject_id', $id)
+            ->whereIn('event_type', ['purchasing.purchase_order_F07-API-015', 'purchasing.purchase_order_F07-API-016'])->count());
+        $this->assertSame(1, DB::table('audit_events')->where('event_type', $event)->where('subject_id', $id)->count());
+        $receipts = DB::table('idempotency_records')->whereIn('operation', ['F07-API-015', 'F07-API-016'])
+            ->whereIn('request_key', [strtolower($approveKey), strtolower($rejectKey)])->get();
+        $this->assertCount(1, $receipts);
+        $this->assertSame('completed', $receipts[0]->state);
+        $this->assertSame(1, DB::table('procurement_evidence_staging')->where('evidence_id', $fixture['source_id'])
+            ->where('state', 'consumed')->count());
+    }
+
+    public function test_independent_distinct_commit_intents_commit_once_and_keep_losing_proof_staged(): void
+    {
+        $fixture = $this->prepareSubmittedOrder();
+        $id = $fixture['id'];
+        $this->cookies = $fixture['owner_cookies'];
+        $approved = $this->exchange('POST', self::BASE.'/purchase-orders/'.$id.'/approve',
+            ['reason' => 'Synthetic owner approval'], ['HTTP_IF_MATCH' => $fixture['submitted_etag'],
+                'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertOk()->assertJsonPath('data.status', 'approved');
+        $approval = DB::table('approvals')->where('subject_type', 'purchase_order')->where('subject_id', $id)
+            ->where('decision', 'approved')->first();
+        $this->cookies = $fixture['maker_cookies'];
+        $proofIds = [];
+        foreach (['commit-one.pdf', 'commit-two.pdf'] as $name) {
+            $proof = $this->multipart('POST', self::BASE.'/procurement-evidence/staging', ['document_type' => 'po_commitment'],
+                UploadedFile::fake()->createWithContent($name, self::validPdf()), ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])
+                ->assertCreated();
+            $proofIds[] = (string) $proof->json('data.id');
+        }
+        $now = Carbon::parse(DB::selectOne('SELECT UTC_TIMESTAMP(6) AS current_utc')->current_utc, 'UTC');
+        $times = [$now->copy()->subMilliseconds(100)->format('Y-m-d\TH:i:s.u\Z'),
+            $now->copy()->subMilliseconds(50)->format('Y-m-d\TH:i:s.u\Z')];
+        $this->assertGreaterThan(Carbon::parse($approval->decided_at, 'UTC'), Carbon::parse($times[0], 'UTC'));
+        $requests = [];
+        foreach ($proofIds as $index => $proofId) {
+            $key = (string) Str::uuid();
+            $requests[] = ['method' => 'POST', 'path' => self::BASE.'/purchase-orders/'.$id.'/commit',
+                'body' => ['committed_at' => $times[$index], 'evidence_id' => $proofId],
+                'headers' => ['HTTP_IF_MATCH' => $approved->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => $key],
+                'cookies' => $fixture['maker_cookies'], 'csrf' => $fixture['maker_cookies'][AdminIdentity::CSRF],
+                'private_root' => $this->storageRoot];
+        }
+        $workers = $this->startWorkers($requests);
+        try {
+            file_put_contents($workers['barrierPath'].DIRECTORY_SEPARATOR.'release', 'release', LOCK_EX);
+            $results = $this->collectWorkers($workers);
+        } catch (Throwable $exception) {
+            $this->releaseWorkers($workers);
+            throw $exception;
+        }
+        $statuses = collect($results)->pluck('status')->all();
+        $this->assertSame(1, count(array_filter($statuses, fn (int $status): bool => $status === 200)), json_encode($results));
+        $this->assertSame(1, count(array_filter($statuses, fn (int $status): bool => in_array($status, [409, 412], true))), json_encode($results));
+        $po = DB::table('purchase_orders')->where('id', $id)->first();
+        $this->assertSame('committed', $po->status);
+        $winner = (string) $po->commitment_evidence_id;
+        $loser = $winner === $proofIds[0] ? $proofIds[1] : $proofIds[0];
+        $this->assertSame('consumed', DB::table('procurement_evidence_staging')->where('evidence_id', $winner)->value('state'));
+        $this->assertSame('staged', DB::table('procurement_evidence_staging')->where('evidence_id', $loser)->value('state'));
+        $this->assertSame(1, DB::table('approvals')->where('subject_type', 'purchase_order')->where('subject_id', $id)
+            ->where('decision', 'approved')->count());
+        $this->assertSame(1, DB::table('audit_events')->where('event_type', 'purchasing.purchase_order_F07-API-017')
+            ->where('subject_id', $id)->count());
+        $this->assertSame(1, DB::table('idempotency_records')->where('operation', 'F07-API-017')->where('state', 'completed')
+            ->where('result_id', $id)->count());
+    }
+
+    public function test_typed_po_proof_rechecks_read_scope_after_private_io_and_allows_current_historical_reader(): void
+    {
+        $fixture = $this->prepareSubmittedOrder();
+        $id = $fixture['id'];
+        $sourceId = $fixture['source_id'];
+        DB::table('admin_sessions')->where('admin_user_id', $this->staffIds[0])->update(['revoked_at' => now()]);
+        DB::table('procurement_evidence_staging')->where('evidence_id', $sourceId)->update([
+            'created_at' => Carbon::now()->subDays(2)->format('Y-m-d H:i:s.u'),
+            'expires_at' => Carbon::now()->subDay()->format('Y-m-d H:i:s.u'),
+        ]);
+
+        // PO-bound proof is an immutable subject record. A current authorized
+        // owner reader can retrieve it after the original uploader session and
+        // staging expiry, without extending that exception to legacy types.
+        $this->cookies = $fixture['owner_cookies'];
+        $historical = $this->exchange('GET', self::BASE.'/procurement-evidence/'.$sourceId.'/content')->assertOk();
+        $this->assertSame(self::validPdf(), $historical->getContent());
+        $downloadAudits = DB::table('audit_events')->where('event_type', 'procurement.evidence_downloaded')
+            ->where('subject_id', $sourceId)->count();
+        $ownerRole = DB::table('admin_roles')->where('code', 'owner')->first();
+        $originalCodes = json_decode($ownerRole->permission_codes, true, flags: JSON_THROW_ON_ERROR);
+        $ownerSession = DB::table('admin_sessions')->where('handle_hash', app(AdminIdentity::class)->digest(
+            'session', $fixture['owner_cookies'][AdminIdentity::COOKIE]))->first();
+        $originalMfaAt = $ownerSession->mfa_verified_at;
+
+        foreach (['F14-API-036', 'F07-API-011', 'PERM-06'] as $revokedCode) {
+            $this->withFileReadRevocation(function () use ($ownerRole, $revokedCode): void {
+                $this->mutateRoleCodesSeparately((string) $ownerRole->id,
+                    fn (array $codes): array => array_values(array_diff($codes, [$revokedCode])));
+            }, function () use ($sourceId, $revokedCode, $downloadAudits): void {
+                $denied = $this->exchange('GET', self::BASE.'/procurement-evidence/'.$sourceId.'/content');
+                $this->assertContains($denied->status(), $revokedCode === 'F14-API-036' ? [403] : [404]);
+                $this->assertNotSame(self::validPdf(), $denied->getContent());
+                $this->assertSame($downloadAudits, DB::table('audit_events')->where('event_type', 'procurement.evidence_downloaded')
+                    ->where('subject_id', $sourceId)->count());
+            });
+            DB::table('admin_roles')->where('id', $ownerRole->id)->update(['permission_codes' => json_encode($originalCodes, JSON_THROW_ON_ERROR)]);
+        }
+
+        $this->withFileReadRevocation(function () use ($ownerSession): void {
+            $this->mutateSessionSeparately((string) $ownerSession->handle_hash, ['revoked_at' => Carbon::now()->format('Y-m-d H:i:s.u')]);
+        }, function () use ($sourceId, $downloadAudits): void {
+            $denied = $this->exchange('GET', self::BASE.'/procurement-evidence/'.$sourceId.'/content');
+            $this->assertSame(401, $denied->status(), $denied->getContent());
+            $this->assertNotSame(self::validPdf(), $denied->getContent());
+            $this->assertSame($downloadAudits, DB::table('audit_events')->where('event_type', 'procurement.evidence_downloaded')
+                ->where('subject_id', $sourceId)->count());
+        });
+        DB::table('admin_sessions')->where('handle_hash', $ownerSession->handle_hash)->update(['revoked_at' => null]);
+
+        $this->withFileReadRevocation(function () use ($ownerSession): void {
+            $this->mutateSessionSeparately((string) $ownerSession->handle_hash, [
+                'mfa_verified_at' => Carbon::now()->subDays(1)->format('Y-m-d H:i:s.u'),
+            ]);
+        }, function () use ($sourceId, $downloadAudits): void {
+            $denied = $this->exchange('GET', self::BASE.'/procurement-evidence/'.$sourceId.'/content');
+            $this->assertSame(403, $denied->status());
+            $this->assertSame('MFA_REQUIRED', $denied->json('code'));
+            $this->assertNotSame(self::validPdf(), $denied->getContent());
+            $this->assertSame($downloadAudits, DB::table('audit_events')->where('event_type', 'procurement.evidence_downloaded')
+                ->where('subject_id', $sourceId)->count());
+        });
+        DB::table('admin_sessions')->where('handle_hash', $ownerSession->handle_hash)->update(['mfa_verified_at' => $originalMfaAt]);
+
+        $approvalKey = (string) Str::uuid();
+        $approvePath = self::BASE.'/purchase-orders/'.$id.'/approve';
+        $this->withFileReadRevocation(function () use ($ownerRole): void {
+            $this->mutateRoleCodesSeparately((string) $ownerRole->id,
+                fn (array $codes): array => array_values(array_diff($codes, ['F07-API-011'])));
+        }, function () use ($approvePath, $fixture, $approvalKey, $id, $sourceId): void {
+            $denied = $this->exchange('POST', $approvePath, ['reason' => 'Synthetic revocation check'], [
+                'HTTP_IF_MATCH' => $fixture['submitted_etag'], 'HTTP_IDEMPOTENCY_KEY' => $approvalKey,
+            ]);
+            $this->assertSame(403, $denied->status());
+            $this->assertSame('submitted', DB::table('purchase_orders')->where('id', $id)->value('status'));
+            $this->assertSame(0, DB::table('approvals')->where('subject_type', 'purchase_order')->where('subject_id', $id)->count());
+            $this->assertSame('consumed', DB::table('procurement_evidence_staging')->where('evidence_id', $sourceId)->value('state'));
+            $this->assertSame(0, DB::table('audit_events')->where('event_type', 'purchasing.purchase_order_F07-API-015')
+                ->where('subject_id', $id)->count());
+            $this->assertSame(0, DB::table('idempotency_records')->where('operation', 'F07-API-015')
+                ->where('request_key', strtolower($approvalKey))->count());
+        });
+        DB::table('admin_roles')->where('id', $ownerRole->id)->update(['permission_codes' => json_encode($originalCodes, JSON_THROW_ON_ERROR)]);
     }
 
     public function test_distributor_terms_wrong_type_and_missing_evidence_grant_have_no_effect(): void
@@ -968,6 +1182,104 @@ final class ProcurementQuotesMySqlTest extends TestCase
         $this->assertSame(1, DB::table('idempotency_records')->where('operation', 'F07-API-008')->count());
     }
 
+    /**
+     * Pause request one after its committed empty receipt probe, let request
+     * two complete the identical command, then resume request one into the
+     * actual preflight failure/fallback-replay path.
+     *
+     * @return array{0:array,1:array}
+     */
+    private function replayProbeRace(array $firstRequest, array $secondRequest): array
+    {
+        $firstRequest['barrier_point'] = 'after-replay-probe';
+        $first = $this->startWorkers([$firstRequest]);
+        file_put_contents($first['barrierPath'].DIRECTORY_SEPARATOR.'release', 'release', LOCK_EX);
+        $this->waitForWorkerMarker($first, '1.after-replay-probe');
+
+        $secondRequest['barrier_point'] = 'session';
+        $second = $this->startWorkers([$secondRequest]);
+        file_put_contents($second['barrierPath'].DIRECTORY_SEPARATOR.'release', 'release', LOCK_EX);
+        $secondResult = $this->collectWorkers($second)[0];
+
+        file_put_contents($first['barrierPath'].DIRECTORY_SEPARATOR.'release-probe', 'release', LOCK_EX);
+        $firstResult = $this->collectWorkers($first)[0];
+
+        return [$firstResult, $secondResult];
+    }
+
+    private function waitForWorkerMarker(array $workers, string $marker): void
+    {
+        $deadline = microtime(true) + 120;
+        $path = $workers['barrierPath'].DIRECTORY_SEPARATOR.$marker;
+        while (! is_file($path) && microtime(true) < $deadline) {
+            usleep(1000);
+        }
+        if (! is_file($path)) {
+            $this->releaseWorkers($workers);
+            $this->fail('Procurement worker missed the deterministic marker '.$marker.'.');
+        }
+        $this->assertSame('committed', file_get_contents($path), 'First receipt probe committed before the competitor ran.');
+    }
+
+    private function withFileReadRevocation(callable $revoke, callable $request): void
+    {
+        $filesystem = app('filesystem');
+        $disk = $filesystem->disk('catalog_private');
+        $wrappedDisk = \Mockery::mock($disk)->makePartial();
+        $wrappedDisk->shouldReceive('readStream')->once()->andReturnUsing(function (string $path) use ($disk, $revoke) {
+            $bytes = $disk->get($path);
+            $stream = fopen('php://temp', 'w+b');
+            if (! is_resource($stream)) {
+                throw new \RuntimeException('Synthetic read barrier could not create a byte stream.');
+            }
+            fwrite($stream, $bytes);
+            rewind($stream);
+            $revoke();
+
+            return $stream;
+        });
+        $manager = \Mockery::mock($filesystem)->makePartial();
+        $manager->shouldReceive('disk')->with('catalog_private')->andReturn($wrappedDisk);
+        Storage::swap($manager);
+        try {
+            $request();
+        } finally {
+            Storage::swap($filesystem);
+        }
+    }
+
+    private function mutateRoleCodesSeparately(string $roleId, callable $mutate): void
+    {
+        $this->withSeparateMySqlConnection(function ($connection) use ($roleId, $mutate): void {
+            $role = $connection->table('admin_roles')->where('id', $roleId)->first();
+            $codes = json_decode($role->permission_codes, true, flags: JSON_THROW_ON_ERROR);
+            $connection->table('admin_roles')->where('id', $roleId)->update([
+                'permission_codes' => json_encode($mutate($codes), JSON_THROW_ON_ERROR),
+            ]);
+        });
+    }
+
+    private function mutateSessionSeparately(string $sessionHandleHash, array $fields): void
+    {
+        if (array_diff(array_keys($fields), ['revoked_at', 'mfa_verified_at']) !== []) {
+            throw new \InvalidArgumentException('Unsupported synthetic session mutation.');
+        }
+        $this->withSeparateMySqlConnection(fn ($connection) => $connection->table('admin_sessions')
+            ->where('handle_hash', $sessionHandleHash)->update($fields));
+    }
+
+    private function withSeparateMySqlConnection(callable $callback): void
+    {
+        config(['database.connections.procurement_revoker' => config('database.connections.mysql')]);
+        DB::purge('procurement_revoker');
+        try {
+            $callback(DB::connection('procurement_revoker'));
+        } finally {
+            DB::disconnect('procurement_revoker');
+            DB::purge('procurement_revoker');
+        }
+    }
+
     private function startWorkers(array $requests): array
     {
         $input = sys_get_temp_dir().DIRECTORY_SEPARATOR.'f07-procurement-input-'.bin2hex(random_bytes(8)).'.json';
@@ -1025,6 +1337,7 @@ final class ProcurementQuotesMySqlTest extends TestCase
     private function releaseWorkers(array $workers): void
     {
         file_put_contents($workers['barrierPath'].DIRECTORY_SEPARATOR.'release', 'release', LOCK_EX);
+        file_put_contents($workers['barrierPath'].DIRECTORY_SEPARATOR.'release-probe', 'release', LOCK_EX);
         foreach ($workers['processes'] as $id => $process) {
             stream_get_contents($workers['pipes'][$id][1]);
             stream_get_contents($workers['pipes'][$id][2]);
@@ -1037,6 +1350,32 @@ final class ProcurementQuotesMySqlTest extends TestCase
             @unlink($path);
         }
         @rmdir($workers['barrierPath']);
+    }
+
+    /** @return array{id:string,source_id:string,submitted_etag:string,owner_cookies:array,maker_cookies:array} */
+    private function prepareSubmittedOrder(): array
+    {
+        $distributorId = $this->distributor();
+        DB::table('distributors')->where('id', $distributorId)->update(['status' => 'approved']);
+        $sku = $this->sku();
+        $ownerCookies = $this->cookies;
+        $this->loginStaff(['PERM-06', 'PERM-07', 'F07-API-010', 'F07-API-011', 'F07-API-012', 'F07-API-013',
+            'F07-API-014', 'F07-API-017', 'F14-API-034', 'F14-API-035', 'F14-API-036']);
+        $source = $this->multipart('POST', self::BASE.'/procurement-evidence/staging', ['document_type' => 'po_line_source'],
+            UploadedFile::fake()->createWithContent('race-source.pdf', self::validPdf()),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $sourceId = (string) $source->json('data.id');
+        $created = $this->exchange('POST', self::BASE.'/purchase-orders', ['distributor_id' => $distributorId, 'items' => [[
+            'sku_id' => $sku, 'ordered_qty' => 1, 'unit_cost' => '2.000001', 'source_document_id' => $sourceId,
+        ]]], ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $id = (string) $created->json('data.id');
+        $submitted = $this->exchange('POST', self::BASE.'/purchase-orders/'.$id.'/submit', [], [
+            'HTTP_IF_MATCH' => $created->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(),
+        ])->assertOk()->assertJsonPath('data.status', 'submitted');
+        $makerCookies = $this->cookies;
+
+        return ['id' => $id, 'source_id' => $sourceId, 'submitted_etag' => $submitted->headers->get('ETag'),
+            'owner_cookies' => $ownerCookies, 'maker_cookies' => $makerCookies];
     }
 
     private function loginOwner(): void
