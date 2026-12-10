@@ -1,8 +1,8 @@
 # Implementation roadmap
 
-### Sequence 4/10 — F06 Stage 2 Receiving & QC prerequisite design correction (2026-12-10)
+### Sequence 4/10 — F06 Stage 2 finite design closure (2026-12-10)
 
-The owner-approved bounded synthetic F07 Stage 1 and ARCH-BASELINE-01 decision remains accepted at reviewed SHA `48370e80dc516cd762ecc1f80456b9cae7142987`. The focused F06 Stage 2 design review of `9f89e2ad524284e51cc3cecfed60b29a3cbea1c1` returned YELLOW / DESIGN CHANGES_REQUIRED. The corrected six-delta package is submitted READY_FOR_REVIEW / PROPOSED; it authorizes no implementation. F06-API-001..009 plus proposed unregistered F06-API-023 only; the proposal avoids unapproved integrated-design IDs 021/022. DEP-003/004/012/014/017/033 and all operational gates remain OPEN; CAT-B02 NOT RUN; F02-API-015/022/023 policy BLOCKED.
+The owner-approved bounded synthetic F07 Stage 1 and ARCH-BASELINE-01 decision remains accepted at reviewed SHA `48370e80dc516cd762ecc1f80456b9cae7142987`. Following the YELLOW review baseline `1024c5546b1ea001ad9d4c415be0ecb012db358e`, the six-delta package now locally addresses the finite correction findings and is READY_FOR_REVIEW / PROPOSED, not independently accepted or owner-approved. It authorizes no implementation. F06-API-001..009 plus proposed unregistered F06-API-023 only; 021/022 remain separate unapproved count-hold proposals. DEP-003/004/012/014/017/033 and all operational gates remain OPEN; CAT-B02 NOT RUN; F02-API-015/022/023 policy BLOCKED.
 
 ### Sequence 4/10 — ARCH-BASELINE-01 / F07 PO finite corrective pass (2026-12-10)
 

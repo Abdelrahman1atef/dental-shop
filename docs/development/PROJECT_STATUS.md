@@ -6,7 +6,11 @@
 | Repository | [Private dental-shop repository](https://github.com/Abdelrahman1atef/dental-shop) |
 | Reviewed baseline | [`9a828daa6db8f5cddc33846fe0745cbe20495410`](https://github.com/Abdelrahman1atef/dental-shop/commit/9a828daa6db8f5cddc33846fe0745cbe20495410), tree `41f66d01adec4c5f40e56a0d1fe1b94842f44c2b`, 335 tracked files. Baseline verified independently. Implementation authorization remains separate. |
 | Baseline CI | [Foundation run 47522894299](https://github.com/Abdelrahman1atef/dental-shop/actions/runs/47522894299), successful for all five jobs, including PHP 8.4 with isolated MySQL. |
-| Current task | Correct F06 Stage 2 Receiving & QC prerequisites after YELLOW review of `9f89e2ad524284e51cc3cecfed60b29a3cbea1c1`; submit the revised six-delta design READY_FOR_REVIEW / PROPOSED. No Stage 2 implementation is authorized. Stage 1 and ARCH-BASELINE-01 remain accepted within their bounded owner decision. |
+| Current task | Finite closure correction of F06 Stage 2 design after review baseline `1024c5546b1ea001ad9d4c415be0ecb012db358e`; six deltas are locally addressed and submitted READY_FOR_REVIEW / PROPOSED, not owner-approved. No Stage 2 implementation is authorized. Stage 1 and ARCH-BASELINE-01 remain accepted within their bounded owner decision. |
+
+### Current F06 design closure — 2026-12-10
+
+The focused follow-up to baseline `1024c5546b1ea001ad9d4c415be0ecb012db358e` closes the locally assigned design findings in D-F06-PO-READ-01, GRANT-01, EVIDENCE-01, LOCK-01, HOLD-01 and QC-XOR-01. Source review findings are locally addressed, not independently accepted. Stage 2 remains design-only READY_FOR_REVIEW / PROPOSED. No runtime, migration, grants, routes or registry/OpenAPI activation. F06-003, F06-009/unblock, live release, reinspection and other policy-gated branches remain denied; gates open, CAT-B02 NOT RUN, F02-015/022/023 blocked.
 
 ### Superseding bounded evidence update — 2026-12-10
 

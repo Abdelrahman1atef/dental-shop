@@ -1,3 +1,10 @@
+## 2026-12-10 — F06 Stage 2 finite design closure (PROPOSED)
+
+- Corrected the same prerequisite package against review baseline `1024c5546b1ea001ad9d4c415be0ecb012db358e`; retained all six controlled delta IDs.
+- Reconciled BR-026 whole-consignment protective hold, nonterminal QC block quantities and F06-008 flag-only behavior; added safe detail projections and hold identity/version rules.
+- Restored canonical S02 Receipt response and the actual six F14 type-specific permission scopes; proposed narrow read/write scopes for three new types.
+- Documentation only. Source findings are locally addressed, not independently accepted or owner-approved. No Stage 2 implementation/migration/grant/route/registry/OpenAPI activation. Gates remain open; CAT-B02 NOT RUN; F02-015/022/023 blocked.
+
 ## 2026-12-08 — F07/F06 design review correction
 
 - Corrected the integrated purchasing/receiving/QC/inventory proposal against effective S01 v1.2, S02 exact operation contracts, S03 lock groups, permissions and current dependency classifications.

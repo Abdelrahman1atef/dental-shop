@@ -1427,3 +1427,20 @@ The unified runner initially failed because the new source inventory duplicated 
 The focused documentation checks were rerun after the F06 correction. No app suites/builds, MySQL, CI, browser, deployment or operational checks were run. Results below replace the earlier pre-correction validator rows if they differ.
 
 Prior reviewed local runtime evidence remains at [PO final bounded acceptance](#arch-baseline-01-f07-po-final-bounded-runtime-acceptance-2026-12-10): Laravel 124 pass/one Firebase skip/3,012 assertions; procurement focused 21/829; Admin Web 114; PO-FINAL-01..04 pass within their named boundaries. Those results are carried forward and are not tests executed by this documentation-only task. No MySQL migration, browser, CI, deployment, provider or operational test was run for this task. DEP-003/004/012/014/017/033 and operational gates remain open; CAT-B02 NOT RUN; F02-API-015/022/023 policy-blocked.
+
+
+## F06 Stage 2 finite design closure — 2026-12-10
+
+**Baseline:** `1024c5546b1ea001ad9d4c415be0ecb012db358e` on synchronized `main`. Source-review corrections are locally addressed and submitted READY_FOR_REVIEW / PROPOSED; they are not independently accepted. The six existing controlled delta IDs are preserved. Owner accepted F07 Stage 1/ARCH-BASELINE-01 remains at `48370e80dc516cd762ecc1f80456b9cae7142987`.
+
+| Check | Result |
+|---|---|
+| Documentation validator `python docs/audit/validate_docs.py` | PASS, exit 0; 75 FR/69 BR/90 tests/64 entities/353 fields, no broken navigation; seven historical literal differences |
+| OpenAPI coverage `python docs/audit/test_openapi_coverage.py` | PASS, 23 tests; no API activation |
+| Foundation `python docs/audit/validate_foundation.py` | PASS, exit 0; 1,284 links/188 Markdown files/source digest passed; existing release gates remain blocked, design coverage 63/288 |
+| Architecture meta `python scripts/architecture/verify_architecture.py --scope meta` | PASS, 1/1 check and 21 meta tests |
+| App suites/builds, MySQL, CI, browser, deployment, operational tests | NOT RUN (out of scope for this documentation-only correction) |
+| Stage 2 runtime/migration/grant/route/registry/OpenAPI activation | NOT RUN; none authorized or changed |
+| CAT-B02; F02-API-015/022/023 | NOT RUN; remain blocked as recorded |
+
+Preserve prior accepted PO runtime and migration evidence unchanged. No test result is inferred from the design.
