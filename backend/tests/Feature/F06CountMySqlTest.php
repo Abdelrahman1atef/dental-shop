@@ -236,6 +236,60 @@ final class F06CountMySqlTest extends TestCase
         self::assertSame(10, (int) DB::table('stock_balances')->where('lot_id', $this->lotId)->value('released_qty'));
     }
 
+    public function test_count_dispute_is_raised_and_resolved_without_moving_stock(): void
+    {
+        $this->loginMaker(['PERM-10', 'F06-API-012', 'F06-API-013', 'F06-API-014', 'F06-API-021',
+            'PERM-F06-COUNT-READ', 'F06-API-011']);
+        $created = $this->exchange('POST', self::BASE.'/stock-counts',
+            ['items' => [['lot_id' => $this->lotId, 'bucket' => 'released', 'counted_qty' => 8]]],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()]);
+        $created->assertCreated();
+        $countId = (string) $created->json('data.id');
+        $lineId = (string) $created->json('data.items.0.id');
+
+        $submitted = $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/submit', [],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $created->headers->get('ETag')]);
+        $submitted->assertOk();
+        self::assertSame('review', $submitted->json('data.status'));
+
+        $raised = $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/lines/'.$lineId.'/dispute',
+            ['reason' => 'Shelf count disagrees with the ledger'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $submitted->headers->get('ETag')]);
+        $raised->assertOk();
+        self::assertSame(3, $raised->json('data.version'));
+        self::assertSame(1, DB::table('stock_count_dispute_events')->where('action', 'raise')->count());
+        self::assertSame(1, DB::table('stock_count_active_disputes')->where('stock_count_line_id', $lineId)->count());
+        self::assertSame(0, DB::table('stock_movements')->count(), 'A dispute must not move stock.');
+        self::assertSame(0, (int) DB::table('lots')->where('id', $this->lotId)->value('blocked'));
+
+        $this->exchange('POST', self::BASE.'/stock-count-lines/'.$lineId.'/dispute/resolve',
+            ['resolution' => 'dismiss', 'reason' => 'Resolve my own'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $raised->headers->get('ETag')])
+            ->assertStatus(403);
+
+        $etag = $raised->headers->get('ETag');
+        $this->loginMaker(['PERM-11', 'F06-API-015', 'F06-API-022']);
+
+        $this->exchange('POST', self::BASE.'/stock-count-lines/'.$lineId.'/dispute/resolve',
+            ['resolution' => 'recount', 'reason' => 'Ask for a recount'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $etag])
+            ->assertStatus(409);
+
+        $resolved = $this->exchange('POST', self::BASE.'/stock-count-lines/'.$lineId.'/dispute/resolve',
+            ['resolution' => 'dismiss', 'reason' => 'Recount agreed with the shelf'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $etag]);
+        $resolved->assertOk();
+        self::assertSame(4, $resolved->json('data.version'));
+        self::assertSame(0, DB::table('stock_count_active_disputes')->where('stock_count_line_id', $lineId)->count());
+        self::assertSame(1, DB::table('stock_count_dispute_events')->where('action', 'resolve')->count());
+        self::assertSame(0, DB::table('stock_movements')->count());
+
+        $this->exchange('POST', self::BASE.'/stock-count-lines/'.$lineId.'/dispute/resolve',
+            ['resolution' => 'dismiss', 'reason' => 'Resolve again'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $resolved->headers->get('ETag')])
+            ->assertStatus(409);
+    }
+
     private function fixture(): void
     {
         $now = now();
