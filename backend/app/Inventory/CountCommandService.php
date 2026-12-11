@@ -360,6 +360,83 @@ final class CountCommandService
         }, 3);
     }
 
+    public function close(string $countId, array $input, string $etag, string $key, string $actorId,
+        callable $reauthorize, string $requestId): array
+    {
+        $scope = 'admin:'.$actorId;
+        $hash = hash('sha256', $this->canonical(['F06-API-015', '/api/v1/admin/stock-counts/'.$countId.'/close', $input, $etag]));
+        $replay = $this->replayIfPresent($scope, 'F06-API-015', $key, $hash, $reauthorize);
+        if ($replay !== null) {
+            return $replay;
+        }
+
+        return DB::transaction(function () use ($countId, $input, $etag, $key, $scope, $hash, $actorId, $reauthorize, $requestId): array {
+            $this->beginIntent($scope, 'F06-API-015', $key, $hash);
+            [$user] = $reauthorize();
+            abort_unless((string) $user->id === $actorId, 401);
+            $count = DB::table('stock_counts')->where('id', $countId)->lockForUpdate()->first();
+            abort_unless($count, 404);
+            if (hash_equals(CountProjection::countEtag($countId, (int) $count->version), $etag) === false) {
+                $this->error(412, 'VERSION_CONFLICT');
+            }
+            if ($count->status !== 'review') {
+                $this->error(409, 'INVALID_STATE_TRANSITION');
+            }
+            abort_if((string) $count->counted_by === $actorId, 403);
+
+            $lines = DB::table('stock_count_lines')->where('stock_count_id', $count->id)
+                ->orderBy('lot_id')->orderBy('id')->lockForUpdate()->get();
+            $outcomes = [];
+            foreach ($lines as $line) {
+                $adjustments = DB::table('stock_adjustments')->where('count_line_id', $line->id)
+                    ->orderByDesc('id')->lockForUpdate()->get();
+                $open = $adjustments->first(static fn ($row) => in_array($row->status, ['pending', 'disputed'], true));
+                if ($open !== null) {
+                    $this->error(409, 'INVALID_STATE_TRANSITION');
+                }
+                $posted = $adjustments->first(static fn ($row) => $row->status === 'posted');
+                $rejected = $adjustments->first(static fn ($row) => $row->status === 'rejected');
+                $balance = $this->lockedBalance((string) $line->lot_id);
+                $observed = $line->recount_qty === null ? (int) $line->counted_qty : (int) $line->recount_qty;
+                if ($posted !== null) {
+                    $outcomes[] = ['line' => $line, 'outcome' => 'posted', 'adjustment' => $posted->id, 'hold' => null];
+                } elseif ($rejected !== null) {
+                    // A rejected correction that still differs must stay protected by an
+                    // active count hold; without one the count cannot close safely.
+                    $hold = DB::table('stock_count_active_holds')->where('stock_count_line_id', $line->id)->first();
+                    if ($observed !== (int) $balance->{$line->bucket.'_qty'} && $hold === null) {
+                        $this->error(409, 'INVALID_STATE_TRANSITION');
+                    }
+                    $outcomes[] = ['line' => $line, 'outcome' => 'rejected', 'adjustment' => $rejected->id,
+                        'hold' => $hold === null ? null : $hold->hold_event_id];
+                } elseif ($observed === (int) $balance->{$line->bucket.'_qty'}) {
+                    $outcomes[] = ['line' => $line, 'outcome' => 'no_op', 'adjustment' => null, 'hold' => null];
+                } else {
+                    $this->error(409, 'INVALID_STATE_TRANSITION');
+                }
+            }
+
+            $now = now();
+            foreach ($outcomes as $outcome) {
+                DB::table('stock_count_line_outcomes')->insert(['created_at' => $now,
+                    'stock_count_line_id' => $outcome['line']->id, 'outcome' => $outcome['outcome'],
+                    'adjustment_id' => $outcome['adjustment'], 'hold_event_id' => $outcome['hold'],
+                    'checker_id' => $user->id, 'reason' => $input['reason'],
+                    'operation_key' => 'F06-API-015:'.$key.':'.$outcome['line']->id]);
+            }
+            DB::table('stock_counts')->where('id', $count->id)->update(['status' => 'closed', 'completed_at' => $now,
+                'updated_at' => $now, 'version' => (int) $count->version + 1]);
+            $closed = DB::table('stock_counts')->where('id', $count->id)->first();
+            $dto = $this->detail($countId);
+            $etagOut = CountProjection::countEtag($countId, (int) $closed->version);
+            $this->completeIntent($scope, 'F06-API-015', $key, ['data' => $dto, 'status' => 200, 'etag' => $etagOut, 'location' => null]);
+            $this->audit($user, 'f06.count.closed', 'stock_count', $countId, $requestId,
+                ['outcomes' => array_map(static fn ($row) => $row['outcome'], $outcomes)]);
+
+            return ['data' => $dto, 'status' => 200, 'etag' => $etagOut, 'location' => null];
+        }, 3);
+    }
+
     /**
      * The signed correction the server derives: the latest observation plus every
      * later movement for that bucket, minus what the balance says today.

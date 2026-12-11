@@ -120,6 +120,24 @@ final class CountCommandController
                 (string) ($request->attributes->get('requestId') ?? '')));
     }
 
+    public function close(Request $request, string $id): Response
+    {
+        $this->identity()->ensureSynthetic();
+        $id = $this->id($id);
+        $this->jsonBoundary($request);
+        $this->noQuery($request);
+        $body = IdentityInput::read($request, 65536);
+        abort_unless(array_keys($body) === ['reason'] && is_string($body['reason'])
+            && trim($body['reason']) !== '' && mb_strlen($body['reason']) <= 500, 422);
+        $key = $this->key($request);
+        [$user] = $this->authorization->authorize($request, 'F06-API-015', ['PERM-11']);
+        $etag = $this->precondition($request, 'stock-count');
+
+        return $this->respond($this->commands->close($id, ['reason' => trim($body['reason'])], $etag, $key,
+            (string) $user->id, fn () => $this->authorization->authorize($request, 'F06-API-015', ['PERM-11']),
+            (string) ($request->attributes->get('requestId') ?? '')));
+    }
+
     private function countInput(array $input): array
     {
         abort_unless(array_keys($input) === ['items'] && is_array($input['items']) && array_is_list($input['items'])

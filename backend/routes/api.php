@@ -100,6 +100,7 @@ if (app()->environment('testing') && config('admin_identity.enabled')) {
         Route::post('stock-counts', 'create')->name('F06-API-012');
         Route::post('stock-counts/{id}/recount', 'recount')->whereNumber('id')->name('F06-API-013');
         Route::post('stock-counts/{id}/submit', 'submit')->whereNumber('id')->name('F06-API-014');
+        Route::post('stock-counts/{id}/close', 'close')->whereNumber('id')->name('F06-API-015');
         Route::post('stock-counts/{id}/adjustments', 'requestAdjustment')->whereNumber('id')->name('F06-API-018');
         Route::post('stock-adjustments/{id}/approve', 'approveAdjustment')->whereNumber('id')->name('F06-API-019');
         Route::post('stock-adjustments/{id}/reject', 'rejectAdjustment')->whereNumber('id')->name('F06-API-020');
