@@ -297,7 +297,7 @@ final class CountCommandService
 
     private function canonicalValue(mixed $value): mixed
     {
-        if (! is_array($value)) {
+        if (is_array($value) === false) {
             return $value;
         }
         if (array_is_list($value)) {

@@ -71,7 +71,9 @@ final class F06CountMySqlTest extends TestCase
         // The same intent replays the original 201 and the original body.
         $replay = $this->exchange('POST', self::BASE.'/stock-counts', $body, ['HTTP_IDEMPOTENCY_KEY' => $key]);
         $replay->assertCreated();
-        self::assertSame($created->json(), $replay->json());
+        // MySQL normalises JSON object key order in the stored intent, so the replay is
+        // the same body by value rather than byte for byte.
+        self::assertEquals($created->json(), $replay->json());
         self::assertSame(1, DB::table('stock_counts')->count());
 
         // A different intent under the same key is a conflict, not a replay.
