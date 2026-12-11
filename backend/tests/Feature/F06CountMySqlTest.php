@@ -1,0 +1,210 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Identity\AdminIdentity;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use Tests\TestCase;
+
+/**
+ * F06 Stage 3 maker commands against the isolated MySQL 8.4 profile.
+ *
+ * Every test runs inside its own transaction so the fixtures never leak into
+ * the next case, and each one asserts the persisted rows, not just the DTO.
+ */
+final class F06CountMySqlTest extends TestCase
+{
+    private const BASE = '/api/v1/admin';
+
+    private const PASSWORD = 'Synthetic count maker phrase 2026';
+
+    private array $cookies = [];
+
+    private string $skuId = '';
+
+    private string $lotId = '';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        if (getenv('DENTAL_MYSQL_TEST') !== '1') {
+            $this->markTestSkipped('Set the explicitly verified isolated MySQL 8.4 test profile.');
+        }
+        $this->assertSame('mysql', DB::getDriverName());
+        $this->assertSame('dental_shop_test', DB::getDatabaseName());
+        config(['app.key' => 'base64:'.base64_encode(str_repeat('c', 32)), 'cache.default' => 'array']);
+        DB::beginTransaction();
+        $this->fixture();
+    }
+
+    protected function tearDown(): void
+    {
+        DB::rollBack();
+        parent::tearDown();
+    }
+
+    public function test_maker_flow_creates_a_count_recounts_and_submits_for_review(): void
+    {
+        $this->loginMaker(['PERM-10', 'F06-API-012', 'F06-API-013', 'F06-API-014', 'PERM-F06-COUNT-READ', 'F06-API-011']);
+        $key = (string) Str::uuid();
+        $body = ['items' => [['lot_id' => $this->lotId, 'bucket' => 'released', 'counted_qty' => 8]]];
+
+        $created = $this->exchange('POST', self::BASE.'/stock-counts', $body, ['HTTP_IDEMPOTENCY_KEY' => $key]);
+        $created->assertCreated();
+        $countId = (string) $created->json('data.id');
+        self::assertSame('open', $created->json('data.status'));
+        self::assertSame(1, $created->json('data.version'));
+        self::assertSame(10, $created->json('data.items.0.system_qty'));
+        self::assertSame(8, $created->json('data.items.0.counted_qty'));
+        self::assertSame('/api/v1/admin/stock-counts/'.$countId, $created->headers->get('Location'));
+        $etag = $created->headers->get('ETag');
+        self::assertSame('"v1-stock-count-'.$countId.'-v1"', $etag);
+
+        $stored = DB::table('stock_count_lines')->where('stock_count_id', $countId)->first();
+        self::assertSame(10, (int) $stored->system_qty);
+        self::assertSame(1, (int) $stored->balance_version);
+        self::assertSame(0, DB::table('stock_movements')->count(), 'Creating a count must not move stock.');
+
+        // The same intent replays the original 201 and the original body.
+        $replay = $this->exchange('POST', self::BASE.'/stock-counts', $body, ['HTTP_IDEMPOTENCY_KEY' => $key]);
+        $replay->assertCreated();
+        self::assertSame($created->json(), $replay->json());
+        self::assertSame(1, DB::table('stock_counts')->count());
+
+        // A different intent under the same key is a conflict, not a replay.
+        $this->exchange('POST', self::BASE.'/stock-counts',
+            ['items' => [['lot_id' => $this->lotId, 'bucket' => 'quarantine', 'counted_qty' => 1]]],
+            ['HTTP_IDEMPOTENCY_KEY' => $key])->assertStatus(409);
+
+        $lineId = (string) $created->json('data.items.0.id');
+        $recount = $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/recount',
+            ['items' => [['line_id' => $lineId, 'recount_qty' => 9, 'balance_version' => 1]], 'reason' => 'Second physical count'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $etag]);
+        $recount->assertOk();
+        self::assertSame(2, $recount->json('data.version'));
+        self::assertSame(9, $recount->json('data.items.0.recount_qty'));
+        self::assertSame(1, DB::table('stock_count_recount_events')->where('count_line_id', $lineId)->count());
+
+        // The same key with the stale ETag cannot append a second observation.
+        $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/recount',
+            ['items' => [['line_id' => $lineId, 'recount_qty' => 9, 'balance_version' => 1]], 'reason' => 'Second physical count'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $etag])->assertStatus(412);
+
+        // A recount measured against a balance that has since moved is refused.
+        DB::table('stock_balances')->where('lot_id', $this->lotId)->update(['version' => 2]);
+        $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/recount',
+            ['items' => [['line_id' => $lineId, 'recount_qty' => 9, 'balance_version' => 1]], 'reason' => 'Stale observation'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $recount->headers->get('ETag')])
+            ->assertStatus(412);
+
+        // Reconciled observation equals the expected quantity, so submit succeeds.
+        $submitted = $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/submit', [],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $recount->headers->get('ETag')]);
+        $submitted->assertOk();
+        self::assertSame('review', $submitted->json('data.status'));
+        self::assertSame(3, $submitted->json('data.version'));
+        self::assertSame(1, DB::table('audit_events')->where('event_type', 'f06.count.submitted')->count());
+    }
+
+    public function test_create_rejects_duplicate_and_malformed_observations(): void
+    {
+        $this->loginMaker(['PERM-10', 'F06-API-012']);
+        $key = fn () => ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()];
+
+        $this->exchange('POST', self::BASE.'/stock-counts', ['items' => [
+            ['lot_id' => $this->lotId, 'bucket' => 'released', 'counted_qty' => 1],
+            ['lot_id' => $this->lotId, 'bucket' => 'released', 'counted_qty' => 2],
+        ]], $key())->assertStatus(422);
+
+        $this->exchange('POST', self::BASE.'/stock-counts', ['items' => [
+            ['lot_id' => $this->lotId, 'bucket' => 'reserved', 'counted_qty' => 1],
+        ]], $key())->assertStatus(422);
+
+        $this->exchange('POST', self::BASE.'/stock-counts', ['items' => [
+            ['lot_id' => $this->lotId, 'bucket' => 'released', 'counted_qty' => -1],
+        ]], $key())->assertStatus(422);
+
+        $this->exchange('POST', self::BASE.'/stock-counts', ['items' => []], $key())->assertStatus(422);
+        self::assertSame(0, DB::table('stock_counts')->count());
+    }
+
+    public function test_commands_require_their_precondition_and_grant(): void
+    {
+        $this->loginMaker(['PERM-10', 'F06-API-012', 'F06-API-013', 'F06-API-014']);
+        $created = $this->exchange('POST', self::BASE.'/stock-counts',
+            ['items' => [['lot_id' => $this->lotId, 'bucket' => 'released', 'counted_qty' => 10]]],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $countId = (string) $created->json('data.id');
+
+        // Missing precondition is 428, not a silent write.
+        $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/submit', [],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertStatus(428);
+
+        // A role without the exact operation capability cannot create a count.
+        $this->loginMaker(['PERM-10']);
+        $this->exchange('POST', self::BASE.'/stock-counts',
+            ['items' => [['lot_id' => $this->lotId, 'bucket' => 'released', 'counted_qty' => 10]]],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertStatus(403);
+    }
+
+    private function fixture(): void
+    {
+        $now = now();
+        $categoryId = DB::table('categories')->insertGetId(['name_ar' => 'فئة', 'name_en' => 'Category',
+            'active' => 1, 'version' => 1, 'created_at' => $now, 'updated_at' => $now]);
+        $this->skuId = (string) DB::table('skus')->insertGetId(['sku_code' => 'SKU-'.Str::upper(Str::random(8)),
+            'public_id' => strtoupper(Str::random(26)), 'category_id' => $categoryId, 'name_ar' => 'منتج',
+            'name_en' => 'Product', 'pack_variant' => 'box', 'tracking_mode' => 'batch',
+            'expiry_required' => 1, 'created_at' => $now, 'updated_at' => $now]);
+        $this->lotId = (string) DB::table('lots')->insertGetId(['created_at' => $now, 'updated_at' => $now,
+            'sku_id' => $this->skuId, 'internal_code' => 'LOT-'.Str::upper(Str::random(8)), 'blocked' => 0, 'version' => 1]);
+        DB::table('stock_balances')->insert(['created_at' => $now, 'updated_at' => $now, 'lot_id' => $this->lotId,
+            'released_qty' => 10, 'quarantine_qty' => 0, 'blocked_qty' => 0, 'reserved_qty' => 0, 'version' => 1]);
+    }
+
+    private function loginMaker(array $permissions): void
+    {
+        $now = now();
+        $staffId = (string) DB::table('admin_users')->insertGetId(['username' => 'count-maker-'.Str::lower(Str::random(8)),
+            'display_name' => 'Synthetic Count Maker', 'password_hash' => password_hash(self::PASSWORD, PASSWORD_ARGON2ID),
+            'status' => 'active', 'version' => 1, 'auth_version' => 1, 'mfa_initialized_at' => $now,
+            'created_at' => $now, 'updated_at' => $now]);
+        $roleId = (string) DB::table('admin_roles')->insertGetId(['code' => 'fixture-count-'.Str::lower(Str::random(8)),
+            'name' => 'Synthetic Count Maker', 'permission_codes' => json_encode(array_values(array_unique($permissions)), JSON_THROW_ON_ERROR),
+            'version' => 1, 'created_at' => $now, 'updated_at' => $now]);
+        DB::table('admin_role_assignments')->insert(['admin_user_id' => $staffId, 'role_id' => $roleId,
+            'assigned_by' => $staffId, 'assigned_at' => $now, 'created_at' => $now, 'updated_at' => $now]);
+        $secret = random_bytes(20);
+        DB::table('auth_factors')->insert(['admin_user_id' => $staffId, 'factor_type' => 'totp', 'enrollment_state' => 'active',
+            'secret_ciphertext' => Crypt::encryptString(base64_encode($secret)),
+            'last_accepted_step' => intdiv($now->timestamp, 30) - 1, 'verified_at' => $now,
+            'created_at' => $now, 'updated_at' => $now]);
+        $this->cookies = [];
+        $this->exchange('GET', '/sanctum/admin/csrf-cookie')->assertNoContent();
+        $this->exchange('POST', self::BASE.'/auth/login', ['username' => DB::table('admin_users')->where('id', $staffId)->value('username'),
+            'password' => self::PASSWORD])->assertOk();
+        $challenge = $this->exchange('POST', self::BASE.'/auth/mfa/challenges')->assertOk()->json('data.challenge_id');
+        $this->exchange('POST', self::BASE.'/auth/mfa/challenges/'.$challenge.'/verify',
+            ['proof' => AdminIdentity::totpForStep($secret, intdiv(now()->timestamp, 30))])->assertOk();
+    }
+
+    private function exchange(string $method, string $path, array $body = [], array $extra = []): TestResponse
+    {
+        $server = $extra + ['HTTP_ORIGIN' => config('admin_identity.origin'), 'HTTP_ACCEPT' => 'application/json',
+            'HTTP_X_ADMIN_CSRF' => $this->cookies[AdminIdentity::CSRF] ?? '', 'CONTENT_TYPE' => 'application/json'];
+        $response = $this->call($method, $path, [], $this->cookies, [], $server,
+            in_array($method, ['GET', 'HEAD'], true) ? null : json_encode((object) $body, JSON_THROW_ON_ERROR));
+        foreach ($response->headers->getCookies() as $cookie) {
+            if ($cookie->getValue() === null || $cookie->getValue() === '') {
+                unset($this->cookies[$cookie->getName()]);
+            } else {
+                $this->cookies[$cookie->getName()] = $cookie->getValue();
+            }
+        }
+
+        return $response;
+    }
+}

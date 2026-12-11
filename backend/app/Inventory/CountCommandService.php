@@ -77,7 +77,7 @@ final class CountCommandService
             abort_unless((string) $user->id === $actorId, 401);
             $count = DB::table('stock_counts')->where('id', $countId)->lockForUpdate()->first();
             abort_unless($count, 404);
-            if (! hash_equals(CountProjection::countEtag($countId, (int) $count->version), $etag)) { $this->error(412, 'VERSION_CONFLICT'); };
+            if (! hash_equals(CountProjection::countEtag($countId, (int) $count->version), $etag)) { $this->error(412, 'VERSION_CONFLICT'); }
             if (! in_array($count->status, ['open', 'review'], true)) { $this->error(409, 'INVALID_STATE_TRANSITION'); }
             abort_unless((string) $count->counted_by === $actorId, 403);
 
@@ -90,7 +90,7 @@ final class CountCommandService
             foreach ($input['items'] as $item) {
                 $line = $lines->get((string) $item['line_id']);
                 $balance = $this->lockedBalance((string) $line->lot_id);
-                if ((int) $item['balance_version'] !== (int) $balance->version) { $this->error(412, 'VERSION_CONFLICT'); };
+                if ((int) $item['balance_version'] !== (int) $balance->version) { $this->error(412, 'VERSION_CONFLICT'); }
                 $revision = (int) DB::table('stock_count_recount_events')->where('count_line_id', $line->id)->max('revision_no') + 1;
                 DB::table('stock_count_recount_events')->insert(['created_at' => now(), 'count_line_id' => $line->id,
                     'revision_no' => $revision, 'recount_qty' => (int) $item['recount_qty'],
@@ -128,7 +128,7 @@ final class CountCommandService
             abort_unless((string) $user->id === $actorId, 401);
             $count = DB::table('stock_counts')->where('id', $countId)->lockForUpdate()->first();
             abort_unless($count, 404);
-            if (! hash_equals(CountProjection::countEtag($countId, (int) $count->version), $etag)) { $this->error(412, 'VERSION_CONFLICT'); };
+            if (! hash_equals(CountProjection::countEtag($countId, (int) $count->version), $etag)) { $this->error(412, 'VERSION_CONFLICT'); }
             if ($count->status !== 'open') { $this->error(409, 'INVALID_STATE_TRANSITION'); }
             abort_unless((string) $count->counted_by === $actorId, 403);
 
