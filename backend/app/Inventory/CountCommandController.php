@@ -16,6 +16,8 @@ final class CountCommandController
 {
     private const MAKER = ['PERM-10'];
 
+    private const CHECKER = ['PERM-11'];
+
     public function __construct(private readonly PurchasingAuthorization $authorization,
         private readonly CountCommandService $commands) {}
 
@@ -118,6 +120,46 @@ final class CountCommandController
             : $this->commands->rejectAdjustment($id, $input, $etag, $key, (string) $user->id,
                 fn () => $this->authorization->authorize($request, $operation, ['PERM-11']),
                 (string) ($request->attributes->get('requestId') ?? '')));
+    }
+
+    public function raiseDispute(Request $request, string $id, string $lineId): Response
+    {
+        $this->identity()->ensureSynthetic();
+        $id = $this->id($id);
+        $lineId = $this->id($lineId);
+        $this->jsonBoundary($request);
+        $this->noQuery($request);
+        $body = IdentityInput::read($request, 65536);
+        abort_unless(array_keys($body) === ['reason'] && is_string($body['reason'])
+            && trim($body['reason']) !== '' && mb_strlen($body['reason']) <= 500, 422);
+        $key = $this->key($request);
+        [$user] = $this->authorization->authorize($request, 'F06-API-021', self::MAKER);
+        $etag = $this->precondition($request, 'stock-count');
+
+        return $this->respond($this->commands->raiseDispute($id, $lineId, ['reason' => trim($body['reason'])],
+            $etag, $key, (string) $user->id,
+            fn () => $this->authorization->authorize($request, 'F06-API-021', self::MAKER),
+            (string) ($request->attributes->get('requestId') ?? '')));
+    }
+
+    public function resolveDispute(Request $request, string $lineId): Response
+    {
+        $this->identity()->ensureSynthetic();
+        $lineId = $this->id($lineId);
+        $this->jsonBoundary($request);
+        $this->noQuery($request);
+        $body = IdentityInput::read($request, 65536);
+        abort_unless(array_keys($body) === ['resolution', 'reason'] && is_string($body['reason'])
+            && trim($body['reason']) !== '' && mb_strlen($body['reason']) <= 500
+            && in_array($body['resolution'], ['recount', 'accept_variance', 'dismiss'], true), 422);
+        $key = $this->key($request);
+        [$user] = $this->authorization->authorize($request, 'F06-API-022', self::CHECKER);
+        $etag = $this->precondition($request, 'stock-count');
+
+        return $this->respond($this->commands->resolveDispute($lineId,
+            ['resolution' => $body['resolution'], 'reason' => trim($body['reason'])], $etag, $key,
+            (string) $user->id, fn () => $this->authorization->authorize($request, 'F06-API-022', self::CHECKER),
+            (string) ($request->attributes->get('requestId') ?? '')));
     }
 
     public function close(Request $request, string $id): Response

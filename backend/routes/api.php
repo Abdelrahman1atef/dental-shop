@@ -104,6 +104,8 @@ if (app()->environment('testing') && config('admin_identity.enabled')) {
         Route::post('stock-counts/{id}/adjustments', 'requestAdjustment')->whereNumber('id')->name('F06-API-018');
         Route::post('stock-adjustments/{id}/approve', 'approveAdjustment')->whereNumber('id')->name('F06-API-019');
         Route::post('stock-adjustments/{id}/reject', 'rejectAdjustment')->whereNumber('id')->name('F06-API-020');
+        Route::post('stock-counts/{id}/lines/{lineId}/dispute', 'raiseDispute')->whereNumber('id')->whereNumber('lineId')->name('F06-API-021');
+        Route::post('stock-count-lines/{lineId}/dispute/resolve', 'resolveDispute')->whereNumber('lineId')->name('F06-API-022');
     });
     Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(CountReadController::class)->group(function (): void {
         Route::get('stock-counts', 'counts')->name('F06-API-010');

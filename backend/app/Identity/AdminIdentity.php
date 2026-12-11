@@ -29,6 +29,8 @@ final class AdminIdentity
         'F06-API-007' => ['PERM-09'],
         'F06-API-008' => ['PERM-09'],
         'F06-API-023' => ['PERM-F06-RECEIVING-PO-READ'],
+        'F06-API-021' => ['PERM-10'],
+        'F06-API-022' => ['PERM-11'],
         'F07-API-001' => ['PERM-05', 'PERM-06'],
         'F07-API-002' => ['PERM-05', 'PERM-06'],
         'F07-API-003' => ['PERM-05'],

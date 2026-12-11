@@ -360,6 +360,131 @@ final class CountCommandService
         }, 3);
     }
 
+    public function raiseDispute(string $countId, string $lineId, array $input, string $etag, string $key,
+        string $actorId, callable $reauthorize, string $requestId): array
+    {
+        $scope = 'admin:'.$actorId;
+        $hash = hash('sha256', $this->canonical(['F06-API-021', '/api/v1/admin/stock-counts/'.$countId.'/lines/'.$lineId.'/dispute', $input, $etag]));
+        $replay = $this->replayIfPresent($scope, 'F06-API-021', $key, $hash, $reauthorize);
+        if ($replay !== null) {
+            return $replay;
+        }
+
+        return DB::transaction(function () use ($countId, $lineId, $input, $etag, $key, $scope, $hash, $actorId, $reauthorize, $requestId): array {
+            $this->beginIntent($scope, 'F06-API-021', $key, $hash);
+            [$user] = $reauthorize();
+            abort_unless((string) $user->id === $actorId, 401);
+            $count = DB::table('stock_counts')->where('id', $countId)->lockForUpdate()->first();
+            abort_unless($count, 404);
+            if (hash_equals(CountProjection::countEtag($countId, (int) $count->version), $etag) === false) {
+                $this->error(412, 'VERSION_CONFLICT');
+            }
+            if ($count->status !== 'review') {
+                $this->error(409, 'INVALID_STATE_TRANSITION');
+            }
+            $line = DB::table('stock_count_lines')->where('stock_count_id', $count->id)
+                ->where('id', $lineId)->lockForUpdate()->first();
+            abort_unless($line, 404);
+            $balance = $this->lockedBalance((string) $line->lot_id);
+            $observed = $line->recount_qty === null ? (int) $line->counted_qty : (int) $line->recount_qty;
+            if ($observed === (int) $balance->{$line->bucket.'_qty'}) {
+                // Nothing is discrepant, so there is nothing to dispute.
+                $this->error(409, 'INVALID_STATE_TRANSITION');
+            }
+            if (DB::table('stock_count_active_disputes')->where('stock_count_line_id', $line->id)->exists()) {
+                $this->error(409, 'INVALID_STATE_TRANSITION');
+            }
+            $now = now();
+            $disputeId = (string) DB::table('stock_count_dispute_events')->insertGetId(['created_at' => $now,
+                'stock_count_line_id' => $line->id, 'lot_id' => $line->lot_id, 'bucket' => $line->bucket,
+                'action' => 'raise', 'reason' => $input['reason'], 'actor_admin_id' => $user->id,
+                'operation_key' => 'F06-API-021:'.$key]);
+            DB::table('stock_count_active_disputes')->insert(['dispute_event_id' => $disputeId, 'action' => 'raise',
+                'stock_count_line_id' => $line->id, 'lot_id' => $line->lot_id, 'bucket' => $line->bucket,
+                'created_at' => $now]);
+            DB::table('stock_counts')->where('id', $count->id)->update(['updated_at' => $now,
+                'version' => (int) $count->version + 1]);
+            $fresh = DB::table('stock_counts')->where('id', $count->id)->first();
+            $dto = $this->detail($countId);
+            $etagOut = CountProjection::countEtag($countId, (int) $fresh->version);
+            $this->completeIntent($scope, 'F06-API-021', $key, ['data' => $dto, 'status' => 200, 'etag' => $etagOut, 'location' => null]);
+            $this->audit($user, 'f06.count.dispute_raised', 'stock_count', $countId, $requestId,
+                ['line_id' => $line->id, 'bucket' => $line->bucket, 'dispute_event_id' => $disputeId]);
+
+            return ['data' => $dto, 'status' => 200, 'etag' => $etagOut, 'location' => null];
+        }, 3);
+    }
+
+    public function resolveDispute(string $lineId, array $input, string $etag, string $key, string $actorId,
+        callable $reauthorize, string $requestId): array
+    {
+        $scope = 'admin:'.$actorId;
+        $hash = hash('sha256', $this->canonical(['F06-API-022', '/api/v1/admin/stock-count-lines/'.$lineId.'/dispute/resolve', $input, $etag]));
+        $replay = $this->replayIfPresent($scope, 'F06-API-022', $key, $hash, $reauthorize);
+        if ($replay !== null) {
+            return $replay;
+        }
+
+        return DB::transaction(function () use ($lineId, $input, $etag, $key, $scope, $hash, $actorId, $reauthorize, $requestId): array {
+            $this->beginIntent($scope, 'F06-API-022', $key, $hash);
+            [$user] = $reauthorize();
+            abort_unless((string) $user->id === $actorId, 401);
+            $line = DB::table('stock_count_lines')->where('id', $lineId)->lockForUpdate()->first();
+            abort_unless($line, 404);
+            $count = DB::table('stock_counts')->where('id', $line->stock_count_id)->lockForUpdate()->first();
+            abort_unless($count, 404);
+            if (hash_equals(CountProjection::countEtag((string) $count->id, (int) $count->version), $etag) === false) {
+                $this->error(412, 'VERSION_CONFLICT');
+            }
+            if ($count->status !== 'review') {
+                $this->error(409, 'INVALID_STATE_TRANSITION');
+            }
+            $active = DB::table('stock_count_active_disputes')->where('stock_count_line_id', $line->id)->lockForUpdate()->first();
+            if ($active === null) {
+                $this->error(409, 'INVALID_STATE_TRANSITION');
+            }
+            $raise = DB::table('stock_count_dispute_events')->where('id', $active->dispute_event_id)->lockForUpdate()->first();
+            abort_unless($raise, 404);
+            // The resolver is never the disputing maker and never either count maker.
+            abort_if((string) $raise->actor_admin_id === $actorId, 403);
+            abort_if((string) $count->counted_by === $actorId, 403);
+            $requester = DB::table('stock_adjustments')->where('count_line_id', $line->id)->orderByDesc('id')->value('requested_by');
+            abort_if($requester !== null && (string) $requester === $actorId, 403);
+
+            $resolution = $input['resolution'];
+            $resolutionLine = null;
+            if ($resolution === 'recount') {
+                $reobserved = DB::table('stock_count_recount_events')->where('count_line_id', $line->id)
+                    ->where('created_at', '>', $raise->created_at)->exists();
+                if (! $reobserved) {
+                    // A recount resolution needs a fresh observation taken after the dispute.
+                    $this->error(409, 'INVALID_STATE_TRANSITION');
+                }
+                $resolutionLine = $line->id;
+            }
+
+            $now = now();
+            DB::table('stock_count_dispute_events')->insert(['created_at' => $now,
+                'stock_count_line_id' => $line->id, 'lot_id' => $line->lot_id, 'bucket' => $line->bucket,
+                'action' => 'resolve', 'resolution' => $resolution,
+                'target_dispute_event_id' => $raise->id, 'target_action' => 'raise',
+                'resolution_count_line_id' => $resolutionLine,
+                'reason' => $input['reason'], 'actor_admin_id' => $user->id,
+                'operation_key' => 'F06-API-022:'.$key]);
+            DB::table('stock_count_active_disputes')->where('dispute_event_id', $active->dispute_event_id)->delete();
+            DB::table('stock_counts')->where('id', $count->id)->update(['updated_at' => $now,
+                'version' => (int) $count->version + 1]);
+            $fresh = DB::table('stock_counts')->where('id', $count->id)->first();
+            $dto = $this->detail((string) $count->id);
+            $etagOut = CountProjection::countEtag((string) $count->id, (int) $fresh->version);
+            $this->completeIntent($scope, 'F06-API-022', $key, ['data' => $dto, 'status' => 200, 'etag' => $etagOut, 'location' => null]);
+            $this->audit($user, 'f06.count.dispute_resolved', 'stock_count', (string) $count->id, $requestId,
+                ['line_id' => $line->id, 'resolution' => $resolution]);
+
+            return ['data' => $dto, 'status' => 200, 'etag' => $etagOut, 'location' => null];
+        }, 3);
+    }
+
     public function close(string $countId, array $input, string $etag, string $key, string $actorId,
         callable $reauthorize, string $requestId): array
     {
