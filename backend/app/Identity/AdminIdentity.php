@@ -312,6 +312,9 @@ final class AdminIdentity
                         $read[] = $operation;
                     } elseif (in_array($operation, ['F06-API-001', 'F06-API-002', 'F06-API-004', 'F06-API-005', 'F06-API-023'], true)) {
                         $read[] = $operation;
+                    } elseif ($operation === 'F06-API-008') {
+                        // Owner disposition 2026-12-11 defers the success path;
+                        // retain the route/permission registry but do not project it as usable.
                     } else {
                         $write[] = $operation;
                     }
@@ -320,7 +323,7 @@ final class AdminIdentity
         }
 
         $receivingRead = array_values(array_intersect($read, ['F06-API-001', 'F06-API-002', 'F06-API-004', 'F06-API-005', 'F06-API-023']));
-        $receivingWrite = array_values(array_intersect($write, ['F06-API-006', 'F06-API-007', 'F06-API-008']));
+        $receivingWrite = array_values(array_intersect($write, ['F06-API-006', 'F06-API-007']));
 
         return ['read_operations' => $read, 'write_operations' => $write,
             'procurement_evidence_types' => $this->procurementEvidenceProjection($user, $mfaValid),
@@ -376,7 +379,7 @@ final class AdminIdentity
                 $result['F14-API-035'][] = $type;
             }
             if ($this->currentPurchasingGrant($user, 'F14-API-036', ['PERM-F06-EVIDENCE-READ', 'PERM-08'],
-                [$parentRead], false, true)) {
+                [$parentRead], false, true) && $type !== 'lot_hold_reason') {
                 $result['F14-API-036'][] = $type;
             }
         }

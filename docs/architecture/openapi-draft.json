@@ -9161,7 +9161,7 @@
       "post": {
         "operationId": "F06-API-008",
         "summary": "Add a source-linked protective lot hold",
-        "description": "Fail-closed pending owner disposition: current F06-007 already creates the exact QC/lot active hold pair, leaving no distinct authorized source branch. No durable effect, evidence consumption, movement or audit is performed.",
+        "description": "Owner decision 2026-12-11 defers the success path until a distinct protective source and eligibility policy are approved. The operation remains fail-closed with POLICY_NOT_APPROVED and no effects. F06-007 systemic consignment protection remains required; no Stage 3 authority.",
         "security": [
           {
             "AdminWebSession": []
@@ -9214,7 +9214,7 @@
         },
         "responses": {
           "200": {
-            "description": "Reserved approved response shape, unreachable while F06-008 returns POLICY_NOT_APPROVED pending owner disposition.",
+            "description": "Reserved contract shape only; unreachable under the 2026-12-11 owner disposition deferring F06-008 success pending distinct source and eligibility policy.",
             "headers": {
               "X-Request-ID": {
                 "required": true,

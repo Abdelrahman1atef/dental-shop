@@ -1078,8 +1078,8 @@
       "path": "/admin/inventory/lots/{id}/block",
       "flags": "A; I,V",
       "request": "`BlockLotInput={source_qc_record_id:id,reason:s500,evidence_id?:id}`",
-      "response": "`POLICY_NOT_APPROVED` — 409, fail-closed pending owner disposition; no success path",
-      "guardsAndTraceability": "Deferred: current F06-007 already creates required exact QC/lot active pair, leaving no distinct authorized source branch. No effect, evidence consumption, movement or audit; F06-009 absent; D-F06-HOLD-01",
+      "response": "`POLICY_NOT_APPROVED` — 409, fail-closed; no success path",
+      "guardsAndTraceability": "Owner decision 2026-12-11 defers success pending a distinct protective source and eligibility policy. Preserve identifier and requirement; no effect or evidence consumption. F06-007 systemic consignment protection remains required; F06-009 absent; D-F06-HOLD-01",
       "sourceLine": 373
     },
     {

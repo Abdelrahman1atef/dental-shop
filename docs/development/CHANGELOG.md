@@ -13,6 +13,15 @@
 
 # Engineering changelog
 
+## 2026-12-11 — F06 final runtime closure
+
+- Recorded owner disposition to defer F06-API-008 success pending a distinct protective source and eligibility policy; retained operation identifier, fail-closed no-effect response and required F06-007 systemic consignment protection.
+- Corrected receive/QC exact replay across staged-proof consumption race with a narrow, freshly authorized completed-result fallback; extended independent MySQL worker evidence to compare saved response headers and payload.
+- Added independent receive/QC replay races, distinct reject-vs-block QC race, actual private-storage I/O grant revocation and deferred hold projection/no-effect tests.
+- Excluded F06-008 from active receiving capability and F14-036 lot-hold content projection while retaining F14 type identity and staged-only evidence semantics.
+- Extended Admin Receiving MSW retry evidence to exercise actual upload transport, exact If-Match/key/body reuse, HTTP 503 recovery and pending-intent fencing.
+- Final isolated-MySQL Laravel suite passed 139/140 with one explicit Firebase emulator skip and 3,625 assertions; focused F06 passed 14/14/587. Admin Web passed 119 tests, with lint/typecheck/format/build, architecture and contract validators passing. Submission is READY_FOR_REVIEW, not F06 DONE; actual multipart upload transport remains unverified. No Stage 3 authority or operational gate closure.
+
 ## 2026-12-10 — F07 PO final bounded runtime evidence
 
 - Added deterministic test-only MySQL barriers for receipt completion between the initial replay probe and state-dependent preflight, plus independent approve/reject and distinct commitment races.
@@ -401,3 +410,10 @@ Added testing and architecture verification standard, source inventory and imple
 - Implemented canonical receiving tables, typed evidence extensions, immutable arrival/QC/hold ledgers, safe read projections, cumulative receipt/QC commands, systemic consignment protection, source-linked lot holds and corresponding Super Admin UI.
 - Updated operation registry, OpenAPI, F06 prerequisite contracts, requirements traceability, task/status/review and test evidence. Local checks are reported in TEST_EVIDENCE; final independent implementation review is pending.
 - F06-003/009 and live release/reinspection remain fail-closed. No Stage 3, unrelated application, Flutter, CI, browser testing, deployment or operational gate closure.
+
+## 2026-12-11 — F06 Stage 2 finite runtime closure
+
+- Corrected exact receipt/QC completed replay across staged-proof consumption races and added independent MySQL competing-QC, in-I/O authorization revocation, F14-036 parent-scope, and deferred F06-008 no-effect coverage.
+- Added targeted ReceivingPanel evidence for exact retry intent/ETag, optional-proof QC, 412 re-evaluation and delayed read-grant loss. Recorded the owner decision deferring F06-008 success pending approved distinct source and eligibility semantics.
+- Local verification: Laravel 139 passed/1 Firebase emulator skip/3,625 assertions; focused F06 14/587; Admin Web 119/11 files; ReceivingPanel 5 focused; contract architecture 7/7; PHP Pint, Admin lint/typecheck/format/build and docs/OpenAPI checks passed. Migration preservation/rollback evidence is carried forward because schema did not change.
+- READY_FOR_REVIEW only. Actual multipart retry transport and the complete late Admin upload/mutation principal/session matrix remain unverified. No Stage 3, CI, browser, deployment, or operational gate closure.

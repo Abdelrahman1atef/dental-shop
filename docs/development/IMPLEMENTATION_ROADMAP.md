@@ -2,7 +2,9 @@
 
 ### F06 Stage 2 corrective implementation status — 2026-12-10
 
-The bounded Stage 2 implementation remains authorized by the owner decision and is being corrected against review baseline `67c3f58219f1fb0f51cd735e513b686081afcfbe`. Preserve the six controlled delta IDs and the accepted F07/PO and ARCH-BASELINE-01 evidence. The current finite source disposition, test evidence and the one unresolved F06-008 source-semantics decision are recorded in [TEST_EVIDENCE](TEST_EVIDENCE.md#f06-stage-2-bounded-synthetic-implementation-2026-12-10) and [REVIEW_FINDINGS](REVIEW_FINDINGS.md#f06-stage-2-focused-implementation-corrections-2026-12-10). No Stage 3 or operational use is authorized.
+The bounded Stage 2 implementation remains authorized; finite runtime closure is tracked against `f5d4e7ab2acd0c12eb4f21106951c06398e5d761`. Preserve the six controlled delta IDs and accepted F07/PO and ARCH-BASELINE-01 evidence. Owner decision 2026-12-11 explicitly defers F06-008 success pending a distinct protective source and eligibility policy; its operation remains registered and fail-closed, while F06-007 systemic protection stays required. Closure tests and status are in [TEST_EVIDENCE](TEST_EVIDENCE.md#f06-stage-2-bounded-synthetic-implementation-2026-12-10) and [REVIEW_FINDINGS](REVIEW_FINDINGS.md#f06-stage-2-focused-implementation-corrections-2026-12-10). No Stage 3 or operational use is authorized.
+
+The final finite runtime correction pass is submitted **READY_FOR_REVIEW**. Current local evidence is recorded in TEST_EVIDENCE: Laravel 139/140 (one emulator skip), Admin Web 119, F06 focused 14/587, ReceivingPanel 5, contracts 7/7. Independent review and execution remain pending; no stage progression follows.
 
 ### Sequence 4/10 — F06 Stage 2 finite design closure (2026-12-10)
 

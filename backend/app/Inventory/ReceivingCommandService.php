@@ -3,9 +3,11 @@
 namespace App\Inventory;
 
 use App\Catalog\CatalogPrivateStorage;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 /** Owns receiving and QC inventory effects under deterministic MySQL locks. */
 final class ReceivingCommandService
@@ -21,7 +23,19 @@ final class ReceivingCommandService
         if ($replay !== null) {
             return $replay;
         }
-        $fingerprint = $this->preflightEvidence($input['source_document_id'], 'receipt_source_document', $reauthorize);
+        try {
+            $fingerprint = $this->preflightEvidence($input['source_document_id'], 'receipt_source_document', $reauthorize);
+        } catch (\Throwable $failure) {
+            if (! $this->isReplayRelevantEvidenceFailure($failure)) {
+                throw $failure;
+            }
+            $replay = $this->replayIfPresent($scope, 'F06-API-006', $key, $hash, $actorId, $reauthorize, true,
+                ['receipt_source_document'], completedOnly: true);
+            if ($replay !== null) {
+                return $replay;
+            }
+            throw $failure;
+        }
 
         return DB::transaction(function () use ($input, $etag, $key, $scope, $hash, $actorId, $reauthorize, $requestId, $fingerprint): array {
             $inserted = DB::table('idempotency_records')->insertOrIgnore(['actor_scope' => $scope, 'operation' => 'F06-API-006',
@@ -147,8 +161,20 @@ final class ReceivingCommandService
             return $replay;
         }
         $fingerprints = [];
-        foreach ($evidenceIds as $evidenceId) {
-            $fingerprints[(string) $evidenceId] = $this->preflightEvidence((string) $evidenceId, 'qc_inspection_record', $reauthorize);
+        try {
+            foreach ($evidenceIds as $evidenceId) {
+                $fingerprints[(string) $evidenceId] = $this->preflightEvidence((string) $evidenceId, 'qc_inspection_record', $reauthorize);
+            }
+        } catch (\Throwable $failure) {
+            if (! $this->isReplayRelevantEvidenceFailure($failure)) {
+                throw $failure;
+            }
+            $replay = $this->replayIfPresent($scope, 'F06-API-007', $key, $hash, $actorId, $reauthorize, false,
+                ['qc_inspection_record'], completedOnly: true);
+            if ($replay !== null) {
+                return $replay;
+            }
+            throw $failure;
         }
 
         return DB::transaction(function () use ($receiptId, $input, $etag, $key, $scope, $hash, $actorId, $reauthorize, $requestId, $fingerprints): array {
@@ -385,10 +411,10 @@ final class ReceivingCommandService
     }
 
     private function replayIfPresent(string $scope, string $operation, string $key, string $hash, string $actorId,
-        callable $reauthorize, bool $hasLocation, array $evidenceTypes = []): ?array
+        callable $reauthorize, bool $hasLocation, array $evidenceTypes = [], bool $completedOnly = false): ?array
     {
         return DB::transaction(function () use ($scope, $operation, $key, $hash, $actorId, $reauthorize,
-            $hasLocation, $evidenceTypes): ?array {
+            $hasLocation, $evidenceTypes, $completedOnly): ?array {
             $idem = DB::table('idempotency_records')->where('actor_scope', $scope)->where('operation', $operation)
                 ->where('request_key', $key)->lockForUpdate()->first();
             if (! $idem) {
@@ -403,6 +429,9 @@ final class ReceivingCommandService
             }
             if (! hash_equals((string) $idem->request_hash, $hash)) {
                 $this->error(409, 'IDEMPOTENCY_CONFLICT');
+            }
+            if ($idem->state !== 'completed' && $completedOnly) {
+                return null;
             }
             if ($idem->state !== 'completed') {
                 $this->error(409, 'REQUEST_IN_PROGRESS');
@@ -440,6 +469,18 @@ final class ReceivingCommandService
             && $mime === $snapshot['evidence']['mime_type'], 503);
 
         return $snapshot;
+    }
+
+    private function isReplayRelevantEvidenceFailure(\Throwable $failure): bool
+    {
+        if ($failure instanceof HttpExceptionInterface) {
+            return in_array($failure->getStatusCode(), [404, 503], true);
+        }
+        if ($failure instanceof HttpResponseException) {
+            return in_array($failure->getResponse()->getStatusCode(), [404, 503], true);
+        }
+
+        return false;
     }
 
     private function sameEvidence(object $evidence, array $fingerprint): bool

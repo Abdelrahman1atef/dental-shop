@@ -52,7 +52,8 @@ $armed = true;
 $probePending = false;
 DB::listen(function (QueryExecuted $query) use (&$armed, &$probePending, $barrierPoint, $barrierPath, $workerId): void {
     $sql = strtolower($query->sql);
-    if ($barrierPoint === 'after-replay-probe' && str_contains($sql, 'idempotency_records')
+    if (in_array($barrierPoint, ['after-replay-probe', 'after-qc-replay-probe'], true)
+        && str_contains($sql, 'idempotency_records')
         && str_contains($sql, 'for update')) {
         $probePending = true;
     }
@@ -69,7 +70,7 @@ DB::listen(function (QueryExecuted $query) use (&$armed, &$probePending, $barrie
     }
 });
 Event::listen(TransactionCommitted::class, function () use (&$probePending, $barrierPoint, $barrierPath, $workerId): void {
-    if (! $probePending || $barrierPoint !== 'after-replay-probe') {
+    if (! $probePending || ! in_array($barrierPoint, ['after-replay-probe', 'after-qc-replay-probe'], true)) {
         return;
     }
     $probePending = false;
@@ -99,6 +100,12 @@ $request = Request::create($input['path'], $method, $parameters, $input['cookies
     'HTTP_X_ADMIN_CSRF' => $input['csrf'], 'CONTENT_TYPE' => $contentType, 'REMOTE_ADDR' => '127.0.0.1',
 ] + $input['headers'], $content);
 $response = $app->make(Kernel::class)->handle($request);
-echo json_encode(['status' => $response->getStatusCode(),
+$headers = [];
+foreach (['ETag', 'Location'] as $header) {
+    if ($response->headers->has($header)) {
+        $headers[$header] = $response->headers->get($header);
+    }
+}
+echo json_encode(['status' => $response->getStatusCode(), 'headers' => $headers,
     'body' => json_decode($response->getContent(), true)], JSON_THROW_ON_ERROR);
 $app->make(Kernel::class)->terminate($request, $response);

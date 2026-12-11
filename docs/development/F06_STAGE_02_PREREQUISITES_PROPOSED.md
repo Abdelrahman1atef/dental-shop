@@ -235,6 +235,10 @@ Later separately authorized Admin Web may project only accepted receiving_access
 
 ## 9. Consolidated bounded owner authorization recorded
 
+### Owner disposition — F06-API-008 success path (2026-12-11)
+
+The explicit owner decision [OWNER_DECISIONS_2026-12-11_F06_FINAL_CLOSURE](../governance/approvals/OWNER_DECISIONS_2026-12-11_F06_FINAL_CLOSURE.md) supersedes the former open source-semantics question: defer F06-API-008 success until a distinct protective source and eligibility policy are approved. Keep the operation identifier and current `409 POLICY_NOT_APPROVED` fail-closed response with no effects. Do not mark it implemented or remove its requirement. F06-007 systemic consignment protection remains required. Successful F06-008 source binding/content is deferred; no Stage 3 authority is granted. The six controlled delta IDs and all exclusions remain unchanged.
+
 Independent review may accept/reject each delta; none implies another or a gated branch.
 
 1. **D-F06-PO-READ-01:** F06-API-023 `GET /api/v1/admin/receiving/purchase-orders/{id}`, A/read, no body/query, exact ReceivingPO/200/404, strong variant ETag using existing PO version only, fully received 404, safe final replay after auth, exact S02 preconditions/errors, PERM-F06-RECEIVING-PO-READ; no PERM-06/07.
