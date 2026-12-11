@@ -4,12 +4,12 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { afterEach, expect, it, vi } from "vitest";
 import { localization } from "@/core/localization";
 import { server } from "@/test/setup";
-import { receivingApi } from "./receivingApi";
 import { ReceivingPanel } from "./ReceivingPanel";
 
 afterEach(() => {
@@ -19,6 +19,12 @@ afterEach(() => {
 
 async function english() {
   await localization.changeLanguage("en");
+}
+
+function lineFieldsets(): HTMLElement[] {
+  return Array.from(document.querySelectorAll("fieldset")).filter((fieldset) =>
+    (fieldset.querySelector("legend")?.textContent ?? "").includes("remaining"),
+  );
 }
 
 it("keeps the unresolved protective hold action unavailable", async () => {
@@ -37,31 +43,14 @@ it("keeps the unresolved protective hold action unavailable", async () => {
   expect(screen.queryByRole("button", { name: /protect lot/i })).toBeNull();
 });
 
-it("retains the same idempotency key and body for uncertain command recovery", async () => {
+it("retains the same idempotency key and multipart body for a multi-line receipt after an uncertain command", async () => {
   await english();
   const keys: string[] = [];
   const etags: Array<string | null> = [];
   const bodies: unknown[] = [];
-  const uploads: Array<{ file: File; type: string; key: string }> = [];
+  const stagings: Array<{ contentType: string; body: string; key: string }> =
+    [];
   let attempt = 0;
-  vi.spyOn(receivingApi, "stage").mockImplementation(
-    async (file, type, key) => {
-      uploads.push({ file, type, key });
-      return {
-        status: 201,
-        body: {
-          status: true,
-          message: "",
-          data: {
-            id: "97",
-            staging_handle: "A".repeat(43),
-            state: "staged",
-            document_type: type,
-          },
-        },
-      } as Awaited<ReturnType<typeof receivingApi.stage>>;
-    },
-  );
   server.use(
     http.get("*/api/v1/admin/receiving/purchase-orders/42", () =>
       HttpResponse.json(
@@ -80,6 +69,13 @@ it("retains the same idempotency key and body for uncertain command recovery", a
                 received_qty: 0,
                 remaining_qty: 3,
               },
+              {
+                id: "82",
+                sku_id: "01ARZ3NDEKTSV4RRFFQ69G5FBW",
+                ordered_qty: 5,
+                received_qty: 0,
+                remaining_qty: 5,
+              },
             ],
           },
         },
@@ -89,7 +85,11 @@ it("retains the same idempotency key and body for uncertain command recovery", a
     http.post(
       "*/api/v1/admin/procurement-evidence/staging",
       async ({ request }) => {
-        await request.arrayBuffer();
+        stagings.push({
+          contentType: request.headers.get("content-type") ?? "",
+          body: await request.text(),
+          key: request.headers.get("Idempotency-Key") ?? "",
+        });
         return HttpResponse.json(
           {
             status: true,
@@ -163,20 +163,35 @@ it("retains the same idempotency key and body for uncertain command recovery", a
   fireEvent.submit(
     screen.getByRole("button", { name: "Stage file" }).closest("form")!,
   );
-  await waitFor(() => expect(uploads).toHaveLength(1));
   await screen.findByText("Evidence staged for this session.");
-  fireEvent.click(screen.getByLabelText("Receive this line"));
-  fireEvent.change(screen.getByLabelText("Quantity"), {
+  const lines = lineFieldsets();
+  expect(lines).toHaveLength(2);
+  const [firstLine, secondLine] = lines;
+  fireEvent.click(within(firstLine).getByLabelText("Receive this line"));
+  fireEvent.change(within(firstLine).getByLabelText("Quantity"), {
     target: { value: "2" },
   });
-  fireEvent.change(screen.getByLabelText("Manufacturer lot"), {
+  fireEvent.change(within(firstLine).getByLabelText("Manufacturer lot"), {
     target: { value: "MFG-LOT-7" },
   });
-  fireEvent.change(screen.getByLabelText("Expiry date"), {
+  fireEvent.change(within(firstLine).getByLabelText("Expiry date"), {
     target: { value: "2027-05-31" },
   });
-  fireEvent.change(screen.getByLabelText("Manufactured date"), {
+  fireEvent.change(within(firstLine).getByLabelText("Manufactured date"), {
     target: { value: "2026-01-31" },
+  });
+  fireEvent.click(within(secondLine).getByLabelText("Receive this line"));
+  fireEvent.change(within(secondLine).getByLabelText("Quantity"), {
+    target: { value: "5" },
+  });
+  fireEvent.change(within(secondLine).getByLabelText("Manufacturer lot"), {
+    target: { value: "MFG-LOT-8" },
+  });
+  fireEvent.change(within(secondLine).getByLabelText("Expiry date"), {
+    target: { value: "2027-06-30" },
+  });
+  fireEvent.change(within(secondLine).getByLabelText("Manufactured date"), {
+    target: { value: "2026-02-28" },
   });
   fireEvent.change(screen.getByLabelText("Actual receipt date and time"), {
     target: { value: "2026-12-10T10:30" },
@@ -214,17 +229,33 @@ it("retains the same idempotency key and body for uncertain command recovery", a
         expiry_date: "2027-05-31",
         manufactured_date: "2026-01-31",
       },
+      {
+        po_line_id: "82",
+        received_qty: 5,
+        manufacturer_lot: "MFG-LOT-8",
+        expiry_date: "2027-06-30",
+        manufactured_date: "2026-02-28",
+      },
     ],
   });
-  expect(uploads).toHaveLength(1);
-  expect(uploads[0].type).toBe("receipt_source_document");
-  expect(uploads[0].key).not.toBe("");
+  expect(stagings).toHaveLength(1);
+  expect(stagings[0].contentType).toMatch(/^multipart\/form-data; boundary=/);
+  expect(stagings[0].key).not.toBe("");
+  expect(stagings[0].body).toContain('name="document_type"');
+  expect(stagings[0].body).toContain("receipt_source_document");
+  expect(stagings[0].body).toContain('name="file"');
+  // jsdom serialises the File part with the placeholder name "blob", so assert the
+  // real part headers and payload instead of the browser-only filename.
+  expect(stagings[0].body).toContain(
+    'Content-Disposition: form-data; name="file"; filename="blob"',
+  );
+  expect(stagings[0].body).toContain("Content-Type: application/pdf");
+  expect(stagings[0].body).toContain("synthetic");
   expect(
     sessionStorage.getItem("dental.admin.receiving.pending.staff:session"),
   ).toBeNull();
   expect(onAuthorizationFailure).not.toHaveBeenCalled();
 });
-
 it("drops a delayed receipt detail response after the detail grant changes", async () => {
   await english();
   let releaseDetail: (() => void) | undefined;
@@ -540,5 +571,337 @@ it("refreshes authorized receipt detail after 412 without repeating the QC inten
   expect(detailReads).toBe(2);
   expect(
     screen.queryByRole("button", { name: "Retry saved request" }),
+  ).toBeNull();
+});
+
+it("drops a staged evidence response that lands after the receipt evidence grant is withdrawn", async () => {
+  await english();
+  let releaseStaging: (() => void) | undefined;
+  const stagingGate = new Promise<void>((resolve) => {
+    releaseStaging = resolve;
+  });
+  let stagingCalls = 0;
+  server.use(
+    http.get("*/api/v1/admin/receiving/purchase-orders/42", () =>
+      HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: {
+            id: "42",
+            status: "committed",
+            version: 4,
+            lines: [
+              {
+                id: "81",
+                sku_id: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+                ordered_qty: 3,
+                received_qty: 0,
+                remaining_qty: 3,
+              },
+            ],
+          },
+        },
+        { headers: { ETag: '"v4-po-42"' } },
+      ),
+    ),
+    http.post(
+      "*/api/v1/admin/procurement-evidence/staging",
+      async ({ request }) => {
+        await request.text();
+        stagingCalls += 1;
+        await stagingGate;
+        return HttpResponse.json(
+          {
+            status: true,
+            message: "",
+            data: {
+              id: "97",
+              staging_handle: "A".repeat(43),
+              state: "staged",
+              document_type: "receipt_source_document",
+            },
+          },
+          { status: 201 },
+        );
+      },
+    ),
+  );
+  const access = {
+    read_operations: ["F06-API-023"],
+    write_operations: ["F06-API-006"],
+    procurement_evidence_types: { "F14-API-034": ["receipt_source_document"] },
+  };
+  const { rerender } = render(
+    <ReceivingPanel scope="staff:session" access={access} />,
+  );
+  fireEvent.change(screen.getByLabelText("Purchase order ID"), {
+    target: { value: "42" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Load" }));
+  await screen.findByText("42 · committed");
+  fireEvent.change(screen.getByLabelText("Evidence file"), {
+    target: {
+      files: [
+        new File(["synthetic"], "source.pdf", { type: "application/pdf" }),
+      ],
+    },
+  });
+  fireEvent.submit(
+    screen.getByRole("button", { name: "Stage file" }).closest("form")!,
+  );
+  await waitFor(() => expect(stagingCalls).toBe(1));
+  rerender(
+    <ReceivingPanel
+      scope="staff:session"
+      access={{ ...access, procurement_evidence_types: {} }}
+    />,
+  );
+  releaseStaging?.();
+  await waitFor(() =>
+    expect(screen.queryByText("Evidence staged for this session.")).toBeNull(),
+  );
+  expect(screen.queryByLabelText("Evidence file")).toBeNull();
+  // Withdrawing the evidence type also resets the loaded order, so nothing can be
+  // received on the strength of the staged proof.
+  expect(
+    screen.queryByRole("button", { name: "Receive into quarantine" }),
+  ).toBeNull();
+  expect(screen.queryByText("42 · committed")).toBeNull();
+});
+
+it("drops a receipt response that lands after the session scope changes", async () => {
+  await english();
+  let releaseReceipt: (() => void) | undefined;
+  const receiptGate = new Promise<void>((resolve) => {
+    releaseReceipt = resolve;
+  });
+  let receiptCalls = 0;
+  server.use(
+    http.get("*/api/v1/admin/receiving/purchase-orders/42", () =>
+      HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: {
+            id: "42",
+            status: "committed",
+            version: 4,
+            lines: [
+              {
+                id: "81",
+                sku_id: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+                ordered_qty: 3,
+                received_qty: 0,
+                remaining_qty: 3,
+              },
+            ],
+          },
+        },
+        { headers: { ETag: '"v4-po-42"' } },
+      ),
+    ),
+    http.get("*/api/v1/admin/receipts", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [],
+        pagination: {
+          current_page: 1,
+          per_page: 30,
+          last_page: 1,
+          total: 0,
+          has_more: false,
+        },
+      }),
+    ),
+    http.post(
+      "*/api/v1/admin/procurement-evidence/staging",
+      async ({ request }) => {
+        await request.text();
+        return HttpResponse.json(
+          {
+            status: true,
+            message: "",
+            data: {
+              id: "97",
+              staging_handle: "A".repeat(43),
+              state: "staged",
+              document_type: "receipt_source_document",
+            },
+          },
+          { status: 201 },
+        );
+      },
+    ),
+    http.post("*/api/v1/admin/receipts", async ({ request }) => {
+      await request.json();
+      receiptCalls += 1;
+      await receiptGate;
+      return HttpResponse.json({
+        status: true,
+        message: "",
+        data: {
+          id: "101",
+          receipt_number: "GRN-101",
+          purchase_order_id: "42",
+          source_document_id: "97",
+          received_at: "2026-12-10T10:00:00Z",
+          status: "qc_pending",
+          version: 1,
+          items: [],
+        },
+      });
+    }),
+  );
+  const access = {
+    read_operations: ["F06-API-023"],
+    write_operations: ["F06-API-006"],
+    procurement_evidence_types: { "F14-API-034": ["receipt_source_document"] },
+  };
+  const { rerender } = render(
+    <ReceivingPanel scope="staff:session" access={access} />,
+  );
+  fireEvent.change(screen.getByLabelText("Purchase order ID"), {
+    target: { value: "42" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Load" }));
+  await screen.findByText("42 · committed");
+  fireEvent.change(screen.getByLabelText("Evidence file"), {
+    target: {
+      files: [
+        new File(["synthetic"], "source.pdf", { type: "application/pdf" }),
+      ],
+    },
+  });
+  fireEvent.submit(
+    screen.getByRole("button", { name: "Stage file" }).closest("form")!,
+  );
+  await screen.findByText("Evidence staged for this session.");
+  const [line] = lineFieldsets();
+  fireEvent.click(within(line).getByLabelText("Receive this line"));
+  fireEvent.change(within(line).getByLabelText("Quantity"), {
+    target: { value: "1" },
+  });
+  fireEvent.change(within(line).getByLabelText("Manufacturer lot"), {
+    target: { value: "MFG-LOT-9" },
+  });
+  fireEvent.change(within(line).getByLabelText("Expiry date"), {
+    target: { value: "2027-07-31" },
+  });
+  fireEvent.change(within(line).getByLabelText("Manufactured date"), {
+    target: { value: "2026-03-31" },
+  });
+  fireEvent.change(screen.getByLabelText("Actual receipt date and time"), {
+    target: { value: "2026-12-10T10:30" },
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Receive into quarantine" }),
+  );
+  await waitFor(() => expect(receiptCalls).toBe(1));
+  rerender(<ReceivingPanel scope="staff:session-2" access={access} />);
+  releaseReceipt?.();
+  await waitFor(() => expect(screen.queryByText("Saved.")).toBeNull());
+  expect(screen.queryByText(/GRN-101/)).toBeNull();
+  expect(
+    sessionStorage.getItem("dental.admin.receiving.pending.staff:session"),
+  ).toBeNull();
+});
+
+it("drops a QC response that lands after the principal changes", async () => {
+  await english();
+  let releaseQc: (() => void) | undefined;
+  const qcGate = new Promise<void>((resolve) => {
+    releaseQc = resolve;
+  });
+  let qcCalls = 0;
+  const receiptData = {
+    id: "101",
+    receipt_number: "GRN-101",
+    purchase_order_id: "42",
+    source_document_id: "97",
+    received_at: "2026-12-10T10:00:00Z",
+    status: "qc_pending",
+    version: 1,
+    items: [
+      {
+        id: "501",
+        goods_receipt_id: "101",
+        po_line_id: "81",
+        lot_id: "601",
+        received_qty: 5,
+        accepted_qty: 0,
+        rejected_qty: 0,
+        qc_summary: {
+          accepted_qty: 0,
+          rejected_qty: 0,
+          blocked_pending_qty: 0,
+          uninspected_qty: 5,
+          unresolved_qty: 5,
+        },
+        qc_records: [],
+      },
+    ],
+  };
+  server.use(
+    http.get("*/api/v1/admin/receipts", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [receiptData],
+        pagination: {
+          current_page: 1,
+          per_page: 30,
+          last_page: 1,
+          total: 1,
+          has_more: false,
+        },
+      }),
+    ),
+    http.get("*/api/v1/admin/receipts/101", () =>
+      HttpResponse.json(
+        { status: true, message: "", data: receiptData },
+        { headers: { ETag: '"v1-receipt-101-v1"' } },
+      ),
+    ),
+    http.post("*/api/v1/admin/receipts/101/qc", async ({ request }) => {
+      await request.json();
+      qcCalls += 1;
+      await qcGate;
+      return HttpResponse.json(
+        { status: true, message: "", data: { ...receiptData, version: 2 } },
+        { headers: { ETag: '"v2-receipt-101-v1"' } },
+      );
+    }),
+  );
+  const access = {
+    read_operations: ["F06-API-004", "F06-API-005"],
+    write_operations: ["F06-API-007"],
+  };
+  const { rerender } = render(
+    <ReceivingPanel scope="staff:qc" access={access} />,
+  );
+  fireEvent.click(
+    await screen.findByRole("button", { name: "GRN-101 · qc_pending" }),
+  );
+  fireEvent.change(await screen.findByLabelText("Receipt line"), {
+    target: { value: "501" },
+  });
+  fireEvent.change(screen.getByLabelText("QC quantity"), {
+    target: { value: "2" },
+  });
+  fireEvent.change(screen.getByLabelText("Reason"), {
+    target: { value: "Seal damaged" },
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Block pending QC quantity" }),
+  );
+  await waitFor(() => expect(qcCalls).toBe(1));
+  rerender(<ReceivingPanel scope="staff:qc-2" access={access} />);
+  releaseQc?.();
+  await waitFor(() => expect(screen.queryByText("Saved.")).toBeNull());
+  expect(screen.queryByText(/Response uncertain/)).toBeNull();
+  expect(
+    sessionStorage.getItem("dental.admin.receiving.pending.staff:qc"),
   ).toBeNull();
 });
