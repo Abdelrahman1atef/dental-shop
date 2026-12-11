@@ -8,6 +8,7 @@ use App\Identity\Customer\AuthenticateCustomer;
 use App\Identity\Customer\CustomerIdentityController;
 use App\Identity\Customer\ResolveFirebaseIdentity;
 use App\Inventory\ReceivingCommandController;
+use App\Inventory\CountReadController;
 use App\Inventory\ReceivingReadController;
 use App\Purchasing\DistributorController;
 use App\Purchasing\DistributorQuoteController;
@@ -93,6 +94,12 @@ if (app()->environment('testing') && config('admin_identity.enabled')) {
         Route::post('receipts', 'receive')->name('F06-API-006');
         Route::post('receipts/{id}/qc', 'inspect')->whereNumber('id')->name('F06-API-007');
         Route::post('inventory/lots/{id}/block', 'blockLot')->whereNumber('id')->name('F06-API-008');
+    });
+    Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(CountReadController::class)->group(function (): void {
+        Route::get('stock-counts', 'counts')->name('F06-API-010');
+        Route::get('stock-counts/{id}', 'count')->whereNumber('id')->name('F06-API-011');
+        Route::get('stock-adjustments', 'adjustments')->name('F06-API-016');
+        Route::get('stock-adjustments/{id}', 'adjustment')->whereNumber('id')->name('F06-API-017');
     });
     Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(DistributorQuoteController::class)->group(function (): void {
         Route::get('distributor-quotes/compare', 'compare')->name('F07-API-009');
