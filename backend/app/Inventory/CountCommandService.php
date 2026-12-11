@@ -69,6 +69,7 @@ final class CountCommandService
         if ($replay !== null) {
             return $replay;
         }
+
         abort_if(trim((string) ($input['reason'] ?? '')) === '', 422);
 
         return DB::transaction(function () use ($countId, $input, $etag, $key, $scope, $hash, $actorId, $reauthorize, $requestId): array {
@@ -80,9 +81,11 @@ final class CountCommandService
             if (hash_equals(CountProjection::countEtag($countId, (int) $count->version), $etag) === false) {
                 $this->error(412, 'VERSION_CONFLICT');
             }
+
             if (in_array($count->status, ['open', 'review'], true) === false) {
                 $this->error(409, 'INVALID_STATE_TRANSITION');
             }
+
             abort_unless((string) $count->counted_by === $actorId, 403);
 
             $lineIds = array_map(static fn (array $item) => (string) $item['line_id'], $input['items']);
@@ -137,9 +140,11 @@ final class CountCommandService
             if (hash_equals(CountProjection::countEtag($countId, (int) $count->version), $etag) === false) {
                 $this->error(412, 'VERSION_CONFLICT');
             }
+
             if ($count->status !== 'open') {
                 $this->error(409, 'INVALID_STATE_TRANSITION');
             }
+
             abort_unless((string) $count->counted_by === $actorId, 403);
 
             $lines = DB::table('stock_count_lines')->where('stock_count_id', $count->id)
@@ -244,6 +249,7 @@ final class CountCommandService
         if (hash_equals((string) $record->request_hash, $hash) === false) {
             $this->error(409, 'IDEMPOTENCY_CONFLICT');
         }
+
         abort_unless($record->state === 'processing' && (int) $inserted === 1, 409, 'REQUEST_IN_PROGRESS');
     }
 
@@ -262,9 +268,11 @@ final class CountCommandService
         if ($record === null) {
             return null;
         }
+
         if (hash_equals((string) $record->request_hash, $hash) === false) {
             $this->error(409, 'IDEMPOTENCY_CONFLICT');
         }
+
         if ($record->state !== 'completed') {
             $this->error(409, 'REQUEST_IN_PROGRESS');
         }
