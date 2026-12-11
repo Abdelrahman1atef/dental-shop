@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -8,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { afterEach, expect, it, vi } from "vitest";
+import { api } from "@/core/api/client";
 import { localization } from "@/core/localization";
 import { server } from "@/test/setup";
 import { ReceivingPanel } from "./ReceivingPanel";
@@ -22,7 +24,9 @@ async function english() {
 }
 
 function lineFieldsets(): HTMLElement[] {
-  return Array.from(document.querySelectorAll("fieldset")).filter((fieldset) =>
+  const card = document.querySelector('[aria-labelledby="receiving-title"]');
+  if (!card) return [];
+  return Array.from(card.querySelectorAll("fieldset")).filter((fieldset) =>
     (fieldset.querySelector("legend")?.textContent ?? "").includes("remaining"),
   );
 }
@@ -129,6 +133,7 @@ it("retains the same idempotency key and multipart body for a multi-line receipt
           });
     }),
   );
+  const mutate = vi.spyOn(api, "mutate");
   const onAuthorizationFailure = vi.fn();
   render(
     <ReceivingPanel
@@ -241,11 +246,26 @@ it("retains the same idempotency key and multipart body for a multi-line receipt
   expect(stagings).toHaveLength(1);
   expect(stagings[0].contentType).toMatch(/^multipart\/form-data; boundary=/);
   expect(stagings[0].key).not.toBe("");
+  // The FormData the real api call received carries the file part and the type,
+  // so dropping either from receivingApi.stage fails here as well as on the wire.
+  const stagingCall = mutate.mock.calls.find(
+    ([, path]) => path === "/admin/procurement-evidence/staging",
+  );
+  const stagingBody = (stagingCall?.[3] as { body?: unknown } | undefined)
+    ?.body;
+  expect(stagingBody).toBeInstanceOf(FormData);
+  const stagingForm = stagingBody as FormData;
+  expect(stagingForm.get("document_type")).toBe("receipt_source_document");
+  const uploaded = stagingForm.get("file");
+  expect(uploaded).toBeInstanceOf(File);
+  expect((uploaded as File).name).toBe("source.pdf");
+  expect((uploaded as File).type).toBe("application/pdf");
   expect(
     sessionStorage.getItem("dental.admin.receiving.pending.staff:session"),
   ).toBeNull();
   expect(onAuthorizationFailure).not.toHaveBeenCalled();
 });
+
 it("drops a delayed receipt detail response after the detail grant changes", async () => {
   await english();
   let releaseDetail: (() => void) | undefined;
@@ -644,6 +664,9 @@ it("drops a staged evidence response that lands after the receipt evidence grant
     />,
   );
   releaseStaging?.();
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
   await waitFor(() =>
     expect(screen.queryByText("Evidence staged for this session.")).toBeNull(),
   );
@@ -783,6 +806,9 @@ it("drops a receipt response that lands after the session scope changes", async 
   await waitFor(() => expect(receiptCalls).toBe(1));
   rerender(<ReceivingPanel scope="staff:session-2" access={access} />);
   releaseReceipt?.();
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
   await waitFor(() => expect(screen.queryByText("Saved.")).toBeNull());
   expect(screen.queryByText(/GRN-101/)).toBeNull();
   expect(
@@ -879,8 +905,11 @@ it("drops a QC response that lands after the principal changes", async () => {
     screen.getByRole("button", { name: "Block pending QC quantity" }),
   );
   await waitFor(() => expect(qcCalls).toBe(1));
-  rerender(<ReceivingPanel scope="staff:qc-2" access={access} />);
+  rerender(<ReceivingPanel scope="owner-2:qc" access={access} />);
   releaseQc?.();
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
   await waitFor(() => expect(screen.queryByText("Saved.")).toBeNull());
   expect(screen.queryByText(/Response uncertain/)).toBeNull();
   expect(
