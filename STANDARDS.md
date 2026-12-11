@@ -1,0 +1,97 @@
+# Engineering Standards
+
+The short version of how this repository is built and shipped. The full rule set lives in
+[`.agents/rules/`](.agents/rules) and the approved specifications under [`docs/`](docs/README.md).
+When this page and a scoped rule file disagree, the scoped rule wins and this page gets fixed.
+
+## Repository layout
+
+| Path | What lives there |
+| --- | --- |
+| `backend/` | Laravel 13 API. Single monolith, one MySQL database. |
+| `admin-web/` | React 19 + TypeScript + Vite admin client. |
+| `customer-web/` | React 19 + TypeScript + Vite customer client. |
+| `customer-mobile/` | Flutter customer app. Keeps its own `.agents/` rules. |
+| `docs/` | Approved specifications, governance registers, delivery notes. |
+| `.agents/` | Agent rules, skills and workflows used while changing code. |
+| `scripts/`, `tools/` | Helper scripts and shared architecture checkers, each with its own tests. |
+
+One feature per application. Do not add a new top-level directory without an owner decision.
+
+## Naming
+
+English for code, identifiers, comments and technical documentation. Arabic for owner-facing
+delivery notes and progress updates.
+
+- Classes and React components: `PascalCase`
+- Functions and variables: `camelCase`
+- Constants: `UPPER_SNAKE_CASE`
+- Database columns, JSON fields, API payload keys: `snake_case`
+- HTTP routes: `kebab-case`
+- Files: follow the local convention of the app you are in (`PascalCase.tsx` for components,
+  `snake_case.php` for PHP classes under `app/`, `snake_case.dart` for Dart files)
+
+Backend is PSR-4 with typed signatures and Pint. Web is TypeScript strict with ESLint and Prettier.
+Flutter keeps its existing analyzer rules and is never auto-formatted as part of a change.
+
+## Branches
+
+Branch from `main`, one branch per change:
+
+```
+<type>/<short-slug>        ci/github-actions, fix/admin-login-redirect, docs/testing-standard
+```
+
+`type` is one of `feat`, `fix`, `chore`, `docs`, `refactor`, `test`, `ci`, `build`, `perf`.
+Keep the slug under about 40 characters, lowercase, hyphenated.
+
+## Commits
+
+Conventional Commits:
+
+```
+<type>(<scope>): <subject>
+```
+
+- `type` as in the branch list above
+- `scope` is the area: `backend`, `admin-web`, `customer-web`, `mobile`, `ci`, `docs`, `tools`
+- `subject` is imperative, lowercase, no trailing period, 72 characters or less
+- Body explains why the change is needed when the subject cannot
+- One logical change per commit
+
+Example: `ci(web): run lint, typecheck, tests and build on every push`
+
+## Merging
+
+Owner instruction of 11 December 2026: work on a branch, let CI pass, merge to `main`, delete the
+branch. No manual review step is required for changes that only touch CI, tooling, documentation or
+formatting. Changes to business behaviour, the API contract or the database still need the approval
+described in `AGENTS.md` and `.agents/rules/global/01-agent-workflow.md`.
+
+Never merge with a red check, and never disable, skip or delete a failing check to get a green run.
+A check that cannot pass needs a written reason in the pull request or commit body.
+
+## Before you push
+
+Run the checks for the area you touched:
+
+| Area | Commands (run inside the app directory) |
+| --- | --- |
+| `backend/` | `vendor/bin/pint --test` then `composer test` |
+| `admin-web/`, `customer-web/` | `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`, `npm run build` |
+| `customer-mobile/` | `flutter analyze` then `flutter test` |
+| `tools/`, `scripts/` | `node --test` on the matching test file |
+
+## Continuous integration
+
+Every push and every pull request runs the checks for the areas it touches:
+
+| Workflow | Trigger paths | Runs |
+| --- | --- | --- |
+| `ci-backend.yml` | `backend/**` | Pint, `composer test` (unit, feature, architecture) on PHP 8.3 |
+| `ci-web.yml` | `admin-web/**`, `customer-web/**` | lint, format check, typecheck, vitest + architecture tests, build, on Node 24 |
+| `ci-mobile.yml` | `customer-mobile/**` | `flutter analyze`, `flutter test` |
+| `foundation.yml` | manual only | the full gate: PHP 8.3 and 8.4 matrix, MySQL integration suite, npm audit, Playwright, OpenAPI contracts |
+
+Path filters keep unrelated changes cheap: a backend commit does not run the web or mobile jobs.
+`foundation.yml` stays the place for the long, manual, whole-repo verification.

@@ -18,4 +18,4 @@
 - Remaining blockers and known limitations
 - Acceptance pending independent review
 
-Use this template when the owner explicitly requests a pull request. The default review handoff records the main commit and its CI results.
+Use this template when the owner explicitly requests a pull request. The default flow is a branch, a green CI run, then a merge to main with the branch deleted; the merge records the CI result.

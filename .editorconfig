@@ -8,3 +8,12 @@ indent_style = space
 indent_size = 2
 [*.php]
 indent_size = 4
+
+[*.{yml,yaml,json}]
+indent_size = 2
+
+[*.dart]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false

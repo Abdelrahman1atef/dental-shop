@@ -1,0 +1,67 @@
+name: CI Web
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'admin-web/**'
+      - 'customer-web/**'
+      - 'tools/architecture/**'
+      - '.github/workflows/ci-web.yml'
+  pull_request:
+    paths:
+      - 'admin-web/**'
+      - 'customer-web/**'
+      - 'tools/architecture/**'
+      - '.github/workflows/ci-web.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ci-web-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: React (${{ matrix.app }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [admin-web, customer-web]
+    defaults:
+      run:
+        working-directory: ${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.12.0'
+          cache: npm
+          cache-dependency-path: ${{ matrix.app }}/package-lock.json
+
+      - name: Pin npm
+        run: npm install --global npm@11.8.0
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Format check
+        run: npm run format:check
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Tests (architecture + unit)
+        run: npm test
+
+      - name: Build
+        run: npm run build
