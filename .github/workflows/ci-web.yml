@@ -28,6 +28,8 @@ jobs:
     name: React (${{ matrix.app }})
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      TZ: Africa/Cairo
     strategy:
       fail-fast: false
       matrix:
