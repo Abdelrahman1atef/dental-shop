@@ -1198,6 +1198,7 @@
             "$ref": "#/components/responses/Admin422ValidationError"
           },
           "409": {
+            "description": "POLICY_NOT_APPROVED; deferred pending owner disposition. No lot, evidence, movement or audit effect is created.",
             "$ref": "#/components/responses/Admin409IdempotencyConflictRequestInProgressInvalidStateTransition"
           },
           "415": {
@@ -8531,6 +8532,15 @@
               ],
               "default": "id"
             }
+          },
+          {
+            "name": "sort_direction",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["asc", "desc"],
+              "default": "desc"
+            }
           }
         ],
         "responses": {
@@ -8620,7 +8630,7 @@
                 "required": true,
                 "schema": {
                   "type": "string",
-                  "pattern": "^\"v[1-9][0-9]*-f06-lot-[1-9][0-9]*\"$"
+                  "pattern": "^\"v[1-9][0-9]*-s[1-9][0-9]*-lot-[1-9][0-9]*-inventory-v1\"$"
                 }
               }
             },
@@ -8745,6 +8755,15 @@
               ],
               "default": "id"
             }
+          },
+          {
+            "name": "sort_direction",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["asc", "desc"],
+              "default": "desc"
+            }
           }
         ],
         "responses": {
@@ -8864,7 +8883,7 @@
                 "required": true,
                 "schema": {
                   "type": "string",
-                  "pattern": "^\"v[1-9][0-9]*-f06-receipt-[1-9][0-9]*\"$"
+                  "pattern": "^\"v[1-9][0-9]*-receipt-[1-9][0-9]*-v1\"$"
                 }
               }
             },
@@ -8972,7 +8991,7 @@
                 "required": true,
                 "schema": {
                   "type": "string",
-                  "pattern": "^\"v[1-9][0-9]*-f06-receipt-[1-9][0-9]*\"$"
+                  "pattern": "^\"v[1-9][0-9]*-receipt-[1-9][0-9]*-v1\"$"
                 }
               }
             },
@@ -9142,6 +9161,7 @@
       "post": {
         "operationId": "F06-API-008",
         "summary": "Add a source-linked protective lot hold",
+        "description": "Fail-closed pending owner disposition: current F06-007 already creates the exact QC/lot active hold pair, leaving no distinct authorized source branch. No durable effect, evidence consumption, movement or audit is performed.",
         "security": [
           {
             "AdminWebSession": []
@@ -9161,7 +9181,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "pattern": "^\"v[1-9][0-9]*-f06-lot-[1-9][0-9]*\"$"
+              "pattern": "^\"v[1-9][0-9]*-s[1-9][0-9]*-lot-[1-9][0-9]*-inventory-v1\"$"
             }
           },
           {
@@ -9194,7 +9214,7 @@
         },
         "responses": {
           "200": {
-            "description": "Updated lot",
+            "description": "Reserved approved response shape, unreachable while F06-008 returns POLICY_NOT_APPROVED pending owner disposition.",
             "headers": {
               "X-Request-ID": {
                 "required": true,
@@ -9207,7 +9227,7 @@
                 "required": true,
                 "schema": {
                   "type": "string",
-                  "pattern": "^\"v[1-9][0-9]*-f06-lot-[1-9][0-9]*\"$"
+                  "pattern": "^\"v[1-9][0-9]*-s[1-9][0-9]*-lot-[1-9][0-9]*-inventory-v1\"$"
                 }
               }
             },
@@ -9306,7 +9326,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "pattern": "^\"v[1-9][0-9]*-f06-receipt-[1-9][0-9]*\"$"
+              "pattern": "^\"v[1-9][0-9]*-receipt-[1-9][0-9]*-v1\"$"
             }
           },
           {
@@ -9352,7 +9372,7 @@
                 "required": true,
                 "schema": {
                   "type": "string",
-                  "pattern": "^\"v[1-9][0-9]*-f06-receipt-[1-9][0-9]*\"$"
+                  "pattern": "^\"v[1-9][0-9]*-receipt-[1-9][0-9]*-v1\"$"
                 }
               }
             },
@@ -12303,7 +12323,8 @@
             "required": [
               "line_id",
               "quantity",
-              "result"
+              "result",
+              "reason"
             ],
             "properties": {
               "line_id": {

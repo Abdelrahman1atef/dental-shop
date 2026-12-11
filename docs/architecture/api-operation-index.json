@@ -1000,7 +1000,7 @@
       "method": "GET",
       "path": "/admin/inventory/lots",
       "flags": "A; L",
-      "request": "`{sku_id?:opaque-sku-public-id,blocked?:bool,expiry_before?:date,search?:s100,sort_by?:enum(id,expiry_date),page?:uint,per_page?:1..100}`",
+      "request": "`{sku_id?:opaque-sku-public-id,blocked?:bool,expiry_before?:date,search?:s100,sort_by?:enum(id,expiry_date),sort_direction?:enum(asc,desc),page?:uint,per_page?:1..100}`",
       "response": "`L(Lot)` — 200",
       "guardsAndTraceability": "opaque SKU public ID projection/filter; receiving-only PERM-08; no movement fields; FR-INV-001; D-F06-GRANT-01",
       "sourceLine": 366
@@ -1013,7 +1013,7 @@
       "flags": "A; -",
       "request": "`{}`",
       "response": "`Lot` — 200",
-      "guardsAndTraceability": "safe lot/stock detail with opaque SKU public ID, active hold identities and version ETag; PERM-08; FR-INV-001; D-F06-HOLD-01",
+      "guardsAndTraceability": "safe lot/stock detail with opaque SKU public ID, active hold identities and composite ETag `v{lots.version}-s{stock_balances.version}-lot-{lot_id}-inventory-v1`; PERM-08; FR-INV-001; D-F06-HOLD-01",
       "sourceLine": 367
     },
     {
@@ -1033,7 +1033,7 @@
       "method": "GET",
       "path": "/admin/receipts",
       "flags": "A; L",
-      "request": "`{purchase_order_id?:id,status?:enum(draft,received,qc_pending,completed,disputed),sort_by?:enum(id,received_at)}`",
+      "request": "`{purchase_order_id?:id,status?:enum(draft,received,qc_pending,completed,disputed),sort_by?:enum(id,received_at),sort_direction?:enum(asc,desc)}`",
       "response": "`L(Receipt)` — 200",
       "guardsAndTraceability": "receipt list projection; PERM-08; pagination; no private evidence content; FR-INV-001",
       "sourceLine": 369
@@ -1045,7 +1045,7 @@
       "path": "/admin/receipts/{id}",
       "flags": "A; -",
       "request": "`{}`",
-      "response": "`Receipt` — 200",
+      "response": "`Canonical Receipt detail + version-bound qc_summary + detail-only qc_records` — 200",
       "guardsAndTraceability": "canonical Receipt detail retains source_document_id and adds QC summary/records; PERM-08; version ETag; evidence ID grants no metadata/content access; FR-INV-001",
       "sourceLine": 370
     },
@@ -1056,7 +1056,7 @@
       "path": "/admin/receipts",
       "flags": "A; I,V,G",
       "request": "`ReceiptInput`",
-      "response": "`Receipt` — 201 (existing 200 if specified)",
+      "response": "`Canonical Receipt command projection + qc_summary` — 201",
       "guardsAndTraceability": "committed PO; typed source document; cumulative allocation guard; new lot per receipt line; actual quantity quarantined; immutable arrival movement; no cost fields; parent PO ETag; idempotency/audit/atomicity; FR-INV-001; PERM-08; D-F06-LOCK-01",
       "sourceLine": 371
     },
@@ -1066,9 +1066,9 @@
       "method": "POST",
       "path": "/admin/receipts/{id}/qc",
       "flags": "A; I,V,G",
-      "request": "`QCInput`",
-      "response": "`Receipt` — 200",
-      "guardsAndTraceability": "QC role PERM-09; receipt-only QC XOR; reject and quantity-block only; cumulative ≤ received; block creates exact-receipt systemic consignment protection and reclassifies released quantities; live release fail-closed; FR-INV-001; D-F06-QC-XOR-01",
+      "request": "`QCInput (reject/block reason required)`",
+      "response": "`Canonical Receipt + version-bound qc_summary` — 200",
+      "guardsAndTraceability": "QC role PERM-09; same-role typed evidence grant when supplied; reject and quantity-block only; cumulative ≤ received; block creates exact-receipt systemic consignment protection and reclassifies released quantities once per affected balance; live release fail-closed; FR-INV-001; D-F06-QC-XOR-01",
       "sourceLine": 372
     },
     {
@@ -1078,8 +1078,8 @@
       "path": "/admin/inventory/lots/{id}/block",
       "flags": "A; I,V",
       "request": "`BlockLotInput={source_qc_record_id:id,reason:s500,evidence_id?:id}`",
-      "response": "`Lot` — 200",
-      "guardsAndTraceability": "source-linked single-lot protective hold; QC PERM-09; immutable event/active projection; overlap by source allowed; no quantity mutation/movement; F06-009 remains default-deny; D-F06-HOLD-01",
+      "response": "`POLICY_NOT_APPROVED` — 409, fail-closed pending owner disposition; no success path",
+      "guardsAndTraceability": "Deferred: current F06-007 already creates required exact QC/lot active pair, leaving no distinct authorized source branch. No effect, evidence consumption, movement or audit; F06-009 absent; D-F06-HOLD-01",
       "sourceLine": 373
     },
     {

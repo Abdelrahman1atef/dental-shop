@@ -757,7 +757,7 @@ final class ProcurementQuotesMySqlTest extends TestCase
     public function test_f06_receipt_projection_preserves_opaque_sku_source_evidence_and_idempotency(): void
     {
         [$poId, $poLineId, $skuPublicId, $orderedQty] = $this->committedReceivingOrder(5);
-        $permissions = ['PERM-08', 'PERM-F06-RECEIVING-PO-READ', 'PERM-F06-EVIDENCE-STAGE', 'F06-API-001', 'F06-API-023', 'F06-API-006', 'F06-API-005', 'F14-API-034'];
+        $permissions = ['PERM-08', 'PERM-F06-RECEIVING-PO-READ', 'PERM-F06-EVIDENCE-STAGE', 'F06-API-001', 'F06-API-004', 'F06-API-023', 'F06-API-006', 'F06-API-005', 'F14-API-034'];
         $this->loginStaff($permissions);
         $po = $this->exchange('GET', self::BASE.'/receiving/purchase-orders/'.$poId)->assertOk();
         $po->assertJsonPath('data.lines.0.sku_id', $skuPublicId);
@@ -769,6 +769,21 @@ final class ProcurementQuotesMySqlTest extends TestCase
         $body = ['purchase_order_id' => $poId, 'source_document_id' => $evidenceId,
             'received_at' => now('UTC')->subSecond()->format('Y-m-d\\TH:i:s\\Z'),
             'items' => [['po_line_id' => $poLineId, 'received_qty' => 2]]];
+        $invalidInputs = [
+            array_replace($body, ['received_at' => '2026-02-30T10:00:00Z']),
+            array_replace($body, ['received_at' => now('UTC')->addMinute()->format('Y-m-d\\TH:i:s\\Z')]),
+            array_replace($body, ['received_at' => '2026-01-01T10:00:00+00:00']),
+            ['purchase_order_id' => $poId, 'source_document_id' => $evidenceId,
+                'received_at' => $body['received_at'], 'items' => [['po_line_id' => $poLineId,
+                    'received_qty' => 2, 'expiry_date' => '2025-02-30']]],
+        ];
+        foreach ($invalidInputs as $invalidInput) {
+            $this->exchange('POST', self::BASE.'/receipts', $invalidInput, [
+                'HTTP_IF_MATCH' => $po->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(),
+            ])->assertUnprocessable();
+        }
+        $this->assertSame(0, DB::table('goods_receipts')->where('purchase_order_id', $poId)->count());
+        $this->assertSame('staged', DB::table('procurement_evidence_staging')->where('evidence_id', $evidenceId)->value('state'));
         $key = (string) Str::uuid();
         $headers = ['HTTP_IF_MATCH' => $po->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => $key];
         $received = $this->exchange('POST', self::BASE.'/receipts', $body, $headers);
@@ -789,6 +804,83 @@ final class ProcurementQuotesMySqlTest extends TestCase
             'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertStatus(409)->assertJsonPath('code', 'ALLOCATION_EXCEEDED');
         $this->assertSame(1, DB::table('goods_receipts')->where('purchase_order_id', $poId)->count());
         $this->assertSame('staged', DB::table('procurement_evidence_staging')->where('evidence_id', $secondStage->json('data.id'))->value('state'));
+        $thirdStage = $this->multipart('POST', self::BASE.'/procurement-evidence/staging', ['document_type' => 'receipt_source_document'],
+            UploadedFile::fake()->createWithContent('receipt-final.pdf', self::validPdf()), ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $finalReceipt = $this->exchange('POST', self::BASE.'/receipts', array_replace($body, [
+            'source_document_id' => (string) $thirdStage->json('data.id'),
+            'items' => [['po_line_id' => $poLineId, 'received_qty' => 3]],
+        ]), ['HTTP_IF_MATCH' => $freshPO->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $receiptIdsDefault = array_column($this->exchange('GET', self::BASE.'/receipts')->assertOk()->json('data'), 'id');
+        $receiptIdsAsc = array_column($this->exchange('GET', self::BASE.'/receipts?sort_direction=asc')->assertOk()->json('data'), 'id');
+        $this->assertSame([(string) $finalReceipt->json('data.id'), (string) $received->json('data.id')], $receiptIdsDefault);
+        $this->assertSame(array_reverse($receiptIdsDefault), $receiptIdsAsc);
+        $lotIdsDefault = array_column($this->exchange('GET', self::BASE.'/inventory/lots?sku_id='.$skuPublicId)->assertOk()->json('data'), 'id');
+        $lotIdsAsc = array_column($this->exchange('GET', self::BASE.'/inventory/lots?sku_id='.$skuPublicId.'&sort_direction=asc')->assertOk()->json('data'), 'id');
+        $this->assertSame([(string) $finalReceipt->json('data.items.0.lot_id'), (string) $received->json('data.items.0.lot_id')], $lotIdsDefault);
+        $this->assertSame(array_reverse($lotIdsDefault), $lotIdsAsc);
+    }
+
+    public function test_f06_qc_projection_is_truthful_and_replay_returns_the_original_safe_result(): void
+    {
+        [$poId, $poLineId] = $this->committedReceivingOrder(5);
+        $this->loginStaff(['PERM-08', 'PERM-09', 'PERM-F06-RECEIVING-PO-READ', 'PERM-F06-EVIDENCE-STAGE',
+            'F06-API-023', 'F06-API-004', 'F06-API-006', 'F06-API-005', 'F06-API-007', 'F14-API-034']);
+        $po = $this->exchange('GET', self::BASE.'/receiving/purchase-orders/'.$poId)->assertOk();
+        $source = $this->multipart('POST', self::BASE.'/procurement-evidence/staging', ['document_type' => 'receipt_source_document'],
+            UploadedFile::fake()->createWithContent('qc-projection-source.pdf', self::validPdf()),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $receipt = $this->exchange('POST', self::BASE.'/receipts', ['purchase_order_id' => $poId,
+            'source_document_id' => (string) $source->json('data.id'),
+            'received_at' => now('UTC')->subSecond()->format('Y-m-d\\TH:i:s\\Z'),
+            'items' => [['po_line_id' => $poLineId, 'received_qty' => 5]]],
+            ['HTTP_IF_MATCH' => $po->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $receiptId = (string) $receipt->json('data.id');
+        $lineId = (string) $receipt->json('data.items.0.id');
+        $originalEtag = $receipt->headers->get('ETag');
+        $rejectTwo = ['items' => [['line_id' => $lineId, 'quantity' => 2, 'result' => 'reject', 'reason' => 'Two failed units']]];
+        foreach ([
+            ['items' => [['line_id' => $lineId, 'quantity' => 1, 'result' => 'reject']]],
+            ['items' => [['line_id' => $lineId, 'quantity' => 1, 'result' => 'block', 'reason' => '   ']]],
+        ] as $invalidQC) {
+            $this->exchange('POST', self::BASE.'/receipts/'.$receiptId.'/qc', $invalidQC, [
+                'HTTP_IF_MATCH' => $originalEtag, 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(),
+            ])->assertUnprocessable();
+        }
+        $this->assertSame(0, DB::table('qc_records')->where('receipt_line_id', $lineId)->count());
+        $firstKey = (string) Str::uuid();
+        $first = $this->exchange('POST', self::BASE.'/receipts/'.$receiptId.'/qc', $rejectTwo, [
+            'HTTP_IF_MATCH' => $originalEtag, 'HTTP_IDEMPOTENCY_KEY' => $firstKey,
+        ])->assertOk();
+        $this->assertSame(['accepted_qty' => 0, 'rejected_qty' => 2, 'blocked_pending_qty' => 0,
+            'uninspected_qty' => 3, 'unresolved_qty' => 3], $first->json('data.items.0.qc_summary'));
+        $this->assertSame(0, $first->json('data.items.0.accepted_qty'));
+        $this->assertSame(2, $first->json('data.items.0.rejected_qty'));
+        $this->assertArrayNotHasKey('qc_records', $first->json('data.items.0'));
+        $detail = $this->exchange('GET', self::BASE.'/receipts/'.$receiptId)->assertOk();
+        $this->assertSame($first->json('data.items.0.qc_summary'), $detail->json('data.items.0.qc_summary'));
+        $this->assertCount(1, $detail->json('data.items.0.qc_records'));
+        $this->assertArrayNotHasKey('qc_summary', $this->exchange('GET', self::BASE.'/receipts')->assertOk()->json('data.0.items.0'));
+
+        $rejectThree = ['items' => [['line_id' => $lineId, 'quantity' => 3, 'result' => 'reject', 'reason' => 'Remaining failed units']]];
+        $terminal = $this->exchange('POST', self::BASE.'/receipts/'.$receiptId.'/qc', $rejectThree, [
+            'HTTP_IF_MATCH' => $detail->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(),
+        ])->assertOk();
+        $this->assertSame('completed', $terminal->json('data.status'));
+        $this->assertSame(['accepted_qty' => 0, 'rejected_qty' => 5, 'blocked_pending_qty' => 0,
+            'uninspected_qty' => 0, 'unresolved_qty' => 0], $terminal->json('data.items.0.qc_summary'));
+
+        $replay = $this->exchange('POST', self::BASE.'/receipts/'.$receiptId.'/qc', $rejectTwo, [
+            'HTTP_IF_MATCH' => $originalEtag, 'HTTP_IDEMPOTENCY_KEY' => $firstKey,
+        ])->assertOk();
+        $this->assertJsonStringEqualsJsonString($first->getContent(), $replay->getContent());
+        $this->assertSame($first->headers->get('ETag'), $replay->headers->get('ETag'));
+        $this->assertSame(2, DB::table('qc_records')->whereIn('receipt_line_id', [$lineId])->count());
+        $this->assertSame(3, DB::table('stock_movements')->where('lot_id', $receipt->json('data.items.0.lot_id'))->count());
+        $this->assertSame(5, (int) DB::table('stock_balances')->where('lot_id', $receipt->json('data.items.0.lot_id'))
+            ->selectRaw('released_qty + quarantine_qty + blocked_qty AS total')->value('total'));
+
+        DB::table('receipt_lines')->where('id', $lineId)->update(['rejected_qty' => 4]);
+        $this->exchange('GET', self::BASE.'/receipts/'.$receiptId)->assertStatus(500);
     }
 
     public function test_f06_independent_receipt_race_cannot_exceed_the_committed_quantity(): void
@@ -807,10 +899,13 @@ final class ProcurementQuotesMySqlTest extends TestCase
         foreach ($stages as $index => $evidenceId) {
             $requests[] = ['method' => 'POST', 'path' => self::BASE.'/receipts', 'body' => [
                 'purchase_order_id' => $poId, 'source_document_id' => (string) $evidenceId,
-                'received_at' => now('UTC')->subSecond()->format('Y-m-d\\TH:i:s\\Z'),
+                // Workers may boot slowly during a full MySQL suite; keep the
+                // actual arrival safely in the past to test the race, not clock drift.
+                'received_at' => now('UTC')->subMinutes(2)->format('Y-m-d\\TH:i:s\\Z'),
                 'items' => [['po_line_id' => $poLineId, 'received_qty' => 3]],
             ], 'headers' => ['HTTP_IF_MATCH' => $po->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()],
-                'cookies' => $this->cookies, 'csrf' => $this->cookies[AdminIdentity::CSRF], 'barrier_point' => 'session'];
+                'cookies' => $this->cookies, 'csrf' => $this->cookies[AdminIdentity::CSRF], 'barrier_point' => 'session',
+                'private_root' => $this->storageRoot];
         }
         $workers = $this->startWorkers($requests);
         try {
@@ -921,51 +1016,56 @@ final class ProcurementQuotesMySqlTest extends TestCase
         $first = $receipt->json('data.items.0');
         $second = $receipt->json('data.items.1');
 
-        // Isolated fixture represents an existing QC block without a hold projection,
-        // allowing the separately authorized F06-008 path to be exercised.
-        $qcIds = [];
-        foreach ([$first, $first] as $index => $line) {
-            $qcIds[] = (string) DB::table('qc_records')->insertGetId([
-                'created_at' => now(), 'receipt_line_id' => $line['id'], 'return_line_id' => null,
-                'quantity' => 1, 'result' => 'block', 'reason' => 'Synthetic source finding '.$index,
-                'inspected_by' => $this->staffIds[0], 'inspected_at' => now(), 'operation_key' => 'fixture:qc:'.Str::uuid(), 'evidence_id' => null,
-            ]);
-        }
-        $initialMovements = DB::table('stock_movements')->whereIn('lot_id', [$first['lot_id'], $second['lot_id']])->count();
-        foreach ($qcIds as $index => $qcId) {
-            $lot = $this->exchange('GET', self::BASE.'/inventory/lots/'.$first['lot_id'])->assertOk();
-            $this->exchange('POST', self::BASE.'/inventory/lots/'.$first['lot_id'].'/block', [
-                'source_qc_record_id' => $qcId, 'reason' => 'Protective source-linked hold '.($index + 1),
-            ], ['HTTP_IF_MATCH' => $lot->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertOk();
-        }
-        $this->assertSame($initialMovements, DB::table('stock_movements')->whereIn('lot_id', [$first['lot_id'], $second['lot_id']])->count());
-        $this->assertSame(2, DB::table('lot_active_holds')->where('lot_id', $first['lot_id'])->count());
-
-        // This is the explicitly isolated synthetic release policy fixture: its
-        // movement seeds an already released quantity for the systemic hold test.
-        DB::table('stock_balances')->where('lot_id', $first['lot_id'])->update(['released_qty' => 1, 'quarantine_qty' => 1]);
+        // This isolated policy fixture seeds already released stock with a matching
+        // immutable movement and balance version before systemic QC protection.
+        DB::table('stock_balances')->where('lot_id', $first['lot_id'])->update([
+            'released_qty' => 1, 'quarantine_qty' => 1, 'version' => DB::raw('version + 1')]);
         DB::table('stock_movements')->insert(['created_at' => now(), 'lot_id' => $first['lot_id'], 'sku_id' => $this->skuIds[0],
             'movement_type' => 'fixture_release', 'released_delta' => 1, 'quarantine_delta' => -1, 'blocked_delta' => 0,
             'source_type' => 'receipt_line', 'source_id' => $first['id'], 'operation_key' => 'fixture:release:'.Str::uuid(),
             'actor_admin_id' => $this->staffIds[0], 'occurred_at' => now(), 'reason' => 'Approved isolated policy fixture']);
         $receiptRead = $this->exchange('GET', self::BASE.'/receipts/'.$receiptId)->assertOk();
-        $qcEvidence = $this->multipart('POST', self::BASE.'/procurement-evidence/staging', ['document_type' => 'qc_inspection_record'],
-            UploadedFile::fake()->createWithContent('qc-systemic.pdf', self::validPdf()), ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
-        $qc = $this->exchange('POST', self::BASE.'/receipts/'.$receiptId.'/qc', ['items' => [[
-            'line_id' => $second['id'], 'quantity' => 1, 'result' => 'block', 'reason' => 'Systemic consignment finding',
-            'evidence_id' => (string) $qcEvidence->json('data.id'),
-        ]]], ['HTTP_IF_MATCH' => $receiptRead->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertOk();
-        $systemQcId = (string) DB::table('qc_records')->where('evidence_id', $qcEvidence->json('data.id'))->value('id');
-        $this->assertSame(2, DB::table('lot_active_holds')->where('source_qc_record_id', $systemQcId)->count());
+        $qc = $this->exchange('POST', self::BASE.'/receipts/'.$receiptId.'/qc', ['items' => [
+            ['line_id' => $second['id'], 'quantity' => 1, 'result' => 'block', 'reason' => 'Second line systemic finding'],
+            ['line_id' => $first['id'], 'quantity' => 1, 'result' => 'block', 'reason' => 'First line systemic finding'],
+        ]], ['HTTP_IF_MATCH' => $receiptRead->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertOk();
+        $systemQcIds = DB::table('qc_records')->whereIn('receipt_line_id', [$first['id'], $second['id']])->orderBy('id')->pluck('id')->map('strval');
+        $this->assertSame(2, $systemQcIds->count());
+        foreach ($systemQcIds as $systemQcId) {
+            $this->assertSame(2, DB::table('lot_active_holds')->where('source_qc_record_id', $systemQcId)->count());
+        }
         $this->assertSame(0, (int) DB::table('stock_balances')->where('lot_id', $first['lot_id'])->value('released_qty'));
         $this->assertSame(1, (int) DB::table('stock_balances')->where('lot_id', $first['lot_id'])->value('blocked_qty'));
         $this->assertSame(1, (int) DB::table('stock_balances')->where('lot_id', $first['lot_id'])->value('quarantine_qty'));
-        $this->assertSame(3, DB::table('lot_active_holds')->where('lot_id', $first['lot_id'])->count());
+        $this->assertSame(2, DB::table('lot_active_holds')->where('lot_id', $first['lot_id'])->count());
+        $this->assertSame(2, DB::table('lot_active_holds')->where('lot_id', $second['lot_id'])->count());
         $this->assertSame('qc_pending', $qc->json('data.status'));
+        $this->assertSame(1, $qc->json('data.items.0.qc_summary.blocked_pending_qty'));
+        $this->assertSame(1, $qc->json('data.items.0.qc_summary.uninspected_qty'));
+        $this->assertSame(2, $qc->json('data.items.0.qc_summary.unresolved_qty'));
+        $this->assertSame(1, $qc->json('data.items.1.qc_summary.blocked_pending_qty'));
+        $this->assertSame(1, $qc->json('data.items.1.qc_summary.uninspected_qty'));
         $this->assertSame(2, $qc->json('data.items.1.qc_summary.unresolved_qty'));
         $this->assertSame(4, DB::table('stock_movements')->whereIn('lot_id', [$first['lot_id'], $second['lot_id']])->count());
         $this->assertSame(4, (int) DB::table('stock_balances')->whereIn('lot_id', [$first['lot_id'], $second['lot_id']])
             ->selectRaw('SUM(released_qty + quarantine_qty + blocked_qty) AS total')->value('total'));
+        $this->assertSame(3, (int) DB::table('stock_balances')->where('lot_id', $first['lot_id'])->value('version'));
+        $this->assertSame(3, (int) DB::table('lots')->where('id', $first['lot_id'])->value('version'));
+        $this->assertSame(3, (int) DB::table('lots')->where('id', $second['lot_id'])->value('version'));
+        foreach ($systemQcIds as $systemQcId) {
+            $lotRead = $this->exchange('GET', self::BASE.'/inventory/lots/'.$first['lot_id'])->assertOk();
+            $this->assertSame('"v3-s3-lot-'.$first['lot_id'].'-inventory-v1"', $lotRead->headers->get('ETag'));
+            $holdCount = DB::table('lot_hold_events')->count();
+            $movementCount = DB::table('stock_movements')->count();
+            $this->exchange('POST', self::BASE.'/inventory/lots/'.$first['lot_id'].'/block', [
+                'source_qc_record_id' => (string) $systemQcId, 'reason' => 'Duplicate source reason',
+            ], ['HTTP_IF_MATCH' => $lotRead->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])
+                ->assertStatus(409)->assertJsonPath('code', 'POLICY_NOT_APPROVED');
+            $this->assertSame($holdCount, DB::table('lot_hold_events')->count());
+            $this->assertSame($movementCount, DB::table('stock_movements')->count());
+        }
+        $this->assertSame(0, $this->exchange('GET', self::BASE.'/inventory/lots/'.$first['lot_id'])->json('data.stock.available_qty'));
+        $this->assertSame(2, $this->exchange('GET', self::BASE.'/inventory/lots/'.$first['lot_id'])->json('data.stock.physical_qty'));
         $this->assertSame(26, strlen($secondSkuPublicId));
         $this->assertSame($secondSkuPublicId, $this->exchange('GET', self::BASE.'/inventory/lots/'.$second['lot_id'])->assertOk()->json('data.sku_id'));
     }
@@ -1622,8 +1722,8 @@ final class ProcurementQuotesMySqlTest extends TestCase
             usleep(1000);
         } while (microtime(true) < $deadline);
         $workers = compact('input', 'barrierPath', 'processes', 'pipes');
-        $this->releaseWorkers($workers);
-        $this->fail('Independent procurement workers did not reach the session barrier.');
+        $diagnostics = $this->releaseWorkers($workers);
+        $this->fail('Independent procurement workers did not reach the session barrier: '.json_encode($diagnostics));
     }
 
     private function collectWorkers(array $workers): array
@@ -1649,13 +1749,15 @@ final class ProcurementQuotesMySqlTest extends TestCase
         return $results;
     }
 
-    private function releaseWorkers(array $workers): void
+    private function releaseWorkers(array $workers): array
     {
         file_put_contents($workers['barrierPath'].DIRECTORY_SEPARATOR.'release', 'release', LOCK_EX);
         file_put_contents($workers['barrierPath'].DIRECTORY_SEPARATOR.'release-probe', 'release', LOCK_EX);
+        $diagnostics = [];
         foreach ($workers['processes'] as $id => $process) {
-            stream_get_contents($workers['pipes'][$id][1]);
-            stream_get_contents($workers['pipes'][$id][2]);
+            $stdout = stream_get_contents($workers['pipes'][$id][1]);
+            $stderr = stream_get_contents($workers['pipes'][$id][2]);
+            $diagnostics[$id] = ['stdout' => $stdout, 'stderr' => $stderr];
             fclose($workers['pipes'][$id][1]);
             fclose($workers['pipes'][$id][2]);
             proc_close($process);
@@ -1665,6 +1767,8 @@ final class ProcurementQuotesMySqlTest extends TestCase
             @unlink($path);
         }
         @rmdir($workers['barrierPath']);
+
+        return $diagnostics;
     }
 
     /** @return array{id:string,source_id:string,submitted_etag:string,owner_cookies:array,maker_cookies:array} */

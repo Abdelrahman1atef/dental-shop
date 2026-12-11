@@ -366,15 +366,16 @@ final class AdminIdentity
             'qc_inspection_record' => ['PERM-09', 'F06-API-007', 'F06-API-005'],
             'lot_hold_reason' => ['PERM-09', 'F06-API-008', 'F06-API-002'],
         ];
-        foreach ($f06Types as $type => [$parentPermission, $parentWrite, $parentRead]) {
-            foreach ([['F14-API-034', 'PERM-F06-EVIDENCE-STAGE', $parentWrite],
-                ['F14-API-035', 'PERM-F06-EVIDENCE-READ', $parentRead]] as [$operation, $evidencePermission, $parentOperation]) {
-                if ($this->currentPurchasingGrant($user, $operation, [$evidencePermission, $parentPermission],
-                    [$parentOperation], false, true)) {
-                    $result[$operation][] = $type;
-                }
+        foreach ($f06Types as $type => [$writePermission, $parentWrite, $parentRead]) {
+            if ($this->currentPurchasingGrant($user, 'F14-API-034', ['PERM-F06-EVIDENCE-STAGE', $writePermission],
+                [$parentWrite], false, true)) {
+                $result['F14-API-034'][] = $type;
             }
-            if ($this->currentPurchasingGrant($user, 'F14-API-036', ['PERM-F06-EVIDENCE-READ', $parentPermission],
+            if ($this->currentPurchasingGrant($user, 'F14-API-035', ['PERM-F06-EVIDENCE-READ', 'PERM-08'],
+                [$parentRead], false, true)) {
+                $result['F14-API-035'][] = $type;
+            }
+            if ($this->currentPurchasingGrant($user, 'F14-API-036', ['PERM-F06-EVIDENCE-READ', 'PERM-08'],
                 [$parentRead], false, true)) {
                 $result['F14-API-036'][] = $type;
             }

@@ -1,0 +1,89 @@
+<?php
+
+namespace App\Inventory;
+
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+/** Shared invariant checked projections for receiving and stock representations. */
+final class InventoryProjection
+{
+    public function receipt(object $receipt, bool $detail, bool $command = false): array
+    {
+        $items = DB::table('receipt_lines')->where('goods_receipt_id', $receipt->id)->orderBy('id')->get();
+        $dto = ['id' => (string) $receipt->id, 'receipt_number' => $receipt->receipt_number,
+            'purchase_order_id' => (string) $receipt->purchase_order_id, 'source_document_id' => (string) $receipt->source_document_id,
+            'received_at' => Carbon::parse($receipt->received_at, 'UTC')->format('Y-m-d\\TH:i:s.u\\Z'),
+            'status' => $receipt->status, 'version' => (int) $receipt->version,
+            'items' => $items->map(function ($line) use ($detail, $command): array {
+                $result = ['id' => (string) $line->id, 'goods_receipt_id' => (string) $line->goods_receipt_id,
+                    'po_line_id' => (string) $line->po_line_id, 'lot_id' => (string) $line->lot_id,
+                    'received_qty' => (int) $line->received_qty, 'accepted_qty' => (int) $line->accepted_qty,
+                    'rejected_qty' => (int) $line->rejected_qty];
+                if ($detail || $command) {
+                    $records = DB::table('qc_records')->where('receipt_line_id', $line->id)->orderBy('id')->get();
+                    $accepted = (int) $records->where('result', 'release')->sum('quantity');
+                    $rejected = (int) $records->where('result', 'reject')->sum('quantity');
+                    $blocked = (int) $records->where('result', 'block')->sum('quantity');
+                    $allocated = $accepted + $rejected + $blocked;
+                    $uninspected = (int) $line->received_qty - $allocated;
+                    abort_unless($line->received_qty >= 0 && $line->accepted_qty >= 0 && $line->rejected_qty >= 0
+                        && $accepted === (int) $line->accepted_qty && $rejected === (int) $line->rejected_qty
+                        && $allocated <= (int) $line->received_qty && $uninspected >= 0, 500);
+                    if ($detail) {
+                        $result['qc_records'] = $records->map(fn ($record) => ['id' => (string) $record->id,
+                            'quantity' => (int) $record->quantity, 'result' => $record->result,
+                            'inspected_at' => Carbon::parse($record->inspected_at, 'UTC')->format('Y-m-d\\TH:i:s.u\\Z')])->all();
+                    }
+                    $result['qc_summary'] = ['accepted_qty' => $accepted, 'rejected_qty' => $rejected,
+                        'blocked_pending_qty' => $blocked, 'uninspected_qty' => $uninspected,
+                        'unresolved_qty' => $uninspected + $blocked];
+                }
+
+                return $result;
+            })->all()];
+
+        return $dto;
+    }
+
+    public function lot(object $row): array
+    {
+        abort_unless($row->balance_id !== null && (int) $row->released_qty >= 0 && (int) $row->quarantine_qty >= 0
+            && (int) $row->blocked_qty >= 0 && (int) $row->reserved_qty >= 0
+            && (int) $row->reserved_qty <= (int) $row->released_qty, 500);
+        $released = (int) $row->released_qty;
+        $quarantine = (int) $row->quarantine_qty;
+        $blocked = (int) $row->blocked_qty;
+
+        return ['id' => (string) $row->id, 'sku_id' => (string) $row->public_id, 'internal_code' => $row->internal_code,
+            'manufacturer_lot' => $row->manufacturer_lot, 'expiry_date' => $row->expiry_date,
+            'manufactured_date' => $row->manufactured_date, 'blocked' => (bool) $row->blocked,
+            'block_reason' => $row->block_reason, 'version' => (int) $row->version,
+            'stock' => ['id' => (string) $row->balance_id, 'lot_id' => (string) $row->id,
+                'released_qty' => $released, 'quarantine_qty' => $quarantine, 'blocked_qty' => $blocked,
+                'reserved_qty' => (int) $row->reserved_qty, 'version' => (int) $row->balance_version,
+                'physical_qty' => $released + $quarantine + $blocked,
+                'available_qty' => (bool) $row->blocked ? 0 : $released - (int) $row->reserved_qty]];
+    }
+
+    public function lotRow(string $lotId): object
+    {
+        $row = DB::table('lots as l')->join('skus as s', 's.id', '=', 'l.sku_id')
+            ->join('stock_balances as b', 'b.lot_id', '=', 'l.id')->where('l.id', $lotId)
+            ->first(['l.*', 's.public_id', 'b.id as balance_id', 'b.released_qty', 'b.quarantine_qty', 'b.blocked_qty',
+                'b.reserved_qty', 'b.version as balance_version']);
+        abort_unless($row, 404);
+
+        return $row;
+    }
+
+    public function lotEtag(object $row): string
+    {
+        return '"v'.(int) $row->version.'-s'.(int) $row->balance_version.'-lot-'.$row->id.'-inventory-v1"';
+    }
+
+    public function receiptEtag(object $receipt): string
+    {
+        return '"v'.(int) $receipt->version.'-receipt-'.$receipt->id.'-v1"';
+    }
+}

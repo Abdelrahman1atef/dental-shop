@@ -21,7 +21,7 @@ async function english() {
   await localization.changeLanguage("en");
 }
 
-it("selects only the granted typed evidence operation", async () => {
+it("keeps the unresolved protective hold action unavailable", async () => {
   await english();
   render(
     <ReceivingPanel
@@ -33,19 +33,8 @@ it("selects only the granted typed evidence operation", async () => {
       }}
     />,
   );
-  expect(
-    (
-      screen.getByRole("combobox", {
-        name: "Evidence type",
-      }) as HTMLSelectElement
-    ).value,
-  ).toBe("lot_hold_reason");
-  expect((screen.getByRole("option") as HTMLOptionElement).value).toBe(
-    "lot_hold_reason",
-  );
-  expect(
-    screen.queryByRole("option", { name: "Receipt source document" }),
-  ).toBeNull();
+  expect(screen.queryByRole("combobox", { name: "Evidence type" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /protect lot/i })).toBeNull();
 });
 
 it("retains the same idempotency key and body for uncertain command recovery", async () => {
@@ -162,6 +151,22 @@ it("retains the same idempotency key and body for uncertain command recovery", a
     screen.getByRole("button", { name: "Stage file" }).closest("form")!,
   );
   await screen.findByText("Evidence staged for this session.");
+  fireEvent.click(screen.getByLabelText("Receive this line"));
+  fireEvent.change(screen.getByLabelText("Quantity"), {
+    target: { value: "2" },
+  });
+  fireEvent.change(screen.getByLabelText("Manufacturer lot"), {
+    target: { value: "MFG-LOT-7" },
+  });
+  fireEvent.change(screen.getByLabelText("Expiry date"), {
+    target: { value: "2027-05-31" },
+  });
+  fireEvent.change(screen.getByLabelText("Manufactured date"), {
+    target: { value: "2026-01-31" },
+  });
+  fireEvent.change(screen.getByLabelText("Actual receipt date and time"), {
+    target: { value: "2026-12-10T10:30" },
+  });
   fireEvent.click(
     screen.getByRole("button", { name: "Receive into quarantine" }),
   );
@@ -175,6 +180,20 @@ it("retains the same idempotency key and body for uncertain command recovery", a
   expect(keys[0]).not.toBe("");
   expect(keys[1]).toBe(keys[0]);
   expect(bodies[1]).toEqual(bodies[0]);
+  expect(bodies[0]).toMatchObject({
+    purchase_order_id: "42",
+    source_document_id: "97",
+    received_at: "2026-12-10T08:30:00.000Z",
+    items: [
+      {
+        po_line_id: "81",
+        received_qty: 2,
+        manufacturer_lot: "MFG-LOT-7",
+        expiry_date: "2027-05-31",
+        manufactured_date: "2026-01-31",
+      },
+    ],
+  });
   expect(uploads).toHaveLength(1);
   expect(
     sessionStorage.getItem("dental.admin.receiving.pending.staff:session"),

@@ -6,9 +6,11 @@ This mapping is structural. Slice delivery must attach executed test evidence to
 
 ## F06 Stage 2 receiving and QC — bounded synthetic implementation (DR-F06-STAGE2-OWNER-01)
 
+Corrective disposition: local R01–R08 implementation fixes are recorded in the [amended package](../development/F06_STAGE_02_PREREQUISITES_PROPOSED.md#focused-implementation-correction-disposition--2026-12-10). F06-008 is present only as an explicitly fail-closed `POLICY_NOT_APPROVED` operation until a distinct authorized source branch is decided; it creates no effect. Six controlled delta IDs and all stage exclusions remain unchanged. Local verification is not independent acceptance.
+
 | Requirement / rule | Operations | Implemented scope | Evidence / disposition |
 | --- | --- | --- | --- |
-| FR-INV-001, F06-DES-01..08 | F06-API-001/002/004/005/006/007/008/023 | Canonical lot, receipt, QC, hold history, immutable movements and balance projections; opaque SKU public IDs; cumulative receiving; QC reject/block; source-linked protective and systemic consignment holds | `ReceivingReadController`, `ReceivingCommandController`, `ReceivingCommandService`, migration `2026_12_10_000001`; MySQL acceptance in [F06 implementation evidence](../development/TEST_EVIDENCE.md#f06-stage-2-bounded-synthetic-implementation--2026-12-10). |
+| FR-INV-001, F06-DES-01..08 | F06-API-001/002/004/005/006/007/008/023 | Canonical lot, receipt, QC, hold history, immutable movements and balance projections; opaque SKU public IDs; cumulative receiving; QC reject/block; systemic consignment holds; F06-008 success deferred pending distinct authorized source semantics | `InventoryProjection`, receiving controllers/services, migration `2026_12_10_000001`; MySQL acceptance in [F06 implementation evidence](../development/TEST_EVIDENCE.md#f06-stage-2-bounded-synthetic-implementation--2026-12-10). |
 | F14 typed evidence, F14-035 actor/session/expiry | F14-API-034/035/036 extensions | Three additive F06 evidence types preserve existing six permission mappings; identifiers are not content grants; expired handles stay unreadable | `ProcurementEvidenceController`, `PurchasingAuthorization`; permission and expiry checks in `ProcurementQuotesMySqlTest`. |
 | Bounded change control | Six retained F06 delta IDs | F06-003/009 and live release/reinspection stay absent or fail-closed; no excluded F03/F07/F09/later-stage behavior | Owner authorization at reviewed commit `92d574a028b6426449d8c966d245e5b0e841b68d`; READY_FOR_REVIEW only, independent implementation review pending. |
 

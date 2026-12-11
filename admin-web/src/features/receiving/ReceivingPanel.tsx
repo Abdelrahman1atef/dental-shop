@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
 import {
@@ -13,9 +13,31 @@ type Access = {
   write_operations: string[];
   procurement_evidence_types?: Record<string, string[]>;
 };
+type ReceiveDraftLine = {
+  selected: boolean;
+  quantity: string;
+  manufacturerLot: string;
+  expiryDate: string;
+  manufacturedDate: string;
+};
 type Pending =
-  | { kind: "receive"; body: ReceiptInput; etag: string; key: string }
-  | { kind: "qc"; id: string; body: QCInput; etag: string; key: string }
+  | {
+      kind: "receive";
+      body: ReceiptInput;
+      etag: string;
+      key: string;
+      scope: string;
+      accessKey: string;
+    }
+  | {
+      kind: "qc";
+      id: string;
+      body: QCInput;
+      etag: string;
+      key: string;
+      scope: string;
+      accessKey: string;
+    }
   | {
       kind: "hold";
       id: string;
@@ -26,6 +48,8 @@ type Pending =
       };
       etag: string;
       key: string;
+      scope: string;
+      accessKey: string;
     };
 const intentKey = (scope: string) => `dental.admin.receiving.pending.${scope}`;
 const newKey = () => crypto.randomUUID();
@@ -44,22 +68,35 @@ export function ReceivingPanel({
   const t = (en: string, arabic: string) => (ar ? arabic : en);
   const canLots = access.read_operations.includes("F06-API-001");
   const canReceipts = access.read_operations.includes("F06-API-004");
+  const canReceiptDetail = access.read_operations.includes("F06-API-005");
+  const canLotDetail = access.read_operations.includes("F06-API-002");
   const canPO = access.read_operations.includes("F06-API-023");
+  const accessKey = JSON.stringify({
+    read: [...access.read_operations].sort(),
+    write: [...access.write_operations].sort(),
+    evidence: Object.fromEntries(
+      Object.entries(access.procurement_evidence_types ?? {})
+        .map(([key, value]) => [key, [...value].sort()])
+        .sort(),
+    ),
+  });
   const canReceive =
     access.write_operations.includes("F06-API-006") &&
     (access.procurement_evidence_types?.["F14-API-034"] ?? []).includes(
       "receipt_source_document",
     );
-  const canQC =
-    access.write_operations.includes("F06-API-007") &&
-    (access.procurement_evidence_types?.["F14-API-034"] ?? []).includes(
-      "qc_inspection_record",
-    );
-  const canHold =
-    access.write_operations.includes("F06-API-008") &&
-    (access.procurement_evidence_types?.["F14-API-034"] ?? []).includes(
-      "lot_hold_reason",
-    );
+  const canQC = access.write_operations.includes("F06-API-007");
+  const canStageQC = (
+    access.procurement_evidence_types?.["F14-API-034"] ?? []
+  ).includes("qc_inspection_record");
+  // F06-008 is held fail-closed pending owner disposition of its source semantics.
+  const canHold = false;
+  const stageTypes = (
+    access.procurement_evidence_types?.["F14-API-034"] ?? []
+  ).filter(
+    (type): type is EvidenceType =>
+      type === "receipt_source_document" || type === "qc_inspection_record",
+  );
   const [lots, setLots] = useState<
     Array<{
       id: string;
@@ -71,6 +108,8 @@ export function ReceivingPanel({
         released_qty: number;
         quarantine_qty: number;
         blocked_qty: number;
+        available_qty: number;
+        physical_qty: number;
       };
     }>
   >([]);
@@ -86,6 +125,12 @@ export function ReceivingPanel({
   const [po, setPO] = useState<Awaited<
     ReturnType<typeof receivingApi.purchaseOrder>
   > | null>(null);
+  const [receiveDrafts, setReceiveDrafts] = useState<
+    Record<string, ReceiveDraftLine>
+  >({});
+  const [receivedAt, setReceivedAt] = useState(() =>
+    new Date(Date.now() - 1000).toISOString().slice(0, 16),
+  );
   const [receiptId, setReceiptId] = useState("");
   const [receipt, setReceipt] = useState<Awaited<
     ReturnType<typeof receivingApi.receipt>
@@ -94,7 +139,9 @@ export function ReceivingPanel({
   const [lot, setLot] = useState<Awaited<
     ReturnType<typeof receivingApi.lot>
   > | null>(null);
-  const [evidenceId, setEvidenceId] = useState("");
+  const [stagedEvidence, setStagedEvidence] = useState<
+    Partial<Record<EvidenceType, string>>
+  >({});
   const [stageType, setStageType] = useState<EvidenceType>(
     ((access.procurement_evidence_types?.["F14-API-034"] ?? [])[0] as
       EvidenceType | undefined) ?? "receipt_source_document",
@@ -106,20 +153,64 @@ export function ReceivingPanel({
   const [reason, setReason] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const scopeRef = useRef(scope);
+  const accessRef = useRef(access);
+  const accessKeyRef = useRef(accessKey);
+  const generation = useRef(0);
+  const previousScope = useRef(scope);
+  const previousAccessKey = useRef(accessKey);
+  const stageKeys = useRef(new WeakMap<File, Map<EvidenceType, string>>());
+  scopeRef.current = scope;
+  accessRef.current = access;
+  accessKeyRef.current = accessKey;
   const [pending, setPending] = useState<Pending | null>(() => {
     try {
-      return JSON.parse(
+      const saved = JSON.parse(
         sessionStorage.getItem(intentKey(scope)) ?? "null",
       ) as Pending | null;
+      return saved?.scope === scope && saved.accessKey === accessKey
+        ? saved
+        : null;
     } catch {
       return null;
     }
   });
   useEffect(() => {
-    if (pending)
+    const changed =
+      previousScope.current !== scope ||
+      previousAccessKey.current !== accessKey;
+    if (changed) {
+      generation.current++;
+      setLots([]);
+      setReceipts([]);
+      setPO(null);
+      setReceipt(null);
+      setLot(null);
+      setStagedEvidence({});
+      setFile(null);
+      const currentStageTypes =
+        accessRef.current.procurement_evidence_types?.["F14-API-034"] ?? [];
+      setStageType((current) =>
+        currentStageTypes.includes(current)
+          ? current
+          : ((currentStageTypes[0] as EvidenceType | undefined) ??
+            "receipt_source_document"),
+      );
+      setNotice("");
+      setPending(null);
+      stageKeys.current = new WeakMap();
+      sessionStorage.removeItem(intentKey(previousScope.current));
+      if (previousScope.current !== scope)
+        sessionStorage.removeItem(intentKey(scope));
+    }
+    previousScope.current = scope;
+    previousAccessKey.current = accessKey;
+  }, [scope, accessKey]);
+  useEffect(() => {
+    if (pending && pending.scope === scope && pending.accessKey === accessKey)
       sessionStorage.setItem(intentKey(scope), JSON.stringify(pending));
-    else sessionStorage.removeItem(intentKey(scope));
-  }, [pending, scope]);
+    else if (pending === null) sessionStorage.removeItem(intentKey(scope));
+  }, [pending, scope, accessKey]);
 
   const showError = useCallback(
     (error: unknown) => {
@@ -136,36 +227,90 @@ export function ReceivingPanel({
     [onAuthorizationFailure, ar],
   );
   const refreshLists = useCallback(async () => {
+    const owner = generation.current;
+    const startScope = scope;
+    const startAccessKey = accessKey;
     try {
-      if (canLots)
-        setLots(
-          (await receivingApi.lots({ page: 1, per_page: 30, sort_by: "id" }))
-            .body.data,
-        );
-      if (canReceipts)
-        setReceipts(
-          (
-            await receivingApi.receipts({
-              page: 1,
-              per_page: 30,
-              sort_by: "id",
-            })
-          ).body.data,
-        );
+      if (canLots) {
+        const result = await receivingApi.lots({
+          page: 1,
+          per_page: 30,
+          sort_by: "id",
+          sort_direction: "desc",
+        });
+        if (
+          owner === generation.current &&
+          scopeRef.current === startScope &&
+          accessKeyRef.current === startAccessKey &&
+          accessRef.current.read_operations.includes("F06-API-001")
+        )
+          setLots(result.body.data);
+      } else setLots([]);
+      if (canReceipts) {
+        const result = await receivingApi.receipts({
+          page: 1,
+          per_page: 30,
+          sort_by: "id",
+          sort_direction: "desc",
+        });
+        if (
+          owner === generation.current &&
+          scopeRef.current === startScope &&
+          accessKeyRef.current === startAccessKey &&
+          accessRef.current.read_operations.includes("F06-API-004")
+        )
+          setReceipts(result.body.data);
+      } else setReceipts([]);
     } catch (error) {
-      showError(error);
+      if (
+        owner === generation.current &&
+        scopeRef.current === startScope &&
+        accessKeyRef.current === startAccessKey
+      )
+        showError(error);
     }
-  }, [canLots, canReceipts, showError]);
+  }, [canLots, canReceipts, showError, scope, accessKey]);
   useEffect(() => {
     void refreshLists();
   }, [refreshLists]);
   async function run(intent: Pending) {
+    const currentAccess = accessRef.current;
+    const allowed =
+      intent.kind === "receive"
+        ? currentAccess.write_operations.includes("F06-API-006") &&
+          (
+            currentAccess.procurement_evidence_types?.["F14-API-034"] ?? []
+          ).includes("receipt_source_document")
+        : intent.kind === "qc"
+          ? currentAccess.write_operations.includes("F06-API-007") &&
+            (!intent.body.items.some((item) => item.evidence_id) ||
+              (
+                currentAccess.procurement_evidence_types?.["F14-API-034"] ?? []
+              ).includes("qc_inspection_record"))
+          : false;
+    if (
+      !allowed ||
+      intent.scope !== scopeRef.current ||
+      intent.accessKey !== accessKeyRef.current
+    ) {
+      setPending(null);
+      return;
+    }
+    const owner = generation.current;
+    const startScope = intent.scope;
+    const startAccessKey = intent.accessKey;
     setBusy(true);
     setNotice(t("Saving…", "جارٍ الحفظ…"));
+    let createdReceiptId: string | undefined;
     try {
-      if (intent.kind === "receive")
-        await receivingApi.receive(intent.body, intent.etag, intent.key);
-      else if (intent.kind === "qc")
+      if (intent.kind === "receive") {
+        const result = await receivingApi.receive(
+          intent.body,
+          intent.etag,
+          intent.key,
+        );
+        createdReceiptId = result.body.data.id;
+      } else if (intent.kind === "qc")
         await receivingApi.inspect(
           intent.id,
           intent.body,
@@ -179,17 +324,60 @@ export function ReceivingPanel({
           intent.etag,
           intent.key,
         );
+      if (
+        owner !== generation.current ||
+        scopeRef.current !== startScope ||
+        accessKeyRef.current !== startAccessKey
+      )
+        return;
       setPending(null);
       setNotice(t("Saved.", "تم الحفظ."));
+      if (intent.kind === "receive") {
+        setStagedEvidence((current) => ({
+          ...current,
+          receipt_source_document: undefined,
+        }));
+        setReceiveDrafts((current) =>
+          Object.fromEntries(
+            Object.entries(current).map(([id, draft]) => [
+              id,
+              { ...draft, selected: false },
+            ]),
+          ),
+        );
+        if (accessRef.current.read_operations.includes("F06-API-023"))
+          await lookupPOById(intent.body.purchase_order_id);
+        if (
+          createdReceiptId &&
+          accessRef.current.read_operations.includes("F06-API-005")
+        )
+          await loadReceipt(createdReceiptId);
+      }
+      if (
+        intent.kind === "qc" &&
+        intent.body.items.some((item) => item.evidence_id)
+      )
+        setStagedEvidence((current) => ({
+          ...current,
+          qc_inspection_record: undefined,
+        }));
       await refreshLists();
       if (intent.kind === "qc") await loadReceipt(intent.id);
       if (intent.kind === "hold") await loadLot(intent.id);
     } catch (error) {
+      if (
+        owner !== generation.current ||
+        scopeRef.current !== startScope ||
+        accessKeyRef.current !== startAccessKey
+      )
+        return;
       showError(error);
       if (
         !(error instanceof ApiError) ||
         error.kind === "network" ||
-        error.kind === "timeout"
+        error.kind === "timeout" ||
+        error.status === 503 ||
+        (error.status === 409 && error.code === "REQUEST_IN_PROGRESS")
       )
         setNotice(
           t(
@@ -197,47 +385,164 @@ export function ReceivingPanel({
             "نتيجة الطلب غير مؤكدة. أعد المحاولة بنفس المفتاح.",
           ),
         );
-      else setPending(null);
+      else {
+        setPending(null);
+        if (error instanceof ApiError && error.status === 412) {
+          setNotice(
+            t(
+              "The saved version is stale. Reload the authorized detail and review the action before submitting again.",
+              "الإصدار المحفوظ قديم. أعد تحميل التفاصيل المصرح بها وراجع الإجراء قبل إرساله مجدداً.",
+            ),
+          );
+          if (
+            intent.kind === "qc" &&
+            accessRef.current.read_operations.includes("F06-API-005")
+          )
+            await loadReceipt(intent.id);
+          if (
+            intent.kind === "receive" &&
+            accessRef.current.read_operations.includes("F06-API-023")
+          )
+            await lookupPOById(intent.body.purchase_order_id);
+        }
+      }
     } finally {
-      setBusy(false);
+      if (owner === generation.current && scopeRef.current === startScope)
+        setBusy(false);
     }
   }
   async function loadReceipt(id: string) {
+    if (!accessRef.current.read_operations.includes("F06-API-005")) {
+      setReceipt(null);
+      return;
+    }
+    const owner = generation.current;
+    const startScope = scope;
+    const startAccessKey = accessKey;
     try {
-      setReceiptId(id);
-      setReceipt(await receivingApi.receipt(id));
+      const result = await receivingApi.receipt(id);
+      if (
+        owner === generation.current &&
+        scopeRef.current === startScope &&
+        accessKeyRef.current === startAccessKey &&
+        accessRef.current.read_operations.includes("F06-API-005")
+      ) {
+        setReceiptId(id);
+        setReceipt(result);
+      }
     } catch (error) {
-      showError(error);
+      if (
+        owner === generation.current &&
+        scopeRef.current === startScope &&
+        accessKeyRef.current === startAccessKey
+      )
+        showError(error);
     }
   }
   async function loadLot(id: string) {
+    if (!accessRef.current.read_operations.includes("F06-API-002")) {
+      setLot(null);
+      return;
+    }
+    const owner = generation.current;
+    const startScope = scope;
+    const startAccessKey = accessKey;
     try {
-      setLotId(id);
-      setLot(await receivingApi.lot(id));
+      const result = await receivingApi.lot(id);
+      if (
+        owner === generation.current &&
+        scopeRef.current === startScope &&
+        accessKeyRef.current === startAccessKey &&
+        accessRef.current.read_operations.includes("F06-API-002")
+      ) {
+        setLotId(id);
+        setLot(result);
+      }
     } catch (error) {
-      showError(error);
+      if (
+        owner === generation.current &&
+        scopeRef.current === startScope &&
+        accessKeyRef.current === startAccessKey
+      )
+        showError(error);
     }
   }
   async function lookupPO(event: React.FormEvent) {
     event.preventDefault();
     try {
-      setPO(await receivingApi.purchaseOrder(poId));
+      await lookupPOById(poId);
     } catch (error) {
       showError(error);
+    }
+  }
+  async function lookupPOById(id: string) {
+    if (!accessRef.current.read_operations.includes("F06-API-023")) {
+      setPO(null);
+      return;
+    }
+    const owner = generation.current;
+    const startScope = scope;
+    const startAccessKey = accessKey;
+    const result = await receivingApi.purchaseOrder(id);
+    if (
+      owner === generation.current &&
+      scopeRef.current === startScope &&
+      accessKeyRef.current === startAccessKey &&
+      accessRef.current.read_operations.includes("F06-API-023")
+    ) {
+      setPO(result);
+      setPoId(id);
+      setReceiveDrafts(
+        Object.fromEntries(
+          result.body.data.lines.map((line) => [
+            line.id,
+            {
+              selected: false,
+              quantity: String(Math.min(1, line.remaining_qty)),
+              manufacturerLot: "",
+              expiryDate: "",
+              manufacturedDate: "",
+            },
+          ]),
+        ),
+      );
     }
   }
   async function stageEvidence(event: React.FormEvent) {
     event.preventDefault();
     if (!file) return;
+    const allowedTypes =
+      accessRef.current.procurement_evidence_types?.["F14-API-034"] ?? [];
+    if (!allowedTypes.includes(stageType)) return;
+    const owner = generation.current;
+    const startScope = scope;
+    const startAccessKey = accessKey;
+    const keys = stageKeys.current.get(file) ?? new Map<EvidenceType, string>();
+    if (!keys.has(stageType)) keys.set(stageType, newKey());
+    stageKeys.current.set(file, keys);
     try {
-      const result = await receivingApi.stage(file, stageType, newKey());
+      const result = await receivingApi.stage(
+        file,
+        stageType,
+        keys.get(stageType)!,
+      );
+      if (
+        owner !== generation.current ||
+        scopeRef.current !== startScope ||
+        accessKeyRef.current !== startAccessKey ||
+        !(
+          accessRef.current.procurement_evidence_types?.["F14-API-034"] ?? []
+        ).includes(stageType)
+      )
+        return;
       const item = result.body.data;
       if (
         item.staging_handle &&
         item.state !== "consumed" &&
         item.state !== "expired"
       ) {
-        setEvidenceId(item.id);
+        setStagedEvidence((current) => ({ ...current, [stageType]: item.id }));
+        setFile(null);
         setNotice(
           t(
             "Evidence staged for this session.",
@@ -252,38 +557,86 @@ export function ReceivingPanel({
           ),
         );
     } catch (error) {
-      showError(error);
+      if (
+        owner === generation.current &&
+        scopeRef.current === startScope &&
+        accessKeyRef.current === startAccessKey
+      )
+        showError(error);
     }
   }
   function submitReceipt(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!po || !evidenceId || !po.body.data.lines.length) return;
-    const line = po.body.data.lines[0];
+    const evidenceId = stagedEvidence.receipt_source_document;
+    if (
+      !po ||
+      !evidenceId ||
+      pending ||
+      !accessRef.current.write_operations.includes("F06-API-006")
+    )
+      return;
+    const items = po.body.data.lines.flatMap((line) => {
+      const draft = receiveDrafts[line.id];
+      if (!draft?.selected) return [];
+      const quantity = Number(draft.quantity);
+      if (
+        !Number.isInteger(quantity) ||
+        quantity < 1 ||
+        quantity > line.remaining_qty
+      )
+        return [];
+      return [
+        {
+          po_line_id: line.id,
+          received_qty: quantity,
+          ...(draft.manufacturerLot.trim()
+            ? { manufacturer_lot: draft.manufacturerLot.trim() }
+            : {}),
+          ...(draft.expiryDate ? { expiry_date: draft.expiryDate } : {}),
+          ...(draft.manufacturedDate
+            ? { manufactured_date: draft.manufacturedDate }
+            : {}),
+        },
+      ];
+    });
+    if (items.length === 0) return;
+    const localDate = new Date(receivedAt);
+    if (!Number.isFinite(localDate.getTime())) return;
     const body: ReceiptInput = {
       purchase_order_id: po.body.data.id,
       source_document_id: evidenceId,
-      received_at: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
-      items: [{ po_line_id: line.id, received_qty: Number(quantity) }],
+      received_at: localDate.toISOString(),
+      items,
     };
     const intent: Pending = {
       kind: "receive",
       body,
       etag: po.etag ?? "",
       key: newKey(),
+      scope,
+      accessKey,
     };
     setPending(intent);
     void run(intent);
   }
   function submitQC(result: "reject" | "block") {
-    if (!receipt?.etag || !lineId) return;
+    if (!receipt?.etag || !lineId || pending || !canQC || !reason.trim())
+      return;
+    const selectedLine = receipt.body.data.items.find(
+      (item) => item.id === lineId,
+    );
+    const uninspected = selectedLine?.qc_summary?.uninspected_qty ?? 0;
+    if (!selectedLine || Number(quantity) > uninspected) return;
     const body: QCInput = {
       items: [
         {
           line_id: lineId,
           quantity: Number(quantity),
           result,
-          ...(reason ? { reason } : {}),
-          ...(evidenceId ? { evidence_id: evidenceId } : {}),
+          reason: reason.trim(),
+          ...(canStageQC && stagedEvidence.qc_inspection_record
+            ? { evidence_id: stagedEvidence.qc_inspection_record }
+            : {}),
         },
       ],
     };
@@ -293,6 +646,8 @@ export function ReceivingPanel({
       body,
       etag: receipt.etag,
       key: newKey(),
+      scope,
+      accessKey,
     };
     setPending(intent);
     void run(intent);
@@ -315,7 +670,9 @@ export function ReceivingPanel({
     const body = {
       source_qc_record_id: qcRecord.id,
       reason,
-      ...(evidenceId ? { evidence_id: evidenceId } : {}),
+      ...(stagedEvidence.lot_hold_reason
+        ? { evidence_id: stagedEvidence.lot_hold_reason }
+        : {}),
     };
     const intent: Pending = {
       kind: "hold",
@@ -323,6 +680,8 @@ export function ReceivingPanel({
       body,
       etag: lot.etag,
       key: newKey(),
+      scope,
+      accessKey,
     };
     setPending(intent);
     void run(intent);
@@ -343,7 +702,13 @@ export function ReceivingPanel({
       </header>
       {notice && <p role="status">{notice}</p>}
       {pending && (
-        <button type="button" disabled={busy} onClick={() => void run(pending)}>
+        <button
+          type="button"
+          disabled={
+            busy || pending.scope !== scope || pending.accessKey !== accessKey
+          }
+          onClick={() => void run(pending)}
+        >
           {t("Retry saved request", "إعادة الطلب المحفوظ")}
         </button>
       )}
@@ -358,12 +723,23 @@ export function ReceivingPanel({
               <ul>
                 {lots.map((item) => (
                   <li key={item.id}>
-                    <button type="button" onClick={() => void loadLot(item.id)}>
-                      {item.internal_code} · {item.sku_id}
-                    </button>{" "}
-                    — {t("Released", "متاح")}: {item.stock.released_qty},{" "}
-                    {t("Quarantine", "حجر")}: {item.stock.quarantine_qty},{" "}
-                    {t("Blocked", "محظور")}: {item.stock.blocked_qty}
+                    {canLotDetail ? (
+                      <button
+                        type="button"
+                        onClick={() => void loadLot(item.id)}
+                      >
+                        {item.internal_code} · {item.sku_id}
+                      </button>
+                    ) : (
+                      <span>
+                        {item.internal_code} · {item.sku_id}
+                      </span>
+                    )}{" "}
+                    — {t("Released physical", "مفرج عنه فعلياً")}:{" "}
+                    {item.stock.released_qty}, {t("Available", "متاح")}:{" "}
+                    {item.stock.available_qty}, {t("Quarantine", "حجر")}:{" "}
+                    {item.stock.quarantine_qty}, {t("Blocked", "محظور")}:{" "}
+                    {item.stock.blocked_qty}
                     {item.blocked
                       ? ` · ${item.block_reason ?? t("Protected", "محمي")}`
                       : ""}
@@ -381,12 +757,18 @@ export function ReceivingPanel({
               <ul>
                 {receipts.map((item) => (
                   <li key={item.id}>
-                    <button
-                      type="button"
-                      onClick={() => void loadReceipt(item.id)}
-                    >
-                      {item.receipt_number} · {item.status}
-                    </button>
+                    {canReceiptDetail ? (
+                      <button
+                        type="button"
+                        onClick={() => void loadReceipt(item.id)}
+                      >
+                        {item.receipt_number} · {item.status}
+                      </button>
+                    ) : (
+                      <span>
+                        {item.receipt_number} · {item.status}
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -409,7 +791,7 @@ export function ReceivingPanel({
             </label>
             <button>{t("Load", "تحميل")}</button>
           </form>
-          {po && (
+          {canPO && po && (
             <div>
               <p>
                 {po.body.data.id} · {po.body.data.status}
@@ -425,30 +807,26 @@ export function ReceivingPanel({
           )}
         </section>
       )}
-      {(canReceive || canQC || canHold) && (
+      {stageTypes.length > 0 && (
         <form onSubmit={stageEvidence} className="receiving-stage">
           <h3>{t("Stage typed evidence", "تجهيز دليل محدد النوع")}</h3>
           <label>
             {t("Evidence type", "نوع الدليل")}
             <select
               value={stageType}
-              onChange={(event) =>
-                setStageType(event.target.value as EvidenceType)
-              }
+              onChange={(event) => {
+                setStageType(event.target.value as EvidenceType);
+                setFile(null);
+              }}
             >
-              {canReceive && (
+              {stageTypes.includes("receipt_source_document") && (
                 <option value="receipt_source_document">
                   {t("Receipt source document", "مستند مصدر الإيصال")}
                 </option>
               )}
-              {canQC && (
+              {stageTypes.includes("qc_inspection_record") && (
                 <option value="qc_inspection_record">
                   {t("QC inspection record", "سجل فحص الجودة")}
-                </option>
-              )}
-              {canHold && (
-                <option value="lot_hold_reason">
-                  {t("Lot hold reason", "سبب حماية الدفعة")}
                 </option>
               )}
             </select>
@@ -458,43 +836,147 @@ export function ReceivingPanel({
             <input
               type="file"
               accept="application/pdf,image/jpeg,image/png"
-              onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+              onChange={(event) => {
+                setFile(event.target.files?.[0] ?? null);
+                setStagedEvidence((current) => ({
+                  ...current,
+                  [stageType]: undefined,
+                }));
+              }}
               required
             />
           </label>
-          <button disabled={!file}>{t("Stage file", "تجهيز الملف")}</button>
-          {evidenceId && (
+          <button disabled={!file || busy}>
+            {t("Stage file", "تجهيز الملف")}
+          </button>
+          {stagedEvidence[stageType] && (
             <p>
-              {t("Authorized evidence ID", "معرّف الدليل المصرح")}: {evidenceId}
+              {t("Authorized evidence ID", "معرّف الدليل المصرح")}:{" "}
+              {stagedEvidence[stageType]}
             </p>
           )}
         </form>
       )}
-      {canReceive && po && (
+      {canReceive && canPO && po && (
         <form onSubmit={submitReceipt}>
           <h3>
             {t("Record partial or full receipt", "تسجيل استلام جزئي أو كامل")}
           </h3>
+          {po.body.data.lines.map((line) => {
+            const draft = receiveDrafts[line.id] ?? {
+              selected: false,
+              quantity: "1",
+              manufacturerLot: "",
+              expiryDate: "",
+              manufacturedDate: "",
+            };
+            return (
+              <fieldset
+                key={line.id}
+                disabled={line.remaining_qty === 0 || busy || Boolean(pending)}
+              >
+                <legend>
+                  {line.sku_id} · {line.remaining_qty}{" "}
+                  {t("remaining", "متبقية")}
+                </legend>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={draft.selected}
+                    onChange={(event) =>
+                      setReceiveDrafts((current) => ({
+                        ...current,
+                        [line.id]: { ...draft, selected: event.target.checked },
+                      }))
+                    }
+                  />{" "}
+                  {t("Receive this line", "استلام هذا السطر")}
+                </label>
+                <label>
+                  {t("Quantity", "الكمية")}
+                  <input
+                    type="number"
+                    min="1"
+                    max={line.remaining_qty}
+                    value={draft.quantity}
+                    onChange={(event) =>
+                      setReceiveDrafts((current) => ({
+                        ...current,
+                        [line.id]: { ...draft, quantity: event.target.value },
+                      }))
+                    }
+                  />
+                </label>
+                <label>
+                  {t("Manufacturer lot", "دفعة الشركة المصنعة")}
+                  <input
+                    maxLength={100}
+                    value={draft.manufacturerLot}
+                    onChange={(event) =>
+                      setReceiveDrafts((current) => ({
+                        ...current,
+                        [line.id]: {
+                          ...draft,
+                          manufacturerLot: event.target.value,
+                        },
+                      }))
+                    }
+                  />
+                </label>
+                <label>
+                  {t("Expiry date", "تاريخ الانتهاء")}
+                  <input
+                    type="date"
+                    value={draft.expiryDate}
+                    onChange={(event) =>
+                      setReceiveDrafts((current) => ({
+                        ...current,
+                        [line.id]: { ...draft, expiryDate: event.target.value },
+                      }))
+                    }
+                  />
+                </label>
+                <label>
+                  {t("Manufactured date", "تاريخ التصنيع")}
+                  <input
+                    type="date"
+                    value={draft.manufacturedDate}
+                    onChange={(event) =>
+                      setReceiveDrafts((current) => ({
+                        ...current,
+                        [line.id]: {
+                          ...draft,
+                          manufacturedDate: event.target.value,
+                        },
+                      }))
+                    }
+                  />
+                </label>
+              </fieldset>
+            );
+          })}
           <label>
-            {t(
-              "Quantity for first remaining line",
-              "الكمية للسطر المتبقي الأول",
-            )}
+            {t("Actual receipt date and time", "تاريخ ووقت الاستلام الفعلي")}
             <input
-              type="number"
-              min="1"
-              max={po.body.data.lines[0]?.remaining_qty ?? 1}
-              value={quantity}
-              onChange={(event) => setQuantity(event.target.value)}
+              type="datetime-local"
+              value={receivedAt}
+              onChange={(event) => setReceivedAt(event.target.value)}
               required
             />
           </label>
-          <button disabled={busy || !evidenceId || !po.etag}>
+          <button
+            disabled={
+              busy ||
+              Boolean(pending) ||
+              !stagedEvidence.receipt_source_document ||
+              !po.etag
+            }
+          >
             {t("Receive into quarantine", "استلام إلى الحجر")}
           </button>
         </form>
       )}
-      {receipt && (
+      {canReceiptDetail && receipt && (
         <section>
           <h3>
             {receipt.body.data.receipt_number} · {receipt.body.data.status}
@@ -510,11 +992,14 @@ export function ReceivingPanel({
               onChange={(event) => setLineId(event.target.value)}
             >
               <option value="">—</option>
-              {receipt.body.data.items.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.id} · {item.received_qty}
-                </option>
-              ))}
+              {receipt.body.data.items
+                .filter((item) => (item.qc_summary?.uninspected_qty ?? 0) > 0)
+                .map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.id} · {item.qc_summary?.uninspected_qty}{" "}
+                    {t("uninspected", "غير مفحوصة")}
+                  </option>
+                ))}
             </select>
           </label>
           {receipt.body.data.items.map((item) => (
@@ -528,18 +1013,6 @@ export function ReceivingPanel({
               {(item.qc_records ?? []).map((record) => (
                 <p key={record.id}>
                   {record.result} · {record.quantity} · {record.id}
-                  {record.result === "block" && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setQcId(record.id);
-                        setLotId(item.lot_id);
-                        void loadLot(item.lot_id);
-                      }}
-                    >
-                      {t("Use for lot protection", "استخدم لحماية الدفعة")}
-                    </button>
-                  )}
                 </p>
               ))}
             </div>
@@ -551,8 +1024,13 @@ export function ReceivingPanel({
                 <input
                   type="number"
                   min="1"
+                  max={
+                    receipt.body.data.items.find((item) => item.id === lineId)
+                      ?.qc_summary?.uninspected_qty ?? 0
+                  }
                   value={quantity}
                   onChange={(event) => setQuantity(event.target.value)}
+                  required
                 />
               </label>
               <label>
@@ -561,18 +1039,35 @@ export function ReceivingPanel({
                   value={reason}
                   maxLength={500}
                   onChange={(event) => setReason(event.target.value)}
+                  required
                 />
               </label>
               <button
                 type="button"
-                disabled={busy || !receipt.etag}
+                disabled={
+                  busy ||
+                  Boolean(pending) ||
+                  !receipt.etag ||
+                  !reason.trim() ||
+                  Number(quantity) >
+                    (receipt.body.data.items.find((item) => item.id === lineId)
+                      ?.qc_summary?.uninspected_qty ?? 0)
+                }
                 onClick={() => submitQC("reject")}
               >
                 {t("Reject quantity", "رفض الكمية")}
               </button>
               <button
                 type="button"
-                disabled={busy || !receipt.etag}
+                disabled={
+                  busy ||
+                  Boolean(pending) ||
+                  !receipt.etag ||
+                  !reason.trim() ||
+                  Number(quantity) >
+                    (receipt.body.data.items.find((item) => item.id === lineId)
+                      ?.qc_summary?.uninspected_qty ?? 0)
+                }
                 onClick={() => submitQC("block")}
               >
                 {t("Block pending QC quantity", "حظر كمية فحص معلقة")}
@@ -587,7 +1082,7 @@ export function ReceivingPanel({
           )}
         </section>
       )}
-      {lot && (
+      {canLotDetail && lot && (
         <section>
           <h3>
             {lot.body.data.internal_code} · {lot.body.data.sku_id}

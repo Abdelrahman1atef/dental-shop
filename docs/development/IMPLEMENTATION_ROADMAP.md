@@ -1,5 +1,9 @@
 # Implementation roadmap
 
+### F06 Stage 2 corrective implementation status — 2026-12-10
+
+The bounded Stage 2 implementation remains authorized by the owner decision and is being corrected against review baseline `67c3f58219f1fb0f51cd735e513b686081afcfbe`. Preserve the six controlled delta IDs and the accepted F07/PO and ARCH-BASELINE-01 evidence. The current finite source disposition, test evidence and the one unresolved F06-008 source-semantics decision are recorded in [TEST_EVIDENCE](TEST_EVIDENCE.md#f06-stage-2-bounded-synthetic-implementation-2026-12-10) and [REVIEW_FINDINGS](REVIEW_FINDINGS.md#f06-stage-2-focused-implementation-corrections-2026-12-10). No Stage 3 or operational use is authorized.
+
 ### Sequence 4/10 — F06 Stage 2 finite design closure (2026-12-10)
 
 The owner-approved bounded synthetic F07 Stage 1 and ARCH-BASELINE-01 decision remains accepted at reviewed SHA `48370e80dc516cd762ecc1f80456b9cae7142987`. Following the YELLOW review baseline `1024c5546b1ea001ad9d4c415be0ecb012db358e`, the six-delta package now locally addresses the finite correction findings and is READY_FOR_REVIEW / PROPOSED, not independently accepted or owner-approved. It authorizes no implementation. F06-API-001..009 plus proposed unregistered F06-API-023 only; 021/022 remain separate unapproved count-hold proposals. DEP-003/004/012/014/017/033 and all operational gates remain OPEN; CAT-B02 NOT RUN; F02-API-015/022/023 policy BLOCKED.

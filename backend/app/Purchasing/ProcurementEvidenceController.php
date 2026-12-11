@@ -279,9 +279,7 @@ final class ProcurementEvidenceController
             'po_line_source' => ['PERM-06'],
             'po_owner_decision' => ['PERM-07'],
             'po_commitment' => ['PERM-06', 'PERM-07'],
-            'receipt_source_document' => ['PERM-F06-EVIDENCE-READ', 'PERM-08'],
-            'qc_inspection_record' => ['PERM-F06-EVIDENCE-READ', 'PERM-09'],
-            'lot_hold_reason' => ['PERM-F06-EVIDENCE-READ', 'PERM-09'],
+            'receipt_source_document', 'qc_inspection_record', 'lot_hold_reason' => ['PERM-F06-EVIDENCE-READ', 'PERM-08'],
             default => abort(404),
         };
         $ownerOnly = $type === 'po_owner_decision';
@@ -308,8 +306,9 @@ final class ProcurementEvidenceController
     private function f06EvidencePermissions(string $operation, string $type): array
     {
         $evidencePermission = $operation === 'F14-API-034' ? 'PERM-F06-EVIDENCE-STAGE' : 'PERM-F06-EVIDENCE-READ';
-        $parentPermission = $type === 'lot_hold_reason' ? 'PERM-09'
-            : ($type === 'qc_inspection_record' ? 'PERM-09' : 'PERM-08');
+        $parentPermission = $operation === 'F14-API-034'
+            ? ($type === 'receipt_source_document' ? 'PERM-08' : 'PERM-09')
+            : 'PERM-08';
 
         return [$evidencePermission, $parentPermission];
     }

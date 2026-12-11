@@ -2,6 +2,7 @@
 
 namespace App\Inventory;
 
+use App\Catalog\CatalogPrivateStorage;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -9,12 +10,20 @@ use Illuminate\Support\Str;
 /** Owns receiving and QC inventory effects under deterministic MySQL locks. */
 final class ReceivingCommandService
 {
+    public function __construct(private readonly InventoryProjection $projection, private readonly CatalogPrivateStorage $storage) {}
+
     public function receive(array $input, string $etag, string $key, string $actorId, callable $reauthorize, string $requestId): array
     {
         $scope = 'admin:'.$actorId;
         $hash = hash('sha256', $this->canonical(['F06-API-006', '/api/v1/admin/receipts', $input, $etag]));
+        $replay = $this->replayIfPresent($scope, 'F06-API-006', $key, $hash, $actorId, $reauthorize, true,
+            ['receipt_source_document']);
+        if ($replay !== null) {
+            return $replay;
+        }
+        $fingerprint = $this->preflightEvidence($input['source_document_id'], 'receipt_source_document', $reauthorize);
 
-        return DB::transaction(function () use ($input, $etag, $key, $scope, $hash, $actorId, $reauthorize, $requestId): array {
+        return DB::transaction(function () use ($input, $etag, $key, $scope, $hash, $actorId, $reauthorize, $requestId, $fingerprint): array {
             $inserted = DB::table('idempotency_records')->insertOrIgnore(['actor_scope' => $scope, 'operation' => 'F06-API-006',
                 'request_key' => $key, 'request_hash' => $hash, 'state' => 'processing', 'created_at' => now(), 'updated_at' => now()]);
             $idem = DB::table('idempotency_records')->where('actor_scope', $scope)->where('operation', 'F06-API-006')
@@ -22,6 +31,9 @@ final class ReceivingCommandService
             abort_unless($idem, 500);
             [$user, $session] = $reauthorize();
             abort_unless((string) $user->id === $actorId, 401);
+            [$typedUser, $typedSession] = $reauthorize('receipt_source_document');
+            abort_unless((string) $typedUser->id === (string) $user->id
+                && hash_equals($typedSession->handle_hash, $session->handle_hash), 401);
             if (! hash_equals((string) $idem->request_hash, $hash)) {
                 $this->error(409, 'IDEMPOTENCY_CONFLICT');
             }
@@ -63,7 +75,9 @@ final class ReceivingCommandService
                 && $evidence->document_type === 'receipt_source_document' && $stage->state === 'staged'
                 && (string) $stage->actor_admin_id === (string) $user->id
                 && hash_equals((string) $stage->session_binding, (string) $session->handle_hash)
-                && Carbon::parse($stage->expires_at)->gt(now()), 404);
+                && Carbon::parse($stage->expires_at)->gt(now())
+                && $this->sameStage($stage, $fingerprint['stage'])
+                && $this->sameEvidence($evidence, $fingerprint['evidence']), 404);
 
             $receiptNumber = 'GRN-'.strtoupper(Str::random(16));
             DB::table('goods_receipts')->insert(['created_at' => now(), 'updated_at' => now(), 'receipt_number' => $receiptNumber,
@@ -125,14 +139,30 @@ final class ReceivingCommandService
     {
         $scope = 'admin:'.$actorId;
         $hash = hash('sha256', $this->canonical(['F06-API-007', '/api/v1/admin/receipts/'.$receiptId.'/qc', $input, $etag]));
+        $evidenceIds = collect($input['items'])->pluck('evidence_id')->filter()->unique()->sort(
+            fn ($a, $b) => strlen($a) <=> strlen($b) ?: strcmp($a, $b))->values();
+        $replay = $this->replayIfPresent($scope, 'F06-API-007', $key, $hash, $actorId, $reauthorize, false,
+            $evidenceIds->isNotEmpty() ? ['qc_inspection_record'] : []);
+        if ($replay !== null) {
+            return $replay;
+        }
+        $fingerprints = [];
+        foreach ($evidenceIds as $evidenceId) {
+            $fingerprints[(string) $evidenceId] = $this->preflightEvidence((string) $evidenceId, 'qc_inspection_record', $reauthorize);
+        }
 
-        return DB::transaction(function () use ($receiptId, $input, $etag, $key, $scope, $hash, $actorId, $reauthorize, $requestId): array {
+        return DB::transaction(function () use ($receiptId, $input, $etag, $key, $scope, $hash, $actorId, $reauthorize, $requestId, $fingerprints): array {
             $inserted = DB::table('idempotency_records')->insertOrIgnore(['actor_scope' => $scope, 'operation' => 'F06-API-007',
                 'request_key' => $key, 'request_hash' => $hash, 'state' => 'processing', 'created_at' => now(), 'updated_at' => now()]);
             $idem = DB::table('idempotency_records')->where('actor_scope', $scope)->where('operation', 'F06-API-007')
                 ->where('request_key', $key)->lockForUpdate()->first();
             [$user, $session] = $reauthorize();
             abort_unless($idem && (string) $user->id === $actorId, 401);
+            if (collect($input['items'])->contains(fn ($item) => $item['evidence_id'] !== null)) {
+                [$typedUser, $typedSession] = $reauthorize('qc_inspection_record');
+                abort_unless((string) $typedUser->id === (string) $user->id
+                    && hash_equals($typedSession->handle_hash, $session->handle_hash), 401);
+            }
             if (! hash_equals((string) $idem->request_hash, $hash)) {
                 $this->error(409, 'IDEMPOTENCY_CONFLICT');
             }
@@ -144,11 +174,12 @@ final class ReceivingCommandService
             if ($idem->state !== 'processing' || (int) $inserted !== 1) {
                 $this->error(409, 'REQUEST_IN_PROGRESS');
             }
+            $receiptProbe = DB::table('goods_receipts')->where('id', $receiptId)->first();
+            abort_unless($receiptProbe, 404);
+            DB::table('purchase_orders')->where('id', $receiptProbe->purchase_order_id)->lockForUpdate()->first();
             $receipt = DB::table('goods_receipts')->where('id', $receiptId)->lockForUpdate()->first();
             abort_unless($receipt, 404);
-            if (! hash_equals($this->receiptEtag($receiptId, (int) $receipt->version), $etag)) {
-                $this->error(412, 'VERSION_CONFLICT');
-            }
+            abort_unless((string) $receipt->purchase_order_id === (string) $receiptProbe->purchase_order_id, 409);
             $lineIds = array_column($input['items'], 'line_id');
             $receiptLines = DB::table('receipt_lines')->where('goods_receipt_id', $receiptId)->orderBy('id')->get();
             $lines = $receiptLines->whereIn('id', $lineIds)->values();
@@ -161,7 +192,12 @@ final class ReceivingCommandService
             $lockedReceiptLines = DB::table('receipt_lines')->where('goods_receipt_id', $receiptId)->orderBy('id')->lockForUpdate()->get()->keyBy(fn ($line) => (string) $line->id);
             $lines = collect($lineIds)->map(fn ($lineId) => $lockedReceiptLines->get($lineId));
             $records = DB::table('qc_records')->whereIn('receipt_line_id', $lineIds)->orderBy('receipt_line_id')->orderBy('id')->lockForUpdate()->get()->groupBy('receipt_line_id');
+            if (! hash_equals($this->receiptEtag($receiptId, (int) $receipt->version), $etag)) {
+                $this->error(412, 'VERSION_CONFLICT');
+            }
             $stages = [];
+            $changedBalances = [];
+            $lotVersions = $lots->mapWithKeys(fn ($lot, $id) => [(string) $id => (int) $lot->version])->all();
             foreach ($input['items'] as $item) {
                 $line = $lines->firstWhere('id', $item['line_id']);
                 $current = $records->get($item['line_id'], collect());
@@ -176,7 +212,10 @@ final class ReceivingCommandService
                         && $evidence->document_type === 'qc_inspection_record' && $stage->state === 'staged'
                         && (string) $stage->actor_admin_id === (string) $user->id
                         && hash_equals((string) $stage->session_binding, (string) $session->handle_hash)
-                        && Carbon::parse($stage->expires_at)->gt(now()), 404);
+                        && Carbon::parse($stage->expires_at)->gt(now())
+                        && isset($fingerprints[(string) $item['evidence_id']])
+                        && $this->sameStage($stage, $fingerprints[(string) $item['evidence_id']]['stage'])
+                        && $this->sameEvidence($evidence, $fingerprints[(string) $item['evidence_id']]['evidence']), 404);
                     $stages[$item['line_id']] = $stage;
                 }
             }
@@ -198,8 +237,13 @@ final class ReceivingCommandService
                 }
                 if ($item['result'] === 'reject') {
                     abort_if((int) $balance->quarantine_qty < $qty || (int) $balance->reserved_qty > 0, 409);
+                    $firstBalanceChange = ! isset($changedBalances[(string) $lot->id]);
                     DB::table('stock_balances')->where('id', $balance->id)->update(['quarantine_qty' => DB::raw('quarantine_qty - '.$qty),
-                        'blocked_qty' => DB::raw('blocked_qty + '.$qty), 'version' => DB::raw('version + 1'), 'updated_at' => now()]);
+                        'blocked_qty' => DB::raw('blocked_qty + '.$qty),
+                        ...($firstBalanceChange ? ['version' => DB::raw('version + 1')] : []), 'updated_at' => now()]);
+                    $balance->quarantine_qty = (int) $balance->quarantine_qty - $qty;
+                    $balance->blocked_qty = (int) $balance->blocked_qty + $qty;
+                    $changedBalances[(string) $lot->id] = true;
                     DB::table('receipt_lines')->where('id', $line->id)->update(['rejected_qty' => DB::raw('rejected_qty + '.$qty), 'updated_at' => now()]);
                     DB::table('stock_movements')->insert(['created_at' => now(), 'lot_id' => (string) $lot->id, 'sku_id' => (string) $lot->sku_id,
                         'movement_type' => 'qc_reject', 'released_delta' => 0, 'quarantine_delta' => -$qty, 'blocked_delta' => $qty,
@@ -216,7 +260,7 @@ final class ReceivingCommandService
                         $memberBalance = $systemicBalances->get((string) $member->lot_id);
                         abort_unless($memberLot, 409);
                         abort_if((int) $memberBalance->reserved_qty !== 0, 409);
-                        $version = (int) $memberLot->version + 1;
+                        $version = ++$lotVersions[(string) $memberLot->id];
                         DB::table('lot_hold_events')->insert(['lot_id' => (string) $memberLot->id, 'source_qc_record_id' => $qcId,
                             'goods_receipt_id' => $receiptId, 'scope' => 'consignment', 'action' => 'block', 'target_action' => null,
                             'target_hold_event_id' => null, 'reason' => $item['reason'] ?? 'QC block', 'evidence_id' => null,
@@ -227,8 +271,13 @@ final class ReceivingCommandService
                             'source_qc_record_id' => $qcId, 'goods_receipt_id' => $receiptId, 'scope' => 'consignment', 'created_at' => now()]);
                         if ((int) $memberBalance->released_qty > 0) {
                             $released = (int) $memberBalance->released_qty;
+                            $firstBalanceChange = ! isset($changedBalances[(string) $memberLot->id]);
                             DB::table('stock_balances')->where('id', $memberBalance->id)->update(['released_qty' => 0,
-                                'blocked_qty' => DB::raw('blocked_qty + '.$released), 'version' => DB::raw('version + 1'), 'updated_at' => now()]);
+                                'blocked_qty' => DB::raw('blocked_qty + '.$released),
+                                ...($firstBalanceChange ? ['version' => DB::raw('version + 1')] : []), 'updated_at' => now()]);
+                            $memberBalance->released_qty = 0;
+                            $memberBalance->blocked_qty = (int) $memberBalance->blocked_qty + $released;
+                            $changedBalances[(string) $memberLot->id] = true;
                             DB::table('stock_movements')->insert(['created_at' => now(), 'lot_id' => (string) $memberLot->id,
                                 'sku_id' => (string) $memberLot->sku_id, 'movement_type' => 'consignment_hold',
                                 'released_delta' => -$released, 'quarantine_delta' => 0, 'blocked_delta' => $released,
@@ -238,7 +287,8 @@ final class ReceivingCommandService
                         }
                         $firstReason = DB::table('lot_hold_events')->where('lot_id', $memberLot->id)->where('action', 'block')->orderBy('id')->value('reason');
                         DB::table('lots')->where('id', $memberLot->id)->update(['blocked' => 1, 'block_reason' => $firstReason,
-                            'version' => DB::raw('version + 1'), 'updated_at' => now()]);
+                            'version' => $version, 'updated_at' => now()]);
+                        $memberLot->version = $version;
                     }
                 }
             }
@@ -260,87 +310,17 @@ final class ReceivingCommandService
     {
         $scope = 'admin:'.$actorId;
         $hash = hash('sha256', $this->canonical(['F06-API-008', '/api/v1/admin/inventory/lots/'.$lotId.'/block', $input, $etag]));
+        [$user] = $reauthorize();
+        abort_unless((string) $user->id === $actorId, 401);
+        $replay = $this->replayIfPresent($scope, 'F06-API-008', $key, $hash, $actorId, $reauthorize, false);
+        if ($replay !== null) {
+            return $replay;
+        }
 
-        return DB::transaction(function () use ($lotId, $input, $etag, $key, $scope, $hash, $actorId, $reauthorize, $requestId): array {
-            $inserted = DB::table('idempotency_records')->insertOrIgnore(['actor_scope' => $scope, 'operation' => 'F06-API-008',
-                'request_key' => $key, 'request_hash' => $hash, 'state' => 'processing', 'created_at' => now(), 'updated_at' => now()]);
-            $idem = DB::table('idempotency_records')->where('actor_scope', $scope)->where('operation', 'F06-API-008')
-                ->where('request_key', $key)->lockForUpdate()->first();
-            [$user, $session] = $reauthorize();
-            abort_unless($idem && (string) $user->id === $actorId, 401);
-            if (! hash_equals((string) $idem->request_hash, $hash)) {
-                $this->error(409, 'IDEMPOTENCY_CONFLICT');
-            }
-            if ($idem->state === 'completed') {
-                $saved = json_decode((string) $idem->safe_result, true, flags: JSON_THROW_ON_ERROR);
-
-                return $this->mutation($saved['data'], (int) $idem->response_status, $saved['etag'], null);
-            }
-            if ($idem->state !== 'processing' || (int) $inserted !== 1) {
-                $this->error(409, 'REQUEST_IN_PROGRESS');
-            }
-
-            $source = DB::table('qc_records as qc')->join('receipt_lines as rl', 'rl.id', '=', 'qc.receipt_line_id')
-                ->join('goods_receipts as gr', 'gr.id', '=', 'rl.goods_receipt_id')->where('qc.id', $input['source_qc_record_id'])
-                ->first(['qc.*', 'rl.lot_id', 'rl.goods_receipt_id', 'gr.purchase_order_id']);
-            abort_unless($source && $source->result === 'block' && (string) $source->lot_id === $lotId, 404);
-            DB::table('purchase_orders')->where('id', $source->purchase_order_id)->lockForUpdate()->first();
-            DB::table('goods_receipts')->where('id', $source->goods_receipt_id)->lockForUpdate()->first();
-            $skuId = DB::table('lots')->where('id', $lotId)->value('sku_id');
-            abort_unless($skuId !== null, 404);
-            DB::table('skus')->where('id', $skuId)->lockForUpdate()->first();
-            $lot = DB::table('lots')->where('id', $lotId)->lockForUpdate()->first();
-            abort_unless($lot, 404);
-            if (! hash_equals($this->lotEtag($lotId, (int) $lot->version), $etag)) {
-                $this->error(412, 'VERSION_CONFLICT');
-            }
-            $balance = DB::table('stock_balances')->where('lot_id', $lotId)->lockForUpdate()->first();
-            abort_unless($balance, 404);
-            $qc = DB::table('qc_records')->where('id', $input['source_qc_record_id'])->lockForUpdate()->first();
-            abort_unless($qc && $qc->result === 'block' && (string) $qc->receipt_line_id === (string) $source->receipt_line_id, 404);
-            $active = DB::table('lot_active_holds')->where('lot_id', $lotId)->where('source_qc_record_id', $qc->id)->exists();
-            if ($active) {
-                $this->error(409, 'INVALID_STATE_TRANSITION');
-            }
-            if ((int) $balance->reserved_qty !== 0) {
-                $this->error(409, 'POLICY_NOT_APPROVED');
-            }
-            if ($input['evidence_id'] !== null) {
-                $stage = DB::table('procurement_evidence_staging')->where('evidence_id', $input['evidence_id'])->lockForUpdate()->first();
-                $evidence = DB::table('document_evidence')->where('id', $input['evidence_id'])->lockForUpdate()->first();
-                abort_unless($stage && $evidence && $stage->document_type === 'lot_hold_reason'
-                    && $evidence->document_type === 'lot_hold_reason' && $stage->state === 'staged'
-                    && (string) $stage->actor_admin_id === (string) $user->id
-                    && hash_equals((string) $stage->session_binding, (string) $session->handle_hash)
-                    && Carbon::parse($stage->expires_at)->gt(now()), 404);
-            }
-            $version = (int) $lot->version + 1;
-            DB::table('lot_hold_events')->insert(['lot_id' => $lotId, 'source_qc_record_id' => (string) $qc->id,
-                'goods_receipt_id' => (string) $source->goods_receipt_id, 'scope' => 'lot', 'action' => 'block',
-                'target_action' => null, 'target_hold_event_id' => null, 'reason' => $input['reason'],
-                'evidence_id' => $input['evidence_id'], 'actor_admin_id' => (string) $user->id, 'lot_version' => $version,
-                'operation_key' => 'F06-008:'.$key, 'created_at' => now()]);
-            $holdId = (string) DB::scalar('SELECT CAST(LAST_INSERT_ID() AS CHAR)');
-            DB::table('lot_active_holds')->insert(['hold_event_id' => $holdId, 'action' => 'block', 'lot_id' => $lotId,
-                'source_qc_record_id' => (string) $qc->id, 'goods_receipt_id' => (string) $source->goods_receipt_id,
-                'scope' => 'lot', 'created_at' => now()]);
-            if ($input['evidence_id'] !== null) {
-                DB::table('procurement_evidence_staging')->where('evidence_id', $input['evidence_id'])->where('state', 'staged')
-                    ->update(['state' => 'consumed', 'consumed_at' => now()]);
-            }
-            $firstReason = DB::table('lot_hold_events')->where('lot_id', $lotId)->where('action', 'block')->orderBy('id')->value('reason');
-            DB::table('lots')->where('id', $lotId)->update(['blocked' => 1, 'block_reason' => $firstReason,
-                'version' => $version, 'updated_at' => now()]);
-            $dto = $this->lotDto($lotId);
-            $newEtag = $this->lotEtag($lotId, $version);
-            $this->audit($user, 'inventory.lot_protected', 'lot', $lotId, $requestId,
-                ['operation' => 'F06-API-008', 'hold_event_id' => $holdId, 'source_qc_record_id' => (string) $qc->id]);
-            DB::table('idempotency_records')->where('actor_scope', $scope)->where('operation', 'F06-API-008')->where('request_key', $key)
-                ->update(['state' => 'completed', 'result_type' => 'lot', 'result_id' => $lotId, 'response_status' => 200,
-                    'safe_result' => json_encode(['data' => $dto, 'etag' => $newEtag], JSON_THROW_ON_ERROR), 'updated_at' => now()]);
-
-            return $this->mutation($dto, 200, $newEtag, null);
-        }, 3);
+        // Current F06-007 already creates the exact QC/lot active pair required
+        // by the proposed protective source. No distinct authorized source
+        // branch exists, so F06-008 stays fail-closed pending owner disposition.
+        $this->error(409, 'POLICY_NOT_APPROVED');
     }
 
     private function updateReceiptState(string $receiptId, object $receipt): void
@@ -365,36 +345,9 @@ final class ReceivingCommandService
     private function receiptDto(string $receiptId): array
     {
         $receipt = DB::table('goods_receipts')->where('id', $receiptId)->first();
-        $items = DB::table('receipt_lines')->where('goods_receipt_id', $receiptId)->orderBy('id')->get();
+        abort_unless($receipt, 404);
 
-        return ['id' => $receiptId, 'receipt_number' => $receipt->receipt_number,
-            'purchase_order_id' => (string) $receipt->purchase_order_id, 'source_document_id' => (string) $receipt->source_document_id,
-            'received_at' => Carbon::parse($receipt->received_at, 'UTC')->format('Y-m-d\\TH:i:s.u\\Z'),
-            'status' => $receipt->status, 'version' => (int) $receipt->version,
-            'items' => $items->map(fn ($line) => ['id' => (string) $line->id, 'goods_receipt_id' => (string) $line->goods_receipt_id,
-                'po_line_id' => (string) $line->po_line_id, 'lot_id' => (string) $line->lot_id,
-                'received_qty' => (int) $line->received_qty, 'accepted_qty' => 0, 'rejected_qty' => 0,
-                'qc_summary' => ['accepted_qty' => 0, 'rejected_qty' => 0, 'blocked_pending_qty' => 0,
-                    'uninspected_qty' => (int) $line->received_qty, 'unresolved_qty' => (int) $line->received_qty]])->all()];
-    }
-
-    private function lotDto(string $lotId): array
-    {
-        $row = DB::table('lots as l')->join('skus as s', 's.id', '=', 'l.sku_id')
-            ->join('stock_balances as b', 'b.lot_id', '=', 'l.id')->where('l.id', $lotId)
-            ->first(['l.*', 's.public_id', 'b.id as balance_id', 'b.released_qty', 'b.quarantine_qty', 'b.blocked_qty', 'b.reserved_qty', 'b.version as balance_version']);
-        abort_unless($row, 404);
-        $r = (int) $row->released_qty;
-        $q = (int) $row->quarantine_qty;
-        $b = (int) $row->blocked_qty;
-        $reserved = (int) $row->reserved_qty;
-
-        return ['id' => (string) $row->id, 'sku_id' => (string) $row->public_id, 'internal_code' => $row->internal_code,
-            'manufacturer_lot' => $row->manufacturer_lot, 'expiry_date' => $row->expiry_date, 'manufactured_date' => $row->manufactured_date,
-            'blocked' => (bool) $row->blocked, 'block_reason' => $row->block_reason, 'version' => (int) $row->version,
-            'stock' => ['id' => (string) $row->balance_id, 'lot_id' => (string) $row->id, 'released_qty' => $r,
-                'quarantine_qty' => $q, 'blocked_qty' => $b, 'reserved_qty' => $reserved, 'version' => (int) $row->balance_version,
-                'physical_qty' => $r + $q + $b, 'available_qty' => $r - $reserved]];
+        return $this->projection->receipt($receipt, false, true);
     }
 
     private function mutation(array $data, int $status, string $etag, ?string $location): array
@@ -410,17 +363,100 @@ final class ReceivingCommandService
 
     private function receiptEtag(string $id, int $version): string
     {
-        return '"v'.$version.'-f06-receipt-'.$id.'"';
-    }
-
-    private function lotEtag(string $id, int $version): string
-    {
-        return '"v'.$version.'-f06-lot-'.$id.'"';
+        return '"v'.$version.'-receipt-'.$id.'-v1"';
     }
 
     private function canonical(mixed $value): string
     {
-        return json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        return json_encode($this->canonicalValue($value), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+    }
+
+    private function canonicalValue(mixed $value): mixed
+    {
+        if (! is_array($value)) {
+            return $value;
+        }
+        if (array_is_list($value)) {
+            return array_map(fn (mixed $item): mixed => $this->canonicalValue($item), $value);
+        }
+        ksort($value, SORT_STRING);
+
+        return array_map(fn (mixed $item): mixed => $this->canonicalValue($item), $value);
+    }
+
+    private function replayIfPresent(string $scope, string $operation, string $key, string $hash, string $actorId,
+        callable $reauthorize, bool $hasLocation, array $evidenceTypes = []): ?array
+    {
+        return DB::transaction(function () use ($scope, $operation, $key, $hash, $actorId, $reauthorize,
+            $hasLocation, $evidenceTypes): ?array {
+            $idem = DB::table('idempotency_records')->where('actor_scope', $scope)->where('operation', $operation)
+                ->where('request_key', $key)->lockForUpdate()->first();
+            if (! $idem) {
+                return null;
+            }
+            [$user, $session] = $reauthorize();
+            abort_unless((string) $user->id === $actorId, 401);
+            foreach ($evidenceTypes as $evidenceType) {
+                [$typedUser, $typedSession] = $reauthorize($evidenceType);
+                abort_unless((string) $typedUser->id === (string) $user->id
+                    && hash_equals($typedSession->handle_hash, $session->handle_hash), 401);
+            }
+            if (! hash_equals((string) $idem->request_hash, $hash)) {
+                $this->error(409, 'IDEMPOTENCY_CONFLICT');
+            }
+            if ($idem->state !== 'completed') {
+                $this->error(409, 'REQUEST_IN_PROGRESS');
+            }
+            $saved = json_decode((string) $idem->safe_result, true, flags: JSON_THROW_ON_ERROR);
+
+            return $this->mutation($saved['data'], (int) $idem->response_status, $saved['etag'],
+                $hasLocation ? ($saved['location'] ?? null) : null);
+        }, 1);
+    }
+
+    /** Read typed proof bytes before business locks, then pin immutable stage/evidence facts for recheck. */
+    private function preflightEvidence(string $evidenceId, string $type, callable $reauthorize): array
+    {
+        [$user, $session] = $reauthorize($type);
+        $snapshot = DB::transaction(function () use ($evidenceId, $type, $user, $session): array {
+            $stage = DB::table('procurement_evidence_staging')->where('evidence_id', $evidenceId)->first();
+            $evidence = DB::table('document_evidence')->where('id', $evidenceId)->first();
+            abort_unless($stage && $evidence && $stage->document_type === $type && $evidence->document_type === $type
+                && $stage->state === 'staged' && (string) $stage->actor_admin_id === (string) $user->id
+                && hash_equals((string) $stage->session_binding, (string) $session->handle_hash)
+                && Carbon::parse($stage->expires_at)->gt(now()), 404);
+
+            return ['evidence' => ['storage_key' => $evidence->storage_key, 'sha256' => $evidence->sha256,
+                'mime_type' => $evidence->mime_type, 'byte_size' => (string) $evidence->byte_size,
+                'document_type' => $evidence->document_type],
+                'stage' => ['actor_admin_id' => (string) $stage->actor_admin_id,
+                    'session_binding' => (string) $stage->session_binding, 'document_type' => $stage->document_type,
+                    'expires_at' => (string) $stage->expires_at]];
+        }, 1);
+        [$bytes, $digest] = $this->storage->openRead($snapshot['evidence']['storage_key'], 10 * 1024 * 1024);
+        $mime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
+        abort_unless(strlen($bytes) === (int) $snapshot['evidence']['byte_size']
+            && hash_equals($snapshot['evidence']['sha256'], $digest)
+            && $mime === $snapshot['evidence']['mime_type'], 503);
+
+        return $snapshot;
+    }
+
+    private function sameEvidence(object $evidence, array $fingerprint): bool
+    {
+        return $evidence->storage_key === $fingerprint['storage_key']
+            && hash_equals((string) $evidence->sha256, (string) $fingerprint['sha256'])
+            && $evidence->mime_type === $fingerprint['mime_type']
+            && (string) $evidence->byte_size === (string) $fingerprint['byte_size']
+            && $evidence->document_type === $fingerprint['document_type'];
+    }
+
+    private function sameStage(object $stage, array $fingerprint): bool
+    {
+        return (string) $stage->actor_admin_id === $fingerprint['actor_admin_id']
+            && hash_equals((string) $stage->session_binding, $fingerprint['session_binding'])
+            && $stage->document_type === $fingerprint['document_type']
+            && (string) $stage->expires_at === $fingerprint['expires_at'];
     }
 
     private function audit(object $user, string $event, string $subjectType, string $subjectId, string $requestId, array $metadata): void

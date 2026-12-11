@@ -33,7 +33,16 @@ final class ReceivingCommandController
             $this->error(400, 'BAD_REQUEST');
         }
 
-        $reauthorize = fn () => $this->authorization->authorize($request, 'F06-API-006');
+        $reauthorize = function (?string $evidenceType = null) use ($request): array {
+            $principal = $this->authorization->authorize($request, 'F06-API-006');
+            if ($evidenceType !== null) {
+                $typed = $this->typedEvidenceAuthorization($request, $evidenceType, 'F06-API-006');
+                abort_unless((string) $typed[0]->id === (string) $principal[0]->id
+                    && hash_equals($typed[1]->handle_hash, $principal[1]->handle_hash), 401);
+            }
+
+            return $principal;
+        };
 
         return $this->respond($this->commands->receive($input, $etagValues[0], $key, (string) $user->id,
             $reauthorize, (string) ($request->attributes->get('requestId') ?? '')));
@@ -54,11 +63,20 @@ final class ReceivingCommandController
             $this->error(428, 'PRECONDITION_REQUIRED');
         }
         if (count($etagValues) !== 1 || ! is_string($etagValues[0])
-            || ! preg_match('/\A"v[1-9][0-9]*-f06-receipt-'.$id.'"\z/', $etagValues[0])) {
+            || ! preg_match('/\A"v[1-9][0-9]*-receipt-[1-9][0-9]*-v1"\z/', $etagValues[0])) {
             $this->error(400, 'BAD_REQUEST');
         }
 
-        $reauthorize = fn () => $this->authorization->authorize($request, 'F06-API-007');
+        $reauthorize = function (?string $evidenceType = null) use ($request): array {
+            $principal = $this->authorization->authorize($request, 'F06-API-007');
+            if ($evidenceType !== null) {
+                $typed = $this->typedEvidenceAuthorization($request, $evidenceType, 'F06-API-007');
+                abort_unless((string) $typed[0]->id === (string) $principal[0]->id
+                    && hash_equals($typed[1]->handle_hash, $principal[1]->handle_hash), 401);
+            }
+
+            return $principal;
+        };
 
         return $this->respond($this->commands->inspect($id, $input, $etagValues[0], $key, (string) $user->id,
             $reauthorize, (string) ($request->attributes->get('requestId') ?? '')));
@@ -84,7 +102,7 @@ final class ReceivingCommandController
             $this->error(428, 'PRECONDITION_REQUIRED');
         }
         if (count($etagValues) !== 1 || ! is_string($etagValues[0])
-            || ! preg_match('/\A"v[1-9][0-9]*-f06-lot-'.$id.'"\z/', $etagValues[0])) {
+            || ! preg_match('/\A"v[1-9][0-9]*-s[1-9][0-9]*-lot-[1-9][0-9]*-inventory-v1"\z/', $etagValues[0])) {
             $this->error(400, 'BAD_REQUEST');
         }
 
@@ -101,10 +119,23 @@ final class ReceivingCommandController
         $po = $this->id($input['purchase_order_id']);
         $evidence = $this->id($input['source_document_id']);
         abort_unless(is_string($input['received_at']) && preg_match('/\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z\z/', $input['received_at']), 422);
-        $date = new DateTimeImmutable($input['received_at']);
-        abort_unless($date->getOffset() === 0, 422);
+        $datePart = substr($input['received_at'], 0, 10);
+        $timePart = substr($input['received_at'], 11, 8);
+        abort_unless(checkdate((int) substr($datePart, 5, 2), (int) substr($datePart, 8, 2), (int) substr($datePart, 0, 4))
+            && (int) substr($timePart, 0, 2) <= 23 && (int) substr($timePart, 3, 2) <= 59
+            && (int) substr($timePart, 6, 2) <= 59, 422);
+        try {
+            $date = new DateTimeImmutable($input['received_at']);
+        } catch (\Throwable) {
+            abort(422);
+        }
+        $fraction = str_contains($input['received_at'], '.')
+            ? str_pad(substr($input['received_at'], 20, -1), 6, '0') : '000000';
+        abort_unless($date->getOffset() === 0 && $date->format('Y-m-d\TH:i:s.u') === $datePart.'T'.$timePart.'.'.$fraction
+            && $date <= Carbon::now('UTC'), 422);
         abort_unless(is_array($input['items']) && array_is_list($input['items']) && $input['items'] !== [], 422);
         $seen = [];
+        $seenEvidence = [];
         $items = [];
         foreach ($input['items'] as $item) {
             abort_unless(is_array($item), 422);
@@ -156,10 +187,14 @@ final class ReceivingCommandController
                 $this->error(409, 'POLICY_NOT_APPROVED');
             }
             $reason = $item['reason'] ?? null;
-            abort_unless($reason === null || (is_string($reason) && trim($reason) !== '' && mb_strlen($reason) <= 500), 422);
+            abort_unless($item['result'] === 'release'
+                ? ($reason === null || (is_string($reason) && trim($reason) !== '' && mb_strlen($reason) <= 500))
+                : (is_string($reason) && trim($reason) !== '' && mb_strlen($reason) <= 500), 422);
             $evidence = $item['evidence_id'] ?? null;
             if ($evidence !== null) {
                 $evidence = $this->id($evidence);
+                abort_if(isset($seenEvidence[$evidence]), 422);
+                $seenEvidence[$evidence] = true;
             }
             $items[] = ['line_id' => $lineId, 'quantity' => $item['quantity'], 'result' => $item['result'],
                 'reason' => $reason, 'evidence_id' => $evidence];
@@ -179,7 +214,8 @@ final class ReceivingCommandController
     private function key(Request $request): string
     {
         $key = $request->header('Idempotency-Key');
-        abort_unless(is_string($key) && preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/i', $key), 400);
+        abort_unless(count($request->headers->all('Idempotency-Key')) === 1 && is_string($key)
+            && preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/i', $key), 400);
 
         return strtolower($key);
     }
@@ -189,7 +225,8 @@ final class ReceivingCommandController
         abort_if($request->headers->has('Authorization'), 401);
         abort_if($request->headers->get('Sec-Fetch-Site') === 'cross-site', 403);
         abort_unless($request->headers->get('Origin') === config('admin_identity.origin'), 419);
-        abort_unless(preg_match('/\Aapplication\/json(?:\s*;\s*charset=utf-8)?\z/i', (string) $request->header('Content-Type')), 415);
+        abort_unless(count($request->headers->all('Content-Type')) === 1
+            && preg_match('/\Aapplication\/json(?:\s*;\s*charset=utf-8)?\z/i', (string) $request->header('Content-Type')), 415);
     }
 
     private function noQuery(Request $request): void
@@ -200,6 +237,15 @@ final class ReceivingCommandController
     private function identity(): AdminIdentity
     {
         return $this->authorization->identity();
+    }
+
+    private function typedEvidenceAuthorization(Request $request, string $type, string $parentOperation): array
+    {
+        abort_unless(in_array($type, ['receipt_source_document', 'qc_inspection_record', 'lot_hold_reason'], true), 404);
+        $parentPermission = $type === 'receipt_source_document' ? 'PERM-08' : 'PERM-09';
+
+        return $this->authorization->authorize($request, 'F14-API-034',
+            ['PERM-F06-EVIDENCE-STAGE', $parentPermission], [$parentOperation], false, true, true);
     }
 
     private function respond(array $result): Response

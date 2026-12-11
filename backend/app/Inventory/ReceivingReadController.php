@@ -11,13 +11,14 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class ReceivingReadController
 {
-    public function __construct(private readonly PurchasingAuthorization $authorization) {}
+    public function __construct(private readonly PurchasingAuthorization $authorization,
+        private readonly InventoryProjection $projection) {}
 
     public function lots(Request $request): Response
     {
         $this->identity()->ensureSynthetic();
         $this->readBoundary($request);
-        $input = $this->filters($request, ['sku_id', 'blocked', 'expiry_before', 'search', 'sort_by', 'page', 'per_page']);
+        $input = $this->filters($request, ['sku_id', 'blocked', 'expiry_before', 'search', 'sort_by', 'sort_direction', 'page', 'per_page']);
 
         return DB::transaction(function () use ($request, $input): Response {
             $this->authorization->authorize($request, 'F06-API-001');
@@ -40,7 +41,9 @@ final class ReceivingReadController
             }
             $sort = $input['sort_by'] ?? 'id';
             abort_unless(in_array($sort, ['id', 'expiry_date'], true), 422);
-            $query->orderBy('l.'.$sort)->orderBy('l.id');
+            $direction = $input['sort_direction'] ?? 'desc';
+            abort_unless(in_array($direction, ['asc', 'desc'], true), 422);
+            $query->orderBy('l.'.$sort, $direction)->orderBy('l.id', $direction);
             $page = $query->paginate($input['per_page'], ['l.*', 's.public_id', 'b.id as balance_id', 'b.released_qty', 'b.quarantine_qty', 'b.blocked_qty', 'b.reserved_qty', 'b.version as balance_version'], 'page', $input['page']);
 
             return $this->successList(array_map(fn ($row) => $this->lotDto($row), $page->items()), $page);
@@ -62,12 +65,12 @@ final class ReceivingReadController
             abort_unless($row, 404);
             $holds = DB::table('lot_active_holds as active')->join('lot_hold_events as event', 'event.id', '=', 'active.hold_event_id')
                 ->where('active.lot_id', $id)->orderBy('active.hold_event_id')->get();
-            $dto = $this->lotDto($row);
+            $dto = $this->projection->lot($row);
             $dto['active_holds'] = $holds->map(fn ($hold) => ['hold_event_id' => (string) $hold->hold_event_id,
                 'source_qc_record_id' => (string) $hold->source_qc_record_id, 'goods_receipt_id' => (string) $hold->goods_receipt_id,
                 'scope' => $hold->scope, 'reason' => $hold->reason, 'created_at' => $this->utc($hold->created_at)])->all();
 
-            return $this->success($dto)->header('ETag', $this->lotEtag($id, (int) $row->version));
+            return $this->success($dto)->header('ETag', $this->projection->lotEtag($row));
         }, 3);
     }
 
@@ -75,7 +78,7 @@ final class ReceivingReadController
     {
         $this->identity()->ensureSynthetic();
         $this->readBoundary($request);
-        $input = $this->filters($request, ['purchase_order_id', 'status', 'sort_by', 'page', 'per_page']);
+        $input = $this->filters($request, ['purchase_order_id', 'status', 'sort_by', 'sort_direction', 'page', 'per_page']);
         if (isset($input['purchase_order_id'])) {
             $input['purchase_order_id'] = $this->decimalId($input['purchase_order_id']);
         }
@@ -93,8 +96,10 @@ final class ReceivingReadController
             }
             $sort = $input['sort_by'] ?? 'id';
             abort_unless(in_array($sort, ['id', 'received_at'], true), 422);
-            $page = $query->orderBy($sort)->orderBy('id')->paginate($input['per_page'], ['*'], 'page', $input['page']);
-            $rows = array_map(fn ($row) => $this->receiptDto($row, false), $page->items());
+            $direction = $input['sort_direction'] ?? 'desc';
+            abort_unless(in_array($direction, ['asc', 'desc'], true), 422);
+            $page = $query->orderBy($sort, $direction)->orderBy('id', $direction)->paginate($input['per_page'], ['*'], 'page', $input['page']);
+            $rows = array_map(fn ($row) => $this->projection->receipt($row, false), $page->items());
 
             return $this->successList($rows, $page);
         }, 3);
@@ -112,8 +117,8 @@ final class ReceivingReadController
             $receipt = DB::table('goods_receipts')->where('id', $id)->first();
             abort_unless($receipt, 404);
 
-            return $this->success($this->receiptDto($receipt, true))
-                ->header('ETag', $this->receiptEtag((string) $receipt->id, (int) $receipt->version));
+            return $this->success($this->projection->receipt($receipt, true))
+                ->header('ETag', $this->projection->receiptEtag($receipt));
         }, 3);
     }
 
@@ -121,7 +126,7 @@ final class ReceivingReadController
     {
         $this->identity()->ensureSynthetic();
         $this->readBoundary($request);
-        $this->noQuery($request);
+        abort_unless($request->query->all() === [], 422);
         $id = $this->decimalId($id);
 
         return DB::transaction(function () use ($request, $id): Response {
@@ -149,53 +154,9 @@ final class ReceivingReadController
         }, 3);
     }
 
-    private function receiptDto(object $receipt, bool $detail): array
-    {
-        $items = DB::table('receipt_lines')->where('goods_receipt_id', $receipt->id)->orderBy('id')->get();
-        $dto = ['id' => (string) $receipt->id, 'receipt_number' => $receipt->receipt_number,
-            'purchase_order_id' => (string) $receipt->purchase_order_id, 'source_document_id' => (string) $receipt->source_document_id,
-            'received_at' => $this->utc($receipt->received_at), 'status' => $receipt->status, 'version' => (int) $receipt->version,
-            'items' => $items->map(function ($line) use ($detail): array {
-                $result = ['id' => (string) $line->id, 'goods_receipt_id' => (string) $line->goods_receipt_id,
-                    'po_line_id' => (string) $line->po_line_id, 'lot_id' => (string) $line->lot_id,
-                    'received_qty' => (int) $line->received_qty, 'accepted_qty' => (int) $line->accepted_qty,
-                    'rejected_qty' => (int) $line->rejected_qty];
-                if ($detail) {
-                    $records = DB::table('qc_records')->where('receipt_line_id', $line->id)->orderBy('id')->get();
-                    $blocked = (int) $records->where('result', 'block')->sum('quantity');
-                    $uninspected = (int) $line->received_qty - (int) $records->sum('quantity');
-                    $result['qc_records'] = $records->map(fn ($record) => ['id' => (string) $record->id,
-                        'quantity' => (int) $record->quantity, 'result' => $record->result,
-                        'inspected_at' => $this->utc($record->inspected_at)])->all();
-                    $result['qc_summary'] = ['accepted_qty' => (int) $records->where('result', 'release')->sum('quantity'),
-                        'rejected_qty' => (int) $records->where('result', 'reject')->sum('quantity'),
-                        'blocked_pending_qty' => $blocked, 'uninspected_qty' => max(0, $uninspected),
-                        'unresolved_qty' => $blocked + max(0, $uninspected)];
-                }
-
-                return $result;
-            })->all()];
-
-        return $dto;
-    }
-
     private function lotDto(object $row): array
     {
-        $released = (int) ($row->released_qty ?? 0);
-        $quarantine = (int) ($row->quarantine_qty ?? 0);
-        $blocked = (int) ($row->blocked_qty ?? 0);
-        $reserved = (int) ($row->reserved_qty ?? 0);
-
-        abort_unless($row->balance_id !== null, 500);
-
-        return ['id' => (string) $row->id, 'sku_id' => (string) $row->public_id, 'internal_code' => $row->internal_code,
-            'manufacturer_lot' => $row->manufacturer_lot, 'expiry_date' => $row->expiry_date,
-            'manufactured_date' => $row->manufactured_date, 'blocked' => (bool) $row->blocked,
-            'block_reason' => $row->block_reason, 'version' => (int) $row->version,
-            'stock' => ['id' => (string) $row->balance_id, 'lot_id' => (string) $row->id,
-                'released_qty' => $released, 'quarantine_qty' => $quarantine, 'blocked_qty' => $blocked,
-                'reserved_qty' => $reserved, 'version' => (int) ($row->balance_version ?? 1),
-                'physical_qty' => $released + $quarantine + $blocked, 'available_qty' => $released - $reserved]];
+        return $this->projection->lot($row);
     }
 
     private function filters(Request $request, array $allowed): array
@@ -211,13 +172,18 @@ final class ReceivingReadController
             $input['blocked'] = filter_var($input['blocked'], FILTER_VALIDATE_BOOLEAN);
         }
         if (isset($input['expiry_before'])) {
-            abort_unless(is_string($input['expiry_before']) && preg_match('/\\A\\d{4}-\\d{2}-\\d{2}\\z/', $input['expiry_before']), 422);
+            abort_unless(is_string($input['expiry_before']) && preg_match('/\\A\\d{4}-\\d{2}-\\d{2}\\z/', $input['expiry_before'])
+                && checkdate((int) substr($input['expiry_before'], 5, 2), (int) substr($input['expiry_before'], 8, 2),
+                    (int) substr($input['expiry_before'], 0, 4)), 422);
         }
         if (isset($input['search'])) {
             abort_unless(is_string($input['search']) && mb_strlen($input['search']) <= 100, 422);
         }
         if (isset($input['sort_by'])) {
             abort_unless(in_array($input['sort_by'], ['id', 'expiry_date', 'received_at'], true), 422);
+        }
+        if (isset($input['sort_direction'])) {
+            abort_unless(in_array($input['sort_direction'], ['asc', 'desc'], true), 422);
         }
         $input['page'] = $this->positiveInt($input['page'] ?? '1', 2147483647);
         $input['per_page'] = $this->positiveInt($input['per_page'] ?? '20', 100);
@@ -266,16 +232,6 @@ final class ReceivingReadController
             'pagination' => ['current_page' => $page->currentPage(), 'per_page' => $page->perPage(),
                 'last_page' => max(1, $page->lastPage()), 'total' => $page->total(),
                 'has_more' => $page->currentPage() < $page->lastPage()]]);
-    }
-
-    private function lotEtag(string $id, int $version): string
-    {
-        return '"v'.$version.'-f06-lot-'.$id.'"';
-    }
-
-    private function receiptEtag(string $id, int $version): string
-    {
-        return '"v'.$version.'-f06-receipt-'.$id.'"';
     }
 
     private function poEtag(string $id, int $version): string
