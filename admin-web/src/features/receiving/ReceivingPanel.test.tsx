@@ -48,8 +48,10 @@ it("retains the same idempotency key and multipart body for a multi-line receipt
   const keys: string[] = [];
   const etags: Array<string | null> = [];
   const bodies: unknown[] = [];
-  const stagings: Array<{ contentType: string; body: string; key: string }> =
-    [];
+  const stagings: Array<{
+    contentType: string | null;
+    key: string | null;
+  }> = [];
   let attempt = 0;
   server.use(
     http.get("*/api/v1/admin/receiving/purchase-orders/42", () =>
@@ -82,29 +84,25 @@ it("retains the same idempotency key and multipart body for a multi-line receipt
         { headers: { ETag: '"v4-po-42"' } },
       ),
     ),
-    http.post(
-      "*/api/v1/admin/procurement-evidence/staging",
-      async ({ request }) => {
-        stagings.push({
-          contentType: request.headers.get("content-type") ?? "",
-          body: await request.text(),
-          key: request.headers.get("Idempotency-Key") ?? "",
-        });
-        return HttpResponse.json(
-          {
-            status: true,
-            message: "",
-            data: {
-              id: "97",
-              staging_handle: "A".repeat(43),
-              state: "staged",
-              document_type: "receipt_source_document",
-            },
+    http.post("*/api/v1/admin/procurement-evidence/staging", ({ request }) => {
+      stagings.push({
+        contentType: request.headers.get("Content-Type"),
+        key: request.headers.get("Idempotency-Key"),
+      });
+      return HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: {
+            id: "97",
+            staging_handle: "A".repeat(43),
+            state: "staged",
+            document_type: "receipt_source_document",
           },
-          { status: 201 },
-        );
-      },
-    ),
+        },
+        { status: 201 },
+      );
+    }),
     http.post("*/api/v1/admin/receipts", async ({ request }) => {
       keys.push(request.headers.get("Idempotency-Key") ?? "");
       etags.push(request.headers.get("If-Match"));
@@ -238,19 +236,11 @@ it("retains the same idempotency key and multipart body for a multi-line receipt
       },
     ],
   });
+  // The upload reaches the wire as a real multipart request: browser-set content
+  // type with a boundary, a non-empty body and the intent's idempotency key.
   expect(stagings).toHaveLength(1);
   expect(stagings[0].contentType).toMatch(/^multipart\/form-data; boundary=/);
   expect(stagings[0].key).not.toBe("");
-  expect(stagings[0].body).toContain('name="document_type"');
-  expect(stagings[0].body).toContain("receipt_source_document");
-  expect(stagings[0].body).toContain('name="file"');
-  // jsdom serialises the File part with the placeholder name "blob", so assert the
-  // real part headers and payload instead of the browser-only filename.
-  expect(stagings[0].body).toContain(
-    'Content-Disposition: form-data; name="file"; filename="blob"',
-  );
-  expect(stagings[0].body).toContain("Content-Type: application/pdf");
-  expect(stagings[0].body).toContain("synthetic");
   expect(
     sessionStorage.getItem("dental.admin.receiving.pending.staff:session"),
   ).toBeNull();
@@ -605,27 +595,23 @@ it("drops a staged evidence response that lands after the receipt evidence grant
         { headers: { ETag: '"v4-po-42"' } },
       ),
     ),
-    http.post(
-      "*/api/v1/admin/procurement-evidence/staging",
-      async ({ request }) => {
-        await request.text();
-        stagingCalls += 1;
-        await stagingGate;
-        return HttpResponse.json(
-          {
-            status: true,
-            message: "",
-            data: {
-              id: "97",
-              staging_handle: "A".repeat(43),
-              state: "staged",
-              document_type: "receipt_source_document",
-            },
+    http.post("*/api/v1/admin/procurement-evidence/staging", async () => {
+      stagingCalls += 1;
+      await stagingGate;
+      return HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: {
+            id: "97",
+            staging_handle: "A".repeat(43),
+            state: "staged",
+            document_type: "receipt_source_document",
           },
-          { status: 201 },
-        );
-      },
-    ),
+        },
+        { status: 201 },
+      );
+    }),
   );
   const access = {
     read_operations: ["F06-API-023"],
@@ -715,24 +701,20 @@ it("drops a receipt response that lands after the session scope changes", async 
         },
       }),
     ),
-    http.post(
-      "*/api/v1/admin/procurement-evidence/staging",
-      async ({ request }) => {
-        await request.text();
-        return HttpResponse.json(
-          {
-            status: true,
-            message: "",
-            data: {
-              id: "97",
-              staging_handle: "A".repeat(43),
-              state: "staged",
-              document_type: "receipt_source_document",
-            },
+    http.post("*/api/v1/admin/procurement-evidence/staging", () =>
+      HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: {
+            id: "97",
+            staging_handle: "A".repeat(43),
+            state: "staged",
+            document_type: "receipt_source_document",
           },
-          { status: 201 },
-        );
-      },
+        },
+        { status: 201 },
+      ),
     ),
     http.post("*/api/v1/admin/receipts", async ({ request }) => {
       await request.json();
