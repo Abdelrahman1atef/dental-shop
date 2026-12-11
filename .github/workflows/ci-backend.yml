@@ -78,8 +78,23 @@ jobs:
           cp .env.example .env
           php artisan key:generate --force
 
-      - name: Start isolated MySQL 8.4
-        run: docker compose -f ../compose.foundation.yml up -d --wait --wait-timeout 180 testing
+      # The container image is the preferred path because it is the same MySQL 8.4 the
+      # manual foundation gate uses. When the registry cannot be reached, fall back to
+      # the runner's own MySQL so the schema is still applied against a real server.
+      - name: Provide a MySQL server
+        run: |
+          if docker compose -f ../compose.foundation.yml up -d --wait --wait-timeout 180 testing; then
+            echo "MYSQL_PORT=3308" >> "$GITHUB_ENV"
+            echo "MYSQL_SOURCE=container" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          echo "Container image unavailable; installing the runner's MySQL instead." >&2
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mysql-server
+          sudo systemctl start mysql
+          sudo mysql -e "CREATE DATABASE IF NOT EXISTS dental_shop_test; CREATE USER IF NOT EXISTS 'dental_test'@'127.0.0.1' IDENTIFIED BY 'synthetic-local-test'; GRANT ALL ON dental_shop_test.* TO 'dental_test'@'127.0.0.1'; FLUSH PRIVILEGES;"
+          echo "MYSQL_PORT=3306" >> "$GITHUB_ENV"
+          echo "MYSQL_SOURCE=apt" >> "$GITHUB_ENV"
 
       - name: Apply every migration to real MySQL
         env:
@@ -89,21 +104,24 @@ jobs:
           DB_CONNECTION: mysql
           DB_URL: ''
           DB_HOST: 127.0.0.1
-          DB_PORT: '3308'
+          DB_PORT: ${{ env.MYSQL_PORT }}
           DB_DATABASE: dental_shop_test
           DB_USERNAME: dental_test
           DB_PASSWORD: synthetic-local-test
           DENTAL_MYSQL_TEST: '1'
-          DENTAL_MYSQL_TEST_PORT: '3308'
+          DENTAL_MYSQL_TEST_PORT: ${{ env.MYSQL_PORT }}
         run: php artisan migrate --force --no-interaction
 
       - name: MySQL integration suite
         env:
           ADMIN_IDENTITY_SYNTHETIC: 'true'
           DENTAL_MYSQL_TEST: '1'
-          DENTAL_MYSQL_TEST_PORT: '3308'
+          DENTAL_MYSQL_TEST_PORT: ${{ env.MYSQL_PORT }}
         run: php artisan test --filter 'MySqlFoundationTest|F06Count'
 
       - name: Stop MySQL
         if: always()
-        run: docker compose -f ../compose.foundation.yml down -v
+        run: |
+          if [ "$MYSQL_SOURCE" = "container" ]; then
+            docker compose -f ../compose.foundation.yml down -v
+          fi
