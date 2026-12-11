@@ -139,10 +139,11 @@ jobs:
         run: php artisan test --filter 'MySqlFoundationTest|F06Count'
 
       - name: Stop MySQL
-        if: always()
         run: |
           if [ "$MYSQL_SOURCE" = "container" ]; then
             docker compose -f ../compose.foundation.yml down -v
           else
-            sudo pkill mysqld || true
+            sudo pkill mysqld
+            rc=$?
+            [ "$rc" -le 1 ]
           fi
