@@ -88,12 +88,22 @@ jobs:
             echo "MYSQL_SOURCE=container" >> "$GITHUB_ENV"
             exit 0
           fi
-          echo "Container image unavailable; installing the runner's MySQL instead." >&2
+          echo "Container image unavailable; running the runner's own MySQL." >&2
           sudo apt-get update -qq
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mysql-server
-          sudo systemctl start mysql
-          sudo mysql -e "CREATE DATABASE IF NOT EXISTS dental_shop_test; CREATE USER IF NOT EXISTS 'dental_test'@'127.0.0.1' IDENTIFIED BY 'synthetic-local-test'; GRANT ALL ON dental_shop_test.* TO 'dental_test'@'127.0.0.1'; FLUSH PRIVILEGES;"
-          echo "MYSQL_PORT=3306" >> "$GITHUB_ENV"
+          # The packaged server leaves root on socket authentication we cannot use here,
+          # so initialise a throwaway instance with an empty root password instead.
+          sudo mkdir -p /var/lib/mysql-ci
+          sudo chown mysql:mysql /var/lib/mysql-ci
+          sudo mysqld --initialize-insecure --user=mysql --datadir=/var/lib/mysql-ci
+          sudo mysqld --user=mysql --datadir=/var/lib/mysql-ci --port=3308 \
+            --bind-address=127.0.0.1 --socket=/tmp/mysql-ci.sock --pid-file=/tmp/mysql-ci.pid &
+          for attempt in $(seq 1 60); do
+            if mysql --socket=/tmp/mysql-ci.sock -u root -e "SELECT 1" >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          mysql --socket=/tmp/mysql-ci.sock -u root -e "CREATE DATABASE dental_shop_test; CREATE USER 'dental_test'@'127.0.0.1' IDENTIFIED BY 'synthetic-local-test'; GRANT ALL ON dental_shop_test.* TO 'dental_test'@'127.0.0.1'; FLUSH PRIVILEGES;"
+          echo "MYSQL_PORT=3308" >> "$GITHUB_ENV"
           echo "MYSQL_SOURCE=apt" >> "$GITHUB_ENV"
 
       - name: Apply every migration to real MySQL
@@ -124,4 +134,6 @@ jobs:
         run: |
           if [ "$MYSQL_SOURCE" = "container" ]; then
             docker compose -f ../compose.foundation.yml down -v
+          else
+            sudo pkill mysqld || true
           fi
