@@ -68,6 +68,58 @@ final class CountCommandController
             (string) ($request->attributes->get('requestId') ?? '')));
     }
 
+    public function requestAdjustment(Request $request, string $id): Response
+    {
+        $this->identity()->ensureSynthetic();
+        $id = $this->id($id);
+        $this->jsonBoundary($request);
+        $this->noQuery($request);
+        $body = IdentityInput::read($request, 65536);
+        abort_unless(array_keys($body) === ['count_line_id', 'reason'] && is_string($body['reason'])
+            && trim($body['reason']) !== '' && mb_strlen($body['reason']) <= 500, 422);
+        $input = ['count_line_id' => $this->id($body['count_line_id']), 'reason' => trim($body['reason'])];
+        $key = $this->key($request);
+        [$user] = $this->authorization->authorize($request, 'F06-API-018', self::MAKER);
+        $etag = $this->precondition($request, 'stock-count');
+
+        return $this->respond($this->commands->requestAdjustment($id, $input, $etag, $key, (string) $user->id,
+            fn () => $this->authorization->authorize($request, 'F06-API-018', self::MAKER),
+            (string) ($request->attributes->get('requestId') ?? '')));
+    }
+
+    public function approveAdjustment(Request $request, string $id): Response
+    {
+        return $this->decideAdjustment($request, $id, 'F06-API-019', approve: true);
+    }
+
+    public function rejectAdjustment(Request $request, string $id): Response
+    {
+        return $this->decideAdjustment($request, $id, 'F06-API-020', approve: false);
+    }
+
+    private function decideAdjustment(Request $request, string $id, string $operation, bool $approve): Response
+    {
+        $this->identity()->ensureSynthetic();
+        $id = $this->id($id);
+        $this->jsonBoundary($request);
+        $this->noQuery($request);
+        $body = IdentityInput::read($request, 65536);
+        abort_unless(array_keys($body) === ['reason'] && is_string($body['reason'])
+            && trim($body['reason']) !== '' && mb_strlen($body['reason']) <= 500, 422);
+        $input = ['reason' => trim($body['reason'])];
+        $key = $this->key($request);
+        [$user] = $this->authorization->authorize($request, $operation, ['PERM-11']);
+        $etag = $this->precondition($request, 'stock-adjustment');
+
+        return $this->respond($approve
+            ? $this->commands->approveAdjustment($id, $input, $etag, $key, (string) $user->id,
+                fn () => $this->authorization->authorize($request, $operation, ['PERM-11']),
+                (string) ($request->attributes->get('requestId') ?? ''))
+            : $this->commands->rejectAdjustment($id, $input, $etag, $key, (string) $user->id,
+                fn () => $this->authorization->authorize($request, $operation, ['PERM-11']),
+                (string) ($request->attributes->get('requestId') ?? '')));
+    }
+
     private function countInput(array $input): array
     {
         abort_unless(array_keys($input) === ['items'] && is_array($input['items']) && array_is_list($input['items'])

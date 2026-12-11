@@ -172,6 +172,209 @@ final class CountCommandService
         }, 3);
     }
 
+    public function requestAdjustment(string $countId, array $input, string $etag, string $key, string $actorId,
+        callable $reauthorize, string $requestId): array
+    {
+        $scope = 'admin:'.$actorId;
+        $hash = hash('sha256', $this->canonical(['F06-API-018', '/api/v1/admin/stock-adjustments', $countId, $input, $etag]));
+        $replay = $this->replayIfPresent($scope, 'F06-API-018', $key, $hash, $reauthorize);
+        if ($replay !== null) {
+            return $replay;
+        }
+
+        return DB::transaction(function () use ($countId, $input, $etag, $key, $scope, $hash, $actorId, $reauthorize, $requestId): array {
+            $this->beginIntent($scope, 'F06-API-018', $key, $hash);
+            [$user] = $reauthorize();
+            abort_unless((string) $user->id === $actorId, 401);
+            $count = DB::table('stock_counts')->where('id', $countId)->lockForUpdate()->first();
+            abort_unless($count, 404);
+            if (hash_equals(CountProjection::countEtag($countId, (int) $count->version), $etag) === false) {
+                $this->error(412, 'VERSION_CONFLICT');
+            }
+            if ($count->status !== 'review') {
+                $this->error(409, 'INVALID_STATE_TRANSITION');
+            }
+
+            $line = DB::table('stock_count_lines')->where('stock_count_id', $count->id)
+                ->where('id', $input['count_line_id'])->lockForUpdate()->first();
+            abort_unless($line, 404);
+            $balance = $this->lockedBalance((string) $line->lot_id);
+            abort_if(DB::table('stock_adjustments')->where('count_line_id', $line->id)
+                ->whereIn('status', ['pending', 'disputed'])->exists(), 409);
+
+            $delta = $this->derivedDelta($line);
+            if ($delta === 0) {
+                $this->error(409, 'INVALID_STATE_TRANSITION');
+            }
+            $now = now();
+            $adjustmentId = (string) DB::table('stock_adjustments')->insertGetId(['created_at' => $now, 'updated_at' => $now,
+                'count_line_id' => $line->id, 'quantity_delta' => $delta, 'requested_by' => $user->id,
+                'status' => 'pending', 'reason' => $input['reason'], 'version' => 1]);
+            $adjustment = DB::table('stock_adjustments')->where('id', $adjustmentId)->first();
+            $dto = CountProjection::adjustment($adjustment);
+            $etagOut = CountProjection::adjustmentEtag($adjustmentId, 1);
+            $this->completeIntent($scope, 'F06-API-018', $key, ['data' => $dto, 'status' => 201, 'etag' => $etagOut,
+                'location' => '/api/v1/admin/stock-adjustments/'.$adjustmentId]);
+            $this->audit($user, 'f06.adjustment.requested', 'stock_adjustment', $adjustmentId, $requestId,
+                ['delta' => $delta, 'bucket' => $line->bucket]);
+
+            return ['data' => $dto, 'status' => 201, 'etag' => $etagOut,
+                'location' => '/api/v1/admin/stock-adjustments/'.$adjustmentId];
+        }, 3);
+    }
+
+    public function approveAdjustment(string $adjustmentId, array $input, string $etag, string $key, string $actorId,
+        callable $reauthorize, string $requestId): array
+    {
+        $scope = 'admin:'.$actorId;
+        $hash = hash('sha256', $this->canonical(['F06-API-019', '/api/v1/admin/stock-adjustments/'.$adjustmentId.'/approve', $input, $etag]));
+        $replay = $this->replayIfPresent($scope, 'F06-API-019', $key, $hash, $reauthorize);
+        if ($replay !== null) {
+            return $replay;
+        }
+
+        return DB::transaction(function () use ($adjustmentId, $input, $etag, $key, $scope, $hash, $actorId, $reauthorize, $requestId): array {
+            $this->beginIntent($scope, 'F06-API-019', $key, $hash);
+            [$user] = $reauthorize();
+            abort_unless((string) $user->id === $actorId, 401);
+            $adjustment = DB::table('stock_adjustments')->where('id', $adjustmentId)->lockForUpdate()->first();
+            abort_unless($adjustment, 404);
+            if (hash_equals(CountProjection::adjustmentEtag($adjustmentId, (int) $adjustment->version), $etag) === false) {
+                $this->error(412, 'VERSION_CONFLICT');
+            }
+            if ($adjustment->status !== 'pending') {
+                $this->error(409, 'INVALID_STATE_TRANSITION');
+            }
+            // The checker is never the maker, the counter, or the author of the observation.
+            abort_if((string) $adjustment->requested_by === $actorId, 403);
+            $line = DB::table('stock_count_lines')->where('id', $adjustment->count_line_id)->lockForUpdate()->first();
+            abort_unless($line, 404);
+            $count = DB::table('stock_counts')->where('id', $line->stock_count_id)->lockForUpdate()->first();
+            abort_unless($count, 404);
+            abort_if((string) $count->counted_by === $actorId, 403);
+            $balance = $this->lockedBalance((string) $line->lot_id);
+            $delta = (int) $adjustment->quantity_delta;
+
+            // A ledger that moved after the request is re-read rather than trusted.
+            if ($this->derivedDelta($line) !== $delta) {
+                DB::table('stock_adjustments')->where('id', $adjustment->id)->update(['status' => 'disputed',
+                    'checker_id' => $user->id, 'updated_at' => now(), 'version' => (int) $adjustment->version + 1]);
+                $disputed = DB::table('stock_adjustments')->where('id', $adjustment->id)->first();
+                $dto = CountProjection::adjustment($disputed);
+                $etagOut = CountProjection::adjustmentEtag($adjustmentId, (int) $disputed->version);
+                $this->completeIntent($scope, 'F06-API-019', $key, ['data' => $dto, 'status' => 200, 'etag' => $etagOut, 'location' => null]);
+                $this->audit($user, 'f06.adjustment.disputed', 'stock_adjustment', $adjustmentId, $requestId, ['delta' => $delta]);
+
+                return ['data' => $dto, 'status' => 200, 'etag' => $etagOut, 'location' => null];
+            }
+
+            $bucket = $line->bucket.'_qty';
+            $resulting = (int) $balance->{$bucket} + $delta;
+            if ($delta > 0 && $line->bucket === 'released') {
+                // Selling more stock because a count found it is gated by DEP-012.
+                $this->error(409, 'POLICY_NOT_APPROVED');
+            }
+            if ($resulting < 0 || ($line->bucket === 'released' && $resulting < (int) $balance->reserved_qty)) {
+                $this->error(409, 'INSUFFICIENT_STOCK');
+            }
+
+            $now = now();
+            $approvalId = (string) DB::table('approvals')->insertGetId(['created_at' => $now,
+                'subject_type' => 'stock_adjustment', 'subject_id' => $adjustment->id,
+                'subject_version' => (int) $adjustment->version,
+                'subject_hash' => $this->adjustmentHash($line, $adjustment, (string) $user->id),
+                'decision' => 'approved', 'approver_id' => $user->id, 'requested_by' => $adjustment->requested_by,
+                'reason' => $input['reason'], 'decided_at' => $now, 'operation_key' => 'F06-API-019:'.$key,
+                'evidence_id' => $input['evidence_id'] ?? null]);
+            $movementId = (string) DB::table('stock_movements')->insertGetId(['created_at' => $now,
+                'lot_id' => $line->lot_id, 'sku_id' => DB::table('lots')->where('id', $line->lot_id)->value('sku_id'),
+                'movement_type' => 'count_adjustment', 'released_delta' => $line->bucket === 'released' ? $delta : 0,
+                'quarantine_delta' => $line->bucket === 'quarantine' ? $delta : 0,
+                'blocked_delta' => $line->bucket === 'blocked' ? $delta : 0,
+                'source_type' => 'stock_adjustment', 'source_id' => $adjustment->id,
+                'operation_key' => 'F06-API-019:'.$key, 'actor_admin_id' => $user->id, 'occurred_at' => $now,
+                'reason' => $input['reason']]);
+            DB::table('stock_balances')->where('id', $balance->id)->update([$bucket => $resulting,
+                'updated_at' => $now, 'version' => (int) $balance->version + 1]);
+            DB::table('stock_adjustments')->where('id', $adjustment->id)->update(['status' => 'posted',
+                'checker_id' => $user->id, 'approval_id' => $approvalId, 'movement_id' => $movementId,
+                'updated_at' => $now, 'version' => (int) $adjustment->version + 1]);
+            $posted = DB::table('stock_adjustments')->where('id', $adjustment->id)->first();
+            $dto = CountProjection::adjustment($posted);
+            $etagOut = CountProjection::adjustmentEtag($adjustmentId, (int) $posted->version);
+            $this->completeIntent($scope, 'F06-API-019', $key, ['data' => $dto, 'status' => 200, 'etag' => $etagOut, 'location' => null]);
+            $this->audit($user, 'f06.adjustment.posted', 'stock_adjustment', $adjustmentId, $requestId,
+                ['delta' => $delta, 'bucket' => $line->bucket, 'movement_id' => $movementId]);
+
+            return ['data' => $dto, 'status' => 200, 'etag' => $etagOut, 'location' => null];
+        }, 3);
+    }
+
+    public function rejectAdjustment(string $adjustmentId, array $input, string $etag, string $key, string $actorId,
+        callable $reauthorize, string $requestId): array
+    {
+        $scope = 'admin:'.$actorId;
+        $hash = hash('sha256', $this->canonical(['F06-API-020', '/api/v1/admin/stock-adjustments/'.$adjustmentId.'/reject', $input, $etag]));
+        $replay = $this->replayIfPresent($scope, 'F06-API-020', $key, $hash, $reauthorize);
+        if ($replay !== null) {
+            return $replay;
+        }
+
+        return DB::transaction(function () use ($adjustmentId, $input, $etag, $key, $scope, $hash, $actorId, $reauthorize, $requestId): array {
+            $this->beginIntent($scope, 'F06-API-020', $key, $hash);
+            [$user] = $reauthorize();
+            abort_unless((string) $user->id === $actorId, 401);
+            $adjustment = DB::table('stock_adjustments')->where('id', $adjustmentId)->lockForUpdate()->first();
+            abort_unless($adjustment, 404);
+            if (hash_equals(CountProjection::adjustmentEtag($adjustmentId, (int) $adjustment->version), $etag) === false) {
+                $this->error(412, 'VERSION_CONFLICT');
+            }
+            if (in_array($adjustment->status, ['pending', 'disputed'], true) === false) {
+                $this->error(409, 'INVALID_STATE_TRANSITION');
+            }
+            abort_if((string) $adjustment->requested_by === $actorId, 403);
+            $now = now();
+            DB::table('approvals')->insert(['created_at' => $now, 'subject_type' => 'stock_adjustment',
+                'subject_id' => $adjustment->id, 'subject_version' => (int) $adjustment->version,
+                'subject_hash' => hash('sha256', $this->canonical(['stock_adjustment_rejected', (string) $adjustment->id,
+                    (string) $adjustment->quantity_delta, (string) $adjustment->requested_by, $input['reason']])),
+                'decision' => 'rejected', 'approver_id' => $user->id, 'requested_by' => $adjustment->requested_by,
+                'reason' => $input['reason'], 'decided_at' => $now, 'operation_key' => 'F06-API-020:'.$key]);
+            DB::table('stock_adjustments')->where('id', $adjustment->id)->update(['status' => 'rejected',
+                'checker_id' => $user->id, 'updated_at' => $now, 'version' => (int) $adjustment->version + 1]);
+            $rejected = DB::table('stock_adjustments')->where('id', $adjustment->id)->first();
+            $dto = CountProjection::adjustment($rejected);
+            $etagOut = CountProjection::adjustmentEtag($adjustmentId, (int) $rejected->version);
+            $this->completeIntent($scope, 'F06-API-020', $key, ['data' => $dto, 'status' => 200, 'etag' => $etagOut, 'location' => null]);
+            $this->audit($user, 'f06.adjustment.rejected', 'stock_adjustment', $adjustmentId, $requestId, []);
+            abort_unless(DB::table('stock_movements')->where('source_type', 'stock_adjustment')
+                ->where('source_id', $adjustment->id)->count() === 0, 500);
+
+            return ['data' => $dto, 'status' => 200, 'etag' => $etagOut, 'location' => null];
+        }, 3);
+    }
+
+    /**
+     * The signed correction the server derives: the latest observation plus every
+     * later movement for that bucket, minus what the balance says today.
+     */
+    private function derivedDelta(object $line): int
+    {
+        $observed = $line->recount_qty === null ? (int) $line->counted_qty : (int) $line->recount_qty;
+        $balance = DB::table('stock_balances')->where('lot_id', $line->lot_id)->first();
+        abort_unless($balance, 409);
+
+        return $observed - (int) $balance->{$line->bucket.'_qty'};
+    }
+
+    private function adjustmentHash(object $line, object $adjustment, string $checkerId): string
+    {
+        return hash('sha256', $this->canonical(['stock_adjustment', (string) $line->id, $line->bucket,
+            (string) $line->system_qty, (string) $line->counted_qty, (string) ($line->recount_qty ?? ''),
+            (string) $line->balance_version, (string) $adjustment->quantity_delta,
+            (string) $adjustment->requested_by, (string) $adjustment->reason, $checkerId]));
+    }
+
     /**
      * Expected physical quantity for a line: the snapshot plus every later
      * movement delta for the same lot and bucket.
