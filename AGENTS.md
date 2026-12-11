@@ -75,6 +75,10 @@ Record technical deltas and affected requirements.
 
 Apply the project Definition of Done.
 Disclose all remaining blockers and limitations.
+
+## Mandatory first-pass quality gate
+
+Before using `READY_FOR_REVIEW`, apply the complete acceptance and delivery gate in [.agents/rules/global/01-agent-workflow.md](.agents/rules/global/01-agent-workflow.md#mandatory-first-pass-quality-and-delivery-gate). It is bounded by the explicit task authority and complements, rather than replaces, the Definition of Done.
 ## Mandatory reading and discovery
 
 Start with [docs/README.md](docs/README.md), the owner decisions, relevant F01–F14 source and S01–S05. Use the effective S01 v1.2 correction chain. Read the closest scoped AGENTS.md and applicable global and application rules. Explicitly read .agents/skills/<name>/SKILL.md and .agents/workflows/<name>.md when native discovery is unavailable.

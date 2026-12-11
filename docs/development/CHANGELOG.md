@@ -424,3 +424,11 @@ Added testing and architecture verification standard, source inventory and imple
 - Recorded bounded independent source-review GREEN separately from agent-reported local test execution and preserved the multipart, multi-line HTTP retry, and delayed upload/mutation/session/principal residuals.
 - Added the proposed Stage 3 prerequisite package, source traceability, exact operation/permission/evidence/lock proposals, and count/recount/adjustment/hold acceptance matrix. All new deltas and F06-021/022 remain unapproved, unregistered and inactive.
 - Updated status, task register, review findings, roadmap, evidence, authority, feature and cross-layer traceability. No application/runtime/migration/grant/route/registry/OpenAPI/UI changes. F06-008 remains deferred; no Stage 3 build or Stage 4 authority.
+
+## 2026-12-11 — Stage 3 design closure and permanent quality gate
+
+- Integrated the mandatory first-pass quality and delivery gate in the global workflow and linked to it from root `AGENTS.md`, avoiding duplicate detailed instructions.
+- Closed COUNT-R01..04 in the proposed Stage 3 package: narrow count-only lot discovery and role fencing; zero-delta operation result without a fake resource; immutable adjustment snapshot/approval binding and staleness; per-event recount evidence/history, hold identifier and ETag rules.
+- Added the proposed F06-API-024 and exact proposed delta/acceptance traceability. No active registry, OpenAPI, route, grant, schema or runtime behavior changed.
+- Corrected and rechecked two findings from internal read-only adversarial review. Documentation, OpenAPI coverage, foundation and whitespace checks passed. Architecture meta passed on the original baseline, then failed before executing checks after main fast-forward due to upstream CI workflow conflicts with ARCH-WF-002/003; see TEST_EVIDENCE. No application/MySQL suite was run.
+- Submission remains READY_FOR_REVIEW / PROPOSED. F06-008 remains deferred, F06-003 denied, F06-009 absent/default-deny, DEP-014 and operational gates open; no Stage 3 implementation or Stage 4 authority.

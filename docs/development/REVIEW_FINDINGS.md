@@ -1,5 +1,11 @@
 # Review findings
 
+## F06 Stage 3 prerequisite design — focused closure (2026-12-11)
+
+COUNT-R01..04 are corrected in the [proposed package](F06_STAGE_03_PREREQUISITES_PROPOSED.md): candidate lot discovery has a separate count-read permission and PERM-10/PERM-11 scope fence; zero-delta request is an operation-level no-op without a fabricated adjustment or movement; adjustment basis and approval content are immutable and constrained; recount proof binds per event with history, hold identity and ETag rules. An internal read-only reviewer found the R01 unscoped checker exposure and R03/S03 lock-order ambiguity; both were fixed and rechecked. This is not independent acceptance. All deltas remain proposed and inactive; implementation/DDL/behavior tests remain NOT RUN pending explicit owner authorization.
+
+After main advanced to `eb4cd6a354d512141af3c34f6d8944ae138e3527`, the architecture meta runner was re-executed and failed before executing checks because the newly merged area CI workflows conflict with existing ARCH-WF-002/003 manual-foundation workflow rules and command-scope expectations. The workflows and architecture tests were not modified under this bounded design task; reconcile the policy conflict under separate authority.
+
 ## F07 Stage 1 — PO implementation focused correction handoff (2026-12-09)
 
 Independent review of implementation baseline `56fd3a39b6ba936c6315ba6ad6ad7da1892656a8` returned YELLOW / CHANGES_REQUIRED for PO-IMP-R01..R06. The owner's DR-F07-PO-001 already authorizes the exact corrected v2 package for bounded synthetic implementation; no new policy/delta acceptance is inferred. The finite correction below is READY_FOR_REVIEW and does not self-accept the findings. Actual local evidence and NOT RUN cases are itemized in [TEST_EVIDENCE](TEST_EVIDENCE.md#f07-stage-1-po-focused-implementation-corrections-2026-12-09).
