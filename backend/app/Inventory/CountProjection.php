@@ -26,7 +26,7 @@ final class CountProjection
 
     public static function detail(object $row, array $lines): array
     {
-        return self::summary($row) + ['items' => array_map(static fn ($line) => [
+        return array_merge(self::summary($row), ['items' => array_map(static fn ($line) => [
             'id' => (string) $line->id,
             'lot_id' => (string) $line->lot_id,
             'bucket' => $line->bucket,
@@ -34,7 +34,7 @@ final class CountProjection
             'counted_qty' => (int) $line->counted_qty,
             'recount_qty' => $line->recount_qty === null ? null : (int) $line->recount_qty,
             'balance_version' => (int) $line->balance_version,
-        ], $lines)];
+        ], $lines)]);
     }
 
     public static function adjustment(object $row): array

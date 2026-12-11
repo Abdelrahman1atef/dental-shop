@@ -77,10 +77,10 @@ final class CountCommandService
             abort_unless((string) $user->id === $actorId, 401);
             $count = DB::table('stock_counts')->where('id', $countId)->lockForUpdate()->first();
             abort_unless($count, 404);
-            if (! hash_equals(CountProjection::countEtag($countId, (int) $count->version), $etag)) {
+            if (hash_equals(CountProjection::countEtag($countId, (int) $count->version), $etag) === false) {
                 $this->error(412, 'VERSION_CONFLICT');
             }
-            if (! in_array($count->status, ['open', 'review'], true)) {
+            if (in_array($count->status, ['open', 'review'], true) === false) {
                 $this->error(409, 'INVALID_STATE_TRANSITION');
             }
             abort_unless((string) $count->counted_by === $actorId, 403);
@@ -134,7 +134,7 @@ final class CountCommandService
             abort_unless((string) $user->id === $actorId, 401);
             $count = DB::table('stock_counts')->where('id', $countId)->lockForUpdate()->first();
             abort_unless($count, 404);
-            if (! hash_equals(CountProjection::countEtag($countId, (int) $count->version), $etag)) {
+            if (hash_equals(CountProjection::countEtag($countId, (int) $count->version), $etag) === false) {
                 $this->error(412, 'VERSION_CONFLICT');
             }
             if ($count->status !== 'open') {
@@ -241,7 +241,7 @@ final class CountCommandService
         $record = DB::table('idempotency_records')->where('actor_scope', $scope)->where('operation', $operation)
             ->where('request_key', $key)->lockForUpdate()->first();
         abort_unless($record, 500);
-        if (! hash_equals((string) $record->request_hash, $hash)) {
+        if (hash_equals((string) $record->request_hash, $hash) === false) {
             $this->error(409, 'IDEMPOTENCY_CONFLICT');
         }
         abort_unless($record->state === 'processing' && (int) $inserted === 1, 409, 'REQUEST_IN_PROGRESS');
@@ -262,7 +262,7 @@ final class CountCommandService
         if ($record === null) {
             return null;
         }
-        if (! hash_equals((string) $record->request_hash, $hash)) {
+        if (hash_equals((string) $record->request_hash, $hash) === false) {
             $this->error(409, 'IDEMPOTENCY_CONFLICT');
         }
         if ($record->state !== 'completed') {
