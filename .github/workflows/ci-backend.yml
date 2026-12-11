@@ -122,9 +122,18 @@ jobs:
           DENTAL_MYSQL_TEST_PORT: ${{ env.MYSQL_PORT }}
         run: php artisan migrate --force --no-interaction
 
+      # phpunit.xml defaults the suite to SQLite; the integration cases opt into the
+      # real server by asserting the driver, so the job points the default at MySQL.
       - name: MySQL integration suite
         env:
           ADMIN_IDENTITY_SYNTHETIC: 'true'
+          DB_CONNECTION: mysql
+          DB_URL: ''
+          DB_HOST: 127.0.0.1
+          DB_PORT: ${{ env.MYSQL_PORT }}
+          DB_DATABASE: dental_shop_test
+          DB_USERNAME: dental_test
+          DB_PASSWORD: synthetic-local-test
           DENTAL_MYSQL_TEST: '1'
           DENTAL_MYSQL_TEST_PORT: ${{ env.MYSQL_PORT }}
         run: php artisan test --filter 'MySqlFoundationTest|F06Count'
