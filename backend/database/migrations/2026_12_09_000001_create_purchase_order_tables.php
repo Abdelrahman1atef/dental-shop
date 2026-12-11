@@ -1,5 +1,6 @@
 <?php
 
+use App\Identity\AdminIdentity;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -8,14 +9,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        abort_unless(app()->environment('testing') && config('admin_identity.enabled')
-            && DB::getDriverName() === 'mysql' && DB::getDatabaseName() === 'dental_shop_test'
-            && config('database.connections.mysql.host') === '127.0.0.1'
-            && config('database.connections.mysql.database') === 'dental_shop_test'
-            && config('database.connections.mysql.username') === 'dental_test'
-            && config('database.connections.mysql.password') === 'synthetic-local-test'
-            && (int) config('database.connections.mysql.port') === (int) env('DENTAL_MYSQL_TEST_PORT', 3308)
-            && ! config('admin_identity.owner_preview') && ! config('database.connections.mysql.url'), 404);
+        app(AdminIdentity::class)->ensureSynthetic();
 
         foreach (['approvals', 'purchase_orders', 'purchase_order_lines', 'purchase_order_revisions', 'purchase_order_line_evidence_history'] as $table) {
             abort_if(Schema::hasTable($table), 409, 'PO schema fingerprint mismatch.');
@@ -142,14 +136,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        abort_unless(app()->environment('testing') && config('admin_identity.enabled')
-            && DB::getDriverName() === 'mysql' && DB::getDatabaseName() === 'dental_shop_test'
-            && config('database.connections.mysql.host') === '127.0.0.1'
-            && config('database.connections.mysql.database') === 'dental_shop_test'
-            && config('database.connections.mysql.username') === 'dental_test'
-            && config('database.connections.mysql.password') === 'synthetic-local-test'
-            && (int) config('database.connections.mysql.port') === (int) env('DENTAL_MYSQL_TEST_PORT', 3308)
-            && ! config('admin_identity.owner_preview') && ! config('database.connections.mysql.url'), 404);
+        app(AdminIdentity::class)->ensureSynthetic();
         foreach (['approvals', 'purchase_orders', 'purchase_order_lines', 'purchase_order_revisions', 'purchase_order_line_evidence_history'] as $table) {
             if (Schema::hasTable($table) && DB::table($table)->exists()) {
                 throw new LogicException('PO or shared approval history prevents destructive rollback.');

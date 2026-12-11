@@ -37,6 +37,16 @@ function Run([string]$Program, [string[]]$Arguments) {
     & $Program @Arguments
     if ($LASTEXITCODE -ne 0) { throw "$Program exited with code $LASTEXITCODE." }
 }
+function Run-Captured([string]$Label, [string]$Program, [string[]]$Arguments) {
+    # Keeps the full tool output so a failure names the real error instead of a bare exit code.
+    $log = Join-Path $state "logs\$Label.log"
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $log) | Out-Null
+    & $Program @Arguments 2>&1 | Tee-Object -FilePath $log | Out-Host
+    if ($LASTEXITCODE -ne 0) {
+        $tail = @(Get-Content -LiteralPath $log -Tail 30) -join [Environment]::NewLine
+        throw "$Label failed: $Program exited with code $LASTEXITCODE.$([Environment]::NewLine)$tail"
+    }
+}
 function Test-Port([int]$Port) {
     $tcp = New-Object System.Net.Sockets.TcpClient
     try {
@@ -214,7 +224,13 @@ try {
     Push-Location $backend
     try {
         Run 'php.exe' @('artisan','config:clear','--env=testing')
-        Run 'php.exe' @('artisan','migrate','--env=testing','--force','--no-interaction')
+        try {
+            Run-Captured 'migrate' 'php.exe' @('artisan','migrate','--env=testing','--force','--no-interaction','-v')
+        } catch {
+            $status = @(& php.exe artisan migrate:status --env=testing 2>&1 | ForEach-Object { "$_" })
+            $statusTail = ($status | Select-Object -Last 15) -join [Environment]::NewLine
+            throw "Database migration failed. The failing migration and the driver error are above; migrate:status follows.$([Environment]::NewLine)$($_.Exception.Message)$([Environment]::NewLine)$statusTail"
+        }
         Run 'php.exe' @('artisan','catalog:bind-private-storage','--env=testing','--no-interaction')
         & (Join-Path $PSScriptRoot 'migrate-owner-catalog-storage.ps1') -SnapshotsRoot $state -StableRoot $catalogRoot
         # Check via Laravel/PDO, avoiding Windows native-command SQL quoting and
