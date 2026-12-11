@@ -52,3 +52,58 @@ jobs:
 
       - name: Tests (unit, feature, architecture)
         run: composer test
+
+  mysql:
+    name: Laravel (MySQL 8.4 integration)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: bcmath, pdo_mysql, mbstring, gd, intl
+          coverage: none
+
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare environment file
+        run: |
+          cp .env.example .env
+          php artisan key:generate --force
+
+      - name: Start isolated MySQL 8.4
+        run: docker compose -f ../compose.foundation.yml up -d --wait --wait-timeout 180 testing
+
+      - name: Apply every migration to real MySQL
+        env:
+          APP_ENV: testing
+          ADMIN_IDENTITY_SYNTHETIC: 'true'
+          ADMIN_IDENTITY_OWNER_PREVIEW: 'false'
+          DB_CONNECTION: mysql
+          DB_URL: ''
+          DB_HOST: 127.0.0.1
+          DB_PORT: '3308'
+          DB_DATABASE: dental_shop_test
+          DB_USERNAME: dental_test
+          DB_PASSWORD: synthetic-local-test
+          DENTAL_MYSQL_TEST: '1'
+          DENTAL_MYSQL_TEST_PORT: '3308'
+        run: php artisan migrate --force --no-interaction
+
+      - name: MySQL integration suite
+        env:
+          ADMIN_IDENTITY_SYNTHETIC: 'true'
+          DENTAL_MYSQL_TEST: '1'
+          DENTAL_MYSQL_TEST_PORT: '3308'
+        run: php artisan test --filter 'MySqlFoundationTest|F06Count'
+
+      - name: Stop MySQL
+        if: always()
+        run: docker compose -f ../compose.foundation.yml down -v
