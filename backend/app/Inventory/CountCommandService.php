@@ -152,15 +152,11 @@ final class CountCommandService
             foreach ($lines as $line) {
                 $observed = $line->recount_qty === null ? null : (int) $line->recount_qty;
                 $expected = $this->reconciledQuantity($line);
-                if ($observed === null) {
-                    if ($expected !== (int) $line->counted_qty) {
-                        $this->error(409, 'INVALID_STATE_TRANSITION');
-                    }
-                    continue;
-                }
-                // A recount observed against a balance that has since moved must be
-                // re-observed deliberately rather than reconciled silently.
-                if ($observed !== $expected) {
+                // A line without a recount must already agree with the ledger, and a line
+                // with one must agree through it, so a balance that moved after the
+                // observation is re-observed deliberately rather than reconciled silently.
+                $agrees = $observed === null ? $expected === (int) $line->counted_qty : $observed === $expected;
+                if ($agrees === false) {
                     $this->error(409, 'INVALID_STATE_TRANSITION');
                 }
             }
