@@ -1,0 +1,54 @@
+name: CI Mobile
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'customer-mobile/**'
+      - '.github/workflows/ci-mobile.yml'
+  pull_request:
+    paths:
+      - 'customer-mobile/**'
+      - '.github/workflows/ci-mobile.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ci-mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  mobile:
+    name: Flutter (analyze + test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: customer-mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      # pubspec.lock requires flutter >=3.47.0, so pin a version that satisfies it
+      # instead of letting the channel drift under the build.
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.0'
+          channel: stable
+          cache: true
+
+      - run: flutter --version
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      # Errors and warnings fail the job. Info-level deprecations do not: the app still
+      # calls members it has itself marked deprecated, and finishing those migrations is
+      # a product change, not a CI fix.
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+
+      - name: Tests
+        run: flutter test

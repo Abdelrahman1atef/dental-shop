@@ -40,7 +40,10 @@
         }
     },
     "scripts": {
-        "test:arch": "@php artisan test --testsuite=Architecture && @php artisan test tests/Feature/ApiExceptionTest.php",
+        "test:arch": [
+            "@php artisan test --testsuite=Architecture",
+            "@php artisan test tests/Feature/ApiExceptionTest.php"
+        ],
         "test": [
             "@php artisan config:clear --ansi @no_additional_args",
             "@test:arch",

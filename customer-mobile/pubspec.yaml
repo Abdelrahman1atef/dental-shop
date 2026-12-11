@@ -1,5 +1,5 @@
 name: customer_mobile
-description: "Almasader Flutter base — feature-first starter with networking, DI, GoRouter, theming, ar/en localization, and ready-to-activate Firebase/Pusher."
+description: "Dental Shop customer app, a feature-first Flutter client for the Laravel API with networking, DI, GoRouter, theming, ar/en localization and Firebase/Pusher wiring."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: "none" # Remove this line if you wish to publish to pub.dev
