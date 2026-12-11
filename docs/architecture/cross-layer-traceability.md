@@ -14,6 +14,15 @@ Corrective disposition: local R01–R08 implementation fixes are recorded in the
 | F14 typed evidence, F14-035 actor/session/expiry | F14-API-034/035/036 extensions | Three additive F06 evidence types preserve existing six permission mappings; identifiers are not content grants; expired handles stay unreadable | `ProcurementEvidenceController`, `PurchasingAuthorization`; permission and expiry checks in `ProcurementQuotesMySqlTest`. |
 | Bounded change control | Six retained F06 delta IDs | F06-003/009 and live release/reinspection stay absent or fail-closed; no excluded F03/F07/F09/later-stage behavior | Owner authorization at reviewed commit `92d574a028b6426449d8c966d245e5b0e841b68d`; READY_FOR_REVIEW only, independent implementation review pending. |
 
+## F06 Stage 3 count and adjustment prerequisite design — PROPOSED, no runtime authority
+
+| Requirement / rule | Existing S02 operations | Proposed data/service/UI mapping | Status and evidence |
+| --- | --- | --- | --- |
+| FR-ADM-SS03, FR-INV-003; BR-030/031; TC-FR-ADM-SS03, TC-FR-INV-003 | F06-API-010..020 unchanged; F06-003 read remains denied pending separate scope; F06-021/022 are proposed/unregistered only | Canonical `stock_counts`, `stock_count_lines`, `stock_adjustments`, immutable recount/outcome records; Count/Adjustment services; Super Admin count/recount/checker journey | [Stage 3 prerequisite proposal](../development/F06_STAGE_03_PREREQUISITES_PROPOSED.md), READY_FOR_REVIEW / PROPOSED. All behavior tests NOT RUN; no schema, route, grant, registry/OpenAPI or UI activation. DEP-014 remains launch-blocking. |
+| D-F06-01/02 refinement; count access/evidence/movement read deltas | No new active operation | Snapshot/recount and count-specific holds; exact maker/checker and typed-evidence authorization; opaque SKU public IDs only | Proposed deltas in the linked package; independent design review and explicit owner implementation approval required. |
+
+F06 Stage 2 owner acceptance and F06-008 deferral are recorded separately; acceptance of Stage 2 does not approve any Stage 3 proposal. Preserve all F06-008/009, F06-003, F03, F09, F07 and later-stage boundaries.
+
 ## F07 Stage 1 procurement evidence and quotations — synthetic scope (DR-F07-PROC-001)
 
 | Requirement / rule | Operations | Implemented scope | Evidence / disposition |

@@ -417,3 +417,10 @@ Added testing and architecture verification standard, source inventory and imple
 - Added targeted ReceivingPanel evidence for exact retry intent/ETag, optional-proof QC, 412 re-evaluation and delayed read-grant loss. Recorded the owner decision deferring F06-008 success pending approved distinct source and eligibility semantics.
 - Local verification: Laravel 139 passed/1 Firebase emulator skip/3,625 assertions; focused F06 14/587; Admin Web 119/11 files; ReceivingPanel 5 focused; contract architecture 7/7; PHP Pint, Admin lint/typecheck/format/build and docs/OpenAPI checks passed. Migration preservation/rollback evidence is carried forward because schema did not change.
 - READY_FOR_REVIEW only. Actual multipart retry transport and the complete late Admin upload/mutation principal/session matrix remain unverified. No Stage 3, CI, browser, deployment, or operational gate closure.
+
+## 2026-12-11 — F06 Stage 2 bounded acceptance and Stage 3 design-only authorization
+
+- Recorded the owner's verbatim bounded synthetic Stage 2 acceptance at `8ed8c99d6a4d21685b6ac8943198dcb59082b1ed` and Stage 3 prerequisite-design-only instruction, with actual approval date 2026-12-11.
+- Recorded bounded independent source-review GREEN separately from agent-reported local test execution and preserved the multipart, multi-line HTTP retry, and delayed upload/mutation/session/principal residuals.
+- Added the proposed Stage 3 prerequisite package, source traceability, exact operation/permission/evidence/lock proposals, and count/recount/adjustment/hold acceptance matrix. All new deltas and F06-021/022 remain unapproved, unregistered and inactive.
+- Updated status, task register, review findings, roadmap, evidence, authority, feature and cross-layer traceability. No application/runtime/migration/grant/route/registry/OpenAPI/UI changes. F06-008 remains deferred; no Stage 3 build or Stage 4 authority.

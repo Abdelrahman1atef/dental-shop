@@ -1,5 +1,9 @@
 # Implementation roadmap
 
+### F06 Stage 2 bounded acceptance / Stage 3 prerequisite design — 2026-12-11
+
+The owner accepted bounded synthetic Stage 2 at `8ed8c99d6a4d21685b6ac8943198dcb59082b1ed` within recorded limits and authorized **Stage 3 prerequisite design only**. Bounded source review is GREEN; runtime results remain agent-reported and independent execution is not claimed. See the [design proposal](F06_STAGE_03_PREREQUISITES_PROPOSED.md) and [acceptance/evidence record](TEST_EVIDENCE.md#f06-stage-2-acceptance-and-stage-3-prerequisite-design-2026-12-11). Stage 3 remains READY_FOR_REVIEW / PROPOSED; separate explicit owner authorization is required before implementation. F06-008 remains deferred, F06 is not DONE, DEP-014 and operational gates remain open, and no Stage 4 work is authorized.
+
 ### F06 Stage 2 corrective implementation status — 2026-12-10
 
 The bounded Stage 2 implementation remains authorized; finite runtime closure is tracked against `f5d4e7ab2acd0c12eb4f21106951c06398e5d761`. Preserve the six controlled delta IDs and accepted F07/PO and ARCH-BASELINE-01 evidence. Owner decision 2026-12-11 explicitly defers F06-008 success pending a distinct protective source and eligibility policy; its operation remains registered and fail-closed, while F06-007 systemic protection stays required. Closure tests and status are in [TEST_EVIDENCE](TEST_EVIDENCE.md#f06-stage-2-bounded-synthetic-implementation-2026-12-10) and [REVIEW_FINDINGS](REVIEW_FINDINGS.md#f06-stage-2-focused-implementation-corrections-2026-12-10). No Stage 3 or operational use is authorized.
