@@ -150,13 +150,19 @@ final class CountCommandService
             $lines = DB::table('stock_count_lines')->where('stock_count_id', $count->id)
                 ->orderBy('lot_id')->orderBy('id')->lockForUpdate()->get();
             foreach ($lines as $line) {
-                $observed = $line->recount_qty === null ? null : (int) $line->recount_qty;
-                $expected = $this->reconciledQuantity($line);
-                // A line without a recount must already agree with the ledger, and a line
-                // with one must agree through it, so a balance that moved after the
-                // observation is re-observed deliberately rather than reconciled silently.
-                $agrees = $observed === null ? $expected === (int) $line->counted_qty : $observed === $expected;
-                if ($agrees === false) {
+                // A real discrepancy is the point of a count, so submit does not require
+                // the quantity to match the ledger. It requires the observation to be
+                // fresh: the balance version and movement head it was taken against must
+                // still be the current ones, otherwise the counter re-observes.
+                $revision = DB::table('stock_count_recount_events')->where('count_line_id', $line->id)
+                    ->orderByDesc('revision_no')->first();
+                $observedVersion = $revision === null
+                    ? (int) $line->balance_version : (int) $revision->observed_balance_version;
+                $observedHead = $revision === null ? $line->snapshot_movement_id : $revision->observed_movement_id;
+                $balance = $this->lockedBalance((string) $line->lot_id);
+                $head = $this->movementHead((string) $line->lot_id);
+                if ((int) $balance->version !== $observedVersion
+                    || ($observedHead === null ? null : (string) $observedHead) !== $head) {
                     $this->error(409, 'INVALID_STATE_TRANSITION');
                 }
             }
@@ -373,21 +379,6 @@ final class CountCommandService
             (string) $line->system_qty, (string) $line->counted_qty, (string) ($line->recount_qty ?? ''),
             (string) $line->balance_version, (string) $adjustment->quantity_delta,
             (string) $adjustment->requested_by, (string) $adjustment->reason, $checkerId]));
-    }
-
-    /**
-     * Expected physical quantity for a line: the snapshot plus every later
-     * movement delta for the same lot and bucket.
-     */
-    private function reconciledQuantity(object $line): int
-    {
-        $query = DB::table('stock_movements')->where('lot_id', $line->lot_id);
-        if ($line->snapshot_movement_id !== null) {
-            $query->where('id', '>', $line->snapshot_movement_id);
-        }
-        $delta = (int) $query->sum($line->bucket.'_delta');
-
-        return (int) $line->system_qty + $delta;
     }
 
     private function movementHead(string $lotId): ?string

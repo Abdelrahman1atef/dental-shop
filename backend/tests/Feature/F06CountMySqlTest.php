@@ -83,32 +83,27 @@ final class F06CountMySqlTest extends TestCase
 
         $lineId = (string) $created->json('data.items.0.id');
 
-        // 8 counted against 10 on hand with no intervening movement is discrepant, so
-        // submit must refuse it until the observation is reconciled.
-        $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/submit', [],
-            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $etag])->assertStatus(409);
-
         $recount = $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/recount',
-            ['items' => [['line_id' => $lineId, 'recount_qty' => 10, 'balance_version' => 1]], 'reason' => 'Second physical count'],
+            ['items' => [['line_id' => $lineId, 'recount_qty' => 8, 'balance_version' => 1]], 'reason' => 'Second physical count'],
             ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $etag]);
         $recount->assertOk();
         self::assertSame(2, $recount->json('data.version'));
-        self::assertSame(10, $recount->json('data.items.0.recount_qty'));
+        self::assertSame(8, $recount->json('data.items.0.recount_qty'));
         self::assertSame(1, DB::table('stock_count_recount_events')->where('count_line_id', $lineId)->count());
 
         // The same key with the stale ETag cannot append a second observation.
         $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/recount',
-            ['items' => [['line_id' => $lineId, 'recount_qty' => 10, 'balance_version' => 1]], 'reason' => 'Second physical count'],
+            ['items' => [['line_id' => $lineId, 'recount_qty' => 8, 'balance_version' => 1]], 'reason' => 'Second physical count'],
             ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $etag])->assertStatus(412);
 
         // A recount measured against a balance that has since moved is refused.
         DB::table('stock_balances')->where('lot_id', $this->lotId)->update(['version' => 2]);
         $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/recount',
-            ['items' => [['line_id' => $lineId, 'recount_qty' => 10, 'balance_version' => 1]], 'reason' => 'Stale observation'],
+            ['items' => [['line_id' => $lineId, 'recount_qty' => 8, 'balance_version' => 1]], 'reason' => 'Stale observation'],
             ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $recount->headers->get('ETag')])
             ->assertStatus(412);
 
-        // Reconciled observation equals the expected quantity, so submit succeeds.
+        // The observation is fresh, so the discrepancy itself is allowed to reach review.
         $submitted = $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/submit', [],
             ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $recount->headers->get('ETag')]);
         $submitted->assertOk();
