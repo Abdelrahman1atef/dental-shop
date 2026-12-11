@@ -103,6 +103,10 @@ final class F06CountMySqlTest extends TestCase
             ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $recount->headers->get('ETag')])
             ->assertStatus(412);
 
+        // The guard is proved; restore the balance the observation was taken against so
+        // the freshness check at submit has something true to compare with.
+        DB::table('stock_balances')->where('lot_id', $this->lotId)->update(['version' => 1]);
+
         // The observation is fresh, so the discrepancy itself is allowed to reach review.
         $submitted = $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/submit', [],
             ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $recount->headers->get('ETag')]);
