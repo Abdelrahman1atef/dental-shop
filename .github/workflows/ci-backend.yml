@@ -95,8 +95,8 @@ jobs:
           # so initialise a throwaway instance with an empty root password instead.
           sudo mkdir -p /var/lib/mysql-ci
           sudo chown mysql:mysql /var/lib/mysql-ci
-          sudo mysqld --initialize-insecure --user=mysql --datadir=/var/lib/mysql-ci
-          sudo mysqld --user=mysql --datadir=/var/lib/mysql-ci --port=3308 \
+          sudo mysqld --initialize-insecure --user=mysql --datadir=/var/lib/mysql-ci/data
+          sudo mysqld --user=mysql --datadir=/var/lib/mysql-ci/data --port=3308 \
             --bind-address=127.0.0.1 --socket=/tmp/mysql-ci.sock --pid-file=/tmp/mysql-ci.pid &
           for attempt in $(seq 1 60); do
             if mysql --socket=/tmp/mysql-ci.sock -u root -e "SELECT 1" >/dev/null 2>&1; then break; fi
