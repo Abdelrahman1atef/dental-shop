@@ -1,5 +1,9 @@
 # Implementation roadmap
 
+### F06 Stage 3 prerequisite design — focused closure (2026-12-11)
+
+COUNT-R01..04 are reconciled in the [Stage 3 proposal](F06_STAGE_03_PREREQUISITES_PROPOSED.md), with exact delta and acceptance matrices. The root agent instructions now point to one canonical mandatory first-pass quality gate in the global workflow. The read-only internal review's two findings are addressed. This remains PROPOSED/READY_FOR_REVIEW: no implementation, active contract, schema, grant, UI, or later-stage authority. Await independent design review and separate explicit owner authorization before build.
+
 ### F06 Stage 2 bounded acceptance / Stage 3 prerequisite design — 2026-12-11
 
 The owner accepted bounded synthetic Stage 2 at `8ed8c99d6a4d21685b6ac8943198dcb59082b1ed` within recorded limits and authorized **Stage 3 prerequisite design only**. Bounded source review is GREEN; runtime results remain agent-reported and independent execution is not claimed. See the [design proposal](F06_STAGE_03_PREREQUISITES_PROPOSED.md) and [acceptance/evidence record](TEST_EVIDENCE.md#f06-stage-2-acceptance-and-stage-3-prerequisite-design-2026-12-11). Stage 3 remains READY_FOR_REVIEW / PROPOSED; separate explicit owner authorization is required before implementation. F06-008 remains deferred, F06 is not DONE, DEP-014 and operational gates remain open, and no Stage 4 work is authorized.

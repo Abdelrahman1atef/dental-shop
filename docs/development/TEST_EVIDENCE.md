@@ -1527,3 +1527,19 @@ Prior reviewed local runtime evidence remains at [PO final bounded acceptance](#
 | CAT-B02; F02-API-015/022/023 | NOT RUN; remain blocked as recorded |
 
 Preserve prior accepted PO runtime and migration evidence unchanged. No test result is inferred from the design.
+
+## F06 Stage 3 design closure corrections — 2026-12-11
+
+Started at main commit `6c076372db6afa7df5dd33774a701e9d5621e5ed`. After fetch, `origin/main` had advanced to `eb4cd6a354d512141af3c34f6d8944ae138e3527`; reviewed the intervening CI/standards, preview migration guard and launcher commits, fast-forwarded main, and reapplied this documentation-only diff without conflict. A read-only adversarial reviewer subagent identified two material design risks (unscoped checker lot discovery and adjustment insert/root lock ordering); both were corrected and rechecked. This is source review, not independent design acceptance.
+
+| Check | Result |
+|---|---|
+| `python docs/audit/validate_docs.py` | PASS, exit 0; 75 FR, 69 BR, 90 tests, 64 entities, 353 fields, no broken navigation; seven historical literal differences remain. |
+| `python docs/audit/test_openapi_coverage.py` | PASS, 23 tests. No active OpenAPI contract changed. |
+| `python docs/audit/validate_foundation.py` | PASS, exit 0; 1,323 local links across 192 Markdown files; existing release gates remain blocked; design coverage 71/289. |
+| `python scripts/architecture/verify_architecture.py --scope meta` | PASS, 1/1 check on the original `6c076372db6afa7df5dd33774a701e9d5621e5ed` baseline before fetch. After fast-forward to `eb4cd6a354d512141af3c34f6d8944ae138e3527`, rerun FAIL 0/1 checks (0 executed): the upstream `.github/workflows/ci-{backend,web,mobile}.yml` conflict with existing ARCH-WF-002/003 rules (push triggers; expected manual foundation scopes/commands). This task did not change CI or weaken the architecture tests. |
+| `git -c core.whitespace=cr-at-eol diff --check` | PASS. |
+| `python scripts/architecture/source_inventory.py` | PASS; regenerated the inventory at 112 sources and 3,691 rule/section entries. Preserved the curated ARCH-BE-LEGACY-01..08 and ARCH-MOB-LEGACY-CYCLE-01 non-regression ceilings in the matrix. |
+| Application suites, MySQL, migration, UI, browser, CI, deployment | NOT RUN; documentation/design-only scope. All Stage 3 behavior matrix rows remain NOT RUN. |
+
+The documentation validator reports seven existing literal differences, and the foundation validator reports existing blocked release gates; neither is a newly introduced failure. The current-main meta failure is an inherited upstream architecture/CI policy mismatch and must be reconciled under separate authority before claiming the meta gate passes. Architecture matrix changes arise from the canonical quality gate addition and refreshed source inventory, while the curated legacy ceilings are preserved. No application/runtime contract, schema, permission seed, registry, route or OpenAPI activation was made.
