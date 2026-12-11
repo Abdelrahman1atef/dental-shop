@@ -388,6 +388,10 @@ final class CountCommandService
                 ->orderBy('lot_id')->orderBy('id')->lockForUpdate()->get();
             $outcomes = [];
             foreach ($lines as $line) {
+                if (DB::table('stock_count_active_disputes')->where('stock_count_line_id', $line->id)->exists()) {
+                    // A disputed line must be resolved before the count can close.
+                    $this->error(409, 'INVALID_STATE_TRANSITION');
+                }
                 $adjustments = DB::table('stock_adjustments')->where('count_line_id', $line->id)
                     ->orderByDesc('id')->lockForUpdate()->get();
                 $open = $adjustments->first(static fn ($row) => in_array($row->status, ['pending', 'disputed'], true));
@@ -399,18 +403,14 @@ final class CountCommandService
                 $balance = $this->lockedBalance((string) $line->lot_id);
                 $observed = $line->recount_qty === null ? (int) $line->counted_qty : (int) $line->recount_qty;
                 if ($posted !== null) {
-                    $outcomes[] = ['line' => $line, 'outcome' => 'posted', 'adjustment' => $posted->id, 'hold' => null];
+                    $outcomes[] = ['line' => $line, 'outcome' => 'posted', 'adjustment' => $posted->id, 'dispute' => null];
                 } elseif ($rejected !== null) {
-                    // A rejected correction that still differs must stay protected by an
-                    // active count hold; without one the count cannot close safely.
-                    $hold = DB::table('stock_count_active_holds')->where('stock_count_line_id', $line->id)->first();
-                    if ($observed !== (int) $balance->{$line->bucket.'_qty'} && $hold === null) {
-                        $this->error(409, 'INVALID_STATE_TRANSITION');
-                    }
+                    // A rejected correction is recorded as rejected; the remaining variance
+                    // stays in the ledger and blocks nothing. No count-level stock hold exists.
                     $outcomes[] = ['line' => $line, 'outcome' => 'rejected', 'adjustment' => $rejected->id,
-                        'hold' => $hold === null ? null : $hold->hold_event_id];
+                        'dispute' => null];
                 } elseif ($observed === (int) $balance->{$line->bucket.'_qty'}) {
-                    $outcomes[] = ['line' => $line, 'outcome' => 'no_op', 'adjustment' => null, 'hold' => null];
+                    $outcomes[] = ['line' => $line, 'outcome' => 'no_op', 'adjustment' => null, 'dispute' => null];
                 } else {
                     $this->error(409, 'INVALID_STATE_TRANSITION');
                 }
@@ -420,7 +420,7 @@ final class CountCommandService
             foreach ($outcomes as $outcome) {
                 DB::table('stock_count_line_outcomes')->insert(['created_at' => $now,
                     'stock_count_line_id' => $outcome['line']->id, 'outcome' => $outcome['outcome'],
-                    'adjustment_id' => $outcome['adjustment'], 'hold_event_id' => $outcome['hold'],
+                    'adjustment_id' => $outcome['adjustment'], 'dispute_event_id' => $outcome['dispute'],
                     'checker_id' => $user->id, 'reason' => $input['reason'],
                     'operation_key' => 'F06-API-015:'.$key.':'.$outcome['line']->id]);
             }

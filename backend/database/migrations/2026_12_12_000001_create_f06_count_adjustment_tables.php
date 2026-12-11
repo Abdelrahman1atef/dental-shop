@@ -9,15 +9,15 @@ use Illuminate\Support\Facades\Schema;
  * F06 Stage 3: count, recount, dispute and adjustment.
  *
  * Observation rows are append-only. The only mutable rows are the count root,
- * the line projections it owns, the adjustment state and the active-hold
+ * the line projections it owns, the adjustment state and the active-dispute
  * projection, each guarded by its own version column.
  */
 return new class extends Migration
 {
     private const TABLES = [
         'stock_count_line_outcomes',
-        'stock_count_active_holds',
-        'stock_count_hold_events',
+        'stock_count_active_disputes',
+        'stock_count_dispute_events',
         'stock_count_recount_events',
         'stock_adjustments',
         'stock_count_lines',
@@ -132,25 +132,26 @@ return new class extends Migration
             SQL);
 
         DB::statement(<<<'SQL'
-            CREATE TABLE stock_count_hold_events (
+            CREATE TABLE stock_count_dispute_events (
               id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
               created_at DATETIME(6) NOT NULL,
               stock_count_line_id BIGINT UNSIGNED NOT NULL,
               lot_id BIGINT UNSIGNED NOT NULL,
               bucket VARCHAR(40) NOT NULL,
               action VARCHAR(20) NOT NULL,
-              target_hold_event_id BIGINT UNSIGNED NULL,
+              resolution VARCHAR(30) NULL,
+              target_dispute_event_id BIGINT UNSIGNED NULL,
               target_action VARCHAR(20) NULL,
               resolution_count_line_id BIGINT UNSIGNED NULL,
               reason VARCHAR(500) NOT NULL,
               evidence_id BIGINT UNSIGNED NULL,
               actor_admin_id BIGINT UNSIGNED NOT NULL,
               operation_key VARCHAR(120) NOT NULL,
-              UNIQUE KEY stock_count_hold_events_operation_key (operation_key),
-              UNIQUE KEY stock_count_hold_events_target_unique (target_hold_event_id),
-              UNIQUE KEY stock_count_hold_events_source_key (id,action,stock_count_line_id,lot_id,bucket),
-              KEY stock_count_hold_events_lot (lot_id,created_at,id),
-              KEY stock_count_hold_events_line (stock_count_line_id,created_at,id),
+              UNIQUE KEY stock_count_dispute_events_operation_key (operation_key),
+              UNIQUE KEY stock_count_dispute_events_target_unique (target_dispute_event_id),
+              UNIQUE KEY stock_count_dispute_events_source_key (id,action,stock_count_line_id,lot_id,bucket),
+              KEY stock_count_dispute_events_line (stock_count_line_id,created_at,id),
+              KEY stock_count_dispute_events_lot (lot_id,created_at,id),
               FOREIGN KEY (stock_count_line_id,lot_id,bucket)
                 REFERENCES stock_count_lines(id,lot_id,bucket) ON DELETE RESTRICT,
               FOREIGN KEY (resolution_count_line_id,lot_id,bucket)
@@ -158,34 +159,37 @@ return new class extends Migration
               FOREIGN KEY (evidence_id) REFERENCES document_evidence(id) ON DELETE RESTRICT,
               FOREIGN KEY (actor_admin_id) REFERENCES admin_users(id) ON DELETE RESTRICT,
               CHECK (bucket IN ('released','quarantine','blocked')),
-              CHECK (action IN ('block','resolve')),
-              CHECK (target_action IS NULL OR target_action = 'block'),
+              CHECK (action IN ('raise','resolve')),
+              CHECK (target_action IS NULL OR target_action = 'raise'),
               CHECK (reason <> ''),
-              CHECK ((action = 'block' AND target_hold_event_id IS NULL AND target_action IS NULL AND resolution_count_line_id IS NULL)
-                OR (action = 'resolve' AND target_hold_event_id IS NOT NULL AND target_action = 'block' AND resolution_count_line_id IS NOT NULL))
+              CHECK ((action = 'raise' AND resolution IS NULL AND target_dispute_event_id IS NULL
+                  AND target_action IS NULL AND resolution_count_line_id IS NULL)
+                OR (action = 'resolve' AND resolution IS NOT NULL AND target_dispute_event_id IS NOT NULL
+                  AND target_action = 'raise'
+                  AND ((resolution = 'recount' AND resolution_count_line_id IS NOT NULL)
+                    OR (resolution IN ('accept_variance','dismiss') AND resolution_count_line_id IS NULL))))
             ) ENGINE=InnoDB
             SQL);
 
         DB::statement(<<<'SQL'
-            ALTER TABLE stock_count_hold_events
-              ADD CONSTRAINT stock_count_hold_events_target_fk
-              FOREIGN KEY (target_hold_event_id,target_action,stock_count_line_id,lot_id,bucket)
-              REFERENCES stock_count_hold_events(id,action,stock_count_line_id,lot_id,bucket) ON DELETE RESTRICT
+            ALTER TABLE stock_count_dispute_events
+              ADD CONSTRAINT stock_count_dispute_events_target_fk
+              FOREIGN KEY (target_dispute_event_id,target_action,stock_count_line_id,lot_id,bucket)
+              REFERENCES stock_count_dispute_events(id,action,stock_count_line_id,lot_id,bucket) ON DELETE RESTRICT
             SQL);
 
         DB::statement(<<<'SQL'
-            CREATE TABLE stock_count_active_holds (
-              hold_event_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+            CREATE TABLE stock_count_active_disputes (
+              dispute_event_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
               action VARCHAR(20) NOT NULL,
               stock_count_line_id BIGINT UNSIGNED NOT NULL,
               lot_id BIGINT UNSIGNED NOT NULL,
               bucket VARCHAR(40) NOT NULL,
               created_at DATETIME(6) NOT NULL,
-              UNIQUE KEY stock_count_active_holds_line_unique (stock_count_line_id),
-              KEY stock_count_active_holds_lot (lot_id,stock_count_line_id),
-              FOREIGN KEY (hold_event_id,action,stock_count_line_id,lot_id,bucket)
-                REFERENCES stock_count_hold_events(id,action,stock_count_line_id,lot_id,bucket) ON DELETE RESTRICT,
-              CHECK (action = 'block')
+              UNIQUE KEY stock_count_active_disputes_line_unique (stock_count_line_id),
+              FOREIGN KEY (dispute_event_id,action,stock_count_line_id,lot_id,bucket)
+                REFERENCES stock_count_dispute_events(id,action,stock_count_line_id,lot_id,bucket) ON DELETE RESTRICT,
+              CHECK (action = 'raise')
             ) ENGINE=InnoDB
             SQL);
 
@@ -196,7 +200,7 @@ return new class extends Migration
               stock_count_line_id BIGINT UNSIGNED NOT NULL,
               outcome VARCHAR(20) NOT NULL,
               adjustment_id BIGINT UNSIGNED NULL,
-              hold_event_id BIGINT UNSIGNED NULL,
+              dispute_event_id BIGINT UNSIGNED NULL,
               checker_id BIGINT UNSIGNED NOT NULL,
               reason VARCHAR(500) NOT NULL,
               operation_key VARCHAR(120) NOT NULL,
@@ -204,13 +208,13 @@ return new class extends Migration
               UNIQUE KEY stock_count_line_outcomes_operation_key (operation_key),
               FOREIGN KEY (stock_count_line_id) REFERENCES stock_count_lines(id) ON DELETE RESTRICT,
               FOREIGN KEY (adjustment_id) REFERENCES stock_adjustments(id) ON DELETE RESTRICT,
-              FOREIGN KEY (hold_event_id) REFERENCES stock_count_hold_events(id) ON DELETE RESTRICT,
+              FOREIGN KEY (dispute_event_id) REFERENCES stock_count_dispute_events(id) ON DELETE RESTRICT,
               FOREIGN KEY (checker_id) REFERENCES admin_users(id) ON DELETE RESTRICT,
               CHECK (outcome IN ('no_op','posted','rejected')),
               CHECK (reason <> ''),
-              CHECK ((outcome = 'no_op' AND adjustment_id IS NULL AND hold_event_id IS NULL)
-                OR (outcome = 'posted' AND adjustment_id IS NOT NULL AND hold_event_id IS NULL)
-                OR (outcome = 'rejected' AND adjustment_id IS NOT NULL))
+              CHECK ((outcome = 'no_op' AND adjustment_id IS NULL AND dispute_event_id IS NULL)
+                OR (outcome = 'posted' AND adjustment_id IS NOT NULL AND dispute_event_id IS NULL)
+                OR (outcome = 'rejected' AND adjustment_id IS NOT NULL AND dispute_event_id IS NULL))
             ) ENGINE=InnoDB
             SQL);
     }
@@ -218,9 +222,9 @@ return new class extends Migration
     public function down(): void
     {
         app(AdminIdentity::class)->ensureSynthetic();
-        foreach (['stock_counts', 'stock_adjustments', 'stock_count_hold_events'] as $table) {
+        foreach (['stock_counts', 'stock_adjustments', 'stock_count_dispute_events'] as $table) {
             if (Schema::hasTable($table) && DB::table($table)->exists()) {
-                throw new LogicException('Count, adjustment or hold history prevents destructive rollback.');
+                throw new LogicException('Count, adjustment or dispute history prevents destructive rollback.');
             }
         }
         foreach (self::TABLES as $table) {
