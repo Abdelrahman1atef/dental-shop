@@ -300,9 +300,11 @@ final class CountCommandService
         if (is_array($value) === false) {
             return $value;
         }
+
         if (array_is_list($value)) {
             return array_map(fn ($item) => $this->canonicalValue($item), $value);
         }
+
         ksort($value);
 
         return array_map(fn ($item) => $this->canonicalValue($item), $value);
