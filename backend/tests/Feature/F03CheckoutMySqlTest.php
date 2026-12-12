@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Identity\Customer\CustomerFirebaseAuth;
 use App\Identity\Customer\FirebasePrincipal;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Mockery;
@@ -37,6 +39,7 @@ final class F03CheckoutMySqlTest extends TestCase
         }
         $this->assertSame('mysql', DB::getDriverName());
         config(['app.key' => 'base64:'.base64_encode(str_repeat('c', 32)), 'cache.default' => 'array']);
+        Storage::fake('catalog_private');
         DB::beginTransaction();
         $this->fakeFirebase();
         $this->signIn();
@@ -231,6 +234,57 @@ final class F03CheckoutMySqlTest extends TestCase
         self::assertSame(0, DB::table('orders')->count());
     }
 
+
+    public function test_a_transfer_order_takes_one_screenshot(): void
+    {
+        $orderId = $this->transferOrder();
+        $key = (string) Str::uuid();
+
+        $proof = $this->upload($orderId, $key)->assertStatus(201)->json('data.proof');
+        $replay = $this->upload($orderId, $key)->assertStatus(201)->json('data.proof');
+
+        self::assertSame($proof['id'], $replay['id'], 'A retried upload returns the proof it already stored.');
+        self::assertSame($orderId, $proof['order_id']);
+        self::assertSame('image/png', $proof['mime_type']);
+        self::assertSame(1, DB::table('order_payment_proofs')->count());
+        Storage::disk('catalog_private')->assertExists((string) DB::table('order_payment_proofs')->value('storage_key'));
+        $order = DB::table('orders')->where('id', $orderId)->first();
+        self::assertSame('created', $order->order_state, 'A screenshot is a claim, not a payment.');
+        self::assertSame('pending', $order->payment_state);
+    }
+
+    public function test_a_second_screenshot_is_refused(): void
+    {
+        $orderId = $this->transferOrder();
+        $this->upload($orderId, (string) Str::uuid())->assertStatus(201);
+
+        $this->upload($orderId, (string) Str::uuid())->assertStatus(409)->assertJsonPath('code', 'PAYMENT_PROOF_EXISTS');
+        self::assertSame(1, DB::table('order_payment_proofs')->count());
+    }
+
+    public function test_a_cod_order_takes_no_screenshot(): void
+    {
+        $this->cartWith(['quantity' => 1]);
+        $orderId = (string) $this->place($this->quote())->assertStatus(201)->json('data.order.id');
+
+        $this->upload($orderId, (string) Str::uuid())
+            ->assertStatus(409)->assertJsonPath('code', 'PAYMENT_PROOF_NOT_APPLICABLE');
+    }
+
+    public function test_a_file_that_is_not_an_image_is_refused(): void
+    {
+        $orderId = $this->transferOrder();
+
+        $this->upload($orderId, (string) Str::uuid(), 'notes.txt', 'plain text')
+            ->assertStatus(415)->assertJsonPath('code', 'UNSUPPORTED_MEDIA_TYPE');
+        self::assertSame(0, DB::table('order_payment_proofs')->count());
+    }
+
+    public function test_an_order_that_is_not_the_buyers_is_a_404(): void
+    {
+        $this->upload('999999999', (string) Str::uuid())->assertStatus(404);
+    }
+
     #[Group('smoke')]
     public function test_checkout_smoke(): void
     {
@@ -250,6 +304,29 @@ final class F03CheckoutMySqlTest extends TestCase
         $body = array_diff_key($overrides + $this->body(), ['quote_token' => true]);
 
         return $this->post('/api/v1/checkout/preview', $body, $this->headers());
+    }
+
+
+    /** An online order waiting for the owner's confirmation. */
+    private function transferOrder(): string
+    {
+        $this->cartWith(['quantity' => 1]);
+
+        return (string) $this->place($this->quote(['payment_method' => 'online']),
+            ['payment_method' => 'online'])->assertStatus(201)->json('data.order.id');
+    }
+
+    private function upload(string $orderId, string $key, string $name = 'receipt.png',
+        ?string $contents = null): TestResponse
+    {
+        // A real one-pixel PNG, so the type check reads the bytes rather than the name.
+        $png = $contents ?? base64_decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8AAAwAB/AL+2wUAAAAASUVORK5CYII=', true);
+        $file = UploadedFile::fake()->createWithContent($name, $png);
+
+        return $this->call('POST', '/api/v1/orders/'.$orderId.'/payment-proof', [], $this->cookies(),
+            ['file' => $file], $this->server(['CONTENT_TYPE' => 'multipart/form-data; boundary=synthetic',
+                'HTTP_IDEMPOTENCY_KEY' => $key]), null);
     }
 
     private function quote(array $overrides = []): string

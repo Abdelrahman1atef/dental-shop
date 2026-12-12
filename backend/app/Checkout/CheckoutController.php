@@ -3,6 +3,7 @@
 namespace App\Checkout;
 
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -15,6 +16,8 @@ use Symfony\Component\HttpFoundation\Response;
 final class CheckoutController
 {
     private const array ADDRESS_FIELDS = ['recipient_name', 'mobile', 'street_details', 'region_code', 'delivery_notes'];
+
+    private const int MAX_PROOF_BYTES = 5242880;
 
     public function __construct(private readonly CheckoutService $checkout) {}
 
@@ -59,6 +62,25 @@ final class CheckoutController
         $result = $this->checkout->place($this->customerId($request),
             ['cart_version' => $version, 'payment_method' => $method, 'quote_token' => $token,
                 'address' => $address], $this->key($request));
+
+        return $this->send($result);
+    }
+
+    public function uploadProof(Request $request, string $orderId): Response
+    {
+        abort_unless($request->query->all() === [], 400);
+        abort_if($request->headers->has('X-Customer-Identity-Proof'), 400);
+        abort_unless(preg_match('/\A[1-9][0-9]{0,19}\z/', $orderId) === 1, 404);
+        abort_unless(count($request->headers->all('Content-Type')) === 1
+            && str_starts_with((string) $request->header('Content-Type'), 'multipart/form-data'), 415);
+
+        $file = $request->file('file');
+        abort_unless($file instanceof UploadedFile && $file->isValid(), 422);
+        abort_unless(array_diff(array_keys($request->allFiles()), ['file']) === [], 422);
+        abort_if($file->getSize() > self::MAX_PROOF_BYTES, 413);
+        abort_unless(in_array($file->getMimeType(), ['image/jpeg', 'image/png', 'image/webp'], true), 415);
+
+        $result = $this->checkout->uploadProof($this->customerId($request), $orderId, $file, $this->key($request));
 
         return $this->send($result);
     }

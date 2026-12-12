@@ -7,7 +7,9 @@ use App\Cart\CartService;
 use App\Idempotency\IdempotencyGuard;
 use App\Settings\DeliveryCoverageProjection;
 use App\Settings\StorefrontTextProjection;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
@@ -229,6 +231,65 @@ final class CheckoutService
         return ['body' => ['status' => true, 'message' => '',
             'data' => ['order' => CheckoutProjection::order($orderId), 'payment' => null]],
             'status' => 201, 'etag' => '', 'result_id' => (string) $orderId];
+    }
+
+
+    /**
+     * F03-API-009, the transfer screenshot.
+     *
+     * One image, on the buyer's own unconfirmed transfer order, stored privately
+     * and never read back by the customer through this API. It is evidence of a
+     * claim, not proof of payment: nothing here moves `order_state` or
+     * `payment_state`, and only the owner's confirmation does that (DR-PAY-MANUAL-001).
+     *
+     * @return array{body:array,status:int,etag:string,result_id:string}
+     */
+    public function uploadProof(string $customerId, string $orderId, UploadedFile $file, string $key): array
+    {
+        $contents = (string) file_get_contents($file->getRealPath());
+        $sha256 = hash('sha256', $contents);
+
+        return $this->idempotency->run($customerId, 'F03-API-009', $key,
+            ['order_id' => $orderId, 'sha256' => $sha256, 'byte_size' => strlen($contents)], 'payment_proof',
+            fn (): array => $this->writeProof($customerId, $orderId, $file, $contents, $sha256));
+    }
+
+    /** @return array{body:array,status:int,etag:string,result_id:string} */
+    private function writeProof(string $customerId, string $orderId, UploadedFile $file, string $contents,
+        string $sha256): array
+    {
+        $proofId = DB::transaction(function () use ($customerId, $orderId, $file, $contents, $sha256): int {
+            $order = DB::table('orders')->where('id', $orderId)->where('customer_id', $customerId)->lockForUpdate()->first();
+            abort_if($order === null, 404);
+            if ($order->payment_method !== 'online' || $order->order_state !== 'created') {
+                self::refuse(409, 'PAYMENT_PROOF_NOT_APPLICABLE');
+            }
+            if (DB::table('order_payment_proofs')->where('order_id', $order->id)->exists()) {
+                self::refuse(409, 'PAYMENT_PROOF_EXISTS');
+            }
+
+            $key = 'payment-proofs/'.Str::random(48).'.'.$this->extension($file->getMimeType());
+            abort_unless(Storage::disk('catalog_private')->put($key, $contents), 503);
+            abort_unless(Storage::disk('catalog_private')->size($key) === strlen($contents), 503);
+
+            return (int) DB::table('order_payment_proofs')->insertGetId(['created_at' => now(),
+                'order_id' => $order->id, 'storage_key' => $key, 'sha256' => $sha256,
+                'mime_type' => (string) $file->getMimeType(), 'byte_size' => strlen($contents),
+                'original_name' => $file->getClientOriginalName() === '' ? null : mb_substr($file->getClientOriginalName(), 0, 255),
+                'uploaded_by_customer_id' => $customerId]);
+        }, 3);
+
+        return ['body' => ['status' => true, 'message' => '', 'data' => ['proof' => CheckoutProjection::proof($proofId)]],
+            'status' => 201, 'etag' => '', 'result_id' => (string) $proofId];
+    }
+
+    private function extension(?string $mime): string
+    {
+        return match ($mime) {
+            'image/png' => 'png',
+            'image/webp' => 'webp',
+            default => 'jpg',
+        };
     }
 
     /** @return never */

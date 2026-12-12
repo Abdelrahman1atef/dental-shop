@@ -44,6 +44,8 @@ Route::middleware(AuthenticateCustomer::class)->group(function (): void {
     });
     Route::post('checkout/preview', [CheckoutController::class, 'preview'])->name('F03-API-007');
     Route::post('orders', [CheckoutController::class, 'place'])->name('F03-API-008');
+    Route::post('orders/{orderId}/payment-proof', [CheckoutController::class, 'uploadProof'])
+        ->whereNumber('orderId')->name('F03-API-009');
 });
 
 // The country selector has to work before a customer signs in, and the answer

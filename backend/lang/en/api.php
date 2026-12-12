@@ -36,6 +36,7 @@ return [
     'QUOTE_INVALID' => 'This checkout quote is no longer valid. Review your cart and try again.',
     'PAYMENT_PROOF_EXISTS' => 'A transfer screenshot is already attached to this order.',
     'STOCK_TRACKING_UNSUPPORTED' => 'This product is tracked in batches, which this checkout cannot reserve yet.',
+    'PAYMENT_PROOF_NOT_APPLICABLE' => 'A transfer screenshot only belongs on an unconfirmed transfer order.',
     'SUCCESS' => 'Success.',
     'INTERNAL_ERROR' => 'An unexpected error occurred.',
 ];

@@ -68,6 +68,16 @@ final class CheckoutProjection
         ];
     }
 
+    public static function proof(int $proofId): array
+    {
+        $proof = DB::table('order_payment_proofs')->where('id', $proofId)->first();
+
+        return ['id' => (string) $proof->id, 'order_id' => (string) $proof->order_id,
+            'mime_type' => (string) $proof->mime_type, 'byte_size' => (int) $proof->byte_size,
+            'sha256' => (string) $proof->sha256, 'original_name' => $proof->original_name === null ? null : (string) $proof->original_name,
+            'uploaded_at' => self::moment($proof->created_at)];
+    }
+
     private static function moment(mixed $value): ?string
     {
         return $value === null ? null : Carbon::parse($value, 'UTC')->format('Y-m-d\TH:i:s.u\Z');
