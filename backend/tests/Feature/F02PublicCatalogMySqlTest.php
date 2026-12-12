@@ -18,6 +18,8 @@ final class F02PublicCatalogMySqlTest extends TestCase
 {
     private const BASE = '/api/v1/catalog';
 
+    private const CUSTOMER_COOKIE = '__Host-dental-customer-test';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -26,7 +28,10 @@ final class F02PublicCatalogMySqlTest extends TestCase
         }
         $this->assertSame('mysql', DB::getDriverName());
         $this->assertSame('dental_shop_test', DB::getDatabaseName());
-        config(['cache.default' => 'array']);
+        config(['cache.default' => 'array',
+            // The public routes read this cookie when it is present; naming it
+            // here keeps the signed-in case independent of the environment.
+            'customer_identity.session_cookie' => self::CUSTOMER_COOKIE]);
         DB::beginTransaction();
     }
 
@@ -136,10 +141,112 @@ final class F02PublicCatalogMySqlTest extends TestCase
         self::assertFalse($second->json('pagination.has_more'));
     }
 
+    public function test_the_in_stock_filter_narrows_the_whole_set_not_one_page_of_it(): void
+    {
+        $category = $this->category('Stock', true);
+        foreach (range(1, 25) as $index) {
+            $this->sku($category, ['name_en' => 'Untracked '.$index]);
+        }
+        // A batch SKU with no stock at all: published, priced, seeded, but not
+        // in stock, so it is the only row the "not in stock" filter should keep.
+        $this->sku($category, ['name_en' => 'Out of stock', 'tracking_mode' => 'batch']);
+
+        $inStock = $this->getJson(self::BASE.'/skus?in_stock=true&per_page=25')->assertOk();
+        self::assertCount(25, $inStock->json('data'));
+        self::assertSame(25, $inStock->json('pagination.total'), 'total counts the matches, not every published SKU');
+        self::assertSame(1, $inStock->json('pagination.last_page'));
+        self::assertFalse($inStock->json('pagination.has_more'));
+
+        $out = $this->getJson(self::BASE.'/skus?in_stock=false')->assertOk();
+        self::assertSame(1, $out->json('pagination.total'));
+        self::assertSame('Out of stock', $out->json('data.0.name_en'));
+        self::assertFalse($out->json('data.0.in_stock'));
+    }
+
+    public function test_a_batch_sku_is_in_stock_only_with_released_stock_left(): void
+    {
+        $category = $this->category('Batch', true);
+        $available = $this->sku($category, ['name_en' => 'Has stock', 'tracking_mode' => 'batch']);
+        $reserved = $this->sku($category, ['name_en' => 'All reserved', 'tracking_mode' => 'batch']);
+        $this->lot($available, ['released' => 5, 'reserved' => 2]);
+        $this->lot($reserved, ['released' => 2, 'reserved' => 2]);
+
+        $rows = collect($this->getJson(self::BASE.'/skus?per_page=100')->assertOk()->json('data'))
+            ->keyBy('id');
+        self::assertTrue($rows[(string) $available]['in_stock']);
+        self::assertFalse($rows[(string) $reserved]['in_stock']);
+        // The SQL filter and the per-row projection must agree about each SKU.
+        $filtered = collect($this->getJson(self::BASE.'/skus?in_stock=true&per_page=100')->assertOk()->json('data'))
+            ->keyBy('id');
+        self::assertTrue($filtered->has((string) $available));
+        self::assertFalse($filtered->has((string) $reserved));
+    }
+
+    public function test_a_batch_sku_with_no_balance_row_reports_unknown(): void
+    {
+        $category = $this->category('Unreadable', true);
+        $sku = $this->sku($category, ['name_en' => 'No balance', 'tracking_mode' => 'batch']);
+        // A lot with no stock_balances row: the stock state cannot be read at
+        // all, which is the one case that is neither yes nor no.
+        DB::table('lots')->insert(['sku_id' => $sku, 'internal_code' => 'LOT-'.strtoupper(bin2hex(random_bytes(3))),
+            'manufacturer_lot' => null, 'expiry_date' => null, 'manufactured_date' => null, 'blocked' => false,
+            'block_reason' => null, 'version' => 1, 'created_at' => now(), 'updated_at' => now()]);
+
+        $row = $this->getJson(self::BASE.'/skus/'.$sku)->assertOk()->json('data');
+        self::assertSame('unknown', $row['eligibility_status']);
+        self::assertFalse($row['in_stock']);
+    }
+
+    public function test_a_signed_in_customer_is_told_they_can_buy(): void
+    {
+        $category = $this->category('Signed in', true);
+        $id = $this->sku($category, []);
+
+        $guest = $this->getJson(self::BASE.'/skus/'.$id)->assertOk()->json('data.eligibility_status');
+        self::assertSame('sign_in_required', $guest);
+
+        $handle = bin2hex(random_bytes(32));
+        $customerId = DB::table('customers')->insertGetId(['public_id' => (string) Str::ulid(),
+            'firebase_project_id' => 'demo', 'firebase_uid' => 'uid-'.Str::lower(Str::random(8)),
+            'email' => Str::lower(Str::random(6)).'@example.test', 'mobile' => '+201000000000',
+            'display_name' => null, 'locale' => 'ar', 'status' => 'active', 'version' => 1, 'auth_version' => 1,
+            'auth_valid_after' => null, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('customer_web_sessions')->insert(['handle_hash' => hash('sha256', $handle),
+            'customer_id' => $customerId, 'firebase_session_cookie_ciphertext' => 'x',
+            'csrf_hash' => hash('sha256', 'csrf'), 'auth_version' => 1, 'created_at' => now(),
+            'expires_at' => now()->addHour(), 'revoked_at' => null]);
+
+        $signed = $this->withCookie(self::CUSTOMER_COOKIE, $handle)
+            ->getJson(self::BASE.'/skus/'.$id)->assertOk()->json('data.eligibility_status');
+        self::assertSame('eligible', $signed);
+    }
+
+    public function test_per_page_follows_the_contract_ceiling(): void
+    {
+        $category = $this->category('Paged ceiling', true);
+        $this->sku($category, []);
+
+        self::assertSame(20, $this->getJson(self::BASE.'/skus')->assertOk()->json('pagination.per_page'));
+        self::assertSame(100, $this->getJson(self::BASE.'/skus?per_page=100')->assertOk()->json('pagination.per_page'));
+        $this->getJson(self::BASE.'/skus?per_page=101')->assertStatus(422);
+    }
+
     private function category(string $name, bool $active): string
     {
         return (string) DB::table('categories')->insertGetId(['parent_id' => null, 'name_ar' => $name,
             'name_en' => $name, 'regulatory_class' => null, 'active' => $active, 'version' => 1,
+            'created_at' => now(), 'updated_at' => now()]);
+    }
+
+    private function lot(string $skuId, array $overrides = []): void
+    {
+        $lotId = DB::table('lots')->insertGetId(['sku_id' => $skuId,
+            'internal_code' => 'LOT-'.strtoupper(bin2hex(random_bytes(3))), 'manufacturer_lot' => null,
+            'expiry_date' => null, 'manufactured_date' => null, 'blocked' => false, 'block_reason' => null,
+            'version' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('stock_balances')->insert(['lot_id' => $lotId,
+            'released_qty' => $overrides['released'] ?? 0, 'quarantine_qty' => 0, 'blocked_qty' => 0,
+            'reserved_qty' => $overrides['reserved'] ?? 0, 'version' => 1,
             'created_at' => now(), 'updated_at' => now()]);
     }
 

@@ -17,9 +17,11 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class PublicCatalogController
 {
-    private const PER_PAGE = 24;
+    // S02 line 16: 1..100 with a default of 20. A caller asking for more than
+    // the ceiling is clamped, and the response says what it actually got.
+    private const PER_PAGE = 20;
 
-    private const MAX_PER_PAGE = 60;
+    private const MAX_PER_PAGE = 100;
 
     public function categories(Request $request): Response
     {
@@ -49,22 +51,20 @@ final class PublicCatalogController
         if ($query['search'] !== null) {
             $this->search($rows, $query['search'], ['name_ar', 'name_en', 'brand', 'sku_code']);
         }
+        // The in-stock filter runs in SQL, before the page is cut: filtering the
+        // rows already fetched would make `total` and `last_page` describe a
+        // different set from the one returned (S02 line 16 wants an exact total).
+        if ($query['in_stock'] !== null) {
+            PublicCatalogProjection::applyInStock($rows, $this->flag($query['in_stock']));
+        }
         $sort = $this->sort($query['sort_by'], ['id', 'name_ar', 'name_en', 'current_price'], 'id');
         $page = $rows->orderBy($sort)->orderBy('id')->paginate($this->perPage($request), ['*'], 'page',
             $this->page($request));
 
         $signedIn = $this->signedIn($request);
-        $items = $page->getCollection()->map(
-            static fn (object $row): array => PublicCatalogProjection::sku($row, $signedIn))->all();
-        // `in_stock` is a filter the caller asks for, so it is applied to the
-        // projection rather than to SQL: the rule that decides it lives in one
-        // place, and a second copy here would drift from it.
-        if ($query['in_stock'] !== null) {
-            $wanted = $this->flag($query['in_stock']);
-            $items = array_values(array_filter($items, static fn (array $item): bool => $item['in_stock'] === $wanted));
-        }
 
-        return $this->list($items, $page);
+        return $this->list($page->getCollection()->map(
+            static fn (object $row): array => PublicCatalogProjection::sku($row, $signedIn))->all(), $page);
     }
 
     public function sku(Request $request, string $id): Response

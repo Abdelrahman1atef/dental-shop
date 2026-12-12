@@ -77,17 +77,39 @@ final class PublicCatalogProjection
         if (! self::purchasable($row)) {
             return 'ineligible';
         }
+        if (! self::stockReadable($row)) {
+            return 'unknown';
+        }
         if (! $signedIn) {
             return 'sign_in_required';
         }
 
-        try {
-            self::inStock($row);
-        } catch (\Throwable) {
-            return 'unknown';
-        }
-
         return 'eligible';
+    }
+
+    /**
+     * The same rule as SQL, for the `in_stock` filter.
+     *
+     * It has to be SQL because the filter decides which rows are in the page at
+     * all: filtering the rows after the page is cut makes the total and the page
+     * count describe different sets. The per-row method below answers the same
+     * question for the projection, and the tests assert the two agree.
+     */
+    public static function applyInStock(object $query, bool $wanted): void
+    {
+        $sql = "(skus.tracking_mode <> 'batch' AND skus.seed_batch IS NOT NULL AND skus.current_price IS NOT NULL)
+            OR (skus.tracking_mode = 'batch' AND EXISTS (SELECT 1 FROM lots
+                INNER JOIN stock_balances ON stock_balances.lot_id = lots.id
+                WHERE lots.sku_id = skus.id AND lots.blocked = 0
+                  AND (lots.expiry_date IS NULL OR lots.expiry_date >= ?)
+                  AND stock_balances.released_qty > stock_balances.reserved_qty))";
+        $today = Carbon::now('UTC')->toDateString();
+        if ($wanted) {
+            $query->whereRaw($sql, [$today]);
+
+            return;
+        }
+        $query->whereRaw('NOT ('.$sql.')', [$today]);
     }
 
     private static function inStock(object $row): bool
@@ -107,5 +129,23 @@ final class PublicCatalogProjection
             ->value('available');
 
         return (int) $available > 0;
+    }
+
+    /**
+     * A batch SKU whose lots have no balance row has a stock state nobody can
+     * read: that is the one case that is genuinely `unknown` rather than a
+     * yes or a no.
+     */
+    private static function stockReadable(object $row): bool
+    {
+        if ($row->tracking_mode !== 'batch') {
+            return true;
+        }
+
+        return ! DB::table('lots')->where('lots.sku_id', $row->id)
+            ->whereNotExists(static function ($query): void {
+                $query->select(DB::raw(1))->from('stock_balances')
+                    ->whereColumn('stock_balances.lot_id', 'lots.id');
+            })->exists();
     }
 }
