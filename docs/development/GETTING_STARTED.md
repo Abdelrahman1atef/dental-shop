@@ -58,7 +58,15 @@ to this setup.
 
 ## One-click Windows owner preview
 
-Double-click [START_LOCAL.bat](../../START_LOCAL.bat) at the repository root (or run `START_LOCAL.bat -SkipMobile` to skip Android). It launches the Windows PowerShell helper in [scripts/start-local.ps1](../../scripts/start-local.ps1). Owner requested this local tooling on 2026-12-07; it is independent of F02-DRAFT-01 and does not change the task assignment or authorize deployment.
+Double-click [START_LOCAL.bat](../../START_LOCAL.bat) at the repository root. From PowerShell, a bare name does not resolve, so the launcher is always invoked with a leading ``.\``: ``.\START_LOCAL.bat``, or ``.\START_LOCAL.bat -SkipMobile`` to skip Android.
+
+| Flag | What it does |
+| --- | --- |
+| `-SkipMobile` | Leaves the Android emulator alone; the web preview and API still start. |
+| `-ResetDatabase` | Recreates the preview database. Synthetic demo data only; the working checkout and its database are untouched. |
+| `-ResetOwner` | Replaces the seeded preview owner with a fresh one, in the same environment the preview runs, then continues starting. It prints the username it created; sign in with the one-click local sign-in, which needs no password. |
+
+`-ResetOwner` is the launcher's form of `php artisan identity:reset-owner --unattended`, which keeps the same synthetic-environment guard: run it through the launcher rather than from a working checkout, where the guard refuses it on purpose. It launches the Windows PowerShell helper in [scripts/start-local.ps1](../../scripts/start-local.ps1). Owner requested this local tooling on 2026-12-07; it is independent of F02-DRAFT-01 and does not change the task assignment or authorize deployment.
 
 Prerequisites: the pinned PHP/Composer, Node/npm, Git, running local Docker Desktop with Compose v2 (local named-pipe context), and Firebase CLI available on PATH (install `firebase-tools` separately if missing). For mobile use the pinned Flutter/Android SDK and one already-running Android emulator. No physical phone, live Firebase project, actual email, production credential or external database is required or allowed.
 

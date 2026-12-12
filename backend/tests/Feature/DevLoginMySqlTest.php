@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Group;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\TestCase;
 
 /**
@@ -128,6 +129,39 @@ final class DevLoginMySqlTest extends TestCase
 
         $this->postJson('/api/v1/admin/auth/dev-login')->assertOk();
         $this->postJson('/api/v1/auth/dev-login')->assertOk();
+    }
+
+    public function test_the_launcher_replaces_the_seeded_owner_without_a_terminal(): void
+    {
+        $previous = $this->seedOwner();
+
+        $this->artisan('identity:reset-owner', ['--unattended' => true, '--username' => 'preview.owner',
+            '--name' => 'Preview Owner'])->assertExitCode(0);
+
+        $current = (string) DB::table('admin_owner_bootstrap')->where('marker', 1)->value('owner_id');
+        self::assertNotSame($previous, $current, 'The bootstrap row must point at the new owner.');
+        self::assertSame('preview.owner', DB::table('admin_users')->where('id', $current)->value('username'));
+        self::assertSame('active', DB::table('admin_users')->where('id', $current)->value('status'));
+        self::assertSame('disabled', DB::table('admin_users')->where('id', $previous)->value('status'));
+        self::assertSame(1, DB::table('admin_role_assignments')->where('admin_user_id', $current)
+            ->whereNull('revoked_at')->count(), 'The replacement owner needs the owner role.');
+        self::assertSame(1, DB::table('audit_events')->where('event_type', 'identity.owner_reset')->count());
+    }
+
+    public function test_the_unattended_reset_is_refused_outside_the_synthetic_environment(): void
+    {
+        $previous = $this->seedOwner();
+        $this->app['env'] = 'production';
+
+        try {
+            $this->artisan('identity:reset-owner', ['--unattended' => true, '--username' => 'preview.owner'])->run();
+            self::fail('The reset must be refused outside the synthetic environment.');
+        } catch (NotFoundHttpException) {
+            // The same 404 a route that does not exist gives.
+        }
+
+        self::assertSame($previous, (string) DB::table('admin_owner_bootstrap')->where('marker', 1)->value('owner_id'));
+        self::assertSame('active', DB::table('admin_users')->where('id', $previous)->value('status'));
     }
 
     private function seedOwner(): string

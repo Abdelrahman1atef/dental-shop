@@ -33,10 +33,28 @@ Artisan::command('identity:bootstrap-owner', function (AdminIdentity $identity):
     return 0;
 })->purpose('Provision the first owner in the isolated synthetic identity environment');
 
-Artisan::command('identity:reset-owner', function (AdminIdentity $identity): int {
+Artisan::command('identity:reset-owner {--username=} {--name=} {--unattended}', function (AdminIdentity $identity): int {
     $identity->ensureSynthetic();
+    if ($this->option('unattended')) {
+        // The launcher's -ResetOwner path: same command, same guard, no terminal.
+        // The generated password is never printed and never needed, because the
+        // local sign-in takes no password; a password login stays unavailable
+        // for this owner until somebody sets one.
+        $username = (string) ($this->option('username') ?: 'preview.owner');
+        $name = (string) ($this->option('name') ?: 'Preview Owner');
+        try {
+            $identity->resetOwner($username, $name, $identity->secret());
+        } catch (Throwable $exception) {
+            $this->error('Owner reset failed. Nothing was changed: '.$exception->getMessage());
+
+            return 1;
+        }
+        $this->info('The seeded owner is disabled. Sign in as '.$username.' with the one-click local sign-in.');
+
+        return 0;
+    }
     if (! $this->input->isInteractive()) {
-        $this->error('Owner reset requires an interactive terminal.');
+        $this->error('Owner reset requires an interactive terminal, or --unattended from the local launcher.');
 
         return 1;
     }
