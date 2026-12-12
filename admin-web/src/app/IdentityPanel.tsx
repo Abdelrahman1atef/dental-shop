@@ -22,6 +22,7 @@ import { BundlesPanel } from "@/features/bundles/BundlesPanel";
 import { DeliveryCoveragePanel } from "@/features/settings/DeliveryCoveragePanel";
 import { StorefrontTextPanel } from "@/features/settings/StorefrontTextPanel";
 import { LandedCostsPanel } from "@/features/landedCosts/LandedCostsPanel";
+import { OrdersPanel } from "@/features/orders/OrdersPanel";
 
 type DisplayCode = {
   kind: "recovery" | "emergency" | "activation" | "staff";
@@ -1199,6 +1200,12 @@ export function IdentityPanel() {
                 id="catalog-drafts"
                 access={session.catalog_draft_access}
                 scope={`${session.user.id}:${session.session_context}`}
+                onAuthorizationFailure={refresh}
+              />
+            )}
+            {session.stage === "active" && session.mfa_verified && (
+              <OrdersPanel
+                owner={session.user.role_codes.includes("owner")}
                 onAuthorizationFailure={refresh}
               />
             )}
