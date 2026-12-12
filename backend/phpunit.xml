@@ -14,6 +14,27 @@
         <testsuite name="Architecture">
             <directory>tests/Architecture</directory>
         </testsuite>
+        <testsuite name="MySqlIdentity">
+            <file>tests/Feature/MySqlFoundationTest.php</file>
+            <file>tests/Feature/AdminIdentityMySqlTest.php</file>
+            <file>tests/Feature/DevLoginMySqlTest.php</file>
+            <file>tests/Feature/DistributorConcurrencyMySqlTest.php</file>
+            <file>tests/Feature/F14OwnerSettingsGrantMySqlTest.php</file>
+            <file>tests/Feature/F14TaxSettingMySqlTest.php</file>
+        </testsuite>
+        <testsuite name="MySqlCatalog">
+            <file>tests/Feature/DraftCatalogConcurrencyMySqlTest.php</file>
+            <file>tests/Feature/F02PreviewCatalogMySqlTest.php</file>
+            <file>tests/Feature/F02PublicCatalogMySqlTest.php</file>
+            <file>tests/Feature/F03CartMySqlTest.php</file>
+            <file>tests/Feature/F03CheckoutMySqlTest.php</file>
+            <file>tests/Feature/F03DeliveryCoverageMySqlTest.php</file>
+            <file>tests/Feature/F03StorefrontTextMySqlTest.php</file>
+            <file>tests/Feature/F04AdminOrderMySqlTest.php</file>
+            <file>tests/Feature/F06CountMySqlTest.php</file>
+            <file>tests/Feature/F07LandedCostMySqlTest.php</file>
+            <file>tests/Feature/F10BundleMySqlTest.php</file>
+        </testsuite>
     </testsuites>
     <source>
         <include>

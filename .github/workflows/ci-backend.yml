@@ -23,132 +23,183 @@ concurrency:
 permissions:
   contents: read
 
+# Every PHP job shares this: the image the tests are held to, the extensions the
+# application needs, and the Composer download cache keyed on the lock file.
+env:
+  PHP_VERSION: '8.3'
+  PHP_EXTENSIONS: bcmath, pdo_mysql, mbstring, gd, intl
+
 jobs:
-  backend:
-    name: Laravel (PHP 8.3)
+  style:
+    name: Pint
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: backend
     steps:
       - uses: actions/checkout@v4
-
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
-          extensions: bcmath, pdo_mysql, mbstring, gd, intl
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: ${{ env.PHP_EXTENSIONS }}
           coverage: none
-
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/composer
+          key: composer-${{ runner.os }}-${{ hashFiles('backend/composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
-
-      - name: Prepare environment file
-        run: |
-          cp .env.example .env
-          php artisan key:generate --force
-
       - name: Code style (Pint)
         run: vendor/bin/pint --test
 
-      - name: Tests (unit, feature, architecture)
-        run: composer test
-
-  mysql:
-    name: Laravel (MySQL 8.4 integration)
+  architecture:
+    name: Architecture
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: backend
     steps:
       - uses: actions/checkout@v4
-
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
-          extensions: bcmath, pdo_mysql, mbstring, gd, intl
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: ${{ env.PHP_EXTENSIONS }}
           coverage: none
-
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/composer
+          key: composer-${{ runner.os }}-${{ hashFiles('backend/composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
-
       - name: Prepare environment file
         run: |
           cp .env.example .env
           php artisan key:generate --force
+      - name: Architecture suite
+        run: php artisan test --testsuite=Architecture
+      - name: Exception contract
+        run: php artisan test tests/Feature/ApiExceptionTest.php
 
-      # The container image is the preferred path because it is the same MySQL 8.4 the
-      # manual foundation gate uses. When the registry cannot be reached, fall back to
-      # the runner's own MySQL so the schema is still applied against a real server.
-      - name: Provide a MySQL server
+  sqlite:
+    name: Laravel (SQLite)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: ${{ env.PHP_EXTENSIONS }}
+          coverage: none
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/composer
+          key: composer-${{ runner.os }}-${{ hashFiles('backend/composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Prepare environment file
         run: |
-          if docker compose -f ../compose.foundation.yml up -d --wait --wait-timeout 180 testing; then
-            echo "MYSQL_PORT=3308" >> "$GITHUB_ENV"
-            echo "MYSQL_SOURCE=container" >> "$GITHUB_ENV"
-            exit 0
-          fi
-          echo "Container image unavailable; running the runner's own MySQL." >&2
-          sudo apt-get update -qq
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mysql-server
-          # The packaged server leaves root on socket authentication we cannot use here,
-          # so initialise a throwaway instance with an empty root password instead.
-          sudo mkdir -p /var/lib/mysql-ci
-          sudo chown mysql:mysql /var/lib/mysql-ci
-          sudo mysqld --initialize-insecure --user=mysql --datadir=/var/lib/mysql-ci/data
-          sudo mysqld --user=mysql --datadir=/var/lib/mysql-ci/data --port=3308 \
-            --bind-address=127.0.0.1 --socket=/tmp/mysql-ci.sock --pid-file=/tmp/mysql-ci.pid &
-          for attempt in $(seq 1 60); do
-            if mysql --socket=/tmp/mysql-ci.sock -u root -e "SELECT 1" >/dev/null 2>&1; then break; fi
-            sleep 2
-          done
-          mysql --socket=/tmp/mysql-ci.sock -u root -e "CREATE DATABASE dental_shop_test; CREATE USER 'dental_test'@'127.0.0.1' IDENTIFIED BY 'synthetic-local-test'; GRANT ALL ON dental_shop_test.* TO 'dental_test'@'127.0.0.1'; FLUSH PRIVILEGES;"
-          echo "MYSQL_PORT=3308" >> "$GITHUB_ENV"
-          echo "MYSQL_SOURCE=apt" >> "$GITHUB_ENV"
+          cp .env.example .env
+          php artisan key:generate --force
+      # phpunit.xml points the default connection at SQLite, so the MySQL-gated
+      # cases skip here by design; they run in the mysql job below. This job keeps
+      # the cases that need no server, including the guard that every gated suite
+      # is wired into one of the MySQL groups.
+      - name: Tests (unit and feature without a server)
+        run: |
+          php artisan config:clear
+          php artisan test --testsuite=Unit,Feature
 
+  mysql:
+    name: Laravel (MySQL 8.4) - ${{ matrix.label }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: MySqlIdentity
+            label: identity and money
+          - suite: MySqlCatalog
+            label: catalog and orders
+    defaults:
+      run:
+        working-directory: backend
+    # The pinned digest is the same server compose.foundation.yml runs locally, so
+    # the suite is held to the same engine either way. A registry outage fails this
+    # job loudly; there is no fallback that would quietly test a different server.
+    services:
+      mysql:
+        image: mysql:8.4@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5
+        env:
+          MYSQL_RANDOM_ROOT_PASSWORD: 'yes'
+          MYSQL_DATABASE: dental_shop_test
+          MYSQL_USER: dental_test
+          MYSQL_PASSWORD: synthetic-local-test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysql --protocol=TCP -h 127.0.0.1 -u dental_test -psynthetic-local-test dental_shop_test -e 'SELECT 1'"
+          --health-interval=3s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      APP_ENV: testing
+      ADMIN_IDENTITY_SYNTHETIC: 'true'
+      ADMIN_IDENTITY_OWNER_PREVIEW: 'false'
+      DB_CONNECTION: mysql
+      DB_URL: ''
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_DATABASE: dental_shop_test
+      DB_USERNAME: dental_test
+      DB_PASSWORD: synthetic-local-test
+      DENTAL_MYSQL_TEST: '1'
+      DENTAL_MYSQL_TEST_PORT: '3306'
+      PROCUREMENT_TEST_PRIVATE_ROOT: /tmp/procurement-private
+      CATALOG_PRIVATE_ROOT: /tmp/catalog-private
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: ${{ env.PHP_EXTENSIONS }}
+          coverage: none
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/composer
+          key: composer-${{ runner.os }}-${{ hashFiles('backend/composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Prepare environment file
+        run: |
+          cp .env.example .env
+          php artisan key:generate --force
+      # Two suites keep private evidence outside the repository and refuse to run
+      # inside it, so they are given a root under /tmp rather than the tree.
+      - name: Private roots outside the repository
+        run: mkdir -p "$PROCUREMENT_TEST_PRIVATE_ROOT" "$CATALOG_PRIVATE_ROOT"
       - name: Apply every migration to real MySQL
-        env:
-          APP_ENV: testing
-          ADMIN_IDENTITY_SYNTHETIC: 'true'
-          ADMIN_IDENTITY_OWNER_PREVIEW: 'false'
-          DB_CONNECTION: mysql
-          DB_URL: ''
-          DB_HOST: 127.0.0.1
-          DB_PORT: ${{ env.MYSQL_PORT }}
-          DB_DATABASE: dental_shop_test
-          DB_USERNAME: dental_test
-          DB_PASSWORD: synthetic-local-test
-          DENTAL_MYSQL_TEST: '1'
-          DENTAL_MYSQL_TEST_PORT: ${{ env.MYSQL_PORT }}
         run: php artisan migrate --force --no-interaction
-
-      # phpunit.xml defaults the suite to SQLite; the integration cases opt into the
-      # real server by asserting the driver, so the job points the default at MySQL.
-      - name: MySQL integration suite
-        env:
-          ADMIN_IDENTITY_SYNTHETIC: 'true'
-          DB_CONNECTION: mysql
-          DB_URL: ''
-          DB_HOST: 127.0.0.1
-          DB_PORT: ${{ env.MYSQL_PORT }}
-          DB_DATABASE: dental_shop_test
-          DB_USERNAME: dental_test
-          DB_PASSWORD: synthetic-local-test
-          DENTAL_MYSQL_TEST: '1'
-          DENTAL_MYSQL_TEST_PORT: ${{ env.MYSQL_PORT }}
-        run: php artisan test --filter 'MySqlFoundationTest|DevLogin|F03Cart|F03Checkout|F04AdminOrder|F03DeliveryCoverage|F03StorefrontText|F06Count|F07LandedCost|F10Bundle|F14TaxSetting|F14OwnerSettingsGrant|F02PreviewCatalog|F02PublicCatalog'
-
-      - name: Stop MySQL
-        run: |
-          if [ "$MYSQL_SOURCE" = "container" ]; then
-            docker compose -f ../compose.foundation.yml down -v
-          else
-            sudo pkill mysqld
-            rc=$?
-            [ "$rc" -le 1 ]
-          fi
+      - name: ${{ matrix.suite }} suite
+        run: php artisan test --testsuite=${{ matrix.suite }}
 
   contracts:
     name: Foundation contracts
