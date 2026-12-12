@@ -474,9 +474,12 @@ final class AdminIdentity
                     Schema::hasTable('document_evidence') ? self::CATALOG_STAGE_B_WRITE : [],
                     Schema::hasTable('orders') ? self::ORDER_READ : [],
                     Schema::hasTable('orders') ? self::ORDER_OWNER : [],
-                    Schema::hasTable('delivery_regions') ? self::DELIVERY_COVERAGE : [],
-                    Schema::hasTable('storefront_texts') ? self::STOREFRONT_TEXT : [],
-                    Schema::hasTable('admin_settings') ? self::TAX_SETTING : [])),
+                    // No has-table guard here: these three are the owner's own
+                    // settings, and a code is a string, not a table. A database
+                    // that predates the tables gets the codes and no endpoints,
+                    // which is harmless; the grant migration covers the owners
+                    // that already exist.
+                    self::DELIVERY_COVERAGE, self::STOREFRONT_TEXT, self::TAX_SETTING)),
             ]);
             DB::table('admin_role_assignments')->insert($timestamps + [
                 'admin_user_id' => $id, 'role_id' => $role, 'assigned_by' => $id, 'assigned_at' => now(),

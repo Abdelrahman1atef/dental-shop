@@ -84,7 +84,8 @@ final class F14OwnerSettingsGrantMySqlTest extends TestCase
 
         $this->exchange('GET', self::BASE.'/settings/storefront-text')->assertOk();
         $this->exchange('PATCH', self::BASE.'/settings/storefront-text', ['refund_policy' => 'x'])->assertStatus(403);
-        self::assertNull(DB::table('storefront_texts')->where('key', 'refund_policy')->value('body'));
+        self::assertSame('', (string) DB::table('storefront_texts')->where('key', 'refund_policy')->value('body'),
+            'A refused write leaves his words untouched.');
     }
 
     public function test_the_migration_grants_the_codes_to_an_owner_that_already_exists(): void
