@@ -147,7 +147,9 @@ final class F03CartMySqlTest extends TestCase
         $replay = $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 2],
             $this->headers(['HTTP_IDEMPOTENCY_KEY' => $key]))->assertOk();
 
-        self::assertSame($first->json('data'), $replay->json('data'), 'A replay returns what it returned the first time.');
+        // The JSON column reorders keys, so the values are compared, not their order.
+        self::assertEquals($first->json('data'), $replay->json('data'),
+            'A replay returns what it returned the first time.');
         self::assertSame(1, DB::table('cart_lines')->where('sku_id', $sku)->count());
         self::assertSame(2, (int) DB::table('cart_lines')->where('sku_id', $sku)->value('quantity'));
         self::assertSame(1, DB::table('idempotency_records')->where('operation', 'F03-API-003')->count());
