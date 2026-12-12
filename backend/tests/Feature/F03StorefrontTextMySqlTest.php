@@ -109,12 +109,13 @@ final class F03StorefrontTextMySqlTest extends TestCase
     public function test_the_refund_policy_is_audited(): void
     {
         $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041', 'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
-        $this->writeText(['refund_policy' => 'الاسترجاع خلال ١٤ يوم للمنتجات المقفولة'])->assertOk();
+        $text = 'الاسترجاع خلال ١٤ يوم للمنتجات المقفولة';
+        $this->writeText(['refund_policy' => $text])->assertOk();
 
         $row = DB::table('audit_events')->where('event_type', 'storefront_text.updated')->first();
         self::assertNotNull($row);
         self::assertSame('refund_policy', $row->subject_type);
-        self::assertEquals(['from' => ['length' => 0], 'to' => ['length' => 37]],
+        self::assertEquals(['from' => ['length' => 0], 'to' => ['length' => mb_strlen($text)]],
             json_decode((string) $row->safe_metadata, true));
     }
 
@@ -127,8 +128,8 @@ final class F03StorefrontTextMySqlTest extends TestCase
         $this->writeText(['refund_policy' => 'الاسترجاع خلال ١٤ يوم'])->assertOk();
 
         $text = $this->customer();
-        self::assertSame(['instapay', 'vodafone_cash', 'cash_on_delivery'], array_column($text['payment_options'], 'code'),
-            'The options are ordered by sort_order, then id.');
+        self::assertSame(['vodafone_cash', 'cash_on_delivery'], array_column($text['payment_options'], 'code'),
+            'Only the options he filled in, ordered by sort_order; instapay still has no destination.');
         self::assertSame('الاسترجاع خلال ١٤ يوم', $text['refund_policy']);
     }
 
