@@ -52,7 +52,9 @@ final class F03DeliveryCoverageMySqlTest extends TestCase
 
         self::assertSame(['EG'], array_column($areas, 'code'));
         self::assertSame(['Dakahlia', 'Cairo'], array_column($areas[0]['regions'], 'name_en'));
-        self::assertSame(['DK', 'C'], array_column($areas[0]['regions'], 'code'), 'A region has a stable key.');
+        $this->login(['PERM-F03-DELIVERY-READ', 'F14-API-039'], true);
+        self::assertSame(['DK', 'C'], array_column($this->tree()['countries'][0]['regions'], 'code'),
+            'A region carries a stable code, so a rename is not a new row.');
     }
 
     public function test_a_closed_country_is_absent_not_disabled(): void
