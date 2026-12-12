@@ -6,7 +6,10 @@ The owner's mandate is to complete the remaining sequences, not only Stage 3. St
 
 Two recorded gates bound this stage:
 
-- **DEP-013 landed-cost allocation and tax.** The register row reads PRE-BUILD DECISION REQUIRED, so at a glance it looks blocking. Its own text is narrower, and this stage is built inside the narrow reading. `docs/development/F07_F06_INTEGRATED_DESIGN_PROPOSED.md` line 247: *"PRE-BUILD DECISION REQUIRED; CONDITIONAL; blocks only governed allocation/tax formulas and financial posting. Permitted: Capture source document and draft `UNKNOWN`; test deny behavior and unposted evidence. No derived landed cost, finance posting, margin or price effect."*
+- **DEP-013 landed-cost allocation and tax.** The register row reads PRE-BUILD DECISION REQUIRED, so at a glance it looks blocking. Its actual scope is recorded in three separate cells of `docs/development/F07_F06_INTEGRATED_DESIGN_PROPOSED.md` line 247, quoted separately here so nothing is welded together:
+  - what it blocks: "blocks only governed allocation/tax formulas and financial posting";
+  - what it permits: "Capture source document and draft `UNKNOWN`; test deny behavior and unposted evidence";
+  - what it forbids: "No derived landed cost, finance posting, margin or price effect."
 - **DG-05** is the calculation gate for landed cost, margin and cost-dependent calculations.
 
 So the split is: capture of a document-backed cost is permitted now; every derived figure, every tax treatment, every posting, and any margin or price effect is the owner's decision and is not built (section 9).
@@ -68,10 +71,12 @@ Why new permissions instead of an existing one. The register has no row that cov
 
 Separation of duties. Capture is transcription of a document that already exists, not a valuation and not an approval, so one write permission is right for this slice. Two-person control belongs to the allocation and posting operation the owner has not approved; when it is designed, the second person belongs there, not here.
 
-Deny paths, one story:
+Deny paths, as the slice actually answers them:
 
-- Field-level refusals are `422` and write nothing: an unknown field, a body carrying a derived field (an allocated share, a landed unit cost, tax, margin, price or a posting marker), evidence of the wrong type, a non-EGP amount, a zero amount, a correction pointing at another line, and a second correction of the same original.
-- `409 POLICY_NOT_APPROVED` is defined in the S02 contract for an unapproved formula or proof. This slice has no derivation path at all, so it never reaches that response; the future allocation operation is where it lives. The doc no longer describes both outcomes for the same request.
+- `422`, nothing written: an unknown field; a body carrying a derived field (an allocated share, a landed unit cost, tax, margin, price or a posting marker); a non-EGP amount; a zero amount.
+- `404`: evidence not staged under `landed_cost_document` by this actor and session, or a stage that has expired; a correction pointing at a row on a different receipt line.
+- `409 CORRECTION_EXISTS`: a second correction of the same original, decided by the unique key rather than by the service.
+- `409 POLICY_NOT_APPROVED` is defined in the S02 contract for an unapproved formula or proof. This slice has no derivation path at all, so it never reaches that response; the future allocation operation is where it lives.
 
 ## 6. Projection
 
@@ -94,13 +99,16 @@ A landed-cost section inside the existing procurement workspace, gated on the tw
 
 ## 9. What needs the owner, and is not built
 
-One grouped question, asked once. Cost types and EGP are not on this list because the integrated design already fixes them (five types, EGP only, nonzero), and a question the document has answered is a decision taken on his behalf.
+One grouped question, asked once.
 
-1. The allocation basis and formula: by quantity, by value, by weight, or manual transcription only.
-2. Tax: whether tax is part of landed cost, and how it is recorded.
-3. Foreign-currency documents: EGP is fixed, so the open part is whether a conversion rate is captured, by whom, and how it is evidenced.
-4. Who may run an allocation and who may post it, and whether he approves each one.
-5. Whether margin or price may ever consume landed cost, and under which gate.
+EGP is not on this list: the integrated design fixes the amount as EGP, not null and not zero (D-F07-04, line 112), so asking about it would be a decision already taken. Cost types are on it, because the design does not fix them: F07 design line 96 and S02 lines 161 and 410 approve `cost_type` as a bare `s40` with no enumeration, and neither document names freight, customs or any other value. The five values in section 3 are this package's proposal, and the CHECK in section 3 therefore narrows an approved free-text field. That narrowing is a contract delta: it needs his yes, or his own list, and the CHECK and the Admin Web enum follow whatever he names.
+
+1. Cost types: this package proposes freight, customs, handling, insurance and other. Confirm them, or name your own list.
+2. The allocation basis and formula: by quantity, by value, by weight, or manual transcription only.
+3. Tax: whether tax is part of landed cost, and how it is recorded.
+4. Foreign-currency documents: EGP is fixed, so the open part is whether a conversion rate is captured, by whom, and how it is evidenced.
+5. Who may run an allocation and who may post it, and whether he approves each one.
+6. Whether margin or price may ever consume landed cost, and under which gate.
 
 Alerts are a separate question and need the consent and privacy decisions before any channel, recipient or data field is chosen. Nothing about notifications is designed here.
 
