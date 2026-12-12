@@ -227,10 +227,10 @@
       "method": "GET",
       "path": "/catalog/skus",
       "flags": "P; L",
-      "request": "`{category_id?:id,search?:s100,in_stock?:bool,sort_by?:enum(id,name_ar,name_en,current_price)}`",
+      "request": "`{category_id?:id,product_group_id?:id,search?:s100,in_stock?:bool,sort_by?:enum(id,name_ar,name_en,current_price)}`",
       "response": "`L(Sku)` — 200",
-      "guardsAndTraceability": "authorized projection and filters only; PERM-01; FR-CAT-001/003",
-      "sourceLine": 276
+      "guardsAndTraceability": "authorized projection and filters only; every row carries `product_group_id` so a client can group without a second call; PERM-01; FR-CAT-001/003",
+      "sourceLine": 280
     },
     {
       "operationId": "F02-API-003",
@@ -242,6 +242,28 @@
       "response": "`Sku` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; PERM-01; FR-CAT-001/003",
       "sourceLine": 277
+    },
+    {
+      "operationId": "F02-API-027",
+      "feature": "F02",
+      "method": "GET",
+      "path": "/catalog/products",
+      "flags": "P; L",
+      "request": "`{category_id?:id,search?:s100,in_stock?:bool,sort_by?:enum(id,name_ar,name_en,price_from)}`",
+      "response": "`L(Product)` — 200",
+      "guardsAndTraceability": "the browsing grid: one row per product, `variants` omitted; `price_from`/`price_to` are the range over purchasable variants; PERM-01; FR-CAT-001/003",
+      "sourceLine": 282
+    },
+    {
+      "operationId": "F02-API-028",
+      "feature": "F02",
+      "method": "GET",
+      "path": "/catalog/products/{id}",
+      "flags": "P; -",
+      "request": "`{}`",
+      "response": "`Product` — 200",
+      "guardsAndTraceability": "the product page: the product with its `variants` in one answer so a buyer chooses without a second call; 404 for a product with no published variant; PERM-01; FR-CAT-001/003",
+      "sourceLine": 283
     },
     {
       "operationId": "F02-API-004",
@@ -348,10 +370,10 @@
       "method": "POST",
       "path": "/admin/skus",
       "flags": "A; I",
-      "request": "`{sku_code:s80,category_id:id,name_ar:s255,name_en:s255,description_ar?:text&#124;null,description_en?:text&#124;null,brand?:s120&#124;null,shade?:s80&#124;null,pack_variant:s180,pack_units?:qty&#124;null,tracking_mode:enum(batch,untracked),expiry_required:bool,min_remaining_days?:int&#124;null,low_stock_threshold?:int&#124;null,near_expiry_days?:int&#124;null}`",
+      "request": "`{sku_code:s80,category_id:id,product_group_id?:id&#124;null,name_ar:s255,name_en:s255,description_ar?:text&#124;null,description_en?:text&#124;null,brand?:s120&#124;null,shade?:s80&#124;null,pack_variant:s180,pack_units?:qty&#124;null,tracking_mode:enum(batch,untracked),expiry_required:bool,min_remaining_days?:int&#124;null,low_stock_threshold?:int&#124;null,near_expiry_days?:int&#124;null,option_values?:{option_code:s40,option_name_ar:s80,option_name_en:s80,value_ar:s80,value_en:s80,sort_order?:int}[]}`",
       "response": "`AdminSku` — 201 (existing 200 if specified)",
-      "guardsAndTraceability": "draft only; sku_code unique; no direct price/publish; FR-CAT-003; DG-01/06",
-      "sourceLine": 287
+      "guardsAndTraceability": "draft only; sku_code unique; no direct price/publish; one row per option axis, a second row for the same axis is refused; FR-CAT-003; DG-01/06",
+      "sourceLine": 293
     },
     {
       "operationId": "F02-API-014",
@@ -359,10 +381,10 @@
       "method": "PATCH",
       "path": "/admin/skus/{id}",
       "flags": "A; V",
-      "request": "`{sku_code:s80,category_id:id,name_ar:s255,name_en:s255,description_ar?:text&#124;null,description_en?:text&#124;null,brand?:s120&#124;null,shade?:s80&#124;null,pack_variant:s180,pack_units?:qty&#124;null,tracking_mode:enum(batch,untracked),expiry_required:bool,min_remaining_days?:int&#124;null,low_stock_threshold?:int&#124;null,near_expiry_days?:int&#124;null}`",
+      "request": "`{sku_code:s80,category_id:id,product_group_id?:id&#124;null,name_ar:s255,name_en:s255,description_ar?:text&#124;null,description_en?:text&#124;null,brand?:s120&#124;null,shade?:s80&#124;null,pack_variant:s180,pack_units?:qty&#124;null,tracking_mode:enum(batch,untracked),expiry_required:bool,min_remaining_days?:int&#124;null,low_stock_threshold?:int&#124;null,near_expiry_days?:int&#124;null,option_values?:{option_code:s40,option_name_ar:s80,option_name_en:s80,value_ar:s80,value_en:s80,sort_order?:int}[]}`",
       "response": "`AdminSku` — 200",
-      "guardsAndTraceability": "PATCH keys optional; tracking/pack immutable if historical stock or order; re-review impacted publication; no price; FR-CAT-003",
-      "sourceLine": 288
+      "guardsAndTraceability": "PATCH keys optional; an absent `option_values` keeps the stored rows, an explicit empty array clears them; tracking/pack immutable if historical stock or order; re-review impacted publication; no price; FR-CAT-003",
+      "sourceLine": 294
     },
     {
       "operationId": "F02-API-015",

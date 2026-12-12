@@ -52,7 +52,7 @@ class ContractTests(unittest.TestCase):
         self.assertTrue({"F06-API-001", "F06-API-002", "F06-API-004", "F06-API-005",
                          "F06-API-006", "F06-API-007", "F06-API-008", "F06-API-023"} <= set(defined))
         self.assertFalse({"F06-API-003", "F06-API-009"} & set(defined))
-        self.assertEqual(len(self.records), 304)
+        self.assertEqual(len(self.records), 306)
         self.assertEqual(len(defined) + len(missing), len(self.records))
 
     def test_invented_operation_and_alias_are_rejected(self):
