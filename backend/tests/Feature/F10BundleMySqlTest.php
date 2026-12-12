@@ -205,6 +205,33 @@ final class F10BundleMySqlTest extends TestCase
         self::assertSame(0, DB::table('bundles')->count());
     }
 
+    public function test_a_body_may_order_its_item_keys_either_way(): void
+    {
+        // JSON member order is not part of the contract; only the key set is.
+        $this->login(self::WRITE);
+        $body = $this->body(['items' => [['quantity' => 2, 'sku_id' => $this->skuOne]]]);
+        $created = $this->exchange('POST', self::BASE.'/bundles', $body,
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()]);
+        $created->assertCreated();
+        self::assertSame(2, $created->json('data.items.0.quantity'));
+    }
+
+    /**
+     * A duplicate code is refused 422 whichever layer answers: the exists()
+     * pre-check in a sequential request, and the unique key in the race that
+     * pre-check cannot close. No sequential body can reach the key, so this pins
+     * the answer, not the catch.
+     */
+    public function test_a_duplicate_code_is_a_validation_refusal(): void
+    {
+        $this->login(self::WRITE);
+        $this->exchange('POST', self::BASE.'/bundles', $this->body(),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $this->exchange('POST', self::BASE.'/bundles', $this->body(['name_en' => 'Second kit']),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertStatus(422);
+        self::assertSame(1, DB::table('bundles')->count());
+    }
+
     #[Group('smoke')]
     public function test_sequence_5_bundle_draft_smoke(): void
     {
