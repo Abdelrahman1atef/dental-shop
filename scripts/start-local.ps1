@@ -1,5 +1,5 @@
-# Owner-only local synthetic preview. Never operates on the agent's working tree.
-param([switch]$SkipMobile)
+﻿# Owner-only local synthetic preview. Never operates on the agent's working tree.
+param([switch]$SkipMobile, [switch]$ResetDatabase)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
@@ -194,6 +194,9 @@ try {
         CATALOG_PRIVATE_ROOT=$catalogRoot; CATALOG_STORAGE_PROFILE=$project
         ADMIN_IDENTITY_SYNTHETIC='true'; ADMIN_IDENTITY_OWNER_PREVIEW='true'; ADMIN_IDENTITY_ORIGIN='http://127.0.0.1:5174'
         CUSTOMER_IDENTITY_ENABLED='true'; CUSTOMER_WEB_ORIGIN='http://127.0.0.1:5175'
+        # The one-click local sign-in, and only here: both endpoints answer 404 in
+        # any environment other than local or testing.
+        ADMIN_IDENTITY_DEV_LOGIN='true'; CUSTOMER_IDENTITY_DEV_LOGIN='true'
         CUSTOMER_IDENTITY_SECURE_COOKIES='true'; FIREBASE_PROJECT_ID=$firebaseProject
         FIREBASE_CREDENTIALS=''; FIREBASE_AUTH_EMULATOR_HOST="127.0.0.1:$authPort"
     }
@@ -207,6 +210,7 @@ try {
     # The Vite servers inherit these overrides, never live Firebase configuration.
     $env:API_PROXY_TARGET='http://127.0.0.1:8000'
     $env:VITE_ADMIN_IDENTITY_SYNTHETIC='true'
+    $env:VITE_DEV_LOGIN='true'
     $env:VITE_FIREBASE_API_KEY='demo-api-key'
     $env:VITE_FIREBASE_AUTH_DOMAIN='demo-dental-owner-preview.example.test'
     $env:VITE_FIREBASE_PROJECT_ID=$firebaseProject
@@ -219,6 +223,12 @@ try {
 
     $compose = @('--context',$context,'compose','-p',$project,'-f',(Join-Path $snapshot 'compose.owner-preview.yml'))
     # Dedicated Docker project/volume; never touch the regular development or agent test database.
+    if ($ResetDatabase) {
+        # Only this preview's own volume is removed: its contents are synthetic demo
+        # data, and a half-applied migration cannot be repaired in place.
+        Write-Host 'Resetting the local preview database (synthetic data only)...'
+        Run 'docker.exe' ($compose + @('down','-v','--remove-orphans'))
+    }
     $dbStarted = $true
     Run 'docker.exe' ($compose + @('up','-d','--wait','testing'))
     Push-Location $backend
@@ -230,7 +240,11 @@ try {
             $status = @(& php.exe artisan migrate:status --env=testing 2>&1 | ForEach-Object { "$_" })
             $statusTail = ($status | Select-Object -Last 15) -join [Environment]::NewLine
             $migrationLog = Join-Path $state 'logs\migrate.log'
-            throw "Database migration failed. The failing migration and the driver error are above; migrate:status follows.$([Environment]::NewLine)Full migration log: $migrationLog$([Environment]::NewLine)$($_.Exception.Message)$([Environment]::NewLine)$statusTail"
+            $remedy = ''
+            if ($_.Exception.Message -match 'already exists') {
+                $remedy = "$([Environment]::NewLine)One or more tables this migration creates are already in the preview database, which usually means an earlier attempt stopped before its migration row was written. The preview database holds synthetic demo data only, so it can be recreated: run START_LOCAL.bat -ResetDatabase."
+            }
+            throw "Database migration failed. The failing migration and the driver error are above; migrate:status follows.$remedy$([Environment]::NewLine)Full migration log: $migrationLog$([Environment]::NewLine)$($_.Exception.Message)$([Environment]::NewLine)$statusTail"
         }
         Run 'php.exe' @('artisan','catalog:bind-private-storage','--env=testing','--no-interaction')
         & (Join-Path $PSScriptRoot 'migrate-owner-catalog-storage.ps1') -SnapshotsRoot $state -StableRoot $catalogRoot
@@ -293,8 +307,8 @@ try {
     Write-Host 'Customer: http://127.0.0.1:5175'
     Write-Host 'API:      http://127.0.0.1:8000/up'
     Write-Host "Firebase: http://127.0.0.1:$authPort (local emulator only)"
-    Start-Process 'http://127.0.0.1:5174/'
-    Start-Process 'http://127.0.0.1:5175/'
+    Write-Host 'One-click local sign-in (no password): http://127.0.0.1:8000/api/v1/dev/login'
+    Start-Process 'http://127.0.0.1:8000/api/v1/dev/login'
 
     # Attempt a debug run only on a single already-running Android emulator.
     # Never start/modify a physical phone, or expose the API to the LAN.

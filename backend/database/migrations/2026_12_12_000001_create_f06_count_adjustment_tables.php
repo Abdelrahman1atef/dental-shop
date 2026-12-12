@@ -1,6 +1,7 @@
 <?php
 
 use App\Identity\AdminIdentity;
+use App\Support\SchemaGuard;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -27,9 +28,7 @@ return new class extends Migration
     public function up(): void
     {
         app(AdminIdentity::class)->ensureSynthetic();
-        foreach (self::TABLES as $table) {
-            abort_if(Schema::hasTable($table), 409, 'F06 Stage 3 schema fingerprint mismatch.');
-        }
+        SchemaGuard::assertAbsent(self::TABLES, 'F06 Stage 3', basename(__FILE__, '.php'));
 
         DB::statement(<<<'SQL'
             CREATE TABLE stock_counts (

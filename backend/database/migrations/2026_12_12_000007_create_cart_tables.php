@@ -1,6 +1,7 @@
 <?php
 
 use App\Identity\AdminIdentity;
+use App\Support\SchemaGuard;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -23,7 +24,7 @@ return new class extends Migration
     public function up(): void
     {
         app(AdminIdentity::class)->ensureSynthetic();
-        abort_if(Schema::hasTable('carts'), 409, 'Cart schema fingerprint mismatch.');
+        SchemaGuard::assertAbsent(['carts'], 'Cart', basename(__FILE__, '.php'));
         abort_if(Schema::hasColumn('skus', 'seed_batch'), 409, 'Seed marker already present.');
 
         DB::statement('ALTER TABLE skus ADD COLUMN seed_batch VARCHAR(40) NULL DEFAULT NULL AFTER publication_status');

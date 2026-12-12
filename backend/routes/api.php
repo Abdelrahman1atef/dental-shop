@@ -24,10 +24,12 @@ use App\Purchasing\PurchaseOrderController;
 use App\Settings\DeliveryCoverageController;
 use App\Settings\StorefrontTextController;
 use App\Settings\TaxSettingController;
+use App\Support\DevLoginPage;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('auth')->controller(CustomerIdentityController::class)->group(function (): void {
     Route::post('register', 'register')->middleware(ResolveFirebaseIdentity::class)->name('customer.register');
+    Route::post('dev-login', 'devLogin')->name('customer.dev-login');
     Route::post('session', 'exchangeWebSession')->middleware(ResolveFirebaseIdentity::class)->name('customer.session.exchange');
     Route::delete('session', 'logout')->name('customer.session.logout');
     Route::post('identity-sync', 'synchronizeIdentity')->middleware(ResolveFirebaseIdentity::class)->name('customer.identity-sync');
@@ -48,6 +50,9 @@ Route::middleware(AuthenticateCustomer::class)->group(function (): void {
         ->whereNumber('orderId')->name('F03-API-009');
 });
 
+// Local only: the page the launcher opens. It answers 404 outside local and testing.
+Route::get('dev/login', DevLoginPage::class)->name('dev.login');
+
 // The country selector has to work before a customer signs in, and the answer
 // carries no personal data: only the places the owner has switched on.
 Route::get('checkout/delivery-areas', [DeliveryAreasController::class, 'index'])->name('F03-API-005');
@@ -55,6 +60,7 @@ Route::get('checkout/storefront-text', [PublicStorefrontTextController::class, '
 
 if (app()->environment('testing') && config('admin_identity.enabled')) {
     Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(AdminIdentityController::class)->group(function (): void {
+        Route::post('auth/dev-login', 'devLogin')->name('admin.dev-login');
         Route::post('auth/login', 'login');
         Route::post('auth/logout', 'logout');
         Route::get('me', 'me');
