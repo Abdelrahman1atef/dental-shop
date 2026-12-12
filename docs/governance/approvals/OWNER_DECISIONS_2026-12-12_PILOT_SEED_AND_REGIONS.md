@@ -93,6 +93,22 @@ The three parts were the agent's proposal, not his design, and his "اوك دا 
 
 **Not decided by this:** how long a return may sit in transit before something else happens, who pays the return shipping, and whether a written-off return affects the customer's prepaid threshold.
 
+## His answer on stock write-offs
+
+**His words:** "تمام انا موافق" — his reply on 2026-12-12 at 15:02 to a message that put two options and recommended the first. Source message `chatevent-01M9N4MD3F0000000000000000`.
+
+Two options were put to him: he approves his own stock write-offs for the pilot with a mandatory logged reason, or damaged returns are recorded but left unposted until someone else can approve them. His "انا موافق" is a yes to the option recommended, not his own wording, and it is recorded that way.
+
+### 23. He approves his own write-offs for the pilot, with a reason, until there is a second admin
+
+**What he approved:** the pilot rule. He approves his own stock write-offs with a mandatory reason recorded in the audit log, and the rule tightens to two-person approval once there are staff. He knows it applies to any stock write-off, not only a damaged return.
+
+**Reading (agent's, not his):** this is a pilot concession with an explicit end condition, not the permanent design. The end condition is checkable rather than a promise: self-approval is allowed only while exactly one active admin exists, and the moment a second active admin exists the independent-checker requirement applies again on its own, without anyone remembering to change a setting. The reason is mandatory and lands in `audit_events`, so a write-off he approves alone still says why. This closes the gap item 22 left: a damaged return now posts through the write-off path instead of sitting unposted.
+
+**What it does not do.** It does not suspend the reason, the audit row, the balance version check or the signed-delta derivation. It removes one thing only: the second signature, and only while he is the only admin.
+
+**Not decided by this:** what a reason must contain, whether a write-off above a value needs anything more than a reason, and who the second approver is when staff arrive.
+
 ## What this does not authorize
 
 No publication (DG-01 stays open beyond the seed), no provider integration (DEP-006), no COD (DEP-007), no refunds (DEP-011), no cancellation policy (DG-02), no price formula or posting (DG-05), and no change to who approves a price in the live catalogue (PERM-12).

@@ -131,6 +131,8 @@ Left out, with reasons: a free-delivery threshold needs a shipping rule he has n
 
 No publication beyond the seed (DG-01), no promotions (DG-04), no price formula or posting (DG-05), no eligibility rules (DG-06), no provider integration or payment record (DEP-006), no refunds (DEP-011), no cancellation policy (DG-02), no amendments (DEP-024), no reorder (DEP-025), no operating hours (DEP-021).
 
+The write-off concession does not travel: it covers the second signature on a stock write-off while he is the only admin, and nothing else in the adjustment path is relaxed.
+
 **Cash on delivery is in scope, bounded by what is already decided.** DR-GAP14-COD-001 fixes single confirmation, stock reservation, price lock and the 30-minute self-cancellation, so a COD order follows those and nothing parallel is invented. This sequence adds exactly two things for it: the `cash_on_delivery` payment option and `F04-API-022` to record the cash. DEP-007, the collector and the settlement formats, is still open, so the cash is not reconciled here and the refusal-at-the-door outcome is not designed; a refusal is recorded as a refused delivery with the stock outcome left to the inventory rules rather than guessed.
 
 It claims no separation of duties: the confirmation is owner-only and he is the only admin (item 9), so it is not a second-approver control. And it designs no coverage-failure experience: DG-03's second half, what a customer sees when their address is not covered, stays open.
