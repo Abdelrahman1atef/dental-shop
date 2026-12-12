@@ -19,8 +19,10 @@ final class DeliveryAreasController
     {
         abort_unless($request->query->all() === [], 400);
 
+        // The approved row's response is DeliveryArea[], so the array is the
+        // data itself rather than an object wrapping it.
         return response()->json(['status' => true, 'message' => '',
-            'data' => ['areas' => DeliveryCoverageProjection::customerAreas()]], 200)
+            'data' => DeliveryCoverageProjection::customerAreas()], 200)
             ->header('Cache-Control', 'no-store');
     }
 }

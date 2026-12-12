@@ -52,6 +52,7 @@ final class F03DeliveryCoverageMySqlTest extends TestCase
 
         self::assertSame(['EG'], array_column($areas, 'code'));
         self::assertSame(['Dakahlia', 'Cairo'], array_column($areas[0]['regions'], 'name_en'));
+        self::assertSame(['DK', 'C'], array_column($areas[0]['regions'], 'code'), 'A region has a stable key.');
     }
 
     public function test_a_closed_country_is_absent_not_disabled(): void
@@ -120,6 +121,30 @@ final class F03DeliveryCoverageMySqlTest extends TestCase
         }
     }
 
+    public function test_a_rename_writes_an_audit_row(): void
+    {
+        $this->login(['PERM-F03-DELIVERY-READ', 'F14-API-039', 'PERM-F03-DELIVERY-WRITE', 'F14-API-040'], true);
+        $tree = $this->tree();
+        $tree['countries'][0]['regions'][1]['name_ar'] = 'القاهره';
+        $this->exchange('PUT', self::BASE.'/delivery-coverage', $tree, $this->ifMatch($tree))->assertOk();
+
+        $row = DB::table('audit_events')->where('event_type', 'delivery_coverage.renamed')->first();
+        self::assertNotNull($row, 'A rename is a change the customer sees, so it is audited.');
+        self::assertSame('delivery_region', $row->subject_type);
+    }
+
+    public function test_the_version_is_compared_after_the_rows_are_locked(): void
+    {
+        // The order of these two statements is the whole guard against two
+        // writers holding the same valid tag: lock first, then compare.
+        $source = (string) file_get_contents(dirname(__DIR__, 2).'/app/Settings/DeliveryCoverageService.php');
+        $lock = strpos($source, "delivery_countries')->orderBy('id')->lockForUpdate()");
+        $compare = strpos($source, 'hash_equals(DeliveryCoverageProjection::etag()');
+        self::assertIsInt($lock);
+        self::assertIsInt($compare);
+        self::assertLessThan($compare, $lock, 'The lock must come before the version comparison.');
+    }
+
     public function test_a_country_left_out_of_the_body_is_closed_not_deleted(): void
     {
         $this->login(['PERM-F03-DELIVERY-READ', 'F14-API-039', 'PERM-F03-DELIVERY-WRITE', 'F14-API-040'], true);
@@ -174,7 +199,7 @@ final class F03DeliveryCoverageMySqlTest extends TestCase
     /** @return list<array<string,mixed>> */
     private function areas(): array
     {
-        return $this->getJson('/api/v1/checkout/delivery-areas')->assertOk()->json('data.areas');
+        return $this->getJson('/api/v1/checkout/delivery-areas')->assertOk()->json('data');
     }
 
     /** @return array<string,mixed> */
@@ -185,8 +210,8 @@ final class F03DeliveryCoverageMySqlTest extends TestCase
         return ['countries' => array_map(static function (array $country): array {
             return ['code' => $country['code'], 'name_ar' => $country['name_ar'], 'name_en' => $country['name_en'],
                 'is_open' => $country['is_open'], 'sort_order' => $country['sort_order'],
-                'regions' => array_map(static fn (array $region): array => ['name_ar' => $region['name_ar'],
-                    'name_en' => $region['name_en'], 'is_open' => $region['is_open'],
+                'regions' => array_map(static fn (array $region): array => ['code' => $region['code'],
+                    'name_ar' => $region['name_ar'], 'name_en' => $region['name_en'], 'is_open' => $region['is_open'],
                     'sort_order' => $region['sort_order']], $country['regions'])];
         }, $body['countries'])];
     }

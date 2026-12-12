@@ -104,11 +104,12 @@ final class DeliveryCoverageController
         $out = [];
         foreach ($regions as $region) {
             abort_unless(is_array($region), 422);
-            abort_unless(array_diff(array_keys($region), ['name_ar', 'name_en', 'is_open', 'sort_order']) === [], 422);
-            $nameEn = $this->name($region['name_en'] ?? null);
-            abort_unless(! in_array($nameEn, $names, true), 422);
-            $names[] = $nameEn;
-            $out[] = ['name_ar' => $this->name($region['name_ar'] ?? null), 'name_en' => $nameEn,
+            abort_unless(array_diff(array_keys($region), ['code', 'name_ar', 'name_en', 'is_open', 'sort_order']) === [], 422);
+            $code = $region['code'] ?? null;
+            abort_unless(is_string($code) && preg_match('/\A[A-Za-z0-9_-]{1,20}\z/', $code) && ! in_array($code, $names, true), 422);
+            $names[] = $code;
+            $out[] = ['code' => $code, 'name_ar' => $this->name($region['name_ar'] ?? null),
+                'name_en' => $this->name($region['name_en'] ?? null),
                 'is_open' => $this->flag($region['is_open'] ?? null),
                 'sort_order' => $this->order($region['sort_order'] ?? 0)];
         }

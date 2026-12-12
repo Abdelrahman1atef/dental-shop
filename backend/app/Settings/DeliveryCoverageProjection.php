@@ -32,6 +32,7 @@ final class DeliveryCoverageProjection
                 'regions' => $regions->where('country_id', $country->id)->values()->map(
                     static fn (object $region): array => [
                         'id' => (string) $region->id,
+                        'code' => $region->code,
                         'name_ar' => $region->name_ar,
                         'name_en' => $region->name_en,
                         'is_open' => (bool) $region->is_open,
