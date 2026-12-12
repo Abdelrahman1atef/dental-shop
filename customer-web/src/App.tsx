@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
   createUserWithEmailAndPassword,
@@ -692,18 +693,23 @@ export default function App() {
           </span>
           <span>{t("title")}</span>
         </div>
-        <label className="sr-only" htmlFor="customer-language">
-          {t("language")}
-        </label>
-        <select
-          id="customer-language"
-          className="language-control"
-          value={language}
-          onChange={(event) => void i18n.changeLanguage(event.target.value)}
-        >
-          <option value="en">English</option>
-          <option value="ar">العربية</option>
-        </select>
+        <div className="shop-header-tools">
+          <Link className="button-quiet" to="/">
+            {language === "ar" ? "العودة إلى المتجر" : "Back to the shop"}
+          </Link>
+          <label className="sr-only" htmlFor="customer-language">
+            {t("language")}
+          </label>
+          <select
+            id="customer-language"
+            className="language-control"
+            value={language}
+            onChange={(event) => void i18n.changeLanguage(event.target.value)}
+          >
+            <option value="en">English</option>
+            <option value="ar">العربية</option>
+          </select>
+        </div>
       </header>
       <main className="customer-main">
         <div className="customer-content">

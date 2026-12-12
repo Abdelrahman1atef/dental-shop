@@ -36,6 +36,9 @@ export function ShopShell({ children }: { children: ReactNode }) {
           </span>
         </Link>
         <div className="shop-header-tools">
+          <Link className="button-quiet" to="/account">
+            {language === "ar" ? "حسابي" : "Account"}
+          </Link>
           <label className="sr-only" htmlFor="shop-language">
             {t("language")}
           </label>

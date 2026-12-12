@@ -9,6 +9,7 @@ import { afterEach, expect, it } from "vitest";
 import { http, HttpResponse } from "msw";
 import { server } from "@/test/setup";
 import App from "./App";
+import { MemoryRouter } from "react-router";
 import { AppProviders } from "@/app/providers/AppProviders";
 
 afterEach(cleanup);
@@ -29,7 +30,9 @@ it("starts in Arabic and switches to English with LTR layout", async () => {
   );
   render(
     <AppProviders>
-      <App />
+      <MemoryRouter>
+        <App />
+      </MemoryRouter>
     </AppProviders>,
   );
   expect(screen.getByRole("heading").textContent).toBe("متجر مستلزمات الأسنان");

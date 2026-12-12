@@ -9,6 +9,7 @@ import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { server } from "@/test/setup";
 import App from "./App";
+import { MemoryRouter } from "react-router";
 import { AppProviders } from "@/app/providers/AppProviders";
 
 const firebase = vi.hoisted(() => ({
@@ -79,7 +80,9 @@ afterEach(() => {
 function renderCustomerApp() {
   render(
     <AppProviders>
-      <App />
+      <MemoryRouter>
+        <App />
+      </MemoryRouter>
     </AppProviders>,
   );
 }

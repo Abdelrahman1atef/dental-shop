@@ -128,22 +128,25 @@ export function axesOf(
 }
 
 /**
- * The variant a selection names, or undefined when no variant carries that
- * combination: a product's axes multiply, and not every product fills every
- * combination.
+ * The variant a selection names, or undefined when no variant carries exactly
+ * that combination.
+ *
+ * Set equality, not containment: a variant names the selection when it carries
+ * exactly the chosen axes, each at the chosen value. One row per axis per SKU
+ * makes the row count the axis count, so a partial selection names nothing and
+ * the page keeps showing the product's range instead of one variant's price. A
+ * narrower variant is still named when the buyer has chosen exactly its axes.
  */
 export function variantFor<
   T extends { option_values: { option_code: string; value_en: string }[] },
 >(variants: T[], selection: Record<string, string>): T | undefined {
-  const chosen = Object.entries(selection);
+  const chosen = Object.keys(selection);
   if (chosen.length === 0) return undefined;
   return variants.find(
     (variant) =>
       variant.option_values.length === chosen.length &&
-      chosen.every(([code, value]) =>
-        variant.option_values.some(
-          (option) => option.option_code === code && option.value_en === value,
-        ),
+      variant.option_values.every(
+        (option) => selection[option.option_code] === option.value_en,
       ),
   );
 }
