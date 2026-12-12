@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Identity\AdminIdentity;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -72,8 +73,9 @@ final class F14TaxSettingMySqlTest extends TestCase
         self::assertSame('14', $updated->json('data.rate_percent'));
         self::assertSame(2, $updated->json('data.version'));
         self::assertSame('"v2-tax-setting-v1"', $updated->headers->get('ETag'));
-        self::assertSame('VAT 14%', json_decode((string) DB::table('admin_settings')
-            ->where('key', 'tax')->value('value'), true)['label']);
+        $stored = DB::table('admin_settings')->where('key', 'tax')->first();
+        self::assertSame('VAT 14%', json_decode((string) $stored->value, true)['label']);
+        self::assertSame($this->lastAdminId(), (string) $stored->updated_by);
 
         // The same intent replays the original response.
         $replay = $this->exchange('PATCH', self::BASE.'/settings/tax', $body,
@@ -104,7 +106,8 @@ final class F14TaxSettingMySqlTest extends TestCase
     {
         $this->login(['PERM-F14-TAX-SETTING-READ', 'F14-API-037', 'PERM-F14-TAX-SETTING-WRITE', 'F14-API-038'], true);
 
-        foreach (['tax_amount' => '14.00', 'sku_id' => '1', 'computed_for' => 'price'] as $field => $value) {
+        foreach (['tax_amount' => '14.00', 'tax_rate_applied' => '14', 'computed_for' => 'price',
+            'sku_id' => '1', 'product_id' => '1'] as $field => $value) {
             $refused = $this->exchange('PATCH', self::BASE.'/settings/tax', ['label' => 'VAT', $field => $value],
                 ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => '"v1-tax-setting-v1"']);
             $refused->assertStatus(409);
@@ -113,7 +116,7 @@ final class F14TaxSettingMySqlTest extends TestCase
 
         foreach ([['label' => ''], ['label' => ' VAT'], ['label' => 'VAT', 'rate_percent' => '101'],
             ['label' => 'VAT', 'rate_percent' => '1.234'], ['label' => 'VAT', 'rate_percent' => 'fourteen'],
-            ['label' => 'VAT', 'unknown' => 'x']] as $body) {
+            ['label' => 'VAT', 'unknown' => 'x'], ['label' => 'VAT', 'recorded_manually' => false]] as $body) {
             $this->exchange('PATCH', self::BASE.'/settings/tax', $body,
                 ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => '"v1-tax-setting-v1"'])
                 ->assertStatus(422);
@@ -127,11 +130,30 @@ final class F14TaxSettingMySqlTest extends TestCase
         try {
             DB::table('admin_settings')->insert(['key' => 'other', 'created_at' => now(), 'updated_at' => now(),
                 'version' => 1, 'value' => '{}', 'updated_by' => null]);
-        } catch (\Illuminate\Database\QueryException) {
+        } catch (QueryException) {
             $refused = true;
         }
         self::assertTrue($refused, 'The key CHECK must refuse anything but tax.');
         self::assertSame(1, DB::table('admin_settings')->count());
+    }
+
+    public function test_each_operation_needs_its_own_grant(): void
+    {
+        // These pin the permission gate rather than the owner check: an owner
+        // holding neither operation can neither read nor write the setting.
+        $this->login([], true);
+        $this->exchange('GET', self::BASE.'/settings/tax')->assertStatus(403);
+        $this->exchange('PATCH', self::BASE.'/settings/tax', ['label' => 'VAT 14%', 'rate_percent' => '14'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => '"v1-tax-setting-v1"'])
+            ->assertStatus(403);
+        self::assertSame(1, (int) DB::table('admin_settings')->where('key', 'tax')->value('version'));
+
+        // Holding only the read operation reads and cannot write.
+        $this->login(['PERM-F14-TAX-SETTING-READ', 'F14-API-037'], true);
+        $this->exchange('GET', self::BASE.'/settings/tax')->assertOk();
+        $this->exchange('PATCH', self::BASE.'/settings/tax', ['label' => 'VAT 14%', 'rate_percent' => '14'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => '"v1-tax-setting-v1"'])
+            ->assertStatus(403);
     }
 
     #[Group('smoke')]
@@ -145,6 +167,12 @@ final class F14TaxSettingMySqlTest extends TestCase
         $again = $this->exchange('GET', self::BASE.'/settings/tax')->assertOk();
         self::assertSame('VAT 14%', $again->json('data.label'));
         self::assertSame(2, $again->json('data.version'));
+    }
+
+    private function lastAdminId(): string
+    {
+        return (string) DB::table('admin_sessions')->whereNull('revoked_at')->whereNotNull('admin_user_id')
+            ->orderByDesc('issued_at')->value('admin_user_id');
     }
 
     private function login(array $permissions, bool $owner): string
