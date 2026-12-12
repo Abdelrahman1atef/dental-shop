@@ -2,8 +2,23 @@
 
 Status: plan only. Nothing here is built, no branch, no migration.
 
-Owner's decision, 2026-12-12 23:17: the vendor side does not start now. It is
-written down so it can be picked up as a whole rather than rediscovered.
+## Authority, quoted
+
+- 2026-12-12 23:13:16 EET, `wamid.HBgMMjAxMDIyMzIyNzQyFQIAEhgWM0VCMDUzRjRERjMxMjk4QkVDRDkwMAA=`,
+  his words: "فل عليك و صح منضمن الحسبان هنحتاج نضيف فى السيستم جزء جديد و هو هيبقا فيه شخص او متجر او مورد يقدر يخش و يضيف المنتجات بتاعته او اى حاجه تخصه فى السيستم و الادمن يراجعها دى ممكن تاخد وقت اد ايه ؟"
+- 2026-12-12 23:16:02 EET, `wamid.HBgMMjAxMDIyMzIyNzQyFQIAEhgWM0VCMDc1NEI3RTdEMEUyMEIwRjQ5RgA=`,
+  his words: "لاهو ملوش دعوه بغيره و هيبقا فى الاغلب احنا كا متجر و نعرض منتجه فى متجرنا هيبقا بعموله متفق عليها"
+- 2026-12-12 23:17:46 EET, `wamid.HBgMMjAxMDIyMzIyNzQyFQIAEhgWM0VCMDQyNzVCNzI4QjcwNkVGREQyRQA=`,
+  his words: "لا الجزء دا بس هنجهزه كا خطه تنفيز نخاص بس الى كنا شغلين عليه نجربه و بعد كدا نضيف دا"
+  — that is the decision this document records: finish and test what is in flight, and
+  the vendor side is a separate plan for later.
+- 2026-12-12 23:10:41 EET, `wamid.HBgMMjAxMDIyMzIyNzQyFQIAEhgWM0VCMDg1QjAyNkI4RTY2OEU3M0Y0NQA=`,
+  his words: "لو محتاجه قرار تجارى او بسنيس ابقا ابحث عنه على النت على احسن طريقه للمعالجه عشان انا لو طولت و مردتش عليك"
+  — the standing instruction this plan applies to the decisions it takes itself.
+
+He approved **the direction and the model**. He has not approved any of the schema
+or contract changes below; each is marked as a proposed delta that needs his word
+before its phase starts.
 
 The model, from his own description: a vendor (a person, a shop or a supplier)
 signs in, adds their own products, and an admin reviews them before they go
@@ -88,20 +103,26 @@ operation-count pin moving with them.
 ownership, catalogue and moderation, one week for commission, statement and
 screens. Phase 1 is 25% of the whole and should not be compressed.
 
-## Contract effects, all declared
+## Contract effects: proposed deltas, none approved
 
-- A new principal type (vendor) is in neither S01 nor S02.
-- `skus.vendor_id` is a schema delta.
-- `vendors` and `vendors.commission_rate` are new tables and columns.
-- `order_lines.vendor_id` is a snapshot column on an existing table.
-- New F02/F04 operation rows for the vendor surface and the statement, and the
-  operation-count pin moves with them.
-- DG-01's publication grant is written for staff; a vendor moving `draft →
-  review` needs its own grant, not a widened staff one.
+Each of these is a change to an approved contract or a pinned schema, so each
+needs the owner's word before the phase that needs it starts. They are listed
+here so the scope is visible, not because they are settled.
 
-None of these is payment, so under the owner's standing instruction they are
-decisions taken and recorded here rather than questions for him. The two that
-are his: **the commission rate itself**, and **any payout**.
+| Proposed delta | Needs approval before | Why it is needed |
+|---|---|---|
+| A new principal type (vendor) in S01 and S02 | Phase 1 | Neither document has a third principal; admins and customers are the only two. |
+| `vendors` table and `vendors.commission_rate` | Phases 1 and 5 | Nothing holds a vendor or their rate today. |
+| `skus.vendor_id` (nullable) | Phase 2 | Ownership; null keeps today's catalogue unchanged. |
+| `order_lines.vendor_id` snapshot | Phase 5 | Attribution must not change when a SKU moves vendor. |
+| New vendor operation rows in S02, and the moved `validate_foundation.py` operation-count pin | Phases 3, 4 and 6 | Every new endpoint is a row, and the gate counts rows. |
+| A vendor grant for `draft → review`, separate from DG-01 | Phase 3 | DG-01's publication grant is written for staff; widening it would let a vendor publish. |
+| Reject as `disabled` plus a recorded reason | Phase 4 | `rejected` is not in the approved publication enum; this avoids a contract change, and is stated so the choice is visible. |
+
+What is not a question for him, under the standing instruction above: the
+internal shape of any of these, the counting rule for the statement, and the
+screens. What is his: **each delta in the table**, **the commission rate
+itself**, and **any payout**.
 
 ## What does not move
 
