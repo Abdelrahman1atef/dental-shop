@@ -222,9 +222,17 @@ final class F07LandedCostMySqlTest extends TestCase
     public function test_both_landed_cost_operations_demand_a_current_mfa_proof(): void
     {
         // Both operations carry the S02 F flag, so the finance list in
-        // PurchasingAuthorization has to name them.
+        // PurchasingAuthorization has to name them. The account is a non-owner staff
+        // user with no MFA initialized, which is a supported state, so the proof
+        // requirement can only come from that list and not from the user's own flag.
         $this->login(array_merge(self::WRITE, self::READ));
+        DB::table('admin_users')->where('id', (string) $this->lastAdminId())->update(['mfa_initialized_at' => null]);
         DB::table('admin_sessions')->whereNull('revoked_at')->update(['mfa_verified_at' => null]);
+
+        // The projection's own finance list decides whether the panel is offered at all.
+        $me = $this->exchange('GET', self::BASE.'/me')->assertOk();
+        self::assertSame([], $me->json('data.purchasing_access.landed_cost_access.read_operations'));
+        self::assertSame([], $me->json('data.purchasing_access.landed_cost_access.write_operations'));
 
         $this->exchange('GET', self::BASE.'/landed-costs')->assertStatus(403)
             ->assertJsonPath('code', 'MFA_REQUIRED');
