@@ -8,7 +8,7 @@ So this builds exactly one thing: a single admin-level tax setting that a person
 
 ## 2. The gap this has to name
 
-No approved operation covers an admin setting. S02 has no tax, tax-rate or settings operation at all: the highest F14 identifier in the register is `F14-API-036`, and searching the approved design for tax returns nothing. So the two operations below are proposed identifiers, not existing contract, and they need S02 and OpenAPI review before they are treated as approved:
+No approved operation reads or writes an admin setting, and no approved operation sets a tax rate. Tax itself is already in the contract elsewhere: `CheckoutPreview`, `Order` and `AdminOrder` carry `tax_total`, `OrderLine` carries `tax_amount`, and DG-07, DEP-001 and DEP-013 all name tax. What is missing is the one place those figures would be recorded by hand. The highest registered F14 identifier is `F14-API-036`, so the two below are free and are proposed identifiers rather than existing contract, needing S02 and OpenAPI review before they are treated as approved:
 
 - `F14-API-037 GET /admin/settings/tax` — read the setting.
 - `F14-API-038 PATCH /admin/settings/tax` — replace it.
@@ -31,7 +31,7 @@ The `tax` value is a small object with its own constraints, checked by the servi
 - `note` — up to 500 characters, optional.
 - `recorded_manually` — always `true`; it exists so the projection says out loud that nothing computes with this value.
 
-One row, keyed `tax`, so "in one place" is a database fact rather than a convention. A second row cannot exist, and the key CHECK makes the table refuse one.
+One row, keyed `tax`, so "in one place" is a database fact rather than a convention. A second row cannot exist, and the key CHECK makes the table refuse one. The cost of that choice is explicit: a second setting, such as the per-product override he deferred, arrives as a migration that rewrites the constraint, not as a row insert.
 
 ## 4. Operations and grants
 

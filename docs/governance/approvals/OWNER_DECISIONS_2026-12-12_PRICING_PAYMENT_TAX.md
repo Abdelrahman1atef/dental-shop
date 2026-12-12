@@ -2,9 +2,9 @@
 
 **Date:** 2026-12-12
 **Authority:** Explicit owner answers to the nine-item decision sheet, relayed in his own words.
-**Scope:** Decisions only. Each one records what it unblocks and what stays open; none of them authorizes a release, an operational account or a gate closure beyond the sentence quoted. All nine items of the decision sheet are answered below.
+**Scope:** Decisions only. Each one records what it unblocks and what stays open; none of them authorizes a release, an operational account or a gate closure beyond the sentence quoted. Eight of the nine items are answered below; item 8 is recorded as open.
 
-Quotations are the owner's words as they were relayed; the English reading under each quotation is the agent's, not his.
+Quotations are the owner's words **as relayed to the agent**, lightly normalised for spelling; they are not a transcript. Where a relay and his own message differ, his message wins and the item is reopened rather than repaired: item 8 is in that state below. The English reading under each quotation is the agent's, not his.
 
 ## Decided
 
@@ -14,11 +14,11 @@ Effect: the provider decision is a local Egyptian provider, with InstaPay and Vo
 
 **2. Pricing authority — entered by hand, per supplier or product.**
 His words: "على حسب كل مورد او المنتج، احنا اللي هنحط السعر مش هيبقا أوتوماتيك".
-Effect: prices are typed by a person, not computed. No formula, no margin engine, no automatic derivation from cost. This is what PERM-12 already reserves for the owner at approval, and it means F10 price drafting does not depend on a costing model.
+Effect: prices are typed by a person, per supplier or product, not computed. No formula, no margin engine, no automatic derivation from cost. That is who enters the price; who approves it is unchanged, and PERM-12's owner-only rule still governs approval. Nothing here says a price can be created without the cost proof S02 already requires of it: F10-API-003 carries the server old price and actual cost proof, F10-API-004 validates a cost snapshot, and both stand.
 
 **4. Landed cost — all manual, domestic suppliers, no importing.**
 His words: "كله يدوى لسه الدنيا بسيطة، بنتعامل مع موردين من جوا البلد مش احنا اللي هنستورد الوقتى خالص، والشحن مع شركة شحن على حسب شروطها".
-Effect: no allocation engine and no customs in the live path. The captured landed-cost rows stay as they are, recorded by hand from a document. Shipping is bought from a carrier on the carrier's terms, so nothing here designs freight calculation.
+Effect: no allocation engine and no customs in the live path for now, entirely. The captured landed-cost rows stay as they are, recorded by hand from a document. Shipping is bought from a carrier on the carrier's terms, so nothing here designs freight calculation. None of this is a permanent exclusion: it is the state of the business today.
 
 **6. Tax — set aside, recorded by hand, one admin setting.**
 His words: "لا خليها على جنب وهتتسجل يدوى، ممكن نخلي في إعدادات الأدمن مكان عشان تبقى متمركزة في مكان واحد وبعدين نغيرها لكل منتج لو احتاجنا".
@@ -28,9 +28,6 @@ Effect: one admin-level tax setting, with a per-product override deferred. Recor
 His words: "حاليا كله جنيه".
 Effect: matches the existing `currency = 'EGP'` checks; no conversion field is built.
 
-**8. Publication — admin side only.**
-His words: "دا كدا كلا كله من صفحة الأدمن، أي حاجة تخص الباندل تبقى من عند الأدمن".
-Effect: everything that publishes or composes a bundle happens in the admin surface, not a customer or supplier surface. It does not by itself open the publication gates: DG-01's actor matrix, legal and QC review, and an approved price are still required before an SKU can be published.
 
 **3. Price basis — the cost is shown beside the price, never computed into it.**
 His words: "اوك".
@@ -46,7 +43,9 @@ Effect: he is the only user for now, so no two-person requirement blocks a singl
 
 ## Still open
 
-Nothing on the sheet. All nine are decided. What remains open are the repository gates those decisions do not close: DEP-006 and DEP-007 still need the provider and COD terms, DG-01 the publication actor matrix, DG-03 delivery coverage, and DG-07 the invoice and finance design.
+**8. Publication and bundles.** The relayed wording of this answer is disputed: the agent received "الباندل" (the bundle) where the owner's own message reads "الباند" (the brand), and that one word decides whether the answer is about publication of the catalogue or about bundle composition. The owner has been asked which he meant. Until he answers, this item is recorded as unanswered and no effect is claimed from it: nothing here says a bundle may be composed anywhere, and nothing here opens a publication gate.
+
+The other eight are decided. What remains open are the repository gates those decisions do not close: DEP-006 and DEP-007 still need the provider and COD terms, DG-01 the publication actor matrix, DG-03 delivery coverage, and DG-07 the invoice and finance design.
 
 ## What this does not authorize
 
