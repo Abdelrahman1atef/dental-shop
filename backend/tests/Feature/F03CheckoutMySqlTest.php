@@ -119,7 +119,7 @@ final class F03CheckoutMySqlTest extends TestCase
     {
         $this->post('/api/v1/cart', [], $this->headers())->assertStatus(201);
 
-        $preview = $this->post('/api/v1/checkout/preview', $this->body(), $this->headers())->assertOk()->json('data');
+        $preview = $this->preview()->assertOk()->json('data');
 
         self::assertFalse($preview['can_place_order']);
         self::assertNull($preview['quote_token']);
@@ -199,9 +199,12 @@ final class F03CheckoutMySqlTest extends TestCase
         $token = $this->quote();
         $key = (string) Str::uuid();
         $headers = $this->headers(['HTTP_IDEMPOTENCY_KEY' => $key]);
+        // The retry carries the body it first sent, cart version included: the
+        // cart version is part of the request fingerprint.
+        $body = $this->body($token);
 
-        $first = $this->post('/api/v1/orders', $this->body($token), $headers)->assertStatus(201);
-        $replay = $this->post('/api/v1/orders', $this->body($token), $headers)->assertStatus(201);
+        $first = $this->post('/api/v1/orders', $body, $headers)->assertStatus(201);
+        $replay = $this->post('/api/v1/orders', $body, $headers)->assertStatus(201);
 
         self::assertSame($first->json('data.order.id'), $replay->json('data.order.id'));
         self::assertSame(1, DB::table('orders')->count());

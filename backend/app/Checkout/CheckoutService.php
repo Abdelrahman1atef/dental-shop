@@ -157,9 +157,6 @@ final class CheckoutService
             }
 
             $view = CartProjection::cart($cart);
-            if ($view['subtotal'] === null || $view['subtotal'] !== (string) $quote['subtotal']) {
-                self::refuse(409, 'CART_VERSION_CONFLICT');
-            }
             foreach ($view['items'] as $item) {
                 // The refusal names the reason, so the client can tell a buyer to
                 // re-confirm a price rather than only telling them to reload.
@@ -169,6 +166,9 @@ final class CheckoutService
                 if ($item['unit_price'] !== $item['last_seen_unit_price']) {
                     self::refuse(409, 'PRICE_CHANGED');
                 }
+            }
+            if ($view['subtotal'] === null || $view['subtotal'] !== (string) $quote['subtotal']) {
+                self::refuse(409, 'CART_VERSION_CONFLICT');
             }
 
             $skus = DB::table('skus')->whereIn('id', array_column($view['items'], 'sku_id'))->get()->keyBy('id');
@@ -229,7 +229,7 @@ final class CheckoutService
 
         return ['body' => ['status' => true, 'message' => '',
             'data' => ['order' => CheckoutProjection::order($orderId), 'payment' => null]],
-        'status' => 201, 'etag' => '', 'result_id' => (string) $orderId];
+            'status' => 201, 'etag' => '', 'result_id' => (string) $orderId];
     }
 
     /** @return never */
