@@ -18,6 +18,7 @@ import { DistributorQuotePanel } from "@/features/purchasing/DistributorQuotePan
 import { PurchaseOrderPanel } from "@/features/purchasing/PurchaseOrderPanel";
 import { ReceivingPanel } from "@/features/receiving/ReceivingPanel";
 import { CountsPanel } from "@/features/counts/CountsPanel";
+import { LandedCostsPanel } from "@/features/landedCosts/LandedCostsPanel";
 
 type DisplayCode = {
   kind: "recovery" | "emergency" | "activation" | "staff";
@@ -1250,6 +1251,24 @@ export function IdentityPanel() {
                       session.purchasing_access.count_access.write_operations,
                   }}
                   scope={`${session.user.id}:${session.session_context}`}
+                  onAuthorizationFailure={refresh}
+                />
+              )}
+            {session.stage === "active" &&
+              session.purchasing_access.landed_cost_access &&
+              (session.purchasing_access.landed_cost_access.read_operations
+                .length > 0 ||
+                session.purchasing_access.landed_cost_access.write_operations
+                  .length > 0) && (
+                <LandedCostsPanel
+                  access={{
+                    read_operations:
+                      session.purchasing_access.landed_cost_access
+                        .read_operations,
+                    write_operations:
+                      session.purchasing_access.landed_cost_access
+                        .write_operations,
+                  }}
                   onAuthorizationFailure={refresh}
                 />
               )}

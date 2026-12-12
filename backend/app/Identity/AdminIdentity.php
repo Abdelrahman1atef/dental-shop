@@ -61,6 +61,8 @@ final class AdminIdentity
         'F07-API-015' => ['PERM-07'],
         'F07-API-016' => ['PERM-07'],
         'F07-API-017' => ['PERM-06', 'PERM-07'],
+        'F07-API-018' => ['PERM-F07-LANDED-COST-READ'],
+        'F07-API-019' => ['PERM-F07-LANDED-COST-WRITE'],
         'F14-API-016' => ['PERM-06', 'PERM-07'],
         'F14-API-017' => ['PERM-06', 'PERM-07'],
     ];
@@ -287,7 +289,7 @@ final class AdminIdentity
             foreach (self::PURCHASING_SOURCE_PERMISSIONS as $operation => $required) {
                 $financeClass = in_array($operation, ['F07-API-006', 'F07-API-007', 'F07-API-008', 'F07-API-009',
                     'F07-API-010', 'F07-API-011', 'F07-API-012', 'F07-API-013', 'F07-API-014',
-                    'F07-API-015', 'F07-API-016', 'F07-API-017',
+                    'F07-API-015', 'F07-API-016', 'F07-API-017', 'F07-API-018', 'F07-API-019',
                     'F14-API-016', 'F14-API-017', 'F14-API-034', 'F14-API-035', 'F14-API-036'], true);
                 if ($financeClass && ! $mfaValid) {
                     continue;
@@ -320,7 +322,7 @@ final class AdminIdentity
                     });
                 if ($granted) {
                     if (in_array($operation, ['F07-API-001', 'F07-API-002', 'F07-API-006', 'F07-API-007',
-                        'F07-API-009', 'F07-API-010', 'F07-API-011', 'F14-API-016',
+                        'F07-API-009', 'F07-API-010', 'F07-API-011', 'F07-API-018', 'F14-API-016',
                         'F14-API-017', 'F14-API-035', 'F14-API-036'], true)) {
                         $read[] = $operation;
                     } elseif (in_array($operation, ['F06-API-001', 'F06-API-002', 'F06-API-004', 'F06-API-005', 'F06-API-023'], true)) {
@@ -351,6 +353,10 @@ final class AdminIdentity
             'count_access' => [
                 'read_operations' => array_values(array_intersect($read, $countOperations)),
                 'write_operations' => array_values(array_intersect($write, $countOperations)),
+            ],
+            'landed_cost_access' => [
+                'read_operations' => array_values(array_intersect($read, ['F07-API-018'])),
+                'write_operations' => array_values(array_intersect($write, ['F07-API-019'])),
             ]];
     }
 
@@ -368,6 +374,9 @@ final class AdminIdentity
             // Either source permission is sufficient within one active role;
             // currentPurchasingGrant keeps that OR from crossing role rows.
             'po_commitment' => [['PERM-06', 'PERM-07'], 'F07-API-011'],
+            // Landed cost evidence is staged by whoever may capture a cost and read
+            // back by whoever may list costs; neither reuses the quote permissions.
+            'landed_cost_document' => ['PERM-F07-LANDED-COST-WRITE', 'F07-API-018'],
         ];
         $result = ['F14-API-034' => [], 'F14-API-035' => [], 'F14-API-036' => []];
         foreach ($types as $type => [$permissions, $parentRead]) {

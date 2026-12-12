@@ -17,7 +17,7 @@ use Symfony\Component\HttpFoundation\Response;
 final class ProcurementEvidenceController
 {
     private const TYPES = ['distributor_terms', 'quote_terms', 'quote_quality', 'po_line_source', 'po_owner_decision', 'po_commitment',
-        'receipt_source_document', 'qc_inspection_record', 'lot_hold_reason'];
+        'receipt_source_document', 'qc_inspection_record', 'lot_hold_reason', 'landed_cost_document'];
 
     public function __construct(
         private readonly PurchasingAuthorization $authorization,
@@ -254,14 +254,18 @@ final class ProcurementEvidenceController
             'po_owner_decision' => ['PERM-07'],
             'po_commitment' => ['PERM-06', 'PERM-07'],
             'receipt_source_document','qc_inspection_record','lot_hold_reason' => $this->f06EvidencePermissions($operation, $type),
+            'landed_cost_document' => $operation === 'F14-API-034'
+                ? ['PERM-F07-LANDED-COST-WRITE'] : ['PERM-F07-LANDED-COST-READ'],
             default => abort(404),
         };
-        $parentOperations = in_array($type, ['receipt_source_document', 'qc_inspection_record', 'lot_hold_reason'], true)
+        $parentOperations = $type === 'landed_cost_document'
+            ? [$operation === 'F14-API-034' ? 'F07-API-019' : 'F07-API-018']
+            : (in_array($type, ['receipt_source_document', 'qc_inspection_record', 'lot_hold_reason'], true)
             ? ($type === 'receipt_source_document'
                 ? [$operation === 'F14-API-034' ? 'F06-API-006' : 'F06-API-005']
                 : ($type === 'qc_inspection_record' ? [$operation === 'F14-API-034' ? 'F06-API-007' : 'F06-API-005']
                     : [$operation === 'F14-API-034' ? 'F06-API-008' : 'F06-API-002']))
-            : ($parentRead === null ? [] : [$parentRead]);
+            : ($parentRead === null ? [] : [$parentRead]));
 
         [$user, $session] = $this->authorization->authorize($request, $operation, $permissions,
             $parentOperations, $type === 'po_owner_decision', true, in_array($type, ['receipt_source_document', 'qc_inspection_record', 'lot_hold_reason'], true));
@@ -320,6 +324,7 @@ final class ProcurementEvidenceController
             'quote_terms','quote_quality' => 'F07-API-007',
             'receipt_source_document','qc_inspection_record' => 'F06-API-005',
             'lot_hold_reason' => 'F06-API-002',
+            'landed_cost_document' => 'F07-API-018',
             default => 'F07-API-011',
         };
     }

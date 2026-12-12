@@ -138,7 +138,7 @@ jobs:
           DB_PASSWORD: synthetic-local-test
           DENTAL_MYSQL_TEST: '1'
           DENTAL_MYSQL_TEST_PORT: ${{ env.MYSQL_PORT }}
-        run: php artisan test --filter 'MySqlFoundationTest|F06Count'
+        run: php artisan test --filter 'MySqlFoundationTest|F06Count|F07LandedCost'
 
       - name: Stop MySQL
         run: |

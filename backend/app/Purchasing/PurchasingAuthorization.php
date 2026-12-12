@@ -29,6 +29,7 @@ final class PurchasingAuthorization
             'F07-API-006', 'F07-API-007', 'F07-API-008', 'F07-API-009',
             'F07-API-010', 'F07-API-011', 'F07-API-012', 'F07-API-013',
             'F07-API-014', 'F07-API-015', 'F07-API-016', 'F07-API-017',
+            'F07-API-018', 'F07-API-019',
         ], true)
             || in_array($operation, ['F14-API-016', 'F14-API-017'], true);
         if (($finance || $user->mfa_initialized_at !== null || $this->identity->owner($user))
