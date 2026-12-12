@@ -27,17 +27,17 @@ Two facts replace that argument, and both are narrower:
 - **Only four F10 operations are cost-dependent.** `F10-API-003`, `004`, `005` and `007` need a cost proof or a cost snapshot. `F10-API-001` and `002` are reads and `006` is a reject. The blanket "F10 price use" reading was wrong in both directions.
 - **The gate that does apply is the price projection invariant.** S01 line 1868 requires *"one current price projection matching activated history, no backdated rewrite"*, and `F10-API-007` is the only writer of `skus.current_price` (S01 line 283). Seeding that column creates a customer-facing price with no approval record and no history behind it.
 
-**The choice, made and stated rather than hidden.** Two ways out: seed a matching activated `PriceChange` row so the invariant is literally true, or restate the invariant for seeded SKUs. This design takes the second. Fabricating activated price rows for demo data would manufacture approval records that never happened, and an honest recorded deviation is better than a false history. His seed instruction (item 16) is the authority: for SKUs created by seed, `current_price` is set by the seed and is the price of record, and the first change to it goes through F10 with a real approval. That deviation is recorded here as an accepted delta for seeded SKUs only, and it is what a reviewer should check rather than assume.
+**The choice, made and stated rather than hidden.** Two ways out: seed a matching activated `PriceChange` row so the invariant is literally true, or restate the invariant for seeded SKUs. This design takes the second. Fabricating activated price rows for demo data would manufacture approval records that never happened, and an honest recorded deviation is better than a false history. His seed instruction is the authority and is now recorded as a decision: DR-SEED-001 says the seeded prices are the shop's prices for the pilot, and DR-SEED-002 says the seeded catalogue may be bought before DG-01 is answered. For SKUs created by seed, `current_price` is set by the seed and is the price of record. That deviation is recorded here as an accepted delta for seeded SKUs only, and it is what a reviewer should check rather than assume.
 
-## 4. The gap the price question was hiding: which SKUs may a cart hold
+## 4. Which SKUs a cart may hold — answered
 
-A SKU starts as a draft and `current_price` starts null. Publication is DG-01, still open. So one of three must be true before a cart can hold anything:
+A SKU starts as a draft and `current_price` starts null, and publication is DG-01, still open. The three ways out were: publish the demo SKUs, let the cart ignore SKU state, or never exercise stages 3 to 5.
 
-1. the demo SKUs are published, which opens DG-01; or
-2. the cart ignores SKU state, which is a publication hole dressed as a demo; or
-3. stages 3 to 5 cannot be exercised at all.
+**He answered on 2026-12-12: "٢ اه عادى"** — for the pilot the seeded products may be visible and buyable before the publication question is decided (DR-SEED-002). So the cart holds seeded SKUs and refuses everything else, which is a state rule rather than a publication hole: `is_purchasable` becomes true for a SKU that came from the seed, has a current price and is not retired, and false for every other SKU regardless of its state. DG-01 stays open for anything beyond the seed, and no real or future catalogue entry inherits the permission.
 
-`is_purchasable` exists in the approved cart DTOs with nothing in the documents defining what makes a SKU purchasable. **This is the owner's to answer**, and it has been put to him: whether seeded prices are the shop's approved prices, and whether seeded products may be visible and buyable before the publication question is decided. Stages 3 to 5 wait for that answer. Stages 1 and 2 do not.
+**Stages 3 to 5 are unblocked** on DR-SEED-001, DR-SEED-002 and DR-DLV-003.
+
+**One requirement his answer created, which has no operation yet.** DR-SEED-001 also says every seeded price is editable from the admin surface. The only approved writer of `skus.current_price` is `F10-API-007`, whose path needs a cost proof that does not exist, so the requirement cannot be met through F10 today. This design proposes one pilot-scoped operation, `F14-API-043` `PATCH /admin/prices/seed`, owner-only and audited, that edits a seeded SKU's price and records it as a pilot price change. It touches no F10 record, leaves the cost-proof requirement exactly where it is, and stops being the path once F10 price operations exist. That proposal is the agent's and needs its own acceptance before it is built.
 
 ## 5. Contract delta — seven operation IDs, and the index debt they carry
 
@@ -50,14 +50,15 @@ A SKU starts as a draft and `current_price` starts null. Publication is DG-01, s
 | `F14-API-040` | `PUT /admin/delivery-coverage` | Replaces the tree under an ETag, one audit event per changed switch. | item 10 |
 | `F14-API-041` | `GET /admin/settings/storefront-text` | The two payment blocks and the refund text. | items 11 and 15 |
 | `F14-API-042` | `PATCH /admin/settings/storefront-text` | Writes one block under an ETag. | items 11 and 15 |
+| `F14-API-043` | `PATCH /admin/prices/seed` | Pilot-scoped edit of a seeded SKU price, owner-only and audited. Proposed, not authorized yet. | DR-SEED-001 |
 
 `F03-API-007` gains `payment_options` and a null `shipping_amount` in its response.
 
-**The debt this creates, stated so it is paid rather than inherited.** These seven, plus `F14-API-037` and `F14-API-038` from the tax work, owe index rows in `docs/architecture/api-operation-index.json` and paths in `docs/architecture/openapi-draft.json`. `docs/audit/test_openapi_coverage.py` carries a hardcoded operation set, so nine identifiers need it extended rather than silently passing. That is a follow-up PR of its own, before stage 1 merges, not something to leave owed.
+**The debt this creates, stated so it is paid rather than inherited.** These seven, plus `F14-API-043` if it is accepted, plus `F14-API-037` and `F14-API-038` from the tax work, owe index rows in `docs/architecture/api-operation-index.json` and paths in `docs/architecture/openapi-draft.json`. `docs/audit/test_openapi_coverage.py` carries a hardcoded operation set, so nine or ten identifiers need it extended rather than silently passing. That is a follow-up PR of its own, before stage 1 merges, not something to leave owed.
 
 ## 6. Data model
 
-- `delivery_countries`, `delivery_regions`: code, names, `is_open`, sort, version, `updated_by`. Egypt seeded open (DR-DLV-002), no region seeded. Regions optional, so a country with no region row is delivered to as a whole.
+- `delivery_countries`, `delivery_regions`: code, names, `is_open`, sort, version, `updated_by`. Egypt seeded open (DR-DLV-002) with exactly two governorates open inside it, Dakahlia and Cairo (DR-DLV-003); every other region is closed until he opens it. Regions stay optional, so a country with no region row is delivered to as a whole.
 - `payment_options`: `code` (`instapay`, `vodafone_cash`), `destination`, `instructions`, `is_enabled`. Seeded with both codes and empty destinations: an option with no destination is not shown.
 - `storefront_texts`: `refund_policy`, version, `updated_by`. Its own table, because `admin_settings` has a key CHECK that keeps it the tax setting alone.
 - `orders`, `order_lines`, `order_payment_proofs`. `shipping_amount` nullable. `order_lines` carries the approved `last_seen_unit_price`.
@@ -78,9 +79,9 @@ The proof upload does not move the order: it attaches evidence. **Cancel inherit
 |---|---|---|
 | 1 | Delivery coverage: `F14-API-039`/`040`, switches, `GET /checkout/delivery-areas` reading them | Buildable now. Started. |
 | 2 | Storefront text: `F14-API-041`/`042`, customer-visible blocks | Buildable now. |
-| 3 | Cart `F03-API-001` to `004` | Needs section 4's answer. Carries BR-011 and FR-ORD-007: explicit buyer assent to a changed cart price before confirming, and `cart_lines.last_seen_unit_price` on every line. |
-| 4 | Preview `F03-API-007`, place `F03-API-008`, proof `F03-API-009` | Needs section 4's answer. Assent is enforced here, not only in the cart. |
-| 5 | Admin order view `F04-API-010`/`011`, confirm `020`, proof read `021` | Needs section 4's answer. Cancel is gated by DG-02 as section 7 says. |
+| 3 | Cart `F03-API-001` to `004` | Carries BR-011 and FR-ORD-007: explicit buyer assent to a changed cart price before confirming, and `cart_lines.last_seen_unit_price` on every line. |
+| 4 | Preview `F03-API-007`, place `F03-API-008`, proof `F03-API-009` | Assent is enforced here, not only in the cart. |
+| 5 | Admin order view `F04-API-010`/`011`, confirm `020`, proof read `021` | Cancel is gated by DG-02 as section 7 says. |
 
 Every stage: unit, MySQL integration and smoke, its own branch, its own PR, reviewed before merge.
 
