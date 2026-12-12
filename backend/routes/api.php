@@ -3,6 +3,7 @@
 use App\Cart\CartController;
 use App\Catalog\CatalogEvidenceController;
 use App\Catalog\DraftCatalogController;
+use App\Checkout\CheckoutController;
 use App\Checkout\DeliveryAreasController;
 use App\Checkout\StorefrontTextController as PublicStorefrontTextController;
 use App\Identity\AdminIdentityController;
@@ -41,6 +42,7 @@ Route::middleware(AuthenticateCustomer::class)->group(function (): void {
         Route::put('cart/items/{skuId}', 'putItem')->whereNumber('skuId')->name('F03-API-003');
         Route::delete('cart/items/{skuId}', 'deleteItem')->whereNumber('skuId')->name('F03-API-004');
     });
+    Route::post('checkout/preview', [CheckoutController::class, 'preview'])->name('F03-API-007');
 });
 
 // The country selector has to work before a customer signs in, and the answer

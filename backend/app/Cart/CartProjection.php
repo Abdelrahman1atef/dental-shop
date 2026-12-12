@@ -52,20 +52,21 @@ final class CartProjection
     /** @param list<array<string,mixed>> $items */
     private static function subtotal(array $items): ?string
     {
-        $total = 0;
+        $cents = 0;
         foreach ($items as $item) {
             if ($item['line_total'] === null || ! $item['is_purchasable']) {
                 return null;
             }
-            $total += self::cents($item['line_total']);
+            $cents += self::cents($item['line_total']);
         }
 
-        return self::money((string) ($total / 100), 1, true);
+        // Integer cents all the way out: no total is ever routed through a float.
+        return intdiv($cents, 100).'.'.str_pad((string) ($cents % 100), 2, '0', STR_PAD_LEFT);
     }
 
-    private static function money(string $price, int $quantity, bool $alreadyTotal = false): string
+    private static function money(string $price, int $quantity): string
     {
-        $cents = self::cents($price) * ($alreadyTotal ? 1 : $quantity);
+        $cents = self::cents($price) * $quantity;
 
         return intdiv($cents, 100).'.'.str_pad((string) ($cents % 100), 2, '0', STR_PAD_LEFT);
     }
@@ -92,6 +93,6 @@ final class CartProjection
             return ['SKU_UNPRICED'];
         }
 
-        return $changed ? ['PRICE_CHANGED'] : ($purchasable ? [] : ['NOT_PURCHASABLE']);
+        return $changed ? ['PRICE_CHANGED'] : [];
     }
 }
