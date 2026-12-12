@@ -56,7 +56,7 @@ Rules, each enforced by the database rather than by the service:
 
 ## 4. Evidence type
 
-A landed-cost row must point at a document, so the staging type list gains one value, `landed_cost_document`, added the way `po_commitment` was: an ALTER that rewrites the staging CHECK after asserting the current clause.
+A landed-cost row must point at a document, so `landed_cost_document` is added to both closed type lists, the way `po_commitment` was: an ALTER that asserts the current clause and rewrites it, once on `procurement_evidence_staging` and once on `document_evidence`, because the evidence table carries its own list and a document it rejects can never be staged.
 
 The binding this makes possible is exactly the binding the tables can enforce: the evidence must have been staged by the same actor, in the same session, under this type, and the stage must still be live when the cost is captured. It cannot enforce a receipt-level parent, because neither `procurement_evidence_staging` nor `document_evidence` carries a parent column. So this document does not claim a receipt binding: the tie between a cost and a receipt is the row's `receipt_line_id`, and the tie between a cost and its document is the actor/session/type/expiry binding on the stage. A receipt-level evidence binding would be new schema work, and it is not part of this package.
 
