@@ -1,0 +1,254 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Identity\AdminIdentity;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\Group;
+use Tests\TestCase;
+
+/**
+ * Delivery coverage (F14-API-039/040) and the customer's delivery areas
+ * (F03-API-005) against the isolated MySQL 8.4 profile.
+ *
+ * The rule under test is the owner's: a place we have not opened is absent for
+ * the customer, not shown disabled, and unreachable by API.
+ */
+final class F03DeliveryCoverageMySqlTest extends TestCase
+{
+    private const BASE = '/api/v1/admin';
+
+    private const PASSWORD = 'Synthetic delivery coverage phrase 2026';
+
+    private array $cookies = [];
+
+    /** @var array<string,string> TOTP seeds for accounts this test created */
+    private array $secrets = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        if (getenv('DENTAL_MYSQL_TEST') !== '1') {
+            $this->markTestSkipped('Set the explicitly verified isolated MySQL 8.4 test profile.');
+        }
+        $this->assertSame('mysql', DB::getDriverName());
+        $this->assertSame('dental_shop_test', DB::getDatabaseName());
+        config(['app.key' => 'base64:'.base64_encode(str_repeat('e', 32)), 'cache.default' => 'array']);
+        DB::beginTransaction();
+    }
+
+    protected function tearDown(): void
+    {
+        DB::rollBack();
+        parent::tearDown();
+    }
+
+    public function test_the_customer_sees_only_what_is_open(): void
+    {
+        $areas = $this->areas();
+
+        self::assertSame(['EG'], array_column($areas, 'code'));
+        self::assertSame(['Dakahlia', 'Cairo'], array_column($areas[0]['regions'], 'name_en'));
+    }
+
+    public function test_a_closed_country_is_absent_not_disabled(): void
+    {
+        $this->login(['PERM-F03-DELIVERY-READ', 'F14-API-039', 'PERM-F03-DELIVERY-WRITE', 'F14-API-040'], true);
+        $tree = $this->tree();
+        $tree['countries'][0]['is_open'] = false;
+        $this->exchange('PUT', self::BASE.'/delivery-coverage', $tree, $this->ifMatch($tree))->assertOk();
+
+        self::assertSame([], $this->areas(), 'A closed country is not returned at all, not returned as disabled.');
+    }
+
+    public function test_a_closed_region_is_absent_inside_an_open_country(): void
+    {
+        $this->login(['PERM-F03-DELIVERY-READ', 'F14-API-039', 'PERM-F03-DELIVERY-WRITE', 'F14-API-040'], true);
+        $tree = $this->tree();
+        $tree['countries'][0]['regions'][1]['is_open'] = false;
+        $this->exchange('PUT', self::BASE.'/delivery-coverage', $tree, $this->ifMatch($tree))->assertOk();
+
+        $areas = $this->areas();
+        self::assertSame(['Dakahlia'], array_column($areas[0]['regions'], 'name_en'));
+    }
+
+    public function test_each_operation_needs_its_own_grant(): void
+    {
+        $this->login([], true);
+        $this->exchange('GET', self::BASE.'/delivery-coverage')->assertStatus(403);
+        $tree = ['countries' => []];
+        $this->exchange('PUT', self::BASE.'/delivery-coverage', $tree, $this->ifMatch($tree))->assertStatus(403);
+
+        $this->login(['PERM-F03-DELIVERY-READ', 'F14-API-039'], true);
+        $this->exchange('GET', self::BASE.'/delivery-coverage')->assertOk();
+        $this->exchange('PUT', self::BASE.'/delivery-coverage', $tree, $this->ifMatch($tree))->assertStatus(403);
+    }
+
+    public function test_the_write_requires_the_current_etag(): void
+    {
+        $this->login(['PERM-F03-DELIVERY-READ', 'F14-API-039', 'PERM-F03-DELIVERY-WRITE', 'F14-API-040'], true);
+        $tree = $this->tree();
+        $this->exchange('PUT', self::BASE.'/delivery-coverage', $tree)->assertStatus(428);
+        $this->exchange('PUT', self::BASE.'/delivery-coverage', $tree, ['HTTP_IF_MATCH' => '"cov-0000000000000000"'])
+            ->assertStatus(412);
+        self::assertTrue((bool) DB::table('delivery_countries')->where('code', 'EG')->value('is_open'),
+            'A refused write changes nothing.');
+    }
+
+    public function test_each_changed_switch_writes_one_audit_row(): void
+    {
+        $this->login(['PERM-F03-DELIVERY-READ', 'F14-API-039', 'PERM-F03-DELIVERY-WRITE', 'F14-API-040'], true);
+        $tree = $this->tree();
+        $tree['countries'][0]['regions'][0]['is_open'] = false;
+        $tree['countries'][0]['regions'][1]['is_open'] = false;
+        $this->exchange('PUT', self::BASE.'/delivery-coverage', $tree, $this->ifMatch($tree))->assertOk();
+
+        $rows = DB::table('audit_events')->where('event_type', 'delivery_coverage.switched')->orderBy('id')->get();
+        self::assertCount(2, $rows);
+        foreach ($rows as $row) {
+            self::assertSame('delivery_region', $row->subject_type);
+            self::assertSame(['from' => true, 'to' => false], json_decode((string) $row->safe_metadata, true));
+        }
+    }
+
+    public function test_a_country_left_out_of_the_body_is_closed_not_deleted(): void
+    {
+        $this->login(['PERM-F03-DELIVERY-READ', 'F14-API-039', 'PERM-F03-DELIVERY-WRITE', 'F14-API-040'], true);
+        $tree = $this->tree();
+        $this->exchange('PUT', self::BASE.'/delivery-coverage', ['countries' => []], $this->ifMatch($tree))->assertOk();
+
+        self::assertSame(1, DB::table('delivery_countries')->where('code', 'EG')->count(), 'History is not deleted.');
+        self::assertFalse((bool) DB::table('delivery_countries')->where('code', 'EG')->value('is_open'));
+        self::assertSame([], $this->areas());
+    }
+
+    public function test_a_new_country_is_opened_from_the_admin_surface(): void
+    {
+        $this->login(['PERM-F03-DELIVERY-READ', 'F14-API-039', 'PERM-F03-DELIVERY-WRITE', 'F14-API-040'], true);
+        $tree = $this->tree();
+        $tree['countries'][] = ['code' => 'SA', 'name_ar' => 'السعودية', 'name_en' => 'Saudi Arabia',
+            'is_open' => true, 'sort_order' => 2, 'regions' => []];
+        $this->exchange('PUT', self::BASE.'/delivery-coverage', $tree, $this->ifMatch($tree))->assertOk();
+
+        self::assertSame(['EG', 'SA'], array_column($this->areas(), 'code'));
+    }
+
+    public function test_a_malformed_body_is_refused(): void
+    {
+        $this->login(['PERM-F03-DELIVERY-READ', 'F14-API-039', 'PERM-F03-DELIVERY-WRITE', 'F14-API-040'], true);
+        $tree = $this->tree();
+        $bad = $tree;
+        $bad['countries'][0]['code'] = 'eg';
+        $this->exchange('PUT', self::BASE.'/delivery-coverage', $bad, $this->ifMatch($tree))->assertStatus(422);
+        $bad = $tree;
+        $bad['countries'][0]['is_open'] = 'yes';
+        $this->exchange('PUT', self::BASE.'/delivery-coverage', $bad, $this->ifMatch($tree))->assertStatus(422);
+    }
+
+    #[Group('smoke')]
+    public function test_delivery_coverage_smoke(): void
+    {
+        $this->login(['PERM-F03-DELIVERY-READ', 'F14-API-039', 'PERM-F03-DELIVERY-WRITE', 'F14-API-040'], true);
+        $tree = $this->tree();
+        $tree['countries'][] = ['code' => 'SA', 'name_ar' => 'السعودية', 'name_en' => 'Saudi Arabia',
+            'is_open' => true, 'sort_order' => 2, 'regions' => []];
+        $opened = $this->exchange('PUT', self::BASE.'/delivery-coverage', $tree, $this->ifMatch($tree))->assertOk();
+        self::assertSame(['EG', 'SA'], array_column($this->areas(), 'code'));
+
+        $closed = $this->tree();
+        $closed['countries'][1]['is_open'] = false;
+        $this->exchange('PUT', self::BASE.'/delivery-coverage', $closed,
+            ['HTTP_IF_MATCH' => (string) $opened->headers->get('ETag')])->assertOk();
+        self::assertSame(['EG'], array_column($this->areas(), 'code'), 'Closing it removes it from the customer.');
+    }
+
+    /** @return list<array<string,mixed>> */
+    private function areas(): array
+    {
+        return $this->getJson('/api/v1/checkout/delivery-areas')->assertOk()->json('data.areas');
+    }
+
+    /** @return array<string,mixed> */
+    private function tree(): array
+    {
+        $body = $this->exchange('GET', self::BASE.'/delivery-coverage')->assertOk()->json('data');
+
+        return ['countries' => array_map(static function (array $country): array {
+            return ['code' => $country['code'], 'name_ar' => $country['name_ar'], 'name_en' => $country['name_en'],
+                'is_open' => $country['is_open'], 'sort_order' => $country['sort_order'],
+                'regions' => array_map(static fn (array $region): array => ['name_ar' => $region['name_ar'],
+                    'name_en' => $region['name_en'], 'is_open' => $region['is_open'],
+                    'sort_order' => $region['sort_order']], $country['regions'])];
+        }, $body['countries'])];
+    }
+
+    /** @return array<string,string> */
+    private function ifMatch(array $body): array
+    {
+        $tag = $this->exchange('GET', self::BASE.'/delivery-coverage')->assertOk()->headers->get('ETag');
+        self::assertIsString($tag);
+        self::assertNotSame('', $tag);
+
+        return ['HTTP_IF_MATCH' => $tag];
+    }
+
+    private function login(array $permissions, bool $owner): string
+    {
+        $now = now();
+        $staffId = (string) DB::table('admin_users')->insertGetId(['username' => 'cov-'.Str::lower(Str::random(8)),
+            'display_name' => 'Synthetic Coverage Admin', 'password_hash' => password_hash(self::PASSWORD, PASSWORD_ARGON2ID),
+            'status' => 'active', 'version' => 1, 'auth_version' => 1, 'mfa_initialized_at' => $now,
+            'created_at' => $now, 'updated_at' => $now]);
+        $grants = json_encode(array_values(array_unique($permissions)), JSON_THROW_ON_ERROR);
+        $ownerRole = $owner ? DB::table('admin_roles')->where('code', 'owner')->value('id') : null;
+        if ($ownerRole !== null) {
+            $roleId = (string) $ownerRole;
+            DB::table('admin_roles')->where('id', $roleId)->update(['permission_codes' => $grants, 'updated_at' => $now]);
+        } else {
+            $roleId = (string) DB::table('admin_roles')->insertGetId(['code' => $owner ? 'owner' : 'fixture-cov-'.Str::lower(Str::random(6)),
+                'name' => 'Synthetic Coverage Admin', 'permission_codes' => $grants,
+                'version' => 1, 'created_at' => $now, 'updated_at' => $now]);
+        }
+        DB::table('admin_role_assignments')->insert(['admin_user_id' => $staffId, 'role_id' => $roleId,
+            'assigned_by' => $staffId, 'assigned_at' => $now, 'created_at' => $now, 'updated_at' => $now]);
+        if ($owner) {
+            DB::table('admin_owner_bootstrap')->where('marker', 1)->delete();
+            DB::table('admin_owner_bootstrap')->insert(['marker' => 1, 'owner_id' => $staffId, 'created_at' => $now]);
+        }
+        $secret = random_bytes(20);
+        $this->secrets[$staffId] = $secret;
+        DB::table('auth_factors')->insert(['admin_user_id' => $staffId, 'factor_type' => 'totp', 'enrollment_state' => 'active',
+            'secret_ciphertext' => Crypt::encryptString(base64_encode($secret)),
+            'last_accepted_step' => intdiv($now->timestamp, 30) - 1, 'verified_at' => $now,
+            'created_at' => $now, 'updated_at' => $now]);
+        $this->cookies = [];
+        $this->exchange('GET', '/sanctum/admin/csrf-cookie')->assertNoContent();
+        $this->exchange('POST', self::BASE.'/auth/login', ['username' => DB::table('admin_users')->where('id', $staffId)->value('username'),
+            'password' => self::PASSWORD])->assertOk();
+        $challenge = $this->exchange('POST', self::BASE.'/auth/mfa/challenges')->assertOk()->json('data.challenge_id');
+        $this->exchange('POST', self::BASE.'/auth/mfa/challenges/'.$challenge.'/verify',
+            ['proof' => AdminIdentity::totpForStep($secret, intdiv(now()->timestamp, 30))])->assertOk();
+
+        return $staffId;
+    }
+
+    private function exchange(string $method, string $path, array $body = [], array $extra = []): TestResponse
+    {
+        $server = $extra + ['HTTP_ORIGIN' => config('admin_identity.origin'), 'HTTP_ACCEPT' => 'application/json',
+            'HTTP_X_ADMIN_CSRF' => $this->cookies[AdminIdentity::CSRF] ?? '', 'CONTENT_TYPE' => 'application/json'];
+        $response = $this->call($method, $path, [], $this->cookies, [], $server,
+            in_array($method, ['GET', 'HEAD'], true) ? null : json_encode((object) $body, JSON_THROW_ON_ERROR));
+        foreach ($response->headers->getCookies() as $cookie) {
+            if ($cookie->getValue() === null || $cookie->getValue() === '') {
+                unset($this->cookies[$cookie->getName()]);
+            } else {
+                $this->cookies[$cookie->getName()] = $cookie->getValue();
+            }
+        }
+
+        return $response;
+    }
+}
