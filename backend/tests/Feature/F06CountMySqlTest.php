@@ -190,6 +190,80 @@ final class F06CountMySqlTest extends TestCase
             ->where('decision', 'approved')->count());
     }
 
+    public function test_the_derived_delta_counts_movements_after_the_observation(): void
+    {
+        // Count 8 against a book of 10, then sell one unit while the count waits in
+        // review. The correction owed is -2, not -1, and it is not a conflict.
+        $this->loginMaker(['PERM-10', 'F06-API-012', 'F06-API-014', 'F06-API-018']);
+        $created = $this->exchange('POST', self::BASE.'/stock-counts',
+            ['items' => [['lot_id' => $this->lotId, 'bucket' => 'released', 'counted_qty' => 8]]],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $countId = (string) $created->json('data.id');
+        $lineId = (string) $created->json('data.items.0.id');
+        $submitted = $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/submit', [],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $created->headers->get('ETag')])->assertOk();
+
+        DB::table('stock_movements')->insert(['created_at' => now(), 'lot_id' => $this->lotId, 'sku_id' => $this->skuId,
+            'movement_type' => 'sale', 'released_delta' => -1, 'source_type' => 'test_sale', 'source_id' => 1,
+            'operation_key' => 'test-sale-'.Str::uuid(), 'occurred_at' => now(), 'reason' => 'Sold while counting']);
+        DB::table('stock_balances')->where('lot_id', $this->lotId)->update(['released_qty' => 9, 'version' => 2]);
+
+        $request = $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/adjustments',
+            ['count_line_id' => $lineId, 'reason' => 'Short count'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $submitted->headers->get('ETag')])
+            ->assertCreated();
+        self::assertSame('-2', $request->json('data.quantity_delta'));
+
+        $stored = DB::table('stock_adjustments')->where('id', $request->json('data.id'))->first();
+        self::assertSame(8, (int) $stored->source_observed_qty);
+        self::assertSame(7, (int) $stored->reconciled_observed_qty);
+        self::assertSame(9, (int) $stored->request_bucket_qty);
+        self::assertSame(2, (int) $stored->request_balance_version);
+        self::assertSame(0, (int) $stored->source_revision_no);
+        self::assertNull($stored->source_recount_event_id);
+        self::assertSame(64, strlen((string) $stored->subject_hash));
+
+        // A second sale before approval moves the ledger again, so the snapshot no
+        // longer holds and the approval disputes instead of posting -2.
+        DB::table('stock_movements')->insert(['created_at' => now(), 'lot_id' => $this->lotId, 'sku_id' => $this->skuId,
+            'movement_type' => 'sale', 'released_delta' => -1, 'source_type' => 'test_sale', 'source_id' => 2,
+            'operation_key' => 'test-sale-'.Str::uuid(), 'occurred_at' => now(), 'reason' => 'Sold again']);
+        DB::table('stock_balances')->where('lot_id', $this->lotId)->update(['released_qty' => 8, 'version' => 3]);
+
+        $this->loginMaker(['PERM-11', 'F06-API-019']);
+        $approved = $this->exchange('POST', self::BASE.'/stock-adjustments/'.$request->json('data.id').'/approve',
+            ['reason' => 'Approve'], ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(),
+                'HTTP_IF_MATCH' => $request->headers->get('ETag')])->assertOk();
+        self::assertSame('disputed', $approved->json('data.status'));
+        self::assertSame(2, DB::table('stock_movements')->count(), 'The dispute posts no movement of its own.');
+    }
+
+    public function test_an_untouched_snapshot_posts_the_stored_delta(): void
+    {
+        $this->loginMaker(['PERM-10', 'F06-API-012', 'F06-API-014', 'F06-API-018']);
+        $created = $this->exchange('POST', self::BASE.'/stock-counts',
+            ['items' => [['lot_id' => $this->lotId, 'bucket' => 'released', 'counted_qty' => 8]]],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $countId = (string) $created->json('data.id');
+        $submitted = $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/submit', [],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $created->headers->get('ETag')])->assertOk();
+        $request = $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/adjustments',
+            ['count_line_id' => (string) $created->json('data.items.0.id'), 'reason' => 'Short count'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $submitted->headers->get('ETag')])
+            ->assertCreated();
+
+        $this->loginMaker(['PERM-11', 'F06-API-019']);
+        $approved = $this->exchange('POST', self::BASE.'/stock-adjustments/'.$request->json('data.id').'/approve',
+            ['reason' => 'Approve'], ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(),
+                'HTTP_IF_MATCH' => $request->headers->get('ETag')])->assertOk();
+        self::assertSame('posted', $approved->json('data.status'));
+        self::assertSame(8, (int) DB::table('stock_balances')->where('lot_id', $this->lotId)->value('released_qty'));
+        $approval = DB::table('approvals')->where('subject_type', 'stock_adjustment')->first();
+        $adjustment = DB::table('stock_adjustments')->where('id', $request->json('data.id'))->first();
+        self::assertSame($adjustment->subject_hash, $approval->subject_hash,
+            'The approval binds the stored snapshot hash.');
+    }
+
     public function test_a_ledger_that_moved_after_the_request_disputes_instead_of_posting(): void
     {
         $this->loginMaker(['PERM-10', 'F06-API-012', 'F06-API-014', 'F06-API-018']);

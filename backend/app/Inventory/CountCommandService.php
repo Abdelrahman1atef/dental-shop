@@ -208,13 +208,35 @@ final class CountCommandService
             abort_if(DB::table('stock_adjustments')->where('count_line_id', $line->id)
                 ->whereIn('status', ['pending', 'disputed'])->exists(), 409);
 
-            $delta = $this->derivedDelta($line);
+            $source = $this->observationSource($line);
+            $head = $this->movementHead((string) $line->lot_id);
+            $bucketQty = (int) $balance->{$line->bucket.'_qty'};
+            $delta = $this->derivedDelta($source['reconciled'], $balance, $line->bucket);
             if ($delta === 0) {
                 $this->error(409, 'INVALID_STATE_TRANSITION');
             }
+            // Everything the decision depends on is frozen here, so approve rechecks a
+            // stored snapshot instead of deriving a fresh answer from a moved ledger.
+            $subjectHash = hash('sha256', $this->canonical(['stock_adjustment',
+                (string) $count->id, (string) $line->id, (string) $line->lot_id, $line->bucket,
+                (string) ($source['event']->id ?? ''), (string) $source['revision'],
+                (string) $source['observed'], (string) $source['balance_version'], (string) ($source['head'] ?? ''),
+                (string) $source['reconciled'], (string) $bucketQty, (string) $balance->version,
+                (string) ($head ?? ''), (string) $delta, (string) $user->id, $input['reason']]));
             $now = now();
             $adjustmentId = (string) DB::table('stock_adjustments')->insertGetId(['created_at' => $now, 'updated_at' => $now,
-                'count_line_id' => $line->id, 'quantity_delta' => $delta, 'requested_by' => $user->id,
+                'count_line_id' => $line->id,
+                'source_recount_event_id' => $source['event']->id ?? null,
+                'source_revision_no' => $source['revision'],
+                'source_observed_qty' => $source['observed'],
+                'source_balance_version' => $source['balance_version'],
+                'source_movement_head_id' => $source['head'],
+                'reconciled_observed_qty' => $source['reconciled'],
+                'request_bucket_qty' => $bucketQty,
+                'request_balance_version' => (int) $balance->version,
+                'request_movement_head_id' => $head,
+                'subject_hash' => $subjectHash,
+                'quantity_delta' => $delta, 'requested_by' => $user->id,
                 'status' => 'pending', 'reason' => $input['reason'], 'version' => 1]);
             $adjustment = DB::table('stock_adjustments')->where('id', $adjustmentId)->first();
             $dto = CountProjection::adjustment($adjustment);
@@ -260,9 +282,17 @@ final class CountCommandService
             abort_if((string) $count->counted_by === $actorId, 403);
             $balance = $this->lockedBalance((string) $line->lot_id);
             $delta = (int) $adjustment->quantity_delta;
+            $head = $this->movementHead((string) $line->lot_id);
+            $source = $this->observationSource($line);
+            // Every term of the stored snapshot must still hold: the balance version, the
+            // movement head, the bucket quantity and the reconciled observation.
+            $intact = (int) $balance->version === (int) $adjustment->request_balance_version
+                && ($adjustment->request_movement_head_id === null ? null : (string) $adjustment->request_movement_head_id) === $head
+                && (int) $balance->{$line->bucket.'_qty'} === (int) $adjustment->request_bucket_qty
+                && $source['reconciled'] === (int) $adjustment->reconciled_observed_qty
+                && $this->derivedDelta($source['reconciled'], $balance, $line->bucket) === $delta;
 
-            // A ledger that moved after the request is re-read rather than trusted.
-            if ($this->derivedDelta($line) !== $delta) {
+            if (! $intact) {
                 DB::table('stock_adjustments')->where('id', $adjustment->id)->update(['status' => 'disputed',
                     'checker_id' => $user->id, 'updated_at' => now(), 'version' => (int) $adjustment->version + 1]);
                 $disputed = DB::table('stock_adjustments')->where('id', $adjustment->id)->first();
@@ -288,7 +318,7 @@ final class CountCommandService
             $approvalId = (string) DB::table('approvals')->insertGetId(['created_at' => $now,
                 'subject_type' => 'stock_adjustment', 'subject_id' => $adjustment->id,
                 'subject_version' => (int) $adjustment->version,
-                'subject_hash' => $this->adjustmentHash($line, $adjustment, (string) $user->id),
+                'subject_hash' => $adjustment->subject_hash,
                 'decision' => 'approved', 'approver_id' => $user->id, 'requested_by' => $adjustment->requested_by,
                 'reason' => $input['reason'], 'decided_at' => $now, 'operation_key' => 'F06-API-019:'.$key,
                 'evidence_id' => $input['evidence_id'] ?? null]);
@@ -563,24 +593,42 @@ final class CountCommandService
     }
 
     /**
-     * The signed correction the server derives: the latest observation plus every
-     * later movement for that bucket, minus what the balance says today.
+     * The immutable source observation for a line and every movement after its
+     * watermark. The source is the latest recount event, or the line's initial
+     * observation at revision 0 when no recount was recorded.
+     *
+     * @return array{event: ?object, revision: int, observed: int, balance_version: int, head: ?string, reconciled: int}
      */
-    private function derivedDelta(object $line): int
+    private function observationSource(object $line): array
     {
-        $observed = $line->recount_qty === null ? (int) $line->counted_qty : (int) $line->recount_qty;
-        $balance = DB::table('stock_balances')->where('lot_id', $line->lot_id)->first();
-        abort_unless($balance, 409);
+        $event = DB::table('stock_count_recount_events')->where('count_line_id', $line->id)
+            ->orderByDesc('revision_no')->first();
+        $observed = $event === null ? (int) $line->counted_qty : (int) $event->recount_qty;
+        $head = $event === null ? $line->snapshot_movement_id : $event->observed_movement_id;
+        $later = DB::table('stock_movements')->where('lot_id', $line->lot_id);
+        if ($head !== null) {
+            $later->where('id', '>', $head);
+        }
 
-        return $observed - (int) $balance->{$line->bucket.'_qty'};
+        return [
+            'event' => $event,
+            'revision' => $event === null ? 0 : (int) $event->revision_no,
+            'observed' => $observed,
+            'balance_version' => $event === null ? (int) $line->balance_version : (int) $event->observed_balance_version,
+            'head' => $head === null ? null : (string) $head,
+            'reconciled' => $observed + (int) $later->sum($line->bucket.'_delta'),
+        ];
     }
 
-    private function adjustmentHash(object $line, object $adjustment, string $checkerId): string
+    /**
+     * The signed correction the server derives: the observation plus every later
+     * movement for that bucket, minus what the balance says today. Counting 8
+     * against a book of 10 and selling one unit while the count waits still owes
+     * -2, not -1.
+     */
+    private function derivedDelta(int $reconciled, object $balance, string $bucket): int
     {
-        return hash('sha256', $this->canonical(['stock_adjustment', (string) $line->id, $line->bucket,
-            (string) $line->system_qty, (string) $line->counted_qty, (string) ($line->recount_qty ?? ''),
-            (string) $line->balance_version, (string) $adjustment->quantity_delta,
-            (string) $adjustment->requested_by, (string) $adjustment->reason, $checkerId]));
+        return $reconciled - (int) $balance->{$bucket.'_qty'};
     }
 
     private function movementHead(string $lotId): ?string
