@@ -35,8 +35,9 @@ reporting beyond their own statement.
 - **The publication machine**: `skus.publication_status` is
   `draft, review, published, disabled`, enforced by CHECK, with
   F02-API-015 submit-review, 016 publish (DG-01 publication grant plus an
-  approved price), 017 unpublish, 018/019 documents and their review with
-  `DecisionInput` (reason plus evidence), 020/021 media.
+  approved price), 017 unpublish, 018/019 documents and their review, where
+  F02-API-019 takes `{decision, reason}` and the evidence is optional in
+  `DecisionInput`, and 020/021 media.
 - **Roles and permissions**: `admin_roles`, `admin_role_assignments`, operation
   codes per API row, `authorize($request, 'F02-API-0xx', PERMS)` at the
   enforcing line.
@@ -99,9 +100,10 @@ operation-count pin moving with them.
 
 ## Total
 
-**About three weeks of focused work** (21-30 days): two weeks for identity,
-ownership, catalogue and moderation, one week for commission, statement and
-screens. Phase 1 is 25% of the whole and should not be compressed.
+**About three weeks of focused work** (20-30 days: the phase ranges add up to
+20 at the low end and 30 at the high): two weeks for identity, ownership,
+catalogue and moderation, one week for commission, statement and screens. Phase 1
+is about a quarter of the whole and should not be compressed.
 
 ## Contract effects: proposed deltas, none approved
 
