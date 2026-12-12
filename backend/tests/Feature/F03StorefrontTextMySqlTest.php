@@ -70,8 +70,11 @@ final class F03StorefrontTextMySqlTest extends TestCase
     public function test_an_option_cannot_be_switched_on_without_its_destination(): void
     {
         $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041', 'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
-        $this->writeText(['payment_option' => ['code' => 'vodafone_cash', 'destination' => null,
+        $refused = $this->writeText(['payment_option' => ['code' => 'vodafone_cash', 'destination' => null,
             'instructions' => null, 'is_enabled' => true, 'sort_order' => 2]])->assertStatus(422);
+        self::assertSame('VALIDATION_ERROR', $refused->json('code'),
+            'A code the frontend branches on, not a raw translation key.');
+        self::assertSame(__('api.VALIDATION_ERROR'), $refused->json('message'));
 
         self::assertSame([], DB::table('payment_options')->where('code', 'vodafone_cash')->where('is_enabled', true)->get()->all());
     }

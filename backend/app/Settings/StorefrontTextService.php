@@ -29,8 +29,8 @@ final class StorefrontTextService
                 'sort_order' => array_key_exists('sort_order', $changes) ? $changes['sort_order'] : (int) $row->sort_order];
             if ($merged['is_enabled'] && (bool) $row->requires_destination
                 && ($merged['destination'] === null || $merged['destination'] === '')) {
-                abort(response()->json(['status' => false, 'message' => __('api.VALIDATION_FAILED'),
-                    'code' => 'VALIDATION_FAILED', 'data' => null], 422)->header('Cache-Control', 'no-store'));
+                abort(response()->json(['status' => false, 'message' => __('api.VALIDATION_ERROR'),
+                    'code' => 'VALIDATION_ERROR', 'data' => null], 422)->header('Cache-Control', 'no-store'));
             }
             DB::table('payment_options')->where('id', $row->id)->update(['destination' => $merged['destination'],
                 'instructions' => $merged['instructions'], 'is_enabled' => $merged['is_enabled'],
