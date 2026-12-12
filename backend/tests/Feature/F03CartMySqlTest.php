@@ -260,7 +260,8 @@ final class F03CartMySqlTest extends TestCase
     /** One path for every verb: the cookies are the raw ones the middleware reads. */
     private function send(string $method, string $uri, array $data, array $headers): TestResponse
     {
-        if (! in_array($method, ['GET', 'HEAD'], true) && ! array_key_exists('HTTP_IDEMPOTENCY_KEY', $headers)) {
+        $isWrite = in_array($method, ['GET', 'HEAD'], true) === false;
+        if ($isWrite && array_key_exists('HTTP_IDEMPOTENCY_KEY', $headers) === false) {
             $headers['HTTP_IDEMPOTENCY_KEY'] = (string) Str::uuid();
         }
         $content = in_array($method, ['GET', 'HEAD'], true) ? null : json_encode((object) $data, JSON_THROW_ON_ERROR);
