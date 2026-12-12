@@ -36,20 +36,22 @@ final class CartController
         return $this->send($this->carts->idempotent($customerId, 'F03-API-002', $key, [],
             function () use ($customerId): array {
                 // 201 for a cart this request created, 200 for the one that was
-                // already there: the row says both, so both are asserted.
-                $existing = $this->carts->show($customerId) !== null;
-                $cart = $this->carts->open($customerId);
+                // already there: the row says both, so both are asserted. open()
+                // answers which, and answers it inside the lock that creates the
+                // row, so two simultaneous posts cannot both claim 201.
+                $opened = $this->carts->open($customerId);
 
-                return ['body' => ['status' => true, 'message' => '', 'data' => CartProjection::cart($cart)],
-                    'status' => $existing ? 200 : 201, 'etag' => CartProjection::etag($cart)];
+                return ['body' => ['status' => true, 'message' => '', 'data' => CartProjection::cart($opened['cart'])],
+                    'status' => $opened['created'] ? 201 : 200, 'etag' => CartProjection::etag($opened['cart']),
+                    'result_id' => (string) $opened['cart']->id];
             }));
     }
 
     public function putItem(Request $request, string $skuId): Response
     {
         $this->boundary($request);
-        $raw = (string) $request->getContent();
-        $body = $raw === '' ? $request->request->all() : json_decode($raw, true);
+        $this->jsonBody($request);
+        $body = json_decode((string) $request->getContent(), true);
         abort_unless(is_array($body), 400);
         abort_unless(array_diff(array_keys($body), ['quantity', 'assent']) === [], 422);
         $quantity = $body['quantity'] ?? null;
@@ -67,7 +69,7 @@ final class CartController
                 $cart = $this->carts->setQuantity($customerId, $skuId, $quantity, $etag, $assent);
 
                 return ['body' => ['status' => true, 'message' => '', 'data' => CartProjection::cart($cart)],
-                    'status' => 200, 'etag' => CartProjection::etag($cart)];
+                    'status' => 200, 'etag' => CartProjection::etag($cart), 'result_id' => (string) $cart->id];
             }));
     }
 
@@ -85,7 +87,7 @@ final class CartController
                 $cart = $this->carts->removeLine($customerId, $skuId, $etag);
 
                 return ['body' => ['status' => true, 'message' => '', 'data' => CartProjection::cart($cart)],
-                    'status' => 200, 'etag' => CartProjection::etag($cart)];
+                    'status' => 200, 'etag' => CartProjection::etag($cart), 'result_id' => (string) $cart->id];
             }));
     }
 
@@ -123,15 +125,25 @@ final class CartController
         return (string) DB::table('customer_web_sessions')->where('handle_hash', $session->handle_hash)->value('customer_id');
     }
 
-    private function etag(Request $request): ?string
+    /**
+     * The tag is not optional. Both write rows carry V, and every other guarded
+     * write in this codebase answers 428 when it is missing rather than writing
+     * unguarded, so a write with no tag is refused here too.
+     */
+    private function etag(Request $request): string
     {
         $values = $request->headers->all('If-Match');
-        if ($values === []) {
-            return null;
-        }
+        abort_if($values === [], 428);
         abort_unless(count($values) === 1 && is_string($values[0]) && preg_match('/\A"v[1-9][0-9]*-cart"\z/', $values[0]), 400);
 
         return $values[0];
+    }
+
+    /** A write body is JSON; a form-encoded one is refused rather than guessed at. */
+    private function jsonBody(Request $request): void
+    {
+        abort_unless(count($request->headers->all('Content-Type')) === 1
+            && preg_match('/\Aapplication\/json(?:\s*;\s*charset=utf-8)?\z/i', (string) $request->header('Content-Type')), 415);
     }
 
     private function skuId(string $value): void

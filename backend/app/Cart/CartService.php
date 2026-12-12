@@ -20,8 +20,8 @@ final class CartService
      * time instead of adding the line twice.
      *
      * @param  array<string,mixed>  $payload
-     * @param  callable():array{body:array,status:int,etag:string}  $write
-     * @return array{body:array,status:int,etag:string}
+     * @param  callable():array{body:array,status:int,etag:string,result_id:string}  $write
+     * @return array{body:array,status:int,etag:string,result_id:string}
      */
     public function idempotent(string $customerId, string $operation, string $key, array $payload, callable $write): array
     {
@@ -42,7 +42,8 @@ final class CartService
             if ($idem->state === 'completed') {
                 $saved = json_decode((string) $idem->safe_result, true, flags: JSON_THROW_ON_ERROR);
 
-                return ['body' => $saved['body'], 'status' => (int) $idem->response_status, 'etag' => $saved['etag']];
+                return ['body' => $saved['body'], 'status' => (int) $idem->response_status,
+                    'etag' => $saved['etag'], 'result_id' => (string) $idem->result_id];
             }
             if ($idem->state !== 'processing' || (int) $inserted !== 1) {
                 abort(response()->json(['status' => false, 'message' => __('api.REQUEST_IN_PROGRESS'),
@@ -51,7 +52,8 @@ final class CartService
             $result = $write();
             DB::table('idempotency_records')->where('id', $idem->id)->update(['state' => 'completed',
                 'safe_result' => json_encode(['body' => $result['body'], 'etag' => $result['etag']], JSON_THROW_ON_ERROR),
-                'response_status' => $result['status'], 'result_type' => 'cart', 'updated_at' => now()]);
+                'response_status' => $result['status'], 'result_type' => 'cart',
+                'result_id' => $result['result_id'], 'updated_at' => now()]);
 
             return $result;
         }, 3);
@@ -62,22 +64,33 @@ final class CartService
         return DB::table('carts')->where('customer_id', $customerId)->where('state', 'active')->first();
     }
 
-    public function open(string $customerId): object
+    /**
+     * Open or read the active cart under the customer lock, and say which it was.
+     *
+     * The answer is decided inside the lock that creates the row. Reading first
+     * and creating after would let two simultaneous posts both answer 201 for a
+     * single cart, and the buyer would be told a cart was created when it was
+     * not.
+     *
+     * @return array{cart:object,created:bool}
+     */
+    public function open(string $customerId): array
     {
-        return DB::transaction(function () use ($customerId): object {
+        return DB::transaction(function () use ($customerId): array {
             DB::table('customers')->where('id', $customerId)->lockForUpdate()->first();
             $cart = $this->show($customerId);
             if ($cart !== null) {
-                return $cart;
+                return ['cart' => $cart, 'created' => false];
             }
             DB::table('carts')->insert(['customer_id' => $customerId, 'state' => 'active', 'version' => 1,
                 'created_at' => now(), 'updated_at' => now()]);
 
-            return DB::table('carts')->where('customer_id', $customerId)->where('state', 'active')->first();
+            return ['cart' => DB::table('carts')->where('customer_id', $customerId)->where('state', 'active')->first(),
+                'created' => true];
         }, 3);
     }
 
-    public function setQuantity(string $customerId, string $skuId, int $quantity, ?string $etag, bool $assent): object
+    public function setQuantity(string $customerId, string $skuId, int $quantity, string $etag, bool $assent): object
     {
         return DB::transaction(function () use ($customerId, $skuId, $quantity, $etag, $assent): object {
             $cart = $this->lockedCart($customerId, $etag);
@@ -103,7 +116,7 @@ final class CartService
         }, 3);
     }
 
-    public function removeLine(string $customerId, string $skuId, ?string $etag): object
+    public function removeLine(string $customerId, string $skuId, string $etag): object
     {
         return DB::transaction(function () use ($customerId, $skuId, $etag): object {
             $cart = $this->lockedCart($customerId, $etag);
@@ -114,12 +127,12 @@ final class CartService
         }, 3);
     }
 
-    private function lockedCart(string $customerId, ?string $etag): object
+    private function lockedCart(string $customerId, string $etag): object
     {
         DB::table('customers')->where('id', $customerId)->lockForUpdate()->first();
         $cart = DB::table('carts')->where('customer_id', $customerId)->where('state', 'active')->lockForUpdate()->first();
         abort_unless($cart, 404);
-        if ($etag !== null && ! hash_equals(CartProjection::etag($cart), $etag)) {
+        if (hash_equals(CartProjection::etag($cart), $etag) === false) {
             abort(response()->json(['status' => false, 'message' => __('api.VERSION_CONFLICT'),
                 'code' => 'VERSION_CONFLICT', 'data' => null], 412)->header('Cache-Control', 'no-store'));
         }

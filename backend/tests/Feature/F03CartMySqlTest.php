@@ -73,15 +73,15 @@ final class F03CartMySqlTest extends TestCase
     {
         $this->post('/api/v1/cart', [], $this->headers());
         $sku = $this->seededSku();
-        $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 2], $this->headers())->assertOk()->assertJsonPath('data.items.0.quantity', 2);
-        $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 5], $this->headers())->assertOk()->assertJsonPath('data.items.0.quantity', 5);
+        $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 2], $this->headers(['HTTP_IF_MATCH' => $this->tag()]))->assertOk()->assertJsonPath('data.items.0.quantity', 2);
+        $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 5], $this->headers(['HTTP_IF_MATCH' => $this->tag()]))->assertOk()->assertJsonPath('data.items.0.quantity', 5);
     }
 
     public function test_a_sku_that_did_not_come_from_the_seed_is_not_purchasable(): void
     {
         $this->post('/api/v1/cart', [], $this->headers());
         $sku = $this->seededSku(seed: false);
-        $line = $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 1], $this->headers())->assertOk()->json('data.items.0');
+        $line = $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 1], $this->headers(['HTTP_IF_MATCH' => $this->tag()]))->assertOk()->json('data.items.0');
 
         self::assertFalse($line['is_purchasable']);
         self::assertSame(['SKU_NOT_SEEDED'], $line['issues']);
@@ -91,7 +91,7 @@ final class F03CartMySqlTest extends TestCase
     {
         $this->post('/api/v1/cart', [], $this->headers());
         $sku = $this->seededSku(published: false);
-        $line = $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 1], $this->headers())->assertOk()->json('data.items.0');
+        $line = $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 1], $this->headers(['HTTP_IF_MATCH' => $this->tag()]))->assertOk()->json('data.items.0');
 
         self::assertFalse($line['is_purchasable']);
         self::assertSame(['SKU_NOT_PUBLISHED'], $line['issues']);
@@ -101,7 +101,7 @@ final class F03CartMySqlTest extends TestCase
     {
         $this->post('/api/v1/cart', [], $this->headers());
         $sku = $this->seededSku(price: '100.00');
-        $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 2], $this->headers())->assertOk()
+        $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 2], $this->headers(['HTTP_IF_MATCH' => $this->tag()]))->assertOk()
             ->assertJsonPath('data.items.0.last_seen_unit_price', '100.00');
         DB::table('skus')->where('id', $sku)->update(['current_price' => '120.00']);
 
@@ -111,7 +111,7 @@ final class F03CartMySqlTest extends TestCase
         self::assertSame('100.00', $line['last_seen_unit_price']);
         self::assertSame(['PRICE_CHANGED'], $line['issues']);
 
-        $assented = $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 2, 'assent' => true], $this->headers())
+        $assented = $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 2, 'assent' => true], $this->headers(['HTTP_IF_MATCH' => $this->tag()]))
             ->assertOk()->json('data.items.0');
         self::assertFalse($assented['requires_assent']);
         self::assertTrue($assented['is_purchasable']);
@@ -122,7 +122,7 @@ final class F03CartMySqlTest extends TestCase
     {
         $this->post('/api/v1/cart', [], $this->headers());
         $sku = $this->seededSku();
-        $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 1], $this->headers())->assertOk();
+        $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 1], $this->headers(['HTTP_IF_MATCH' => $this->tag()]))->assertOk();
 
         $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 9], $this->headers(['HTTP_IF_MATCH' => '"v1-cart"']))
             ->assertStatus(412);
@@ -133,9 +133,9 @@ final class F03CartMySqlTest extends TestCase
     {
         $this->post('/api/v1/cart', [], $this->headers());
         $sku = $this->seededSku();
-        $this->delete('/api/v1/cart/items/'.$sku, $this->headers())->assertStatus(404);
-        $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 1], $this->headers())->assertOk();
-        $this->delete('/api/v1/cart/items/'.$sku, $this->headers())->assertOk()->assertJsonPath('data.items', []);
+        $this->delete('/api/v1/cart/items/'.$sku, $this->headers(['HTTP_IF_MATCH' => $this->tag()]))->assertStatus(404);
+        $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 1], $this->headers(['HTTP_IF_MATCH' => $this->tag()]))->assertOk();
+        $this->delete('/api/v1/cart/items/'.$sku, $this->headers(['HTTP_IF_MATCH' => $this->tag()]))->assertOk()->assertJsonPath('data.items', []);
     }
 
     public function test_a_replayed_add_does_not_double_the_line(): void
@@ -143,10 +143,13 @@ final class F03CartMySqlTest extends TestCase
         $this->post('/api/v1/cart', [], $this->headers());
         $sku = $this->seededSku();
         $key = (string) Str::uuid();
+        // The tag is part of the request body's fingerprint, so the replay has to
+        // carry the tag the first attempt carried, not the one the cart holds now.
+        $tag = $this->tag();
         $first = $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 2],
-            $this->headers(['HTTP_IDEMPOTENCY_KEY' => $key]))->assertOk();
+            $this->headers(['HTTP_IDEMPOTENCY_KEY' => $key, 'HTTP_IF_MATCH' => $tag]))->assertOk();
         $replay = $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 2],
-            $this->headers(['HTTP_IDEMPOTENCY_KEY' => $key]))->assertOk();
+            $this->headers(['HTTP_IDEMPOTENCY_KEY' => $key, 'HTTP_IF_MATCH' => $tag]))->assertOk();
 
         // The JSON column reorders keys, so the values are compared, not their order.
         self::assertEquals($first->json('data'), $replay->json('data'),
@@ -154,6 +157,36 @@ final class F03CartMySqlTest extends TestCase
         self::assertSame(1, DB::table('cart_lines')->where('sku_id', $sku)->count());
         self::assertSame(2, (int) DB::table('cart_lines')->where('sku_id', $sku)->value('quantity'));
         self::assertSame(1, DB::table('idempotency_records')->where('operation', 'F03-API-003')->count());
+        $cartId = (string) DB::table('carts')->where('customer_id', $this->customerId)->value('id');
+        self::assertSame($cartId, (string) DB::table('idempotency_records')
+            ->where('operation', 'F03-API-003')->value('result_id'),
+        'The record names the cart it acted on, not just the kind of result.');
+    }
+
+    public function test_a_write_without_a_tag_is_refused(): void
+    {
+        $this->post('/api/v1/cart', [], $this->headers())->assertStatus(201);
+        $sku = $this->seededSku();
+
+        $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 1], $this->headers())
+            ->assertStatus(428)->assertJsonPath('code', 'PRECONDITION_REQUIRED');
+        $this->delete('/api/v1/cart/items/'.$sku, $this->headers())
+            ->assertStatus(428)->assertJsonPath('code', 'PRECONDITION_REQUIRED');
+        self::assertSame(0, DB::table('cart_lines')->where('sku_id', $sku)->count(),
+            'A write with no tag changes nothing.');
+        self::assertSame(1, (int) DB::table('carts')->where('customer_id', $this->customerId)->value('version'));
+    }
+
+    public function test_a_form_encoded_body_is_refused(): void
+    {
+        $this->post('/api/v1/cart', [], $this->headers())->assertStatus(201);
+        $sku = $this->seededSku();
+
+        $this->call('PUT', '/api/v1/cart/items/'.$sku, ['quantity' => 1], $this->cookies(), [],
+            $this->server(['HTTP_IF_MATCH' => $this->tag(), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(),
+                'CONTENT_TYPE' => 'application/x-www-form-urlencoded']), null)
+            ->assertStatus(415)->assertJsonPath('code', 'UNSUPPORTED_MEDIA_TYPE');
+        self::assertSame(0, DB::table('cart_lines')->where('sku_id', $sku)->count());
     }
 
     public function test_the_same_key_with_a_different_body_is_refused(): void
@@ -161,8 +194,11 @@ final class F03CartMySqlTest extends TestCase
         $this->post('/api/v1/cart', [], $this->headers());
         $sku = $this->seededSku();
         $key = (string) Str::uuid();
-        $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 2], $this->headers(['HTTP_IDEMPOTENCY_KEY' => $key]))->assertOk();
-        $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 7], $this->headers(['HTTP_IDEMPOTENCY_KEY' => $key]))
+        $tag = $this->tag();
+        $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 2],
+            $this->headers(['HTTP_IDEMPOTENCY_KEY' => $key, 'HTTP_IF_MATCH' => $tag]))->assertOk();
+        $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 7],
+            $this->headers(['HTTP_IDEMPOTENCY_KEY' => $key, 'HTTP_IF_MATCH' => $tag]))
             ->assertStatus(409);
         self::assertSame(2, (int) DB::table('cart_lines')->where('sku_id', $sku)->value('quantity'));
     }
@@ -172,7 +208,8 @@ final class F03CartMySqlTest extends TestCase
         $this->post('/api/v1/cart', [], $this->headers());
         $sku = $this->seededSku();
 
-        $this->call('PUT', '/api/v1/cart/items/'.$sku, [], $this->cookies(), [], $this->server(),
+        $this->call('PUT', '/api/v1/cart/items/'.$sku, [], $this->cookies(), [],
+            $this->server(['HTTP_IF_MATCH' => $this->tag()]),
             json_encode(['quantity' => 1], JSON_THROW_ON_ERROR))->assertStatus(400);
     }
 
@@ -181,7 +218,8 @@ final class F03CartMySqlTest extends TestCase
     {
         $this->post('/api/v1/cart', [], $this->headers())->assertStatus(201);
         $sku = $this->seededSku(price: '250.00');
-        $cart = $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 3], $this->headers())->assertOk()->json('data');
+        $cart = $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 3],
+            $this->headers(['HTTP_IF_MATCH' => $this->tag()]))->assertOk()->json('data');
 
         self::assertTrue($cart['items'][0]['is_purchasable']);
         self::assertSame('750.00', $cart['subtotal']);
@@ -282,12 +320,17 @@ final class F03CartMySqlTest extends TestCase
     /** @return array<string,string> */
     private function server(array $extra = []): array
     {
-        $server = $extra;
-        $server['HTTP_ORIGIN'] = (string) config('customer_identity.web_origin');
-        $server['HTTP_ACCEPT'] = 'application/json';
-        $server['HTTP_X_CUSTOMER_CSRF'] = $this->csrf;
-        $server['CONTENT_TYPE'] = 'application/json';
+        return $extra + ['HTTP_ORIGIN' => (string) config('customer_identity.web_origin'),
+            'HTTP_ACCEPT' => 'application/json', 'HTTP_X_CUSTOMER_CSRF' => $this->csrf,
+            'CONTENT_TYPE' => 'application/json'];
+    }
 
-        return $server;
+    /** The tag of the cart as it stands now; every write has to carry one. */
+    private function tag(): string
+    {
+        $version = DB::table('carts')->where('customer_id', $this->customerId)
+            ->where('state', 'active')->value('version');
+
+        return '"v'.$version.'-cart"';
     }
 }
