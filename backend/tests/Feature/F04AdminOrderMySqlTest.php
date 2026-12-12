@@ -98,13 +98,14 @@ final class F04AdminOrderMySqlTest extends TestCase
         $this->exchange('GET', self::BASE.'/orders')->assertStatus(403);
     }
 
-
     public function test_confirming_a_transfer_order_makes_it_real(): void
     {
         $orderId = $this->order('created', 'pending', 'online');
         $this->login($this->ownerGrants(), true);
 
-        $confirmed = $this->command('/orders/'.$orderId.'/confirm', (string) Str::uuid())->assertOk();
+        $confirmed = $this->command('/orders/'.$orderId.'/confirm', (string) Str::uuid());
+        self::assertSame('DIAGNOSTIC', $confirmed->status().'/'.$confirmed->json('code').'/'.$confirmed->json('message'));
+        $confirmed->assertOk();
 
         self::assertSame('confirmed', $confirmed->json('data.order_state'));
         self::assertNotNull($confirmed->json('data.confirmed_at'));
@@ -246,7 +247,6 @@ final class F04AdminOrderMySqlTest extends TestCase
 
         return $orderId;
     }
-
 
     /** The codes the owner role carries for this feature. */
     private function ownerGrants(): array
