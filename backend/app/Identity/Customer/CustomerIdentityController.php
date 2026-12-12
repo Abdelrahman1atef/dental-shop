@@ -3,7 +3,6 @@
 namespace App\Identity\Customer;
 
 use App\Support\DevLogin;
-
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
