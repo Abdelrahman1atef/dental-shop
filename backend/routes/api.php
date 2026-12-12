@@ -32,8 +32,11 @@ Route::prefix('auth')->controller(CustomerIdentityController::class)->group(func
 Route::middleware(AuthenticateCustomer::class)->group(function (): void {
     Route::get('me', [CustomerIdentityController::class, 'me'])->name('customer.me');
     Route::patch('me', [CustomerIdentityController::class, 'updateProfile'])->name('customer.me.update');
-    Route::get('checkout/delivery-areas', [DeliveryAreasController::class, 'index'])->name('F03-API-005');
 });
+
+// The country selector has to work before a customer signs in, and the answer
+// carries no personal data: only the places the owner has switched on.
+Route::get('checkout/delivery-areas', [DeliveryAreasController::class, 'index'])->name('F03-API-005');
 
 if (app()->environment('testing') && config('admin_identity.enabled')) {
     Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(AdminIdentityController::class)->group(function (): void {
