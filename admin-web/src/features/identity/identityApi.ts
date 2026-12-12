@@ -50,14 +50,14 @@ const session = z.object({
       z
         .string()
         .regex(
-          /^(F06-API-(00[1245]|023)|F07-API-(00[12679]|01[0189])|F14-API-(01[67]|03[56]))$/,
+          /^(F06-API-(00[1245]|023)|F07-API-(00[12679]|01[0189])|F10-API-00[89]|F14-API-(01[67]|03[56]))$/,
         ),
     ),
     write_operations: z.array(
       z
         .string()
         .regex(
-          /^(F06-API-(006|007|008)|F07-API-(00[348]|01[2-9])|F14-API-034)$/,
+          /^(F06-API-(006|007|008)|F07-API-(00[348]|01[2-9])|F10-API-01[01]|F14-API-034)$/,
         ),
     ),
     procurement_evidence_types: z
@@ -133,6 +133,12 @@ const session = z.object({
       .object({
         read_operations: z.array(z.string().regex(/^F07-API-018$/)),
         write_operations: z.array(z.string().regex(/^F07-API-019$/)),
+      })
+      .optional(),
+    bundle_access: z
+      .object({
+        read_operations: z.array(z.string().regex(/^F10-API-00[89]$/)),
+        write_operations: z.array(z.string().regex(/^F10-API-01[01]$/)),
       })
       .optional(),
   }),

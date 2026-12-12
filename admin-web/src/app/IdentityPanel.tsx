@@ -18,6 +18,7 @@ import { DistributorQuotePanel } from "@/features/purchasing/DistributorQuotePan
 import { PurchaseOrderPanel } from "@/features/purchasing/PurchaseOrderPanel";
 import { ReceivingPanel } from "@/features/receiving/ReceivingPanel";
 import { CountsPanel } from "@/features/counts/CountsPanel";
+import { BundlesPanel } from "@/features/bundles/BundlesPanel";
 import { LandedCostsPanel } from "@/features/landedCosts/LandedCostsPanel";
 
 type DisplayCode = {
@@ -1268,6 +1269,22 @@ export function IdentityPanel() {
                     write_operations:
                       session.purchasing_access.landed_cost_access
                         .write_operations,
+                  }}
+                  onAuthorizationFailure={refresh}
+                />
+              )}
+            {session.stage === "active" &&
+              session.purchasing_access.bundle_access &&
+              (session.purchasing_access.bundle_access.read_operations.length >
+                0 ||
+                session.purchasing_access.bundle_access.write_operations
+                  .length > 0) && (
+                <BundlesPanel
+                  access={{
+                    read_operations:
+                      session.purchasing_access.bundle_access.read_operations,
+                    write_operations:
+                      session.purchasing_access.bundle_access.write_operations,
                   }}
                   onAuthorizationFailure={refresh}
                 />
