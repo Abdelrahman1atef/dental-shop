@@ -135,10 +135,12 @@ final class F03DeliveryCoverageMySqlTest extends TestCase
         self::assertSame('delivery_region', $row->subject_type);
     }
 
-    public function test_the_version_is_compared_after_the_rows_are_locked(): void
+    public function test_the_lock_precedes_the_version_comparison_in_the_source(): void
     {
-        // The order of these two statements is the whole guard against two
-        // writers holding the same valid tag: lock first, then compare.
+        // This proves the order of two statements, not concurrent behaviour: it
+        // fails if anyone moves the comparison back above the lock. A real
+        // two-connection test is a named follow-up that retrofits every
+        // If-Match service at once, because this shape now exists in three.
         $source = (string) file_get_contents(dirname(__DIR__, 2).'/app/Settings/DeliveryCoverageService.php');
         $lock = strpos($source, "delivery_countries')->orderBy('id')->lockForUpdate()");
         $compare = strpos($source, 'hash_equals(DeliveryCoverageProjection::etag()');
