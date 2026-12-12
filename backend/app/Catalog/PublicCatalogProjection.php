@@ -31,11 +31,17 @@ final class PublicCatalogProjection
             'active' => (bool) $row->active, 'version' => (int) $row->version];
     }
 
-    /** @return array<string,mixed> */
-    public static function sku(object $row, bool $signedIn): array
+    /**
+     * @param  list<array<string,mixed>>|null  $optionValues  the SKU's rows, when the
+     *                                                        caller already fetched them for a whole page
+     * @return array<string,mixed>
+     */
+    public static function sku(object $row, bool $signedIn, ?array $optionValues = null): array
     {
         return ['id' => (string) $row->id, 'sku_code' => $row->sku_code,
-            'category_id' => (string) $row->category_id, 'name_ar' => $row->name_ar, 'name_en' => $row->name_en,
+            'category_id' => (string) $row->category_id,
+            'product_group_id' => $row->product_group_id === null ? null : (string) $row->product_group_id,
+            'name_ar' => $row->name_ar, 'name_en' => $row->name_en,
             'description_ar' => $row->description_ar, 'description_en' => $row->description_en,
             'brand' => $row->brand, 'shade' => $row->shade, 'pack_variant' => $row->pack_variant,
             'pack_units' => $row->pack_units === null ? null : (int) $row->pack_units,
@@ -44,10 +50,83 @@ final class PublicCatalogProjection
             'in_stock' => self::inStock($row),
             'is_purchasable' => self::purchasable($row),
             'eligibility_status' => self::eligibility($row, $signedIn),
+            'option_values' => $optionValues ?? self::optionValues((string) $row->id),
             // Media is served from the private disk under a synthetic profile, so
             // a public caller gets no image URL until that shape is decided.
             'images' => [],
         ];
+    }
+
+    /**
+     * The SKU's option rows, in one query for a whole page when the caller can.
+     *
+     * @param  list<string>  $skuIds
+     * @return array<string,list<array<string,mixed>>>
+     */
+    public static function optionValuesFor(array $skuIds): array
+    {
+        if ($skuIds === []) {
+            return [];
+        }
+        $out = [];
+        $rows = DB::table('sku_option_values')->whereIn('sku_id', $skuIds)
+            ->orderBy('option_code')->orderBy('sort_order')->orderBy('id')->get();
+        foreach ($rows as $row) {
+            $out[(string) $row->sku_id][] = ['option_code' => $row->option_code,
+                'option_name_ar' => $row->option_name_ar, 'option_name_en' => $row->option_name_en,
+                'value_ar' => $row->value_ar, 'value_en' => $row->value_en, 'sort_order' => (int) $row->sort_order];
+        }
+
+        return $out;
+    }
+
+    /** @return list<array<string,mixed>> */
+    public static function optionValues(string $skuId): array
+    {
+        return self::optionValuesFor([$skuId])[$skuId] ?? [];
+    }
+
+    /**
+     * A product, with the fields it derives from its variants.
+     *
+     * A product holds no price and no stock of its own, so every derived answer
+     * is its published variants read together, never a second rule:
+     * `is_purchasable` when at least one variant is purchasable, `in_stock` when
+     * at least one purchasable variant is in stock, `eligibility_status` the most
+     * permissive of those variants, `variant_count` the number of published
+     * variants, and the price range over the purchasable ones.
+     *
+     * @param  list<array<string,mixed>>  $variants  the projected SKUs of this product
+     * @return array<string,mixed>
+     */
+    public static function product(object $row, array $variants, bool $signedIn, bool $detail): array
+    {
+        $purchasable = array_values(array_filter($variants, static fn (array $variant): bool => $variant['is_purchasable']));
+        $prices = array_values(array_filter(array_map(static fn (array $variant): ?string => $variant['current_price'], $purchasable),
+            static fn (?string $price): bool => $price !== null));
+        $order = ['eligible' => 0, 'sign_in_required' => 1, 'unknown' => 2, 'ineligible' => 3];
+        $eligibility = 'ineligible';
+        foreach ($variants as $variant) {
+            if ($order[$variant['eligibility_status']] < $order[$eligibility]) {
+                $eligibility = $variant['eligibility_status'];
+            }
+        }
+        $out = ['id' => (string) $row->id, 'category_id' => (string) $row->category_id,
+            'name_ar' => $row->name_ar, 'name_en' => $row->name_en,
+            'description_ar' => $row->description_ar, 'description_en' => $row->description_en,
+            'brand' => $row->brand,
+            'in_stock' => in_array(true, array_map(static fn (array $variant): bool => $variant['is_purchasable'] && $variant['in_stock'], $variants), true),
+            'is_purchasable' => $purchasable !== [],
+            'eligibility_status' => $variants === [] ? 'ineligible' : $eligibility,
+            'price_from' => $prices === [] ? null : min($prices),
+            'price_to' => $prices === [] ? null : max($prices),
+            'variant_count' => count($variants),
+            'images' => []];
+        if ($detail) {
+            $out['variants'] = $variants;
+        }
+
+        return $out;
     }
 
     public static function etag(object $row): string
@@ -111,6 +190,40 @@ final class PublicCatalogProjection
             return;
         }
         $query->whereRaw('NOT ('.$sql.')', [$today]);
+    }
+
+    /**
+     * The product-level in-stock filter, in SQL and before the page is cut, so
+     * `total` is the count of matching products rather than of all of them. A
+     * product is in stock when it has a published, purchasable variant that is
+     * in stock, which is the same predicate the row answer uses.
+     */
+    public static function applyProductsInStock(object $query, bool $wanted): void
+    {
+        $sql = "EXISTS (SELECT 1 FROM skus WHERE skus.product_group_id = products.id
+            AND skus.publication_status = 'published' AND skus.seed_batch IS NOT NULL AND skus.current_price IS NOT NULL
+            AND (skus.tracking_mode <> 'batch' OR (SELECT COALESCE(SUM(stock_balances.released_qty - stock_balances.reserved_qty), 0)
+                FROM lots INNER JOIN stock_balances ON stock_balances.lot_id = lots.id
+                WHERE lots.sku_id = skus.id AND lots.blocked = 0
+                  AND (lots.expiry_date IS NULL OR lots.expiry_date >= ?)) > 0))";
+        $today = Carbon::now('UTC')->toDateString();
+        if ($wanted) {
+            $query->whereRaw($sql, [$today]);
+
+            return;
+        }
+        $query->whereRaw('NOT ('.$sql.')', [$today]);
+    }
+
+    /**
+     * The product's lowest purchasable price, as SQL, for ordering the grid by
+     * price. It is the same rule the card shows: published, seeded, priced.
+     */
+    public static function priceFromSql(): string
+    {
+        return "(SELECT MIN(skus.current_price) FROM skus WHERE skus.product_group_id = products.id
+            AND skus.publication_status = 'published' AND skus.seed_batch IS NOT NULL
+            AND skus.current_price IS NOT NULL)";
     }
 
     private static function inStock(object $row): bool

@@ -43,8 +43,10 @@ stock; `eligibility_status` is the most permissive of those variants in the orde
 `eligible`, `sign_in_required`, `unknown`, `ineligible`; `variant_count` is the
 number of published variants, the same set the detail returns; `price_from` and
 `price_to` are the range over the purchasable variants, null when none is
-purchasable. None of these is a new rule: each is the SKU's own answer, read
-across the group.
+purchasable. A product with nothing purchasable has no `price_from`, so it sorts
+last under `sort_by=price_from` rather than first, which is what MySQL would do
+with a null by default. None of these is a new rule: each is the SKU's own
+answer, read across the group.
 
 **Contract, in `docs/02_API_Design_and_Rules_APPROVED.md`:**
 

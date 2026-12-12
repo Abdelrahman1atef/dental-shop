@@ -62,9 +62,12 @@ final class PublicCatalogController
             $this->page($request));
 
         $signedIn = $this->signedIn($request);
+        $rows = $page->getCollection();
+        $options = PublicCatalogProjection::optionValuesFor($rows->map(
+            static fn (object $row): string => (string) $row->id)->all());
 
-        return $this->list($page->getCollection()->map(
-            static fn (object $row): array => PublicCatalogProjection::sku($row, $signedIn))->all(), $page);
+        return $this->list($rows->map(static fn (object $row): array => PublicCatalogProjection::sku(
+            $row, $signedIn, $options[(string) $row->id] ?? []))->all(), $page);
     }
 
     public function sku(Request $request, string $id): Response
@@ -96,6 +99,83 @@ final class PublicCatalogController
             ->whereNull('revoked_at')->first();
 
         return $session !== null && now()->lessThan($session->expires_at);
+    }
+
+    /** F02-API-027, the browsing grid: one row per product. */
+    public function products(Request $request): Response
+    {
+        $query = $this->query($request, ['category_id', 'search', 'in_stock', 'sort_by', 'page', 'per_page']);
+        $rows = DB::table('products');
+        if ($query['category_id'] !== null) {
+            $rows->where('category_id', $this->id($query['category_id']));
+        }
+        if ($query['search'] !== null) {
+            $this->search($rows, $query['search'], ['name_ar', 'name_en', 'brand']);
+        }
+        // A product with no published variant is not on sale, so it is not in
+        // the list and not in the total either.
+        $rows->whereExists(static function ($exists): void {
+            $exists->select(DB::raw(1))->from('skus')
+                ->whereColumn('skus.product_group_id', 'products.id')
+                ->where('skus.publication_status', 'published');
+        });
+        if ($query['in_stock'] !== null) {
+            PublicCatalogProjection::applyProductsInStock($rows, $this->flag($query['in_stock']));
+        }
+        $sort = $this->sort($query['sort_by'], ['id', 'name_ar', 'name_en', 'price_from'], 'id');
+        if ($sort === 'price_from') {
+            // `price_from` is the range over the purchasable variants, so the
+            // order has to be the same expression rather than a column. A
+            // product with nothing purchasable sorts last, not first.
+            $price = PublicCatalogProjection::priceFromSql();
+            $rows->orderByRaw('('.$price.') IS NULL')->orderByRaw($price.' ASC');
+        } else {
+            $rows->orderBy($sort);
+        }
+        $page = $rows->orderBy('id')->paginate($this->perPage($request), ['*'], 'page', $this->page($request));
+
+        $signedIn = $this->signedIn($request);
+        $items = [];
+        foreach ($page->getCollection() as $product) {
+            $items[] = PublicCatalogProjection::product($product, $this->variants((string) $product->id, $signedIn),
+                $signedIn, false);
+        }
+
+        return $this->list($items, $page);
+    }
+
+    /** F02-API-028, the product page: the product with its variants in one answer. */
+    public function product(Request $request, string $id): Response
+    {
+        $this->query($request, []);
+        $product = DB::table('products')->where('id', $this->id($id))->first();
+        abort_if($product === null, 404);
+        $variants = $this->variants((string) $product->id, $this->signedIn($request));
+        // A product whose every variant is unpublished is not on sale, so a
+        // visitor gets the same answer as a product that does not exist.
+        abort_if($variants === [], 404);
+
+        return response()->json(['status' => true, 'message' => '',
+            'data' => PublicCatalogProjection::product($product, $variants, $this->signedIn($request), true)], 200)
+            ->header('ETag', '"product-'.(int) $product->version.'-'.substr(hash('sha256', (string) $product->name_en), 0, 8).'"')
+            ->header('Cache-Control', 'no-store');
+    }
+
+    /**
+     * The product's published variants, each projected as a Sku with its option
+     * values, in one query for the SKUs and one for their options.
+     *
+     * @return list<array<string,mixed>>
+     */
+    private function variants(string $productId, bool $signedIn): array
+    {
+        $rows = DB::table('skus')->where('product_group_id', $productId)
+            ->where('publication_status', 'published')->orderBy('id')->get();
+        $options = PublicCatalogProjection::optionValuesFor($rows->map(
+            static fn (object $row): string => (string) $row->id)->all());
+
+        return $rows->map(static fn (object $row): array => PublicCatalogProjection::sku(
+            $row, $signedIn, $options[(string) $row->id] ?? []))->all();
     }
 
     /** @param list<string> $allowed */
