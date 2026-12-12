@@ -110,11 +110,11 @@ final class DevLoginMySqlTest extends TestCase
     {
         config(['admin_identity.dev_login' => true, 'customer_identity.dev_login' => true]);
         $this->seedOwner();
-        $own = 'http://localhost';
+        // The origin the page's own buttons carry: the API's public URL.
+        $own = rtrim((string) config('app.url'), '/');
 
         // The page is served by the API, so this is what its own buttons send.
-        $probe = $this->withHeader('Origin', $own)->postJson('/api/v1/admin/auth/dev-login');
-        self::assertSame('DIAGNOSTIC', $probe->status().'/'.$probe->json('code').'/'.$probe->json('message'));
+        $this->withHeader('Origin', $own)->postJson('/api/v1/admin/auth/dev-login')->assertOk();
         $this->withHeader('Origin', $own)->postJson('/api/v1/auth/dev-login')->assertOk();
         $this->withHeader('Origin', 'https://elsewhere.example')->postJson('/api/v1/admin/auth/dev-login')->assertStatus(403);
         $this->withHeader('Origin', 'https://elsewhere.example')->postJson('/api/v1/auth/dev-login')->assertStatus(403);

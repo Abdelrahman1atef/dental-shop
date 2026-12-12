@@ -41,7 +41,8 @@ final class DevLogin
         if ($origin === null) {
             return;
         }
-        $allowed = [$request->getSchemeAndHttpHost(), (string) config($area.'.origin'), (string) config($area.'.web_origin')];
+        $allowed = array_values(array_filter([$request->getSchemeAndHttpHost(), rtrim((string) config('app.url'), '/'),
+            (string) config($area.'.origin'), (string) config($area.'.web_origin')], static fn (string $value): bool => $value !== ''));
         abort_unless(in_array($origin, $allowed, true), 403);
     }
 }
