@@ -118,6 +118,14 @@ const session = z.object({
           .optional(),
       })
       .optional(),
+    count_access: z
+      .object({
+        read_operations: z.array(z.string().regex(/^F06-API-0(1[0167])$/)),
+        write_operations: z.array(
+          z.string().regex(/^F06-API-0(1[2-9]|2[012])$/),
+        ),
+      })
+      .optional(),
   }),
 });
 const code = z.string().regex(/^[A-Za-z0-9_-]{43}$/);

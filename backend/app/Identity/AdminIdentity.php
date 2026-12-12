@@ -29,6 +29,17 @@ final class AdminIdentity
         'F06-API-007' => ['PERM-09'],
         'F06-API-008' => ['PERM-09'],
         'F06-API-023' => ['PERM-F06-RECEIVING-PO-READ'],
+        'F06-API-010' => ['PERM-10', 'PERM-11'],
+        'F06-API-011' => ['PERM-10', 'PERM-11'],
+        'F06-API-012' => ['PERM-10'],
+        'F06-API-013' => ['PERM-10', 'PERM-11'],
+        'F06-API-014' => ['PERM-10'],
+        'F06-API-015' => ['PERM-11'],
+        'F06-API-016' => ['PERM-10', 'PERM-11'],
+        'F06-API-017' => ['PERM-10', 'PERM-11'],
+        'F06-API-018' => ['PERM-10'],
+        'F06-API-019' => ['PERM-11'],
+        'F06-API-020' => ['PERM-11'],
         'F06-API-021' => ['PERM-10'],
         'F06-API-022' => ['PERM-11'],
         'F07-API-001' => ['PERM-05', 'PERM-06'],
@@ -314,6 +325,8 @@ final class AdminIdentity
                         $read[] = $operation;
                     } elseif (in_array($operation, ['F06-API-001', 'F06-API-002', 'F06-API-004', 'F06-API-005', 'F06-API-023'], true)) {
                         $read[] = $operation;
+                    } elseif (in_array($operation, ['F06-API-010', 'F06-API-011', 'F06-API-016', 'F06-API-017'], true)) {
+                        $read[] = $operation;
                     } elseif ($operation === 'F06-API-008') {
                         // Owner disposition 2026-12-11 defers the success path;
                         // retain the route/permission registry but do not project it as usable.
@@ -327,10 +340,18 @@ final class AdminIdentity
         $receivingRead = array_values(array_intersect($read, ['F06-API-001', 'F06-API-002', 'F06-API-004', 'F06-API-005', 'F06-API-023']));
         $receivingWrite = array_values(array_intersect($write, ['F06-API-006', 'F06-API-007']));
 
+        $countOperations = ['F06-API-010', 'F06-API-011', 'F06-API-012', 'F06-API-013', 'F06-API-014',
+            'F06-API-015', 'F06-API-016', 'F06-API-017', 'F06-API-018', 'F06-API-019', 'F06-API-020',
+            'F06-API-021', 'F06-API-022'];
+
         return ['read_operations' => $read, 'write_operations' => $write,
             'procurement_evidence_types' => $this->procurementEvidenceProjection($user, $mfaValid),
             'receiving_access' => ['read_operations' => $receivingRead, 'write_operations' => $receivingWrite,
-                'evidence_read_types' => []]];
+                'evidence_read_types' => []],
+            'count_access' => [
+                'read_operations' => array_values(array_intersect($read, $countOperations)),
+                'write_operations' => array_values(array_intersect($write, $countOperations)),
+            ]];
     }
 
     private function procurementEvidenceProjection(stdClass $user, bool $mfaValid): array

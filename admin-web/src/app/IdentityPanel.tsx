@@ -1237,21 +1237,17 @@ export function IdentityPanel() {
                 />
               )}
             {session.stage === "active" &&
-              session.purchasing_access.receiving_access &&
-              (session.purchasing_access.receiving_access.read_operations.includes(
-                "F06-API-010",
-              ) ||
-                session.purchasing_access.receiving_access.write_operations.includes(
-                  "F06-API-012",
-                )) && (
+              session.purchasing_access.count_access &&
+              (session.purchasing_access.count_access.read_operations.length >
+                0 ||
+                session.purchasing_access.count_access.write_operations.length >
+                  0) && (
                 <CountsPanel
                   access={{
                     read_operations:
-                      session.purchasing_access.receiving_access
-                        .read_operations,
+                      session.purchasing_access.count_access.read_operations,
                     write_operations:
-                      session.purchasing_access.receiving_access
-                        .write_operations,
+                      session.purchasing_access.count_access.write_operations,
                   }}
                   scope={`${session.user.id}:${session.session_context}`}
                   onAuthorizationFailure={refresh}
