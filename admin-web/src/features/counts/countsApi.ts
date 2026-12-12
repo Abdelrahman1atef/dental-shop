@@ -72,9 +72,13 @@ export const countsApi = {
       signal,
     }),
   adjustment: (idValue: string, signal?: AbortSignal) =>
-    api.get(`/admin/stock-adjustments/${id.parse(idValue)}`, success(adjustment), {
-      signal,
-    }),
+    api.get(
+      `/admin/stock-adjustments/${id.parse(idValue)}`,
+      success(adjustment),
+      {
+        signal,
+      },
+    ),
   create: (
     body: z.input<typeof countInput>,
     key: string,
@@ -88,7 +92,11 @@ export const countsApi = {
   recount: (
     countId: string,
     body: {
-      items: Array<{ line_id: string; recount_qty: number; balance_version: number }>;
+      items: Array<{
+        line_id: string;
+        recount_qty: number;
+        balance_version: number;
+      }>;
       reason: string;
     },
     ifMatch: string,
@@ -119,7 +127,12 @@ export const countsApi = {
         receiptOnly,
       },
     ),
-  submit: (countId: string, ifMatch: string, key: string, receiptOnly = false) =>
+  submit: (
+    countId: string,
+    ifMatch: string,
+    key: string,
+    receiptOnly = false,
+  ) =>
     api.mutate(
       "POST",
       `/admin/stock-counts/${id.parse(countId)}/submit`,

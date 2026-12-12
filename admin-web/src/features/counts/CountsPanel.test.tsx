@@ -90,7 +90,9 @@ it("shows no count commands to a read-only grant", async () => {
   );
   expect(await screen.findByText("Open counts")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Create count" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Dispute this line" })).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "Dispute this line" }),
+  ).toBeNull();
 });
 
 it("raises a dispute with the count etag and the selected line", async () => {
@@ -142,6 +144,8 @@ it("submits a review count with the current etag", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Open" }));
   await screen.findByText("SC-7 — review");
   // Submit is only offered while the count is open, so a review count hides it.
-  expect(screen.queryByRole("button", { name: "Submit for review" })).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "Submit for review" }),
+  ).toBeNull();
   expect(submit).not.toHaveBeenCalled();
 });
