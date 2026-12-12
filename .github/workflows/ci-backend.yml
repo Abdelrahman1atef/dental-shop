@@ -50,7 +50,7 @@ jobs:
           php artisan key:generate --force
 
       - name: Code style (Pint)
-        run: vendor/bin/pint --test -v
+        run: vendor/bin/pint --test
 
       - name: Tests (unit, feature, architecture)
         run: composer test
