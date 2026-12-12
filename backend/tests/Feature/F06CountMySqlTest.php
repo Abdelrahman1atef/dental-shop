@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
 /**
@@ -288,6 +289,74 @@ final class F06CountMySqlTest extends TestCase
             ['resolution' => 'dismiss', 'reason' => 'Resolve again'],
             ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $resolved->headers->get('ETag')])
             ->assertStatus(409);
+    }
+
+    #[Group('smoke')]
+    public function test_stage3_count_lifecycle_smoke(): void
+    {
+        // One pass over the whole slice: count, recount, submit, dispute, resolve,
+        // adjust, approve, close. Every step through HTTP against real MySQL.
+        $this->loginMaker(['PERM-10', 'F06-API-011', 'F06-API-012', 'F06-API-013', 'F06-API-014',
+            'F06-API-018', 'F06-API-021', 'PERM-F06-COUNT-READ']);
+        $created = $this->exchange('POST', self::BASE.'/stock-counts',
+            ['items' => [['lot_id' => $this->lotId, 'bucket' => 'released', 'counted_qty' => 8]]],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()]);
+        $created->assertCreated();
+        $countId = (string) $created->json('data.id');
+        $lineId = (string) $created->json('data.items.0.id');
+
+        $recount = $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/recount',
+            ['items' => [['line_id' => $lineId, 'recount_qty' => 9, 'balance_version' => 1]],
+                'reason' => 'Second physical count'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $created->headers->get('ETag')]);
+        $recount->assertOk();
+
+        $submitted = $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/submit', [],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $recount->headers->get('ETag')]);
+        $submitted->assertOk();
+        self::assertSame('review', $submitted->json('data.status'));
+
+        $raised = $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/lines/'.$lineId.'/dispute',
+            ['reason' => 'Counter and shelf disagree'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $submitted->headers->get('ETag')]);
+        $raised->assertOk();
+
+        $this->loginMaker(['PERM-11', 'F06-API-015', 'F06-API-019', 'F06-API-020', 'F06-API-022']);
+        $resolved = $this->exchange('POST', self::BASE.'/stock-count-lines/'.$lineId.'/dispute/resolve',
+            ['resolution' => 'accept_variance', 'reason' => 'Recount is the true shelf quantity'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $raised->headers->get('ETag')]);
+        $resolved->assertOk();
+        self::assertSame(0, DB::table('stock_count_active_disputes')->count());
+
+        $this->loginMaker(['PERM-10', 'F06-API-011', 'F06-API-018', 'PERM-F06-COUNT-READ']);
+        $current = $this->exchange('GET', self::BASE.'/stock-counts/'.$countId);
+        $current->assertOk();
+        $requested = $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/adjustments',
+            ['count_line_id' => $lineId, 'reason' => 'Book to the counted quantity'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $current->headers->get('ETag')]);
+        $requested->assertCreated();
+        $adjustmentId = (string) $requested->json('data.id');
+        self::assertSame('-1', $requested->json('data.quantity_delta'));
+
+        $this->loginMaker(['PERM-11', 'F06-API-015', 'F06-API-019', 'F06-API-020']);
+        $approved = $this->exchange('POST', self::BASE.'/stock-adjustments/'.$adjustmentId.'/approve',
+            ['reason' => 'Variance approved'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $requested->headers->get('ETag')]);
+        $approved->assertOk();
+        self::assertSame('posted', $approved->json('data.status'));
+
+        $detail = $this->exchange('GET', self::BASE.'/stock-counts/'.$countId);
+        $closed = $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/close',
+            ['reason' => 'Count complete'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $detail->headers->get('ETag')]);
+        $closed->assertOk();
+        self::assertSame('closed', $closed->json('data.status'));
+
+        self::assertSame(9, (int) DB::table('stock_balances')->where('lot_id', $this->lotId)->value('released_qty'));
+        self::assertSame(1, DB::table('stock_movements')->where('movement_type', 'count_adjustment')->count());
+        self::assertSame(2, DB::table('stock_count_dispute_events')->count());
+        self::assertSame(1, DB::table('stock_count_line_outcomes')->where('outcome', 'posted')->count());
+        self::assertSame(0, (int) DB::table('lots')->where('id', $this->lotId)->value('blocked'));
     }
 
     private function fixture(): void
