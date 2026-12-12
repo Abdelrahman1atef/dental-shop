@@ -153,6 +153,12 @@ export function CountsPanel({
 
   const applyCount = (next: Count) => {
     setSelected(next);
+    // Keep a line selected after a refresh so the next action needs no extra click.
+    setLineId((current) =>
+      next.items.some((line) => line.id === current)
+        ? current
+        : (next.items[0]?.id ?? ""),
+    );
   };
 
   return (
