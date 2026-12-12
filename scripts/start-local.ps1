@@ -1,5 +1,5 @@
 ﻿# Owner-only local synthetic preview. Never operates on the agent's working tree.
-param([switch]$SkipMobile, [switch]$ResetDatabase)
+param([switch]$SkipMobile, [switch]$ResetDatabase, [switch]$ResetOwner)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
@@ -25,6 +25,7 @@ $reverseAdded = New-Object 'System.Collections.Generic.List[string]'
 $dbStarted = $false
 $emulatorReady = $false
 $mutex = [System.Threading.Mutex]::new($false, 'Local\DentalShopOwnerPreview')
+$ownerUsername = $null
 $locked = $false
 $exitCode = 0
 
@@ -242,7 +243,7 @@ try {
             $migrationLog = Join-Path $state 'logs\migrate.log'
             $remedy = ''
             if ($_.Exception.Message -match 'already exists') {
-                $remedy = "$([Environment]::NewLine)One or more tables this migration creates are already in the preview database, which usually means an earlier attempt stopped before its migration row was written. The preview database holds synthetic demo data only, so it can be recreated: run START_LOCAL.bat -ResetDatabase."
+                $remedy = "$([Environment]::NewLine)One or more tables this migration creates are already in the preview database, which usually means an earlier attempt stopped before its migration row was written. The preview database holds synthetic demo data only, so it can be recreated: run .\START_LOCAL.bat -ResetDatabase."
             }
             throw "Database migration failed. The failing migration and the driver error are above; migrate:status follows.$remedy$([Environment]::NewLine)Full migration log: $migrationLog$([Environment]::NewLine)$($_.Exception.Message)$([Environment]::NewLine)$statusTail"
         }
@@ -268,6 +269,23 @@ try {
             Run 'php.exe' @('artisan','identity:bootstrap-preview-staff','--env=testing')
         } elseif ($LASTEXITCODE -ne 0) {
             throw "Cannot inspect the synthetic preview staff accounts (status $LASTEXITCODE). Existing data was preserved."
+        }
+        if ($ResetOwner) {
+            # One command replaces the seeded owner in the same environment the
+            # preview runs, so nobody has to know which environment or which
+            # database the reset needs. The local sign-in needs no password.
+            Write-Host 'Resetting the synthetic preview owner...'
+            $resetLog = Join-Path $state 'logs\reset-owner.log'
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $resetLog) | Out-Null
+            $resetOutput = @(& php.exe artisan identity:reset-owner --env=testing --unattended 2>&1 | ForEach-Object { "$_" })
+            $resetOutput | Tee-Object -FilePath $resetLog | Out-Host
+            if ($LASTEXITCODE -ne 0) { throw "Owner reset failed (exit $LASTEXITCODE). The output above names the reason." }
+            $resetLine = @($resetOutput | Where-Object { $_ -match 'Sign in as (\S+) with the one-click' }) | Select-Object -First 1
+            if (-not $resetLine -or $resetLine -notmatch 'Sign in as (\S+) with the one-click') {
+                throw 'Owner reset ran but printed no username. Inspect ' + $resetLog + '.'
+            }
+            $ownerUsername = $Matches[1]
+            Write-Host "Owner reset: sign in as $ownerUsername with the one-click button (no password)." -ForegroundColor Green
         }
     } finally { Pop-Location }
 
@@ -308,6 +326,7 @@ try {
     Write-Host 'API:      http://127.0.0.1:8000/up'
     Write-Host "Firebase: http://127.0.0.1:$authPort (local emulator only)"
     Write-Host 'One-click local sign-in (no password): http://127.0.0.1:8000/api/v1/dev/login'
+    if ($ownerUsername) { Write-Host "Owner account: $ownerUsername (created by .\START_LOCAL.bat -ResetOwner)" }
     Start-Process 'http://127.0.0.1:8000/api/v1/dev/login'
 
     # Attempt a debug run only on a single already-running Android emulator.

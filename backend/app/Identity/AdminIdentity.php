@@ -484,6 +484,9 @@ final class AdminIdentity
             $bootstrap = DB::table('admin_owner_bootstrap')->where('marker', 1)->lockForUpdate()->first();
             abort_if($bootstrap === null, 404, 'No seeded owner exists yet; provision one first.');
             $previousId = (string) $bootstrap->owner_id;
+            // The audit row needs the actor as a row, not an id; the previous
+            // owner is who the reset is recorded against.
+            $previousOwner = DB::table('admin_users')->where('id', $previousId)->first();
             abort_if(DB::table('admin_users')->where('username', $username)->where('id', '!=', $previousId)->exists(),
                 409, 'That username is already taken.');
             $role = DB::table('admin_roles')->where('code', 'owner')->lockForUpdate()->first();
@@ -503,7 +506,7 @@ final class AdminIdentity
             DB::table('admin_role_assignments')->insert(['admin_user_id' => $id, 'role_id' => $role->id,
                 'assigned_by' => $id, 'assigned_at' => $now, 'created_at' => $now, 'updated_at' => $now]);
             DB::table('admin_owner_bootstrap')->where('marker', 1)->update(['owner_id' => $id]);
-            $this->audit('owner_reset', $previousId, (string) $id);
+            $this->audit('owner_reset', $previousOwner, (string) $id);
         });
     }
 
