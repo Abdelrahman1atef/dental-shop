@@ -12,7 +12,8 @@ Branch `feat/f06-stage3-count-adjustment`, PR #3. Every result below is CI or lo
 | Admin Web | `countsApi` and `CountsPanel` with grant-gated controls; `src/features/counts/CountsPanel.test.tsx` (3 cases). `tsc --noEmit`, `eslint` and `prettier --check src` pass locally. |
 | Architecture | `python scripts/architecture/verify_architecture.py --scope meta` passes on the branch after the two-gate reconciliation. |
 | Known local failures, not from this work | `src/features/catalog/DraftCatalog.test.tsx` (2) and `src/features/purchasing/DistributorPanel.test.tsx` (1) fail on a clean checkout of the branch with the Stage 3 work stashed. They are carried as pre-existing and are not caused by this slice. |
-| Not covered | No rendered browser evidence for the count journey; the Admin Web count panel has no end-to-end browser run; evidence upload on dispute resolution is not built (D-F06-COUNT-EVIDENCE-01); Windows launcher not exercised. |
+| Preview provisioning | `identity:bootstrap-preview-staff` and its `--check` mode are covered by a MySQL test that provisions both staff accounts, asserts their grants, and asserts a rerun neither duplicates nor resets them. The admin session projection is covered by the existing purchasing-projection assertions plus the new `count_access` block. |
+| Not covered | No rendered browser evidence for the count journey; the Admin Web count panel has no end-to-end browser run; evidence upload on dispute resolution is not built (D-F06-COUNT-EVIDENCE-01); the Windows launcher and its PowerShell were reviewed by reading only, not executed on Windows. |
 
 ## F06 Stage 2 acceptance and Stage 3 prerequisite design — 2026-12-11
 
