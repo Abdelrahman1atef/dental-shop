@@ -110,7 +110,7 @@ final class AdminOrderController
             [$user] = $this->authorization->authorize($request, 'F04-API-020', self::OWNER);
             // The permission alone does not make a staff account the owner: the
             // same rule the storefront text and the tax setting follow.
-            abort_unless($this->identity()->owner($user), 403);
+            abort_unless($this->identity()->owner($user), 409, 'BISECT-OWNER');
 
             return $this->command($this->orders->confirm($id, (string) $user->id, $key, $this->requestId($request)));
         }, 3);
