@@ -214,21 +214,34 @@ final class F03CartMySqlTest extends TestCase
 
     public function get($uri, array $headers = [], $cookies = []): TestResponse
     {
-        return $this->json('GET', $uri, [], $headers);
+        return $this->send('GET', $uri, [], $headers);
     }
 
     public function post($uri, array $data = [], array $headers = [], $cookies = []): TestResponse
     {
-        return $this->json('POST', $uri, $data, $headers);
+        return $this->send('POST', $uri, $data, $headers);
     }
 
     public function put($uri, array $data = [], array $headers = [], $cookies = []): TestResponse
     {
-        return $this->json('PUT', $uri, $data, $headers);
+        return $this->send('PUT', $uri, $data, $headers);
     }
 
     public function delete($uri, array $headers = [], $data = [], $cookies = []): TestResponse
     {
-        return $this->json('DELETE', $uri, $data, $headers);
+        return $this->send('DELETE', $uri, $data, $headers);
+    }
+
+    /** One path for every verb: the cookies are the raw ones the middleware reads. */
+    private function send(string $method, string $uri, array $data, array $headers): TestResponse
+    {
+        $server = $headers + ['HTTP_ORIGIN' => (string) config('customer_identity.web_origin'),
+            'HTTP_ACCEPT' => 'application/json', 'HTTP_X_CUSTOMER_CSRF' => $this->csrf,
+            'CONTENT_TYPE' => 'application/json'];
+        $cookies = [config('customer_identity.session_cookie') => $this->handle,
+            config('customer_identity.csrf_cookie') => $this->csrf];
+
+        return $this->call($method, $uri, [], $cookies, [], $server,
+            in_array($method, ['GET', 'HEAD'], true) ? null : json_encode((object) $data, JSON_THROW_ON_ERROR));
     }
 }
