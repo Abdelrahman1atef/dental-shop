@@ -42,7 +42,8 @@ final class CartController
     public function putItem(Request $request, string $skuId): Response
     {
         $this->boundary($request);
-        $body = json_decode((string) $request->getContent(), true);
+        $raw = (string) $request->getContent();
+        $body = $raw === '' ? $request->request->all() : json_decode($raw, true);
         abort_unless(is_array($body), 400);
         abort_unless(array_diff(array_keys($body), ['quantity', 'assent']) === [], 422);
         $quantity = $body['quantity'] ?? null;

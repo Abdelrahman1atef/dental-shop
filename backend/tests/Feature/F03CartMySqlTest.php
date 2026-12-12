@@ -214,25 +214,21 @@ final class F03CartMySqlTest extends TestCase
 
     public function get($uri, array $headers = [], $cookies = []): TestResponse
     {
-        return parent::get($uri, $headers, $cookies + [config('customer_identity.session_cookie') => $this->handle,
-            config('customer_identity.csrf_cookie') => $this->csrf]);
+        return $this->json('GET', $uri, [], $headers);
     }
 
     public function post($uri, array $data = [], array $headers = [], $cookies = []): TestResponse
     {
-        return parent::post($uri, $data, $headers, $cookies + [config('customer_identity.session_cookie') => $this->handle,
-            config('customer_identity.csrf_cookie') => $this->csrf]);
+        return $this->json('POST', $uri, $data, $headers);
     }
 
     public function put($uri, array $data = [], array $headers = [], $cookies = []): TestResponse
     {
-        return parent::put($uri, $data, $headers, $cookies + [config('customer_identity.session_cookie') => $this->handle,
-            config('customer_identity.csrf_cookie') => $this->csrf]);
+        return $this->json('PUT', $uri, $data, $headers);
     }
 
     public function delete($uri, array $headers = [], $data = [], $cookies = []): TestResponse
     {
-        return parent::delete($uri, $headers, $data, $cookies + [config('customer_identity.session_cookie') => $this->handle,
-            config('customer_identity.csrf_cookie') => $this->csrf]);
+        return $this->json('DELETE', $uri, $data, $headers);
     }
 }
