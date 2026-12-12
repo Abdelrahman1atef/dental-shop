@@ -102,7 +102,9 @@ A landed-cost section inside the existing procurement workspace, gated on the tw
 
 One grouped question, asked once.
 
-EGP is not on this list: the integrated design fixes the amount as EGP, not null and not zero (D-F07-04, line 112), so asking about it would be a decision already taken. Cost types are on it, because the design does not fix them: F07 design line 96 and S02 lines 161 and 410 approve `cost_type` as a bare `s40` with no enumeration, and neither document names freight, customs or any other value. The five values in section 3 are this package's proposal, and the CHECK in section 3 therefore narrows an approved free-text field. That narrowing is a contract delta: it needs his yes, or his own list, and the CHECK and the Admin Web enum follow whatever he names.
+EGP is not on this list: the integrated design fixes the amount as EGP, not null and not zero (D-F07-04, line 112), so asking about it would be a decision already taken.
+
+Cost types **were** on this list and are now answered. F07 design line 96 and S02 lines 161 and 410 approve `cost_type` as a bare `s40` with no enumeration, so the five values in section 3 narrowed an approved free-text field and were a contract delta until the owner confirmed them on 2026-12-12: *"خلص سيب الكل عادي"*, keep all five, customs included, even though nothing is imported today (`docs/governance/approvals/OWNER_DECISIONS_2026-12-12_PRICING_PAYMENT_TAX.md`, item 5). The CHECK in section 3 and the Admin Web enum are therefore approved rather than proposed, and the narrowing is recorded as an accepted delta.
 
 1. Cost types: this package proposes freight, customs, handling, insurance and other. Confirm them, or name your own list.
 2. The allocation basis and formula: by quantity, by value, by weight, or manual transcription only.
