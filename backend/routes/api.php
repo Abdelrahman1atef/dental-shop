@@ -7,6 +7,7 @@ use App\Checkout\CheckoutController;
 use App\Checkout\DeliveryAreasController;
 use App\Checkout\StorefrontTextController as PublicStorefrontTextController;
 use App\Identity\AdminIdentityController;
+use App\Orders\AdminOrderController;
 use App\Identity\AuditIdentityFailures;
 use App\Identity\Customer\AuthenticateCustomer;
 use App\Identity\Customer\CustomerIdentityController;
@@ -102,6 +103,10 @@ if (app()->environment('testing') && config('admin_identity.enabled')) {
         Route::post('skus/{id}/media', 'uploadMedia')->name('F02-API-020');
         Route::delete('skus/{id}/media/{media_id}', 'unlinkMedia')->name('F02-API-021');
         Route::get('skus/{id}/media/{media_id}/preview', 'preview')->name('F02-API-026');
+    });
+    Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(AdminOrderController::class)->group(function (): void {
+        Route::get('orders', 'index')->name('F04-API-010');
+        Route::get('orders/{id}', 'show')->whereNumber('id')->name('F04-API-011');
     });
     Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(StorefrontTextController::class)->group(function (): void {
         Route::get('settings/storefront-text', 'show')->name('F14-API-041');
