@@ -73,7 +73,7 @@ final class F14OwnerSettingsGrantMySqlTest extends TestCase
             ->assertStatus(428)->assertJsonPath('code', 'PRECONDITION_REQUIRED');
         $this->exchange('PUT', self::BASE.'/delivery-coverage', ['countries' => []])
             ->assertStatus(428)->assertJsonPath('code', 'PRECONDITION_REQUIRED');
-        $this->exchange('PATCH', self::BASE.'/settings/tax', ['rate' => '14.00'],
+        $this->exchange('PATCH', self::BASE.'/settings/tax', ['label' => 'ضريبة القيمة المضافة', 'rate_percent' => '14.00'],
             ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])
             ->assertStatus(428)->assertJsonPath('code', 'PRECONDITION_REQUIRED');
     }
