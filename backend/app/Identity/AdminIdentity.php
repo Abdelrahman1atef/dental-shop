@@ -444,13 +444,13 @@ final class AdminIdentity
         'preview.inventory' => [
             'name' => 'Preview Inventory Maker',
             'role' => 'preview-inventory-maker',
-            'permissions' => ['PERM-10', 'PERM-F06-COUNT-READ', 'F06-API-010', 'F06-API-011', 'F06-API-012',
+            'permissions' => ['PERM-10', 'PERM-08', 'PERM-F06-COUNT-READ', 'F06-API-001', 'F06-API-010', 'F06-API-011', 'F06-API-012',
                 'F06-API-013', 'F06-API-014', 'F06-API-016', 'F06-API-017', 'F06-API-018', 'F06-API-021'],
         ],
         'preview.checker' => [
             'name' => 'Preview Stock Checker',
             'role' => 'preview-stock-checker',
-            'permissions' => ['PERM-11', 'PERM-F06-COUNT-READ', 'F06-API-010', 'F06-API-011', 'F06-API-015',
+            'permissions' => ['PERM-11', 'PERM-08', 'PERM-F06-COUNT-READ', 'F06-API-001', 'F06-API-010', 'F06-API-011', 'F06-API-015',
                 'F06-API-016', 'F06-API-017', 'F06-API-019', 'F06-API-020', 'F06-API-022'],
         ],
     ];

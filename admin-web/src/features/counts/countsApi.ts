@@ -59,7 +59,25 @@ const countInput = z.strictObject({
     .min(1),
 });
 
+export const lotOption = z.object({
+  id,
+  internal_code: z.string(),
+  sku_id: z.string(),
+  blocked: z.boolean(),
+  stock: z
+    .object({
+      released_qty: z.number().int().nonnegative(),
+      quarantine_qty: z.number().int().nonnegative(),
+      blocked_qty: z.number().int().nonnegative(),
+    })
+    .passthrough(),
+});
+
+export type LotOption = z.infer<typeof lotOption>;
+
 export const countsApi = {
+  lots: (query: Record<string, string | number>, signal?: AbortSignal) =>
+    api.list("/admin/inventory/lots", paginated(lotOption), { query, signal }),
   counts: (query: Record<string, string | number>, signal?: AbortSignal) =>
     api.list("/admin/stock-counts", paginated(count), { query, signal }),
   count: (idValue: string, signal?: AbortSignal) =>

@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
-import { countsApi, type Count, type Resolution } from "./countsApi";
+import {
+  countsApi,
+  type Count,
+  type LotOption,
+  type Resolution,
+} from "./countsApi";
 
 type Access = { read_operations: string[]; write_operations: string[] };
 
@@ -20,6 +25,7 @@ export function CountsPanel({
   const ar = i18n.resolvedLanguage !== "en";
   const t = (en: string, arabic: string) => (ar ? arabic : en);
   const canList = access.read_operations.includes("F06-API-010");
+  const canListLots = access.read_operations.includes("F06-API-001");
   const canDetail = access.read_operations.includes("F06-API-011");
   const canAdjustments = access.read_operations.includes("F06-API-016");
   const canCreate = access.write_operations.includes("F06-API-012");
@@ -37,6 +43,7 @@ export function CountsPanel({
   const [adjustments, setAdjustments] = useState<
     Array<{ id: string; status: string; quantity_delta: string }>
   >([]);
+  const [lots, setLots] = useState<LotOption[]>([]);
   const [selected, setSelected] = useState<Count | null>(null);
   const [etag, setEtag] = useState("");
   const [lotId, setLotId] = useState("");
@@ -96,6 +103,16 @@ export function CountsPanel({
         if (owner !== generation.current) return;
         setCounts(result.body.data);
       }
+      if (canListLots) {
+        const result = await countsApi.lots({
+          page: 1,
+          per_page: 50,
+          sort_by: "id",
+          sort_direction: "desc",
+        });
+        if (owner !== generation.current) return;
+        setLots(result.body.data);
+      }
       if (canAdjustments) {
         const result = await countsApi.adjustments({
           page: 1,
@@ -108,11 +125,12 @@ export function CountsPanel({
     } catch (error) {
       if (owner === generation.current) showError(error);
     }
-  }, [canList, canAdjustments, showError]);
+  }, [canList, canListLots, canAdjustments, showError]);
 
   useEffect(() => {
     generation.current++;
     setCounts([]);
+    setLots([]);
     setAdjustments([]);
     setSelected(null);
     setEtag("");
@@ -175,13 +193,30 @@ export function CountsPanel({
       {canCreate && (
         <fieldset>
           <legend>{t("Start a count", "بدء جرد")}</legend>
-          <label>
-            {t("Lot id", "رقم اللوط")}
-            <input
-              value={lotId}
-              onChange={(event) => setLotId(event.target.value)}
-            />
-          </label>
+          {lots.length > 0 ? (
+            <label>
+              {t("Lot", "اللوط")}
+              <select
+                value={lotId}
+                onChange={(event) => setLotId(event.target.value)}
+              >
+                <option value="">{t("Select a lot", "اختر لوطاً")}</option>
+                {lots.map((lot) => (
+                  <option key={lot.id} value={lot.id}>
+                    {lot.internal_code} — {lot.stock.released_qty}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <label>
+              {t("Lot id", "رقم اللوط")}
+              <input
+                value={lotId}
+                onChange={(event) => setLotId(event.target.value)}
+              />
+            </label>
+          )}
           <label>
             {t("Counted quantity", "الكمية المعدودة")}
             <input
