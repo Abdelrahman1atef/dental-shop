@@ -40,6 +40,7 @@ return [
     'ORDER_STATE_CONFLICT' => 'الطلب ليس في حالة تسمح بهذا الإجراء.',
     'NOT_CASH_ON_DELIVERY' => 'تسجيل التحصيل يخص طلبات الدفع عند الاستلام فقط.',
     'PAYMENT_ALREADY_RECORDED' => 'تم تسجيل تحصيل هذا الطلب بالفعل.',
+    'CANCELLATION_POLICY_UNRESOLVED' => 'الإلغاء غير متاح بعد: سياسة الإلغاء والاسترداد لم تُحدد.',
     'SUCCESS' => 'تم بنجاح.',
     'INTERNAL_ERROR' => 'حدث خطأ غير متوقع.',
 ];

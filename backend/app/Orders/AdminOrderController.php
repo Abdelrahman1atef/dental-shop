@@ -130,6 +130,30 @@ final class AdminOrderController
         }, 3);
     }
 
+    /**
+     * F04-API-012, answered rather than absent.
+     *
+     * Cancelling needs the cancellation and refund policy (DG-02), which is not
+     * decided. A route that does not exist would read as an oversight; this one
+     * refuses with a named reason and changes nothing.
+     */
+    public function cancel(Request $request, string $id): Response
+    {
+        $this->identity()->ensureSynthetic();
+        $id = $this->decimalId($id);
+        $this->commandBoundary($request);
+
+        return DB::transaction(function () use ($request, $id): Response {
+            [$user] = $this->authorization->authorize($request, 'F04-API-012', self::OWNER);
+            abort_unless($this->identity()->owner($user), 403);
+            abort_if(DB::table('orders')->where('id', $id)->doesntExist(), 404);
+
+            return response()->json(['status' => false, 'message' => __('api.CANCELLATION_POLICY_UNRESOLVED'),
+                'code' => 'CANCELLATION_POLICY_UNRESOLVED', 'data' => null], 409)
+                ->header('Cache-Control', 'no-store');
+        }, 3);
+    }
+
     public function proof(Request $request, string $id): Response
     {
         $this->identity()->ensureSynthetic();

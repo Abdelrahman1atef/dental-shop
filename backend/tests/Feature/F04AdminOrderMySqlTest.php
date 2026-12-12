@@ -198,6 +198,16 @@ final class F04AdminOrderMySqlTest extends TestCase
         self::assertSame('created', DB::table('orders')->where('id', $orderId)->value('order_state'));
     }
 
+    public function test_cancelling_is_refused_with_a_named_reason(): void
+    {
+        $orderId = $this->order();
+        $this->login($this->ownerGrants(), true);
+
+        $this->command('/orders/'.$orderId.'/cancel', (string) Str::uuid())
+            ->assertStatus(409)->assertJsonPath('code', 'CANCELLATION_POLICY_UNRESOLVED');
+        self::assertSame('confirmed', DB::table('orders')->where('id', $orderId)->value('order_state'));
+    }
+
     #[Group('smoke')]
     public function test_admin_order_smoke(): void
     {

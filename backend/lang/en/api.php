@@ -40,6 +40,7 @@ return [
     'ORDER_STATE_CONFLICT' => 'The order is not in a state that allows this.',
     'NOT_CASH_ON_DELIVERY' => 'Only a cash-on-delivery order records collected cash.',
     'PAYMENT_ALREADY_RECORDED' => 'The cash for this order is already recorded.',
+    'CANCELLATION_POLICY_UNRESOLVED' => 'Cancelling is not available yet: the cancellation and refund policy is not decided.',
     'SUCCESS' => 'Success.',
     'INTERNAL_ERROR' => 'An unexpected error occurred.',
 ];

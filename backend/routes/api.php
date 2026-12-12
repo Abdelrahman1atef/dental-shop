@@ -107,6 +107,7 @@ if (app()->environment('testing') && config('admin_identity.enabled')) {
     Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(AdminOrderController::class)->group(function (): void {
         Route::get('orders', 'index')->name('F04-API-010');
         Route::get('orders/{id}', 'show')->whereNumber('id')->name('F04-API-011');
+        Route::post('orders/{id}/cancel', 'cancel')->whereNumber('id')->name('F04-API-012');
         Route::post('orders/{id}/confirm', 'confirm')->whereNumber('id')->name('F04-API-020');
         Route::get('orders/{id}/payment-proof/content', 'proof')->whereNumber('id')->name('F04-API-021');
         Route::post('orders/{id}/mark-collected', 'markCollected')->whereNumber('id')->name('F04-API-022');
