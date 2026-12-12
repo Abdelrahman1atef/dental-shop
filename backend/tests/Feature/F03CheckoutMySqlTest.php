@@ -227,8 +227,12 @@ final class F03CheckoutMySqlTest extends TestCase
 
     public function test_a_batch_tracked_sku_cannot_be_ordered(): void
     {
-        $this->cartWith(['quantity' => 1], tracking: 'batch');
+        // Quoted while untracked, then the catalogue says otherwise before the
+        // buyer presses the button: the placement has to notice, not trust the
+        // quote it issued a moment ago.
+        $sku = $this->cartWith(['quantity' => 1]);
         $token = $this->quote();
+        DB::table('skus')->where('id', $sku)->update(['tracking_mode' => 'batch']);
 
         $this->place($token)->assertStatus(422)->assertJsonPath('code', 'STOCK_TRACKING_UNSUPPORTED');
         self::assertSame(0, DB::table('orders')->count());
