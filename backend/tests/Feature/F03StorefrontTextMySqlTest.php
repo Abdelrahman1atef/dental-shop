@@ -58,7 +58,7 @@ final class F03StorefrontTextMySqlTest extends TestCase
     public function test_filling_in_a_destination_shows_the_option(): void
     {
         $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041', 'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
-        $this->patch(['payment_option' => ['code' => 'instapay', 'destination' => 'atef@instapay',
+        $this->writeText(['payment_option' => ['code' => 'instapay', 'destination' => 'atef@instapay',
             'instructions' => 'حوّل على الرقم ده وبعت صورة التحويل', 'is_enabled' => true, 'sort_order' => 1]])->assertOk();
 
         $options = $this->customer()['payment_options'];
@@ -70,7 +70,7 @@ final class F03StorefrontTextMySqlTest extends TestCase
     public function test_an_option_cannot_be_switched_on_without_its_destination(): void
     {
         $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041', 'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
-        $this->patch(['payment_option' => ['code' => 'vodafone_cash', 'destination' => null,
+        $this->writeText(['payment_option' => ['code' => 'vodafone_cash', 'destination' => null,
             'instructions' => null, 'is_enabled' => true, 'sort_order' => 2]])->assertStatus(422);
 
         self::assertSame([], DB::table('payment_options')->where('code', 'vodafone_cash')->where('is_enabled', true)->get()->all());
@@ -109,7 +109,7 @@ final class F03StorefrontTextMySqlTest extends TestCase
     public function test_the_refund_policy_is_audited(): void
     {
         $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041', 'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
-        $this->patch(['refund_policy' => 'الاسترجاع خلال ١٤ يوم للمنتجات المقفولة'])->assertOk();
+        $this->writeText(['refund_policy' => 'الاسترجاع خلال ١٤ يوم للمنتجات المقفولة'])->assertOk();
 
         $row = DB::table('audit_events')->where('event_type', 'storefront_text.updated')->first();
         self::assertNotNull($row);
@@ -122,9 +122,9 @@ final class F03StorefrontTextMySqlTest extends TestCase
     public function test_storefront_text_smoke(): void
     {
         $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041', 'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
-        $this->patch(['payment_option' => ['code' => 'vodafone_cash', 'destination' => '01022322742',
+        $this->writeText(['payment_option' => ['code' => 'vodafone_cash', 'destination' => '01022322742',
             'instructions' => 'حوّل على المحفظة', 'is_enabled' => true, 'sort_order' => 2]])->assertOk();
-        $this->patch(['refund_policy' => 'الاسترجاع خلال ١٤ يوم'])->assertOk();
+        $this->writeText(['refund_policy' => 'الاسترجاع خلال ١٤ يوم'])->assertOk();
 
         $text = $this->customer();
         self::assertSame(['instapay', 'vodafone_cash', 'cash_on_delivery'], array_column($text['payment_options'], 'code'),
@@ -148,7 +148,7 @@ final class F03StorefrontTextMySqlTest extends TestCase
         return ['HTTP_IF_MATCH' => $tag];
     }
 
-    private function patch(array $body): TestResponse
+    private function writeText(array $body): TestResponse
     {
         return $this->exchange('PATCH', self::BASE.'/settings/storefront-text', $body, $this->ifMatch());
     }
