@@ -24,7 +24,7 @@ final class IdempotencyGuard
      * @param  callable():array{body:array,status:int,etag:string,result_id:string}  $write
      * @return array{body:array,status:int,etag:string,result_id:string}
      */
-    public function run(string $customerId, string $operation, string $key, array $payload,
+    public function run(string $actorScope, string $operation, string $key, array $payload,
         string $resultType, callable $write): array
     {
         $hash = hash('sha256', json_encode([$operation, $payload], JSON_THROW_ON_ERROR));
