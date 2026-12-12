@@ -365,6 +365,94 @@ final class F06CountMySqlTest extends TestCase
             ->assertStatus(409);
     }
 
+    public function test_the_resolver_differs_from_the_count_maker_and_the_requester(): void
+    {
+        // The count maker is one person, the disputing maker another, and the
+        // requester a third. Each separation clause has to be able to fail.
+        $this->loginMaker(['PERM-10', 'F06-API-012', 'F06-API-014']);
+        $created = $this->exchange('POST', self::BASE.'/stock-counts',
+            ['items' => [['lot_id' => $this->lotId, 'bucket' => 'released', 'counted_qty' => 8]]],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $countId = (string) $created->json('data.id');
+        $lineId = (string) $created->json('data.items.0.id');
+        $submitted = $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/submit', [],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $created->headers->get('ETag')])->assertOk();
+
+        $this->loginMaker(['PERM-10', 'F06-API-021']);
+        $raised = $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/lines/'.$lineId.'/dispute',
+            ['reason' => 'Second counter disagrees'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $submitted->headers->get('ETag')])->assertOk();
+
+        // A third person requests the correction, then tries to resolve the dispute.
+        $this->loginMaker(['PERM-10', 'F06-API-011', 'F06-API-018', 'PERM-11', 'F06-API-022', 'PERM-F06-COUNT-READ']);
+        $current = $this->exchange('GET', self::BASE.'/stock-counts/'.$countId)->assertOk();
+        $requested = $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/adjustments',
+            ['count_line_id' => $lineId, 'reason' => 'Book the variance'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $current->headers->get('ETag')])->assertCreated();
+        $this->exchange('POST', self::BASE.'/stock-count-lines/'.$lineId.'/dispute/resolve',
+            ['resolution' => 'dismiss', 'reason' => 'Resolve my own request'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $raised->headers->get('ETag')])
+            ->assertStatus(403);
+
+        // The count maker cannot resolve either, even holding the checker grant.
+        $this->loginMaker(['PERM-11', 'F06-API-022', 'F06-API-011', 'PERM-F06-COUNT-READ']);
+        $etag = $this->exchange('GET', self::BASE.'/stock-counts/'.$countId)->assertOk()->headers->get('ETag');
+        $this->exchange('POST', self::BASE.'/stock-count-lines/'.$lineId.'/dispute/resolve',
+            ['resolution' => 'dismiss', 'reason' => 'Resolve the count I made'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $etag])
+            ->assertStatus(403);
+        self::assertSame(1, DB::table('stock_count_active_disputes')->count());
+        self::assertSame(1, DB::table('stock_adjustments')->count());
+        self::assertNotNull($requested->json('data.id'));
+    }
+
+    public function test_an_open_dispute_blocks_close_and_a_rejected_correction_still_closes(): void
+    {
+        $this->loginMaker(['PERM-10', 'F06-API-012', 'F06-API-014', 'F06-API-018', 'F06-API-021']);
+        $created = $this->exchange('POST', self::BASE.'/stock-counts',
+            ['items' => [['lot_id' => $this->lotId, 'bucket' => 'released', 'counted_qty' => 8]]],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $countId = (string) $created->json('data.id');
+        $lineId = (string) $created->json('data.items.0.id');
+        $submitted = $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/submit', [],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $created->headers->get('ETag')])->assertOk();
+        $raised = $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/lines/'.$lineId.'/dispute',
+            ['reason' => 'Counter and shelf disagree'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $submitted->headers->get('ETag')])->assertOk();
+
+        // An open dispute blocks the close.
+        $this->loginMaker(['PERM-11', 'F06-API-011', 'F06-API-015', 'PERM-F06-COUNT-READ']);
+        $etag = $this->exchange('GET', self::BASE.'/stock-counts/'.$countId)->assertOk()->headers->get('ETag');
+        $blocked = $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/close', ['reason' => 'Close anyway'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $etag]);
+        $blocked->assertStatus(409);
+        self::assertSame('review', DB::table('stock_counts')->where('id', $countId)->value('status'));
+        self::assertNotNull($raised->json('data.version'));
+
+        // Resolve the dispute, request a correction and reject it: the line records
+        // the rejection and the count still closes, with no movement.
+        $resolved = $this->exchange('POST', self::BASE.'/stock-count-lines/'.$lineId.'/dispute/resolve',
+            ['resolution' => 'dismiss', 'reason' => 'Dispute withdrawn'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $etag])->assertOk();
+        $this->loginMaker(['PERM-10', 'F06-API-011', 'F06-API-018', 'PERM-F06-COUNT-READ']);
+        $makerEtag = $this->exchange('GET', self::BASE.'/stock-counts/'.$countId)->assertOk()->headers->get('ETag');
+        $requested = $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/adjustments',
+            ['count_line_id' => $lineId, 'reason' => 'Book the variance'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $makerEtag])->assertCreated();
+        $this->loginMaker(['PERM-11', 'F06-API-011', 'F06-API-015', 'F06-API-020', 'PERM-F06-COUNT-READ']);
+        $this->exchange('POST', self::BASE.'/stock-adjustments/'.$requested->json('data.id').'/reject',
+            ['reason' => 'Not approved'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $requested->headers->get('ETag')])
+            ->assertOk();
+        $closeEtag = $this->exchange('GET', self::BASE.'/stock-counts/'.$countId)->assertOk()->headers->get('ETag');
+        $closed = $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/close', ['reason' => 'Close'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $closeEtag])->assertOk();
+        self::assertSame('closed', $closed->json('data.status'));
+        self::assertSame('rejected', DB::table('stock_count_line_outcomes')->value('outcome'));
+        self::assertSame(0, DB::table('stock_movements')->count(), 'A rejected correction posts nothing.');
+        self::assertNotNull($resolved->json('data.version'));
+    }
+
     #[Group('smoke')]
     public function test_stage3_count_lifecycle_smoke(): void
     {
