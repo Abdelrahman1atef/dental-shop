@@ -165,3 +165,4 @@ The index check reads this document as the overlay for every identifier below, a
 | `F14-API-041` | `GET /admin/settings/storefront-text` | DR-REF-001, DR-CONTENT-001 |
 | `F14-API-042` | `PATCH /admin/settings/storefront-text` | DR-REF-001, DR-CONTENT-001 |
 | `F14-API-043` | `PATCH /admin/prices/seed` | DR-SEED-001, DR-SEED-003 |
+| `F03-API-010` | `GET /checkout/storefront-text` | DR-REF-001, DR-CONTENT-001, DR-PAY-MANUAL-001 |

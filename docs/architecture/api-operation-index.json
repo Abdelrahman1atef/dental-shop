@@ -3386,6 +3386,18 @@
       "disposition": "controlled",
       "controlledSource": "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md",
       "sourceLine": 309
+    },
+    {
+      "operationId": "F03-API-010",
+      "feature": "F03",
+      "method": "GET",
+      "path": "/checkout/storefront-text",
+      "flags": "P; -",
+      "request": "`{}`",
+      "response": "`StorefrontText` — 200",
+      "guardsAndTraceability": "public read; the payment options he filled in and the refund policy, his words unchanged; an option needing a destination with none is absent; DR-REF-001, DR-CONTENT-001, DR-PAY-MANUAL-001",
+      "disposition": "controlled",
+      "controlledSource": "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md"
     }
   ]
 }
