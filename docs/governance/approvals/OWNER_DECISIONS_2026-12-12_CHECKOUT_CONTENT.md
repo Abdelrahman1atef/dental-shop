@@ -43,6 +43,17 @@ He was answering three questions put to him at 14:20 local time: which countries
 
 **Not decided by this:** the words themselves, which he writes. Demo data is not publication: seeding demo products opens no publication gate, and DG-01, the price activation rules and the owner-only approval on a price are untouched by it.
 
+### 16. The catalogue is seed data
+
+**His words:**
+
+> لا خليها كلها من seed من مواقعد بنفس الفكره كدا 
+> و بردو لو لقيت افكار ui و خدمات همو بيقدموها ابقا عرفنى
+
+**Reading (agent's, not his):** the catalogue is seeded as real seed data rather than as a placeholder that has to be replaced: products, SKUs and their prices go in as first-class seed rows, so a re-seed is repeatable and the same rows come back. The second line is a standing request rather than a decision about this sequence: when comparable dental-supply commerce is looked at, the UI ideas and the services those businesses offer come back to him for him to choose from, not into the build as an agent's pick.
+
+**Not decided by this:** the products, the prices and the images themselves. Seed data is still not publication, and no price activation follows from seeding one.
+
 ## What this does not authorize
 
 No checkout, no order placement, no payment of any kind, no automatic verification of a transfer, no publication of the catalogue, and no change to who approves what. DG-01, DG-03, DG-04, DG-05, DG-06 and DG-07 remain open, as do DEP-005, DEP-006, DEP-007, DEP-011, DEP-014, DEP-015, DEP-021, DEP-022, DEP-024, DEP-025, DEP-034 and DEP-038. DEP-006, the payment provider and its terms, stays deferred exactly as item 1 recorded it.
