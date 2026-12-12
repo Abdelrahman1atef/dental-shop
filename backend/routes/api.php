@@ -43,6 +43,7 @@ Route::middleware(AuthenticateCustomer::class)->group(function (): void {
         Route::delete('cart/items/{skuId}', 'deleteItem')->whereNumber('skuId')->name('F03-API-004');
     });
     Route::post('checkout/preview', [CheckoutController::class, 'preview'])->name('F03-API-007');
+    Route::post('orders', [CheckoutController::class, 'place'])->name('F03-API-008');
 });
 
 // The country selector has to work before a customer signs in, and the answer

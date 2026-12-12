@@ -39,6 +39,51 @@ final class CheckoutController
             ->header('Cache-Control', 'no-store');
     }
 
+
+    public function place(Request $request): Response
+    {
+        $this->boundary($request);
+        $this->jsonBody($request);
+        $body = json_decode((string) $request->getContent(), true);
+        abort_unless(is_array($body), 400);
+        abort_unless(array_diff(array_keys($body),
+            ['cart_version', 'quote_token', 'address', 'payment_method']) === [], 422);
+
+        $version = $body['cart_version'] ?? null;
+        abort_unless(is_int($version) && $version >= 1, 422);
+        $method = $body['payment_method'] ?? null;
+        abort_unless(in_array($method, ['cod', 'online'], true), 422);
+        $token = $body['quote_token'] ?? null;
+        abort_unless(is_string($token) && $token !== '' && strlen($token) <= 4096, 422);
+        $address = $this->address($body['address'] ?? null);
+
+        $result = $this->checkout->place($this->customerId($request),
+            ['cart_version' => $version, 'payment_method' => $method, 'quote_token' => $token,
+                'address' => $address], $this->key($request));
+
+        return $this->send($result);
+    }
+
+    /** @param array{body:array,status:int,etag:string} $result */
+    private function send(array $result): Response
+    {
+        $response = response()->json($result['body'], $result['status'])->header('Cache-Control', 'no-store');
+        if ($result['etag'] !== '') {
+            $response->header('ETag', $result['etag']);
+        }
+
+        return $response;
+    }
+
+    private function key(Request $request): string
+    {
+        $key = $request->header('Idempotency-Key');
+        abort_unless(count($request->headers->all('Idempotency-Key')) === 1 && is_string($key)
+            && preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/i', $key), 400);
+
+        return strtolower($key);
+    }
+
     /** @return array<string,string|null> */
     private function address(mixed $value): array
     {

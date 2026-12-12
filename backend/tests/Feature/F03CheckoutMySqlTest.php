@@ -133,6 +133,102 @@ final class F03CheckoutMySqlTest extends TestCase
         $this->preview(['address' => $this->address(['country_code' => 'EG'])])->assertStatus(422);
     }
 
+
+    public function test_placing_a_cod_order_confirms_it_and_consumes_the_cart(): void
+    {
+        $sku = $this->cartWith(['quantity' => 2]);
+
+        $order = $this->place($this->quote())->assertStatus(201)->json('data');
+
+        self::assertNull($order['payment'], 'No payment record is written in this sequence.');
+        self::assertSame('confirmed', $order['order']['order_state']);
+        self::assertSame('unpaid', $order['order']['payment_state']);
+        self::assertSame('not_dispatched', $order['order']['delivery_state']);
+        self::assertNotNull($order['order']['confirmed_at']);
+        self::assertNotNull($order['order']['self_cancel_until']);
+        self::assertSame('200.00', $order['order']['grand_total']);
+        self::assertNull($order['order']['delivery_fee']);
+        self::assertSame('none', $order['order']['refund_state']);
+        self::assertSame([], $order['order']['allowed_actions']);
+        self::assertSame(2, $order['order']['items'][0]['quantity']);
+        self::assertSame('100.00', $order['order']['items'][0]['unit_price']);
+        self::assertSame('200.00', $order['order']['items'][0]['line_total']);
+        self::assertSame((string) $sku, $order['order']['items'][0]['sku_id']);
+        self::assertSame('DK', $order['order']['address']['region_code']);
+        self::assertNotNull($order['order']['address']['region_label']);
+        self::assertSame('ordered', DB::table('carts')->where('customer_id', $this->customerId)->value('state'));
+        self::assertSame(1, DB::table('orders')->where('customer_id', $this->customerId)->count());
+    }
+
+    public function test_placing_an_online_order_waits_for_confirmation(): void
+    {
+        $this->cartWith(['quantity' => 1]);
+
+        $order = $this->place($this->quote(['payment_method' => 'online']),
+            ['payment_method' => 'online'])->assertStatus(201)->json('data.order');
+
+        self::assertSame('created', $order['order_state'], 'A transfer order is real only when the owner confirms it.');
+        self::assertSame('pending', $order['payment_state']);
+        self::assertNull($order['confirmed_at']);
+        self::assertNull($order['self_cancel_until'], 'The thirty-minute window belongs to a confirmed COD order.');
+    }
+
+    public function test_a_quote_for_another_address_is_refused(): void
+    {
+        $this->cartWith(['quantity' => 1]);
+        $token = $this->quote();
+
+        $this->place($token, ['address' => $this->address(['street_details' => 'شارع آخر 5'])])
+            ->assertStatus(422)->assertJsonPath('code', 'QUOTE_INVALID');
+        self::assertSame(0, DB::table('orders')->count());
+    }
+
+    public function test_a_price_that_moved_after_the_quote_is_refused(): void
+    {
+        $sku = $this->cartWith(['quantity' => 1]);
+        $token = $this->quote();
+        DB::table('skus')->where('id', $sku)->update(['current_price' => '120.00']);
+
+        $this->place($token)->assertStatus(409)->assertJsonPath('code', 'PRICE_CHANGED');
+        self::assertSame(0, DB::table('orders')->count(), 'Nothing is written for a price the buyer did not assent to.');
+    }
+
+    public function test_a_replayed_place_does_not_create_a_second_order(): void
+    {
+        $this->cartWith(['quantity' => 1]);
+        $token = $this->quote();
+        $key = (string) Str::uuid();
+        $headers = $this->headers(['HTTP_IDEMPOTENCY_KEY' => $key]);
+
+        $first = $this->post('/api/v1/orders', $this->body($token), $headers)->assertStatus(201);
+        $replay = $this->post('/api/v1/orders', $this->body($token), $headers)->assertStatus(201);
+
+        self::assertSame($first->json('data.order.id'), $replay->json('data.order.id'));
+        self::assertSame(1, DB::table('orders')->count());
+        self::assertSame(1, DB::table('order_lines')->count());
+        self::assertSame((string) $first->json('data.order.id'),
+            (string) DB::table('idempotency_records')->where('operation', 'F03-API-008')->value('result_id'));
+    }
+
+    public function test_a_place_without_a_key_is_refused(): void
+    {
+        $this->cartWith(['quantity' => 1]);
+        $token = $this->quote();
+
+        $this->call('POST', '/api/v1/orders', [], $this->cookies(), [], $this->server(),
+            json_encode($this->body($token), JSON_THROW_ON_ERROR))->assertStatus(400);
+        self::assertSame(0, DB::table('orders')->count());
+    }
+
+    public function test_a_batch_tracked_sku_cannot_be_ordered(): void
+    {
+        $this->cartWith(['quantity' => 1], tracking: 'batch');
+        $token = $this->quote();
+
+        $this->place($token)->assertStatus(422)->assertJsonPath('code', 'STOCK_TRACKING_UNSUPPORTED');
+        self::assertSame(0, DB::table('orders')->count());
+    }
+
     #[Group('smoke')]
     public function test_checkout_smoke(): void
     {
@@ -148,13 +244,32 @@ final class F03CheckoutMySqlTest extends TestCase
     /** @param array<string,mixed> $overrides */
     private function preview(array $overrides = []): TestResponse
     {
-        return $this->post('/api/v1/checkout/preview', $overrides + $this->body(), $this->headers());
+        // The preview input has no quote token; that is the placement's input.
+        $body = array_diff_key($overrides + $this->body(), ['quote_token' => true]);
+
+        return $this->post('/api/v1/checkout/preview', $body, $this->headers());
+    }
+
+
+    private function quote(array $overrides = []): string
+    {
+        $token = $this->preview($overrides)->assertOk()->json('data.quote_token');
+        self::assertIsString($token);
+
+        return $token;
+    }
+
+    /** @param array<string,mixed> $overrides */
+    private function place(string $token, array $overrides = []): TestResponse
+    {
+        return $this->post('/api/v1/orders', $overrides + $this->body($token), $this->headers());
     }
 
     /** @return array<string,mixed> */
-    private function body(): array
+    private function body(?string $token = null): array
     {
-        return ['cart_version' => $this->version(), 'payment_method' => 'cod', 'address' => $this->address()];
+        return ['cart_version' => $this->version(), 'quote_token' => $token, 'payment_method' => 'cod',
+            'address' => $this->address()];
     }
 
     /** @return array<string,string|null> */
@@ -170,10 +285,11 @@ final class F03CheckoutMySqlTest extends TestCase
     }
 
     /** A cart holding one line, returned as the sku id. */
-    private function cartWith(array $line, bool $published = true, string $price = '100.00'): string
+    private function cartWith(array $line, bool $published = true, string $price = '100.00',
+        string $tracking = 'untracked'): string
     {
         $this->post('/api/v1/cart', [], $this->headers())->assertStatus(201);
-        $sku = $this->seededSku(published: $published, price: $price);
+        $sku = $this->seededSku(published: $published, price: $price, tracking: $tracking);
         $this->put('/api/v1/cart/items/'.$sku, $line,
             $this->headers(['HTTP_IF_MATCH' => $this->tag()]))->assertOk();
 
@@ -185,7 +301,8 @@ final class F03CheckoutMySqlTest extends TestCase
         return '"v'.$this->version().'-cart"';
     }
 
-    private function seededSku(bool $published = true, string $price = '100.00'): string
+    private function seededSku(bool $published = true, string $price = '100.00',
+        string $tracking = 'untracked'): string
     {
         $categoryId = DB::table('categories')->insertGetId(['name_ar' => 'تصنيف', 'name_en' => 'Category',
             'active' => true, 'version' => 1, 'created_at' => now(), 'updated_at' => now()]);
@@ -193,7 +310,7 @@ final class F03CheckoutMySqlTest extends TestCase
         return (string) DB::table('skus')->insertGetId(['category_id' => $categoryId,
             'sku_code' => 'SKU-'.Str::upper(Str::random(8)), 'public_id' => (string) Str::ulid(),
             'name_ar' => 'منتج', 'name_en' => 'Product', 'pack_variant' => 'box',
-            'tracking_mode' => 'untracked', 'expiry_required' => false,
+            'tracking_mode' => $tracking, 'expiry_required' => false,
             'publication_status' => $published ? 'published' : 'draft',
             'seed_batch' => 'seed-2026-12-12', 'current_price' => $price, 'currency' => 'EGP', 'version' => 1,
             'created_at' => now(), 'updated_at' => now()]);

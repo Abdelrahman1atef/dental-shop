@@ -35,6 +35,7 @@ return [
     'DELIVERY_AREA_UNAVAILABLE' => 'We do not deliver to this area yet.',
     'QUOTE_INVALID' => 'This checkout quote is no longer valid. Review your cart and try again.',
     'PAYMENT_PROOF_EXISTS' => 'A transfer screenshot is already attached to this order.',
+    'STOCK_TRACKING_UNSUPPORTED' => 'This product is tracked in batches, which this checkout cannot reserve yet.',
     'SUCCESS' => 'Success.',
     'INTERNAL_ERROR' => 'An unexpected error occurred.',
 ];

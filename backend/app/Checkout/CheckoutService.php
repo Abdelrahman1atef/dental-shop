@@ -4,8 +4,11 @@ namespace App\Checkout;
 
 use App\Cart\CartProjection;
 use App\Cart\CartService;
+use App\Idempotency\IdempotencyGuard;
 use App\Settings\DeliveryCoverageProjection;
 use App\Settings\StorefrontTextProjection;
+use Illuminate\Support\Str;
+use Illuminate\Support\Facades\DB;
 
 /**
  * F03-API-007, the checkout preview.
@@ -27,7 +30,10 @@ use App\Settings\StorefrontTextProjection;
  */
 final class CheckoutService
 {
-    public function __construct(private readonly CartService $carts) {}
+    public function __construct(
+        private readonly CartService $carts,
+        private readonly IdempotencyGuard $idempotency,
+    ) {}
 
     /** @param array{cart_version:int,payment_method:string,address:array<string,mixed>} $input */
     public function preview(string $customerId, array $input): array
@@ -97,6 +103,140 @@ final class CheckoutService
         }
 
         return null;
+    }
+
+
+    /**
+     * F03-API-008, placing the order.
+     *
+     * The quote is re-checked under the cart lock: the version must still be the
+     * one quoted, every line must still be orderable at the price the buyer
+     * assented to, and the total must still be the quoted total. Anything else is
+     * refused rather than charged, which is what "no auto price assent" means at
+     * the moment money would change hands.
+     *
+     * A cash-on-delivery order is confirmed by this single successful checkout
+     * (DR-GAP14-COD-001) and starts its thirty-minute self-cancellation window; a
+     * transfer order waits for the owner's confirmation and its payment state says
+     * so. No payment record is written: DEP-006 keeps the provider integration out
+     * of this sequence, so `payment` is null.
+     *
+     * @param  array{cart_version:int,payment_method:string,quote_token:string,address:array<string,mixed>}  $input
+     * @return array{body:array,status:int,etag:string,result_id:string}
+     */
+    public function place(string $customerId, array $input, string $key): array
+    {
+        return $this->idempotency->run($customerId, 'F03-API-008', $key, [
+            'cart_version' => $input['cart_version'], 'payment_method' => $input['payment_method'],
+            'address_digest' => self::digest($input['address']),
+            'quote_token' => hash('sha256', $input['quote_token']),
+        ], 'order', fn (): array => $this->writeOrder($customerId, $input));
+    }
+
+    /** @param array<string,mixed> $input */
+    private function writeOrder(string $customerId, array $input): array
+    {
+        $quote = CheckoutQuote::read($input['quote_token']);
+        if ($quote === null || $quote['payment_method'] !== $input['payment_method']
+            || ! hash_equals((string) $quote['address_digest'], self::digest($input['address']))) {
+            self::refuse(422, 'QUOTE_INVALID');
+        }
+        $region = self::openRegion($input['address']['region_code']);
+        if ($region === null) {
+            self::refuse(422, 'DELIVERY_AREA_UNAVAILABLE');
+        }
+
+        $orderId = DB::transaction(function () use ($customerId, $input, $quote, $region): int {
+            DB::table('customers')->where('id', $customerId)->lockForUpdate()->first();
+            $cart = DB::table('carts')->where('customer_id', $customerId)
+                ->where('state', 'active')->lockForUpdate()->first();
+            abort_unless($cart, 404);
+            if ((int) $cart->version !== (int) $quote['cart_version']
+                || (int) $cart->version !== $input['cart_version']) {
+                self::refuse(409, 'CART_VERSION_CONFLICT');
+            }
+
+            $view = CartProjection::cart($cart);
+            if ($view['subtotal'] === null || $view['subtotal'] !== (string) $quote['subtotal']) {
+                self::refuse(409, 'CART_VERSION_CONFLICT');
+            }
+            foreach ($view['items'] as $item) {
+                // The refusal names the reason, so the client can tell a buyer to
+                // re-confirm a price rather than only telling them to reload.
+                if (! $item['is_purchasable'] || $item['issues'] !== []) {
+                    self::refuse(409, (string) ($item['issues'][0] ?? 'CART_VERSION_CONFLICT'));
+                }
+                if ($item['unit_price'] !== $item['last_seen_unit_price']) {
+                    self::refuse(409, 'PRICE_CHANGED');
+                }
+            }
+
+            $skus = DB::table('skus')->whereIn('id', array_column($view['items'], 'sku_id'))->get()->keyBy('id');
+            foreach ($skus as $sku) {
+                // A tracked SKU would need a reservation against a lot, and the
+                // reservations table is contracted but not built; refusing is
+                // honest, silently selling stock we cannot hold is not.
+                if ($sku->tracking_mode === 'batch') {
+                    self::refuse(422, 'STOCK_TRACKING_UNSUPPORTED');
+                }
+            }
+
+            $now = now();
+            $cash = $input['payment_method'] === 'cod';
+            $facts = array_map(static fn (array $item): string => $item['sku_id'].':'.$item['unit_price'].':'.$item['quantity'],
+                $view['items']);
+            sort($facts);
+            $label = app()->getLocale() === 'ar' ? $region['name_ar'] : $region['name_en'];
+
+            $orderId = (int) DB::table('orders')->insertGetId([
+                'created_at' => $now, 'updated_at' => $now,
+                'order_number' => 'ORD-'.strtoupper((string) Str::ulid()),
+                'public_id' => (string) Str::ulid(),
+                'customer_id' => $customerId, 'cart_id' => $cart->id,
+                'payment_method' => $input['payment_method'],
+                'order_state' => $cash ? 'confirmed' : 'created',
+                'payment_state' => $cash ? 'unpaid' : 'pending',
+                'delivery_state' => 'not_dispatched',
+                'confirmed_at' => $cash ? $now : null,
+                'self_cancel_until' => $cash ? $now->copy()->addMinutes(30) : null,
+                'subtotal' => $view['subtotal'], 'discount_total' => '0.00',
+                'tax_total' => null, 'delivery_fee' => null, 'grand_total' => $view['subtotal'],
+                'currency' => 'EGP',
+                'price_assent_hash' => hash('sha256', json_encode([$quote['nonce'], $facts], JSON_THROW_ON_ERROR)),
+                'price_assented_at' => $now, 'current_revision' => 1, 'version' => 1]);
+
+            DB::table('order_addresses')->insert(['created_at' => $now, 'order_id' => $orderId, 'revision' => 1,
+                'recipient_name' => $input['address']['recipient_name'], 'mobile' => $input['address']['mobile'],
+                'street_details' => $input['address']['street_details'],
+                'region_code' => $input['address']['region_code'], 'region_label' => $label,
+                'delivery_notes' => $input['address']['delivery_notes']]);
+
+            foreach ($view['items'] as $item) {
+                $sku = $skus->get($item['sku_id']);
+                DB::table('order_lines')->insert(['created_at' => $now, 'order_id' => $orderId,
+                    'sku_id' => $item['sku_id'], 'line_key' => (string) Str::ulid(), 'revision' => 1,
+                    'sku_code_snapshot' => (string) $sku->sku_code, 'name_ar_snapshot' => (string) $sku->name_ar,
+                    'name_en_snapshot' => (string) $sku->name_en, 'pack_snapshot' => (string) $sku->pack_variant,
+                    'quantity' => (int) $item['quantity'], 'unit_price' => (string) $item['unit_price'],
+                    'discount_amount' => '0.00', 'tax_amount' => null, 'line_total' => (string) $item['line_total']]);
+            }
+
+            DB::table('carts')->where('id', $cart->id)->update(['state' => 'ordered',
+                'version' => (int) $cart->version + 1, 'updated_at' => $now]);
+
+            return $orderId;
+        }, 3);
+
+        return ['body' => ['status' => true, 'message' => '',
+            'data' => ['order' => CheckoutProjection::order($orderId), 'payment' => null]],
+        'status' => 201, 'etag' => '', 'result_id' => (string) $orderId];
+    }
+
+    /** @return never */
+    private static function refuse(int $status, string $code): void
+    {
+        abort(response()->json(['status' => false, 'message' => __('api.'.$code),
+            'code' => $code, 'data' => null], $status)->header('Cache-Control', 'no-store'));
     }
 
     /** @param array<string,mixed> $address */
