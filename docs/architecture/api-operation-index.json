@@ -533,17 +533,6 @@
       "sourceLine": 308
     },
     {
-      "operationId": "F03-API-005",
-      "feature": "F03",
-      "method": "GET",
-      "path": "/checkout/delivery-areas",
-      "flags": "C; -",
-      "request": "`{}`",
-      "response": "`DeliveryArea[]0` — 200",
-      "guardsAndTraceability": "configured lawful zones only; DG-03, empty not fake coverage; FR-ACC-002; DG-03",
-      "sourceLine": 309
-    },
-    {
       "operationId": "F03-API-006",
       "feature": "F03",
       "method": "GET",
@@ -3240,6 +3229,163 @@
       "guardsAndTraceability": "PERM-05 plus exact operation capability, current finance MFA and F07-002 or F07-007 bound-parent read; corrected D-F14-PROC-01/02; DEP-017 open; F06 types require PERM-F06-EVIDENCE-READ and exact same-role F06-005/F06-002 parent read; actor/session binding and expiry preserved; evidence ID alone grants no content access",
       "sourceLine": 0,
       "controlledSource": "development/F07_STAGE_01_PREREQUISITES_PROPOSED.md"
+    },
+    {
+      "operationId": "F14-API-037",
+      "feature": "F14",
+      "method": "GET",
+      "path": "/admin/settings/tax",
+      "flags": "A; -",
+      "request": "`{}`",
+      "response": "`TaxSetting` — 200",
+      "guardsAndTraceability": "read only; one setting, keyed tax; PERM-F14-TAX-SETTING-READ; DR-PRC-PAY-001",
+      "disposition": "controlled",
+      "controlledSource": "development/F14_TAX_SETTING_PROPOSED.md"
+    },
+    {
+      "operationId": "F14-API-038",
+      "feature": "F14",
+      "method": "PATCH",
+      "path": "/admin/settings/tax",
+      "flags": "A; I,V",
+      "request": "`{label:s80,rate_percent?:decimal|null,note?:s500|null}`",
+      "response": "`TaxSetting` — 200",
+      "guardsAndTraceability": "owner-only write; If-Match; Idempotency-Key; no computation; DR-PRC-PAY-001",
+      "disposition": "controlled",
+      "controlledSource": "development/F14_TAX_SETTING_PROPOSED.md"
+    },
+    {
+      "operationId": "F14-API-039",
+      "feature": "F14",
+      "method": "GET",
+      "path": "/admin/delivery-coverage",
+      "flags": "A; -",
+      "request": "`{}`",
+      "response": "`DeliveryCoverage` — 200",
+      "guardsAndTraceability": "read only; ETag; PERM-F03-DELIVERY-READ; DR-DLV-001/003",
+      "disposition": "controlled",
+      "controlledSource": "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md"
+    },
+    {
+      "operationId": "F14-API-040",
+      "feature": "F14",
+      "method": "PUT",
+      "path": "/admin/delivery-coverage",
+      "flags": "A; V",
+      "request": "`{countries:[{code,name_ar,name_en,is_open,sort_order,regions:[...]}]}`",
+      "response": "`DeliveryCoverage` — 200",
+      "guardsAndTraceability": "full replace under If-Match; omitted places closed not deleted; one audit row per changed switch; PERM-F03-DELIVERY-WRITE; DR-DLV-001/003",
+      "disposition": "controlled",
+      "controlledSource": "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md"
+    },
+    {
+      "operationId": "F14-API-041",
+      "feature": "F14",
+      "method": "GET",
+      "path": "/admin/settings/storefront-text",
+      "flags": "A; -",
+      "request": "`{}`",
+      "response": "`StorefrontText` — 200",
+      "guardsAndTraceability": "read only; ETag; PERM-F03-STOREFRONT-TEXT-READ; DR-REF-001/DR-CONTENT-001",
+      "disposition": "controlled",
+      "controlledSource": "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md"
+    },
+    {
+      "operationId": "F14-API-042",
+      "feature": "F14",
+      "method": "PATCH",
+      "path": "/admin/settings/storefront-text",
+      "flags": "A; I,V",
+      "request": "`{payment_options:[...],refund_policy:s4000}`",
+      "response": "`StorefrontText` — 200",
+      "guardsAndTraceability": "owner-only write under If-Match; audited; DR-REF-001/DR-CONTENT-001",
+      "disposition": "controlled",
+      "controlledSource": "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md"
+    },
+    {
+      "operationId": "F14-API-043",
+      "feature": "F14",
+      "method": "PATCH",
+      "path": "/admin/prices/seed",
+      "flags": "A; I,V",
+      "request": "`{sku_id:decimal,price:money,reason:s200}`",
+      "response": "`SeedPrice` — 200",
+      "guardsAndTraceability": "owner-only pilot edit of a seeded price; If-Match; Idempotency-Key; audited; touches no F10 record; DR-SEED-001/DR-SEED-003",
+      "disposition": "controlled",
+      "controlledSource": "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md"
+    },
+    {
+      "operationId": "F03-API-009",
+      "feature": "F03",
+      "method": "POST",
+      "path": "/orders/{id}/payment-proof",
+      "flags": "C; I",
+      "request": "`multipart image`",
+      "response": "`PaymentProof` — 201",
+      "guardsAndTraceability": "own order only; one image, size and type checked; stored privately; never marks anything paid; DR-PAY-MANUAL-001",
+      "disposition": "controlled",
+      "controlledSource": "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md"
+    },
+    {
+      "operationId": "F04-API-020",
+      "feature": "F04",
+      "method": "POST",
+      "path": "/admin/orders/{id}/confirm",
+      "flags": "A; I",
+      "request": "`{}`",
+      "response": "`Order` — 200",
+      "guardsAndTraceability": "owner-only; the only exit from awaiting_customer_confirmation; Idempotency-Key; audited; DR-NOTIFY-001",
+      "disposition": "controlled",
+      "controlledSource": "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md"
+    },
+    {
+      "operationId": "F04-API-021",
+      "feature": "F04",
+      "method": "GET",
+      "path": "/admin/orders/{id}/payment-proof/content",
+      "flags": "A; -",
+      "request": "`{}`",
+      "response": "binary image — 200",
+      "guardsAndTraceability": "owner-only read of the stored proof; no customer read through this path; DR-PAY-MANUAL-001",
+      "disposition": "controlled",
+      "controlledSource": "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md"
+    },
+    {
+      "operationId": "F04-API-022",
+      "feature": "F04",
+      "method": "POST",
+      "path": "/admin/orders/{id}/mark-collected",
+      "flags": "A; I",
+      "request": "`{}`",
+      "response": "`Order` — 200",
+      "guardsAndTraceability": "owner-only; COD only; the only writer of payment_state on a COD order; Idempotency-Key; audited; DR-PAY-COD-001",
+      "disposition": "controlled",
+      "controlledSource": "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md"
+    },
+    {
+      "operationId": "F04-API-023",
+      "feature": "F04",
+      "method": "POST",
+      "path": "/admin/orders/{id}/return-received",
+      "flags": "A; I",
+      "request": "`{outcome:enum(intact,damaged),reason:s200}`",
+      "response": "`Order` — 200",
+      "guardsAndTraceability": "owner-only; records the physical return; stock moves through the existing adjustment path, never here; DR-PAY-COD-002",
+      "disposition": "controlled",
+      "controlledSource": "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md"
+    },
+    {
+      "operationId": "F03-API-005",
+      "feature": "F03",
+      "method": "GET",
+      "path": "/checkout/delivery-areas",
+      "flags": "P; -",
+      "request": "`{}`",
+      "response": "`DeliveryArea[]0` — 200",
+      "guardsAndTraceability": "configured lawful zones only; DG-03, empty not fake coverage; FR-ACC-002; DG-03; public read by controlled delta, same method, path and response as the approved row",
+      "disposition": "controlled",
+      "controlledSource": "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md",
+      "sourceLine": 309
     }
   ]
 }

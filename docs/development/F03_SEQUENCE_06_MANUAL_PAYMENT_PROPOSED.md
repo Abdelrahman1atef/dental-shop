@@ -3,6 +3,8 @@
 **Status:** design proposal, revised after review. Nothing here is implemented.
 **Supersedes in part:** `docs/development/F03_SEQUENCE_06_PREREQUISITES_PROPOSED.md`.
 
+**Authority:** the operation identifiers in section 5 are declared here as a controlled delta under DR-PRC-PAY-001 (the manual payment path), DR-PAY-COD-001 and DR-PAY-COD-002 (cash on delivery and the refused delivery), DR-NOTIFY-001 (his confirmation), DR-REF-001 and DR-CONTENT-001 (the storefront text), DR-SEED-001 and DR-SEED-003 (the pilot price edit). This document is the overlay the index check reads for them.
+
 ## 1. What the owner decided
 
 | His answer | Record | What it settles here |
@@ -136,3 +138,30 @@ The write-off concession does not travel: it covers the second signature on a st
 **Cash on delivery is in scope, bounded by what is already decided.** DR-GAP14-COD-001 fixes single confirmation, stock reservation, price lock and the 30-minute self-cancellation, so a COD order follows those and nothing parallel is invented. This sequence adds three things for it: the `cash_on_delivery` option, `F04-API-022` to record the cash, and `F04-API-023` for the return of a refused order, whose stock outcome DR-PAY-COD-002 decided. DEP-007 keeps the settlement and reconciliation questions, so the cash is not reconciled here.
 
 It claims no separation of duties: the confirmation is owner-only and he is the only admin (item 9), so it is not a second-approver control. And it designs no coverage-failure experience: DG-03's second half, what a customer sees when their address is not covered, stays open.
+
+## 11. The operation index for this delta
+
+The index check reads this document as the overlay for every identifier below, and each line names the decision row that authorizes it.
+
+### The one controlled change to an approved row: `F03-API-005` audience
+
+`F03-API-005` `GET /checkout/delivery-areas` is approved in S02 as a customer-audience read (`C; -`). This delta declares it **public** (`P; -`), and the index therefore carries this document as its overlay instead of the S02 table.
+
+- **What changes:** the audience only. Same method, same path, same response shape, same rule that only switched-on places are returned.
+- **Why:** the country selector has to work before a customer signs in, and the answer carries no personal data — it is the list of places the owner switched on, nothing else.
+- **Authority:** FR-ACC-002 and the coverage decision itself (DR-DLV-001, DR-DLV-003). It is not a product decision and does not need one: no customer data is read or returned, and no gate is opened.
+- **How it is reversed:** move the route inside the customer-authentication group, change the record's flags back to `C; -`, and drop the `controlledSource` so the S02 row governs again. One route line and one index record, no schema and no data.
+
+| Operation | Method and path | Decision |
+|---|---|---|
+| `F03-API-005` | `GET /checkout/delivery-areas` | DR-DLV-001, DR-DLV-003 |
+| `F03-API-009` | `POST /orders/{id}/payment-proof` | DR-PAY-MANUAL-001 |
+| `F04-API-020` | `POST /admin/orders/{id}/confirm` | DR-NOTIFY-001 |
+| `F04-API-021` | `GET /admin/orders/{id}/payment-proof/content` | DR-PAY-MANUAL-001 |
+| `F04-API-022` | `POST /admin/orders/{id}/mark-collected` | DR-PAY-COD-001 |
+| `F04-API-023` | `POST /admin/orders/{id}/return-received` | DR-PAY-COD-002 |
+| `F14-API-039` | `GET /admin/delivery-coverage` | DR-DLV-001, DR-DLV-003 |
+| `F14-API-040` | `PUT /admin/delivery-coverage` | DR-DLV-001, DR-DLV-003 |
+| `F14-API-041` | `GET /admin/settings/storefront-text` | DR-REF-001, DR-CONTENT-001 |
+| `F14-API-042` | `PATCH /admin/settings/storefront-text` | DR-REF-001, DR-CONTENT-001 |
+| `F14-API-043` | `PATCH /admin/prices/seed` | DR-SEED-001, DR-SEED-003 |
