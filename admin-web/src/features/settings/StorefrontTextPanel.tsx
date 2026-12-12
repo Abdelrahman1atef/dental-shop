@@ -55,7 +55,9 @@ export function StorefrontTextPanel({
         await onAuthorizationFailure?.();
         return;
       }
-      setError(t("Could not load the storefront text.", "تعذر تحميل نصوص المتجر."));
+      setError(
+        t("Could not load the storefront text.", "تعذر تحميل نصوص المتجر."),
+      );
     }
   }, [apply, onAuthorizationFailure, t]);
 
@@ -104,7 +106,8 @@ export function StorefrontTextPanel({
         {
           payment_option: {
             code: option.code,
-            destination: option.destination === null ? null : option.destination,
+            destination:
+              option.destination === null ? null : option.destination,
             instructions: option.instructions,
             is_enabled: option.is_enabled,
             sort_order: option.sort_order,
@@ -122,7 +125,9 @@ export function StorefrontTextPanel({
         await onAuthorizationFailure?.();
         return;
       }
-      setError(t("Could not save the payment option.", "تعذر حفظ طريقة الدفع."));
+      setError(
+        t("Could not save the payment option.", "تعذر حفظ طريقة الدفع."),
+      );
     } finally {
       setBusy(false);
     }

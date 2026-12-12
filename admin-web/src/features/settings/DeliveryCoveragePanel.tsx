@@ -42,7 +42,9 @@ export function DeliveryCoveragePanel({
         await onAuthorizationFailure?.();
         return;
       }
-      setError(t("Could not load the delivery areas.", "تعذر تحميل مناطق التوصيل."));
+      setError(
+        t("Could not load the delivery areas.", "تعذر تحميل مناطق التوصيل."),
+      );
     }
   }, [onAuthorizationFailure, t]);
 
@@ -110,10 +112,16 @@ export function DeliveryCoveragePanel({
     setCountries((rows) =>
       rows === null
         ? rows
-        : rows.map((row) => (row.code === code ? { ...row, is_open: isOpen } : row)),
+        : rows.map((row) =>
+            row.code === code ? { ...row, is_open: isOpen } : row,
+          ),
     );
 
-  const toggleRegion = (countryCode: string, regionCode: string, isOpen: boolean) =>
+  const toggleRegion = (
+    countryCode: string,
+    regionCode: string,
+    isOpen: boolean,
+  ) =>
     setCountries((rows) =>
       rows === null
         ? rows
