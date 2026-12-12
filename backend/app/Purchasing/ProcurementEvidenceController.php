@@ -265,7 +265,7 @@ final class ProcurementEvidenceController
                 ? [$operation === 'F14-API-034' ? 'F06-API-006' : 'F06-API-005']
                 : ($type === 'qc_inspection_record' ? [$operation === 'F14-API-034' ? 'F06-API-007' : 'F06-API-005']
                     : [$operation === 'F14-API-034' ? 'F06-API-008' : 'F06-API-002']))
-            : ($parentRead === null ? [] : [$parentRead]);
+            : ($parentRead === null ? [] : [$parentRead]));
 
         [$user, $session] = $this->authorization->authorize($request, $operation, $permissions,
             $parentOperations, $type === 'po_owner_decision', true, in_array($type, ['receipt_source_document', 'qc_inspection_record', 'lot_hold_reason'], true));
