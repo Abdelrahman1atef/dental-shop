@@ -177,6 +177,59 @@ it("submits an open count with the current etag", async () => {
   expect(ifMatch).toBe('"v3-stock-count-7-v1"');
 });
 
+it("creates a count from the lot list with a fresh idempotency key", async () => {
+  await english();
+  vi.spyOn(countsApi, "counts").mockResolvedValue(listPage("review") as never);
+  vi.spyOn(countsApi, "lots").mockResolvedValue({
+    status: 200,
+    body: {
+      status: true,
+      message: "",
+      data: [
+        {
+          id: "5",
+          internal_code: "LOT-5",
+          sku_id: "AAAAAAAAAAAAAAAAAAAAAAAAAA",
+          blocked: false,
+          stock: { released_qty: 10, quarantine_qty: 0, blocked_qty: 0 },
+        },
+      ],
+      pagination: {
+        current_page: 1,
+        per_page: 50,
+        last_page: 1,
+        total: 1,
+        has_more: false,
+      },
+    },
+  } as never);
+  const create = vi
+    .spyOn(countsApi, "create")
+    .mockResolvedValue(detailPage("open") as never);
+  render(
+    <CountsPanel
+      scope="staff:session"
+      access={{
+        read_operations: ["F06-API-001", "F06-API-010"],
+        write_operations: ["F06-API-012"],
+      }}
+    />,
+  );
+  // The lot list replaces the raw id field when the grant can read lots.
+  const lot = await screen.findByLabelText("Lot");
+  fireEvent.change(lot, { target: { value: "5" } });
+  fireEvent.change(screen.getByLabelText("Counted quantity"), {
+    target: { value: "8" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Create count" }));
+  await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+  const [body, key] = create.mock.calls[0];
+  expect(body).toEqual({
+    items: [{ lot_id: "5", bucket: "released", counted_qty: 8 }],
+  });
+  expect(key).toMatch(/^[0-9a-f-]{36}$/);
+});
+
 it("offers reject only to the operation that owns it", async () => {
   await english();
   const adjustments = {
