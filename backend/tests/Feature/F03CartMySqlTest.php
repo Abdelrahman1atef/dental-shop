@@ -206,25 +206,25 @@ final class F03CartMySqlTest extends TestCase
             'CONTENT_TYPE' => 'application/json'];
     }
 
-    protected function get($uri, array $headers = [], $cookies = []): TestResponse
+    public function get($uri, array $headers = [], $cookies = []): TestResponse
     {
         return parent::get($uri, $headers, $cookies + [config('customer_identity.session_cookie') => $this->handle,
             config('customer_identity.csrf_cookie') => $this->csrf]);
     }
 
-    protected function post($uri, array $data = [], array $headers = [], $cookies = []): TestResponse
+    public function post($uri, array $data = [], array $headers = [], $cookies = []): TestResponse
     {
         return parent::post($uri, $data, $headers, $cookies + [config('customer_identity.session_cookie') => $this->handle,
             config('customer_identity.csrf_cookie') => $this->csrf]);
     }
 
-    protected function put($uri, array $data = [], array $headers = [], $cookies = []): TestResponse
+    public function put($uri, array $data = [], array $headers = [], $cookies = []): TestResponse
     {
         return parent::put($uri, $data, $headers, $cookies + [config('customer_identity.session_cookie') => $this->handle,
             config('customer_identity.csrf_cookie') => $this->csrf]);
     }
 
-    protected function delete($uri, array $headers = [], $data = [], $cookies = []): TestResponse
+    public function delete($uri, array $headers = [], $data = [], $cookies = []): TestResponse
     {
         return parent::delete($uri, $headers, $data, $cookies + [config('customer_identity.session_cookie') => $this->handle,
             config('customer_identity.csrf_cookie') => $this->csrf]);
