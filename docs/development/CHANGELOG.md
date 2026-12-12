@@ -1,3 +1,12 @@
+## 2026-12-12 — F06 Stage 3 implementation on a review branch (PR #3)
+
+- Implemented the Stage 3 slice on `feat/f06-stage3-count-adjustment`: schema, count and adjustment reads (F06-API-010/011/016/017), maker commands (012/013/014/018), checker commands (015/019/020) and the count-line dispute pair (021/022).
+- Replaced the proposed count-dispute lot hold with a count-line dispute. A count discrepancy is a bookkeeping question, not a stock state: a maker raises it on a discrepant line in review, a checker distinct from every maker resolves it as recount, accept_variance or dismiss, and no dispute step moves stock, changes `blocked_qty`, or can raise or clear a quality hold. A count with an open dispute cannot close. See [3.2 and 3.2.1](F06_STAGE_03_PREREQUISITES_PROPOSED.md).
+- Added the Admin Web count workspace (`countsApi`, `CountsPanel`) with grant-gated controls.
+- Added unit coverage for the canonical projections and a Group('smoke') lifecycle test over real MySQL.
+- Architecture meta check now passes: the checker separates the manual Foundation gate from the declared push-triggered area gates while keeping the no-bypass, no-masking and no-no-op step rules on both.
+- Open for review on PR #3; nothing is merged to main. DEP-014 and every operational gate remain open; F06 is not DONE.
+
 ## 2026-12-10 — F06 Stage 2 finite design closure (PROPOSED)
 
 - Corrected the same prerequisite package against review baseline `1024c5546b1ea001ad9d4c415be0ecb012db358e`; retained all six controlled delta IDs.
