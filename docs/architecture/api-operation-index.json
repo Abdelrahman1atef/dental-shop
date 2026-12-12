@@ -3285,8 +3285,8 @@
       "path": "/admin/settings/storefront-text",
       "flags": "A; -",
       "request": "`{}`",
-      "response": "`StorefrontText` — 200",
-      "guardsAndTraceability": "read only; ETag; PERM-F03-STOREFRONT-TEXT-READ; DR-REF-001/DR-CONTENT-001",
+      "response": "`AdminStorefrontText` — 200",
+      "guardsAndTraceability": "read only; ETag; PERM-F03-STOREFRONT-TEXT-READ; DR-REF-001, DR-CONTENT-001",
       "disposition": "controlled",
       "controlledSource": "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md"
     },
@@ -3295,10 +3295,10 @@
       "feature": "F14",
       "method": "PATCH",
       "path": "/admin/settings/storefront-text",
-      "flags": "A; I,V",
-      "request": "`{payment_options:[...],refund_policy:s4000}`",
-      "response": "`StorefrontText` — 200",
-      "guardsAndTraceability": "owner-only write under If-Match; audited; DR-REF-001/DR-CONTENT-001",
+      "flags": "A; V",
+      "request": "`{payment_option:{code,destination?,instructions?,is_enabled?,sort_order?}} | {refund_policy:s8000}` — exactly one of the two, never both",
+      "response": "`AdminStorefrontText` — 200",
+      "guardsAndTraceability": "owner-only write under If-Match; no idempotency record, the version tag is the guard; absent keys keep the stored value and an explicit null clears it; an option that needs a destination cannot be enabled without one; one audit row per write; DR-REF-001, DR-CONTENT-001",
       "disposition": "controlled",
       "controlledSource": "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md"
     },
@@ -3386,6 +3386,18 @@
       "disposition": "controlled",
       "controlledSource": "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md",
       "sourceLine": 309
+    },
+    {
+      "operationId": "F03-API-010",
+      "feature": "F03",
+      "method": "GET",
+      "path": "/checkout/storefront-text",
+      "flags": "P; -",
+      "request": "`{}`",
+      "response": "`CustomerStorefrontText` — 200",
+      "guardsAndTraceability": "public read; CustomerStorefrontText: payment_options as an array of {code,name_ar,name_en,destination,instructions} and refund_policy as a plain string; an option needing a destination with none is absent; his words unchanged; DR-REF-001, DR-CONTENT-001, DR-PAY-MANUAL-001",
+      "disposition": "controlled",
+      "controlledSource": "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md"
     }
   ]
 }

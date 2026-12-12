@@ -10147,6 +10147,91 @@
           }
         }
       }
+    },
+    "/checkout/storefront-text": {
+      "get": {
+        "operationId": "F03-API-010",
+        "summary": "GET /checkout/storefront-text",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "x-request-id": {
+                "description": "Correlation id",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "payment_options": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "name_ar": {
+                                "type": "string"
+                              },
+                              "name_en": {
+                                "type": "string"
+                              },
+                              "destination": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "instructions": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "name_ar",
+                              "name_en"
+                            ]
+                          }
+                        },
+                        "refund_policy": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "payment_options",
+                        "refund_policy"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
