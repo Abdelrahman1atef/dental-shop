@@ -66,7 +66,7 @@ for record in records:
                 assert "DR-F07-PO-001" in overlay
             else:
                 assert "DR-F07-PROC-001" in overlay
-assert len(rows) == len({row[0] for row in rows}) == len({row[1:3] for row in rows}) == 275
+assert len(rows) == len({row[0] for row in rows}) == len({row[1:3] for row in rows}) == 277
 assert len(list((ROOT / ".agents/rules").rglob("*.md"))) == 18
 assert len(list((ROOT / ".agents/skills").rglob("SKILL.md"))) == 21
 assert len(list((ROOT / ".agents/workflows").glob("*.md"))) == 15
@@ -103,4 +103,4 @@ print(f"OpenAPI design coverage: {len(defined)}/{len(records)} defined, {len(mis
 for operation_id, release_gates in sorted(defined.items()):
     if release_gates:
         print(f"BLOCKED release {operation_id}: {', '.join(release_gates)}")
-print("PASS: 275 source operations, 144 requirements and rules, 90 test references, agent catalog, foundation navigation, draft JSON")
+print("PASS: 277 source operations, 144 requirements and rules, 90 test references, agent catalog, foundation navigation, draft JSON")
