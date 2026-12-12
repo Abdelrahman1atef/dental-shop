@@ -285,8 +285,10 @@ final class F02PublicCatalogMySqlTest extends TestCase
         $category = $this->category('Sorted', true);
         // Created so that id order, price order and name order all disagree:
         // dropping the price_from branch would return the id order and fail.
-        $zebra = $this->product($category, 'Zebra cheap');
+        // The dear product is created first, so id order, price order and name
+        // order all disagree: no assertion below can pass on the default sort.
         $apple = $this->product($category, 'Apple dear');
+        $zebra = $this->product($category, 'Zebra cheap');
         $middle = $this->product($category, 'Middle unpriced');
         $this->sku($category, ['name_en' => 'Zebra variant', 'current_price' => '20.00', 'product_group_id' => $zebra]);
         $this->sku($category, ['name_en' => 'Apple variant', 'current_price' => '300.00', 'product_group_id' => $apple]);
@@ -301,7 +303,7 @@ final class F02PublicCatalogMySqlTest extends TestCase
         self::assertSame(['Apple dear', 'Middle unpriced', 'Zebra cheap'], array_column($byName, 'name_en'));
 
         $byId = $this->getJson(self::BASE.'/products')->assertOk()->json('data');
-        self::assertSame(['Zebra cheap', 'Apple dear', 'Middle unpriced'], array_column($byId, 'name_en'));
+        self::assertSame(['Apple dear', 'Zebra cheap', 'Middle unpriced'], array_column($byId, 'name_en'));
 
         $this->getJson(self::BASE.'/products?sort_by=price_from_desc')->assertStatus(422);
     }
