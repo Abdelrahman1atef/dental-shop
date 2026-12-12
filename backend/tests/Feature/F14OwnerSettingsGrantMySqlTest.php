@@ -106,7 +106,9 @@ final class F14OwnerSettingsGrantMySqlTest extends TestCase
 
     private function owner(): string
     {
-        return $this->login([], true, self::GRANTED);
+        // No withheld codes here: this is the fresh install, and the point is
+        // that bootstrap alone is enough.
+        return $this->login([], true);
     }
 
     /**
