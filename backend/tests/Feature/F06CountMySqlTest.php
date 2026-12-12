@@ -338,7 +338,8 @@ final class F06CountMySqlTest extends TestCase
         $adjustmentId = (string) $requested->json('data.id');
         self::assertSame('-1', $requested->json('data.quantity_delta'));
 
-        $this->loginMaker(['PERM-11', 'F06-API-015', 'F06-API-019', 'F06-API-020']);
+        $this->loginMaker(['PERM-11', 'F06-API-011', 'F06-API-015', 'F06-API-019', 'F06-API-020',
+            'PERM-F06-COUNT-READ']);
         $approved = $this->exchange('POST', self::BASE.'/stock-adjustments/'.$adjustmentId.'/approve',
             ['reason' => 'Variance approved'],
             ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $requested->headers->get('ETag')]);
@@ -346,6 +347,7 @@ final class F06CountMySqlTest extends TestCase
         self::assertSame('posted', $approved->json('data.status'));
 
         $detail = $this->exchange('GET', self::BASE.'/stock-counts/'.$countId);
+        $detail->assertOk();
         $closed = $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/close',
             ['reason' => 'Count complete'],
             ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $detail->headers->get('ETag')]);
