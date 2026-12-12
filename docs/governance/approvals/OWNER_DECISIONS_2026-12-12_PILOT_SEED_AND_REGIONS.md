@@ -73,6 +73,42 @@ So COD is buildable only as far as those two allow, and the refusal-at-the-door 
 
 **Not decided by this:** who collects the cash, the settlement format, the refusal-at-the-door outcome, whether a COD order needs a phone confirmation before dispatch (it does under item 12's flow, which is the same call), and whether COD is offered for both governorates.
 
+## His answer on the refused delivery
+
+**His words:** "اوك دا كويس" — his reply to a three-part proposal put to him on 2026-12-12 at 14:43. Source message `chatevent-01M9N4GBXY0000000000000000`.
+
+The three parts were the agent's proposal, not his design, and his "اوك دا كويس" approves all three as put. They are recorded here as his instruction, with the proposal's own wording preserved so it is clear what he said yes to.
+
+### 22. A refused delivery is returned in transit, not cancelled
+
+**What he approved:**
+
+1. A refused delivery moves the order to a returned-in-transit state, and the stock stays committed rather than going back to available.
+2. When the shipping company actually hands the goods back, he marks it received: an intact return puts the quantity back into stock, a damaged one is written off as a loss.
+3. A customer who refuses more than once moves to prepaid instead of cash on delivery.
+
+**Reading (agent's, not his):** the collector is the shipping company, as he said when asked who collects the cash, and a refusal is not a cancellation: the goods are in transit back, so the stock is still committed and only the physical return settles it. The write-off is a loss with the order as its evidence, not an order-level number invented here. Repeat refusal is a rule about the customer, derived from their own order history rather than stored as a new flag.
+
+**What this takes away from DEP-007.** DEP-007, the COD collector and settlement formats, no longer owns the door-refusal stock outcome: this answer does. DEP-007 keeps the settlement and reconciliation questions, and DR-PAY-COD-001's line that DEP-007 owns the refusal outcome is superseded in part by this item.
+
+**Not decided by this:** how long a return may sit in transit before something else happens, who pays the return shipping, and whether a written-off return affects the customer's prepaid threshold.
+
+## His answer on stock write-offs
+
+**His words:** "تمام انا موافق" — his reply on 2026-12-12 at 15:02 to a message that put two options and recommended the first. Source message `chatevent-01M9N4MD3F0000000000000000`.
+
+Two options were put to him: he approves his own stock write-offs for the pilot with a mandatory logged reason, or damaged returns are recorded but left unposted until someone else can approve them. His "انا موافق" is a yes to the option recommended, not his own wording, and it is recorded that way.
+
+### 23. He approves his own write-offs for the pilot, with a reason, until there is a second admin
+
+**What he approved:** the pilot rule. He approves his own stock write-offs with a mandatory reason recorded in the audit log, and the rule tightens to two-person approval once there are staff. He knows it applies to any stock write-off, not only a damaged return.
+
+**Reading (agent's, not his):** this is a pilot concession with an explicit end condition, not the permanent design. The end condition is checkable rather than a promise: self-approval is allowed only while exactly one active admin exists, and the moment a second active admin exists the independent-checker requirement applies again on its own, without anyone remembering to change a setting. The reason is mandatory and lands in `audit_events`, so a write-off he approves alone still says why. This closes the gap item 22 left: a damaged return now posts through the write-off path instead of sitting unposted.
+
+**What it does not do.** It does not suspend the reason, the audit row, the balance version check or the signed-delta derivation. It removes one thing only: the second signature, and only while he is the only admin.
+
+**Not decided by this:** what a reason must contain, whether a write-off above a value needs anything more than a reason, and who the second approver is when staff arrive.
+
 ## What this does not authorize
 
 No publication (DG-01 stays open beyond the seed), no provider integration (DEP-006), no COD (DEP-007), no refunds (DEP-011), no cancellation policy (DG-02), no price formula or posting (DG-05), and no change to who approves a price in the live catalogue (PERM-12).
