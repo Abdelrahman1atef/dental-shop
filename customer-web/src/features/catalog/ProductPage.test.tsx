@@ -122,6 +122,26 @@ it("shows the range until a combination is chosen, then that variant's price", a
   expect(screen.getByTestId("product-price").textContent).toBe("180.00 EGP");
 });
 
+it("keeps the range until every axis is chosen", async () => {
+  await english();
+  vi.spyOn(catalogApi, "product").mockResolvedValue({
+    status: 200,
+    body: { status: true, message: "", data: detail },
+    etag: '"product-1-abc"',
+  } as never);
+
+  renderPage();
+  await screen.findByTestId("product-price");
+
+  // One axis of two is not a combination: the price, the code and the buy state
+  // stay the product's until the buyer has chosen every axis.
+  fireEvent.click(screen.getByRole("button", { name: "S" }));
+  expect(screen.getByTestId("product-price").textContent).toBe(
+    "175.00 EGP – 185.00 EGP",
+  );
+  expect(screen.getByText("Choose an option")).toBeTruthy();
+});
+
 it("takes the value away that the rest of the choice leaves without a variant", async () => {
   await english();
   vi.spyOn(catalogApi, "product").mockResolvedValue({

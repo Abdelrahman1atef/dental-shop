@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
   createUserWithEmailAndPassword,
@@ -693,9 +694,9 @@ export default function App() {
           <span>{t("title")}</span>
         </div>
         <div className="shop-header-tools">
-          <a className="button-quiet" href="/">
+          <Link className="button-quiet" to="/">
             {language === "ar" ? "العودة إلى المتجر" : "Back to the shop"}
-          </a>
+          </Link>
           <label className="sr-only" htmlFor="customer-language">
             {t("language")}
           </label>

@@ -69,7 +69,9 @@ it("gives the account page a way back to the shop", async () => {
 
   render(
     <AppProviders>
-      <App />
+      <MemoryRouter>
+        <App />
+      </MemoryRouter>
     </AppProviders>,
   );
 
@@ -143,23 +145,42 @@ it("answers a route the shop does not have", async () => {
   ).toBe("/");
 });
 
-it("matches a variant on the axes it carries, not on how many were chosen", () => {
-  const narrow = {
-    option_values: [{ option_code: "size", value_en: "S" }],
-  };
-  const wide = {
+it("names a variant only when the selection is exactly its axes", () => {
+  const red = {
     option_values: [
-      { option_code: "size", value_en: "S" },
+      { option_code: "size", value_en: "M" },
+      { option_code: "colour", value_en: "Red" },
+    ],
+  };
+  const blue = {
+    option_values: [
+      { option_code: "size", value_en: "M" },
       { option_code: "colour", value_en: "Blue" },
     ],
   };
 
-  // The only variant carrying S also carries a colour, and one axis was
-  // chosen: an exact-length match finds nothing and the page shows no price.
-  expect(variantFor([wide], { size: "S" })).toBe(wide);
-  expect(variantFor([narrow, wide], { size: "S" })).toBe(narrow);
-  expect(variantFor([narrow, wide], { size: "S", colour: "Blue" })).toBe(wide);
-  expect(variantFor([narrow, wide], { size: "S", colour: "Pink" })).toBe(
+  // A partial selection names nothing. A rule that widened to containment would
+  // return `red` here and the page would show one colour's price before the
+  // buyer had chosen a colour.
+  expect(variantFor([red, blue], { size: "M" })).toBe(undefined);
+
+  // A full selection names exactly one variant.
+  const chosen = variantFor([red, blue], { size: "M", colour: "Red" });
+  expect(chosen).toBe(red);
+  expect(
+    [red, blue].filter(
+      (row) => variantFor([row], { size: "M", colour: "Red" }) !== undefined,
+    ),
+  ).toHaveLength(1);
+
+  // A combination no variant carries still names nothing.
+  expect(variantFor([red, blue], { size: "M", colour: "Pink" })).toBe(
     undefined,
   );
+
+  // A narrower variant is named when the buyer has chosen exactly its axes.
+  const narrow = {
+    option_values: [{ option_code: "size", value_en: "S" }],
+  };
+  expect(variantFor([narrow, red], { size: "S" })).toBe(narrow);
 });

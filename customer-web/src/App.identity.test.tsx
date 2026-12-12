@@ -6,6 +6,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router";
 import { AuthContext } from "@/app/providers/AuthContext";
 import App from "./App";
 
@@ -73,7 +74,9 @@ it("creates an email/password identity in Firebase and requires native verificat
         signOut: vi.fn(),
       }}
     >
-      <App />
+      <MemoryRouter>
+        <App />
+      </MemoryRouter>
     </AuthContext.Provider>,
   );
 
