@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Identity\AdminIdentity;
+use App\Pricing\BundleService;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -85,8 +86,11 @@ final class F10BundleMySqlTest extends TestCase
     public function test_a_price_discount_or_live_status_is_refused_by_name(): void
     {
         $this->login(self::WRITE);
-        foreach ([['price' => '150.00'], ['discount_percent' => '10'], ['status' => 'active'],
-            ['stacking' => 'allowed'], ['partial_return' => 'pro_rata']] as $gated) {
+        // Every name the service refuses, plus a live status, so adding a field to
+        // the constant without covering it here cannot pass unnoticed.
+        $bodies = array_map(static fn (string $field) => [$field => 'x'], BundleService::GATED_FIELDS);
+        $bodies[] = ['status' => 'active'];
+        foreach ($bodies as $gated) {
             $refused = $this->exchange('POST', self::BASE.'/bundles', $this->body($gated),
                 ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()]);
             $refused->assertStatus(409);
@@ -158,7 +162,10 @@ final class F10BundleMySqlTest extends TestCase
 
         $this->exchange('GET', self::BASE.'/bundles?search=OTHER')->assertOk()
             ->assertJsonPath('pagination.total', 1);
-        $this->exchange('GET', self::BASE.'/bundles?status=active')->assertStatus(422);
+        // S02 approves five filter values; the slice can only write draft, so the
+        // other four answer an empty page rather than a refusal.
+        $this->exchange('GET', self::BASE.'/bundles?status=active')->assertOk()
+            ->assertJsonPath('pagination.total', 0);
         $this->exchange('GET', self::BASE.'/bundles?unknown=1')->assertStatus(400);
         $detail = $this->exchange('GET', self::BASE.'/bundles/'.$listed->json('data.0.id'));
         $detail->assertOk();
@@ -175,6 +182,27 @@ final class F10BundleMySqlTest extends TestCase
 
         $this->exchange('POST', self::BASE.'/bundles', $this->body(),
             ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertStatus(403);
+    }
+
+    public function test_both_bundle_operations_demand_a_current_mfa_proof(): void
+    {
+        // The account is a non-owner staff user with no MFA initialized, so the only
+        // thing that can require a proof is the finance list that names the operation.
+        $this->login(array_merge(self::WRITE, self::READ));
+        DB::table('admin_users')->where('id', (string) $this->lastAdminId())->update(['mfa_initialized_at' => null]);
+        DB::table('admin_sessions')->whereNull('revoked_at')->update(['mfa_verified_at' => null]);
+
+        // The projection's own finance class decides whether the panel is offered.
+        $me = $this->exchange('GET', self::BASE.'/me')->assertOk();
+        self::assertSame([], $me->json('data.purchasing_access.bundle_access.read_operations'));
+        self::assertSame([], $me->json('data.purchasing_access.bundle_access.write_operations'));
+
+        $this->exchange('GET', self::BASE.'/bundles')->assertStatus(403)
+            ->assertJsonPath('code', 'MFA_REQUIRED');
+        $this->exchange('POST', self::BASE.'/bundles', $this->body(),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertStatus(403)
+            ->assertJsonPath('code', 'MFA_REQUIRED');
+        self::assertSame(0, DB::table('bundles')->count());
     }
 
     #[Group('smoke')]
@@ -202,6 +230,12 @@ final class F10BundleMySqlTest extends TestCase
         return $overrides + ['code' => 'BND-1', 'name_ar' => 'حزمة', 'name_en' => 'Starter kit',
             'items' => [['sku_id' => $this->skuOne, 'quantity' => 2],
                 ['sku_id' => $this->skuTwo, 'quantity' => 1]]];
+    }
+
+    private function lastAdminId(): string
+    {
+        return (string) DB::table('admin_sessions')->whereNull('revoked_at')->whereNotNull('admin_user_id')
+            ->orderByDesc('issued_at')->value('admin_user_id');
     }
 
     private function fixture(): void

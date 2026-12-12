@@ -28,6 +28,7 @@ export function BundlesPanel({
 
   const [rows, setRows] = useState<Bundle[]>([]);
   const [search, setSearch] = useState("");
+  const searchRef = useRef("");
   const [form, setForm] = useState(emptyForm);
   const [lines, setLines] = useState<
     Array<{ sku_id: string; quantity: string }>
@@ -48,7 +49,8 @@ export function BundlesPanel({
         status: "draft",
         per_page: 30,
       };
-      if (search.trim() !== "") query.search = search.trim();
+      if (searchRef.current.trim() !== "")
+        query.search = searchRef.current.trim();
       const page = await bundlesApi.list(query);
       setRows(page.body.data);
     } catch (failure) {
@@ -58,7 +60,7 @@ export function BundlesPanel({
       }
       setError(t("Could not load bundles.", "تعذر تحميل الحزم."));
     }
-  }, [canList, onAuthorizationFailure, search, t]);
+  }, [canList, onAuthorizationFailure, t]);
 
   useEffect(() => {
     void load();
@@ -144,7 +146,10 @@ export function BundlesPanel({
             {t("Search bundles", "بحث الحزم")}
             <input
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                searchRef.current = event.target.value;
+              }}
             />
           </label>
           <button type="button" onClick={() => void load()}>
@@ -172,7 +177,7 @@ export function BundlesPanel({
                     <td>{row.status}</td>
                     <td>
                       {row.version}
-                      {canPatch ? (
+                      {canPatch && canCreate ? (
                         <button type="button" onClick={() => void edit(row)}>
                           {t("Edit composition", "تعديل المكونات")}
                         </button>

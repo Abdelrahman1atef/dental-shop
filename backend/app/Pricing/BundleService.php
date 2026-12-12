@@ -65,11 +65,16 @@ final class BundleService
 
             $this->lockComposition($input['items']);
             abort_if(DB::table('bundles')->where('code', $input['code'])->exists(), 422);
-            $id = (string) DB::table('bundles')->insertGetId([
-                'created_at' => now(), 'updated_at' => now(), 'code' => $input['code'],
-                'name_ar' => $input['name_ar'], 'name_en' => $input['name_en'], 'status' => 'draft',
-                'version' => 1, 'created_by' => (string) $user->id,
-            ]);
+            try {
+                $id = (string) DB::table('bundles')->insertGetId([
+                    'created_at' => now(), 'updated_at' => now(), 'code' => $input['code'],
+                    'name_ar' => $input['name_ar'], 'name_en' => $input['name_en'], 'status' => 'draft',
+                    'version' => 1, 'created_by' => (string) $user->id,
+                ]);
+            } catch (QueryException) {
+                // The unique key, not the pre-check, is the authority on a duplicate code.
+                $this->error(422, 'VALIDATION_ERROR');
+            }
             $this->writeLines($id, $input['items']);
 
             return $this->finish($idem, $id, 201);
@@ -112,9 +117,13 @@ final class BundleService
             $this->lockComposition($input['items']);
             $clash = DB::table('bundles')->where('code', $input['code'])->where('id', '<>', $id)->exists();
             abort_if($clash, 422);
-            DB::table('bundles')->where('id', $id)->update(['updated_at' => now(), 'code' => $input['code'],
-                'name_ar' => $input['name_ar'], 'name_en' => $input['name_en'],
-                'version' => (int) $bundle->version + 1]);
+            try {
+                DB::table('bundles')->where('id', $id)->update(['updated_at' => now(), 'code' => $input['code'],
+                    'name_ar' => $input['name_ar'], 'name_en' => $input['name_en'],
+                    'version' => (int) $bundle->version + 1]);
+            } catch (QueryException) {
+                $this->error(422, 'VALIDATION_ERROR');
+            }
             // A PATCH replaces the whole composition, so a partial body cannot
             // leave a half-composed bundle behind.
             DB::table('bundle_lines')->where('bundle_id', $id)->delete();

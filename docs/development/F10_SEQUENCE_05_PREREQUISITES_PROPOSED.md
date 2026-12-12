@@ -67,8 +67,9 @@ Why new permissions. The register has no row for bundle drafting. `PERM-12` is *
 Deny paths:
 
 - `409 POLICY_NOT_APPROVED` for a body carrying any of the fields DEP-032 and DG-04 own, enumerated so the split with `422` is checkable rather than a judgement call: `price`, `unit_price`, `bundle_price`, `target_price`, `discount`, `discount_percent`, `campaign`, `rule`, `stacking`, `partial_return`, `availability`, and `status` with any value other than `draft`, since that is a request to move the bundle toward live use. It is also the answer for every request that would move a bundle toward live use: there are no routes for F10-API-012 to 015 in this slice, so that refusal is a named absence rather than a guarded path.
-- `422` for a duplicate SKU in `items`, an empty `items` array, a blank code or name, a non-positive quantity, and an unknown field.
-- `412` for a PATCH whose `If-Match` does not match the current version, and `409 IDEMPOTENCY_CONFLICT` for a reused key with a different body.
+- `422` for a duplicate SKU in `items`, an empty `items` array, a blank or untrimmed code or name, a non-positive quantity, a duplicate bundle code, an unknown SKU, and an unknown field.
+- `412` for a PATCH whose `If-Match` does not match the current version, `428` for a PATCH with no `If-Match` at all, and `409 IDEMPOTENCY_CONFLICT` for a reused key with a different body.
+- The list filter accepts all five S02 status values and answers an empty page for the four this slice cannot write. That narrows nothing, unlike the storage `CHECK`, which admits only `draft` and is named in section 3 as this slice's own restriction.
 
 ## 5. Projection
 

@@ -14,6 +14,9 @@ final class BundleProjection
     /** The only status this slice can write; the rest arrive with DG-04. */
     public const STATUSES = ['draft'];
 
+    /** S02 approves these five filter values; the slice answers an empty page for the four it cannot write. */
+    public const FILTER_STATUSES = ['draft', 'submitted', 'approved', 'active', 'retired'];
+
     public static function row(object $bundle, array $lines): array
     {
         return [

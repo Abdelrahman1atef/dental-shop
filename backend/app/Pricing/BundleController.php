@@ -30,7 +30,7 @@ final class BundleController
         $this->identity()->ensureSynthetic();
         $this->readBoundary($request);
         $input = $this->filters($request, ['status', 'search', 'sort_by', 'sort_direction', 'page', 'per_page'],
-            ['status' => BundleProjection::STATUSES, 'sort_by' => ['id']]);
+            ['status' => BundleProjection::FILTER_STATUSES, 'sort_by' => ['id']]);
 
         return DB::transaction(function () use ($request, $input): Response {
             $this->authorization->authorize($request, 'F10-API-008', self::READ);
@@ -133,7 +133,9 @@ final class BundleController
         abort_unless(is_array($body['items']) && $body['items'] !== [] && array_is_list($body['items']), 422);
         $items = [];
         foreach ($body['items'] as $item) {
-            abort_unless(is_array($item) && array_keys($item) === ['sku_id', 'quantity'], 422);
+            $keys = is_array($item) ? array_keys($item) : [];
+            sort($keys);
+            abort_unless($keys === ['quantity', 'sku_id'], 422);
             $items[] = ['sku_id' => $this->id($item['sku_id']), 'quantity' => $this->quantity($item['quantity'])];
         }
         abort_unless(count(array_unique(array_column($items, 'sku_id'))) === count($items), 422);
