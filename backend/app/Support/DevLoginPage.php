@@ -48,7 +48,8 @@ final class DevLoginPage
                 // kept it is to ask the API who it thinks we are. Without this a
                 // dropped cookie lands the next page signed out with nothing to show.
                 message.textContent = 'Confirming the session...';
-                const session = await fetch(check, {credentials: 'include', headers: {'Accept': 'application/json'}});
+                const session = await fetch(check, {credentials: 'include', cache: 'no-store',
+                  headers: {'Accept': 'application/json'}});
                 if (session.status === 401) {
                   message.textContent = 'The API signed you in, but the browser did not keep the session cookie, so the next page would show you signed out. Tell me this line and which browser you are using.';
                   return;
