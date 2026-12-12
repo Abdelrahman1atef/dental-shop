@@ -171,10 +171,9 @@ final class F03CartMySqlTest extends TestCase
     {
         $this->post('/api/v1/cart', [], $this->headers());
         $sku = $this->seededSku();
-        $this->call('PUT', '/api/v1/cart/items/'.$sku, [], [config('customer_identity.session_cookie') => $this->handle,
-            config('customer_identity.csrf_cookie') => $this->csrf], [], ['HTTP_ORIGIN' => (string) config('customer_identity.web_origin'),
-            'HTTP_ACCEPT' => 'application/json', 'HTTP_X_CUSTOMER_CSRF' => $this->csrf,
-            'CONTENT_TYPE' => 'application/json'], json_encode(['quantity' => 1], JSON_THROW_ON_ERROR))->assertStatus(400);
+
+        $this->call('PUT', '/api/v1/cart/items/'.$sku, [], $this->cookies(), [], $this->server(),
+            json_encode(['quantity' => 1], JSON_THROW_ON_ERROR))->assertStatus(400);
     }
 
     #[Group('smoke')]
@@ -264,15 +263,30 @@ final class F03CartMySqlTest extends TestCase
         if (! in_array($method, ['GET', 'HEAD'], true) && ! array_key_exists('HTTP_IDEMPOTENCY_KEY', $headers)) {
             $headers['HTTP_IDEMPOTENCY_KEY'] = (string) Str::uuid();
         }
-        $server = $headers;
+        $content = in_array($method, ['GET', 'HEAD'], true) ? null : json_encode((object) $data, JSON_THROW_ON_ERROR);
+
+        return $this->call($method, $uri, [], $this->cookies(), [], $this->server($headers), $content);
+    }
+
+    /** @return array<string,string> */
+    private function cookies(): array
+    {
+        $cookies = [];
+        $cookies[config('customer_identity.session_cookie')] = $this->handle;
+        $cookies[config('customer_identity.csrf_cookie')] = $this->csrf;
+
+        return $cookies;
+    }
+
+    /** @return array<string,string> */
+    private function server(array $extra = []): array
+    {
+        $server = $extra;
         $server['HTTP_ORIGIN'] = (string) config('customer_identity.web_origin');
         $server['HTTP_ACCEPT'] = 'application/json';
         $server['HTTP_X_CUSTOMER_CSRF'] = $this->csrf;
         $server['CONTENT_TYPE'] = 'application/json';
-        $cookies = [config('customer_identity.session_cookie') => $this->handle,
-            config('customer_identity.csrf_cookie') => $this->csrf];
-        $content = in_array($method, ['GET', 'HEAD'], true) ? null : json_encode((object) $data, JSON_THROW_ON_ERROR);
 
-        return $this->call($method, $uri, [], $cookies, [], $server, $content);
+        return $server;
     }
 }
