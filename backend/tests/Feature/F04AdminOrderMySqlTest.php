@@ -1,0 +1,334 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Identity\AdminIdentity;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\Group;
+use Tests\TestCase;
+
+/**
+ * The owner's order reads (F04-API-010/011) against the isolated MySQL 8.4
+ * profile.
+ *
+ * These are reads only: the list filters on the axes the index row names, and the
+ * detail carries the version as an ETag so a later command can be guarded.
+ */
+final class F04AdminOrderMySqlTest extends TestCase
+{
+    private const BASE = '/api/v1/admin';
+
+    private const PASSWORD = 'Synthetic order admin phrase 2026';
+
+    private array $cookies = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        if (getenv('DENTAL_MYSQL_TEST') !== '1') {
+            $this->markTestSkipped('Set the explicitly verified isolated MySQL 8.4 test profile.');
+        }
+        $this->assertSame('mysql', DB::getDriverName());
+        $this->assertSame('dental_shop_test', DB::getDatabaseName());
+        config(['app.key' => 'base64:'.base64_encode(str_repeat('o', 32)), 'cache.default' => 'array']);
+        Storage::fake('catalog_private');
+        DB::beginTransaction();
+    }
+
+    protected function tearDown(): void
+    {
+        DB::rollBack();
+        parent::tearDown();
+    }
+
+    public function test_the_owner_lists_orders_and_reads_one(): void
+    {
+        $first = $this->order();
+        $this->order('created', 'pending', 'online');
+        $this->login(['PERM-F04-ORDER-READ', 'F04-API-010', 'F04-API-011'], true);
+
+        $list = $this->exchange('GET', self::BASE.'/orders')->assertOk();
+        self::assertCount(2, $list->json('data'));
+        self::assertSame(2, $list->json('pagination.total'));
+
+        $detail = $this->exchange('GET', self::BASE.'/orders/'.$first)->assertOk();
+        self::assertSame('confirmed', $detail->json('data.order_state'));
+        self::assertSame('unpaid', $detail->json('data.payment_state'));
+        self::assertSame('not_dispatched', $detail->json('data.delivery_state'));
+        self::assertSame('none', $detail->json('data.refund_state'));
+        self::assertSame([], $detail->json('data.allowed_actions'));
+        self::assertSame(2, $detail->json('data.items.0.quantity'));
+        self::assertSame('DK', $detail->json('data.address.region_code'));
+        self::assertSame('"order-'.$first.'-v1"', $detail->headers->get('ETag'));
+    }
+
+    public function test_the_list_filters_by_the_axes_the_row_names(): void
+    {
+        $this->order();
+        $this->order('created', 'pending', 'online');
+        $this->login(['PERM-F04-ORDER-READ', 'F04-API-010', 'F04-API-011'], true);
+
+        $confirmed = $this->exchange('GET', self::BASE.'/orders?order_state=confirmed')->assertOk();
+        self::assertCount(1, $confirmed->json('data'));
+        self::assertSame('confirmed', $confirmed->json('data.0.order_state'));
+
+        $online = $this->exchange('GET', self::BASE.'/orders?payment_state=pending')->assertOk();
+        self::assertCount(1, $online->json('data'));
+
+        $this->exchange('GET', self::BASE.'/orders?order_state=collected')->assertStatus(422);
+        $this->exchange('GET', self::BASE.'/orders?unknown=1')->assertStatus(400);
+    }
+
+    public function test_an_unknown_order_is_a_404(): void
+    {
+        $this->login(['PERM-F04-ORDER-READ', 'F04-API-010', 'F04-API-011'], true);
+
+        $this->exchange('GET', self::BASE.'/orders/999999999')->assertStatus(404);
+    }
+
+    public function test_a_staff_account_without_the_permission_is_refused(): void
+    {
+        $this->order();
+        $this->login(['PERM-F14-TAX-SETTING-READ'], false);
+
+        $this->exchange('GET', self::BASE.'/orders')->assertStatus(403);
+    }
+
+    public function test_confirming_a_transfer_order_makes_it_real(): void
+    {
+        $orderId = $this->order('created', 'pending', 'online');
+        $this->login($this->ownerGrants(), true);
+
+        $confirmed = $this->command('/orders/'.$orderId.'/confirm', (string) Str::uuid())->assertOk();
+
+        self::assertSame('confirmed', $confirmed->json('data.order_state'));
+        self::assertNotNull($confirmed->json('data.confirmed_at'));
+        self::assertSame(2, $confirmed->json('data.version'));
+        self::assertSame(1, DB::table('audit_events')->where('event_type', 'orders.confirmed')
+            ->where('subject_id', $orderId)->count());
+    }
+
+    public function test_confirming_twice_with_a_new_key_is_refused(): void
+    {
+        $orderId = $this->order('created', 'pending', 'online');
+        $this->login($this->ownerGrants(), true);
+        $this->command('/orders/'.$orderId.'/confirm', (string) Str::uuid())->assertOk();
+
+        $this->command('/orders/'.$orderId.'/confirm', (string) Str::uuid())
+            ->assertStatus(409)->assertJsonPath('code', 'INVALID_STATE_TRANSITION');
+    }
+
+    public function test_a_replayed_confirm_returns_the_same_order(): void
+    {
+        $orderId = $this->order('created', 'pending', 'online');
+        $this->login($this->ownerGrants(), true);
+        $key = (string) Str::uuid();
+
+        $first = $this->command('/orders/'.$orderId.'/confirm', $key)->assertOk();
+        $replay = $this->command('/orders/'.$orderId.'/confirm', $key)->assertOk();
+
+        // The replay payload comes back through a JSON column, which reorders keys,
+        // so the values are compared rather than their order.
+        self::assertEquals($first->json('data'), $replay->json('data'));
+        self::assertSame(2, DB::table('orders')->where('id', $orderId)->value('version'));
+        self::assertSame(1, DB::table('audit_events')->where('event_type', 'orders.confirmed')->count());
+    }
+
+    public function test_recording_the_cash_moves_payment_state_and_no_order_state(): void
+    {
+        $orderId = $this->order();
+        $this->login($this->ownerGrants(), true);
+
+        $collected = $this->command('/orders/'.$orderId.'/mark-collected', (string) Str::uuid())->assertOk();
+
+        self::assertSame('paid', $collected->json('data.payment_state'));
+        self::assertSame('confirmed', $collected->json('data.order_state'),
+            'There is no collected order state, and recording cash does not invent one.');
+        self::assertSame(1, DB::table('audit_events')->where('event_type', 'orders.cash_collected')->count());
+    }
+
+    public function test_cash_cannot_be_recorded_on_a_transfer_order(): void
+    {
+        $orderId = $this->order('confirmed', 'pending', 'online');
+        $this->login($this->ownerGrants(), true);
+
+        $this->command('/orders/'.$orderId.'/mark-collected', (string) Str::uuid())
+            ->assertStatus(409)->assertJsonPath('code', 'NOT_CASH_ON_DELIVERY');
+        self::assertSame('pending', DB::table('orders')->where('id', $orderId)->value('payment_state'));
+    }
+
+    public function test_cash_already_recorded_is_refused(): void
+    {
+        $orderId = $this->order();
+        $this->login($this->ownerGrants(), true);
+        $this->command('/orders/'.$orderId.'/mark-collected', (string) Str::uuid())->assertOk();
+
+        $this->command('/orders/'.$orderId.'/mark-collected', (string) Str::uuid())
+            ->assertStatus(409)->assertJsonPath('code', 'PAYMENT_ALREADY_RECORDED');
+    }
+
+    public function test_the_owner_reads_the_stored_screenshot(): void
+    {
+        $orderId = $this->order('created', 'pending', 'online');
+        Storage::disk('catalog_private')->put('payment-proofs/synthetic.png', 'the screenshot bytes');
+        DB::table('order_payment_proofs')->insert(['created_at' => now(), 'order_id' => $orderId,
+            'storage_key' => 'payment-proofs/synthetic.png', 'sha256' => hash('sha256', 'the screenshot bytes'),
+            'mime_type' => 'image/png', 'byte_size' => 20, 'original_name' => 'receipt.png',
+            'uploaded_by_customer_id' => DB::table('orders')->where('id', $orderId)->value('customer_id')]);
+        $this->login($this->ownerGrants(), true);
+
+        $read = $this->exchange('GET', self::BASE.'/orders/'.$orderId.'/payment-proof/content')->assertOk();
+        self::assertSame('image/png', $read->headers->get('Content-Type'));
+        self::assertSame('the screenshot bytes', $read->getContent());
+
+        $other = $this->order('created', 'pending', 'online');
+        $this->exchange('GET', self::BASE.'/orders/'.$other.'/payment-proof/content')->assertStatus(404);
+    }
+
+    public function test_a_staff_account_with_the_codes_but_not_the_owner_marker_is_refused(): void
+    {
+        $orderId = $this->order('created', 'pending', 'online');
+        $this->login($this->ownerGrants(), false);
+
+        $this->command('/orders/'.$orderId.'/confirm', (string) Str::uuid())->assertStatus(403);
+        self::assertSame('created', DB::table('orders')->where('id', $orderId)->value('order_state'));
+    }
+
+    public function test_cancelling_is_refused_with_a_named_reason(): void
+    {
+        $orderId = $this->order();
+        $this->login($this->ownerGrants(), true);
+
+        $this->command('/orders/'.$orderId.'/cancel', (string) Str::uuid())->assertStatus(428);
+        $this->exchange('POST', self::BASE.'/orders/'.$orderId.'/cancel', [],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => '"order-'.$orderId.'-v1"'])
+            ->assertStatus(409)->assertJsonPath('code', 'POLICY_NOT_APPROVED')
+            ->assertJsonPath('message', __('api.POLICY_NOT_APPROVED'));
+        self::assertSame('confirmed', DB::table('orders')->where('id', $orderId)->value('order_state'));
+    }
+
+    #[Group('smoke')]
+    public function test_admin_order_smoke(): void
+    {
+        $this->order();
+        $this->login(['PERM-F04-ORDER-READ', 'F04-API-010', 'F04-API-011'], true);
+
+        $list = $this->exchange('GET', self::BASE.'/orders')->assertOk();
+        self::assertSame('confirmed', $list->json('data.0.order_state'));
+        self::assertSame('200.00', $list->json('data.0.grand_total'));
+    }
+
+    /** One order, written the way placement writes it. */
+    private function order(string $state = 'confirmed', string $paymentState = 'unpaid',
+        string $method = 'cod'): string
+    {
+        $now = now();
+        $customerId = DB::table('customers')->insertGetId(['public_id' => (string) Str::ulid(),
+            'firebase_project_id' => 'synthetic-project', 'firebase_uid' => 'uid-'.Str::lower(Str::random(8)),
+            'email' => Str::lower(Str::random(6)).'@example.test', 'mobile' => '201022322742',
+            'status' => 'active', 'version' => 1, 'auth_version' => 1, 'created_at' => $now, 'updated_at' => $now]);
+        $cartId = DB::table('carts')->insertGetId(['customer_id' => $customerId, 'state' => 'ordered', 'version' => 2,
+            'created_at' => $now, 'updated_at' => $now]);
+        $categoryId = DB::table('categories')->insertGetId(['name_ar' => 'تصنيف', 'name_en' => 'Category',
+            'active' => true, 'version' => 1, 'created_at' => $now, 'updated_at' => $now]);
+        $skuId = DB::table('skus')->insertGetId(['category_id' => $categoryId, 'sku_code' => 'SKU-'.Str::upper(Str::random(8)),
+            'public_id' => (string) Str::ulid(), 'name_ar' => 'منتج', 'name_en' => 'Product', 'pack_variant' => 'box',
+            'tracking_mode' => 'untracked', 'expiry_required' => false, 'publication_status' => 'published',
+            'seed_batch' => 'seed-2026-12-12', 'current_price' => '100.00', 'currency' => 'EGP', 'version' => 1,
+            'created_at' => $now, 'updated_at' => $now]);
+        $orderId = (string) DB::table('orders')->insertGetId(['created_at' => $now, 'updated_at' => $now,
+            'order_number' => 'ORD-'.Str::upper(Str::random(10)), 'public_id' => (string) Str::ulid(),
+            'customer_id' => $customerId, 'cart_id' => $cartId, 'payment_method' => $method, 'order_state' => $state,
+            'payment_state' => $paymentState, 'delivery_state' => 'not_dispatched',
+            'confirmed_at' => $state === 'confirmed' ? $now : null,
+            'self_cancel_until' => $state === 'confirmed' ? $now->copy()->addMinutes(30) : null,
+            'subtotal' => '200.00', 'discount_total' => '0.00', 'tax_total' => null, 'delivery_fee' => null,
+            'grand_total' => '200.00', 'currency' => 'EGP', 'price_assent_hash' => str_repeat('a', 64),
+            'price_assented_at' => $now, 'current_revision' => 1, 'version' => 1]);
+        DB::table('order_addresses')->insert(['created_at' => $now, 'order_id' => $orderId, 'revision' => 1,
+            'recipient_name' => 'من', 'mobile' => '201022322742', 'street_details' => 'شارع الجيش 12',
+            'region_code' => 'DK', 'region_label' => 'Dakahlia', 'delivery_notes' => null]);
+        DB::table('order_lines')->insert(['created_at' => $now, 'order_id' => $orderId, 'sku_id' => $skuId,
+            'line_key' => (string) Str::ulid(), 'revision' => 1, 'sku_code_snapshot' => 'SKU-1',
+            'name_ar_snapshot' => 'منتج', 'name_en_snapshot' => 'Product', 'pack_snapshot' => 'box',
+            'quantity' => 2, 'unit_price' => '100.00', 'discount_amount' => '0.00', 'tax_amount' => null,
+            'line_total' => '200.00']);
+
+        return $orderId;
+    }
+
+    /** The codes the owner role carries for this feature. */
+    private function ownerGrants(): array
+    {
+        return ['PERM-F04-ORDER-READ', 'F04-API-010', 'F04-API-011',
+            'PERM-F04-ORDER-OWNER', 'F04-API-012', 'F04-API-020', 'F04-API-021', 'F04-API-022'];
+    }
+
+    private function command(string $path, string $key): TestResponse
+    {
+        return $this->exchange('POST', self::BASE.$path, [], ['HTTP_IDEMPOTENCY_KEY' => $key]);
+    }
+
+    private function login(array $permissions, bool $owner): string
+    {
+        $now = now();
+        $username = 'orders-'.Str::lower(Str::random(8));
+        if ($owner) {
+            // The owner's role is provisioned by the product, never written here:
+            // if bootstrap() stops granting the order codes, these tests fail
+            // instead of quietly granting them to themselves.
+            app(AdminIdentity::class)->bootstrap($username, 'Synthetic Order Admin', self::PASSWORD);
+            $staffId = (string) DB::table('admin_users')->where('username', $username)->value('id');
+            $granted = json_decode((string) DB::table('admin_roles')->where('code', 'owner')->value('permission_codes'),
+                true, flags: JSON_THROW_ON_ERROR);
+            self::assertSame([], array_values(array_diff($permissions, $granted)),
+                'The provisioned owner role must carry every code these operations need.');
+            DB::table('admin_users')->where('id', $staffId)->update(['mfa_initialized_at' => $now, 'updated_at' => $now]);
+        } else {
+            $staffId = (string) DB::table('admin_users')->insertGetId(['username' => $username,
+                'display_name' => 'Synthetic Order Admin', 'password_hash' => password_hash(self::PASSWORD, PASSWORD_ARGON2ID),
+                'status' => 'active', 'version' => 1, 'auth_version' => 1, 'mfa_initialized_at' => $now,
+                'created_at' => $now, 'updated_at' => $now]);
+            $roleId = (string) DB::table('admin_roles')->insertGetId(['code' => 'fixture-orders-'.Str::lower(Str::random(6)),
+                'name' => 'Synthetic Order Admin', 'permission_codes' => json_encode(array_values(array_unique($permissions)), JSON_THROW_ON_ERROR),
+                'version' => 1, 'created_at' => $now, 'updated_at' => $now]);
+            DB::table('admin_role_assignments')->insert(['admin_user_id' => $staffId, 'role_id' => $roleId,
+                'assigned_by' => $staffId, 'assigned_at' => $now, 'created_at' => $now, 'updated_at' => $now]);
+        }
+        $secret = random_bytes(20);
+        DB::table('auth_factors')->insert(['admin_user_id' => $staffId, 'factor_type' => 'totp', 'enrollment_state' => 'active',
+            'secret_ciphertext' => Crypt::encryptString(base64_encode($secret)),
+            'last_accepted_step' => intdiv($now->timestamp, 30) - 1, 'verified_at' => $now,
+            'created_at' => $now, 'updated_at' => $now]);
+        $this->cookies = [];
+        $this->exchange('GET', '/sanctum/admin/csrf-cookie')->assertNoContent();
+        $this->exchange('POST', self::BASE.'/auth/login', ['username' => DB::table('admin_users')->where('id', $staffId)->value('username'),
+            'password' => self::PASSWORD])->assertOk();
+        $challenge = $this->exchange('POST', self::BASE.'/auth/mfa/challenges')->assertOk()->json('data.challenge_id');
+        $this->exchange('POST', self::BASE.'/auth/mfa/challenges/'.$challenge.'/verify',
+            ['proof' => AdminIdentity::totpForStep($secret, intdiv(now()->timestamp, 30))])->assertOk();
+
+        return $staffId;
+    }
+
+    private function exchange(string $method, string $path, array $body = [], array $extra = []): TestResponse
+    {
+        $server = $extra + ['HTTP_ORIGIN' => config('admin_identity.origin'), 'HTTP_ACCEPT' => 'application/json',
+            'HTTP_X_ADMIN_CSRF' => $this->cookies[AdminIdentity::CSRF] ?? '', 'CONTENT_TYPE' => 'application/json'];
+        $response = $this->call($method, $path, [], $this->cookies, [], $server,
+            in_array($method, ['GET', 'HEAD'], true) ? null : json_encode((object) $body, JSON_THROW_ON_ERROR));
+        foreach ($response->headers->getCookies() as $cookie) {
+            if ($cookie->getValue() === null || $cookie->getValue() === '') {
+                unset($this->cookies[$cookie->getName()]);
+            } else {
+                $this->cookies[$cookie->getName()] = $cookie->getValue();
+            }
+        }
+
+        return $response;
+    }
+}

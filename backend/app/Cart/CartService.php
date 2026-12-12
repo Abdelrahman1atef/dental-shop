@@ -28,7 +28,7 @@ final class CartService
      */
     public function idempotent(string $customerId, string $operation, string $key, array $payload, callable $write): array
     {
-        return $this->idempotency->run($customerId, $operation, $key, $payload, 'cart', $write);
+        return $this->idempotency->run('customer:'.$customerId, $operation, $key, $payload, 'cart', $write);
     }
 
     public function show(string $customerId): ?object

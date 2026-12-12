@@ -134,7 +134,7 @@ final class CheckoutService
      */
     public function place(string $customerId, array $input, string $key): array
     {
-        return $this->idempotency->run($customerId, 'F03-API-008', $key, [
+        return $this->idempotency->run('customer:'.$customerId, 'F03-API-008', $key, [
             'cart_version' => $input['cart_version'], 'payment_method' => $input['payment_method'],
             'address_digest' => self::digest($input['address']),
             'quote_token' => hash('sha256', $input['quote_token']),
@@ -220,8 +220,11 @@ final class CheckoutService
                 'subtotal' => $view['subtotal'], 'discount_total' => '0.00',
                 'tax_total' => null, 'delivery_fee' => null, 'grand_total' => $view['subtotal'],
                 'currency' => 'EGP',
+                // Reproducible from the order alone: the cart, the version that was
+                // quoted and every line at the price and quantity assented to. No
+                // timestamp, so a reader can recompute it and see what was agreed.
                 'price_assent_hash' => hash('sha256', json_encode([
-                    $quote['cart_id'], $quote['cart_version'], $quote['issued_at'], $facts], JSON_THROW_ON_ERROR)),
+                    (string) $quote['cart_id'], (int) $quote['cart_version'], $facts], JSON_THROW_ON_ERROR)),
                 'price_assented_at' => $now, 'current_revision' => 1, 'version' => 1]);
 
             DB::table('order_addresses')->insert(['created_at' => $now, 'order_id' => $orderId, 'revision' => 1,
@@ -266,7 +269,7 @@ final class CheckoutService
         $contents = (string) file_get_contents($file->getRealPath());
         $sha256 = hash('sha256', $contents);
 
-        return $this->idempotency->run($customerId, 'F03-API-009', $key,
+        return $this->idempotency->run('customer:'.$customerId, 'F03-API-009', $key,
             ['order_id' => $orderId, 'sha256' => $sha256, 'byte_size' => strlen($contents)], 'payment_proof',
             fn (): array => $this->writeProof($customerId, $orderId, $file, $contents, $sha256));
     }
@@ -279,7 +282,9 @@ final class CheckoutService
         try {
             return $this->storeProof($customerId, $orderId, $file, $contents, $sha256, $key);
         } catch (\Throwable $exception) {
-            if ($key !== null) {
+            // Only a file no committed row points at is removed: if the row landed
+            // and something after it failed, the object is what the row references.
+            if ($key !== null && DB::table('order_payment_proofs')->where('storage_key', $key)->doesntExist()) {
                 Storage::disk('catalog_private')->delete($key);
             }
             throw $exception;

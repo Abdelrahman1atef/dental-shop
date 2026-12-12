@@ -18,6 +18,12 @@ final class AdminIdentity
 {
     private const CATALOG_STAGE_B_READ = ['F02-API-026', 'F14-API-023', 'F14-API-024'];
 
+    /** F04-API-010/011: the owner reads every order. */
+    private const ORDER_READ = ['PERM-F04-ORDER-READ', 'F04-API-010', 'F04-API-011'];
+
+    /** F04-API-020/021/022: confirming, reading a screenshot, recording cash. */
+    private const ORDER_OWNER = ['PERM-F04-ORDER-OWNER', 'F04-API-012', 'F04-API-020', 'F04-API-021', 'F04-API-022'];
+
     private const CATALOG_STAGE_B_WRITE = ['F02-API-018', 'F02-API-020', 'F02-API-021', 'F14-API-022'];
 
     private const PURCHASING_SOURCE_PERMISSIONS = [
@@ -455,7 +461,9 @@ final class AdminIdentity
                 'code' => 'owner', 'name' => 'Owner', 'permission_codes' => json_encode(array_merge(['PERM-21', 'PERM-20'], array_map(
                     static fn (int $operation): string => sprintf('F02-API-%03d', $operation), range(7, 14),
                 ), Schema::hasTable('document_evidence') ? self::CATALOG_STAGE_B_READ : [],
-                    Schema::hasTable('document_evidence') ? self::CATALOG_STAGE_B_WRITE : [])),
+                    Schema::hasTable('document_evidence') ? self::CATALOG_STAGE_B_WRITE : [],
+                    Schema::hasTable('orders') ? self::ORDER_READ : [],
+                    Schema::hasTable('orders') ? self::ORDER_OWNER : [])),
             ]);
             DB::table('admin_role_assignments')->insert($timestamps + [
                 'admin_user_id' => $id, 'role_id' => $role, 'assigned_by' => $id, 'assigned_at' => now(),

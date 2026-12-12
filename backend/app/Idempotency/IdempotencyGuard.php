@@ -12,9 +12,10 @@ use Illuminate\Support\Facades\DB;
  * of result and the row it produced, so a replay can be traced back to the thing
  * it made.
  *
- * The key is scoped to the customer and the operation: the same key from another
- * customer, or on another operation, is a different request and cannot replay
- * somebody else's answer.
+ * The key is scoped to the actor and the operation: the same key from another
+ * customer or administrator, or on another operation, is a different request and
+ * cannot replay somebody else's answer. The caller passes the whole scope
+ * (`customer:7`, `admin:3`) and it is stored as given.
  */
 final class IdempotencyGuard
 {
@@ -23,17 +24,16 @@ final class IdempotencyGuard
      * @param  callable():array{body:array,status:int,etag:string,result_id:string}  $write
      * @return array{body:array,status:int,etag:string,result_id:string}
      */
-    public function run(string $customerId, string $operation, string $key, array $payload,
+    public function run(string $actorScope, string $operation, string $key, array $payload,
         string $resultType, callable $write): array
     {
-        $scope = 'customer:'.$customerId;
         $hash = hash('sha256', json_encode([$operation, $payload], JSON_THROW_ON_ERROR));
 
-        return DB::transaction(function () use ($scope, $operation, $key, $hash, $resultType, $write): array {
-            $inserted = DB::table('idempotency_records')->insertOrIgnore(['actor_scope' => $scope,
+        return DB::transaction(function () use ($actorScope, $operation, $key, $hash, $resultType, $write): array {
+            $inserted = DB::table('idempotency_records')->insertOrIgnore(['actor_scope' => $actorScope,
                 'operation' => $operation, 'request_key' => $key, 'request_hash' => $hash,
                 'state' => 'processing', 'created_at' => now(), 'updated_at' => now()]);
-            $idem = DB::table('idempotency_records')->where('actor_scope', $scope)->where('operation', $operation)
+            $idem = DB::table('idempotency_records')->where('actor_scope', $actorScope)->where('operation', $operation)
                 ->where('request_key', $key)->lockForUpdate()->first();
             abort_unless($idem, 500);
             if (! hash_equals((string) $idem->request_hash, $hash)) {

@@ -37,6 +37,9 @@ return [
     'PAYMENT_PROOF_EXISTS' => 'صورة التحويل مرفقة بالطلب بالفعل.',
     'STOCK_TRACKING_UNSUPPORTED' => 'هذا المنتج متتبع بالدفعات، ولا يمكن حجز مخزونه من هذه الصفحة بعد.',
     'PAYMENT_PROOF_NOT_APPLICABLE' => 'صورة التحويل تُرفق فقط على طلب تحويل لم يُؤكد بعد.',
+    'NOT_CASH_ON_DELIVERY' => 'تسجيل التحصيل يخص طلبات الدفع عند الاستلام فقط.',
+    'PAYMENT_ALREADY_RECORDED' => 'تم تسجيل تحصيل هذا الطلب بالفعل.',
+    'POLICY_NOT_APPROVED' => 'هذا الإجراء في انتظار سياسة لم يحددها المالك بعد.',
     'SUCCESS' => 'تم بنجاح.',
     'INTERNAL_ERROR' => 'حدث خطأ غير متوقع.',
 ];
