@@ -3334,7 +3334,7 @@
       "flags": "A; I",
       "request": "`{}`",
       "response": "`Order` — 200",
-      "guardsAndTraceability": "owner-only; the only exit from awaiting_customer_confirmation; Idempotency-Key; audited; DR-NOTIFY-001",
+      "guardsAndTraceability": "owner-only; the only exit from created; Idempotency-Key; audited; DR-NOTIFY-001",
       "disposition": "controlled",
       "controlledSource": "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md"
     },

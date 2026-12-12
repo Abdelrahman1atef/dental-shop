@@ -206,7 +206,8 @@ final class F04AdminOrderMySqlTest extends TestCase
         $this->command('/orders/'.$orderId.'/cancel', (string) Str::uuid())->assertStatus(428);
         $this->exchange('POST', self::BASE.'/orders/'.$orderId.'/cancel', [],
             ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => '"order-'.$orderId.'-v1"'])
-            ->assertStatus(409)->assertJsonPath('code', 'POLICY_NOT_APPROVED');
+            ->assertStatus(409)->assertJsonPath('code', 'POLICY_NOT_APPROVED')
+            ->assertJsonPath('message', __('api.POLICY_NOT_APPROVED'));
         self::assertSame('confirmed', DB::table('orders')->where('id', $orderId)->value('order_state'));
     }
 
@@ -275,25 +276,28 @@ final class F04AdminOrderMySqlTest extends TestCase
     private function login(array $permissions, bool $owner): string
     {
         $now = now();
-        $staffId = (string) DB::table('admin_users')->insertGetId(['username' => 'orders-'.Str::lower(Str::random(8)),
-            'display_name' => 'Synthetic Order Admin', 'password_hash' => password_hash(self::PASSWORD, PASSWORD_ARGON2ID),
-            'status' => 'active', 'version' => 1, 'auth_version' => 1, 'mfa_initialized_at' => $now,
-            'created_at' => $now, 'updated_at' => $now]);
-        $grants = json_encode(array_values(array_unique($permissions)), JSON_THROW_ON_ERROR);
-        $ownerRole = $owner ? DB::table('admin_roles')->where('code', 'owner')->value('id') : null;
-        if ($ownerRole !== null) {
-            $roleId = (string) $ownerRole;
-            DB::table('admin_roles')->where('id', $roleId)->update(['permission_codes' => $grants, 'updated_at' => $now]);
-        } else {
-            $roleId = (string) DB::table('admin_roles')->insertGetId(['code' => $owner ? 'owner' : 'fixture-orders-'.Str::lower(Str::random(6)),
-                'name' => 'Synthetic Order Admin', 'permission_codes' => $grants,
-                'version' => 1, 'created_at' => $now, 'updated_at' => $now]);
-        }
-        DB::table('admin_role_assignments')->insert(['admin_user_id' => $staffId, 'role_id' => $roleId,
-            'assigned_by' => $staffId, 'assigned_at' => $now, 'created_at' => $now, 'updated_at' => $now]);
+        $username = 'orders-'.Str::lower(Str::random(8));
         if ($owner) {
-            DB::table('admin_owner_bootstrap')->where('marker', 1)->delete();
-            DB::table('admin_owner_bootstrap')->insert(['marker' => 1, 'owner_id' => $staffId, 'created_at' => $now]);
+            // The owner's role is provisioned by the product, never written here:
+            // if bootstrap() stops granting the order codes, these tests fail
+            // instead of quietly granting them to themselves.
+            app(AdminIdentity::class)->bootstrap($username, 'Synthetic Order Admin', self::PASSWORD);
+            $staffId = (string) DB::table('admin_users')->where('username', $username)->value('id');
+            $granted = json_decode((string) DB::table('admin_roles')->where('code', 'owner')->value('permission_codes'),
+                true, flags: JSON_THROW_ON_ERROR);
+            self::assertSame([], array_values(array_diff($permissions, $granted)),
+                'The provisioned owner role must carry every code these operations need.');
+            DB::table('admin_users')->where('id', $staffId)->update(['mfa_initialized_at' => $now, 'updated_at' => $now]);
+        } else {
+            $staffId = (string) DB::table('admin_users')->insertGetId(['username' => $username,
+                'display_name' => 'Synthetic Order Admin', 'password_hash' => password_hash(self::PASSWORD, PASSWORD_ARGON2ID),
+                'status' => 'active', 'version' => 1, 'auth_version' => 1, 'mfa_initialized_at' => $now,
+                'created_at' => $now, 'updated_at' => $now]);
+            $roleId = (string) DB::table('admin_roles')->insertGetId(['code' => 'fixture-orders-'.Str::lower(Str::random(6)),
+                'name' => 'Synthetic Order Admin', 'permission_codes' => json_encode(array_values(array_unique($permissions)), JSON_THROW_ON_ERROR),
+                'version' => 1, 'created_at' => $now, 'updated_at' => $now]);
+            DB::table('admin_role_assignments')->insert(['admin_user_id' => $staffId, 'role_id' => $roleId,
+                'assigned_by' => $staffId, 'assigned_at' => $now, 'created_at' => $now, 'updated_at' => $now]);
         }
         $secret = random_bytes(20);
         DB::table('auth_factors')->insert(['admin_user_id' => $staffId, 'factor_type' => 'totp', 'enrollment_state' => 'active',

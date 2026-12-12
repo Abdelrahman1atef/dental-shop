@@ -8,7 +8,7 @@ use Illuminate\Support\Str;
 /**
  * The order operations the owner's role needs (F04-API-010, 011, 020, 021, 022).
  *
- * A freshly provisioned owner gets them from AdminIdentity::registerOwner. This
+ * A freshly provisioned owner gets them from AdminIdentity::bootstrap(). This
  * grants them to an owner that already exists, and revokes the sessions so the
  * new codes are read on the next sign-in rather than sitting unused in a role
  * the current session cached.

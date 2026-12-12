@@ -152,7 +152,7 @@ final class AdminOrderController
             abort_unless($this->identity()->owner($user), 403);
             abort_if(DB::table('orders')->where('id', $id)->doesntExist(), 404);
 
-            return response()->json(['status' => false, 'message' => __('api.CANCELLATION_POLICY_UNRESOLVED'),
+            return response()->json(['status' => false, 'message' => __('api.POLICY_NOT_APPROVED'),
                 'code' => 'POLICY_NOT_APPROVED', 'data' => null], 409)
                 ->header('Cache-Control', 'no-store');
         }, 3);
