@@ -113,7 +113,8 @@ final class DevLoginMySqlTest extends TestCase
         $own = 'http://localhost';
 
         // The page is served by the API, so this is what its own buttons send.
-        $this->withHeader('Origin', $own)->postJson('/api/v1/admin/auth/dev-login')->assertOk();
+        $probe = $this->withHeader('Origin', $own)->postJson('/api/v1/admin/auth/dev-login');
+        self::assertSame('DIAGNOSTIC', $probe->status().'/'.$probe->json('code').'/'.$probe->json('message'));
         $this->withHeader('Origin', $own)->postJson('/api/v1/auth/dev-login')->assertOk();
         $this->withHeader('Origin', 'https://elsewhere.example')->postJson('/api/v1/admin/auth/dev-login')->assertStatus(403);
         $this->withHeader('Origin', 'https://elsewhere.example')->postJson('/api/v1/auth/dev-login')->assertStatus(403);
