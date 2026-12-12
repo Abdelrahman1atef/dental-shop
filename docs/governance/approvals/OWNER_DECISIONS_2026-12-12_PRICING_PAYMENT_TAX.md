@@ -1,54 +1,85 @@
 # Owner decision — pricing, payment, tax and the remaining gates
 
 **Date:** 2026-12-12
-**Authority:** Explicit owner answers to the nine-item decision sheet, relayed in his own words.
-**Scope:** Decisions only. Each one records what it unblocks and what stays open; none of them authorizes a release, an operational account or a gate closure beyond the sentence quoted. All nine items are answered below.
+**Authority:** The owner's own messages, quoted verbatim below.
+**Scope:** Decisions only. Each entry quotes him, then gives the agent's reading under a separate heading, then says what stays undecided. Nothing here authorizes a release, an operational account or a gate closure beyond what his words say.
 
-Quotations are the owner's words **as relayed to the agent**, lightly normalised for spelling; they are not a transcript. Where a relay and his own message differ, his message wins and the item is reopened rather than repaired: item 8 is in that state below. The English reading under each quotation is the agent's, not his.
+Quotations are his messages as written, including spelling and spacing. They are not corrected, tidied or summarised. Everything under **Reading** is the agent's, and is labelled as such so it is never mistaken for his.
 
-## Decided
+## The sheet, in his order
 
-**1. Payment — local, InstaPay or Vodafone Cash for now.**
-His words: "نيبقا محلى على نكبر شويه ممكن نستعمل insta pay او فودافون كاش".
-Effect: the provider decision is a local Egyptian provider, with InstaPay and Vodafone Cash the two named candidates. Neither is chosen and no terms are set, so nothing payment-related is built. The next step is a comparison of those two specific options, not a general market scan. DEP-006 stays open.
+### 1. Payment — the provider question is dropped, manual only
 
-**2. Pricing authority — entered by hand, per supplier or product.**
-His words: "على حسب كل مورد او المنتج، احنا اللي هنحط السعر مش هيبقا أوتوماتيك".
-Effect: prices are typed by a person, per supplier or product, not computed. No formula, no margin engine, no automatic derivation from cost. That is who enters the price; who approves it is unchanged, and PERM-12's owner-only rule still governs approval. Nothing here says a price can be created without the cost proof S02 already requires of it: F10-API-003 carries the server old price and actual cost proof, F10-API-004 validates a cost snapshot, and both stand.
+**His words, first answer:** "نيبقا محلى على نكبر شويه ممكن نستعمل insta pay او فودافون كاش"
 
-**4. Landed cost — all manual, domestic suppliers, no importing.**
-His words: "كله يدوى لسه الدنيا بسيطة، بنتعامل مع موردين من جوا البلد مش احنا اللي هنستورد الوقتى خالص، والشحن مع شركة شحن على حسب شروطها".
-Effect: no allocation engine and no customs in the live path for now, entirely. The captured landed-cost rows stay as they are, recorded by hand from a document. Shipping is bought from a carrier on the carrier's terms, so nothing here designs freight calculation. None of this is a permanent exclusion: it is the state of the business today.
+**His words, when it came back to him:** "لا فكك من دى الوقتى خليها موجوده فكرتها حلوه بس مش معايا اى حاجه منها الوقتى، فا هنعتمد الطريقه اليدوى بس حاليا"
 
-**6. Tax — set aside, recorded by hand, one admin setting.**
-His words: "لا خليها على جنب وهتتسجل يدوى، ممكن نخلي في إعدادات الأدمن مكان عشان تبقى متمركزة في مكان واحد وبعدين نغيرها لكل منتج لو احتاجنا".
-Effect: one admin-level tax setting, with a per-product override deferred. Recording is manual: no tax is computed on a price, a cost or an order. This is the clearest thing to build from the sheet and it is designed in `docs/development/F14_TAX_SETTING_PROPOSED.md`.
+**Reading (agent's, not his):** the provider question is deferred. The idea stays on record, including the InstaPay-versus-wallet comparison, for the day he has the bank account and the merchant contract. Until then the payment path is manual only: nothing integrates a provider, and no code assumes one exists.
 
-**7. Currency — EGP only for now.**
-His words: "حاليا كله جنيه".
-Effect: matches the existing `currency = 'EGP'` checks; no conversion field is built.
+**Not decided by this:** which provider, its fees, its settlement cycle or its refund window. Also not decided here: the exact manual flow. What the manual path must respect is the approved model, where the method is a payment method, the confirmation is an admin operation with its own permission and its own audit trail, and nothing is marked paid by anything but his confirmation.
 
+### 2. Who sets the price
 
-**3. Price basis — the cost is shown beside the price, never computed into it.**
-His words: "اوك".
-Effect: he accepted the explanation, which is that he types the price himself and the system shows him the cost, purchase plus shipping, beside the price field so he can see his margin while he decides. It is a side-by-side display, not a formula: no price is derived, no margin is enforced, and no cost figure is stored on the price. The display reads the recorded cost facts, the receipt line's unit cost and the captured landed-cost rows, and it is a projection rather than a stored value, so it needs its own S02 review before it is built.
+**His words:** "على حسب كا المورد او المنتج يجى و احنا طدا كدا الى هنحط السعر مش هيبقا اتوماتط يعنى فى الحجات دى"
 
-**5. Cost types — all five stay, customs included.**
-His words: "خلص سيب الكل عادي".
-Effect: freight, customs, handling, insurance and other are the confirmed list, even though nothing is imported today. The narrowing the sequence 5 design named as a contract delta is now approved, so the CHECK and the Admin Web enum are no longer a proposal.
+**Reading (agent's, not his):** prices are typed by a person, per supplier or product, and are not computed.
 
-**9. Independent approver — the rule stays designed and wired, but one person does not block himself.**
-His words: "انا لوحدى الوقتى بس سيب فكرة الصلاحيات عشان بعدين لما نكبر و ندخل موظفين نقدر نتحكم مين يشوف ايه".
-Effect: he is the only user for now, so no two-person requirement blocks a single-user operation. The permission structure stays in place, including the independent-approver role, so that when staff are hired the control is already there and only needs assignment. The question of whether that role covers cancellations and amendments is answered by the same sentence: the role exists and is wired, and its assignment becomes relevant when a second person exists.
+**Not decided by this:** who approves a price. PERM-12's owner-only approval rule is untouched, and nothing here says a price may be created without the cost proof S02 already requires of it.
 
-**8. Publication and admin actions — everything policy-side and admin-side is his.**
-His words: "اه ايه حاجه تخصص السياسات اى حاجه محتاج الادمن دا كله هيبقا انا".
-Effect: every policy decision and every action that needs an admin sits with him personally. That covers both readings of the earlier relay, the catalogue and the bundle, without needing to settle which word he used: the actor is the owner either way. It grants no composition anywhere and opens no publication gate; it says who acts, not what may now be done.
+### 3. The price basis
 
-## Still open
+**His words:** "اشرح اكتر", then, after the explanation: "اوك"
 
-Nothing on the sheet. All nine are decided. What remains open are the repository gates those decisions do not close: DEP-006 and DEP-007 still need the provider and COD terms, DG-01 the publication actor matrix, DG-03 delivery coverage, and DG-07 the invoice and finance design.
+**Reading (agent's, not his):** he assented to the explanation, whose decided part is that the cost is shown beside the price and never computed into it. No price is derived and no margin is enforced.
+
+**Not decided by this:** where the shown cost is read from, whether it is a projection or a stored value, and what review that projection needs. Those are the agent's proposal, not his answer, and they are not built on the strength of "اوك".
+
+### 4. Landed cost
+
+**His words:** "دى بردو هتبقا كله يدوى لسه الدنيا بسيطه هيبقا اجنا بنتعمال مع موردين من جوا البلد مش احنا الل هنستورد الوقتى خالص و الشحن هيبقا مع شكره شحن على حسب شروطها بقا"
+
+**Reading (agent's, not his):** landed cost stays manual, suppliers are domestic, nothing is imported for now, entirely, and shipping is bought from a carrier on the carrier's terms. No allocation engine and no customs in the live path today.
+
+**Not decided by this:** any permanent exclusion. This is the state of the business now.
+
+### 5. Cost types
+
+**His words:** "وضح اكتر", then: "حلاص سيب الكل عادى"
+
+**Reading (agent's, not his):** the five cost types he was shown stay as they are, customs included, even though nothing is imported today.
+
+**Not decided by this:** the storage consequence. That the CHECK and the Admin Web enum follow from keeping five types is the agent's engineering reading, and it is recorded as such rather than as his approval.
+
+### 6. Tax
+
+**His words:** "لا خليها على جنب و هتتسجل يدوى ممكن طريقه الضل نخلى فى اعدادات الادمن مكن عشان نخليها متمركزه فىومكان واحد و بعدين ممكن نغيرها على كل منتج لو احتاجنا"
+
+**Reading (agent's, not his):** tax is set aside for now and recorded by hand; he wants one place in the admin settings so it sits in one spot, with a per-product change later if needed.
+
+**Not decided by this:** the label, the rate, and the shape of the setting. The design in `docs/development/F14_TAX_SETTING_PROPOSED.md` is the agent's proposal for that shape.
+
+### 7. Currency
+
+**His words:** "حاليا كله جنيه"
+
+**Reading (agent's, not his):** EGP only for now, which matches the existing `currency = 'EGP'` checks.
+
+### 8. Admin and policy actions
+
+**His words:** "دا كدا كدا كله من صفحه الادمن اى حاجه تخص الباند دا هتبقا من عند الادمن", then, asked to clarify: "اه ايه حاجه تخصص السياسات اى حاجه محتاج الادمن دا كله هيبقا انا"
+
+**Reading (agent's, not his):** everything that needs an admin happens in the admin surface, and every policy decision and every admin-gated action sits with him personally.
+
+**Not decided by this:** what may now be done. This says who acts, not what is allowed. It grants no bundle composition anywhere and opens no publication gate; those still need DG-01's actor matrix, legal and QC review and an approved price.
+
+### 9. Permissions and the independent approver
+
+**His words:** "اشرح اكتر", then: "انا لوحدى الوقتى بس سيب فكره الصلاحيات عشان بعدين لما نكبر و ندخلص موظفين نقدر نتحكم مين يشوف ايه"
+
+**Reading (agent's, not his):** he is the only user now, and he wants the permissions idea kept so that when staff are hired the control over who sees what is already there.
+
+**Not decided by this:** whether a single user may proceed without a second approver. His words keep the model for later; they do not suspend the control, and the question of what a lone operator may do without a second signature stays open.
 
 ## What this does not authorize
 
-No payment integration, no checkout, no order placement, no price activation, no publication, no tax computation. DG-01, DG-03, DG-04, DG-05, DG-06 and DG-07 remain open, as do DEP-005, DEP-006, DEP-007, DEP-011, DEP-014, DEP-015, DEP-021, DEP-022, DEP-024, DEP-025, DEP-034 and DEP-038.
+No payment integration, no checkout, no order placement, no price activation, no publication, no tax computation, and no change to who approves what. DG-01, DG-03, DG-04, DG-05, DG-06 and DG-07 remain open, as do DEP-005, DEP-006, DEP-007, DEP-011, DEP-014, DEP-015, DEP-021, DEP-022, DEP-024, DEP-025, DEP-034 and DEP-038.
