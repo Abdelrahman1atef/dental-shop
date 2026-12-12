@@ -22,7 +22,7 @@ He asked for the questions in one list and answered them numbered in one message
 
 **His words:** "١ Seed كدا كدا مش حقيقى فا مش فارقه / و اكيد اقدر اغيرها من صفحه الادمن"
 
-**Reading (agent's, not his):** the seeded prices are the shop's prices for the pilot. They are not a placeholder to be ignored, and they are not approved through F10 either: they are seed data, and the record of that deviation is in the sequence 6 design's section 3. The second half is a requirement, not a remark: every seeded price must be editable from the admin surface by him.
+**Reading (agent's, not his):** his reason is that the seed is not real, so the values themselves do not matter, and the operative part of his answer is the requirement that follows it: he can change any of them from the admin page. So the seeded values stand as whatever the seed wrote, they are not evidence that he approved those numbers as commercial prices, and editability is the part that binds.
 
 **What that requirement does not yet have.** The only approved writer of `skus.current_price` is `F10-API-007`, and its path needs a cost proof (`F10-API-003` to `005`), which does not exist yet. So "I can change them from the admin page" cannot be satisfied through F10 today, and the design proposes one pilot-scoped admin edit instead: owner-only, audited, marked as a pilot seed price, leaving F10's cost-proof requirement intact and untouched. That operation is the agent's proposal and is not authorized by this answer alone.
 
@@ -32,7 +32,9 @@ He asked for the questions in one list and answered them numbered in one message
 
 **His words:** "٢ اه عادى"
 
-**Reading (agent's, not his):** for the pilot, seeded products may be visible to the customer and buyable, before DG-01 is answered. This is a decision about the seed only. DG-01 stays open for anything beyond it: no real product, no supplier product and no future catalogue entry inherits this permission, and publication of the live catalogue still needs DG-01, its actor matrix, legal and QC review and an approved price.
+**Reading (agent's, not his):** for the pilot, seeded products may be visible to the customer and buyable before DG-01 is answered. Visible is the operative word: `F02-API-002` is the public read and its projection carries `publication_status`, which starts at `draft`, so a SKU left at draft can be held by a cart only if someone already knows its id and no customer can find it. Taken with "اه عادى", the instruction is that the seed **publishes exactly the SKUs it creates** and nothing else.
+
+**This is his instruction, not an inference.** The seed writes `publication_status = 'published'` on the SKUs it creates because that is what his answer asks for. It is scoped to the seed: any product he or anyone adds later is not covered, DG-01 stays open for it, and nothing in this record lets a non-seeded SKU be published.
 
 **Not decided by this:** what a customer sees about stock, and whether a seeded product can be bought once its seed price is edited by hand.
 

@@ -34,11 +34,18 @@ Two facts replace that argument, and both are narrower:
 
 A SKU starts as a draft and `current_price` starts null, and publication is DG-01, still open. The three ways out were: publish the demo SKUs, let the cart ignore SKU state, or never exercise stages 3 to 5.
 
-**He answered on 2026-12-12: "٢ اه عادى"** — for the pilot the seeded products may be visible and buyable before the publication question is decided (DR-SEED-002). So the cart holds seeded SKUs and refuses everything else, which is a state rule rather than a publication hole: `is_purchasable` becomes true for a SKU that came from the seed, has a current price and is not retired, and false for every other SKU regardless of its state. DG-01 stays open for anything beyond the seed, and no real or future catalogue entry inherits the permission.
+**He answered on 2026-12-12: "٢ اه عادى"** — for the pilot the seeded products may be visible and buyable before the publication question is decided (DR-SEED-002), and the seed publishes exactly the SKUs it creates so a customer can find them. DG-01 stays open for anything beyond the seed, and no real or future catalogue entry inherits the permission.
 
-**Stages 3 to 5 are unblocked** on DR-SEED-001, DR-SEED-002 and DR-DLV-003.
+**The rule needs a marker, because nothing in `skus` identifies a seeded row.** There is no seed, batch or provenance column today (`docs/01_Database_Design_and_Rules_PROPOSED.md`, the `skus` table), so "a SKU that came from the seed" would collapse into "a SKU that has a price", which is not the same rule and would make any later priced SKU buyable. Two ways out, and this design takes the first:
 
-**One requirement his answer created, which has no operation yet.** DR-SEED-001 also says every seeded price is editable from the admin surface. The only approved writer of `skus.current_price` is `F10-API-007`, whose path needs a cost proof that does not exist, so the requirement cannot be met through F10 today. This design proposes one pilot-scoped operation, `F14-API-043` `PATCH /admin/prices/seed`, owner-only and audited, that edits a seeded SKU's price and records it as a pilot price change. It touches no F10 record, leaves the cost-proof requirement exactly where it is, and stops being the path once F10 price operations exist. That proposal is the agent's and needs its own acceptance before it is built.
+- **Declared schema delta:** `skus.seed_batch VARCHAR(40) NULL`, written by the seed and read by the rule. Purchasable means `seed_batch IS NOT NULL` **and** `publication_status = 'published'` **and** `current_price IS NOT NULL`. Anything else is refused with `SKU_NOT_SEEDED`, a named code rather than a silent false. `publication_status` is the existing field, whose CHECK allows `draft`, `review`, `published` and `disabled`; "retired" in the first draft was a word for `disabled` and is now named as such. The column is a contract delta and needs its own acceptance, exactly like the `s40` narrowing in the F06 record.
+- The alternative, dropping the marker and making the rule price-based and owner-only, was rejected because it turns DG-01 into a formality: any SKU with a price would become buyable.
+
+**Stages 3 to 5 are unblocked** on DR-SEED-001, DR-SEED-002 and DR-DLV-003, subject to that column being accepted.
+
+**One requirement his answer created, which has no operation yet.** DR-SEED-001 also says every seeded price is editable from the admin surface. The only approved writer of `skus.current_price` is `F10-API-007`, whose path needs a cost proof that does not exist, so the requirement cannot be met through F10 today. He accepted that proposal on 2026-12-12 ("ماشى", DR-SEED-003), so it is `F14-API-043` `PATCH /admin/prices/seed`, owner-only and audited, editing a seeded SKU's price and recording it as a pilot price change. It follows the same conventions as every other admin write in this codebase: `If-Match` against the SKU's price version, an `Idempotency-Key` with the replay payload in `idempotency_records.safe_result`, and one `audit_events` row per accepted edit. It touches no F10 record and leaves the cost-proof requirement where it is.
+
+**It is removed rather than left behind.** When `F10-API-007` becomes buildable, a follow-up migration drops the route and the operation, and any seeded SKU whose price was edited here keeps its price as the record of that edit. That removal is a named follow-up on the F10 sequence, not a promise in prose.
 
 ## 5. Contract delta — seven operation IDs, and the index debt they carry
 
@@ -63,7 +70,7 @@ A SKU starts as a draft and `current_price` starts null, and publication is DG-0
 - `payment_options`: `code` (`instapay`, `vodafone_cash`), `destination`, `instructions`, `is_enabled`. Seeded with both codes and empty destinations: an option with no destination is not shown.
 - `storefront_texts`: `refund_policy`, version, `updated_by`. Its own table, because `admin_settings` has a key CHECK that keeps it the tax setting alone.
 - `orders`, `order_lines`, `order_payment_proofs`. `shipping_amount` nullable. `order_lines` carries the approved `last_seen_unit_price`.
-- Catalogue seed data: products, SKUs and prices as first-class seed rows, with the deviation in section 3.
+- Catalogue seed data: products, SKUs and prices as first-class seed rows, with the deviation in section 3, `skus.seed_batch` set on every seeded row, and `publication_status = 'published'` on exactly those rows (DR-SEED-002).
 
 ## 7. Order lifecycle
 
@@ -78,7 +85,7 @@ The proof upload does not move the order: it attaches evidence. **Cancel inherit
 
 | Stage | Scope | Notes |
 |---|---|---|
-| 1 | Delivery coverage: `F14-API-039`/`040`, switches, `GET /checkout/delivery-areas` reading them | Buildable now. Started. |
+| 1 | Delivery coverage: `F14-API-039`/`040`, switches, `GET /checkout/delivery-areas` reading them. The seed opens Egypt with Dakahlia and Cairo (DR-DLV-003). | Buildable now. Started. |
 | 2 | Storefront text: `F14-API-041`/`042`, customer-visible blocks | Buildable now. |
 | 3 | Cart `F03-API-001` to `004` | Carries BR-011 and FR-ORD-007: explicit buyer assent to a changed cart price before confirming, and `cart_lines.last_seen_unit_price` on every line. |
 | 4 | Preview `F03-API-007`, place `F03-API-008`, proof `F03-API-009` | Assent is enforced here, not only in the cart. |
