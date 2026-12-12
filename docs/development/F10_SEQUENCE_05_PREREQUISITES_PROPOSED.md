@@ -104,4 +104,4 @@ Nothing in sections 3 to 7 depends on any of those answers.
 
 ## 9. Explicitly excluded
 
-F10 price operations (001-007), bundle submit/approve/activate/retire (012-015), campaigns, every F02 operation including publication and eligibility rules, checkout, carts, and any customer-facing catalogue change. DG-01, DG-04, DG-05, DG-06, DEP-002 and DEP-032 remain open and this package closes none of them.
+F10 price operations (001-007), bundle submit/approve/activate/retire (012-015), campaigns, every F02 operation including publication and eligibility rules, checkout, carts, and any customer-facing catalogue change. DG-01, DG-04, DG-05, DG-06, DEP-002 and DEP-032 remain open and this package closes none of them, as do the other dependencies F10's readiness entry carries: DEP-009, DEP-015, DEP-017 and DEP-040. Their substance is covered by section 8's questions and none of them is touched by the slice.
