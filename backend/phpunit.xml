@@ -26,6 +26,7 @@
             <file>tests/Feature/DraftCatalogConcurrencyMySqlTest.php</file>
             <file>tests/Feature/F02PreviewCatalogMySqlTest.php</file>
             <file>tests/Feature/F02PublicCatalogMySqlTest.php</file>
+            <file>tests/Feature/F02AdminSkuOptionAxesMySqlTest.php</file>
             <file>tests/Feature/F03CartMySqlTest.php</file>
             <file>tests/Feature/F03CheckoutMySqlTest.php</file>
             <file>tests/Feature/F03DeliveryCoverageMySqlTest.php</file>
