@@ -3382,9 +3382,10 @@
       "flags": "P; -",
       "request": "`{}`",
       "response": "`DeliveryArea[]0` — 200",
-      "guardsAndTraceability": "public read; open countries and regions only, closed places absent rather than disabled; FR-ACC-002; DR-DLV-001/003",
+      "guardsAndTraceability": "configured lawful zones only; DG-03, empty not fake coverage; FR-ACC-002; DG-03; public read by controlled delta, same method, path and response as the approved row",
       "disposition": "controlled",
-      "controlledSource": "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md"
+      "controlledSource": "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md",
+      "sourceLine": 309
     }
   ]
 }

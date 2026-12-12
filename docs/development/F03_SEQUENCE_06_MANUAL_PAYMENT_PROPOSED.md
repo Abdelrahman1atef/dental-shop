@@ -102,7 +102,9 @@ It claims no separation of duties: the confirmation is owner-only and he is the 
 
 ## 11. The operation index for this delta
 
-The index check reads this document as the overlay for every identifier below, and each line names the decision row that authorizes it. ### The one controlled change to an approved row: `F03-API-005` audience
+The index check reads this document as the overlay for every identifier below, and each line names the decision row that authorizes it.
+
+### The one controlled change to an approved row: `F03-API-005` audience
 
 `F03-API-005` `GET /checkout/delivery-areas` is approved in S02 as a customer-audience read (`C; -`). This delta declares it **public** (`P; -`), and the index therefore carries this document as its overlay instead of the S02 table.
 
