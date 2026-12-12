@@ -248,6 +248,9 @@ try {
             throw "Database migration failed. The failing migration and the driver error are above; migrate:status follows.$remedy$([Environment]::NewLine)Full migration log: $migrationLog$([Environment]::NewLine)$($_.Exception.Message)$([Environment]::NewLine)$statusTail"
         }
         Run 'php.exe' @('artisan','catalog:bind-private-storage','--env=testing','--no-interaction')
+        # A fresh preview database holds identity and settings only, so the shop
+        # would be empty. Idempotent: a second run adds nothing.
+        Run 'php.exe' @('artisan','catalog:seed-preview','--env=testing','--no-interaction')
         & (Join-Path $PSScriptRoot 'migrate-owner-catalog-storage.ps1') -SnapshotsRoot $state -StableRoot $catalogRoot
         # Check via Laravel/PDO, avoiding Windows native-command SQL quoting and
         # passwords on the mysql command line. The helper is read-only and
