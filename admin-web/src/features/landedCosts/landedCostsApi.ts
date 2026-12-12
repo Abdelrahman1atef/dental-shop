@@ -38,7 +38,6 @@ const captureInput = z.strictObject({
   receipt_line_id: id,
   cost_type: costType,
   amount,
-  currency: z.literal("EGP"),
   allocation_basis: z.string().trim().min(1).max(120),
   evidence_id: id,
   original_allocation_id: id.nullable().optional(),

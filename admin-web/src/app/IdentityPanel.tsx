@@ -1269,7 +1269,6 @@ export function IdentityPanel() {
                       session.purchasing_access.landed_cost_access
                         .write_operations,
                   }}
-                  scope={`${session.user.id}:${session.session_context}`}
                   onAuthorizationFailure={refresh}
                 />
               )}

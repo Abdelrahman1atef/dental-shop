@@ -92,7 +92,7 @@ final class LandedCostService
                     'original_allocation_id' => $input['original_allocation_id'],
                     'cost_type' => $input['cost_type'],
                     'amount' => $input['amount'],
-                    'currency' => $input['currency'],
+                    'currency' => 'EGP',
                     'allocation_basis' => $input['allocation_basis'],
                     'evidence_id' => $input['evidence_id'],
                     'created_by' => (string) $user->id,

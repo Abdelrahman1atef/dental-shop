@@ -191,17 +191,17 @@ final class F07LandedCostMySqlTest extends TestCase
         $this->exchange('GET', self::BASE.'/landed-costs')->assertStatus(403);
 
         $this->login(self::READ);
-        $listed = $this->exchange('GET', self::BASE.'/landed-costs?cost_type=freight&per_page=10');
+        $listed = $this->exchange('GET', self::BASE.'/landed-costs?sort_by=id&per_page=10');
         $listed->assertOk();
         self::assertSame(1, $listed->json('pagination.total'));
         self::assertSame($id, $listed->json('data.0.id'));
 
-        $this->exchange('GET', self::BASE.'/landed-costs?cost_type=customs')->assertOk()
-            ->assertJsonPath('pagination.total', 0);
         $this->exchange('GET', self::BASE.'/landed-costs?receipt_line_id='.$this->receiptLineId)->assertOk()
             ->assertJsonPath('pagination.total', 1);
+        // S02 line 409 approves only {receipt_line_id?, sort_by?}: anything else is refused.
         $this->exchange('GET', self::BASE.'/landed-costs?unknown=1')->assertStatus(400);
-        $this->exchange('GET', self::BASE.'/landed-costs?cost_type=nonsense')->assertStatus(422);
+        $this->exchange('GET', self::BASE.'/landed-costs?cost_type=freight')->assertStatus(400);
+        $this->exchange('GET', self::BASE.'/landed-costs?sort_by=created_at')->assertStatus(422);
     }
 
     #[Group('smoke')]
@@ -237,7 +237,7 @@ final class F07LandedCostMySqlTest extends TestCase
     private function body(string $evidenceId, array $overrides = []): array
     {
         return $overrides + ['receipt_line_id' => $this->receiptLineId, 'cost_type' => 'freight',
-            'amount' => '1500.00', 'currency' => 'EGP',
+            'amount' => '1500.00',
             'allocation_basis' => 'Freight invoice total for this receipt', 'evidence_id' => $evidenceId];
     }
 

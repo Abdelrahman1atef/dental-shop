@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
 import {
@@ -23,11 +23,9 @@ const emptyForm = {
 
 export function LandedCostsPanel({
   access,
-  scope,
   onAuthorizationFailure,
 }: {
   access: Access;
-  scope: string;
   onAuthorizationFailure?: () => Promise<unknown>;
 }) {
   const { i18n } = useTranslation();
@@ -44,6 +42,8 @@ export function LandedCostsPanel({
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // One key per attempt: a retry after a failure replays instead of recording twice.
+  const keyRef = useRef(newKey());
 
   const load = useCallback(async () => {
     if (!canList) return;
@@ -77,7 +77,6 @@ export function LandedCostsPanel({
           receipt_line_id: form.receipt_line_id.trim(),
           cost_type: form.cost_type,
           amount: form.amount.trim(),
-          currency: "EGP",
           allocation_basis: form.allocation_basis.trim(),
           evidence_id: form.evidence_id.trim(),
           original_allocation_id:
@@ -85,9 +84,9 @@ export function LandedCostsPanel({
               ? null
               : form.original_allocation_id.trim(),
         },
-        newKey(),
-        scope.startsWith("receipt"),
+        keyRef.current,
       );
+      keyRef.current = newKey();
       setForm(emptyForm);
       await load();
     } catch (failure) {

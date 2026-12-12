@@ -62,13 +62,14 @@ return new class extends Migration
     public function down(): void
     {
         app(AdminIdentity::class)->ensureSynthetic();
+        abort_if(DB::table('procurement_evidence_staging')->where('document_type', 'landed_cost_document')->exists(),
+            409, 'Landed cost evidence prevents destructive rollback.');
         if (Schema::hasTable('landed_cost_allocations') && DB::table('landed_cost_allocations')->exists()) {
             throw new LogicException('Landed cost history prevents destructive rollback.');
         }
         Schema::dropIfExists('landed_cost_allocations');
         $row = DB::selectOne("SELECT tc.CONSTRAINT_NAME FROM information_schema.TABLE_CONSTRAINTS tc JOIN information_schema.CHECK_CONSTRAINTS cc ON cc.CONSTRAINT_SCHEMA=tc.CONSTRAINT_SCHEMA AND cc.CONSTRAINT_NAME=tc.CONSTRAINT_NAME WHERE tc.TABLE_SCHEMA=DATABASE() AND tc.TABLE_NAME=? AND tc.CONSTRAINT_TYPE='CHECK' AND cc.CHECK_CLAUSE LIKE ?", ['procurement_evidence_staging', '%landed_cost_document%']);
         abort_unless($row && preg_match('/\A[A-Za-z0-9_]+\z/', $row->CONSTRAINT_NAME), 409);
-        abort_if(DB::table('procurement_evidence_staging')->where('document_type', 'landed_cost_document')->exists(), 409);
         DB::statement("ALTER TABLE procurement_evidence_staging DROP CHECK `{$row->CONSTRAINT_NAME}`, ADD CONSTRAINT procurement_staging_type_check CHECK (document_type IN ('distributor_terms','quote_terms','quote_quality','po_line_source','po_owner_decision','po_commitment'))");
     }
 };

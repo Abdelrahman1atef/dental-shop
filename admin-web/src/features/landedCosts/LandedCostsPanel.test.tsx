@@ -50,10 +50,7 @@ it("renders nothing without either landed-cost operation", async () => {
   await english();
   const list = vi.spyOn(landedCostsApi, "list");
   const { container } = render(
-    <LandedCostsPanel
-      scope="staff:session"
-      access={{ read_operations: [], write_operations: [] }}
-    />,
+    <LandedCostsPanel access={{ read_operations: [], write_operations: [] }} />,
   );
   expect(container.innerHTML).toBe("");
   expect(list).not.toHaveBeenCalled();
@@ -66,7 +63,6 @@ it("lists the captured costs for a receipt line", async () => {
     .mockResolvedValue(listPage([row]) as never);
   render(
     <LandedCostsPanel
-      scope="staff:session"
       access={{ read_operations: ["F07-API-018"], write_operations: [] }}
     />,
   );
@@ -83,7 +79,6 @@ it("shows the absent state instead of a zero when no cost exists", async () => {
   vi.spyOn(landedCostsApi, "list").mockResolvedValue(listPage([]) as never);
   render(
     <LandedCostsPanel
-      scope="staff:session"
       access={{ read_operations: ["F07-API-018"], write_operations: [] }}
     />,
   );
@@ -101,7 +96,6 @@ it("captures a cost with the exact body the operation expects", async () => {
     .mockResolvedValue(listPage([row]) as never);
   render(
     <LandedCostsPanel
-      scope="staff:session"
       access={{
         read_operations: ["F07-API-018"],
         write_operations: ["F07-API-019"],
@@ -126,7 +120,6 @@ it("captures a cost with the exact body the operation expects", async () => {
     receipt_line_id: "4",
     cost_type: "freight",
     amount: "1500.00",
-    currency: "EGP",
     allocation_basis: "Freight invoice total for this receipt",
     evidence_id: "9",
     original_allocation_id: null,

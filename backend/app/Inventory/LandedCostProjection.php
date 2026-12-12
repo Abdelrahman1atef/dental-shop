@@ -11,6 +11,7 @@ namespace App\Inventory;
  */
 final class LandedCostProjection
 {
+    /** The migration CHECK is the authority; keep these two lists in step. */
     public const COST_TYPES = ['freight', 'customs', 'handling', 'insurance', 'other'];
 
     public static function row(object $row): array
@@ -38,5 +39,4 @@ final class LandedCostProjection
 
         return ($negative ? '-' : '').$whole.'.'.$fraction;
     }
-
 }

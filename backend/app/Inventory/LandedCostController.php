@@ -30,9 +30,9 @@ final class LandedCostController
     {
         $this->identity()->ensureSynthetic();
         $this->readBoundary($request);
-        $input = $this->filters($request, ['receipt_line_id', 'cost_type', 'from', 'to',
-            'sort_by', 'sort_direction', 'page', 'per_page'], ['cost_type' => LandedCostProjection::COST_TYPES,
-                'sort_by' => ['id', 'created_at']]);
+        // S02 line 409 approves exactly {receipt_line_id?, sort_by?}; nothing else is accepted.
+        $input = $this->filters($request, ['receipt_line_id', 'sort_by', 'sort_direction', 'page', 'per_page'],
+            ['sort_by' => ['id']]);
         if (isset($input['receipt_line_id'])) {
             $input['receipt_line_id'] = $this->decimalId((string) $input['receipt_line_id']);
         }
@@ -40,16 +40,8 @@ final class LandedCostController
         return DB::transaction(function () use ($request, $input): Response {
             $this->authorization->authorize($request, 'F07-API-018', self::READ);
             $query = DB::table('landed_cost_allocations');
-            foreach (['receipt_line_id', 'cost_type'] as $column) {
-                if (isset($input[$column])) {
-                    $query->where($column, $input[$column]);
-                }
-            }
-            if (isset($input['from'])) {
-                $query->where('created_at', '>=', $input['from'].' 00:00:00');
-            }
-            if (isset($input['to'])) {
-                $query->where('created_at', '<=', $input['to'].' 23:59:59.999999');
+            if (isset($input['receipt_line_id'])) {
+                $query->where('receipt_line_id', $input['receipt_line_id']);
             }
             $sort = $input['sort_by'] ?? 'id';
             $direction = $input['sort_direction'];
@@ -84,8 +76,9 @@ final class LandedCostController
         // slice: there is no derivation path, so the contract's POLICY_NOT_APPROVED
         // (an unapproved formula) is never reached here.
         abort_unless(LandedCostService::derivedFields($body) === [], 422);
-        $required = ['receipt_line_id', 'cost_type', 'amount', 'currency', 'allocation_basis', 'evidence_id'];
-        $allowed = array_merge($required, ['original_allocation_id']);
+        // The approved request DTO carries no currency: the amount is EGP by design.
+        $required = ['receipt_line_id', 'cost_type', 'amount', 'allocation_basis', 'evidence_id'];
+        $allowed = array_merge($required, ['original_allocation_id', 'currency']);
         abort_unless(array_diff($required, array_keys($body)) === [], 422);
         abort_unless(array_diff(array_keys($body), $allowed) === [], 422);
 
@@ -93,7 +86,7 @@ final class LandedCostController
             'receipt_line_id' => $this->id($body['receipt_line_id']),
             'cost_type' => $body['cost_type'],
             'amount' => $body['amount'],
-            'currency' => $body['currency'],
+            'currency' => $body['currency'] ?? 'EGP',
             'allocation_basis' => $body['allocation_basis'],
             'evidence_id' => $this->id($body['evidence_id']),
             'original_allocation_id' => isset($body['original_allocation_id']) && $body['original_allocation_id'] !== null
@@ -155,11 +148,5 @@ final class LandedCostController
         }
 
         return $response;
-    }
-
-    private function error(int $status, string $code): never
-    {
-        abort(response()->json(['status' => false, 'message' => __('api.'.$code), 'code' => $code, 'data' => null], $status)
-            ->header('Cache-Control', 'no-store'));
     }
 }
