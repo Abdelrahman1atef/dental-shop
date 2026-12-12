@@ -139,7 +139,7 @@ final class CheckoutService
     {
         $quote = CheckoutQuote::read($input['quote_token']);
         if ($quote === null || $quote['payment_method'] !== $input['payment_method']
-            || ! hash_equals((string) $quote['address_digest'], self::digest($input['address']))) {
+            || hash_equals((string) $quote['address_digest'], self::digest($input['address'])) === false) {
             self::refuse(422, 'QUOTE_INVALID');
         }
         $region = self::openRegion($input['address']['region_code']);
@@ -161,7 +161,7 @@ final class CheckoutService
             foreach ($view['items'] as $item) {
                 // The refusal names the reason, so the client can tell a buyer to
                 // re-confirm a price rather than only telling them to reload.
-                if (! $item['is_purchasable'] || $item['issues'] !== []) {
+                if ($item['is_purchasable'] === false || $item['issues'] !== []) {
                     self::refuse(409, (string) ($item['issues'][0] ?? 'CART_VERSION_CONFLICT'));
                 }
                 if ($item['unit_price'] !== $item['last_seen_unit_price']) {
@@ -232,7 +232,6 @@ final class CheckoutService
             'data' => ['order' => CheckoutProjection::order($orderId), 'payment' => null]],
             'status' => 201, 'etag' => '', 'result_id' => (string) $orderId];
     }
-
 
     /**
      * F03-API-009, the transfer screenshot.

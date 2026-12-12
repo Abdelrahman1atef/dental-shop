@@ -4,8 +4,8 @@ namespace Tests\Feature;
 
 use App\Identity\Customer\CustomerFirebaseAuth;
 use App\Identity\Customer\FirebasePrincipal;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -234,7 +234,6 @@ final class F03CheckoutMySqlTest extends TestCase
         self::assertSame(0, DB::table('orders')->count());
     }
 
-
     public function test_a_transfer_order_takes_one_screenshot(): void
     {
         $orderId = $this->transferOrder();
@@ -305,7 +304,6 @@ final class F03CheckoutMySqlTest extends TestCase
 
         return $this->post('/api/v1/checkout/preview', $body, $this->headers());
     }
-
 
     /** An online order waiting for the owner's confirmation. */
     private function transferOrder(): string
