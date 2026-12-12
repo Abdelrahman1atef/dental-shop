@@ -353,6 +353,10 @@ final class AdminIdentity
             'count_access' => [
                 'read_operations' => array_values(array_intersect($read, $countOperations)),
                 'write_operations' => array_values(array_intersect($write, $countOperations)),
+            ],
+            'landed_cost_access' => [
+                'read_operations' => array_values(array_intersect($read, ['F07-API-018'])),
+                'write_operations' => array_values(array_intersect($write, ['F07-API-019'])),
             ]];
     }
 

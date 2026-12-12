@@ -50,14 +50,14 @@ const session = z.object({
       z
         .string()
         .regex(
-          /^(F06-API-(00[1245]|023)|F07-API-(00[12679]|01[01])|F14-API-(01[67]|03[56]))$/,
+          /^(F06-API-(00[1245]|023)|F07-API-(00[12679]|01[0189])|F14-API-(01[67]|03[56]))$/,
         ),
     ),
     write_operations: z.array(
       z
         .string()
         .regex(
-          /^(F06-API-(006|007|008)|F07-API-(00[348]|01[234567])|F14-API-034)$/,
+          /^(F06-API-(006|007|008)|F07-API-(00[348]|01[2-9])|F14-API-034)$/,
         ),
     ),
     procurement_evidence_types: z
@@ -73,6 +73,7 @@ const session = z.object({
             "receipt_source_document",
             "qc_inspection_record",
             "lot_hold_reason",
+            "landed_cost_document",
           ]),
         ),
         "F14-API-035": z.array(
@@ -86,6 +87,7 @@ const session = z.object({
             "receipt_source_document",
             "qc_inspection_record",
             "lot_hold_reason",
+            "landed_cost_document",
           ]),
         ),
         "F14-API-036": z.array(
@@ -99,6 +101,7 @@ const session = z.object({
             "receipt_source_document",
             "qc_inspection_record",
             "lot_hold_reason",
+            "landed_cost_document",
           ]),
         ),
       })
@@ -124,6 +127,12 @@ const session = z.object({
         write_operations: z.array(
           z.string().regex(/^F06-API-0(1[2-9]|2[012])$/),
         ),
+      })
+      .optional(),
+    landed_cost_access: z
+      .object({
+        read_operations: z.array(z.string().regex(/^F07-API-018$/)),
+        write_operations: z.array(z.string().regex(/^F07-API-019$/)),
       })
       .optional(),
   }),
