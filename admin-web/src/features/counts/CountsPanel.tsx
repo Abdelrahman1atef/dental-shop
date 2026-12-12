@@ -406,7 +406,7 @@ export function CountsPanel({
             </button>
           )}
 
-          {canResolve && (
+          {canResolve && selected.status === "review" && (
             <>
               <label>
                 {t("Resolution", "طريقة الحل")}

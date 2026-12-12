@@ -438,6 +438,8 @@ final class F06CountMySqlTest extends TestCase
             ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $etag]);
         $blocked->assertStatus(409);
         self::assertSame('review', DB::table('stock_counts')->where('id', $countId)->value('status'));
+        self::assertSame(0, DB::table('stock_count_line_outcomes')->count(),
+            'A refused close writes no outcome row.');
         self::assertNotNull($raised->json('data.version'));
 
         // Resolve the dispute, request a correction and reject it: the line records
@@ -522,6 +524,31 @@ final class F06CountMySqlTest extends TestCase
         DB::table('stock_count_line_outcomes')->insert($outcome);
         $refused(fn () => DB::table('stock_count_line_outcomes')->insert(
             array_merge($outcome, ['operation_key' => 'outcome-'.Str::uuid()])), 'a second outcome for one line');
+    }
+
+    public function test_the_session_projects_exactly_the_count_operations_a_role_holds(): void
+    {
+        $this->loginMaker(['PERM-10', 'PERM-F06-COUNT-READ', 'F06-API-010', 'F06-API-011', 'F06-API-012',
+            'F06-API-013', 'F06-API-014', 'F06-API-018', 'F06-API-021']);
+        $maker = $this->exchange('GET', self::BASE.'/me')->assertOk();
+        self::assertSame(['F06-API-010', 'F06-API-011'],
+            $maker->json('data.purchasing_access.count_access.read_operations'));
+        self::assertSame(['F06-API-012', 'F06-API-013', 'F06-API-014', 'F06-API-018', 'F06-API-021'],
+            $maker->json('data.purchasing_access.count_access.write_operations'));
+
+        $this->loginMaker(['PERM-11', 'PERM-F06-COUNT-READ', 'F06-API-010', 'F06-API-011', 'F06-API-015',
+            'F06-API-019', 'F06-API-020', 'F06-API-022']);
+        $checker = $this->exchange('GET', self::BASE.'/me')->assertOk();
+        self::assertSame(['F06-API-010', 'F06-API-011'],
+            $checker->json('data.purchasing_access.count_access.read_operations'));
+        self::assertSame(['F06-API-015', 'F06-API-019', 'F06-API-020', 'F06-API-022'],
+            $checker->json('data.purchasing_access.count_access.write_operations'));
+
+        // A role with the source permission but no count operation sees no count surface.
+        $this->loginMaker(['PERM-10']);
+        $plain = $this->exchange('GET', self::BASE.'/me')->assertOk();
+        self::assertSame([], $plain->json('data.purchasing_access.count_access.read_operations'));
+        self::assertSame([], $plain->json('data.purchasing_access.count_access.write_operations'));
     }
 
     #[Group('smoke')]
