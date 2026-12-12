@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Group;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\TestCase;
 
 /**
@@ -155,7 +156,7 @@ final class DevLoginMySqlTest extends TestCase
         try {
             $this->artisan('identity:reset-owner', ['--unattended' => true, '--username' => 'preview.owner'])->run();
             self::fail('The reset must be refused outside the synthetic environment.');
-        } catch (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException) {
+        } catch (NotFoundHttpException) {
             // The same 404 a route that does not exist gives.
         }
 
