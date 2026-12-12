@@ -334,6 +334,26 @@ textarea:focus-visible {
 .admin-table tr:last-child td {
   border-bottom: 0;
 }
+.admin-details {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.35rem 1rem;
+  margin: 0.75rem 0;
+}
+.admin-details dt {
+  color: var(--ui-muted);
+}
+.admin-details dd {
+  margin: 0;
+}
+.admin-proof {
+  display: block;
+  max-width: 100%;
+  max-height: 60vh;
+  margin-top: 1rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 9px;
+}
 .admin-notice {
   margin-top: 1rem;
   padding: 0.8rem 0.9rem;
