@@ -53,6 +53,14 @@ export default function App() {
                 <span aria-hidden="true">◈</span>
                 {language === "ar" ? "الهوية والأمان" : "Identity & security"}
               </a>
+              <a className="admin-nav-item" href="#storefront-text">
+                <span aria-hidden="true">✎</span>
+                {language === "ar" ? "نصوص المتجر" : "Storefront text"}
+              </a>
+              <a className="admin-nav-item" href="#delivery-coverage">
+                <span aria-hidden="true">⌖</span>
+                {language === "ar" ? "مناطق التوصيل" : "Delivery areas"}
+              </a>
             </nav>
           </aside>
           <main className="admin-main">
