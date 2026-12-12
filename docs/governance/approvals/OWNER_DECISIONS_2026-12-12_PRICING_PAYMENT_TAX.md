@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-12
 **Authority:** Explicit owner answers to the nine-item decision sheet, relayed in his own words.
-**Scope:** Decisions only. Each one records what it unblocks and what stays open; none of them authorizes a release, an operational account or a gate closure beyond the sentence quoted. Eight of the nine items are answered below; item 8 is recorded as open.
+**Scope:** Decisions only. Each one records what it unblocks and what stays open; none of them authorizes a release, an operational account or a gate closure beyond the sentence quoted. All nine items are answered below.
 
 Quotations are the owner's words **as relayed to the agent**, lightly normalised for spelling; they are not a transcript. Where a relay and his own message differ, his message wins and the item is reopened rather than repaired: item 8 is in that state below. The English reading under each quotation is the agent's, not his.
 
@@ -41,11 +41,13 @@ Effect: freight, customs, handling, insurance and other are the confirmed list, 
 His words: "انا لوحدى الوقتى بس سيب فكرة الصلاحيات عشان بعدين لما نكبر و ندخل موظفين نقدر نتحكم مين يشوف ايه".
 Effect: he is the only user for now, so no two-person requirement blocks a single-user operation. The permission structure stays in place, including the independent-approver role, so that when staff are hired the control is already there and only needs assignment. The question of whether that role covers cancellations and amendments is answered by the same sentence: the role exists and is wired, and its assignment becomes relevant when a second person exists.
 
+**8. Publication and admin actions — everything policy-side and admin-side is his.**
+His words: "اه ايه حاجه تخصص السياسات اى حاجه محتاج الادمن دا كله هيبقا انا".
+Effect: every policy decision and every action that needs an admin sits with him personally. That covers both readings of the earlier relay, the catalogue and the bundle, without needing to settle which word he used: the actor is the owner either way. It grants no composition anywhere and opens no publication gate; it says who acts, not what may now be done.
+
 ## Still open
 
-**8. Publication and bundles.** The relayed wording of this answer is disputed: the agent received "الباندل" (the bundle) where the owner's own message reads "الباند" (the brand), and that one word decides whether the answer is about publication of the catalogue or about bundle composition. The owner has been asked which he meant. Until he answers, this item is recorded as unanswered and no effect is claimed from it: nothing here says a bundle may be composed anywhere, and nothing here opens a publication gate.
-
-The other eight are decided. What remains open are the repository gates those decisions do not close: DEP-006 and DEP-007 still need the provider and COD terms, DG-01 the publication actor matrix, DG-03 delivery coverage, and DG-07 the invoice and finance design.
+Nothing on the sheet. All nine are decided. What remains open are the repository gates those decisions do not close: DEP-006 and DEP-007 still need the provider and COD terms, DG-01 the publication actor matrix, DG-03 delivery coverage, and DG-07 the invoice and finance design.
 
 ## What this does not authorize
 
