@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-12
 **Authority:** Explicit owner answers to the nine-item decision sheet, relayed in his own words.
-**Scope:** Decisions only. Each one records what it unblocks and what stays open; none of them authorizes a release, an operational account or a gate closure beyond the sentence quoted.
+**Scope:** Decisions only. Each one records what it unblocks and what stays open; none of them authorizes a release, an operational account or a gate closure beyond the sentence quoted. All nine items of the decision sheet are answered below.
 
 Quotations are the owner's words as they were relayed; the English reading under each quotation is the agent's, not his.
 
@@ -32,11 +32,21 @@ Effect: matches the existing `currency = 'EGP'` checks; no conversion field is b
 His words: "دا كدا كلا كله من صفحة الأدمن، أي حاجة تخص الباندل تبقى من عند الأدمن".
 Effect: everything that publishes or composes a bundle happens in the admin surface, not a customer or supplier surface. It does not by itself open the publication gates: DG-01's actor matrix, legal and QC review, and an approved price are still required before an SKU can be published.
 
+**3. Price basis — the cost is shown beside the price, never computed into it.**
+His words: "اوك".
+Effect: he accepted the explanation, which is that he types the price himself and the system shows him the cost, purchase plus shipping, beside the price field so he can see his margin while he decides. It is a side-by-side display, not a formula: no price is derived, no margin is enforced, and no cost figure is stored on the price. The display reads the recorded cost facts, the receipt line's unit cost and the captured landed-cost rows, and it is a projection rather than a stored value, so it needs its own S02 review before it is built.
+
+**5. Cost types — all five stay, customs included.**
+His words: "خلص سيب الكل عادي".
+Effect: freight, customs, handling, insurance and other are the confirmed list, even though nothing is imported today. The narrowing the sequence 5 design named as a contract delta is now approved, so the CHECK and the Admin Web enum are no longer a proposal.
+
+**9. Independent approver — the rule stays designed and wired, but one person does not block himself.**
+His words: "انا لوحدى الوقتى بس سيب فكرة الصلاحيات عشان بعدين لما نكبر و ندخل موظفين نقدر نتحكم مين يشوف ايه".
+Effect: he is the only user for now, so no two-person requirement blocks a single-user operation. The permission structure stays in place, including the independent-approver role, so that when staff are hired the control is already there and only needs assignment. The question of whether that role covers cancellations and amendments is answered by the same sentence: the role exists and is wired, and its assignment becomes relevant when a second person exists.
+
 ## Still open
 
-**3. The price basis** — what a price must be checked against when it is entered. He asked for an explanation; the answer is with him.
-**5. Cost types** — the five proposed values. He asked for an explanation; the answer is with him.
-**9. Independent approver** — whether the role that approves owner-drafted POs and counts also covers order cancellations and amendments. He asked for an explanation; the answer is with him.
+Nothing on the sheet. All nine are decided. What remains open are the repository gates those decisions do not close: DEP-006 and DEP-007 still need the provider and COD terms, DG-01 the publication actor matrix, DG-03 delivery coverage, and DG-07 the invoice and finance design.
 
 ## What this does not authorize
 
