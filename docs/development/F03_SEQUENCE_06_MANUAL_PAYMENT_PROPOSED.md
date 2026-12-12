@@ -3,6 +3,8 @@
 **Status:** design proposal, revised after review. Nothing here is implemented.
 **Supersedes in part:** `docs/development/F03_SEQUENCE_06_PREREQUISITES_PROPOSED.md`.
 
+**Authority:** the operation identifiers in section 5 are declared here as a controlled delta under DR-PRC-PAY-001 (the manual payment path), DR-PAY-COD-001 and DR-PAY-COD-002 (cash on delivery and the refused delivery), DR-NOTIFY-001 (his confirmation), DR-REF-001 and DR-CONTENT-001 (the storefront text), DR-SEED-001 and DR-SEED-003 (the pilot price edit). This document is the overlay the index check reads for them.
+
 ## 1. What the owner decided
 
 | His answer | Record | What it settles here |
@@ -97,3 +99,21 @@ Left out, with reasons: a free-delivery threshold needs a shipping rule he has n
 No publication (DG-01), no promotions (DG-04), no price formula or posting (DG-05), no eligibility rules (DG-06), no provider integration or payment record (DEP-006), no COD (DEP-007), no refunds (DEP-011), no cancellation policy (DG-02), no amendments (DEP-024), no reorder (DEP-025), no operating hours (DEP-021).
 
 It claims no separation of duties: the confirmation is owner-only and he is the only admin (item 9), so it is not a second-approver control. And it designs no coverage-failure experience: DG-03's second half, what a customer sees when their address is not covered, stays open.
+
+## 11. The operation index for this delta
+
+The index check reads this document as the overlay for every identifier below, and each line names the decision row that authorizes it. `F03-API-005` is an approved operation whose reading of the switches is what stage 1 implements, with one controlled change: the approved row has it as a customer-audience read, and this delta makes it **public** (`P`), because the country selector has to work before a customer signs in and the answer carries no personal data. That audience change is the only difference from the approved row, and it is why the index carries this document as the overlay for it rather than the S02 table.
+
+| Operation | Method and path | Decision |
+|---|---|---|
+| `F03-API-005` | `GET /checkout/delivery-areas` | DR-DLV-001, DR-DLV-003 |
+| `F03-API-009` | `POST /orders/{id}/payment-proof` | DR-PAY-MANUAL-001 |
+| `F04-API-020` | `POST /admin/orders/{id}/confirm` | DR-NOTIFY-001 |
+| `F04-API-021` | `GET /admin/orders/{id}/payment-proof/content` | DR-PAY-MANUAL-001 |
+| `F04-API-022` | `POST /admin/orders/{id}/mark-collected` | DR-PAY-COD-001 |
+| `F04-API-023` | `POST /admin/orders/{id}/return-received` | DR-PAY-COD-002 |
+| `F14-API-039` | `GET /admin/delivery-coverage` | DR-DLV-001, DR-DLV-003 |
+| `F14-API-040` | `PUT /admin/delivery-coverage` | DR-DLV-001, DR-DLV-003 |
+| `F14-API-041` | `GET /admin/settings/storefront-text` | DR-REF-001, DR-CONTENT-001 |
+| `F14-API-042` | `PATCH /admin/settings/storefront-text` | DR-REF-001, DR-CONTENT-001 |
+| `F14-API-043` | `PATCH /admin/prices/seed` | DR-SEED-001, DR-SEED-003 |

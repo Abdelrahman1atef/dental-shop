@@ -1,5 +1,7 @@
 # F14 tax setting — one admin value, recorded by hand (proposed)
 
+**Authority:** `F14-API-037` and `F14-API-038` are declared here as a controlled delta under DR-PRC-PAY-001, the owner's tax answer of 2026-12-12. This document is the overlay the index check reads for them.
+
 ## 1. What he decided, and what this builds
 
 His answer on tax: *set aside for now, recorded by hand, one admin setting so it sits in one place, and a per-product override later if needed* (`docs/governance/approvals/OWNER_DECISIONS_2026-12-12_PRICING_PAYMENT_TAX.md`, item 6).

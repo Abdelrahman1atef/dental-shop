@@ -26,6 +26,10 @@ controlled_operation_ids = {record["operationId"] for record in records if recor
 effective_source_rows = [row for row in rows if row[0] not in controlled_operation_ids]
 assert effective_source_rows == [tuple(row[column] for column in columns) for row in records
                                  if "controlledSource" not in row]
+DECLARED_DELTAS = {
+    "development/F14_TAX_SETTING_PROPOSED.md": "DR-PRC-PAY-001",
+    "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md": "DR-PAY-COD-001",
+}
 for record in records:
     if "controlledSource" in record:
         assert record["controlledSource"] in {
@@ -35,6 +39,8 @@ for record in records:
             "development/F07_STAGE_01_PREREQUISITES_PROPOSED.md",
             "development/F07_PO_APPROVALS_CONTROLLED_DELTA_PROPOSED.md",
             "development/F06_STAGE_03_PREREQUISITES_PROPOSED.md",
+            "development/F14_TAX_SETTING_PROPOSED.md",
+            "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md",
         }
         overlay = (ROOT / "docs" / record["controlledSource"]).read_text(encoding="utf-8")
         if record["controlledSource"] == "development/IDENTITY-02_DESIGN.md":
@@ -49,6 +55,11 @@ for record in records:
         elif record["controlledSource"] == "development/F06_STAGE_03_PREREQUISITES_PROPOSED.md":
             assert record["operationId"] in overlay
             assert "D-F06-02" in overlay
+        elif record["controlledSource"] in DECLARED_DELTAS:
+            # These deltas are declared by decision, so each overlay must carry
+            # the decision row that authorizes the operations it lists.
+            assert record["operationId"] in overlay
+            assert DECLARED_DELTAS[record["controlledSource"]] in overlay
         else:
             assert record["operationId"] in overlay
             if record["controlledSource"] == "development/F07_PO_APPROVALS_CONTROLLED_DELTA_PROPOSED.md":
