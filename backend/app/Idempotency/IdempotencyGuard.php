@@ -29,11 +29,11 @@ final class IdempotencyGuard
         $scope = 'customer:'.$customerId;
         $hash = hash('sha256', json_encode([$operation, $payload], JSON_THROW_ON_ERROR));
 
-        return DB::transaction(function () use ($scope, $operation, $key, $hash, $resultType, $write): array {
-            $inserted = DB::table('idempotency_records')->insertOrIgnore(['actor_scope' => $scope,
+        return DB::transaction(function () use ($actorScope, $operation, $key, $hash, $resultType, $write): array {
+            $inserted = DB::table('idempotency_records')->insertOrIgnore(['actor_scope' => $actorScope,
                 'operation' => $operation, 'request_key' => $key, 'request_hash' => $hash,
                 'state' => 'processing', 'created_at' => now(), 'updated_at' => now()]);
-            $idem = DB::table('idempotency_records')->where('actor_scope', $scope)->where('operation', $operation)
+            $idem = DB::table('idempotency_records')->where('actor_scope', $actorScope)->where('operation', $operation)
                 ->where('request_key', $key)->lockForUpdate()->first();
             abort_unless($idem, 500);
             if (! hash_equals((string) $idem->request_hash, $hash)) {

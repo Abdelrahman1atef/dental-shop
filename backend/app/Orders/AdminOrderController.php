@@ -142,6 +142,10 @@ final class AdminOrderController
         $this->identity()->ensureSynthetic();
         $id = $this->decimalId($id);
         $this->commandBoundary($request);
+        // The row carries V, so the tag is required even though nothing is written
+        // yet: a cancel that cannot name the version it was decided against is not
+        // a cancel this endpoint can reason about.
+        $this->ifMatch($request);
 
         return DB::transaction(function () use ($request, $id): Response {
             [$user] = $this->authorization->authorize($request, 'F04-API-012', self::OWNER);
@@ -149,7 +153,7 @@ final class AdminOrderController
             abort_if(DB::table('orders')->where('id', $id)->doesntExist(), 404);
 
             return response()->json(['status' => false, 'message' => __('api.CANCELLATION_POLICY_UNRESOLVED'),
-                'code' => 'CANCELLATION_POLICY_UNRESOLVED', 'data' => null], 409)
+                'code' => 'POLICY_NOT_APPROVED', 'data' => null], 409)
                 ->header('Cache-Control', 'no-store');
         }, 3);
     }
@@ -171,6 +175,17 @@ final class AdminOrderController
                 ->header('Content-Disposition', 'inline; filename="payment-proof"')
                 ->header('Cache-Control', 'no-store');
         }, 3);
+    }
+
+    /** The guarded-write tag: 428 when it is missing, 400 when it is malformed. */
+    private function ifMatch(Request $request): string
+    {
+        $values = $request->headers->all('If-Match');
+        abort_if($values === [], 428);
+        abort_unless(count($values) === 1 && is_string($values[0])
+            && preg_match('/\A"order-[1-9][0-9]*-v[1-9][0-9]*"\z/', $values[0]) === 1, 400);
+
+        return $values[0];
     }
 
     /** @param array{body:array,status:int,etag:string} $result */

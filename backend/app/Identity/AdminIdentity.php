@@ -461,7 +461,9 @@ final class AdminIdentity
                 'code' => 'owner', 'name' => 'Owner', 'permission_codes' => json_encode(array_merge(['PERM-21', 'PERM-20'], array_map(
                     static fn (int $operation): string => sprintf('F02-API-%03d', $operation), range(7, 14),
                 ), Schema::hasTable('document_evidence') ? self::CATALOG_STAGE_B_READ : [],
-                    Schema::hasTable('document_evidence') ? self::CATALOG_STAGE_B_WRITE : [])),
+                    Schema::hasTable('document_evidence') ? self::CATALOG_STAGE_B_WRITE : [],
+                    Schema::hasTable('orders') ? self::ORDER_READ : [],
+                    Schema::hasTable('orders') ? self::ORDER_OWNER : [])),
             ]);
             DB::table('admin_role_assignments')->insert($timestamps + [
                 'admin_user_id' => $id, 'role_id' => $role, 'assigned_by' => $id, 'assigned_at' => now(),

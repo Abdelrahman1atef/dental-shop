@@ -35,7 +35,7 @@ final class AdminOrderService
                     $order = DB::table('orders')->where('id', $orderId)->lockForUpdate()->first();
                     abort_if($order === null, 404);
                     if ($order->order_state !== 'created') {
-                        self::refuse(409, 'ORDER_STATE_CONFLICT');
+                        self::refuse(409, 'INVALID_STATE_TRANSITION');
                     }
                     $now = now();
                     DB::table('orders')->where('id', $order->id)->update(['order_state' => 'confirmed',
@@ -65,7 +65,7 @@ final class AdminOrderService
                         self::refuse(409, 'PAYMENT_ALREADY_RECORDED');
                     }
                     if (! in_array($order->order_state, self::CASH_COLLECTABLE, true)) {
-                        self::refuse(409, 'ORDER_STATE_CONFLICT');
+                        self::refuse(409, 'INVALID_STATE_TRANSITION');
                     }
                     $now = now();
                     DB::table('orders')->where('id', $order->id)->update(['payment_state' => 'paid',

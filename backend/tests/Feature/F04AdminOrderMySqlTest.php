@@ -119,7 +119,7 @@ final class F04AdminOrderMySqlTest extends TestCase
         $this->command('/orders/'.$orderId.'/confirm', (string) Str::uuid())->assertOk();
 
         $this->command('/orders/'.$orderId.'/confirm', (string) Str::uuid())
-            ->assertStatus(409)->assertJsonPath('code', 'ORDER_STATE_CONFLICT');
+            ->assertStatus(409)->assertJsonPath('code', 'INVALID_STATE_TRANSITION');
     }
 
     public function test_a_replayed_confirm_returns_the_same_order(): void
@@ -203,8 +203,10 @@ final class F04AdminOrderMySqlTest extends TestCase
         $orderId = $this->order();
         $this->login($this->ownerGrants(), true);
 
-        $this->command('/orders/'.$orderId.'/cancel', (string) Str::uuid())
-            ->assertStatus(409)->assertJsonPath('code', 'CANCELLATION_POLICY_UNRESOLVED');
+        $this->command('/orders/'.$orderId.'/cancel', (string) Str::uuid())->assertStatus(428);
+        $this->exchange('POST', self::BASE.'/orders/'.$orderId.'/cancel', [],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => '"order-'.$orderId.'-v1"'])
+            ->assertStatus(409)->assertJsonPath('code', 'POLICY_NOT_APPROVED');
         self::assertSame('confirmed', DB::table('orders')->where('id', $orderId)->value('order_state'));
     }
 
