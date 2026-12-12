@@ -13,6 +13,7 @@ use App\Inventory\LandedCostController;
 use App\Inventory\ReceivingCommandController;
 use App\Inventory\ReceivingReadController;
 use App\Pricing\BundleController;
+use App\Settings\TaxSettingController;
 use App\Purchasing\DistributorController;
 use App\Purchasing\DistributorQuoteController;
 use App\Purchasing\ProcurementEvidenceController;
@@ -74,6 +75,10 @@ if (app()->environment('testing') && config('admin_identity.enabled')) {
         Route::post('skus/{id}/media', 'uploadMedia')->name('F02-API-020');
         Route::delete('skus/{id}/media/{media_id}', 'unlinkMedia')->name('F02-API-021');
         Route::get('skus/{id}/media/{media_id}/preview', 'preview')->name('F02-API-026');
+    });
+    Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(TaxSettingController::class)->group(function (): void {
+        Route::get('settings/tax', 'show')->name('F14-API-037');
+        Route::patch('settings/tax', 'update')->name('F14-API-038');
     });
     Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(BundleController::class)->group(function (): void {
         Route::get('bundles', 'index')->name('F10-API-008');

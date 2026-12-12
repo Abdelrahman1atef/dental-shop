@@ -67,6 +67,8 @@ final class AdminIdentity
         'F10-API-009' => ['PERM-F10-BUNDLE-DRAFT-READ'],
         'F10-API-010' => ['PERM-F10-BUNDLE-DRAFT-WRITE'],
         'F10-API-011' => ['PERM-F10-BUNDLE-DRAFT-WRITE'],
+        'F14-API-037' => ['PERM-F14-TAX-SETTING-READ'],
+        'F14-API-038' => ['PERM-F14-TAX-SETTING-WRITE'],
         'F14-API-016' => ['PERM-06', 'PERM-07'],
         'F14-API-017' => ['PERM-06', 'PERM-07'],
     ];
@@ -328,7 +330,7 @@ final class AdminIdentity
                 if ($granted) {
                     if (in_array($operation, ['F07-API-001', 'F07-API-002', 'F07-API-006', 'F07-API-007',
                         'F07-API-009', 'F07-API-010', 'F07-API-011', 'F07-API-018',
-                        'F10-API-008', 'F10-API-009', 'F14-API-016',
+                        'F10-API-008', 'F10-API-009', 'F14-API-016', 'F14-API-037',
                         'F14-API-017', 'F14-API-035', 'F14-API-036'], true)) {
                         $read[] = $operation;
                     } elseif (in_array($operation, ['F06-API-001', 'F06-API-002', 'F06-API-004', 'F06-API-005', 'F06-API-023'], true)) {
@@ -367,6 +369,10 @@ final class AdminIdentity
             'bundle_access' => [
                 'read_operations' => array_values(array_intersect($read, ['F10-API-008', 'F10-API-009'])),
                 'write_operations' => array_values(array_intersect($write, ['F10-API-010', 'F10-API-011'])),
+            ],
+            'tax_setting_access' => [
+                'read_operations' => array_values(array_intersect($read, ['F14-API-037'])),
+                'write_operations' => array_values(array_intersect($write, ['F14-API-038'])),
             ]];
     }
 
