@@ -182,13 +182,22 @@ final class F14TaxSettingMySqlTest extends TestCase
             'display_name' => 'Synthetic Tax Admin', 'password_hash' => password_hash(self::PASSWORD, PASSWORD_ARGON2ID),
             'status' => 'active', 'version' => 1, 'auth_version' => 1, 'mfa_initialized_at' => $now,
             'created_at' => $now, 'updated_at' => $now]);
-        $roleId = (string) DB::table('admin_roles')->insertGetId(['code' => ($owner ? 'owner-' : 'fixture-tax-').Str::lower(Str::random(6)),
-            'name' => 'Synthetic Tax Admin', 'permission_codes' => json_encode(array_values(array_unique($permissions)), JSON_THROW_ON_ERROR),
-            'version' => 1, 'created_at' => $now, 'updated_at' => $now]);
+        $grants = json_encode(array_values(array_unique($permissions)), JSON_THROW_ON_ERROR);
+        // The schema allows one owner role and one bootstrap row, so a test that
+        // logs in as the owner twice reuses them instead of inserting a second.
+        $ownerRole = $owner ? DB::table('admin_roles')->where('code', 'owner')->value('id') : null;
+        if ($ownerRole !== null) {
+            $roleId = (string) $ownerRole;
+            DB::table('admin_roles')->where('id', $roleId)->update(['permission_codes' => $grants, 'updated_at' => $now]);
+        } else {
+            $roleId = (string) DB::table('admin_roles')->insertGetId(['code' => $owner ? 'owner' : 'fixture-tax-'.Str::lower(Str::random(6)),
+                'name' => 'Synthetic Tax Admin', 'permission_codes' => $grants,
+                'version' => 1, 'created_at' => $now, 'updated_at' => $now]);
+        }
         DB::table('admin_role_assignments')->insert(['admin_user_id' => $staffId, 'role_id' => $roleId,
             'assigned_by' => $staffId, 'assigned_at' => $now, 'created_at' => $now, 'updated_at' => $now]);
         if ($owner) {
-            DB::table('admin_roles')->where('id', $roleId)->update(['code' => 'owner']);
+            DB::table('admin_owner_bootstrap')->where('marker', 1)->delete();
             DB::table('admin_owner_bootstrap')->insert(['marker' => 1, 'owner_id' => $staffId, 'created_at' => $now]);
         }
         $secret = random_bytes(20);

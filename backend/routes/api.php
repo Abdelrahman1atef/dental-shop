@@ -13,11 +13,11 @@ use App\Inventory\LandedCostController;
 use App\Inventory\ReceivingCommandController;
 use App\Inventory\ReceivingReadController;
 use App\Pricing\BundleController;
-use App\Settings\TaxSettingController;
 use App\Purchasing\DistributorController;
 use App\Purchasing\DistributorQuoteController;
 use App\Purchasing\ProcurementEvidenceController;
 use App\Purchasing\PurchaseOrderController;
+use App\Settings\TaxSettingController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('auth')->controller(CustomerIdentityController::class)->group(function (): void {
