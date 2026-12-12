@@ -10,6 +10,7 @@
 | Countries and regions are switches; a country not opened does not appear for the customer | items 10 and 13, DR-DLV-001, DR-DLV-002 | Coverage is admin data. `GET /checkout/delivery-areas` reads it. Egypt first; no region named yet. |
 | Shipping left empty for now | item 13, DR-DLV-002 | `shipping_amount` stays null, never zero. |
 | InstaPay and Vodafone Cash, the customer chooses, sees the number, sends a screenshot | item 14, DR-PAY-MANUAL-001 | Manual method, two named options, a destination he enters. The screenshot is a claim, never proof. |
+| Cash on delivery added at 14:41, after the payment decision | item 21, DR-PAY-COD-001 | A third method with its own lifecycle: no transfer, no screenshot, collected at the door, marked collected by him. |
 | WhatsApp only, no API; the order reaches him with the number, he contacts the customer and confirms | item 12, DR-NOTIFY-001 | No outbound message. His confirmation is the only exit from the waiting state. |
 | Refund policy is words he sets in admin | item 11, DR-REF-001 | One editable text, no rules engine. |
 | One plain block per payment option; the catalogue is seed data | items 15 and 16, DR-CONTENT-001 | Editable blocks, and a seeded catalogue with prices. |
@@ -95,6 +96,8 @@ Left out, with reasons: a free-delivery threshold needs a shipping rule he has n
 
 ## 10. What this does not authorize
 
-No publication (DG-01), no promotions (DG-04), no price formula or posting (DG-05), no eligibility rules (DG-06), no provider integration or payment record (DEP-006), no COD (DEP-007), no refunds (DEP-011), no cancellation policy (DG-02), no amendments (DEP-024), no reorder (DEP-025), no operating hours (DEP-021).
+No publication beyond the seed (DG-01), no promotions (DG-04), no price formula or posting (DG-05), no eligibility rules (DG-06), no provider integration or payment record (DEP-006), no refunds (DEP-011), no cancellation policy (DG-02), no amendments (DEP-024), no reorder (DEP-025), no operating hours (DEP-021).
+
+**Cash on delivery is in scope only as far as its two existing controls allow.** DR-GAP14-COD-001 already fixes single confirmation, stock reservation, price lock and the 30-minute self-cancellation, so a COD order follows those and nothing new is invented here. DEP-007, the collector and settlement formats, is still open, so the cash is not reconciled by this sequence and the refusal-at-the-door path cannot be designed until DEP-007 is answered; until then a refusal is recorded as a refused delivery with the stock outcome left to the inventory rules rather than guessed.
 
 It claims no separation of duties: the confirmation is owner-only and he is the only admin (item 9), so it is not a second-approver control. And it designs no coverage-failure experience: DG-03's second half, what a customer sees when their address is not covered, stays open.

@@ -44,6 +44,33 @@ He asked for the questions in one list and answered them numbered in one message
 
 **Not decided by this:** shipping cost for either governorate, whether delivery is same-day or scheduled, and whether the two are priced the same.
 
+## His next message, in full
+
+> ماشى بس بردو هنضيف فكره الدفع عند الاستلام دى مهمه بردو
+
+### 20. The pilot-scoped price edit is accepted
+
+**His words:** "ماشى" — the first word of the message above, answering the proposal put to him for `F14-API-043`.
+
+**Reading (agent's, not his):** the pilot-scoped direct edit of a seeded price is accepted as proposed: owner-only, audited, no approval step, touching no F10 record, and leaving F10's cost-proof requirement exactly where it is. It is the tenth identifier in the index debt and needs an index row and an OpenAPI path before stage 1 merges, like the other nine.
+
+**Not decided by this:** whether a pilot price edit needs a reason or a note, and when the pilot path stops being used once F10 price operations exist.
+
+### 21. Cash on delivery is added as a third payment option
+
+**His words:** "بس بردو هنضيف فكره الدفع عند الاستلام دى مهمه بردو" — added by him on 2026-12-12 at 14:41, after the payment decision of the same day, and **not** part of it. The earlier record has two options, InstaPay and Vodafone Cash, and this message is the first mention of cash on delivery anywhere in the record.
+
+**Reading (agent's, not his):** COD becomes a distinct payment method with its own lifecycle rather than a third line of instruction text: the order is placed with no transfer and no screenshot, the money is collected at the door, and the admin marks it collected with the same discipline as the transfer confirmation, including what happens when the customer refuses the order at the door.
+
+**What COD already carries, which his words do not settle.** The register is not blank here, and this is not a new capability:
+
+- **DR-GAP14-COD-001** already decides that a successful COD checkout confirms once, reserves stock, locks the price and starts a 30-minute self-cancellation, with no second confirmation and no 24-hour expiry for its absence.
+- **DEP-007**, the COD collector and settlement formats, is still PRE-INTEGRATION DECISION REQUIRED. Who collects, how the cash is reconciled and what a refused order does to stock are its questions, not the agent's.
+
+So COD is buildable only as far as those two allow, and the refusal-at-the-door path cannot be designed until DEP-007 is answered. That is stated here rather than left for the design to discover.
+
+**Not decided by this:** who collects the cash, the settlement format, the refusal-at-the-door outcome, whether a COD order needs a phone confirmation before dispatch (it does under item 12's flow, which is the same call), and whether COD is offered for both governorates.
+
 ## What this does not authorize
 
 No publication (DG-01 stays open beyond the seed), no provider integration (DEP-006), no COD (DEP-007), no refunds (DEP-011), no cancellation policy (DG-02), no price formula or posting (DG-05), and no change to who approves a price in the live catalogue (PERM-12).
