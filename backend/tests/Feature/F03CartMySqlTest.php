@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Identity\Customer\CustomerFirebaseAuth;
 use App\Identity\Customer\FirebasePrincipal;
+use Mockery;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -193,25 +194,11 @@ final class F03CartMySqlTest extends TestCase
     {
         $principal = new FirebasePrincipal('synthetic-project', 'synthetic-uid', 'cart@example.test',
             'cart@example.test', true, false, 'password', now()->timestamp - 60, now()->timestamp - 30);
-        $this->app->instance(CustomerFirebaseAuth::class, new class($principal) implements CustomerFirebaseAuth
-        {
-            public function __construct(private readonly FirebasePrincipal $principal) {}
-
-            public function verifyIdToken(string $token): FirebasePrincipal
-            {
-                return $this->principal;
-            }
-
-            public function verifySessionCookie(string $cookie): FirebasePrincipal
-            {
-                return $this->principal;
-            }
-
-            public function createSessionCookie(string $idToken, int $ttlSeconds): string
-            {
-                return 'synthetic-session-cookie';
-            }
-        });
+        $auth = Mockery::mock(CustomerFirebaseAuth::class);
+        $auth->shouldReceive('verifyIdToken')->andReturn($principal);
+        $auth->shouldReceive('verifySessionCookie')->andReturn($principal);
+        $auth->shouldReceive('createSessionCookie')->andReturn('synthetic-session-cookie');
+        $this->app->instance(CustomerFirebaseAuth::class, $auth);
     }
 
     private function signIn(): void
@@ -277,13 +264,15 @@ final class F03CartMySqlTest extends TestCase
         if (! in_array($method, ['GET', 'HEAD'], true) && ! array_key_exists('HTTP_IDEMPOTENCY_KEY', $headers)) {
             $headers['HTTP_IDEMPOTENCY_KEY'] = (string) Str::uuid();
         }
-        $server = $headers + ['HTTP_ORIGIN' => (string) config('customer_identity.web_origin'),
-            'HTTP_ACCEPT' => 'application/json', 'HTTP_X_CUSTOMER_CSRF' => $this->csrf,
-            'CONTENT_TYPE' => 'application/json'];
+        $server = $headers;
+        $server['HTTP_ORIGIN'] = (string) config('customer_identity.web_origin');
+        $server['HTTP_ACCEPT'] = 'application/json';
+        $server['HTTP_X_CUSTOMER_CSRF'] = $this->csrf;
+        $server['CONTENT_TYPE'] = 'application/json';
         $cookies = [config('customer_identity.session_cookie') => $this->handle,
             config('customer_identity.csrf_cookie') => $this->csrf];
+        $content = in_array($method, ['GET', 'HEAD'], true) ? null : json_encode((object) $data, JSON_THROW_ON_ERROR);
 
-        return $this->call($method, $uri, [], $cookies, [], $server,
-            in_array($method, ['GET', 'HEAD'], true) ? null : json_encode((object) $data, JSON_THROW_ON_ERROR));
+        return $this->call($method, $uri, [], $cookies, [], $server, $content);
     }
 }
