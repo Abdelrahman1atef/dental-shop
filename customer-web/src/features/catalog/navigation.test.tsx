@@ -1,0 +1,165 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
+import { afterEach, expect, it, vi } from "vitest";
+import { http, HttpResponse } from "msw";
+import { localization } from "@/core/localization";
+import { server } from "@/test/setup";
+import App from "@/App";
+import { AppProviders } from "@/app/providers/AppProviders";
+import { catalogApi } from "./catalogApi";
+import { CatalogPage } from "./CatalogPage";
+import { AppRouter } from "@/app/router";
+import { variantFor } from "./presentation";
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+async function english() {
+  await localization.changeLanguage("en");
+}
+
+const page = (data: unknown[]) => ({
+  status: 200,
+  body: {
+    status: true,
+    message: "",
+    data,
+    pagination: {
+      current_page: 1,
+      per_page: 100,
+      last_page: 1,
+      total: data.length,
+      has_more: false,
+    },
+  },
+});
+
+it("gives the shop header a way into the account", async () => {
+  await english();
+  vi.spyOn(catalogApi, "categories").mockResolvedValue(page([]) as never);
+  vi.spyOn(catalogApi, "products").mockResolvedValue(page([]) as never);
+
+  render(
+    <MemoryRouter>
+      <CatalogPage />
+    </MemoryRouter>,
+  );
+
+  const account = await screen.findByRole("link", { name: "Account" });
+  expect(account.getAttribute("href")).toBe("/account");
+});
+
+it("gives the account page a way back to the shop", async () => {
+  await english();
+  server.use(
+    http.get("*/api/v1/me", () =>
+      HttpResponse.json(
+        {
+          status: false,
+          message: "Unauthorized",
+          code: "UNAUTHENTICATED",
+          data: null,
+        },
+        { status: 401 },
+      ),
+    ),
+  );
+
+  render(
+    <AppProviders>
+      <App />
+    </AppProviders>,
+  );
+
+  const back = await screen.findByRole("link", { name: "Back to the shop" });
+  expect(back.getAttribute("href")).toBe("/");
+});
+
+it("follows the category pages instead of stopping at the first hundred", async () => {
+  await english();
+  const first = {
+    id: "3",
+    parent_id: null,
+    name_ar: "مستلزمات",
+    name_en: "Consumables",
+    active: true,
+    version: 1,
+  };
+  const later = {
+    id: "9",
+    parent_id: null,
+    name_ar: "تعقيم",
+    name_en: "Infection control",
+    active: true,
+    version: 1,
+  };
+  const categories = vi.spyOn(catalogApi, "categories").mockImplementation(((
+    pageNumber = 1,
+  ) =>
+    Promise.resolve({
+      status: 200,
+      body: {
+        status: true,
+        message: "",
+        data: pageNumber === 1 ? [first] : [later],
+        pagination: {
+          current_page: pageNumber,
+          per_page: 100,
+          last_page: 2,
+          total: 101,
+          has_more: pageNumber < 2,
+        },
+      },
+    })) as never);
+  vi.spyOn(catalogApi, "products").mockResolvedValue(page([]) as never);
+
+  render(
+    <MemoryRouter>
+      <CatalogPage />
+    </MemoryRouter>,
+  );
+
+  // A rail that only read page one would never show this one.
+  expect(
+    await screen.findByRole("button", { name: "Infection control" }),
+  ).toBeTruthy();
+  expect(categories).toHaveBeenCalledTimes(2);
+});
+
+it("answers a route the shop does not have", async () => {
+  await english();
+  vi.spyOn(catalogApi, "categories").mockResolvedValue(page([]) as never);
+  vi.spyOn(catalogApi, "products").mockResolvedValue(page([]) as never);
+  window.history.pushState({}, "", "/nowhere");
+
+  // The real router, so a missing catch-all is caught rather than assumed.
+  render(<AppRouter />);
+
+  expect(screen.getByText("This page is not here")).toBeTruthy();
+  expect(
+    screen.getByRole("link", { name: "Back to the shop" }).getAttribute("href"),
+  ).toBe("/");
+});
+
+it("matches a variant on the axes it carries, not on how many were chosen", () => {
+  const narrow = {
+    option_values: [{ option_code: "size", value_en: "S" }],
+  };
+  const wide = {
+    option_values: [
+      { option_code: "size", value_en: "S" },
+      { option_code: "colour", value_en: "Blue" },
+    ],
+  };
+
+  // The only variant carrying S also carries a colour, and one axis was
+  // chosen: an exact-length match finds nothing and the page shows no price.
+  expect(variantFor([wide], { size: "S" })).toBe(wide);
+  expect(variantFor([narrow, wide], { size: "S" })).toBe(narrow);
+  expect(variantFor([narrow, wide], { size: "S", colour: "Blue" })).toBe(wide);
+  expect(variantFor([narrow, wide], { size: "S", colour: "Pink" })).toBe(
+    undefined,
+  );
+});

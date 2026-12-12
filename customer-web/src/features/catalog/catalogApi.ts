@@ -117,9 +117,9 @@ function parameters(
 }
 
 export const catalogApi = {
-  categories: (signal?: AbortSignal) =>
+  categories: (page = 1, signal?: AbortSignal) =>
     api.list("/catalog/categories", paginated(category), {
-      query: { per_page: 100, sort_by: "name_en" },
+      query: { per_page: 100, page, sort_by: "name_en" },
       signal,
     }),
   products: (query: ProductQuery = {}, signal?: AbortSignal) =>

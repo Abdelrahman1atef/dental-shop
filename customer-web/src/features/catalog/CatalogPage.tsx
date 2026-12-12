@@ -23,6 +23,7 @@ export function CatalogPage() {
   );
 
   const [categories, setCategories] = useState<Category[]>([]);
+  const [railTruncated, setRailTruncated] = useState(false);
   const [products, setProducts] = useState<Product[] | null>(null);
   const [pagination, setPagination] = useState<Pagination | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -36,12 +37,26 @@ export function CatalogPage() {
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(12);
 
+  // The rail is the whole tree, not the first hundred: the endpoint pages at
+  // 100, so the pages are followed until the last one. The bound is there so a
+  // broken answer cannot spin: past it the rail says what it is showing.
   useEffect(() => {
     const controller = new AbortController();
-    catalogApi
-      .categories(controller.signal)
-      .then((result) => setCategories(result.body.data))
-      .catch(() => setCategories([]));
+    void (async () => {
+      const rows: Category[] = [];
+      try {
+        for (let page = 1; page <= 5; page += 1) {
+          const result = await catalogApi.categories(page, controller.signal);
+          if (controller.signal.aborted) return;
+          rows.push(...result.body.data);
+          if (!result.body.pagination.has_more) break;
+          if (page === 5) setRailTruncated(true);
+        }
+        setCategories(rows);
+      } catch {
+        if (!controller.signal.aborted) setCategories(rows);
+      }
+    })();
     return () => controller.abort();
   }, []);
 
@@ -131,6 +146,11 @@ export function CatalogPage() {
               </li>
             ))}
           </ul>
+          {railTruncated && (
+            <p className="shop-rail-note">
+              {t("The first 500 categories are shown.", "تظهر أول 500 فئة.")}
+            </p>
+          )}
         </aside>
 
         <div className="shop-results">

@@ -131,20 +131,22 @@ export function axesOf(
  * The variant a selection names, or undefined when no variant carries that
  * combination: a product's axes multiply, and not every product fills every
  * combination.
+ *
+ * A variant matches when it carries every chosen axis, not when it carries
+ * exactly as many as were chosen: variants of one product can carry different
+ * axis sets, and an exact-length test would then never match the narrower one.
  */
 export function variantFor<
   T extends { option_values: { option_code: string; value_en: string }[] },
 >(variants: T[], selection: Record<string, string>): T | undefined {
   const chosen = Object.entries(selection);
   if (chosen.length === 0) return undefined;
-  return variants.find(
-    (variant) =>
-      variant.option_values.length === chosen.length &&
-      chosen.every(([code, value]) =>
-        variant.option_values.some(
-          (option) => option.option_code === code && option.value_en === value,
-        ),
+  return variants.find((variant) =>
+    chosen.every(([code, value]) =>
+      variant.option_values.some(
+        (option) => option.option_code === code && option.value_en === value,
       ),
+    ),
   );
 }
 

@@ -692,18 +692,23 @@ export default function App() {
           </span>
           <span>{t("title")}</span>
         </div>
-        <label className="sr-only" htmlFor="customer-language">
-          {t("language")}
-        </label>
-        <select
-          id="customer-language"
-          className="language-control"
-          value={language}
-          onChange={(event) => void i18n.changeLanguage(event.target.value)}
-        >
-          <option value="en">English</option>
-          <option value="ar">العربية</option>
-        </select>
+        <div className="shop-header-tools">
+          <a className="button-quiet" href="/">
+            {language === "ar" ? "العودة إلى المتجر" : "Back to the shop"}
+          </a>
+          <label className="sr-only" htmlFor="customer-language">
+            {t("language")}
+          </label>
+          <select
+            id="customer-language"
+            className="language-control"
+            value={language}
+            onChange={(event) => void i18n.changeLanguage(event.target.value)}
+          >
+            <option value="en">English</option>
+            <option value="ar">العربية</option>
+          </select>
+        </div>
       </header>
       <main className="customer-main">
         <div className="customer-content">
