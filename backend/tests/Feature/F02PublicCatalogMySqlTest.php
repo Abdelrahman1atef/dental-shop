@@ -283,16 +283,25 @@ final class F02PublicCatalogMySqlTest extends TestCase
     public function test_the_grid_sorts_by_price_and_by_name(): void
     {
         $category = $this->category('Sorted', true);
-        $cheap = $this->product($category, 'Cheap product');
-        $dear = $this->product($category, 'Dear product');
-        $this->sku($category, ['name_en' => 'Cheap variant', 'current_price' => '20.00', 'product_group_id' => $cheap]);
-        $this->sku($category, ['name_en' => 'Dear variant', 'current_price' => '300.00', 'product_group_id' => $dear]);
+        // Created so that id order, price order and name order all disagree:
+        // dropping the price_from branch would return the id order and fail.
+        $zebra = $this->product($category, 'Zebra cheap');
+        $apple = $this->product($category, 'Apple dear');
+        $middle = $this->product($category, 'Middle unpriced');
+        $this->sku($category, ['name_en' => 'Zebra variant', 'current_price' => '20.00', 'product_group_id' => $zebra]);
+        $this->sku($category, ['name_en' => 'Apple variant', 'current_price' => '300.00', 'product_group_id' => $apple]);
+        // Published, so it is on the grid, but nothing purchasable: it has no
+        // price_from and must sort last rather than first.
+        $this->sku($category, ['name_en' => 'Middle variant', 'current_price' => null, 'product_group_id' => $middle]);
 
         $byPrice = $this->getJson(self::BASE.'/products?sort_by=price_from')->assertOk()->json('data');
-        self::assertSame(['Cheap product', 'Dear product'], array_column($byPrice, 'name_en'));
+        self::assertSame(['Zebra cheap', 'Apple dear', 'Middle unpriced'], array_column($byPrice, 'name_en'));
 
         $byName = $this->getJson(self::BASE.'/products?sort_by=name_en')->assertOk()->json('data');
-        self::assertSame(['Cheap product', 'Dear product'], array_column($byName, 'name_en'));
+        self::assertSame(['Apple dear', 'Middle unpriced', 'Zebra cheap'], array_column($byName, 'name_en'));
+
+        $byId = $this->getJson(self::BASE.'/products')->assertOk()->json('data');
+        self::assertSame(['Zebra cheap', 'Apple dear', 'Middle unpriced'], array_column($byId, 'name_en'));
 
         $this->getJson(self::BASE.'/products?sort_by=price_from_desc')->assertStatus(422);
     }
