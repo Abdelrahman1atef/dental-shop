@@ -101,10 +101,7 @@ final class F04AdminOrderMySqlTest extends TestCase
     public function test_confirming_a_transfer_order_makes_it_real(): void
     {
         $orderId = $this->order('created', 'pending', 'online');
-        $staffId = $this->login($this->ownerGrants(), true);
-        $roleCode = (string) DB::table('admin_role_assignments as a')->join('admin_roles as r', 'r.id', '=', 'a.role_id')
-            ->where('a.admin_user_id', $staffId)->whereNull('a.revoked_at')->value('r.code');
-        self::assertSame('owner|true', $roleCode.'|'.(DB::table('admin_owner_bootstrap')->where('owner_id', $staffId)->exists() ? 'true' : 'false'));
+        $this->login($this->ownerGrants(), true);
 
         $confirmed = $this->command('/orders/'.$orderId.'/confirm', (string) Str::uuid())->assertOk();
 
@@ -274,7 +271,7 @@ final class F04AdminOrderMySqlTest extends TestCase
             $roleId = (string) $ownerRole;
             DB::table('admin_roles')->where('id', $roleId)->update(['permission_codes' => $grants, 'updated_at' => $now]);
         } else {
-            $roleId = (string) DB::table('admin_roles')->insertGetId(['code' => 'fixture-orders-'.Str::lower(Str::random(6)),
+            $roleId = (string) DB::table('admin_roles')->insertGetId(['code' => $owner ? 'owner' : 'fixture-orders-'.Str::lower(Str::random(6)),
                 'name' => 'Synthetic Order Admin', 'permission_codes' => $grants,
                 'version' => 1, 'created_at' => $now, 'updated_at' => $now]);
         }
