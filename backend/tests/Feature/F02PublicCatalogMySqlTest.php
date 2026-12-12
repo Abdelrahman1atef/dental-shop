@@ -183,6 +183,30 @@ final class F02PublicCatalogMySqlTest extends TestCase
         self::assertFalse($filtered->has((string) $reserved));
     }
 
+    public function test_the_filter_and_the_row_agree_when_a_sku_has_two_lots(): void
+    {
+        $category = $this->category('Two lots', true);
+        $mixed = $this->sku($category, ['name_en' => 'Two lots', 'tracking_mode' => 'batch']);
+        // One lot with stock and one without: the sum is positive, so the SKU is
+        // in stock, and both answers must say so.
+        $this->lot($mixed, ['released' => 3, 'reserved' => 0]);
+        $this->lot($mixed, ['released' => 2, 'reserved' => 2]);
+        // Two lots that net to nothing: out of stock by the sum, and the filter
+        // must exclude it rather than finding one positive lot.
+        $empty = $this->sku($category, ['name_en' => 'Nets to nothing', 'tracking_mode' => 'batch']);
+        $this->lot($empty, ['released' => 2, 'reserved' => 2]);
+        $this->lot($empty, ['released' => 0, 'reserved' => 0]);
+
+        $rows = collect($this->getJson(self::BASE.'/skus?per_page=100')->assertOk()->json('data'))->keyBy('id');
+        $filtered = collect($this->getJson(self::BASE.'/skus?in_stock=true&per_page=100')->assertOk()->json('data'))
+            ->keyBy('id');
+
+        self::assertTrue($rows[(string) $mixed]['in_stock']);
+        self::assertTrue($filtered->has((string) $mixed));
+        self::assertFalse($rows[(string) $empty]['in_stock']);
+        self::assertFalse($filtered->has((string) $empty), 'the row and the filter must never disagree');
+    }
+
     public function test_a_batch_sku_with_no_balance_row_reports_unknown(): void
     {
         $category = $this->category('Unreadable', true);
@@ -223,7 +247,9 @@ final class F02PublicCatalogMySqlTest extends TestCase
         self::assertSame(100, $this->getJson(self::BASE.'/skus?per_page=100')->assertOk()->json('pagination.per_page'));
         // Above the ceiling the answer is clamped, and the response says what it
         // actually served, so a caller can page correctly from it.
-        self::assertSame(100, $this->getJson(self::BASE.'/skus?per_page=101')->assertOk()->json('pagination.per_page'));
+        // Above the ceiling is refused, the same as every admin list, so a
+        // caller never pages from a number it did not ask for.
+        $this->getJson(self::BASE.'/skus?per_page=101')->assertStatus(422);
         $this->getJson(self::BASE.'/skus?per_page=0')->assertStatus(422);
     }
 
