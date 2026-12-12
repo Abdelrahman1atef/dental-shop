@@ -1234,6 +1234,7 @@
       "request": "`{reason:s500}`",
       "response": "`Count` — 200",
       "guardsAndTraceability": "current discrepant line in review only; one open dispute per line; no movement, no blocked_qty, no lot hold; FR-INV-003; PERM-10",
+      "controlledSource": "development/F06_STAGE_03_PREREQUISITES_PROPOSED.md",
       "sourceLine": 174
     },
     {
@@ -1245,6 +1246,7 @@
       "request": "`{resolution:recount|accept_variance|dismiss,reason:s500}`",
       "response": "`Count` — 200",
       "guardsAndTraceability": "independent checker, distinct from the disputing maker and both count makers; recount needs a newer observation; no physical effect; FR-INV-003; PERM-11",
+      "controlledSource": "development/F06_STAGE_03_PREREQUISITES_PROPOSED.md",
       "sourceLine": 175
     },
     {

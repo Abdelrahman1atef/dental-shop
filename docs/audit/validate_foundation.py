@@ -34,6 +34,7 @@ for record in records:
             "development/F02_DRAFT_CATALOG_DESIGN_PROPOSED.md",
             "development/F07_STAGE_01_PREREQUISITES_PROPOSED.md",
             "development/F07_PO_APPROVALS_CONTROLLED_DELTA_PROPOSED.md",
+            "development/F06_STAGE_03_PREREQUISITES_PROPOSED.md",
         }
         overlay = (ROOT / "docs" / record["controlledSource"]).read_text(encoding="utf-8")
         if record["controlledSource"] == "development/IDENTITY-02_DESIGN.md":
@@ -45,6 +46,9 @@ for record in records:
         elif record["controlledSource"] == "development/F02_DRAFT_CATALOG_DESIGN_PROPOSED.md":
             assert record["operationId"] in overlay
             assert "DR-F02-DRAFT-002" in overlay
+        elif record["controlledSource"] == "development/F06_STAGE_03_PREREQUISITES_PROPOSED.md":
+            assert record["operationId"] in overlay
+            assert "D-F06-02" in overlay
         else:
             assert record["operationId"] in overlay
             if record["controlledSource"] == "development/F07_PO_APPROVALS_CONTROLLED_DELTA_PROPOSED.md":
