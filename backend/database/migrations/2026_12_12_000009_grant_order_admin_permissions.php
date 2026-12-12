@@ -16,7 +16,7 @@ use Illuminate\Support\Str;
 return new class extends Migration
 {
     private const GRANTS = ['PERM-F04-ORDER-READ', 'F04-API-010', 'F04-API-011',
-        'PERM-F04-ORDER-OWNER', 'F04-API-020', 'F04-API-021', 'F04-API-022'];
+        'PERM-F04-ORDER-OWNER', 'F04-API-012', 'F04-API-020', 'F04-API-021', 'F04-API-022'];
 
     public function up(): void
     {

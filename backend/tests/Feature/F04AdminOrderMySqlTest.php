@@ -262,7 +262,7 @@ final class F04AdminOrderMySqlTest extends TestCase
     private function ownerGrants(): array
     {
         return ['PERM-F04-ORDER-READ', 'F04-API-010', 'F04-API-011',
-            'PERM-F04-ORDER-OWNER', 'F04-API-020', 'F04-API-021', 'F04-API-022'];
+            'PERM-F04-ORDER-OWNER', 'F04-API-012', 'F04-API-020', 'F04-API-021', 'F04-API-022'];
     }
 
     private function command(string $path, string $key): TestResponse
