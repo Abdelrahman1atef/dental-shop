@@ -10,7 +10,7 @@
 | Countries and regions are switches; a country not opened does not appear for the customer | items 10 and 13, DR-DLV-001, DR-DLV-002 | Coverage is admin data. `GET /checkout/delivery-areas` reads it. Egypt first; no region named yet. |
 | Shipping left empty for now | item 13, DR-DLV-002 | `shipping_amount` stays null, never zero. |
 | InstaPay and Vodafone Cash, the customer chooses, sees the number, sends a screenshot | item 14, DR-PAY-MANUAL-001 | Manual method, two named options, a destination he enters. The screenshot is a claim, never proof. |
-| Cash on delivery added at 14:41, after the payment decision | item 21, DR-PAY-COD-001 | A third method with its own lifecycle: no transfer, no screenshot, collected at the door, marked collected by him. |
+| Cash on delivery added at 14:41, after the payment decision | item 21, DR-PAY-COD-001 | A third option, code `cash_on_delivery`, with no destination and no screenshot: placed, then collected at the door, then marked collected by him through `F04-API-022`. |
 | WhatsApp only, no API; the order reaches him with the number, he contacts the customer and confirms | item 12, DR-NOTIFY-001 | No outbound message. His confirmation is the only exit from the waiting state. |
 | Refund policy is words he sets in admin | item 11, DR-REF-001 | One editable text, no rules engine. |
 | One plain block per payment option; the catalogue is seed data | items 15 and 16, DR-CONTENT-001 | Editable blocks, and a seeded catalogue with prices. |
@@ -39,7 +39,7 @@ A SKU starts as a draft and `current_price` starts null, and publication is DG-0
 **The rule needs a marker, because nothing in `skus` identifies a seeded row.** There is no seed, batch or provenance column today (`docs/01_Database_Design_and_Rules_PROPOSED.md`, the `skus` table), so "a SKU that came from the seed" would collapse into "a SKU that has a price", which is not the same rule and would make any later priced SKU buyable. Two ways out, and this design takes the first:
 
 - **Declared schema delta:** `skus.seed_batch VARCHAR(40) NULL`, written by the seed and read by the rule. Purchasable means `seed_batch IS NOT NULL` **and** `publication_status = 'published'` **and** `current_price IS NOT NULL`. Anything else is refused with `SKU_NOT_SEEDED`, a named code rather than a silent false. `publication_status` is the existing field, whose CHECK allows `draft`, `review`, `published` and `disabled`; "retired" in the first draft was a word for `disabled` and is now named as such. The column is a contract delta and needs its own acceptance, exactly like the `s40` narrowing in the F06 record.
-- The alternative, dropping the marker and making the rule price-based and owner-only, was rejected because it turns DG-01 into a formality: any SKU with a price would become buyable.
+- The alternative, dropping the marker and making the rule price-based and owner-only, was rejected because it is a hole rather than a trade-off: any SKU that F10 ever activates would become buyable with no publication decision at all, which is the exact thing DG-01 exists to prevent.
 
 **Stages 3 to 5 are unblocked** on DR-SEED-001, DR-SEED-002 and DR-DLV-003, subject to that column being accepted.
 
@@ -58,16 +58,17 @@ A SKU starts as a draft and `current_price` starts null, and publication is DG-0
 | `F14-API-040` | `PUT /admin/delivery-coverage` | Replaces the tree under an ETag, one audit event per changed switch. | item 10 |
 | `F14-API-041` | `GET /admin/settings/storefront-text` | The two payment blocks and the refund text. | items 11 and 15 |
 | `F14-API-042` | `PATCH /admin/settings/storefront-text` | Writes one block under an ETag. | items 11 and 15 |
-| `F14-API-043` | `PATCH /admin/prices/seed` | Pilot-scoped edit of a seeded SKU price, owner-only and audited. Proposed, not authorized yet. | DR-SEED-001 |
+| `F14-API-043` | `PATCH /admin/prices/seed` | Pilot-scoped edit of a seeded SKU price, owner-only, audited, `If-Match` and idempotent. Accepted. | DR-SEED-003 |
+| `F04-API-022` | `POST /admin/orders/{id}/mark-collected` | Records that the cash for a COD order was collected. Owner-only, audited, idempotent, and the only writer of `payment_state` on a COD order. | item 21, DR-PAY-COD-001 |
 
 `F03-API-007` gains `payment_options` and a null `shipping_amount` in its response.
 
-**The debt this creates, stated so it is paid rather than inherited.** These seven, plus `F14-API-043` if it is accepted, plus `F14-API-037` and `F14-API-038` from the tax work, owe index rows in `docs/architecture/api-operation-index.json` and paths in `docs/architecture/openapi-draft.json`. `docs/audit/test_openapi_coverage.py` carries a hardcoded operation set, so nine or ten identifiers need it extended rather than silently passing. That is a follow-up PR of its own, before stage 1 merges, not something to leave owed.
+**The debt this creates, stated so it is paid rather than inherited.** These eight, plus `F14-API-043` (accepted, DR-SEED-003), plus `F14-API-037` and `F14-API-038` from the tax work, make **eleven identifiers** that owe index rows in `docs/architecture/api-operation-index.json` and paths in `docs/architecture/openapi-draft.json`. `docs/audit/test_openapi_coverage.py` carries a hardcoded operation set, so all eleven need it extended rather than silently passing. That is a follow-up PR of its own, before stage 1 merges, not something to leave owed.
 
 ## 6. Data model
 
 - `delivery_countries`, `delivery_regions`: code, names, `is_open`, sort, version, `updated_by`. Egypt seeded open (DR-DLV-002) with exactly two governorates open inside it, Dakahlia and Cairo (DR-DLV-003); every other region is closed until he opens it. Regions stay optional, so a country with no region row is delivered to as a whole.
-- `payment_options`: `code` (`instapay`, `vodafone_cash`), `destination`, `instructions`, `is_enabled`. Seeded with both codes and empty destinations: an option with no destination is not shown.
+- `payment_options`: `code`, `destination` (nullable), `instructions`, `is_enabled`, plus `requires_destination` per row. The two transfer codes need a destination and are not shown without one; `cash_on_delivery` does not, and is shown as soon as it is enabled. Seeded with the three codes: the two transfers with empty destinations, and COD enabled because DR-PAY-COD-001 already made it his choice.
 - `storefront_texts`: `refund_policy`, version, `updated_by`. Its own table, because `admin_settings` has a key CHECK that keeps it the tax setting alone.
 - `orders`, `order_lines`, `order_payment_proofs`. `shipping_amount` nullable. `order_lines` carries the approved `last_seen_unit_price`.
 - Catalogue seed data: products, SKUs and prices as first-class seed rows, with the deviation in section 3, `skus.seed_batch` set on every seeded row, and `publication_status = 'published'` on exactly those rows (DR-SEED-002).
@@ -77,7 +78,10 @@ A SKU starts as a draft and `current_price` starts null, and publication is DG-0
 ```
 awaiting_customer_confirmation --(F04-API-020, owner only)--> confirmed
 awaiting_customer_confirmation --(F04-API-012, admin cancel)--> cancelled
+confirmed --(F04-API-022, owner only, COD orders only)--> collected
 ```
+
+`confirmed` means he spoke to the customer and the order is real: for a transfer order the money is already in his account when he confirms, and for a COD order it is not. So `F04-API-022` records the cash for a COD order, and it is the only writer of `payment_state` on one. A COD order that is refused at the door is recorded as a refused delivery, and its stock outcome is left to the inventory rules rather than guessed, because DEP-007 owns that answer.
 
 The proof upload does not move the order: it attaches evidence. **Cancel inherits DG-02**, which the first draft of this document failed to mention: `F04-API-012` is not buildable as a plain state change until the cancellation and refund policy question is answered, so the cancel edge in stage 5 ships as a refused path with a named reason rather than a silent one.
 
@@ -89,7 +93,7 @@ The proof upload does not move the order: it attaches evidence. **Cancel inherit
 | 2 | Storefront text: `F14-API-041`/`042`, customer-visible blocks | Buildable now. |
 | 3 | Cart `F03-API-001` to `004` | Carries BR-011 and FR-ORD-007: explicit buyer assent to a changed cart price before confirming, and `cart_lines.last_seen_unit_price` on every line. |
 | 4 | Preview `F03-API-007`, place `F03-API-008`, proof `F03-API-009` | Assent is enforced here, not only in the cart. |
-| 5 | Admin order view `F04-API-010`/`011`, confirm `020`, proof read `021` | Cancel is gated by DG-02 as section 7 says. |
+| 5 | Admin order view `F04-API-010`/`011`, confirm `020`, proof read `021`, mark collected `022` | Cancel is gated by DG-02 as section 7 says. `022` is COD-only and idempotent. |
 
 Every stage: unit, MySQL integration and smoke, its own branch, its own PR, reviewed before merge.
 
@@ -105,6 +109,6 @@ Left out, with reasons: a free-delivery threshold needs a shipping rule he has n
 
 No publication beyond the seed (DG-01), no promotions (DG-04), no price formula or posting (DG-05), no eligibility rules (DG-06), no provider integration or payment record (DEP-006), no refunds (DEP-011), no cancellation policy (DG-02), no amendments (DEP-024), no reorder (DEP-025), no operating hours (DEP-021).
 
-**Cash on delivery is in scope only as far as its two existing controls allow.** DR-GAP14-COD-001 already fixes single confirmation, stock reservation, price lock and the 30-minute self-cancellation, so a COD order follows those and nothing new is invented here. DEP-007, the collector and settlement formats, is still open, so the cash is not reconciled by this sequence and the refusal-at-the-door path cannot be designed until DEP-007 is answered; until then a refusal is recorded as a refused delivery with the stock outcome left to the inventory rules rather than guessed.
+**Cash on delivery is in scope, bounded by what is already decided.** DR-GAP14-COD-001 fixes single confirmation, stock reservation, price lock and the 30-minute self-cancellation, so a COD order follows those and nothing parallel is invented. This sequence adds exactly two things for it: the `cash_on_delivery` payment option and `F04-API-022` to record the cash. DEP-007, the collector and the settlement formats, is still open, so the cash is not reconciled here and the refusal-at-the-door outcome is not designed; a refusal is recorded as a refused delivery with the stock outcome left to the inventory rules rather than guessed.
 
 It claims no separation of duties: the confirmation is owner-only and he is the only admin (item 9), so it is not a second-approver control. And it designs no coverage-failure experience: DG-03's second half, what a customer sees when their address is not covered, stays open.
