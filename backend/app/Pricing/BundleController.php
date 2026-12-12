@@ -118,7 +118,9 @@ final class BundleController
     {
         // A body reaching for a price, discount, campaign, rule or a live status is
         // answered by name rather than treated as a typo.
-        abort_if(BundleService::gatedFields($body) !== [], 409);
+        if (BundleService::gatedFields($body) !== []) {
+            $this->error(409, 'POLICY_NOT_APPROVED');
+        }
         $allowed = ['code', 'name_ar', 'name_en', 'items'];
         abort_unless(array_diff(array_keys($body), $allowed) === [], 422);
         abort_unless(array_diff($allowed, array_keys($body)) === [], 422);
