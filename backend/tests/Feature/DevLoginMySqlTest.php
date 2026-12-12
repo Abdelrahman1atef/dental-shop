@@ -101,6 +101,11 @@ final class DevLoginMySqlTest extends TestCase
         self::assertStringContainsString('text/html', (string) $page->headers->get('Content-Type'));
         self::assertStringContainsString('/api/v1/admin/auth/dev-login', (string) $page->getContent());
         self::assertStringContainsString('/api/v1/auth/dev-login', (string) $page->getContent());
+        // The page has to read the session back after signing in: the cookie is
+        // HttpOnly, so a browser that drops it is only visible through the API.
+        self::assertStringContainsString('/api/v1/admin/me', (string) $page->getContent());
+        self::assertStringContainsString('/api/v1/me', (string) $page->getContent());
+        self::assertStringContainsString('did not keep the session cookie', (string) $page->getContent());
         // The buttons are only useful if the paths they post to exist: a page that
         // names a route nobody registered is exactly the defect this catches.
         $this->postJson('/api/v1/admin/auth/dev-login')->assertOk();
