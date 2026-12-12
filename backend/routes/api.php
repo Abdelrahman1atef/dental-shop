@@ -1,5 +1,6 @@
 <?php
 
+use App\Cart\CartController;
 use App\Catalog\CatalogEvidenceController;
 use App\Catalog\DraftCatalogController;
 use App\Checkout\DeliveryAreasController;
@@ -34,6 +35,12 @@ Route::prefix('auth')->controller(CustomerIdentityController::class)->group(func
 Route::middleware(AuthenticateCustomer::class)->group(function (): void {
     Route::get('me', [CustomerIdentityController::class, 'me'])->name('customer.me');
     Route::patch('me', [CustomerIdentityController::class, 'updateProfile'])->name('customer.me.update');
+    Route::controller(CartController::class)->group(function (): void {
+        Route::get('cart', 'show')->name('F03-API-001');
+        Route::post('cart', 'store')->name('F03-API-002');
+        Route::put('cart/items/{skuId}', 'putItem')->whereNumber('skuId')->name('F03-API-003');
+        Route::delete('cart/items/{skuId}', 'deleteItem')->whereNumber('skuId')->name('F03-API-004');
+    });
 });
 
 // The country selector has to work before a customer signs in, and the answer
