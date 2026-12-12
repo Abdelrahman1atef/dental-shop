@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Identity\AdminIdentity;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\Group;
@@ -34,6 +35,7 @@ final class F04AdminOrderMySqlTest extends TestCase
         $this->assertSame('mysql', DB::getDriverName());
         $this->assertSame('dental_shop_test', DB::getDatabaseName());
         config(['app.key' => 'base64:'.base64_encode(str_repeat('o', 32)), 'cache.default' => 'array']);
+        Storage::fake('catalog_private');
         DB::beginTransaction();
     }
 
@@ -96,6 +98,105 @@ final class F04AdminOrderMySqlTest extends TestCase
         $this->exchange('GET', self::BASE.'/orders')->assertStatus(403);
     }
 
+
+    public function test_confirming_a_transfer_order_makes_it_real(): void
+    {
+        $orderId = $this->order('created', 'pending', 'online');
+        $this->login($this->ownerGrants(), true);
+
+        $confirmed = $this->command('/orders/'.$orderId.'/confirm', (string) Str::uuid())->assertOk();
+
+        self::assertSame('confirmed', $confirmed->json('data.order_state'));
+        self::assertNotNull($confirmed->json('data.confirmed_at'));
+        self::assertSame(2, $confirmed->json('data.version'));
+        self::assertSame(1, DB::table('audit_events')->where('event_type', 'orders.confirmed')
+            ->where('subject_id', $orderId)->count());
+    }
+
+    public function test_confirming_twice_with_a_new_key_is_refused(): void
+    {
+        $orderId = $this->order('created', 'pending', 'online');
+        $this->login($this->ownerGrants(), true);
+        $this->command('/orders/'.$orderId.'/confirm', (string) Str::uuid())->assertOk();
+
+        $this->command('/orders/'.$orderId.'/confirm', (string) Str::uuid())
+            ->assertStatus(409)->assertJsonPath('code', 'ORDER_STATE_CONFLICT');
+    }
+
+    public function test_a_replayed_confirm_returns_the_same_order(): void
+    {
+        $orderId = $this->order('created', 'pending', 'online');
+        $this->login($this->ownerGrants(), true);
+        $key = (string) Str::uuid();
+
+        $first = $this->command('/orders/'.$orderId.'/confirm', $key)->assertOk();
+        $replay = $this->command('/orders/'.$orderId.'/confirm', $key)->assertOk();
+
+        self::assertSame($first->json('data'), $replay->json('data'));
+        self::assertSame(2, DB::table('orders')->where('id', $orderId)->value('version'));
+        self::assertSame(1, DB::table('audit_events')->where('event_type', 'orders.confirmed')->count());
+    }
+
+    public function test_recording_the_cash_moves_payment_state_and_no_order_state(): void
+    {
+        $orderId = $this->order();
+        $this->login($this->ownerGrants(), true);
+
+        $collected = $this->command('/orders/'.$orderId.'/mark-collected', (string) Str::uuid())->assertOk();
+
+        self::assertSame('paid', $collected->json('data.payment_state'));
+        self::assertSame('confirmed', $collected->json('data.order_state'),
+            'There is no collected order state, and recording cash does not invent one.');
+        self::assertSame(1, DB::table('audit_events')->where('event_type', 'orders.cash_collected')->count());
+    }
+
+    public function test_cash_cannot_be_recorded_on_a_transfer_order(): void
+    {
+        $orderId = $this->order('confirmed', 'pending', 'online');
+        $this->login($this->ownerGrants(), true);
+
+        $this->command('/orders/'.$orderId.'/mark-collected', (string) Str::uuid())
+            ->assertStatus(409)->assertJsonPath('code', 'NOT_CASH_ON_DELIVERY');
+        self::assertSame('pending', DB::table('orders')->where('id', $orderId)->value('payment_state'));
+    }
+
+    public function test_cash_already_recorded_is_refused(): void
+    {
+        $orderId = $this->order();
+        $this->login($this->ownerGrants(), true);
+        $this->command('/orders/'.$orderId.'/mark-collected', (string) Str::uuid())->assertOk();
+
+        $this->command('/orders/'.$orderId.'/mark-collected', (string) Str::uuid())
+            ->assertStatus(409)->assertJsonPath('code', 'PAYMENT_ALREADY_RECORDED');
+    }
+
+    public function test_the_owner_reads_the_stored_screenshot(): void
+    {
+        $orderId = $this->order('created', 'pending', 'online');
+        Storage::disk('catalog_private')->put('payment-proofs/synthetic.png', 'the screenshot bytes');
+        DB::table('order_payment_proofs')->insert(['created_at' => now(), 'order_id' => $orderId,
+            'storage_key' => 'payment-proofs/synthetic.png', 'sha256' => hash('sha256', 'the screenshot bytes'),
+            'mime_type' => 'image/png', 'byte_size' => 20, 'original_name' => 'receipt.png',
+            'uploaded_by_customer_id' => DB::table('orders')->where('id', $orderId)->value('customer_id')]);
+        $this->login($this->ownerGrants(), true);
+
+        $read = $this->exchange('GET', self::BASE.'/orders/'.$orderId.'/payment-proof/content')->assertOk();
+        self::assertSame('image/png', $read->headers->get('Content-Type'));
+        self::assertSame('the screenshot bytes', $read->getContent());
+
+        $other = $this->order('created', 'pending', 'online');
+        $this->exchange('GET', self::BASE.'/orders/'.$other.'/payment-proof/content')->assertStatus(404);
+    }
+
+    public function test_a_staff_account_with_the_codes_but_not_the_owner_marker_is_refused(): void
+    {
+        $orderId = $this->order('created', 'pending', 'online');
+        $this->login($this->ownerGrants(), false);
+
+        $this->command('/orders/'.$orderId.'/confirm', (string) Str::uuid())->assertStatus(403);
+        self::assertSame('created', DB::table('orders')->where('id', $orderId)->value('order_state'));
+    }
+
     #[Group('smoke')]
     public function test_admin_order_smoke(): void
     {
@@ -144,6 +245,19 @@ final class F04AdminOrderMySqlTest extends TestCase
             'line_total' => '200.00']);
 
         return $orderId;
+    }
+
+
+    /** The codes the owner role carries for this feature. */
+    private function ownerGrants(): array
+    {
+        return ['PERM-F04-ORDER-READ', 'F04-API-010', 'F04-API-011',
+            'PERM-F04-ORDER-OWNER', 'F04-API-020', 'F04-API-021', 'F04-API-022'];
+    }
+
+    private function command(string $path, string $key): TestResponse
+    {
+        return $this->exchange('POST', self::BASE.$path, [], ['HTTP_IDEMPOTENCY_KEY' => $key]);
     }
 
     private function login(array $permissions, bool $owner): string

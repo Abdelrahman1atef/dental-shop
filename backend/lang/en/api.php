@@ -37,6 +37,9 @@ return [
     'PAYMENT_PROOF_EXISTS' => 'A transfer screenshot is already attached to this order.',
     'STOCK_TRACKING_UNSUPPORTED' => 'This product is tracked in batches, which this checkout cannot reserve yet.',
     'PAYMENT_PROOF_NOT_APPLICABLE' => 'A transfer screenshot only belongs on an unconfirmed transfer order.',
+    'ORDER_STATE_CONFLICT' => 'The order is not in a state that allows this.',
+    'NOT_CASH_ON_DELIVERY' => 'Only a cash-on-delivery order records collected cash.',
+    'PAYMENT_ALREADY_RECORDED' => 'The cash for this order is already recorded.',
     'SUCCESS' => 'Success.',
     'INTERNAL_ERROR' => 'An unexpected error occurred.',
 ];

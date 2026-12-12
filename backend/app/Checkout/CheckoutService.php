@@ -134,7 +134,7 @@ final class CheckoutService
      */
     public function place(string $customerId, array $input, string $key): array
     {
-        return $this->idempotency->run($customerId, 'F03-API-008', $key, [
+        return $this->idempotency->run('customer:'.$customerId, 'F03-API-008', $key, [
             'cart_version' => $input['cart_version'], 'payment_method' => $input['payment_method'],
             'address_digest' => self::digest($input['address']),
             'quote_token' => hash('sha256', $input['quote_token']),
@@ -266,7 +266,7 @@ final class CheckoutService
         $contents = (string) file_get_contents($file->getRealPath());
         $sha256 = hash('sha256', $contents);
 
-        return $this->idempotency->run($customerId, 'F03-API-009', $key,
+        return $this->idempotency->run('customer:'.$customerId, 'F03-API-009', $key,
             ['order_id' => $orderId, 'sha256' => $sha256, 'byte_size' => strlen($contents)], 'payment_proof',
             fn (): array => $this->writeProof($customerId, $orderId, $file, $contents, $sha256));
     }

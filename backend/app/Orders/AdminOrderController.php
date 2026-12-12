@@ -22,6 +22,8 @@ final class AdminOrderController
 
     private const READ = ['PERM-F04-ORDER-READ'];
 
+    private const OWNER = ['PERM-F04-ORDER-OWNER'];
+
     private const ORDER_STATES = ['created', 'awaiting_payment', 'confirmed', 'picking', 'packed',
         'handed_to_carrier', 'delivered', 'cancelled', 'return_to_sender', 'return_in_progress', 'closed', 'exception'];
 
@@ -30,7 +32,10 @@ final class AdminOrderController
     private const DELIVERY_STATES = ['not_dispatched', 'handed_over', 'in_delivery', 'delivered',
         'rts_pending', 'rts_received', 'exception'];
 
-    public function __construct(private readonly PurchasingAuthorization $authorization) {}
+    public function __construct(
+        private readonly PurchasingAuthorization $authorization,
+        private readonly AdminOrderService $orders,
+    ) {}
 
     public function index(Request $request): Response
     {
@@ -93,6 +98,83 @@ final class AdminOrderController
                 ->header('ETag', AdminOrderProjection::etag($row))
                 ->header('Cache-Control', 'no-store');
         }, 3);
+    }
+
+    public function confirm(Request $request, string $id): Response
+    {
+        $this->identity()->ensureSynthetic();
+        $id = $this->decimalId($id);
+        $key = $this->commandBoundary($request);
+
+        return DB::transaction(function () use ($request, $id, $key): Response {
+            [$user] = $this->authorization->authorize($request, 'F04-API-020', self::OWNER, [], true);
+
+            return $this->command($this->orders->confirm($id, (string) $user->id, $key, $this->requestId($request)));
+        }, 3);
+    }
+
+    public function markCollected(Request $request, string $id): Response
+    {
+        $this->identity()->ensureSynthetic();
+        $id = $this->decimalId($id);
+        $key = $this->commandBoundary($request);
+
+        return DB::transaction(function () use ($request, $id, $key): Response {
+            [$user] = $this->authorization->authorize($request, 'F04-API-022', self::OWNER, [], true);
+
+            return $this->command($this->orders->markCollected($id, (string) $user->id, $key, $this->requestId($request)));
+        }, 3);
+    }
+
+    public function proof(Request $request, string $id): Response
+    {
+        $this->identity()->ensureSynthetic();
+        $this->readBoundary($request);
+        $this->noQuery($request);
+        $id = $this->decimalId($id);
+
+        return DB::transaction(function () use ($request, $id): Response {
+            $this->authorization->authorize($request, 'F04-API-021', self::OWNER, [], true);
+            $proof = $this->orders->proof($id);
+            abort_if($proof === null, 404);
+
+            return response($proof['contents'], 200)->header('Content-Type', $proof['mime'])
+                ->header('Content-Disposition', 'inline; filename="payment-proof"')
+                ->header('Cache-Control', 'no-store');
+        }, 3);
+    }
+
+    /** @param array{body:array,status:int,etag:string} $result */
+    private function command(array $result): Response
+    {
+        return response()->json($result['body'], $result['status'])->header('ETag', $result['etag'])
+            ->header('Cache-Control', 'no-store');
+    }
+
+    private function requestId(Request $request): string
+    {
+        $id = $request->attributes->get('requestId');
+
+        return is_string($id) ? $id : '';
+    }
+
+    /** A command carries no body, and one key: the same key replays, a new one acts. */
+    private function commandBoundary(Request $request): string
+    {
+        abort_unless($request->query->all() === [], 400);
+        abort_if($request->headers->has('Authorization'), 401);
+        abort_if($request->headers->get('Sec-Fetch-Site') === 'cross-site', 403);
+        abort_unless($request->headers->get('Origin') === config('admin_identity.origin'), 419);
+        $body = (string) $request->getContent();
+        if ($body !== '') {
+            $decoded = json_decode($body, true);
+            abort_unless(is_array($decoded) && $decoded === [], 400);
+        }
+        $key = $request->header('Idempotency-Key');
+        abort_unless(count($request->headers->all('Idempotency-Key')) === 1 && is_string($key)
+            && preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/i', $key), 400);
+
+        return strtolower($key);
     }
 
     private function identity(): AdminIdentity
