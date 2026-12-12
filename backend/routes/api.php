@@ -3,6 +3,7 @@
 use App\Catalog\CatalogEvidenceController;
 use App\Catalog\DraftCatalogController;
 use App\Checkout\DeliveryAreasController;
+use App\Checkout\StorefrontTextController as PublicStorefrontTextController;
 use App\Identity\AdminIdentityController;
 use App\Identity\AuditIdentityFailures;
 use App\Identity\Customer\AuthenticateCustomer;
@@ -19,6 +20,7 @@ use App\Purchasing\DistributorQuoteController;
 use App\Purchasing\ProcurementEvidenceController;
 use App\Purchasing\PurchaseOrderController;
 use App\Settings\DeliveryCoverageController;
+use App\Settings\StorefrontTextController;
 use App\Settings\TaxSettingController;
 use Illuminate\Support\Facades\Route;
 
@@ -37,6 +39,7 @@ Route::middleware(AuthenticateCustomer::class)->group(function (): void {
 // The country selector has to work before a customer signs in, and the answer
 // carries no personal data: only the places the owner has switched on.
 Route::get('checkout/delivery-areas', [DeliveryAreasController::class, 'index'])->name('F03-API-005');
+Route::get('checkout/storefront-text', [PublicStorefrontTextController::class, 'show'])->name('F03-API-010');
 
 if (app()->environment('testing') && config('admin_identity.enabled')) {
     Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(AdminIdentityController::class)->group(function (): void {
@@ -81,6 +84,10 @@ if (app()->environment('testing') && config('admin_identity.enabled')) {
         Route::post('skus/{id}/media', 'uploadMedia')->name('F02-API-020');
         Route::delete('skus/{id}/media/{media_id}', 'unlinkMedia')->name('F02-API-021');
         Route::get('skus/{id}/media/{media_id}/preview', 'preview')->name('F02-API-026');
+    });
+    Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(StorefrontTextController::class)->group(function (): void {
+        Route::get('settings/storefront-text', 'show')->name('F14-API-041');
+        Route::patch('settings/storefront-text', 'update')->name('F14-API-042');
     });
     Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(DeliveryCoverageController::class)->group(function (): void {
         Route::get('delivery-coverage', 'show')->name('F14-API-039');
