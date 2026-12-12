@@ -229,7 +229,8 @@ try {
         } catch {
             $status = @(& php.exe artisan migrate:status --env=testing 2>&1 | ForEach-Object { "$_" })
             $statusTail = ($status | Select-Object -Last 15) -join [Environment]::NewLine
-            throw "Database migration failed. The failing migration and the driver error are above; migrate:status follows.$([Environment]::NewLine)$($_.Exception.Message)$([Environment]::NewLine)$statusTail"
+            $migrationLog = Join-Path $state 'logs\migrate.log'
+            throw "Database migration failed. The failing migration and the driver error are above; migrate:status follows.$([Environment]::NewLine)Full migration log: $migrationLog$([Environment]::NewLine)$($_.Exception.Message)$([Environment]::NewLine)$statusTail"
         }
         Run 'php.exe' @('artisan','catalog:bind-private-storage','--env=testing','--no-interaction')
         & (Join-Path $PSScriptRoot 'migrate-owner-catalog-storage.ps1') -SnapshotsRoot $state -StableRoot $catalogRoot
