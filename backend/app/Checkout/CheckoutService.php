@@ -279,7 +279,9 @@ final class CheckoutService
         try {
             return $this->storeProof($customerId, $orderId, $file, $contents, $sha256, $key);
         } catch (\Throwable $exception) {
-            if ($key !== null) {
+            // Only a file no committed row points at is removed: if the row landed
+            // and something after it failed, the object is what the row references.
+            if ($key !== null && DB::table('order_payment_proofs')->where('storage_key', $key)->doesntExist()) {
                 Storage::disk('catalog_private')->delete($key);
             }
             throw $exception;

@@ -322,6 +322,21 @@ final class F03CheckoutMySqlTest extends TestCase
         self::assertSame(0, DB::table('order_payment_proofs')->count());
     }
 
+    public function test_the_assent_hash_records_the_line_facts(): void
+    {
+        $this->cartWith(['quantity' => 1]);
+        $first = (string) $this->place($this->quote())->assertStatus(201)->json('data.order.id');
+
+        $this->cartWith(['quantity' => 2]);
+        $second = (string) $this->place($this->quote())->assertStatus(201)->json('data.order.id');
+
+        $firstHash = (string) DB::table('orders')->where('id', $first)->value('price_assent_hash');
+        $secondHash = (string) DB::table('orders')->where('id', $second)->value('price_assent_hash');
+        self::assertMatchesRegularExpression('/\A[0-9a-f]{64}\z/', $firstHash);
+        self::assertNotSame($firstHash, $secondHash,
+            'The hash covers the quantities assented to, so two orders that differ in them cannot share one.');
+    }
+
     #[Group('smoke')]
     public function test_checkout_smoke(): void
     {
