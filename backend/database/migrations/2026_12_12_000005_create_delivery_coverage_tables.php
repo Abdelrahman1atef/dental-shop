@@ -57,9 +57,17 @@ return new class extends Migration
             ) ENGINE=InnoDB
             SQL);
 
-        DB::table('delivery_countries')->insert(['code' => 'EG', 'name_ar' => 'مصر', 'name_en' => 'Egypt',
-            'is_open' => true, 'sort_order' => 1, 'version' => 1, 'updated_by' => null,
+        $countryId = DB::table('delivery_countries')->insertGetId(['code' => 'EG', 'name_ar' => 'مصر',
+            'name_en' => 'Egypt', 'is_open' => true, 'sort_order' => 1, 'version' => 1, 'updated_by' => null,
             'created_at' => now(), 'updated_at' => now()]);
+
+        // The two governorates he named, and nothing else: everything not seeded
+        // here is closed until he opens it from the admin surface.
+        foreach ([['الدقهلية', 'Dakahlia'], ['القاهرة', 'Cairo']] as $index => [$ar, $en]) {
+            DB::table('delivery_regions')->insert(['country_id' => $countryId, 'name_ar' => $ar, 'name_en' => $en,
+                'is_open' => true, 'sort_order' => $index + 1, 'version' => 1, 'updated_by' => null,
+                'created_at' => now(), 'updated_at' => now()]);
+        }
     }
 
     public function down(): void
