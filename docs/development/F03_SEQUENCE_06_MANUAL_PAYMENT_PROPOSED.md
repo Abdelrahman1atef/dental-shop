@@ -63,6 +63,16 @@ A SKU starts as a draft and `current_price` starts null, and publication is DG-0
 
 `F03-API-007` gains `payment_options` and a null `shipping_amount` in its response.
 
+**How the three options meet the approved two-value enum.** `CheckoutPreviewInput` and `PlaceOrder` take `payment_method: enum(cod, online)` (S02 line 82), which is a settlement class, not a list of brands. The mapping is fixed and total:
+
+| Storefront option (`payment_options.code`) | `payment_method` |
+|---|---|
+| `instapay` | `online` |
+| `vodafone_cash` | `online` |
+| `cash_on_delivery` | `cod` |
+
+So adding a fourth transfer option later is a row in `payment_options` and no contract change, while a genuinely new settlement class would be one.
+
 **The debt this creates, stated so it is paid rather than inherited.** These eight, plus `F14-API-043` (accepted, DR-SEED-003), plus `F14-API-037` and `F14-API-038` from the tax work, make **eleven identifiers** that owe index rows in `docs/architecture/api-operation-index.json` and paths in `docs/architecture/openapi-draft.json`. `docs/audit/test_openapi_coverage.py` carries a hardcoded operation set, so all eleven need it extended rather than silently passing. That is a follow-up PR of its own, before stage 1 merges, not something to leave owed.
 
 ## 6. Data model
@@ -78,10 +88,11 @@ A SKU starts as a draft and `current_price` starts null, and publication is DG-0
 ```
 awaiting_customer_confirmation --(F04-API-020, owner only)--> confirmed
 awaiting_customer_confirmation --(F04-API-012, admin cancel)--> cancelled
-confirmed --(F04-API-022, owner only, COD orders only)--> collected
 ```
 
-`confirmed` means he spoke to the customer and the order is real: for a transfer order the money is already in his account when he confirms, and for a COD order it is not. So `F04-API-022` records the cash for a COD order, and it is the only writer of `payment_state` on one. A COD order that is refused at the door is recorded as a refused delivery, and its stock outcome is left to the inventory rules rather than guessed, because DEP-007 owns that answer.
+`confirmed` means he spoke to the customer and the order is real: for a transfer order the money is already in his account when he confirms, and for a COD order it is not.
+
+**`F04-API-022` writes `payment_state`, not `order_state`.** There is no `collected` state anywhere in the contract: `order_state` is `created, awaiting_payment, confirmed, picking, packed, handed_to_carrier, delivered, cancelled, return_to_sender, return_in_progress, closed, exception` (S01 line 699), and `payment_state` is `unpaid, pending, unknown, paid, failed, review_required` (S02 line 68). So marking the cash moves a COD order's `payment_state` to `paid`, and changes no `order_state` at all. An earlier draft of this document drew a `confirmed -> collected` edge; that state does not exist and the edge is gone. A COD order that is refused at the door is recorded as a refused delivery, and its stock outcome is left to the inventory rules rather than guessed, because DEP-007 owns that answer.
 
 The proof upload does not move the order: it attaches evidence. **Cancel inherits DG-02**, which the first draft of this document failed to mention: `F04-API-012` is not buildable as a plain state change until the cancellation and refund policy question is answered, so the cancel edge in stage 5 ships as a refused path with a named reason rather than a silent one.
 
@@ -104,6 +115,10 @@ The receipt-in-order flow is the one worth taking, because it replaces the Whats
 Also worth taking, as text he writes rather than as code: the plain-language returns rules (unopened within a window, opened consumables excluded unless damaged or wrong, damage reported with a photo), a delivery promise per governorate once he prices shipping, a stock-honesty line on the product page, and a minimum remaining shelf life stated on everything shipped.
 
 Left out, with reasons: a free-delivery threshold needs a shipping rule he has not set; equipment over a weight having its delivery confirmed by phone needs a rate model; a category price index and a quote-by-spreadsheet flow are catalogue and sales scope, not this sequence; and a single alphabetical grid of thousands of SKUs is the pattern to avoid, not to copy.
+
+## 9a. One rule for every lifecycle in this sequence
+
+**Lifecycle diagrams and state names use values that exist in S01 or S02, quoted, and nothing else.** A state name that is not in an approved enum is a contract delta, declared like any other, not a label invented for a diagram. Three invented names have already been caught in this sequence (`collected`, `returned_in_transit`, `returned_received`), which is why the rule is written down rather than remembered.
 
 ## 10. What this does not authorize
 
