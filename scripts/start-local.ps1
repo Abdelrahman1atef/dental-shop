@@ -246,6 +246,15 @@ try {
         } elseif ($ownerStatus -ne 0) {
             throw "Cannot inspect synthetic owner provisioning (status $ownerStatus). Existing data was preserved."
         }
+        # The count workspace is staff-only: the owner account is refused on every
+        # F06 operation, so the preview needs an Inventory maker and a Stock checker.
+        & php.exe artisan identity:bootstrap-preview-staff --check --env=testing | Out-Host
+        if ($LASTEXITCODE -eq 2) {
+            Write-Host 'First run: create the two synthetic preview staff accounts used by the count workspace. Use a NEW local-only password.'
+            Run 'php.exe' @('artisan','identity:bootstrap-preview-staff','--env=testing')
+        } elseif ($LASTEXITCODE -ne 0) {
+            throw "Cannot inspect the synthetic preview staff accounts (status $LASTEXITCODE). Existing data was preserved."
+        }
     } finally { Pop-Location }
 
     # A per-snapshot config avoids changing the agent's firebase.json.
@@ -322,6 +331,7 @@ try {
     }
     Write-Host ''
     Write-Host 'Use synthetic accounts only. Enroll the owner with the existing TOTP flow.'
+    Write-Host 'Count workspace: sign in as preview.inventory to make a count and preview.checker to review, adjust and close it.'
     Write-Host 'For customer verification use the Auth Emulator verification link in its console, never real email.'
     Write-Host 'Press ENTER here to stop only this preview and save emulator state.'
     [void](Read-Host)

@@ -361,6 +361,33 @@ final class F06CountMySqlTest extends TestCase
         self::assertSame(0, (int) DB::table('lots')->where('id', $this->lotId)->value('blocked'));
     }
 
+    public function test_preview_staff_are_provisioned_once_and_carry_the_count_grants(): void
+    {
+        $identity = app(AdminIdentity::class);
+        self::assertSame(['preview.inventory', 'preview.checker'],
+            $identity->bootstrapPreviewStaff('preview-password-0001'));
+        self::assertSame([], $identity->previewStaffMissing());
+        // A rerun never resets an existing account or its password.
+        self::assertSame([], $identity->bootstrapPreviewStaff('another-preview-password'));
+
+        $maker = DB::table('admin_users')->where('username', 'preview.inventory')->first();
+        $checker = DB::table('admin_users')->where('username', 'preview.checker')->first();
+        self::assertNotNull($maker);
+        self::assertNotNull($checker);
+        self::assertSame(1, DB::table('admin_users')->where('username', 'preview.inventory')->count());
+
+        $codes = static function (string $userId): array {
+            $roleId = DB::table('admin_role_assignments')->where('admin_user_id', $userId)->value('role_id');
+
+            return json_decode((string) DB::table('admin_roles')->where('id', $roleId)->value('permission_codes'), true);
+        };
+        self::assertContains('F06-API-012', $codes((string) $maker->id));
+        self::assertContains('F06-API-021', $codes((string) $maker->id));
+        self::assertContains('F06-API-015', $codes((string) $checker->id));
+        self::assertContains('F06-API-022', $codes((string) $checker->id));
+        self::assertNotContains('F06-API-019', $codes((string) $maker->id));
+    }
+
     private function fixture(): void
     {
         $now = now();

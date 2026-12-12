@@ -418,6 +418,61 @@ final class AdminIdentity
         });
     }
 
+    /** Synthetic preview staff who can reach the staff-only inventory operations. */
+    public const PREVIEW_STAFF = [
+        'preview.inventory' => [
+            'name' => 'Preview Inventory Maker',
+            'role' => 'preview-inventory-maker',
+            'permissions' => ['PERM-10', 'PERM-F06-COUNT-READ', 'F06-API-010', 'F06-API-011', 'F06-API-012',
+                'F06-API-013', 'F06-API-014', 'F06-API-016', 'F06-API-017', 'F06-API-018', 'F06-API-021'],
+        ],
+        'preview.checker' => [
+            'name' => 'Preview Stock Checker',
+            'role' => 'preview-stock-checker',
+            'permissions' => ['PERM-11', 'PERM-F06-COUNT-READ', 'F06-API-010', 'F06-API-011', 'F06-API-015',
+                'F06-API-016', 'F06-API-017', 'F06-API-019', 'F06-API-020', 'F06-API-022'],
+        ],
+    ];
+
+    /**
+     * Provision the two synthetic preview staff accounts. Idempotent: an existing
+     * username is left untouched so a rerun never resets a password.
+     *
+     * @return list<string> usernames created by this call
+     */
+    public function bootstrapPreviewStaff(string $password): array
+    {
+        $this->ensureSynthetic();
+        $hash = $this->password($password);
+        $created = [];
+        DB::transaction(function () use ($hash, &$created): void {
+            foreach (self::PREVIEW_STAFF as $username => $spec) {
+                if (DB::table('admin_users')->where('username', $username)->exists()) {
+                    continue;
+                }
+                $timestamps = ['created_at' => now(), 'updated_at' => now()];
+                $id = DB::table('admin_users')->insertGetId($timestamps + ['username' => $username,
+                    'display_name' => $spec['name'], 'status' => 'active', 'password_hash' => $hash,
+                    'version' => 1, 'auth_version' => 1]);
+                $role = DB::table('admin_roles')->insertGetId($timestamps + ['code' => $spec['role'],
+                    'name' => $spec['name'], 'version' => 1,
+                    'permission_codes' => json_encode($spec['permissions'], JSON_THROW_ON_ERROR)]);
+                DB::table('admin_role_assignments')->insert($timestamps + ['admin_user_id' => $id,
+                    'role_id' => $role, 'assigned_by' => $id, 'assigned_at' => now()]);
+                $this->audit('preview_staff_provisioned', null, (string) $id);
+                $created[] = $username;
+            }
+        });
+
+        return $created;
+    }
+
+    public function previewStaffMissing(): array
+    {
+        return array_values(array_filter(array_keys(self::PREVIEW_STAFF),
+            static fn (string $username): bool => ! DB::table('admin_users')->where('username', $username)->exists()));
+    }
+
     public function audit(string $event, ?stdClass $actor, ?string $subject, ?Request $request = null, string $outcome = 'success', ?string $reason = null): void
     {
         DB::table('audit_events')->insert([
