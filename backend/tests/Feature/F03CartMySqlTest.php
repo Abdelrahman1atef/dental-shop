@@ -158,9 +158,8 @@ final class F03CartMySqlTest extends TestCase
         self::assertSame(2, (int) DB::table('cart_lines')->where('sku_id', $sku)->value('quantity'));
         self::assertSame(1, DB::table('idempotency_records')->where('operation', 'F03-API-003')->count());
         $cartId = (string) DB::table('carts')->where('customer_id', $this->customerId)->value('id');
-        self::assertSame($cartId, (string) DB::table('idempotency_records')
-            ->where('operation', 'F03-API-003')->value('result_id'),
-        'The record names the cart it acted on, not just the kind of result.');
+        $recordedId = (string) DB::table('idempotency_records')->where('operation', 'F03-API-003')->value('result_id');
+        self::assertSame($cartId, $recordedId, 'The record names the cart it acted on, not just the kind of result.');
     }
 
     public function test_a_write_without_a_tag_is_refused(): void
