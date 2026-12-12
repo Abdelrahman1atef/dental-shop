@@ -77,11 +77,16 @@ final class F03DeliveryCoverageMySqlTest extends TestCase
 
     public function test_each_operation_needs_its_own_grant(): void
     {
+        // No grant at all: the read is refused, and so is the write, before any
+        // version check could matter. A well-formed tag is sent so the refusal
+        // is the grant and not the header.
         $this->login([], true);
         $this->exchange('GET', self::BASE.'/delivery-coverage')->assertStatus(403);
         $tree = ['countries' => []];
-        $this->exchange('PUT', self::BASE.'/delivery-coverage', $tree, $this->ifMatch($tree))->assertStatus(403);
+        $this->exchange('PUT', self::BASE.'/delivery-coverage', $tree,
+            ['HTTP_IF_MATCH' => '"cov-0000000000000000"'])->assertStatus(403);
 
+        // The read grant alone reads and still cannot write.
         $this->login(['PERM-F03-DELIVERY-READ', 'F14-API-039'], true);
         $this->exchange('GET', self::BASE.'/delivery-coverage')->assertOk();
         $this->exchange('PUT', self::BASE.'/delivery-coverage', $tree, $this->ifMatch($tree))->assertStatus(403);
@@ -110,7 +115,8 @@ final class F03DeliveryCoverageMySqlTest extends TestCase
         self::assertCount(2, $rows);
         foreach ($rows as $row) {
             self::assertSame('delivery_region', $row->subject_type);
-            self::assertSame(['from' => true, 'to' => false], json_decode((string) $row->safe_metadata, true));
+            // The JSON column reorders keys, so compare the pair, not its order.
+            self::assertEquals(['from' => true, 'to' => false], json_decode((string) $row->safe_metadata, true));
         }
     }
 
