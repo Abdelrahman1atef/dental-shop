@@ -31,12 +31,18 @@ final class CartController
     {
         $this->boundary($request);
         $customerId = $this->customerId($request);
-        // 201 for a cart this request created, 200 for the one that was already
-        // there: the contract distinguishes the two and a retry must not look new.
-        $existing = $this->carts->show($customerId) !== null;
-        $cart = $this->carts->open($customerId);
+        $key = $this->key($request);
 
-        return $this->respond(CartProjection::cart($cart), $cart, $existing ? 200 : 201);
+        return $this->send($this->carts->idempotent($customerId, 'F03-API-002', $key, [],
+            function () use ($customerId): array {
+                // 201 for a cart this request created, 200 for the one that was
+                // already there: the row says both, so both are asserted.
+                $existing = $this->carts->show($customerId) !== null;
+                $cart = $this->carts->open($customerId);
+
+                return ['body' => ['status' => true, 'message' => '', 'data' => CartProjection::cart($cart)],
+                    'status' => $existing ? 200 : 201, 'etag' => CartProjection::etag($cart)];
+            }));
     }
 
     public function putItem(Request $request, string $skuId): Response
@@ -51,18 +57,51 @@ final class CartController
         $assent = $body['assent'] ?? false;
         abort_unless(is_bool($assent), 422);
         $this->skuId($skuId);
-        $cart = $this->carts->setQuantity($this->customerId($request), $skuId, $quantity, $this->etag($request), $assent);
+        $customerId = $this->customerId($request);
+        $etag = $this->etag($request);
+        $key = $this->key($request);
 
-        return $this->respond(CartProjection::cart($cart), $cart);
+        return $this->send($this->carts->idempotent($customerId, 'F03-API-003', $key,
+            ['sku_id' => $skuId, 'quantity' => $quantity, 'assent' => $assent, 'etag' => $etag],
+            function () use ($customerId, $skuId, $quantity, $etag, $assent): array {
+                $cart = $this->carts->setQuantity($customerId, $skuId, $quantity, $etag, $assent);
+
+                return ['body' => ['status' => true, 'message' => '', 'data' => CartProjection::cart($cart)],
+                    'status' => 200, 'etag' => CartProjection::etag($cart)];
+            }));
     }
 
     public function deleteItem(Request $request, string $skuId): Response
     {
         $this->boundary($request);
         $this->skuId($skuId);
-        $cart = $this->carts->removeLine($this->customerId($request), $skuId, $this->etag($request));
+        $customerId = $this->customerId($request);
+        $etag = $this->etag($request);
+        $key = $this->key($request);
 
-        return $this->respond(CartProjection::cart($cart), $cart);
+        return $this->send($this->carts->idempotent($customerId, 'F03-API-004', $key,
+            ['sku_id' => $skuId, 'etag' => $etag],
+            function () use ($customerId, $skuId, $etag): array {
+                $cart = $this->carts->removeLine($customerId, $skuId, $etag);
+
+                return ['body' => ['status' => true, 'message' => '', 'data' => CartProjection::cart($cart)],
+                    'status' => 200, 'etag' => CartProjection::etag($cart)];
+            }));
+    }
+
+    private function send(array $result): Response
+    {
+        return response()->json($result['body'], $result['status'])
+            ->header('ETag', $result['etag'])->header('Cache-Control', 'no-store');
+    }
+
+    private function key(Request $request): string
+    {
+        $key = $request->header('Idempotency-Key');
+        abort_unless(count($request->headers->all('Idempotency-Key')) === 1 && is_string($key)
+            && preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/i', $key), 400);
+
+        return strtolower($key);
     }
 
     private function respond(?array $cart, ?object $row, int $status = 200): Response

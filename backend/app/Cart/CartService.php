@@ -14,6 +14,49 @@ use Illuminate\Support\Facades\DB;
  */
 final class CartService
 {
+    /**
+     * One write, one idempotency record. The replay payload lives in
+     * `safe_result`, so a retried request returns what it returned the first
+     * time instead of adding the line twice.
+     *
+     * @param  array<string,mixed>  $payload
+     * @param  callable():array{body:array,status:int,etag:string}  $write
+     * @return array{body:array,status:int,etag:string}
+     */
+    public function idempotent(string $customerId, string $operation, string $key, array $payload, callable $write): array
+    {
+        $scope = 'customer:'.$customerId;
+        $hash = hash('sha256', json_encode([$operation, $payload], JSON_THROW_ON_ERROR));
+
+        return DB::transaction(function () use ($scope, $operation, $key, $hash, $write): array {
+            $inserted = DB::table('idempotency_records')->insertOrIgnore(['actor_scope' => $scope,
+                'operation' => $operation, 'request_key' => $key, 'request_hash' => $hash,
+                'state' => 'processing', 'created_at' => now(), 'updated_at' => now()]);
+            $idem = DB::table('idempotency_records')->where('actor_scope', $scope)->where('operation', $operation)
+                ->where('request_key', $key)->lockForUpdate()->first();
+            abort_unless($idem, 500);
+            if (! hash_equals((string) $idem->request_hash, $hash)) {
+                abort(response()->json(['status' => false, 'message' => __('api.IDEMPOTENCY_CONFLICT'),
+                    'code' => 'IDEMPOTENCY_CONFLICT', 'data' => null], 409)->header('Cache-Control', 'no-store'));
+            }
+            if ($idem->state === 'completed') {
+                $saved = json_decode((string) $idem->safe_result, true, flags: JSON_THROW_ON_ERROR);
+
+                return ['body' => $saved['body'], 'status' => (int) $idem->response_status, 'etag' => $saved['etag']];
+            }
+            if ($idem->state !== 'processing' || (int) $inserted !== 1) {
+                abort(response()->json(['status' => false, 'message' => __('api.REQUEST_IN_PROGRESS'),
+                    'code' => 'REQUEST_IN_PROGRESS', 'data' => null], 409)->header('Cache-Control', 'no-store'));
+            }
+            $result = $write();
+            DB::table('idempotency_records')->where('id', $idem->id)->update(['state' => 'completed',
+                'safe_result' => json_encode(['body' => $result['body'], 'etag' => $result['etag']], JSON_THROW_ON_ERROR),
+                'response_status' => $result['status'], 'result_type' => 'cart', 'updated_at' => now()]);
+
+            return $result;
+        }, 3);
+    }
+
     public function show(string $customerId): ?object
     {
         return DB::table('carts')->where('customer_id', $customerId)->where('state', 'active')->first();

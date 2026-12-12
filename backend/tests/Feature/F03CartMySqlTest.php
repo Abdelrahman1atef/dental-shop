@@ -61,7 +61,7 @@ final class F03CartMySqlTest extends TestCase
     {
         $first = $this->get('/api/v1/cart', $this->headers());
         $this->post('/api/v1/cart', [], $this->headers())->assertStatus(201)->assertJsonPath('data.version', 1);
-        $this->post('/api/v1/cart', [], $this->headers())->assertOk();
+        $this->post('/api/v1/cart', [], $this->headers())->assertStatus(200);
 
         self::assertSame(1, DB::table('carts')->where('customer_id', $this->customerId)->count(),
             'A second open returns the active cart rather than creating another.');
@@ -135,6 +135,43 @@ final class F03CartMySqlTest extends TestCase
         $this->delete('/api/v1/cart/items/'.$sku, $this->headers())->assertStatus(404);
         $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 1], $this->headers())->assertOk();
         $this->delete('/api/v1/cart/items/'.$sku, $this->headers())->assertOk()->assertJsonPath('data.items', []);
+    }
+
+    public function test_a_replayed_add_does_not_double_the_line(): void
+    {
+        $this->post('/api/v1/cart', [], $this->headers());
+        $sku = $this->seededSku();
+        $key = (string) Str::uuid();
+        $first = $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 2],
+            $this->headers(['HTTP_IDEMPOTENCY_KEY' => $key]))->assertOk();
+        $replay = $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 2],
+            $this->headers(['HTTP_IDEMPOTENCY_KEY' => $key]))->assertOk();
+
+        self::assertSame($first->json('data'), $replay->json('data'), 'A replay returns what it returned the first time.');
+        self::assertSame(1, DB::table('cart_lines')->where('sku_id', $sku)->count());
+        self::assertSame(2, (int) DB::table('cart_lines')->where('sku_id', $sku)->value('quantity'));
+        self::assertSame(1, DB::table('idempotency_records')->where('operation', 'F03-API-003')->count());
+    }
+
+    public function test_the_same_key_with_a_different_body_is_refused(): void
+    {
+        $this->post('/api/v1/cart', [], $this->headers());
+        $sku = $this->seededSku();
+        $key = (string) Str::uuid();
+        $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 2], $this->headers(['HTTP_IDEMPOTENCY_KEY' => $key]))->assertOk();
+        $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 7], $this->headers(['HTTP_IDEMPOTENCY_KEY' => $key]))
+            ->assertStatus(409);
+        self::assertSame(2, (int) DB::table('cart_lines')->where('sku_id', $sku)->value('quantity'));
+    }
+
+    public function test_a_write_without_a_key_is_refused(): void
+    {
+        $this->post('/api/v1/cart', [], $this->headers());
+        $sku = $this->seededSku();
+        $this->call('PUT', '/api/v1/cart/items/'.$sku, [], [config('customer_identity.session_cookie') => $this->handle,
+            config('customer_identity.csrf_cookie') => $this->csrf], [], ['HTTP_ORIGIN' => (string) config('customer_identity.web_origin'),
+            'HTTP_ACCEPT' => 'application/json', 'HTTP_X_CUSTOMER_CSRF' => $this->csrf,
+            'CONTENT_TYPE' => 'application/json'], json_encode(['quantity' => 1], JSON_THROW_ON_ERROR))->assertStatus(400);
     }
 
     #[Group('smoke')]
@@ -235,6 +272,9 @@ final class F03CartMySqlTest extends TestCase
     /** One path for every verb: the cookies are the raw ones the middleware reads. */
     private function send(string $method, string $uri, array $data, array $headers): TestResponse
     {
+        if (! in_array($method, ['GET', 'HEAD'], true) && ! array_key_exists('HTTP_IDEMPOTENCY_KEY', $headers)) {
+            $headers['HTTP_IDEMPOTENCY_KEY'] = (string) Str::uuid();
+        }
         $server = $headers + ['HTTP_ORIGIN' => (string) config('customer_identity.web_origin'),
             'HTTP_ACCEPT' => 'application/json', 'HTTP_X_CUSTOMER_CSRF' => $this->csrf,
             'CONTENT_TYPE' => 'application/json'];
