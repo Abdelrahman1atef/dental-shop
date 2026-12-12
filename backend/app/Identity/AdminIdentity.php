@@ -26,6 +26,16 @@ final class AdminIdentity
 
     private const CATALOG_STAGE_B_WRITE = ['F02-API-018', 'F02-API-020', 'F02-API-021', 'F14-API-022'];
 
+    /** F14-API-039/040: the delivery areas he switches on. */
+    private const DELIVERY_COVERAGE = ['PERM-F03-DELIVERY-READ', 'PERM-F03-DELIVERY-WRITE', 'F14-API-039', 'F14-API-040'];
+
+    /** F14-API-041/042: the storefront text he writes, cash on delivery included. */
+    private const STOREFRONT_TEXT = ['PERM-F03-STOREFRONT-TEXT-READ', 'PERM-F03-STOREFRONT-TEXT-WRITE',
+        'F14-API-041', 'F14-API-042'];
+
+    /** F14-API-037/038: the tax rate he sets. */
+    private const TAX_SETTING = ['PERM-F14-TAX-SETTING-READ', 'PERM-F14-TAX-SETTING-WRITE', 'F14-API-037', 'F14-API-038'];
+
     private const PURCHASING_SOURCE_PERMISSIONS = [
         'F06-API-001' => ['PERM-08'],
         'F06-API-002' => ['PERM-08'],
@@ -463,7 +473,10 @@ final class AdminIdentity
                 ), Schema::hasTable('document_evidence') ? self::CATALOG_STAGE_B_READ : [],
                     Schema::hasTable('document_evidence') ? self::CATALOG_STAGE_B_WRITE : [],
                     Schema::hasTable('orders') ? self::ORDER_READ : [],
-                    Schema::hasTable('orders') ? self::ORDER_OWNER : [])),
+                    Schema::hasTable('orders') ? self::ORDER_OWNER : [],
+                    Schema::hasTable('delivery_regions') ? self::DELIVERY_COVERAGE : [],
+                    Schema::hasTable('storefront_texts') ? self::STOREFRONT_TEXT : [],
+                    Schema::hasTable('admin_settings') ? self::TAX_SETTING : [])),
             ]);
             DB::table('admin_role_assignments')->insert($timestamps + [
                 'admin_user_id' => $id, 'role_id' => $role, 'assigned_by' => $id, 'assigned_at' => now(),
