@@ -1,0 +1,215 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { afterEach, expect, it, vi } from "vitest";
+import { ApiError } from "@/core/api/client";
+import { localization } from "@/core/localization";
+import { catalogApi, type ProductDetail, type Sku } from "./catalogApi";
+import { ProductPage } from "./ProductPage";
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+async function english() {
+  await localization.changeLanguage("en");
+}
+
+function variant(
+  id: string,
+  size: [string, string],
+  colour: [string, string],
+  over: Partial<Sku> = {},
+): Sku {
+  return {
+    id,
+    sku_code: `GLV-${size[0]}-${colour[0]}`,
+    category_id: "3",
+    product_group_id: "11",
+    name_ar: "جوانتي",
+    name_en: "Gloves",
+    description_ar: null,
+    description_en: null,
+    brand: "SafeTouch",
+    shade: null,
+    pack_variant: "box of 100",
+    pack_units: 100,
+    current_price: "175.00",
+    currency: "EGP",
+    in_stock: true,
+    is_purchasable: true,
+    eligibility_status: "eligible",
+    option_values: [
+      {
+        option_code: "size",
+        option_name_ar: "المقاس",
+        option_name_en: "Size",
+        value_ar: size[1],
+        value_en: size[0],
+        sort_order: 1,
+      },
+      {
+        option_code: "colour",
+        option_name_ar: "اللون",
+        option_name_en: "Colour",
+        value_ar: colour[1],
+        value_en: colour[0],
+        sort_order: 1,
+      },
+    ],
+    images: [],
+    ...over,
+  };
+}
+
+// S exists in blue and pink, M only in blue: choosing M has to make pink
+// unreachable rather than merely useless.
+const variants = [
+  variant("31", ["S", "صغير"], ["Blue", "أزرق"]),
+  variant("32", ["S", "صغير"], ["Pink", "وردي"], { current_price: "180.00" }),
+  variant("33", ["M", "وسط"], ["Blue", "أزرق"], {
+    current_price: "185.00",
+    in_stock: false,
+  }),
+];
+
+const detail: ProductDetail = {
+  id: "11",
+  category_id: "3",
+  name_ar: "جوانتي نيتريل",
+  name_en: "Nitrile gloves",
+  description_ar: null,
+  description_en: "Powder-free nitrile gloves, box of 100.",
+  brand: "SafeTouch",
+  in_stock: true,
+  is_purchasable: true,
+  eligibility_status: "eligible",
+  price_from: "175.00",
+  price_to: "185.00",
+  variant_count: 3,
+  images: [],
+  variants,
+};
+
+function renderPage(id = "11") {
+  return render(
+    <MemoryRouter initialEntries={[`/product/${id}`]}>
+      <Routes>
+        <Route path="/product/:id" element={<ProductPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+it("shows the range until a combination is chosen, then that variant's price", async () => {
+  await english();
+  vi.spyOn(catalogApi, "product").mockResolvedValue({
+    status: 200,
+    body: { status: true, message: "", data: detail },
+    etag: '"product-1-abc"',
+  } as never);
+
+  renderPage();
+
+  const price = await screen.findByTestId("product-price");
+  expect(price.textContent).toBe("175.00 EGP – 185.00 EGP");
+
+  fireEvent.click(screen.getByRole("button", { name: "S" }));
+  fireEvent.click(screen.getByRole("button", { name: "Pink" }));
+
+  // Pink under S is 180.00: a page that kept showing the range, or the first
+  // variant's price, would say something else here.
+  expect(screen.getByTestId("product-price").textContent).toBe("180.00 EGP");
+});
+
+it("takes the value away that the rest of the choice leaves without a variant", async () => {
+  await english();
+  vi.spyOn(catalogApi, "product").mockResolvedValue({
+    status: 200,
+    body: { status: true, message: "", data: detail },
+    etag: '"product-1-abc"',
+  } as never);
+
+  renderPage();
+  await screen.findByTestId("product-price");
+
+  const pink = screen.getByRole("button", { name: "Pink" });
+  expect((pink as HTMLButtonElement).disabled).toBe(false);
+
+  fireEvent.click(screen.getByRole("button", { name: "M" }));
+
+  // No M/pink variant exists, so pink stops being choosable once M is chosen.
+  expect(
+    (screen.getByRole("button", { name: "Pink" }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+  expect(
+    (screen.getByRole("button", { name: "Blue" }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(false);
+});
+
+it("reads the buy state from the chosen variant, not from the product", async () => {
+  await english();
+  vi.spyOn(catalogApi, "product").mockResolvedValue({
+    status: 200,
+    body: { status: true, message: "", data: detail },
+    etag: '"product-1-abc"',
+  } as never);
+
+  renderPage();
+  await screen.findByTestId("product-price");
+
+  fireEvent.click(screen.getByRole("button", { name: "S" }));
+  fireEvent.click(screen.getByRole("button", { name: "Blue" }));
+  // The product row says in stock and eligible; this variant says the same.
+  expect(
+    (screen.getByRole("button", { name: "Add to cart" }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(false);
+
+  fireEvent.click(screen.getByRole("button", { name: "M" }));
+  // The product is still in stock overall, but this combination is not.
+  expect(
+    (screen.getByRole("button", { name: "Out of stock" }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+  expect(screen.queryByRole("button", { name: "Add to cart" })).toBeNull();
+});
+
+it("sends a guest to sign in rather than to a dead buy button", async () => {
+  await english();
+  vi.spyOn(catalogApi, "product").mockResolvedValue({
+    status: 200,
+    body: {
+      status: true,
+      message: "",
+      data: {
+        ...detail,
+        eligibility_status: "sign_in_required",
+        variants: variants.map((row) => ({
+          ...row,
+          eligibility_status: "sign_in_required" as const,
+        })),
+      },
+    },
+    etag: '"product-1-abc"',
+  } as never);
+
+  renderPage();
+  await screen.findByTestId("product-price");
+
+  const link = screen.getByRole("link", { name: /sign in to buy/i });
+  expect(link.getAttribute("href")).toBe("/account");
+});
+
+it("says a product it cannot find is not in the catalogue", async () => {
+  await english();
+  vi.spyOn(catalogApi, "product").mockRejectedValue(
+    new ApiError("http", "GET", 404),
+  );
+
+  renderPage("999");
+
+  expect(await screen.findByText(/not in the catalogue/i)).toBeTruthy();
+});

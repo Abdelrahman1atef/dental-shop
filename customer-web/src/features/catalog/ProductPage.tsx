@@ -1,0 +1,257 @@
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Link, useParams } from "react-router";
+import { ApiError } from "@/core/api/client";
+import { catalogApi, type ProductDetail } from "./catalogApi";
+import {
+  availability,
+  axesOf,
+  buyState,
+  formatMoney,
+  priceRange,
+  valueAvailable,
+  variantFor,
+} from "./presentation";
+import { ShopShell } from "./ShopShell";
+
+/**
+ * The product page (F02-API-028): the product and its published variants in one
+ * answer.
+ *
+ * A product holds no price and no stock of its own, so the page shows the
+ * derived range until a combination is chosen, and the chosen variant's own
+ * price and stock after that. Both come from the API: the range is
+ * `price_from`/`price_to` and a variant's state is its own fields.
+ */
+export function ProductPage() {
+  const { id } = useParams();
+  const { i18n } = useTranslation();
+  const ar = i18n.resolvedLanguage !== "en";
+  const t = (en: string, arabic: string) => (ar ? arabic : en);
+
+  const [product, setProduct] = useState<ProductDetail | null>(null);
+  const [error, setError] = useState<"missing" | "failed" | null>(null);
+  const [selection, setSelection] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setProduct(null);
+    setError(null);
+    setSelection({});
+    if (id === undefined) {
+      setError("missing");
+      return () => controller.abort();
+    }
+    catalogApi
+      .product(id, controller.signal)
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        setProduct(result.body.data);
+        // A single-variant product has nothing to choose: preselect it so the
+        // price and the buy state are on screen from the first paint.
+        const only = result.body.data.variants[0];
+        if (
+          result.body.data.variants.length === 1 &&
+          only !== undefined &&
+          only.option_values.length > 0
+        ) {
+          setSelection(
+            Object.fromEntries(
+              only.option_values.map((option) => [
+                option.option_code,
+                option.value_en,
+              ]),
+            ),
+          );
+        }
+      })
+      .catch((failure) => {
+        if (controller.signal.aborted) return;
+        if (
+          failure instanceof ApiError &&
+          (failure.kind === "cancelled" || failure.status === 404)
+        ) {
+          setError("missing");
+          return;
+        }
+        setError("failed");
+      });
+    return () => controller.abort();
+  }, [id]);
+
+  if (error !== null) {
+    return (
+      <ShopShell>
+        <p className="notice" role="alert">
+          {error === "missing"
+            ? t(
+                "That product is not in the catalogue.",
+                "هذا المنتج غير موجود في المتجر.",
+              )
+            : t("The product could not be loaded.", "تعذر تحميل المنتج.")}
+        </p>
+        <Link className="button-secondary" to="/">
+          {t("Back to the catalogue", "العودة إلى المتجر")}
+        </Link>
+      </ShopShell>
+    );
+  }
+
+  if (product === null) {
+    return (
+      <ShopShell>
+        <p className="shop-empty">{t("Loading…", "جارٍ التحميل…")}</p>
+      </ShopShell>
+    );
+  }
+
+  const axes = axesOf(product.variants);
+  const selected = variantFor(product.variants, selection);
+  const complete = axes.every((axis) => selection[axis.code] !== undefined);
+  const state = buyState(selected ?? product);
+  const stock = availability(selected ?? product);
+  const range = priceRange(product.price_from, product.price_to);
+  const price =
+    selected === undefined ? range : formatMoney(selected.current_price);
+
+  const choose = (code: string, key: string) => {
+    setSelection((current) => {
+      // Choosing the value that is already chosen clears it, which is how a
+      // buyer backs out of an axis without a separate reset control.
+      if (current[code] === key) {
+        const next = { ...current };
+        delete next[code];
+        return next;
+      }
+      return { ...current, [code]: key };
+    });
+  };
+
+  return (
+    <ShopShell>
+      <nav
+        className="shop-breadcrumb"
+        aria-label={t("Breadcrumb", "مسار التنقل")}
+      >
+        <Link to="/">{t("Catalogue", "المتجر")}</Link>
+        <span aria-hidden="true">/</span>
+        <span>{ar ? product.name_ar : product.name_en}</span>
+      </nav>
+
+      <div className="shop-product">
+        <div className="shop-product-media" aria-hidden="true">
+          <span>{(product.brand ?? "DS").slice(0, 3).toUpperCase()}</span>
+        </div>
+
+        <div className="shop-product-body">
+          <span className="shop-brand-chip">
+            {product.brand ?? t("Dental supplies", "مستلزمات أسنان")}
+          </span>
+          <h1 className="page-title">
+            {ar ? product.name_ar : product.name_en}
+          </h1>
+          <p className="shop-product-sub">
+            {ar ? product.name_en : product.name_ar}
+          </p>
+
+          <p className="shop-product-price" data-testid="product-price">
+            <span dir="ltr">
+              {price ?? t("Price on request", "السعر عند الطلب")}
+            </span>
+          </p>
+          {selected === undefined && axes.length > 0 && (
+            <p className="shop-product-hint">
+              {complete
+                ? t(
+                    "That combination is not in the catalogue.",
+                    "هذه التركيبة غير موجودة في المتجر.",
+                  )
+                : t(
+                    "The range over the available options. Choose one to see its price.",
+                    "النطاق بين الخيارات المتاحة. اختر خيارًا لرؤية سعره.",
+                  )}
+            </p>
+          )}
+
+          {axes.map((axis) => (
+            <fieldset key={axis.code} className="shop-axis">
+              <legend>{t(axis.name[0], axis.name[1])}</legend>
+              <div className="shop-axis-values">
+                {axis.values.map((entry) => {
+                  const available = valueAvailable(
+                    product.variants,
+                    selection,
+                    axis.code,
+                    entry.key,
+                  );
+                  return (
+                    <button
+                      key={entry.key}
+                      type="button"
+                      className="shop-chip"
+                      aria-pressed={selection[axis.code] === entry.key}
+                      disabled={!available}
+                      onClick={() => choose(axis.code, entry.key)}
+                    >
+                      {t(entry.value[0], entry.value[1])}
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+          ))}
+
+          <dl className="shop-spec">
+            <dt>{t("Pack", "العبوة")}</dt>
+            <dd>
+              {selected?.pack_variant ?? product.variants[0]?.pack_variant}
+            </dd>
+            <dt>{t("Code", "الرمز")}</dt>
+            <dd>{selected?.sku_code ?? t("Choose an option", "اختر خيارًا")}</dd>
+            <dt>{t("Availability", "التوفر")}</dt>
+            <dd>
+              <span className={`shop-badge shop-badge-${stock.kind}`}>
+                {t(stock.label[0], stock.label[1])}
+              </span>
+            </dd>
+            {selected?.shade !== null && selected?.shade !== undefined && (
+              <>
+                <dt>{t("Shade", "الدرجة")}</dt>
+                <dd>{selected.shade}</dd>
+              </>
+            )}
+          </dl>
+
+          {state.kind === "sign_in" ? (
+            <Link className="button-primary shop-buy" to="/account">
+              {t(state.label[0], state.label[1])}
+            </Link>
+          ) : (
+            <button
+              type="button"
+              className="button-primary shop-buy"
+              disabled={state.kind !== "available" || selected === undefined}
+            >
+              {t(state.label[0], state.label[1])}
+            </button>
+          )}
+          {state.kind === "available" && (
+            <p className="shop-product-hint">
+              {t(
+                "The cart opens in the next stage.",
+                "تُفتح السلة في المرحلة القادمة.",
+              )}
+            </p>
+          )}
+
+          {((ar ? product.description_ar : product.description_en) ?? "") !==
+            "" && (
+            <p className="shop-product-description">
+              {ar ? product.description_ar : product.description_en}
+            </p>
+          )}
+        </div>
+      </div>
+    </ShopShell>
+  );
+}
