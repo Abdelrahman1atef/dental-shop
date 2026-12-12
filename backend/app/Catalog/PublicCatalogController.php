@@ -159,9 +159,13 @@ final class PublicCatalogController
         if ($value === null) {
             return self::PER_PAGE;
         }
+        // The same answer the admin lists give for the same input: a page size
+        // above the ceiling is refused rather than quietly reduced, so a caller
+        // never pages from a number it did not ask for.
         abort_unless(is_string($value) && preg_match('/\A[1-9][0-9]{0,2}\z/', $value) === 1, 422);
+        abort_if((int) $value > self::MAX_PER_PAGE, 422);
 
-        return min((int) $value, self::MAX_PER_PAGE);
+        return (int) $value;
     }
 
     private function page(Request $request): int
