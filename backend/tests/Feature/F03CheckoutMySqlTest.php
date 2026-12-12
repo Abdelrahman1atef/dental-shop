@@ -284,7 +284,6 @@ final class F03CheckoutMySqlTest extends TestCase
         $this->upload('999999999', (string) Str::uuid())->assertStatus(404);
     }
 
-
     public function test_a_batch_tracked_cart_gets_no_quote(): void
     {
         $this->cartWith(['quantity' => 1], tracking: 'batch');

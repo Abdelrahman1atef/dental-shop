@@ -220,7 +220,8 @@ final class CheckoutService
                 'subtotal' => $view['subtotal'], 'discount_total' => '0.00',
                 'tax_total' => null, 'delivery_fee' => null, 'grand_total' => $view['subtotal'],
                 'currency' => 'EGP',
-                'price_assent_hash' => hash('sha256', json_encode([$quote['nonce'], $facts], JSON_THROW_ON_ERROR)),
+                'price_assent_hash' => hash('sha256', json_encode([
+                    $quote['cart_id'], $quote['cart_version'], $quote['issued_at'], $facts], JSON_THROW_ON_ERROR)),
                 'price_assented_at' => $now, 'current_revision' => 1, 'version' => 1]);
 
             DB::table('order_addresses')->insert(['created_at' => $now, 'order_id' => $orderId, 'revision' => 1,
