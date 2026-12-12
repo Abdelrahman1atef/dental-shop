@@ -43,9 +43,9 @@ A SKU starts as a draft and `current_price` starts null. Publication is DG-01, s
 
 | Operation | Method and path | What it does | Authorized by |
 |---|---|---|---|
-| `F03-API-009` | `POST /orders/{id}/payment-proof` | The customer uploads the transfer screenshot for their own order. | item 14 |
+| `F03-API-009` | `POST /orders/{id}/payment-proof` | The customer uploads the transfer screenshot for their own order: one image, size and type checked, stored privately. | item 14 |
 | `F04-API-020` | `POST /admin/orders/{id}/confirm` | His confirmation, the only exit from `awaiting_customer_confirmation`. Owner-only, audited, idempotent. | item 12 |
-| `F04-API-021` | `GET /admin/orders/{id}/payment-proof/content` | Reads the screenshot back, to the customer and to admin only. | item 14 |
+| `F04-API-021` | `GET /admin/orders/{id}/payment-proof/content` | Admin-only read of the stored screenshot. The customer sees their own upload in the order detail they already have (`F04-API-002`), so this needs no eighth identifier. | item 14 |
 | `F14-API-039` | `GET /admin/delivery-coverage` | The country and region tree with its switches. | item 10 |
 | `F14-API-040` | `PUT /admin/delivery-coverage` | Replaces the tree under an ETag, one audit event per changed switch. | item 10 |
 | `F14-API-041` | `GET /admin/settings/storefront-text` | The two payment blocks and the refund text. | items 11 and 15 |
@@ -86,7 +86,7 @@ Every stage: unit, MySQL integration and smoke, its own branch, its own PR, revi
 
 ## 9. Research input for the checkout stage
 
-The receipt-in-order flow is the one worth taking, because it replaces the WhatsApp step with something that survives: the upload lives on the order, the order stays pending until staff confirm, the form appears only on an unconfirmed manual-transfer order, up to a few files, and the receipt is visible to the customer and the team and nobody else. That matches item 14 and the design's own rule that the screenshot is a claim, not proof.
+The receipt-in-order flow is the one worth taking, because it replaces the WhatsApp step with something that survives: the upload lives on the order, the order stays pending until staff confirm, the form appears only on an unconfirmed manual-transfer order, and the receipt is visible to the customer and to the team and to nobody else. Those stores accept up to three files; this design takes one, because his words are "يبعت اسرين شوت منها" and one image is what he described. Widening it to a few files is a change to item 14 rather than a detail of it. That matches item 14 and the design's own rule that the screenshot is a claim, not proof.
 
 Also worth taking, as text he writes rather than as code: the plain-language returns rules (unopened within a window, opened consumables excluded unless damaged or wrong, damage reported with a photo), a delivery promise per governorate once he prices shipping, a stock-honesty line on the product page, and a minimum remaining shelf life stated on everything shipped.
 
