@@ -86,7 +86,8 @@ final class CountCommandService
                 $this->error(409, 'INVALID_STATE_TRANSITION');
             }
 
-            abort_unless((string) $count->counted_by === $actorId, 403);
+            // A stock checker may re-observe; the actor is pinned to the event and the
+            // approval path refuses that actor later.
 
             $lineIds = array_map(static fn (array $item) => (string) $item['line_id'], $input['items']);
             abort_unless(count($lineIds) === count(array_unique($lineIds)), 422);
@@ -211,6 +212,15 @@ final class CountCommandService
             $source = $this->observationSource($line);
             $head = $this->movementHead((string) $line->lot_id);
             $bucketQty = (int) $balance->{$line->bucket.'_qty'};
+            // One correction per line and source observation: a second one would claim the
+            // same observation twice.
+            // One posted correction per line, which is the invariant the posted marker
+            // enforces: a second one could never post, so it is refused here instead.
+            $alreadyCorrected = DB::table('stock_adjustments')->where('count_line_id', $line->id)
+                ->where('status', 'posted')->exists();
+            if ($alreadyCorrected) {
+                $this->error(409, 'INVALID_STATE_TRANSITION');
+            }
             $delta = $this->derivedDelta($source['reconciled'], $balance, $line->bucket);
             if ($delta === 0) {
                 $this->error(409, 'INVALID_STATE_TRANSITION');
@@ -280,13 +290,19 @@ final class CountCommandService
             $count = DB::table('stock_counts')->where('id', $line->stock_count_id)->lockForUpdate()->first();
             abort_unless($count, 404);
             abort_if((string) $count->counted_by === $actorId, 403);
+            $sourceEvent = DB::table('stock_count_recount_events')->where('count_line_id', $line->id)
+                ->orderByDesc('revision_no')->first();
+            abort_if($sourceEvent !== null && (string) $sourceEvent->counted_by === $actorId, 403);
             $balance = $this->lockedBalance((string) $line->lot_id);
             $delta = (int) $adjustment->quantity_delta;
             $head = $this->movementHead((string) $line->lot_id);
             $source = $this->observationSource($line);
             // Every term of the stored snapshot must still hold: the balance version, the
             // movement head, the bucket quantity and the reconciled observation.
-            $intact = (int) $balance->version === (int) $adjustment->request_balance_version
+            $alreadyPosted = DB::table('stock_adjustments')->where('count_line_id', $line->id)
+                ->where('status', 'posted')->where('id', '<>', $adjustment->id)->exists();
+            $intact = ! $alreadyPosted
+                && (int) $balance->version === (int) $adjustment->request_balance_version
                 && ($adjustment->request_movement_head_id === null ? null : (string) $adjustment->request_movement_head_id) === $head
                 && (int) $balance->{$line->bucket.'_qty'} === (int) $adjustment->request_bucket_qty
                 && $source['reconciled'] === (int) $adjustment->reconciled_observed_qty
@@ -611,6 +627,14 @@ final class CountCommandService
         $later = DB::table('stock_movements')->where('lot_id', $line->lot_id);
         if ($head !== null) {
             $later->where('id', '>', $head);
+        }
+        // A posted correction on this line is the book catching up to the observation,
+        // not a physical movement. Counting it again would double the delta.
+        $own = DB::table('stock_adjustments')->where('count_line_id', $line->id)->pluck('id')->all();
+        if ($own !== []) {
+            $later->where(static function ($query) use ($own): void {
+                $query->where('source_type', '<>', 'stock_adjustment')->orWhereNotIn('source_id', $own);
+            });
         }
 
         return [

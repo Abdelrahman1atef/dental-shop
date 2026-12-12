@@ -551,6 +551,103 @@ final class F06CountMySqlTest extends TestCase
         self::assertSame([], $plain->json('data.purchasing_access.count_access.write_operations'));
     }
 
+    public function test_a_posted_correction_is_not_counted_as_a_physical_movement(): void
+    {
+        // Book 10, counted 8, correction -2 posted. A second request must not treat the
+        // posted correction as stock that moved and derive another -2.
+        $this->loginMaker(['PERM-10', 'F06-API-012', 'F06-API-014', 'F06-API-018']);
+        $created = $this->exchange('POST', self::BASE.'/stock-counts',
+            ['items' => [['lot_id' => $this->lotId, 'bucket' => 'released', 'counted_qty' => 8]]],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $countId = (string) $created->json('data.id');
+        $lineId = (string) $created->json('data.items.0.id');
+        $submitted = $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/submit', [],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $created->headers->get('ETag')])->assertOk();
+        $request = $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/adjustments',
+            ['count_line_id' => $lineId, 'reason' => 'Short count'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $submitted->headers->get('ETag')])
+            ->assertCreated();
+        $this->loginMaker(['PERM-11', 'F06-API-019']);
+        $this->exchange('POST', self::BASE.'/stock-adjustments/'.$request->json('data.id').'/approve',
+            ['reason' => 'Approved'], ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(),
+                'HTTP_IF_MATCH' => $request->headers->get('ETag')])->assertOk();
+        self::assertSame(8, (int) DB::table('stock_balances')->where('lot_id', $this->lotId)->value('released_qty'));
+        self::assertSame(1, DB::table('stock_movements')->where('movement_type', 'count_adjustment')->count());
+
+        // The same observation cannot be corrected twice, and the posted correction is
+        // not summed into the reconciliation.
+        $this->loginMaker(['PERM-10', 'F06-API-011', 'F06-API-018', 'PERM-F06-COUNT-READ']);
+        $current = $this->exchange('GET', self::BASE.'/stock-counts/'.$countId)->assertOk();
+        $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/adjustments',
+            ['count_line_id' => $lineId, 'reason' => 'Correct it again'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $current->headers->get('ETag')])
+            ->assertStatus(409);
+        self::assertSame(1, DB::table('stock_adjustments')->count());
+    }
+
+    public function test_a_net_zero_movement_pair_after_the_request_still_disputes(): void
+    {
+        // The bucket quantity and the balance version do not move, so only the movement
+        // head term can catch this one.
+        $this->loginMaker(['PERM-10', 'F06-API-012', 'F06-API-014', 'F06-API-018']);
+        $created = $this->exchange('POST', self::BASE.'/stock-counts',
+            ['items' => [['lot_id' => $this->lotId, 'bucket' => 'released', 'counted_qty' => 8]]],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $countId = (string) $created->json('data.id');
+        $submitted = $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/submit', [],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $created->headers->get('ETag')])->assertOk();
+        $request = $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/adjustments',
+            ['count_line_id' => (string) $created->json('data.items.0.id'), 'reason' => 'Short count'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $submitted->headers->get('ETag')])
+            ->assertCreated();
+
+        foreach ([1, -1] as $index => $delta) {
+            DB::table('stock_movements')->insert(['created_at' => now(), 'lot_id' => $this->lotId,
+                'sku_id' => $this->skuId, 'movement_type' => 'transfer', 'released_delta' => $delta,
+                'source_type' => 'test_transfer', 'source_id' => $index + 1,
+                'operation_key' => 'test-transfer-'.Str::uuid(), 'occurred_at' => now(), 'reason' => 'Net zero']);
+        }
+
+        $this->loginMaker(['PERM-11', 'F06-API-019']);
+        $result = $this->exchange('POST', self::BASE.'/stock-adjustments/'.$request->json('data.id').'/approve',
+            ['reason' => 'Approve'], ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(),
+                'HTTP_IF_MATCH' => $request->headers->get('ETag')])->assertOk();
+        self::assertSame('disputed', $result->json('data.status'));
+        self::assertSame(2, DB::table('stock_movements')->count());
+    }
+
+    public function test_a_stock_checker_may_recount_but_cannot_approve_that_observation(): void
+    {
+        $this->loginMaker(['PERM-10', 'F06-API-012', 'F06-API-014']);
+        $created = $this->exchange('POST', self::BASE.'/stock-counts',
+            ['items' => [['lot_id' => $this->lotId, 'bucket' => 'released', 'counted_qty' => 8]]],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $countId = (string) $created->json('data.id');
+        $lineId = (string) $created->json('data.items.0.id');
+        $submitted = $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/submit', [],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $created->headers->get('ETag')])->assertOk();
+
+        // The checker re-observes, which the operation map and the design both allow.
+        $checkerId = $this->loginMaker(['PERM-11', 'F06-API-013', 'F06-API-019']);
+        $recount = $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/recount',
+            ['items' => [['line_id' => $lineId, 'recount_qty' => 7, 'balance_version' => 1]], 'reason' => 'Re-observed'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $submitted->headers->get('ETag')])->assertOk();
+
+        // That same checker cannot then approve a correction derived from their own count.
+        $this->loginMaker(['PERM-10', 'F06-API-011', 'F06-API-018', 'PERM-F06-COUNT-READ']);
+        $current = $this->exchange('GET', self::BASE.'/stock-counts/'.$countId)->assertOk();
+        $request = $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/adjustments',
+            ['count_line_id' => $lineId, 'reason' => 'Book the variance'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $current->headers->get('ETag')])
+            ->assertCreated();
+        $this->signIn($checkerId);
+        $this->exchange('POST', self::BASE.'/stock-adjustments/'.$request->json('data.id').'/approve',
+            ['reason' => 'Approve my own observation'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $request->headers->get('ETag')])
+            ->assertStatus(403);
+        self::assertNotNull($recount->json('data.version'));
+    }
+
     #[Group('smoke')]
     public function test_stage3_count_lifecycle_smoke(): void
     {

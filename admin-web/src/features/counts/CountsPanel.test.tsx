@@ -19,7 +19,7 @@ async function english() {
   await localization.changeLanguage("en");
 }
 
-const listPage = (status: "open" | "review") => ({
+const listPage = (status: "open" | "review" | "closed") => ({
   status: 200,
   body: {
     status: true,
@@ -46,7 +46,7 @@ const listPage = (status: "open" | "review") => ({
   },
 });
 
-const detailPage = (status: "open" | "review") => ({
+const detailPage = (status: "open" | "review" | "closed") => ({
   status: 200,
   etag: '"v3-stock-count-7-v1"',
   body: {
@@ -228,6 +228,24 @@ it("creates a count from the lot list with a fresh idempotency key", async () =>
     items: [{ lot_id: "5", bucket: "released", counted_qty: 8 }],
   });
   expect(key).toMatch(/^[0-9a-f-]{36}$/);
+});
+
+it("offers resolve only on a review count", async () => {
+  await english();
+  vi.spyOn(countsApi, "counts").mockResolvedValue(listPage("closed") as never);
+  vi.spyOn(countsApi, "count").mockResolvedValue(detailPage("closed") as never);
+  render(
+    <CountsPanel
+      scope="staff:session"
+      access={{
+        read_operations: ["F06-API-010", "F06-API-011"],
+        write_operations: ["F06-API-022"],
+      }}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+  await screen.findByText("SC-7 — closed");
+  expect(screen.queryByRole("button", { name: "Resolve dispute" })).toBeNull();
 });
 
 it("offers reject only to the operation that owns it", async () => {
