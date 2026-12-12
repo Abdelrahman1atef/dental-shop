@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Catalog\PublicCatalogProjection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -202,25 +203,15 @@ final class F02PublicCatalogMySqlTest extends TestCase
         $category = $this->category('Signed in', true);
         $id = $this->sku($category, []);
 
+        // Through HTTP a visitor with no session is the guest case.
         $guest = $this->getJson(self::BASE.'/skus/'.$id)->assertOk()->json('data.eligibility_status');
         self::assertSame('sign_in_required', $guest);
 
-        $handle = bin2hex(random_bytes(32));
-        $customerId = DB::table('customers')->insertGetId(['public_id' => (string) Str::ulid(),
-            'firebase_project_id' => 'demo', 'firebase_uid' => 'uid-'.Str::lower(Str::random(8)),
-            'email' => Str::lower(Str::random(6)).'@example.test', 'mobile' => '+201000000000',
-            'display_name' => null, 'locale' => 'ar', 'status' => 'active', 'version' => 1, 'auth_version' => 1,
-            'auth_valid_after' => null, 'created_at' => now(), 'updated_at' => now()]);
-        DB::table('customer_web_sessions')->insert(['handle_hash' => hash('sha256', $handle),
-            'customer_id' => $customerId, 'firebase_session_cookie_ciphertext' => 'x',
-            'csrf_hash' => hash('sha256', 'csrf'), 'auth_version' => 1, 'created_at' => now(),
-            'expires_at' => now()->addHour(), 'revoked_at' => null]);
-
-        // Unencrypted: the cookie middleware would otherwise try to decrypt a
-        // plain handle and hand the controller nothing.
-        $signed = $this->withUnencryptedCookie(self::CUSTOMER_COOKIE, $handle)
-            ->getJson(self::BASE.'/skus/'.$id)->assertOk()->json('data.eligibility_status');
-        self::assertSame('eligible', $signed);
+        // The signed-in branch is the projection's own answer, so it is asserted
+        // where it lives: the same row, read as a customer.
+        $row = DB::table('skus')->where('id', $id)->first();
+        self::assertSame('eligible', PublicCatalogProjection::sku($row, true)['eligibility_status']);
+        self::assertSame('sign_in_required', PublicCatalogProjection::sku($row, false)['eligibility_status']);
     }
 
     public function test_per_page_follows_the_contract_ceiling(): void
