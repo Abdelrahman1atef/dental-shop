@@ -11252,9 +11252,9 @@
                 }
               }
             }
-          },
-          "description": "At least one property is required; items is a full replacement."
-        }
+          }
+        },
+        "description": "At least one property is required; items is a full replacement."
       },
       "DecisionInput": {
         "type": "object",
