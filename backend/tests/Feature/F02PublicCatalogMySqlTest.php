@@ -283,8 +283,6 @@ final class F02PublicCatalogMySqlTest extends TestCase
     public function test_the_grid_sorts_by_price_and_by_name(): void
     {
         $category = $this->category('Sorted', true);
-        // Created so that id order, price order and name order all disagree:
-        // dropping the price_from branch would return the id order and fail.
         // The dear product is created first, so id order, price order and name
         // order all disagree: no assertion below can pass on the default sort.
         $apple = $this->product($category, 'Apple dear');
