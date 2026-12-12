@@ -20,9 +20,11 @@ final class DraftCatalogController
 {
     private const CATEGORY_FIELDS = ['parent_id', 'name_ar', 'name_en', 'regulatory_class', 'active'];
 
-    private const SKU_FIELDS = ['sku_code', 'category_id', 'name_ar', 'name_en', 'description_ar', 'description_en', 'brand', 'shade', 'pack_variant', 'pack_units', 'tracking_mode', 'expiry_required', 'min_remaining_days', 'low_stock_threshold', 'near_expiry_days'];
+    private const SKU_FIELDS = ['sku_code', 'category_id', 'product_group_id', 'name_ar', 'name_en', 'description_ar', 'description_en', 'brand', 'shade', 'pack_variant', 'pack_units', 'tracking_mode', 'expiry_required', 'min_remaining_days', 'low_stock_threshold', 'near_expiry_days', 'option_values'];
 
-    public function __construct(private readonly AdminIdentity $identity) {}
+    private const OPTION_VALUE_FIELDS = ['option_code', 'option_name_ar', 'option_name_en', 'value_ar', 'value_en', 'sort_order'];
+
+    public function __construct(private readonly AdminIdentity $identity, private readonly SkuOptionValues $optionStore) {}
 
     public function categories(Request $request): Response
     {
@@ -146,6 +148,9 @@ final class DraftCatalogController
             $data = $this->validateSku($input, true);
             $this->skuState($data);
             $this->categoryExists($data['category_id']);
+            $this->productGroupExists($data['product_group_id'] ?? null);
+            $options = $data['option_values'] ?? null;
+            unset($data['option_values']);
             if (DB::table('skus')->where('sku_code', $data['sku_code'])->lockForUpdate()->exists()) {
                 $this->error(409, 'DUPLICATE_REFERENCE');
             }
@@ -162,7 +167,14 @@ final class DraftCatalogController
             }
             $row = DB::table('skus')->where('public_id', $publicId)->lockForUpdate()->first();
             $id = (string) $row->id;
-            $this->audit($request, $user, 'F02-API-013', 'sku', $id, null, 1, array_keys($data));
+            if ($options !== null) {
+                $this->optionStore->replace($id, $options, $now);
+            }
+            $audited = array_keys($data);
+            if ($options !== null) {
+                $audited[] = 'option_values';
+            }
+            $this->audit($request, $user, 'F02-API-013', 'sku', $id, null, 1, $audited);
 
             return $this->created($this->sku($row,
                 $this->identity->currentOwnerPermission($user, 'F02-API-026'),
@@ -183,14 +195,20 @@ final class DraftCatalogController
                 $this->error(409, 'INVALID_STATE_TRANSITION');
             }
             $data = $this->validateSku($input, false);
+            $options = $data['option_values'] ?? null;
+            unset($data['option_values']);
             $merged = array_merge((array) $row, $data);
             $this->skuState($merged);
             $this->categoryExists($merged['category_id']);
+            $this->productGroupExists($merged['product_group_id'] ?? null);
             if (isset($data['sku_code']) && DB::table('skus')->where('sku_code', $data['sku_code'])
                 ->where('id', '<>', $id)->lockForUpdate()->exists()) {
                 $this->error(409, 'DUPLICATE_REFERENCE');
             }
             $changes = $this->changes($row, $data);
+            if ($options !== null && $options !== $this->optionStore->stored($id)) {
+                $changes['option_values'] = $options;
+            }
             if ($changes !== []) {
                 $data['version'] = (int) $row->version + 1;
                 $data['updated_at'] = now();
@@ -199,6 +217,9 @@ final class DraftCatalogController
                 } catch (QueryException $exception) {
                     $this->throwIfSkuCodeConflict($exception);
                     throw $exception;
+                }
+                if (array_key_exists('option_values', $changes)) {
+                    $this->optionStore->replace($id, $options ?? [], now());
                 }
                 $this->audit($request, $user, 'F02-API-014', 'sku', $id, (int) $row->version, (int) $data['version'], array_keys($changes));
                 $row = DB::table('skus')->where('id', $id)->lockForUpdate()->first();
@@ -506,6 +527,12 @@ final class DraftCatalogController
         if (array_key_exists('category_id', $input)) {
             $input['category_id'] = $this->inputId($input['category_id'], 'category_id');
         }
+        if (array_key_exists('product_group_id', $input) && $input['product_group_id'] !== null) {
+            $input['product_group_id'] = $this->inputId($input['product_group_id'], 'product_group_id');
+        }
+        if (array_key_exists('option_values', $input)) {
+            $input['option_values'] = $this->optionValues($input['option_values']);
+        }
         foreach (['pack_units', 'min_remaining_days', 'low_stock_threshold', 'near_expiry_days'] as $field) {
             if (array_key_exists($field, $input) && $input[$field] !== null && ! is_int($input[$field])) {
                 $this->validationError([$field => [__('api.VALIDATION_ERROR')]]);
@@ -526,13 +553,63 @@ final class DraftCatalogController
             'brand' => 'sometimes|nullable|string|max:120', 'shade' => 'sometimes|nullable|string|max:80', 'pack_variant' => "$required|string|min:1|max:180",
             'pack_units' => 'sometimes|nullable|integer|min:1|max:4294967295', 'tracking_mode' => "$required|in:batch,untracked",
             'expiry_required' => "$required|boolean", 'min_remaining_days' => 'sometimes|nullable|integer|min:0|max:4294967295',
-            'low_stock_threshold' => 'sometimes|nullable|integer|min:0|max:4294967295', 'near_expiry_days' => 'sometimes|nullable|integer|min:0|max:4294967295'];
+            'low_stock_threshold' => 'sometimes|nullable|integer|min:0|max:4294967295', 'near_expiry_days' => 'sometimes|nullable|integer|min:0|max:4294967295',
+            'product_group_id' => 'sometimes|nullable|string|regex:/\A[1-9][0-9]{0,19}\z/', 'option_values' => 'sometimes|array',
+            'option_values.*.option_code' => 'required|string|min:1|max:40', 'option_values.*.option_name_ar' => 'required|string|min:1|max:80',
+            'option_values.*.option_name_en' => 'required|string|min:1|max:80', 'option_values.*.value_ar' => 'required|string|min:1|max:80',
+            'option_values.*.value_en' => 'required|string|min:1|max:80', 'option_values.*.sort_order' => 'sometimes|integer|min:0|max:4294967295'];
         $validated = validator($input, $rules)->validate();
         if (! $create && $validated === []) {
             throw ValidationException::withMessages(['request' => [__('api.VALIDATION_ERROR')]]);
         }
+        if (array_key_exists('option_values', $validated)) {
+            $validated['option_values'] = $this->normaliseOptionValues($validated['option_values']);
+        }
 
         return $validated;
+    }
+
+    /**
+     * One row per axis: the approved row refuses a second row for the same
+     * option_code, and sku_option_values enforces it with a unique key.
+     *
+     * @return list<array<string,mixed>>
+     */
+    private function optionValues(mixed $input): array
+    {
+        if (is_array($input) === false || array_is_list($input) === false) {
+            $this->validationError(['option_values' => [__('api.VALIDATION_ERROR')]]);
+        }
+        $seen = [];
+        foreach ($input as $option) {
+            if (is_array($option) === false || array_diff(array_keys($option), self::OPTION_VALUE_FIELDS) !== []) {
+                $this->validationError(['option_values' => [__('api.VALIDATION_ERROR')]]);
+            }
+            $code = $option['option_code'] ?? null;
+            if (is_string($code) === false || isset($seen[$code])) {
+                $this->validationError(['option_values' => [__('api.VALIDATION_ERROR')]]);
+            }
+            $seen[$code] = true;
+        }
+
+        return $input;
+    }
+
+    /**
+     * A fixed key order and an integer sort_order, so a PATCH that repeats the
+     * stored values compares equal to what is stored and does not bump the version.
+     */
+    private function normaliseOptionValues(array $options): array
+    {
+        $normalised = [];
+        foreach ($options as $option) {
+            $normalised[] = ['option_code' => (string) $option['option_code'],
+                'option_name_ar' => (string) $option['option_name_ar'], 'option_name_en' => (string) $option['option_name_en'],
+                'value_ar' => (string) $option['value_ar'], 'value_en' => (string) $option['value_en'],
+                'sort_order' => (int) ($option['sort_order'] ?? 0)];
+        }
+
+        return $normalised;
     }
 
     private function skuState(array $data): void
@@ -583,6 +660,13 @@ final class DraftCatalogController
         }
     }
 
+    private function productGroupExists(?string $id): void
+    {
+        if ($id !== null && DB::table('products')->where('id', $id)->lockForUpdate()->exists() === false) {
+            $this->validationError(['product_group_id' => [__('api.VALIDATION_ERROR')]]);
+        }
+    }
+
     private function categoryExists(string $id): void
     {
         if (! DB::table('categories')->where('id', $id)->lockForUpdate()->exists()) {
@@ -608,13 +692,16 @@ final class DraftCatalogController
             ->whereIn('pd.sku_id', $internalIds)->where('de.document_type', 'catalog_product_evidence')->orderBy('pd.sku_id')->orderBy('pd.id')->get([
                 'pd.sku_id', 'pd.id', 'pd.document_id', 'pd.approval_state', 'pd.reviewed_at',
             ])->groupBy('sku_id') : collect();
+        $options = DB::table('sku_option_values')->whereIn('sku_id', $internalIds)
+            ->orderBy('sku_id')->orderBy('sort_order')->orderBy('id')->get()->groupBy('sku_id');
 
         return array_map(fn (stdClass $row): array => $this->sku($row, $includeMedia, $includeEvidence,
-            $images->get((string) $row->id, collect())->all(), $documents->get((string) $row->id, collect())->all()), $rows);
+            $images->get((string) $row->id, collect())->all(), $documents->get((string) $row->id, collect())->all(),
+            $options->get((string) $row->id, collect())->all()), $rows);
     }
 
     private function sku(stdClass|array $row, bool $includeMedia = false, bool $includeEvidence = false,
-        ?array $projectedImages = null, ?array $projectedDocuments = null): array
+        ?array $projectedImages = null, ?array $projectedDocuments = null, ?array $projectedOptions = null): array
     {
         if (is_array($row)) {
             $row = (object) $row;
@@ -632,8 +719,11 @@ final class DraftCatalogController
                 ]) : collect())
             : collect($projectedDocuments);
         abort_if($images->count() > 20 || $documents->count() > 20, 503);
+        $options = $projectedOptions === null ? $this->optionStore->stored($internalId) : $projectedOptions;
 
         return ['id' => (string) $row->public_id, 'sku_code' => $row->sku_code, 'category_id' => (string) $row->category_id,
+            'product_group_id' => $row->product_group_id === null ? null : (string) $row->product_group_id,
+            'option_values' => $this->optionProjection($options),
             'name_ar' => $row->name_ar, 'name_en' => $row->name_en, 'description_ar' => $row->description_ar, 'description_en' => $row->description_en,
             'brand' => $row->brand, 'shade' => $row->shade, 'pack_variant' => $row->pack_variant, 'pack_units' => $row->pack_units === null ? null : (int) $row->pack_units,
             'tracking_mode' => $row->tracking_mode, 'expiry_required' => (bool) $row->expiry_required,
@@ -649,6 +739,21 @@ final class DraftCatalogController
                 'sku_id' => $publicId, 'document_id' => (string) $document->document_id,
                 'approval_state' => $document->approval_state, 'reviewed_at' => $document->reviewed_at === null
                     ? null : Carbon::parse($document->reviewed_at)->toISOString()])->all()];
+    }
+
+    /** The axes as the response carries them, one row per option_code. */
+    private function optionProjection(array $options): array
+    {
+        $projected = [];
+        foreach ($options as $option) {
+            $row = is_array($option) ? $option : (array) $option;
+            $projected[] = ['option_code' => (string) $row['option_code'],
+                'option_name_ar' => (string) $row['option_name_ar'], 'option_name_en' => (string) $row['option_name_en'],
+                'value_ar' => (string) $row['value_ar'], 'value_en' => (string) $row['value_en'],
+                'sort_order' => (int) $row['sort_order']];
+        }
+
+        return $projected;
     }
 
     private function category(stdClass $row): array
