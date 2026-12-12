@@ -14,19 +14,33 @@ use Illuminate\Support\Str;
  */
 final class StorefrontTextService
 {
-    public function updatePaymentOption(string $code, array $input, string $etag, string $actorId, ?string $correlationId): void
+    public function updatePaymentOption(string $code, array $changes, string $etag, string $actorId, ?string $correlationId): void
     {
-        DB::transaction(function () use ($code, $input, $etag, $actorId, $correlationId): void {
+        DB::transaction(function () use ($code, $changes, $etag, $actorId, $correlationId): void {
             $row = DB::table('payment_options')->where('code', $code)->lockForUpdate()->first();
             abort_unless($row, 404);
             $this->guard($etag);
-            DB::table('payment_options')->where('id', $row->id)->update([
-                'destination' => $input['destination'], 'instructions' => $input['instructions'],
-                'is_enabled' => $input['is_enabled'], 'sort_order' => $input['sort_order'],
-                'version' => (int) $row->version + 1, 'updated_by' => $actorId, 'updated_at' => now()]);
+            // PATCH semantics: an absent key keeps the stored value, an explicit
+            // null clears it. Reading with ?? null would erase his destination
+            // and instructions the first time he switched an option off.
+            $merged = ['destination' => array_key_exists('destination', $changes) ? $changes['destination'] : $row->destination,
+                'instructions' => array_key_exists('instructions', $changes) ? $changes['instructions'] : $row->instructions,
+                'is_enabled' => array_key_exists('is_enabled', $changes) ? $changes['is_enabled'] : (bool) $row->is_enabled,
+                'sort_order' => array_key_exists('sort_order', $changes) ? $changes['sort_order'] : (int) $row->sort_order];
+            if ($merged['is_enabled'] && (bool) $row->requires_destination
+                && ($merged['destination'] === null || $merged['destination'] === '')) {
+                abort(response()->json(['status' => false, 'message' => __('api.VALIDATION_FAILED'),
+                    'code' => 'VALIDATION_FAILED', 'data' => null], 422)->header('Cache-Control', 'no-store'));
+            }
+            DB::table('payment_options')->where('id', $row->id)->update(['destination' => $merged['destination'],
+                'instructions' => $merged['instructions'], 'is_enabled' => $merged['is_enabled'],
+                'sort_order' => $merged['sort_order'], 'version' => (int) $row->version + 1,
+                'updated_by' => $actorId, 'updated_at' => now()]);
             $this->audit('payment_option', (string) $row->id, $actorId, $correlationId,
-                ['destination' => $row->destination !== null, 'enabled' => (bool) $row->is_enabled],
-                ['destination' => $input['destination'] !== null, 'enabled' => $input['is_enabled']]);
+                ['destination' => $row->destination !== null, 'instructions' => $row->instructions !== null,
+                    'enabled' => (bool) $row->is_enabled],
+                ['destination' => $merged['destination'] !== null, 'instructions' => $merged['instructions'] !== null,
+                    'enabled' => $merged['is_enabled']]);
         }, 3);
     }
 

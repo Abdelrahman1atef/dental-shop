@@ -119,6 +119,49 @@ final class F03StorefrontTextMySqlTest extends TestCase
             json_decode((string) $row->safe_metadata, true));
     }
 
+    public function test_an_absent_key_keeps_the_stored_value(): void
+    {
+        $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041', 'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
+        $this->writeText(['payment_option' => ['code' => 'instapay', 'destination' => 'atef@instapay',
+            'instructions' => 'حوّل وبعت صورة', 'is_enabled' => true, 'sort_order' => 1]])->assertOk();
+
+        // Switching it off carries only the switch: his destination and his
+        // instructions must survive, or turning an option off would wipe it.
+        $this->writeText(['payment_option' => ['code' => 'instapay', 'is_enabled' => false]])->assertOk();
+
+        $row = DB::table('payment_options')->where('code', 'instapay')->first();
+        self::assertFalse((bool) $row->is_enabled);
+        self::assertSame('atef@instapay', $row->destination);
+        self::assertSame('حوّل وبعت صورة', $row->instructions);
+    }
+
+    public function test_an_explicit_null_clears_the_field(): void
+    {
+        $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041', 'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
+        $this->writeText(['payment_option' => ['code' => 'instapay', 'destination' => 'atef@instapay',
+            'instructions' => 'حوّل وبعت صورة', 'is_enabled' => true, 'sort_order' => 1]])->assertOk();
+
+        $this->writeText(['payment_option' => ['code' => 'instapay', 'destination' => null,
+            'instructions' => null, 'is_enabled' => false]])->assertOk();
+
+        $row = DB::table('payment_options')->where('code', 'instapay')->first();
+        self::assertNull($row->destination);
+        self::assertNull($row->instructions);
+        self::assertSame([], $this->customer()['payment_options'] === [] ? [] : array_values(array_filter(
+            $this->customer()['payment_options'], static fn (array $option): bool => $option['code'] === 'instapay')),
+            'An option with no destination is absent from the customer read.');
+    }
+
+    public function test_the_write_is_owner_only(): void
+    {
+        // The permission alone does not make a staff account the owner: these
+        // are the words the customer reads.
+        $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041', 'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], false);
+        $this->exchange('GET', self::BASE.'/settings/storefront-text')->assertOk();
+        $this->writeText(['refund_policy' => 'الاسترجاع خلال ١٤ يوم'])->assertStatus(403);
+        self::assertSame('', DB::table('storefront_texts')->where('key', 'refund_policy')->value('body'));
+    }
+
     #[Group('smoke')]
     public function test_storefront_text_smoke(): void
     {
