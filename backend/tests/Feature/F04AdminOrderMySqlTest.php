@@ -131,7 +131,9 @@ final class F04AdminOrderMySqlTest extends TestCase
         $first = $this->command('/orders/'.$orderId.'/confirm', $key)->assertOk();
         $replay = $this->command('/orders/'.$orderId.'/confirm', $key)->assertOk();
 
-        self::assertSame($first->json('data'), $replay->json('data'));
+        // The replay payload comes back through a JSON column, which reorders keys,
+        // so the values are compared rather than their order.
+        self::assertEquals($first->json('data'), $replay->json('data'));
         self::assertSame(2, DB::table('orders')->where('id', $orderId)->value('version'));
         self::assertSame(1, DB::table('audit_events')->where('event_type', 'orders.confirmed')->count());
     }
