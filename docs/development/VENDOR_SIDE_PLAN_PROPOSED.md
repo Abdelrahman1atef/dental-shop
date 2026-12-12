@@ -38,9 +38,13 @@ reporting beyond their own statement.
   approved price), 017 unpublish, 018/019 documents and their review, where
   F02-API-019 takes `{decision, reason}` and the evidence is optional in
   `DecisionInput`, and 020/021 media.
-- **Roles and permissions**: `admin_roles`, `admin_role_assignments`, operation
-  codes per API row, `authorize($request, 'F02-API-0xx', PERMS)` at the
-  enforcing line.
+- **Roles and permissions**: `admin_roles`, `admin_role_assignments`, and the
+  operation id as the second argument at every enforcing line, with a third
+  argument that differs by controller: a permission-code array in
+  `PurchasingAuthorization::authorize($request, 'F07-API-0xx', ['PERM-06'])`
+  and a bool write flag in `CatalogEvidenceController::authorize($request,
+  $operation, true)` (line 420 in the current tree), which is the shape an
+  F02 reader meets first.
 - **The admin surface** that already renders drafts, evidence and publication
   (the DraftCatalog panel), and the universal admin audit.
 - **Order attribution chain**: order line → `skus.id` → vendor, once the SKU
