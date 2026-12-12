@@ -53,7 +53,7 @@ final class LandedCostService
                 $saved = json_decode((string) $idem->safe_result, true, flags: JSON_THROW_ON_ERROR);
 
                 return ['body' => $saved['body'], 'status' => (int) $idem->response_status,
-                    'etag' => $idem->etag, 'location' => $idem->location];
+                    'etag' => $saved['etag'], 'location' => $saved['location']];
             }
             if ($idem->state !== 'processing' || (int) $inserted !== 1) {
                 $this->error(409, 'REQUEST_IN_PROGRESS');
@@ -108,8 +108,9 @@ final class LandedCostService
             $etag = '"v1-landed-cost-'.$id.'-v1"';
             $location = '/api/v1/admin/landed-costs/'.$id;
             DB::table('idempotency_records')->where('id', $idem->id)->update(['state' => 'completed',
-                'safe_result' => json_encode(['body' => $body], JSON_THROW_ON_ERROR), 'response_status' => 201,
-                'etag' => $etag, 'location' => $location, 'updated_at' => now()]);
+                'safe_result' => json_encode(['body' => $body, 'etag' => $etag, 'location' => $location],
+                    JSON_THROW_ON_ERROR), 'response_status' => 201, 'result_type' => 'landed_cost_allocation',
+                'result_id' => $id, 'updated_at' => now()]);
 
             return ['body' => $body, 'status' => 201, 'etag' => $etag, 'location' => $location];
         });
@@ -131,7 +132,7 @@ final class LandedCostService
         $saved = json_decode((string) $record->safe_result, true, flags: JSON_THROW_ON_ERROR);
 
         return ['body' => $saved['body'], 'status' => (int) $record->response_status,
-            'etag' => $record->etag, 'location' => $record->location];
+            'etag' => $saved['etag'], 'location' => $saved['location']];
     }
 
     private function canonical(array $value): string
