@@ -26,7 +26,9 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->prepend(RequestContext::class);
-        $middleware->encryptCookies(except: ['__Host-dental-customer-csrf']);
+        // Both CSRF cookies are read by their browser app and echoed in a header,
+        // so they travel in the clear by design. The session cookies stay encrypted.
+        $middleware->encryptCookies(except: ['__Host-dental-customer-csrf', '__Host-dental-admin-csrf']);
         $middleware->trimStrings(except: [fn (Request $request) => $request->is('api/v1/admin/*')]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

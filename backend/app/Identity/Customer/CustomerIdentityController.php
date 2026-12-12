@@ -2,6 +2,8 @@
 
 namespace App\Identity\Customer;
 
+use App\Support\DevLogin;
+
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -210,6 +212,39 @@ final class CustomerIdentityController
         }
 
         return CustomerIdentityResponse::success($request, $this->project($customer), $responseStatus ?? ($created ? 201 : 200), ['ETag' => $this->etag($customer)]);
+    }
+
+    /**
+     * The one-click local sign-in for the storefront: a synthetic customer and an
+     * active session, no Firebase round trip. Refused with 404 outside local and
+     * testing, and only when the flag is on.
+     */
+    public function devLogin(Request $request): JsonResponse
+    {
+        DevLogin::assertEnabled('customer_identity');
+        $customer = DB::transaction(function (): object {
+            $now = now();
+            $existing = DB::table('customers')->where('email', 'dev-customer@local.test')->first();
+            $id = $existing?->id ?? DB::table('customers')->insertGetId(['public_id' => (string) Str::ulid(),
+                'firebase_project_id' => 'dev-local', 'firebase_uid' => 'dev-local-customer',
+                'email' => 'dev-customer@local.test', 'mobile' => '201000000000', 'status' => 'active',
+                'version' => 1, 'auth_version' => 1, 'created_at' => $now, 'updated_at' => $now]);
+            $handle = bin2hex(random_bytes(32));
+            $csrf = $this->secret();
+            DB::table('customer_web_sessions')->insert(['handle_hash' => hash('sha256', $handle),
+                'customer_id' => $id, 'firebase_session_cookie_ciphertext' => Crypt::encryptString('dev-local-session'),
+                'csrf_hash' => hash('sha256', $csrf), 'auth_version' => 1, 'created_at' => $now,
+                'expires_at' => $now->copy()->addSeconds((int) config('customer_identity.session_lifetime_seconds'))]);
+
+            return (object) ['handle' => $handle, 'csrf' => $csrf, 'id' => $id];
+        }, 3);
+
+        $expiresAt = now()->addSeconds((int) config('customer_identity.session_lifetime_seconds'));
+
+        return response()->json(['status' => true, 'message' => '', 'data' => ['customer_id' => (string) $customer->id]], 200)
+            ->header('Cache-Control', 'no-store')
+            ->withCookie($this->cookie((string) config('customer_identity.session_cookie'), $customer->handle, $expiresAt, true))
+            ->withCookie($this->cookie((string) config('customer_identity.csrf_cookie'), $customer->csrf, $expiresAt, false));
     }
 
     public function exchangeWebSession(Request $request): JsonResponse

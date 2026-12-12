@@ -1,6 +1,10 @@
 <?php
 
 return [
+    // One-click local sign-in. Off unless a developer turns it on, and refused
+    // outside local and testing whatever it says.
+    'dev_login' => (bool) env('ADMIN_IDENTITY_DEV_LOGIN', false),
+
     'blocklist_path' => config_path('admin-password-blocklist.txt'),
     'enabled' => env('ADMIN_IDENTITY_SYNTHETIC', false),
     'owner_preview' => (bool) env('ADMIN_IDENTITY_OWNER_PREVIEW', false),

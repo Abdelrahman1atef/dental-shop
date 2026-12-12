@@ -6,8 +6,10 @@ use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use App\Support\DevLogin;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use stdClass;
 use Symfony\Component\HttpFoundation\Cookie;
@@ -16,6 +18,33 @@ use Symfony\Component\HttpFoundation\Response;
 final class AdminIdentityController
 {
     public function __construct(private readonly AdminIdentity $identity) {}
+
+    /**
+     * The one-click local sign-in: the seeded owner, an active session, no
+     * password and no MFA step. Refused with 404 outside local and testing, and
+     * only when the flag is on, so it cannot exist on a live server.
+     */
+    public function devLogin(Request $request): JsonResponse
+    {
+        DevLogin::assertEnabled('admin_identity');
+        $this->identity->ensureSynthetic();
+        $ownerId = DB::table('admin_owner_bootstrap')->where('marker', 1)->value('owner_id');
+        abort_if($ownerId === null, 404, 'No seeded owner exists yet. Run identity:bootstrap-owner first.');
+        $user = DB::table('admin_users')->where('id', $ownerId)->first();
+        abort_if($user === null, 404);
+        $values = DB::transaction(function () use ($user): array {
+            $values = $this->identity->newSession($user, 'active', null, true);
+            DB::table('audit_events')->insert(['created_at' => now(), 'actor_type' => 'admin',
+                'actor_admin_id' => (string) $user->id, 'event_type' => 'identity.dev_login',
+                'subject_type' => 'admin', 'subject_id' => (string) $user->id,
+                'correlation_id' => (string) Str::uuid(), 'occurred_at' => now(),
+                'safe_metadata' => json_encode(['area' => 'admin'], JSON_THROW_ON_ERROR)]);
+
+            return $values;
+        }, 3);
+
+        return $this->cookies($this->ok(['username' => (string) $user->username]), $values);
+    }
 
     public function transport(Request $request): Response
     {

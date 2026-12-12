@@ -1,6 +1,10 @@
 <?php
 
 return [
+    // One-click local sign-in. Off unless a developer turns it on, and refused
+    // outside local and testing whatever it says.
+    'dev_login' => (bool) env('CUSTOMER_IDENTITY_DEV_LOGIN', false),
+
     'enabled' => (bool) env('CUSTOMER_IDENTITY_ENABLED', false),
     'project_id' => env('FIREBASE_PROJECT_ID'),
     'credentials' => env('FIREBASE_CREDENTIALS'),
