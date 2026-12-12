@@ -12,6 +12,7 @@ use App\Inventory\CountReadController;
 use App\Inventory\LandedCostController;
 use App\Inventory\ReceivingCommandController;
 use App\Inventory\ReceivingReadController;
+use App\Pricing\BundleController;
 use App\Purchasing\DistributorController;
 use App\Purchasing\DistributorQuoteController;
 use App\Purchasing\ProcurementEvidenceController;
@@ -73,6 +74,12 @@ if (app()->environment('testing') && config('admin_identity.enabled')) {
         Route::post('skus/{id}/media', 'uploadMedia')->name('F02-API-020');
         Route::delete('skus/{id}/media/{media_id}', 'unlinkMedia')->name('F02-API-021');
         Route::get('skus/{id}/media/{media_id}/preview', 'preview')->name('F02-API-026');
+    });
+    Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(BundleController::class)->group(function (): void {
+        Route::get('bundles', 'index')->name('F10-API-008');
+        Route::get('bundles/{id}', 'show')->whereNumber('id')->name('F10-API-009');
+        Route::post('bundles', 'store')->name('F10-API-010');
+        Route::patch('bundles/{id}', 'update')->whereNumber('id')->name('F10-API-011');
     });
     Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(DistributorController::class)->group(function (): void {
         Route::get('distributors', 'index')->name('F07-API-001');
