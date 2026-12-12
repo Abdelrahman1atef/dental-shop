@@ -52,8 +52,11 @@ A landed-cost row must point at a document, so the staging type list needs one n
 
 | Operation | Contract | Grants |
 | --- | --- | --- |
-| F07-API-018 | `GET /admin/landed-costs`, filters `{receipt_line_id?, sort_by?}`, `L(LandedCost)` 200 | `PERM-05` plus the operation capability in the same active role and current finance MFA |
-| F07-API-019 | `POST /admin/landed-costs`, body `{receipt_line_id, cost_type, amount, allocation_basis, evidence_id, original_allocation_id?}`, `LandedCost` 201, replay 200 | `PERM-05` plus the operation capability in the same active role and current finance MFA; evidence parent must be the same receipt |
+| F07-API-018 | `GET /admin/landed-costs`, filters `{receipt_line_id?, sort_by?}`, `L(LandedCost)` 200 | proposed `PERM-F07-LANDED-COST-READ` plus the operation capability in the same active role and current finance MFA |
+| F07-API-019 | `POST /admin/landed-costs`, body `{receipt_line_id, cost_type, amount, allocation_basis, evidence_id, original_allocation_id?}`, `LandedCost` 201, replay 200 | proposed `PERM-F07-LANDED-COST-WRITE` plus the operation capability in the same active role and current finance MFA; evidence parent must be the same receipt |
+
+
+Why a new permission rather than an existing one: the permission register has no row that covers landed cost. `PERM-05` is "Prepare distributor quote comparison" with Finance denied, and `PERM-06`/`PERM-07` are PO drafting and approval. Reusing any of them would grant landed-cost capture to a role the register never intended, so this package proposes two narrow permissions, the same way the Stage 3 package proposed `PERM-F06-COUNT-READ`. They are proposals: no grant seed, role assignment or route activation follows from this document.
 
 Deny paths:
 
