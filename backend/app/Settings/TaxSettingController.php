@@ -7,6 +7,7 @@ use App\Identity\IdentityInput;
 use App\Inventory\AdminReadBoundary;
 use App\Purchasing\PurchasingAuthorization;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -67,7 +68,7 @@ final class TaxSettingController
             $this->error(400, 'BAD_REQUEST');
         }
 
-        return DB::transaction(function () use ($request, $value, $etagValues, $key, $user): Response {
+        return DB::transaction(function () use ($value, $etagValues, $key, $user): Response {
             $scope = 'admin:'.$user->id;
             $hash = hash('sha256', json_encode(['F14-API-038', $value, $etagValues[0]], JSON_THROW_ON_ERROR));
             $inserted = DB::table('idempotency_records')->insertOrIgnore(['actor_scope' => $scope,
@@ -115,7 +116,7 @@ final class TaxSettingController
 
         return ['label' => $value['label'], 'rate_percent' => $value['rate_percent'], 'note' => $value['note'],
             'recorded_manually' => true, 'version' => (int) $row->version,
-            'updated_at' => $row->updated_at === null ? null : \Illuminate\Support\Carbon::parse($row->updated_at, 'UTC')
+            'updated_at' => $row->updated_at === null ? null : Carbon::parse($row->updated_at, 'UTC')
                 ->format('Y-m-d\TH:i:s.u\Z')];
     }
 
