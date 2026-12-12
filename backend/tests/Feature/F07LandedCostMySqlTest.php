@@ -204,6 +204,36 @@ final class F07LandedCostMySqlTest extends TestCase
         $this->exchange('GET', self::BASE.'/landed-costs?sort_by=created_at')->assertStatus(422);
     }
 
+    public function test_a_read_grant_projects_the_list_and_never_the_write(): void
+    {
+        // The operation lists are hard-coded in AdminIdentity; a read operation that
+        // falls into the write branch silently empties the read projection.
+        $this->login(self::READ);
+        $me = $this->exchange('GET', self::BASE.'/me')->assertOk();
+        self::assertSame(['F07-API-018'],
+            $me->json('data.purchasing_access.landed_cost_access.read_operations'));
+        self::assertSame([], $me->json('data.purchasing_access.landed_cost_access.write_operations'));
+
+        $this->exchange('POST', self::BASE.'/landed-costs',
+            $this->body($this->stage((string) $this->lastAdminId())),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertStatus(403);
+    }
+
+    public function test_both_landed_cost_operations_demand_a_current_mfa_proof(): void
+    {
+        // Both operations carry the S02 F flag, so the finance list in
+        // PurchasingAuthorization has to name them.
+        $this->login(array_merge(self::WRITE, self::READ));
+        DB::table('admin_sessions')->whereNull('revoked_at')->update(['mfa_verified_at' => null]);
+
+        $this->exchange('GET', self::BASE.'/landed-costs')->assertStatus(403)
+            ->assertJsonPath('code', 'MFA_REQUIRED');
+        $this->exchange('POST', self::BASE.'/landed-costs', $this->body('1'),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertStatus(403)
+            ->assertJsonPath('code', 'MFA_REQUIRED');
+        self::assertSame(0, DB::table('landed_cost_allocations')->count());
+    }
+
     #[Group('smoke')]
     public function test_stage4_landed_cost_capture_smoke(): void
     {
