@@ -322,19 +322,21 @@ final class F03CheckoutMySqlTest extends TestCase
         self::assertSame(0, DB::table('order_payment_proofs')->count());
     }
 
-    public function test_the_assent_hash_records_the_line_facts(): void
+    public function test_the_assent_hash_is_reproducible_from_the_order(): void
     {
-        $this->cartWith(['quantity' => 1]);
-        $first = (string) $this->place($this->quote())->assertStatus(201)->json('data.order.id');
-
         $this->cartWith(['quantity' => 2]);
-        $second = (string) $this->place($this->quote())->assertStatus(201)->json('data.order.id');
+        $version = $this->version();
+        $orderId = (string) $this->place($this->quote())->assertStatus(201)->json('data.order.id');
 
-        $firstHash = (string) DB::table('orders')->where('id', $first)->value('price_assent_hash');
-        $secondHash = (string) DB::table('orders')->where('id', $second)->value('price_assent_hash');
-        self::assertMatchesRegularExpression('/\A[0-9a-f]{64}\z/', $firstHash);
-        self::assertNotSame($firstHash, $secondHash,
-            'The hash covers the quantities assented to, so two orders that differ in them cannot share one.');
+        $order = DB::table('orders')->where('id', $orderId)->first();
+        $facts = DB::table('order_lines')->where('order_id', $orderId)->orderBy('id')->get()
+            ->map(static fn (object $line): string => $line->sku_id.':'.$line->unit_price.':'.$line->quantity)->all();
+        sort($facts);
+        $expected = hash('sha256', json_encode([(string) $order->cart_id, $version, $facts], JSON_THROW_ON_ERROR));
+
+        self::assertSame($expected, (string) $order->price_assent_hash,
+            'A reader can recompute what was assented to: the cart, its version and every line at its price and quantity.');
+        self::assertMatchesRegularExpression('/\A[0-9a-f]{64}\z/', (string) $order->price_assent_hash);
     }
 
     #[Group('smoke')]
