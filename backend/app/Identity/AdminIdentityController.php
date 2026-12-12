@@ -28,9 +28,7 @@ final class AdminIdentityController
     {
         DevLogin::assertEnabled('admin_identity');
         $this->identity->ensureSynthetic();
-        abort_if($request->headers->get('Sec-Fetch-Site') === 'cross-site', 403);
-        $origin = $request->headers->get('Origin');
-        abort_if($origin !== null && $origin !== config('admin_identity.origin'), 403);
+        DevLogin::assertSameOrigin($request, 'admin_identity');
         $ownerId = DB::table('admin_owner_bootstrap')->where('marker', 1)->value('owner_id');
         abort_if($ownerId === null, 404, 'No seeded owner exists yet. Run identity:bootstrap-owner first.');
         $user = DB::table('admin_users')->where('id', $ownerId)->first();

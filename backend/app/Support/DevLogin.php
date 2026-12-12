@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use Illuminate\Http\Request;
+
 /**
  * The one-click local sign-in, and the wall around it.
  *
@@ -21,5 +23,25 @@ final class DevLogin
     public static function assertEnabled(string $area): void
     {
         abort_unless(self::enabled($area), 404);
+    }
+
+    /**
+     * The origin check these endpoints can carry, and why it is not the strict
+     * one the rest of the admin surface uses.
+     *
+     * The admin app calls the admin API through its own Vite proxy, so `Origin`
+     * there is the app's origin and equality is right. The sign-in page is served
+     * by the API itself, so its same-origin POST carries the API's own origin.
+     * Both are allowed; anything else, and any cross-site request, is refused.
+     */
+    public static function assertSameOrigin(Request $request, string $area): void
+    {
+        abort_if($request->headers->get('Sec-Fetch-Site') === 'cross-site', 403);
+        $origin = $request->headers->get('Origin');
+        if ($origin === null) {
+            return;
+        }
+        $allowed = [$request->getSchemeAndHttpHost(), (string) config($area.'.origin'), (string) config($area.'.web_origin')];
+        abort_unless(in_array($origin, $allowed, true), 403);
     }
 }

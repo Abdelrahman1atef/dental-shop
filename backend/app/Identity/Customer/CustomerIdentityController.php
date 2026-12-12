@@ -221,6 +221,7 @@ final class CustomerIdentityController
     public function devLogin(Request $request): JsonResponse
     {
         DevLogin::assertEnabled('customer_identity');
+        DevLogin::assertSameOrigin($request, 'customer_identity');
         $customer = DB::transaction(function (): object {
             $now = now();
             $existing = DB::table('customers')->where('email', 'dev-customer@local.test')->first();

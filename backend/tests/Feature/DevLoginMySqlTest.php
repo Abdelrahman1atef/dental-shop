@@ -106,6 +106,19 @@ final class DevLoginMySqlTest extends TestCase
         $this->postJson('/api/v1/auth/dev-login')->assertOk();
     }
 
+    public function test_the_api_own_origin_is_accepted_and_a_foreign_one_is_refused(): void
+    {
+        config(['admin_identity.dev_login' => true, 'customer_identity.dev_login' => true]);
+        $this->seedOwner();
+        $own = 'http://localhost';
+
+        // The page is served by the API, so this is what its own buttons send.
+        $this->withHeader('Origin', $own)->postJson('/api/v1/admin/auth/dev-login')->assertOk();
+        $this->withHeader('Origin', $own)->postJson('/api/v1/auth/dev-login')->assertOk();
+        $this->withHeader('Origin', 'https://elsewhere.example')->postJson('/api/v1/admin/auth/dev-login')->assertStatus(403);
+        $this->withHeader('Origin', 'https://elsewhere.example')->postJson('/api/v1/auth/dev-login')->assertStatus(403);
+    }
+
     #[Group('smoke')]
     public function test_dev_login_smoke(): void
     {
