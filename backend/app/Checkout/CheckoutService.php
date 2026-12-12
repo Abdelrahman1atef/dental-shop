@@ -7,8 +7,8 @@ use App\Cart\CartService;
 use App\Idempotency\IdempotencyGuard;
 use App\Settings\DeliveryCoverageProjection;
 use App\Settings\StorefrontTextProjection;
-use Illuminate\Support\Str;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * F03-API-007, the checkout preview.
@@ -104,7 +104,6 @@ final class CheckoutService
 
         return null;
     }
-
 
     /**
      * F03-API-008, placing the order.

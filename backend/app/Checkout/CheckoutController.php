@@ -39,7 +39,6 @@ final class CheckoutController
             ->header('Cache-Control', 'no-store');
     }
 
-
     public function place(Request $request): Response
     {
         $this->boundary($request);

@@ -133,7 +133,6 @@ final class F03CheckoutMySqlTest extends TestCase
         $this->preview(['address' => $this->address(['country_code' => 'EG'])])->assertStatus(422);
     }
 
-
     public function test_placing_a_cod_order_confirms_it_and_consumes_the_cart(): void
     {
         $sku = $this->cartWith(['quantity' => 2]);
@@ -252,7 +251,6 @@ final class F03CheckoutMySqlTest extends TestCase
 
         return $this->post('/api/v1/checkout/preview', $body, $this->headers());
     }
-
 
     private function quote(array $overrides = []): string
     {
