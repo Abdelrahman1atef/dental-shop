@@ -7,7 +7,7 @@
   words: "اه خلصه الوقتى مع باقى الشغل".
 - Why he wants them, the same evening at 22:52 EET, message
   `wamid.HBgMMjAxMDIyMzIyNzQyFQIAEhgWM0VCMEMxQTM0MDhGRTQ3Q0U0ODUwNwA=`, in his
-  words: "seed دا مجرد حاجه ليه انا عشان اشوف ال تصميم و اجرب كل ال feature بتاعانواع المنتجات زى المنتج ليه احجام ولا لا نوع المنتج ليه لون ولا لا نفس الافكااااار دى"
+  words: "seed دا مجرد حاجه ليه انا عشان اشوف ال تصميم و اجرب كل ال feature بتاع انواع المنتجات زى المنتج ليه احجام ولا لا نوع المنتج ليه لون ولا لا نفس الافكااااار دى"
 
 A product may have options, a size or a colour, with one SKU per combination. Until now the schema
 had no grouping at all: `skus` was the only sellable unit, `shade` and
