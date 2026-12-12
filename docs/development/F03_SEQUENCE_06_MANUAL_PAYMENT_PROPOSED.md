@@ -60,6 +60,7 @@ A SKU starts as a draft and `current_price` starts null, and publication is DG-0
 | `F14-API-042` | `PATCH /admin/settings/storefront-text` | Writes one block under an ETag. | items 11 and 15 |
 | `F14-API-043` | `PATCH /admin/prices/seed` | Pilot-scoped edit of a seeded SKU price, owner-only, audited, `If-Match` and idempotent. Accepted. | DR-SEED-003 |
 | `F04-API-022` | `POST /admin/orders/{id}/mark-collected` | Records that the cash for a COD order was collected. Owner-only, audited, idempotent, and the only writer of `payment_state` on a COD order. | item 21, DR-PAY-COD-001 |
+| `F04-API-023` | `POST /admin/orders/{id}/return-received` | Records the physical return of a refused order with its outcome, `intact` or `damaged`. Owner-only, audited, idempotent. Stock moves through the existing adjustment path, never here. | item 22, DR-PAY-COD-002 |
 
 `F03-API-007` gains `payment_options` and a null `shipping_amount` in its response.
 
@@ -73,7 +74,7 @@ A SKU starts as a draft and `current_price` starts null, and publication is DG-0
 
 So adding a fourth transfer option later is a row in `payment_options` and no contract change, while a genuinely new settlement class would be one.
 
-**The debt this creates, stated so it is paid rather than inherited.** These eight, plus `F14-API-043` (accepted, DR-SEED-003), plus `F14-API-037` and `F14-API-038` from the tax work, make **eleven identifiers** that owe index rows in `docs/architecture/api-operation-index.json` and paths in `docs/architecture/openapi-draft.json`. `docs/audit/test_openapi_coverage.py` carries a hardcoded operation set, so all eleven need it extended rather than silently passing. That is a follow-up PR of its own, before stage 1 merges, not something to leave owed.
+**The debt this creates, stated so it is paid rather than inherited.** These nine, plus `F14-API-043` (accepted, DR-SEED-003), plus `F14-API-037` and `F14-API-038` from the tax work, make **twelve identifiers** that owe index rows in `docs/architecture/api-operation-index.json` and paths in `docs/architecture/openapi-draft.json`. `docs/audit/test_openapi_coverage.py` carries a hardcoded operation set, so all twelve need it extended rather than silently passing. That is a follow-up PR of its own, before stage 1 merges, not something to leave owed.
 
 ## 6. Data model
 
@@ -88,11 +89,17 @@ So adding a fourth transfer option later is a row in `payment_options` and no co
 ```
 awaiting_customer_confirmation --(F04-API-020, owner only)--> confirmed
 awaiting_customer_confirmation --(F04-API-012, admin cancel)--> cancelled
+picking | packed | handed_to_carrier --(refused at the door)--> return_to_sender
+return_to_sender --(F04-API-023, owner only)--> return_in_progress
 ```
+
+Every name above is an approved value. `return_to_sender` and `return_in_progress` are `order_state` values (S01 line 699), and a refusal also moves `delivery_state.status` to `rts_pending`, then to `rts_received` when the goods are back (S01 line 851). The refusal edge starts from `picking`, `packed` or `handed_to_carrier`, not from `confirmed`, because a door refusal happens after the order left.
 
 `confirmed` means he spoke to the customer and the order is real: for a transfer order the money is already in his account when he confirms, and for a COD order it is not.
 
-**`F04-API-022` writes `payment_state`, not `order_state`.** There is no `collected` state anywhere in the contract: `order_state` is `created, awaiting_payment, confirmed, picking, packed, handed_to_carrier, delivered, cancelled, return_to_sender, return_in_progress, closed, exception` (S01 line 699), and `payment_state` is `unpaid, pending, unknown, paid, failed, review_required` (S02 line 68). So marking the cash moves a COD order's `payment_state` to `paid`, and changes no `order_state` at all. An earlier draft of this document drew a `confirmed -> collected` edge; that state does not exist and the edge is gone. A COD order that is refused at the door is recorded as a refused delivery, and its stock outcome is left to the inventory rules rather than guessed, because DEP-007 owns that answer.
+**The refused delivery is a stock event with a named owner.** DR-PAY-COD-002 decided it, so it is not left to DEP-007 and not guessed: a refusal moves the order to `return_to_sender` with its stock still committed, and `F04-API-023` records the physical return with its outcome, `intact` or `damaged`, moving the order to `return_in_progress`. An intact return puts the quantity back into stock through the existing adjustment path; a damaged one is written off as a loss with the order as its evidence. Neither outcome is invented here: `F06-API-018` derives the signed delta and `F06-API-019` approves it, and for the pilot he approves his own write-offs with a mandatory reason (DR-INV-WRITE-001), a concession that ends by itself when a second active admin exists. A customer who refuses more than once is refused cash on delivery at checkout, derived from their own order history, with no new customer flag stored.
+
+**`F04-API-022` writes `payment_state`, not `order_state`.** There is no `collected` state anywhere in the contract: `order_state` is `created, awaiting_payment, confirmed, picking, packed, handed_to_carrier, delivered, cancelled, return_to_sender, return_in_progress, closed, exception` (S01 line 699), and `payment_state` is `unpaid, pending, unknown, paid, failed, review_required` (S02 line 68). So marking the cash moves a COD order's `payment_state` to `paid`, and changes no `order_state` at all. An earlier draft of this document drew a `confirmed -> collected` edge; that state does not exist and the edge is gone.
 
 The proof upload does not move the order: it attaches evidence. **Cancel inherits DG-02**, which the first draft of this document failed to mention: `F04-API-012` is not buildable as a plain state change until the cancellation and refund policy question is answered, so the cancel edge in stage 5 ships as a refused path with a named reason rather than a silent one.
 
@@ -124,6 +131,8 @@ Left out, with reasons: a free-delivery threshold needs a shipping rule he has n
 
 No publication beyond the seed (DG-01), no promotions (DG-04), no price formula or posting (DG-05), no eligibility rules (DG-06), no provider integration or payment record (DEP-006), no refunds (DEP-011), no cancellation policy (DG-02), no amendments (DEP-024), no reorder (DEP-025), no operating hours (DEP-021).
 
-**Cash on delivery is in scope, bounded by what is already decided.** DR-GAP14-COD-001 fixes single confirmation, stock reservation, price lock and the 30-minute self-cancellation, so a COD order follows those and nothing parallel is invented. This sequence adds exactly two things for it: the `cash_on_delivery` payment option and `F04-API-022` to record the cash. DEP-007, the collector and the settlement formats, is still open, so the cash is not reconciled here and the refusal-at-the-door outcome is not designed; a refusal is recorded as a refused delivery with the stock outcome left to the inventory rules rather than guessed.
+The write-off concession does not travel: it covers the second signature on a stock write-off while he is the only admin, and nothing else in the adjustment path is relaxed.
+
+**Cash on delivery is in scope, bounded by what is already decided.** DR-GAP14-COD-001 fixes single confirmation, stock reservation, price lock and the 30-minute self-cancellation, so a COD order follows those and nothing parallel is invented. This sequence adds three things for it: the `cash_on_delivery` option, `F04-API-022` to record the cash, and `F04-API-023` for the return of a refused order, whose stock outcome DR-PAY-COD-002 decided. DEP-007 keeps the settlement and reconciliation questions, so the cash is not reconciled here.
 
 It claims no separation of duties: the confirmation is owner-only and he is the only admin (item 9), so it is not a second-approver control. And it designs no coverage-failure experience: DG-03's second half, what a customer sees when their address is not covered, stays open.
