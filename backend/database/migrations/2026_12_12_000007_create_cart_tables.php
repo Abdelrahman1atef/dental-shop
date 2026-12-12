@@ -24,7 +24,7 @@ return new class extends Migration
     public function up(): void
     {
         app(AdminIdentity::class)->ensureSynthetic();
-        SchemaGuard::assertAbsent(['carts'], 'Cart');
+        SchemaGuard::assertAbsent(['carts'], 'Cart', basename(__FILE__, '.php'));
         abort_if(Schema::hasColumn('skus', 'seed_batch'), 409, 'Seed marker already present.');
 
         DB::statement('ALTER TABLE skus ADD COLUMN seed_batch VARCHAR(40) NULL DEFAULT NULL AFTER publication_status');

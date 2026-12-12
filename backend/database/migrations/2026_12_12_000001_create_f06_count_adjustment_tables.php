@@ -28,7 +28,7 @@ return new class extends Migration
     public function up(): void
     {
         app(AdminIdentity::class)->ensureSynthetic();
-        SchemaGuard::assertAbsent(self::TABLES, 'F06 Stage 3');
+        SchemaGuard::assertAbsent(self::TABLES, 'F06 Stage 3', basename(__FILE__, '.php'));
 
         DB::statement(<<<'SQL'
             CREATE TABLE stock_counts (

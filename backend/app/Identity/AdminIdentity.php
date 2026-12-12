@@ -492,7 +492,6 @@ final class AdminIdentity
 
             DB::table('admin_sessions')->where('admin_user_id', $previousId)->whereNull('revoked_at')
                 ->update(['revoked_at' => $now]);
-            DB::table('auth_factors')->where('admin_user_id', $previousId)->delete();
             DB::table('admin_role_assignments')->where('admin_user_id', $previousId)->whereNull('revoked_at')
                 ->update(['revoked_at' => $now, 'revoked_by' => $previousId]);
             DB::table('admin_users')->where('id', $previousId)->update(['status' => 'disabled',

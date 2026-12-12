@@ -18,7 +18,7 @@ return new class extends Migration
     public function up(): void
     {
         app(AdminIdentity::class)->ensureSynthetic();
-        SchemaGuard::assertAbsent(['bundles'], 'Bundle');
+        SchemaGuard::assertAbsent(['bundles'], 'Bundle', basename(__FILE__, '.php'));
 
         DB::statement(<<<'SQL'
             CREATE TABLE bundles (

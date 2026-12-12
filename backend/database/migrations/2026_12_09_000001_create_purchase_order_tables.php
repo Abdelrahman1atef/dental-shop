@@ -12,9 +12,8 @@ return new class extends Migration
     {
         app(AdminIdentity::class)->ensureSynthetic();
 
-        foreach (['approvals', 'purchase_orders', 'purchase_order_lines', 'purchase_order_revisions', 'purchase_order_line_evidence_history'] as $table) {
-            SchemaGuard::assertAbsent([$table], 'PO');
-        }
+        SchemaGuard::assertAbsent(['approvals', 'purchase_orders', 'purchase_order_lines', 'purchase_order_revisions',
+            'purchase_order_line_evidence_history'], 'PO', basename(__FILE__, '.php'));
 
         DB::statement(<<<'SQL'
             CREATE TABLE approvals (

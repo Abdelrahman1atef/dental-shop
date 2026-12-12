@@ -13,10 +13,8 @@ return new class extends Migration
     public function up(): void
     {
         app(AdminIdentity::class)->ensureSynthetic();
-        foreach (['goods_receipts', 'lots', 'receipt_lines', 'stock_balances', 'stock_movements', 'qc_records',
-            'lot_hold_events', 'lot_active_holds'] as $table) {
-            SchemaGuard::assertAbsent([$table], 'F06');
-        }
+        SchemaGuard::assertAbsent(['goods_receipts', 'lots', 'receipt_lines', 'stock_balances', 'stock_movements',
+            'qc_records', 'lot_hold_events', 'lot_active_holds'], 'F06', basename(__FILE__, '.php'));
 
         $stagingCheck = DB::selectOne("SELECT tc.CONSTRAINT_NAME FROM information_schema.TABLE_CONSTRAINTS tc JOIN information_schema.CHECK_CONSTRAINTS cc ON cc.CONSTRAINT_SCHEMA=tc.CONSTRAINT_SCHEMA AND cc.CONSTRAINT_NAME=tc.CONSTRAINT_NAME WHERE tc.TABLE_SCHEMA=DATABASE() AND tc.TABLE_NAME='procurement_evidence_staging' AND tc.CONSTRAINT_TYPE='CHECK' AND cc.CHECK_CLAUSE LIKE '%distributor_terms%'");
         abort_unless($stagingCheck && preg_match('/\\A[A-Za-z0-9_]+\\z/', $stagingCheck->CONSTRAINT_NAME), 409);

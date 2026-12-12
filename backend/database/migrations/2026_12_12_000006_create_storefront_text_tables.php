@@ -21,7 +21,7 @@ return new class extends Migration
     public function up(): void
     {
         app(AdminIdentity::class)->ensureSynthetic();
-        SchemaGuard::assertAbsent(['payment_options'], 'Storefront text');
+        SchemaGuard::assertAbsent(['payment_options'], 'Storefront text', basename(__FILE__, '.php'));
 
         DB::statement(<<<'SQL'
             CREATE TABLE payment_options (

@@ -228,7 +228,6 @@ try {
         # data, and a half-applied migration cannot be repaired in place.
         Write-Host 'Resetting the local preview database (synthetic data only)...'
         Run 'docker.exe' ($compose + @('down','-v','--remove-orphans'))
-        $dbStarted = $false
     }
     $dbStarted = $true
     Run 'docker.exe' ($compose + @('up','-d','--wait','testing'))

@@ -18,7 +18,7 @@ return new class extends Migration
     public function up(): void
     {
         app(AdminIdentity::class)->ensureSynthetic();
-        SchemaGuard::assertAbsent(['landed_cost_allocations'], 'Landed cost');
+        SchemaGuard::assertAbsent(['landed_cost_allocations'], 'Landed cost', basename(__FILE__, '.php'));
 
         DB::statement(<<<'SQL'
             CREATE TABLE landed_cost_allocations (

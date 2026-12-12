@@ -93,12 +93,17 @@ final class DevLoginMySqlTest extends TestCase
 
     public function test_the_sign_in_page_is_served_locally(): void
     {
-        config(['admin_identity.dev_login' => true]);
+        config(['admin_identity.dev_login' => true, 'customer_identity.dev_login' => true]);
+        $this->seedOwner();
 
         $page = $this->get('/api/v1/dev/login')->assertOk();
         self::assertStringContainsString('text/html', (string) $page->headers->get('Content-Type'));
         self::assertStringContainsString('/api/v1/admin/auth/dev-login', (string) $page->getContent());
         self::assertStringContainsString('/api/v1/auth/dev-login', (string) $page->getContent());
+        // The buttons are only useful if the paths they post to exist: a page that
+        // names a route nobody registered is exactly the defect this catches.
+        $this->postJson('/api/v1/admin/auth/dev-login')->assertOk();
+        $this->postJson('/api/v1/auth/dev-login')->assertOk();
     }
 
     #[Group('smoke')]

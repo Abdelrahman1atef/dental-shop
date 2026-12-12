@@ -29,6 +29,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('auth')->controller(CustomerIdentityController::class)->group(function (): void {
     Route::post('register', 'register')->middleware(ResolveFirebaseIdentity::class)->name('customer.register');
+    Route::post('dev-login', 'devLogin')->name('customer.dev-login');
     Route::post('session', 'exchangeWebSession')->middleware(ResolveFirebaseIdentity::class)->name('customer.session.exchange');
     Route::delete('session', 'logout')->name('customer.session.logout');
     Route::post('identity-sync', 'synchronizeIdentity')->middleware(ResolveFirebaseIdentity::class)->name('customer.identity-sync');

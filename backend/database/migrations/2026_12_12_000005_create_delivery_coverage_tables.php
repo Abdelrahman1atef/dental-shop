@@ -20,7 +20,7 @@ return new class extends Migration
     public function up(): void
     {
         app(AdminIdentity::class)->ensureSynthetic();
-        SchemaGuard::assertAbsent(['delivery_countries'], 'Delivery coverage');
+        SchemaGuard::assertAbsent(['delivery_countries'], 'Delivery coverage', basename(__FILE__, '.php'));
 
         DB::statement(<<<'SQL'
             CREATE TABLE delivery_countries (
