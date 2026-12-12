@@ -40,6 +40,67 @@ class RunnerTests(unittest.TestCase):
             self.assertNotIn(forbidden, event_block)
         self.assertIn("all", event_block)
 
+    def test_authorized_area_workflows_pass_with_strict_scope_and_runtime_pins(self):
+        self.assertEqual(runner.validate_all_workflows(runner.ROOT), [])
+        for area in runner.CI_PROFILES:
+            workflow = runner.CI_PROFILES[area]["file"]
+            source = (runner.ROOT / ".github/workflows" / workflow).read_text(encoding="utf-8")
+            self.assertEqual(runner.validate_area_workflow(source, area), [], area)
+
+    def test_backend_workflow_requires_mysql_and_contract_jobs_and_commands(self):
+        source = (runner.ROOT / ".github/workflows/ci-backend.yml").read_text(encoding="utf-8")
+        missing_mysql = source.replace("  mysql:\n", "  mysql-omitted:\n", 1)
+        self.assertIn("workflow jobs must be exactly", "\n".join(runner.validate_area_workflow(missing_mysql, "backend")))
+        missing_migration = source.replace("php artisan migrate --force --no-interaction", "echo migration omitted", 1)
+        errors = "\n".join(runner.validate_area_workflow(missing_migration, "backend"))
+        self.assertIn("required verification command missing from backend/mysql", errors)
+        missing_contract = source.replace("python docs/audit/validate_foundation.py", "echo contract omitted", 1)
+        errors = "\n".join(runner.validate_area_workflow(missing_contract, "backend"))
+        self.assertIn("required verification command missing from backend/contracts", errors)
+
+    def test_area_workflow_rejects_missing_triggers_broad_paths_wrong_runtime_and_unrelated_app(self):
+        source = (runner.ROOT / ".github/workflows/ci-admin-web.yml").read_text(encoding="utf-8")
+        no_pull_request = source.replace("  pull_request:\n", "  pull_request_disabled:\n", 1)
+        self.assertIn("ARCH-WF-002", "\n".join(runner.validate_area_workflow(no_pull_request, "admin-web")))
+        broad_path = source.replace("      - 'admin-web/**'", "      - 'admin-web/**'\n      - 'customer-web/**'", 1)
+        self.assertIn("ARCH-WF-003", "\n".join(runner.validate_area_workflow(broad_path, "admin-web")))
+        wrong_node = source.replace("node-version: '24.12.0'", "node-version: '22.0.0'", 1)
+        self.assertIn("ARCH-WF-004", "\n".join(runner.validate_area_workflow(wrong_node, "admin-web")))
+        unrelated = source.replace("run: npm run build", "run: npm run build && npm run test:e2e", 1)
+        self.assertIn("out-of-scope work", "\n".join(runner.validate_area_workflow(unrelated, "admin-web")))
+        missing_test = source.replace("run: npm test", "run: npm run test:arch", 1)
+        self.assertIn("required verification command missing", "\n".join(runner.validate_area_workflow(missing_test, "admin-web")))
+
+    def test_workflow_only_edits_do_not_run_unrelated_customer_apps(self):
+        for area, path in (
+            ("customer-web", ".github/workflows/ci-customer-web.yml"),
+            ("customer-mobile", ".github/workflows/ci-mobile.yml"),
+        ):
+            with self.subTest(area=area):
+                profile = runner.CI_PROFILES[area]
+                source = (runner.ROOT / ".github/workflows" / profile["file"]).read_text(encoding="utf-8")
+                self.assertEqual(runner.validate_area_workflow(source, area), [])
+                bad = source.replace("      - '" + profile["paths"][0] + "'", "      - '" + profile["paths"][0] + "'\n      - '" + path + "'", 1)
+                self.assertIn("ARCH-WF-003", "\n".join(runner.validate_area_workflow(bad, area)))
+
+    def test_meta_workflow_is_automatic_for_documentation_and_checker_changes_only(self):
+        source = (runner.ROOT / ".github/workflows/ci-meta.yml").read_text(encoding="utf-8")
+        self.assertEqual(runner.validate_area_workflow(source, "meta"), [])
+        broad_app = source.replace("      - 'scripts/architecture/**'", "      - 'scripts/architecture/**'\n      - 'backend/**'", 1)
+        self.assertIn("ARCH-WF-003", "\n".join(runner.validate_area_workflow(broad_app, "meta")))
+        leaked_app = source.replace("run: python scripts/architecture/verify_architecture.py --scope meta", "run: python scripts/architecture/verify_architecture.py --scope meta && npm test", 1)
+        self.assertIn("out-of-scope work", "\n".join(runner.validate_area_workflow(leaked_app, "meta")))
+
+    def test_workflow_inventory_requires_each_area_and_rejects_legacy_matrix_ci(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / ".github/workflows").mkdir(parents=True)
+            for source in (runner.ROOT / ".github/workflows").glob("*.yml"):
+                (root / ".github/workflows" / source.name).write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
+            (root / ".github/workflows/ci-customer-web.yml").unlink()
+            errors = "\n".join(runner.validate_all_workflows(root))
+            self.assertIn("ARCH-WF-001 missing workflow: ci-customer-web.yml", errors)
+
     def test_workflow_checker_catches_missing_step_noop_swallowed_failure_and_auto_ci(self):
         workflow = (runner.ROOT / ".github/workflows/foundation.yml").read_text(encoding="utf-8")
         broken = workflow.replace("workflow_dispatch:", "push:\n    branches: [main]", 1).replace("php artisan test", "echo placeholder").replace("npm test", "npm test || true", 1)
@@ -100,8 +161,9 @@ class RunnerTests(unittest.TestCase):
             fake_root = Path(temp)
             workflow_path = fake_root / ".github/workflows/foundation.yml"
             workflow_path.parent.mkdir(parents=True)
-            workflow_path.write_text((runner.ROOT / ".github/workflows/foundation.yml").read_text(encoding="utf-8"), encoding="utf-8")
-            with patch.object(runner.shutil, "which", return_value="present"), patch.object(Path, "is_dir", return_value=True), patch.object(runner, "source_fingerprint", side_effect=[("fixture-sha", "before"), ("fixture-sha", "before")]), patch.object(runner, "ROOT", fake_root):
+            for source in (runner.ROOT / ".github/workflows").glob("*.y*ml"):
+                (workflow_path.parent / source.name).write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
+            with patch.object(runner.shutil, "which", return_value="present"), patch.object(Path, "is_dir", return_value=True), patch.object(runner, "source_fingerprint", side_effect=[("fixture-sha", "before"), ("fixture-sha", "before")]), patch.object(runner, "validate_all_workflows", return_value=[]), patch.object(runner, "ROOT", fake_root):
                 exit_code, report = runner.run("backend", executor=lambda *a, **k: FakeResult())
                 self.assertEqual(exit_code, 1)
                 self.assertEqual(report["status"], "FAIL")

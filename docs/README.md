@@ -32,6 +32,8 @@ Read the owner and Governance sources above first, then the [approved stack](Den
 - [Foundation report](development/FOUNDATION_SETUP_REPORT.md)
 - [Implementation sequence](development/IMPLEMENTATION_ROADMAP.md)
 - [Project status](development/PROJECT_STATUS.md), [task register](development/TASK_REGISTER.md), [engineering changelog](development/CHANGELOG.md), [test evidence](development/TEST_EVIDENCE.md) and [review findings](development/REVIEW_FINDINGS.md)
+- [F06 Stage 3 implementation acceptance evidence crosswalk](development/F06_STAGE_03_IMPLEMENTATION_ACCEPTANCE.md)
+- [F06 Stage 3 owner authorization (2026-12-11)](governance/approvals/OWNER_DECISIONS_2026-12-11_F06_STAGE_3_IMPLEMENTATION_AND_WORKFLOW.md) and [branch-selection direction (2026-12-12)](governance/approvals/OWNER_DECISIONS_2026-12-12_F06_STAGE_3_BRANCH_SELECTION.md)
 
 ## Testing and architecture verification
 

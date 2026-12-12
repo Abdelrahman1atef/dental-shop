@@ -17,12 +17,6 @@ from typing import Callable
 
 ROOT = Path(__file__).resolve().parents[2]
 SCOPES = ("all", "backend", "admin-web", "customer-web", "customer-mobile", "contracts", "meta")
-FOUNDATION_WORKFLOW = "foundation.yml"
-AREA_WORKFLOWS: dict[str, tuple[str, tuple[str, ...]]] = {
-    "ci-backend.yml": ("backend", ("composer install", "vendor/bin/pint --test", "php artisan test")),
-    "ci-web.yml": ("web", ("npm ci", "npm run lint", "npm run typecheck", "npm test", "npm run build")),
-    "ci-mobile.yml": ("mobile", ("flutter pub get", "flutter analyze", "flutter test")),
-}
 
 
 def plan(scope: str) -> list[tuple[str, list[str], str]]:
@@ -74,7 +68,7 @@ def platform_command(argv: list[str], windows: bool | None = None, resolver: Cal
     return argv
 
 
-def validate_workflow(text: str, name: str = FOUNDATION_WORKFLOW) -> list[str]:
+def parse_workflow(text: str) -> tuple[dict, list[str]]:
     try:
         import yaml
         class UniqueLoader(yaml.BaseLoader):
@@ -90,24 +84,25 @@ def validate_workflow(text: str, name: str = FOUNDATION_WORKFLOW) -> list[str]:
         UniqueLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, construct_mapping)
         document = yaml.load(text, Loader=UniqueLoader)
     except Exception as error:  # Structural parser is mandatory, never fall back to grep.
-        return [f"ARCH-WF-001 YAML parse/tool failure: {error}"]
-    errors: list[str] = []
+        return {}, [f"ARCH-WF-001 YAML parse/tool failure: {error}"]
     if not isinstance(document, dict):
-        return ["ARCH-WF-001 workflow root must be a mapping"]
+        return {}, ["ARCH-WF-001 workflow root must be a mapping"]
+    return document, []
+
+
+def validate_workflow(text: str) -> list[str]:
+    """Validate the intentionally manual, whole-repository Foundation workflow."""
+    document, errors = parse_workflow(text)
+    if errors:
+        return errors
+    return validate_foundation_document(document)
+
+
+def validate_foundation_document(document: dict) -> list[str]:
+    errors: list[str] = []
     triggers = document.get("on", {})
-    foundation = name == FOUNDATION_WORKFLOW
-    area = AREA_WORKFLOWS.get(name)
-    if foundation:
-        if not isinstance(triggers, dict) or set(triggers) != {"workflow_dispatch"}:
-            errors.append("ARCH-WF-002 only manual workflow_dispatch is authorized")
-    elif area is None:
-        errors.append(f"ARCH-WF-007 {name} is neither the foundation gate nor a declared area workflow")
-    elif (
-        not isinstance(triggers, dict)
-        or not {"push", "pull_request"} & set(triggers)
-        or set(triggers) - {"push", "pull_request", "workflow_dispatch"}
-    ):
-        errors.append("ARCH-WF-002 area workflow must trigger on push or pull_request and may add workflow_dispatch only")
+    if not isinstance(triggers, dict) or set(triggers) != {"workflow_dispatch"}:
+        errors.append("ARCH-WF-002 Foundation must remain manual workflow_dispatch only")
     jobs = document.get("jobs")
     if not isinstance(jobs, dict) or not jobs:
         return errors + ["ARCH-WF-003 workflow must define jobs"]
@@ -115,15 +110,14 @@ def validate_workflow(text: str, name: str = FOUNDATION_WORKFLOW) -> list[str]:
     inputs = ((triggers.get("workflow_dispatch") or {}).get("inputs") or {}) if isinstance(triggers, dict) else {}
     scope = inputs.get("scope") if isinstance(inputs, dict) else None
     choices = ((scope or {}).get("options") or []) if isinstance(scope, dict) else []
-    if foundation and (set(choices) != scope_choices or len(choices) != len(scope_choices)):
+    if set(choices) != scope_choices or len(choices) != len(scope_choices):
         errors.append("ARCH-WF-003 dispatch scope options do not match the supported foundation scopes")
     required_by_job = {
         "backend": ("php artisan test",),
         "web": ("npm test",),
         "contracts": ("python docs/audit/validate_foundation.py", "python docs/audit/test_openapi_coverage.py"),
     }
-    seen_required = {job: set() for job in required_by_job}
-    active_commands: list[str] = []
+    seen_required = {name: set() for name in required_by_job}
     for job_name, job in jobs.items():
         if not isinstance(job, dict):
             errors.append(f"ARCH-WF-003 job {job_name} must be a mapping")
@@ -157,22 +151,174 @@ def validate_workflow(text: str, name: str = FOUNDATION_WORKFLOW) -> list[str]:
                     errors.append(f"ARCH-WF-006 job {job_name} step {number} has a commented, empty or no-op command")
                 if swallowed_failure(active):
                     errors.append(f"ARCH-WF-005 job {job_name} step {number} can swallow command failure")
-                active_commands.append(active)
-                if foundation and job_name in required_by_job:
+                if job_name in required_by_job:
                     for expected in required_by_job[job_name]:
                         if re.search(rf"(?m)^\s*(?:[A-Z_][A-Z0-9_]*=\S+\s+)*{re.escape(expected)}\b", active):
                             seen_required[job_name].add(expected)
-    if foundation:
-        for job_name, expected_commands in required_by_job.items():
-            for expected in expected_commands:
-                if expected not in seen_required[job_name]:
-                    errors.append(f"ARCH-WF-003 required verification command missing from {job_name}: {expected}")
-    elif area is not None:
-        joined = "\n".join(active_commands)
-        for expected in area[1]:
-            if not re.search(rf"(?m)^\s*(?:[A-Z_][A-Z0-9_]*=\S+\s+)*{re.escape(expected)}\b", joined):
-                errors.append(f"ARCH-WF-008 area workflow {name} is missing its required command: {expected}")
+    for job_name, expected_commands in required_by_job.items():
+        for expected in expected_commands:
+            if expected not in seen_required[job_name]:
+                errors.append(f"ARCH-WF-003 required verification command missing from {job_name}: {expected}")
+    errors.extend(validate_job_integrity(jobs))
     return errors
+
+
+def validate_job_integrity(jobs: object) -> list[str]:
+    errors: list[str] = []
+    if not isinstance(jobs, dict):
+        return ["ARCH-WF-003 workflow must define jobs"]
+    for job_name, job in jobs.items():
+        if not isinstance(job, dict):
+            errors.append(f"ARCH-WF-003 job {job_name} must be a mapping")
+            continue
+        condition = str(job.get("if", "")).strip()
+        if condition and not valid_scope_condition(condition, {"all", "backend", "web", "contracts"}):
+            errors.append(f"ARCH-WF-004 job {job_name} has an unauthorized conditional bypass")
+        if str(job.get("continue-on-error", "")).strip().lower() in {"true", "$" + "{{ true }}"}:
+            errors.append(f"ARCH-WF-005 job {job_name} swallows failures")
+        steps = job.get("steps")
+        if not isinstance(steps, list) or not steps:
+            errors.append(f"ARCH-WF-003 job {job_name} has no steps")
+            continue
+        for number, step in enumerate(steps, 1):
+            if not isinstance(step, dict):
+                errors.append(f"ARCH-WF-003 job {job_name} step {number} must be a mapping")
+                continue
+            if is_disabled(step.get("if")):
+                errors.append(f"ARCH-WF-004 job {job_name} step {number} is disabled")
+            elif step.get("if") and step.get("run"):
+                errors.append(f"ARCH-WF-004 job {job_name} step {number} conditionally bypasses a command")
+            if str(step.get("continue-on-error", "")).lower() == "true":
+                errors.append(f"ARCH-WF-005 job {job_name} step {number} swallows command failure")
+            if step.get("if") and re.search(r"failure\(\)|always\(\)|cancelled\(\)|\|\|\s*true", str(step.get("if")), re.I):
+                errors.append(f"ARCH-WF-005 job {job_name} step {number} condition may mask failure")
+            command = step.get("run")
+            if command is not None:
+                active = "\n".join(line for line in str(command).splitlines() if not line.lstrip().startswith(("#", "<!--")))
+                if not active.strip() or no_op_command(active):
+                    errors.append(f"ARCH-WF-006 job {job_name} step {number} has a commented, empty or no-op command")
+                if swallowed_failure(active):
+                    errors.append(f"ARCH-WF-005 job {job_name} step {number} can swallow command failure")
+    return errors
+
+
+def _run_commands(job: dict) -> list[str]:
+    return [str(step.get("run", "")) for step in job.get("steps", []) if isinstance(step, dict)]
+
+
+def _has_command(commands: list[str], expected: str) -> bool:
+    return any(re.search(rf"(?m)^\s*(?:[A-Z_][A-Z0-9_]*=\S+\s+)*{re.escape(expected)}(?:\s|$)", command) for command in commands)
+
+
+def validate_area_workflow(text: str, area: str) -> list[str]:
+    document, errors = parse_workflow(text)
+    if errors:
+        return errors
+    profile = CI_PROFILES.get(area)
+    if profile is None:
+        return [f"ARCH-WF-001 unsupported automatic CI area: {area}"]
+    triggers = document.get("on")
+    if not isinstance(triggers, dict) or set(triggers) != {"push", "pull_request", "workflow_dispatch"}:
+        errors.append(f"ARCH-WF-002 {area} CI must define push, pull_request and workflow_dispatch")
+        triggers = triggers if isinstance(triggers, dict) else {}
+    for event in ("push", "pull_request"):
+        block = triggers.get(event)
+        paths = block.get("paths") if isinstance(block, dict) else None
+        branches = block.get("branches") if isinstance(block, dict) else None
+        if not isinstance(block, dict) or set(block) != {"branches", "paths"} or branches != ["**"] or not isinstance(paths, list) or set(paths) != set(profile["paths"]) or len(paths) != len(profile["paths"]):
+            errors.append(f"ARCH-WF-003 {area} {event} path filter must be exactly {profile['paths']}; unrelated areas must not trigger")
+    dispatch = triggers.get("workflow_dispatch")
+    if dispatch not in ({}, None, ""):
+        errors.append(f"ARCH-WF-003 {area} manual dispatch must not widen scope with arbitrary inputs")
+    jobs = document.get("jobs")
+    if not isinstance(jobs, dict):
+        return errors + [f"ARCH-WF-003 {area} workflow must define jobs"]
+    expected_job_commands = profile["jobs"] if "jobs" in profile else {profile["job"]: profile["commands"]}
+    if set(jobs) != set(expected_job_commands):
+        errors.append(f"ARCH-WF-003 {area} workflow jobs must be exactly {sorted(expected_job_commands)}")
+    errors.extend(validate_job_integrity(jobs))
+    commands: list[str] = []
+    for job_name, expected_commands in expected_job_commands.items():
+        job = jobs.get(job_name)
+        if not isinstance(job, dict):
+            continue
+        job_commands = _run_commands(job)
+        commands.extend(job_commands)
+        directory = profile.get("job_directories", {}).get(job_name)
+        if directory is None and job_name == profile.get("job"):
+            directory = profile.get("directory")
+        if directory is not None:
+            defaults = job.get("defaults", {}).get("run", {}) if isinstance(job.get("defaults"), dict) else {}
+            if defaults.get("working-directory") != directory:
+                errors.append(f"ARCH-WF-003 {area} job {job_name} working directory must be {directory}")
+        for expected in expected_commands:
+            if not _has_command(job_commands, expected):
+                errors.append(f"ARCH-WF-003 required verification command missing from {area}/{job_name}: {expected}")
+    joined = "\n".join(commands).lower()
+    for forbidden in profile["forbidden"]:
+        if forbidden in joined:
+            errors.append(f"ARCH-WF-003 {area} workflow invokes unrelated or out-of-scope work: {forbidden}")
+    job = jobs.get(profile.get("job"), {})
+    if not isinstance(job, dict):
+        job = {}
+    if area == "backend":
+        versions = [step.get("with", {}).get("php-version") for candidate in jobs.values() if isinstance(candidate, dict) for step in candidate.get("steps", []) if isinstance(step, dict) and "setup-php" in str(step.get("uses", "")) and isinstance(step.get("with"), dict)]
+        if not versions or any(version != profile["php_version"] for version in versions):
+            errors.append(f"ARCH-WF-004 backend CI PHP version must be {profile['php_version']} to match composer.json")
+    elif area in {"admin-web", "customer-web"}:
+        versions = [step.get("with", {}).get("node-version") for step in job.get("steps", []) if isinstance(step, dict) and "setup-node" in str(step.get("uses", "")) and isinstance(step.get("with"), dict)]
+        if versions != [profile["node_version"]]:
+            errors.append(f"ARCH-WF-004 {area} Node version must be {profile['node_version']} to match package.json")
+        if not any("npm@" + profile["npm_version"] in command for command in commands):
+            errors.append(f"ARCH-WF-004 {area} must pin npm@{profile['npm_version']}")
+    elif area == "customer-mobile":
+        versions = [step.get("with", {}).get("flutter-version") for step in job.get("steps", []) if isinstance(step, dict) and "flutter-action" in str(step.get("uses", "")) and isinstance(step.get("with"), dict)]
+        if versions != [profile["flutter_version"]]:
+            errors.append(f"ARCH-WF-004 Mobile Flutter version must be {profile['flutter_version']} to match pubspec.yaml")
+    elif area == "meta":
+        python_versions = [step.get("with", {}).get("python-version") for step in job.get("steps", []) if isinstance(step, dict) and isinstance(step.get("with"), dict)]
+        if profile["python_version"] not in python_versions:
+            errors.append(f"ARCH-WF-004 meta workflow Python version must be {profile['python_version']}")
+    return errors
+
+
+CI_PROFILES = {
+    "backend": {
+        "file": "ci-backend.yml", "job": "backend", "directory": "backend", "php_version": "8.3",
+        "paths": ["backend/**", "compose.foundation.yml", ".github/workflows/ci-backend.yml"],
+        "jobs": {
+            "backend": ["composer install", "vendor/bin/pint --test", "composer test"],
+            "mysql": ["php artisan migrate --force --no-interaction", "php artisan test --filter"],
+            "contracts": ["python docs/audit/validate_foundation.py", "python docs/audit/test_openapi_coverage.py"],
+        },
+        "job_directories": {"backend": "backend", "mysql": "backend"},
+        "forbidden": ["npm ", "flutter "],
+    },
+    "admin-web": {
+        "file": "ci-admin-web.yml", "job": "admin-web", "directory": "admin-web", "node_version": "24.12.0", "npm_version": "11.8.0",
+        "paths": ["admin-web/**", "tools/architecture/**", ".github/workflows/ci-admin-web.yml"],
+        "commands": ["npm ci", "npm run lint", "npm run format:check", "npm run typecheck", "npm test", "npm run build"],
+        "forbidden": ["customer-web/", "npm run test:e2e", "playwright", "flutter ", "composer "],
+    },
+    "customer-web": {
+        "file": "ci-customer-web.yml", "job": "customer-web", "directory": "customer-web", "node_version": "24.12.0", "npm_version": "11.8.0",
+        "paths": ["customer-web/**", "tools/architecture/**"],
+        "commands": ["npm ci", "npm run lint", "npm run format:check", "npm run typecheck", "npm test", "npm run build"],
+        "forbidden": ["admin-web/", "npm run test:e2e", "playwright", "flutter ", "composer "],
+    },
+    "customer-mobile": {
+        "file": "ci-mobile.yml", "job": "mobile", "directory": "customer-mobile", "flutter_version": "3.47.0",
+        "paths": ["customer-mobile/**"],
+        "commands": ["flutter pub get", "flutter analyze --no-fatal-infos", "flutter test"],
+        "forbidden": ["flutter build", "npm ", "composer ", "customer-web/", "admin-web/"],
+    },
+    "meta": {
+        "file": "ci-meta.yml", "job": "meta", "directory": ".", "python_version": "3.10",
+        "paths": [".agents/rules/global/**", ".agents/workflows/**", "AGENTS.md", "STANDARDS.md", "scripts/architecture/**", ".github/workflows/**", "docs/**"],
+        "commands": ["python scripts/architecture/verify_architecture.py --scope meta", "python docs/audit/validate_foundation.py", "python docs/audit/test_openapi_coverage.py", "python -m openapi_spec_validator docs/architecture/openapi-draft.json"],
+        "forbidden": ["php ", "npm ", "flutter ", "playwright"],
+    },
+}
 
 
 def valid_scope_condition(condition: str, scopes: set[str]) -> bool:
@@ -204,16 +350,55 @@ def swallowed_failure(command: str) -> bool:
     return bool(re.search(r"\|\|\s*(?:true|:|exit\s+0)\b|;\s*(?:true|exit\s+0)\b|continue-on-error", active))
 
 
+def validate_runtime_pins(root: Path) -> list[str]:
+    errors: list[str] = []
+    try:
+        composer = json.loads((root / "backend/composer.json").read_text(encoding="utf-8"))
+        php_constraint = composer["require"]["php"]
+        if not str(php_constraint).startswith("^8.3") or CI_PROFILES["backend"]["php_version"] != "8.3":
+            errors.append(f"ARCH-WF-004 backend PHP pin {CI_PROFILES['backend']['php_version']} does not satisfy composer constraint {php_constraint}")
+    except (OSError, KeyError, TypeError, json.JSONDecodeError) as error:
+        errors.append(f"ARCH-WF-004 cannot verify backend PHP requirement: {error}")
+    for area in ("admin-web", "customer-web"):
+        try:
+            manifest = json.loads((root / area / "package.json").read_text(encoding="utf-8"))
+            constraint = manifest.get("engines", {}).get("node")
+            pinned = CI_PROFILES[area]["node_version"]
+            if not constraint or not re.fullmatch(r"24(?:\.x|\.0)?", str(constraint)) or not pinned.startswith("24."):
+                errors.append(f"ARCH-WF-004 {area} Node pin {pinned} does not satisfy package constraint {constraint}")
+        except (OSError, TypeError, json.JSONDecodeError) as error:
+            errors.append(f"ARCH-WF-004 cannot verify {area} Node requirement: {error}")
+    try:
+        import yaml
+        class BaseLoader(yaml.BaseLoader):
+            pass
+        lock = yaml.load((root / "customer-mobile/pubspec.lock").read_text(encoding="utf-8"), Loader=BaseLoader)
+        constraint = lock.get("sdks", {}).get("flutter")
+        match = re.fullmatch(r">=([0-9.]+)(?:\s+<([0-9.]+))?", str(constraint or ""))
+        pinned = tuple(int(value) for value in CI_PROFILES["customer-mobile"]["flutter_version"].split("."))
+        if not match or pinned < tuple(int(value) for value in match.group(1).split(".")) or (match.group(2) and pinned >= tuple(int(value) for value in match.group(2).split("."))):
+            errors.append(f"ARCH-WF-004 Flutter pin {CI_PROFILES['customer-mobile']['flutter_version']} does not satisfy pubspec.lock Flutter SDK constraint {constraint}")
+    except (OSError, AttributeError, TypeError, ValueError) as error:
+        errors.append(f"ARCH-WF-004 cannot verify Flutter SDK requirement: {error}")
+    return errors
+
+
 def validate_all_workflows(root: Path) -> list[str]:
     files = sorted((root / ".github/workflows").glob("*.y*ml"))
     if not files:
         return ["ARCH-WF-001 no workflow files discovered"]
-    failures = []
+    expected = {"foundation.yml": "foundation", **{profile["file"]: area for area, profile in CI_PROFILES.items()}}
+    actual_names = {file.name for file in files}
+    failures = [f"ARCH-WF-001 missing workflow: {name}" for name in sorted(set(expected) - actual_names)]
+    failures.extend(f"ARCH-WF-001 unexpected workflow: {name}" for name in sorted(actual_names - set(expected)))
     for file in files:
-        failures.extend(
-            f"{file.relative_to(root)}: {error}"
-            for error in validate_workflow(file.read_text(encoding="utf-8"), file.name)
-        )
+        area = expected.get(file.name)
+        if area is None:
+            continue
+        text = file.read_text(encoding="utf-8")
+        errors = validate_workflow(text) if area == "foundation" else validate_area_workflow(text, area)
+        failures.extend(f"{file.relative_to(root)}: {error}" for error in errors)
+    failures.extend(validate_runtime_pins(root))
     return failures
 
 

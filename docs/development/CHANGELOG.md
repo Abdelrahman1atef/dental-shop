@@ -7,7 +7,7 @@
 - Architecture meta check now passes: the checker separates the manual Foundation gate from the declared push-triggered area gates while keeping the no-bypass, no-masking and no-no-op step rules on both.
 - `identity:bootstrap-preview-staff` provisions the two synthetic preview staff accounts (`preview.inventory`, `preview.checker`) with their count grants, idempotently and without resetting an existing password, because the owner account is refused on every F06 operation.
 - The admin session projection now carries a `count_access` block, so a staff account holding the count grants actually sees the count workspace.
-- Open for review on PR #3; nothing is merged to main. DEP-014 and every operational gate remain open; F06 is not DONE.
+- Historical snapshot at entry time: PR #3 was open and not yet merged. Later GitHub state: PR #3 merged on 2026-12-12 at `b0d6fa321a586776896232364064779754ef4963` from head `61aa777434a8d69ccce0c29efda01cc363215366`. Merge does not establish independent implementation or owner acceptance. DEP-014 and every operational gate remain open; F06 is not DONE.
 
 ## 2026-12-10 — F06 Stage 2 finite design closure (PROPOSED)
 
@@ -443,3 +443,10 @@ Added testing and architecture verification standard, source inventory and imple
 - Added the proposed F06-API-024 and exact proposed delta/acceptance traceability. No active registry, OpenAPI, route, grant, schema or runtime behavior changed.
 - Corrected and rechecked two findings from internal read-only adversarial review. Documentation, OpenAPI coverage, foundation and whitespace checks passed. Architecture meta passed on the original baseline, then failed before executing checks after main fast-forward due to upstream CI workflow conflicts with ARCH-WF-002/003; see TEST_EVIDENCE. No application/MySQL suite was run.
 - Submission remains READY_FOR_REVIEW / PROPOSED. F06-008 remains deferred, F06-003 denied, F06-009 absent/default-deny, DEP-014 and operational gates open; no Stage 3 implementation or Stage 4 authority.
+
+
+## 2026-12-12 — F06 Stage 3 branch selection and workflow port
+
+- Preserved the 2026-12-11 bounded implementation authorization and recorded the 2026-12-12 owner direction selecting PR #3; added an evidence crosswalk that distinguishes source-reported checks from independent acceptance.
+- Reconciled repository guidance with the owner-directed one-branch-per-phase, pull-request and review-before-merge workflow. Kept 2026-12-11 affected-area CI authorization and manual-only Foundation verification.
+- Split Admin and Customer Web CI and added architecture/documentation meta validation while retaining the backend MySQL integration and contract jobs. The alternate count-hold Stage 3 implementation and its tests were not transferred.

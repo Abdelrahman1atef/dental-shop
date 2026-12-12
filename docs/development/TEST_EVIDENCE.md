@@ -1,8 +1,8 @@
 # Test evidence
 
-## F06 Stage 3 implementation — 2026-12-12 (review branch, not merged)
+## F06 Stage 3 implementation — 2026-12-12 (historical pre-merge snapshot)
 
-Branch `feat/f06-stage3-count-adjustment`, PR #3. Every result below is CI or local execution on that branch; nothing is merged to main and no operational gate moves.
+Historical evidence snapshot for branch `feat/f06-stage3-count-adjustment`, PR #3, captured before merge. PR #3 later merged on 2026-12-12 at `b0d6fa321a586776896232364064779754ef4963` from head `61aa777434a8d69ccce0c29efda01cc363215366`; latest-head CI is listed in the Stage 3 acceptance evidence crosswalk. The earlier local results below remain tied to their recorded branch commits. Merge does not imply independent implementation acceptance or close an operational gate.
 
 | Evidence category | Result and limits |
 |---|---|
@@ -1558,3 +1558,22 @@ Started at main commit `6c076372db6afa7df5dd33774a701e9d5621e5ed`. After fetch, 
 | Application suites, MySQL, migration, UI, browser, CI, deployment | NOT RUN; documentation/design-only scope. All Stage 3 behavior matrix rows remain NOT RUN. |
 
 The documentation validator reports seven existing literal differences, and the foundation validator reports existing blocked release gates; neither is a newly introduced failure. The current-main meta failure is an inherited upstream architecture/CI policy mismatch and must be reconciled under separate authority before claiming the meta gate passes. Architecture matrix changes arise from the canonical quality gate addition and refreshed source inventory, while the curated legacy ceilings are preserved. No application/runtime contract, schema, permission seed, registry, route or OpenAPI activation was made.
+
+
+## F06 Stage 3 branch-selection port — 2026-12-12
+
+Port branch based on synchronized `origin/main` at `1f1344aed3b200f83854797f3ef3a204aa9fb9ec`. Scope is governance/acceptance records and CI/workflow reconciliation only; no Stage 3 runtime, migration, API activation, application UI, PR #3 or selected branch changes.
+
+| Check | Result |
+| --- | --- |
+| `python -m unittest discover -s scripts/architecture -p 'test_*.py' -v` | PASS, 27 tests. Includes positive/negative Foundation and affected-area CI workflow fixtures, path isolation, required commands, runtime pins and source-matrix checks. |
+| `python scripts/architecture/verify_architecture.py --scope meta` | PASS on serial rerun, 1/1 executed meta check; its report records 27 tests, 0 blocked, unchanged sources during execution. An initial parallel run overlapped the docs validator's report-file write and correctly failed the runner's source-mutation guard; no source changes followed the serial PASS. |
+| `python docs/audit/validate_foundation.py` | PASS, 1,346 local links across 203 Markdown files, source digest passed. Existing release operations remain blocked as reported by the validator. |
+| `python docs/audit/test_openapi_coverage.py` | PASS, 23 tests. No active API/OpenAPI contract was changed. |
+| `python -m openapi_spec_validator docs/architecture/openapi-draft.json` | PASS. |
+| `python docs/audit/validate_docs.py` | FAIL, exit 1: no broken navigation links and expected source counts, but the pre-existing Figma archive preservation fingerprint is false for all 15 archived `figma-builder/` files. Seven pre-existing literal differences are reported. No Figma/archive files were modified. The validator's generated `docs/audit/acceptance-validation.json` report was restored after recording this result. |
+| `git diff --check` | PASS; no whitespace errors. |
+| Application suites, MySQL, migrations, browser, deployment and operational gates | NOT RUN: documentation/workflow port only; existing backend MySQL CI jobs are preserved and will run automatically for the pull request because the backend workflow changed. |
+| Affected-area GitHub CI | NOT RUN yet; automatic checks start on branch push/pull request. |
+
+PR #3 evidence remains source-reported only; no Stage 3 test evidence was repeated here. The alternate count-hold runtime/tests were not ported. F06 is not marked accepted or DONE; Stage 4 is not authorized.

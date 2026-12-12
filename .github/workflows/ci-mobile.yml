@@ -5,11 +5,10 @@ on:
     branches: ['**']
     paths:
       - 'customer-mobile/**'
-      - '.github/workflows/ci-mobile.yml'
   pull_request:
+    branches: ['**']
     paths:
       - 'customer-mobile/**'
-      - '.github/workflows/ci-mobile.yml'
   workflow_dispatch:
 
 concurrency:

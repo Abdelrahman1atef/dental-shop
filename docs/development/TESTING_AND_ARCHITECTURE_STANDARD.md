@@ -90,3 +90,7 @@ The workflow regression checker uses the test-only structural YAML parser pinned
 ### Final focused correction status (2026-12-09)
 
 The AST checks now cover PHP alias/FQCN/namespace boundaries and TypeScript resolved transports, imports, aliases and tsconfig source completeness. Flutter's three previously recorded composition violations were corrected through existing View–Section–Widget conventions; Customer Web full tests and both full-app format checks now pass. The exact current results and PO evidence are in the latest `TEST_EVIDENCE.md` addenda. Do not treat earlier open residuals as current; independent review remains pending.
+
+## 9. Controlled workflow override — 2026-12-11
+
+The owner authorized branch-based development and affected-area automatic CI. Push and pull-request workflows are path-scoped to backend, Admin Web, Customer Web, Customer Mobile, or architecture meta changes; they must not test/build unrelated applications. Runtime pins are validated against Composer/package manifests and Flutter lock requirements. `foundation.yml` remains manual-only. Local-first verification remains required before push. Independent business implementation review remains a separate gate, and deployment remains explicitly unauthorized absent its own approval. The controlled override is preserved in [foundation registers](../governance/foundation-registers.md#controlled-override--2026-12-11).

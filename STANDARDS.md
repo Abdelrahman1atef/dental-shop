@@ -63,10 +63,7 @@ Example: `ci(web): run lint, typecheck, tests and build on every push`
 
 ## Merging
 
-Owner instruction of 11 December 2026: work on a branch, let CI pass, merge to `main`, delete the
-branch. No manual review step is required for changes that only touch CI, tooling, documentation or
-formatting. Changes to business behaviour, the API contract or the database still need the approval
-described in `AGENTS.md` and `.agents/rules/global/01-agent-workflow.md`.
+Owner instruction of 12 December 2026: fetch and inspect open pull requests and branches before work; use one branch per phase; submit every change as a pull request; and wait for review before merge. Never push directly to or merge into `main`. This supersedes the 11 December merge-without-review instruction. The 11 December authorization of affected-area automatic CI remains in force, while Foundation stays manual-only.
 
 Never merge with a red check, and never disable, skip or delete a failing check to get a green run.
 A check that cannot pass needs a written reason in the pull request or commit body.
@@ -88,8 +85,10 @@ Every push and every pull request runs the checks for the areas it touches:
 
 | Workflow | Trigger paths | Runs |
 | --- | --- | --- |
-| `ci-backend.yml` | `backend/**` | Pint, `composer test` (unit, feature, architecture) on PHP 8.3 |
-| `ci-web.yml` | `admin-web/**`, `customer-web/**` | lint, format check, typecheck, vitest + architecture tests, build, on Node 24 |
+| `ci-backend.yml` | `backend/**`, `compose.foundation.yml` | Pint, `composer test`, isolated MySQL integration and contract validators on PHP 8.3 |
+| `ci-admin-web.yml` | `admin-web/**` | lint, format check, typecheck, vitest + architecture tests, build, on Node 24.12/npm 11.8 |
+| `ci-customer-web.yml` | `customer-web/**` | lint, format check, typecheck, vitest + architecture tests, build, on Node 24.12/npm 11.8 |
+| `ci-meta.yml` | global rules/workflows, architecture and governance/docs/contract records | architecture meta, foundation and OpenAPI validators; no application suites |
 | `ci-mobile.yml` | `customer-mobile/**` | `flutter analyze`, `flutter test` |
 | `foundation.yml` | manual only | the full gate: PHP 8.3 and 8.4 matrix, MySQL integration suite, npm audit, Playwright, OpenAPI contracts |
 

@@ -1,0 +1,61 @@
+name: CI Architecture Meta
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - '.agents/rules/global/**'
+      - '.agents/workflows/**'
+      - 'AGENTS.md'
+      - 'STANDARDS.md'
+      - 'scripts/architecture/**'
+      - '.github/workflows/**'
+      - 'docs/**'
+  pull_request:
+    branches: ['**']
+    paths:
+      - '.agents/rules/global/**'
+      - '.agents/workflows/**'
+      - 'AGENTS.md'
+      - 'STANDARDS.md'
+      - 'scripts/architecture/**'
+      - '.github/workflows/**'
+      - 'docs/**'
+  workflow_dispatch:
+
+concurrency:
+  group: ci-meta-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  meta:
+    name: Architecture workflow and runner checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+          cache: pip
+          cache-dependency-path: scripts/architecture/requirements.txt
+
+      - name: Install architecture and contract checker requirements
+        run: python -m pip install -r scripts/architecture/requirements.txt jsonschema==4.26.0 openapi-spec-validator==0.9.0
+
+      - name: Validate architecture meta rules and fixtures
+        run: python scripts/architecture/verify_architecture.py --scope meta
+
+      - name: Validate foundation and OpenAPI contracts
+        run: |
+          python docs/audit/validate_foundation.py
+          python docs/audit/test_openapi_coverage.py
+          python -m openapi_spec_validator docs/architecture/openapi-draft.json
