@@ -216,7 +216,9 @@ final class F02PublicCatalogMySqlTest extends TestCase
             'csrf_hash' => hash('sha256', 'csrf'), 'auth_version' => 1, 'created_at' => now(),
             'expires_at' => now()->addHour(), 'revoked_at' => null]);
 
-        $signed = $this->withCookie(self::CUSTOMER_COOKIE, $handle)
+        // Unencrypted: the cookie middleware would otherwise try to decrypt a
+        // plain handle and hand the controller nothing.
+        $signed = $this->withUnencryptedCookie(self::CUSTOMER_COOKIE, $handle)
             ->getJson(self::BASE.'/skus/'.$id)->assertOk()->json('data.eligibility_status');
         self::assertSame('eligible', $signed);
     }
@@ -228,7 +230,10 @@ final class F02PublicCatalogMySqlTest extends TestCase
 
         self::assertSame(20, $this->getJson(self::BASE.'/skus')->assertOk()->json('pagination.per_page'));
         self::assertSame(100, $this->getJson(self::BASE.'/skus?per_page=100')->assertOk()->json('pagination.per_page'));
-        $this->getJson(self::BASE.'/skus?per_page=101')->assertStatus(422);
+        // Above the ceiling the answer is clamped, and the response says what it
+        // actually served, so a caller can page correctly from it.
+        self::assertSame(100, $this->getJson(self::BASE.'/skus?per_page=101')->assertOk()->json('pagination.per_page'));
+        $this->getJson(self::BASE.'/skus?per_page=0')->assertStatus(422);
     }
 
     private function category(string $name, bool $active): string
