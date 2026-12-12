@@ -280,6 +280,23 @@ final class F02PublicCatalogMySqlTest extends TestCase
         self::assertSame('size', $detail['variants'][0]['option_values'][0]['option_code']);
     }
 
+    public function test_the_grid_sorts_by_price_and_by_name(): void
+    {
+        $category = $this->category('Sorted', true);
+        $cheap = $this->product($category, 'Cheap product');
+        $dear = $this->product($category, 'Dear product');
+        $this->sku($category, ['name_en' => 'Cheap variant', 'current_price' => '20.00', 'product_group_id' => $cheap]);
+        $this->sku($category, ['name_en' => 'Dear variant', 'current_price' => '300.00', 'product_group_id' => $dear]);
+
+        $byPrice = $this->getJson(self::BASE.'/products?sort_by=price_from')->assertOk()->json('data');
+        self::assertSame(['Cheap product', 'Dear product'], array_column($byPrice, 'name_en'));
+
+        $byName = $this->getJson(self::BASE.'/products?sort_by=name_en')->assertOk()->json('data');
+        self::assertSame(['Cheap product', 'Dear product'], array_column($byName, 'name_en'));
+
+        $this->getJson(self::BASE.'/products?sort_by=price_from_desc')->assertStatus(422);
+    }
+
     public function test_a_product_whose_variants_are_all_unpublished_is_a_404(): void
     {
         $category = $this->category('Hidden product', true);

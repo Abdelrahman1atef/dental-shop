@@ -122,9 +122,17 @@ final class PublicCatalogController
         if ($query['in_stock'] !== null) {
             PublicCatalogProjection::applyProductsInStock($rows, $this->flag($query['in_stock']));
         }
-        $sort = $this->sort($query['sort_by'], ['id', 'name_ar', 'name_en'], 'id');
-        $page = $rows->orderBy($sort)->orderBy('id')->paginate($this->perPage($request), ['*'], 'page',
-            $this->page($request));
+        $sort = $this->sort($query['sort_by'], ['id', 'name_ar', 'name_en', 'price_from'], 'id');
+        if ($sort === 'price_from') {
+            // `price_from` is the range over the purchasable variants, so the
+            // order has to be the same expression rather than a column. A
+            // product with nothing purchasable sorts last, not first.
+            $price = PublicCatalogProjection::priceFromSql();
+            $rows->orderByRaw('('.$price.') IS NULL')->orderByRaw($price.' ASC');
+        } else {
+            $rows->orderBy($sort);
+        }
+        $page = $rows->orderBy('id')->paginate($this->perPage($request), ['*'], 'page', $this->page($request));
 
         $signedIn = $this->signedIn($request);
         $items = [];

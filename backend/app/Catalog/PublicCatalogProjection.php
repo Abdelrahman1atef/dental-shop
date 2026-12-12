@@ -215,6 +215,17 @@ final class PublicCatalogProjection
         $query->whereRaw('NOT ('.$sql.')', [$today]);
     }
 
+    /**
+     * The product's lowest purchasable price, as SQL, for ordering the grid by
+     * price. It is the same rule the card shows: published, seeded, priced.
+     */
+    public static function priceFromSql(): string
+    {
+        return "(SELECT MIN(skus.current_price) FROM skus WHERE skus.product_group_id = products.id
+            AND skus.publication_status = 'published' AND skus.seed_batch IS NOT NULL
+            AND skus.current_price IS NOT NULL)";
+    }
+
     private static function inStock(object $row): bool
     {
         if ($row->tracking_mode !== 'batch') {
