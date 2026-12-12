@@ -83,6 +83,24 @@ final class DevLoginMySqlTest extends TestCase
         self::assertSame(1, DB::table('customer_web_sessions')->where('customer_id', $customer->id)->count());
     }
 
+    public function test_the_sign_in_page_is_refused_in_production(): void
+    {
+        config(['admin_identity.dev_login' => true]);
+        $this->app['env'] = 'production';
+
+        $this->get('/api/v1/dev/login')->assertStatus(404);
+    }
+
+    public function test_the_sign_in_page_is_served_locally(): void
+    {
+        config(['admin_identity.dev_login' => true]);
+
+        $page = $this->get('/api/v1/dev/login')->assertOk();
+        self::assertStringContainsString('text/html', (string) $page->headers->get('Content-Type'));
+        self::assertStringContainsString('/api/v1/admin/auth/dev-login', (string) $page->getContent());
+        self::assertStringContainsString('/api/v1/auth/dev-login', (string) $page->getContent());
+    }
+
     #[Group('smoke')]
     public function test_dev_login_smoke(): void
     {

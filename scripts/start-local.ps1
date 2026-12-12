@@ -194,6 +194,9 @@ try {
         CATALOG_PRIVATE_ROOT=$catalogRoot; CATALOG_STORAGE_PROFILE=$project
         ADMIN_IDENTITY_SYNTHETIC='true'; ADMIN_IDENTITY_OWNER_PREVIEW='true'; ADMIN_IDENTITY_ORIGIN='http://127.0.0.1:5174'
         CUSTOMER_IDENTITY_ENABLED='true'; CUSTOMER_WEB_ORIGIN='http://127.0.0.1:5175'
+        # The one-click local sign-in, and only here: both endpoints answer 404 in
+        # any environment other than local or testing.
+        ADMIN_IDENTITY_DEV_LOGIN='true'; CUSTOMER_IDENTITY_DEV_LOGIN='true'
         CUSTOMER_IDENTITY_SECURE_COOKIES='true'; FIREBASE_PROJECT_ID=$firebaseProject
         FIREBASE_CREDENTIALS=''; FIREBASE_AUTH_EMULATOR_HOST="127.0.0.1:$authPort"
     }
@@ -207,6 +210,7 @@ try {
     # The Vite servers inherit these overrides, never live Firebase configuration.
     $env:API_PROXY_TARGET='http://127.0.0.1:8000'
     $env:VITE_ADMIN_IDENTITY_SYNTHETIC='true'
+    $env:VITE_DEV_LOGIN='true'
     $env:VITE_FIREBASE_API_KEY='demo-api-key'
     $env:VITE_FIREBASE_AUTH_DOMAIN='demo-dental-owner-preview.example.test'
     $env:VITE_FIREBASE_PROJECT_ID=$firebaseProject
@@ -304,8 +308,8 @@ try {
     Write-Host 'Customer: http://127.0.0.1:5175'
     Write-Host 'API:      http://127.0.0.1:8000/up'
     Write-Host "Firebase: http://127.0.0.1:$authPort (local emulator only)"
-    Start-Process 'http://127.0.0.1:5174/'
-    Start-Process 'http://127.0.0.1:5175/'
+    Write-Host 'One-click local sign-in (no password): http://127.0.0.1:8000/api/v1/dev/login'
+    Start-Process 'http://127.0.0.1:8000/api/v1/dev/login'
 
     # Attempt a debug run only on a single already-running Android emulator.
     # Never start/modify a physical phone, or expose the API to the LAN.

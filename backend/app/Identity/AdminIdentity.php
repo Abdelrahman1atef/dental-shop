@@ -464,6 +464,50 @@ final class AdminIdentity
         });
     }
 
+    /**
+     * Replace the seeded owner with a new one he controls.
+     *
+     * The old account is disabled rather than deleted: its audit trail, sessions
+     * and role assignment history stay where they are, and nothing that points at
+     * it breaks. The owner role itself is reused, so a role that has grown
+     * permission codes over time keeps them.
+     */
+    public function resetOwner(string $username, string $name, string $password): void
+    {
+        $this->ensureSynthetic();
+        if (trim($username) !== $username || trim($name) === '' || mb_strlen($name) > 150
+            || ! preg_match('/\A[a-zA-Z0-9_.-]{1,120}\z/', $username)) {
+            throw ValidationException::withMessages(['username' => ['Invalid username or display name.']]);
+        }
+        $hash = $this->password($password);
+        DB::transaction(function () use ($username, $name, $hash): void {
+            $bootstrap = DB::table('admin_owner_bootstrap')->where('marker', 1)->lockForUpdate()->first();
+            abort_if($bootstrap === null, 404, 'No seeded owner exists yet; provision one first.');
+            $previousId = (string) $bootstrap->owner_id;
+            abort_if(DB::table('admin_users')->where('username', $username)->where('id', '!=', $previousId)->exists(),
+                409, 'That username is already taken.');
+            $role = DB::table('admin_roles')->where('code', 'owner')->lockForUpdate()->first();
+            abort_if($role === null, 409, 'The owner role is missing, so a replacement owner cannot be assigned.');
+            $now = now();
+
+            DB::table('admin_sessions')->where('admin_user_id', $previousId)->whereNull('revoked_at')
+                ->update(['revoked_at' => $now]);
+            DB::table('auth_factors')->where('admin_user_id', $previousId)->delete();
+            DB::table('admin_role_assignments')->where('admin_user_id', $previousId)->whereNull('revoked_at')
+                ->update(['revoked_at' => $now, 'revoked_by' => $previousId]);
+            DB::table('admin_users')->where('id', $previousId)->update(['status' => 'disabled',
+                'auth_version' => DB::raw('auth_version + 1'), 'updated_at' => $now]);
+
+            $id = DB::table('admin_users')->insertGetId(['created_at' => $now, 'updated_at' => $now,
+                'username' => $username, 'display_name' => $name, 'password_hash' => $hash,
+                'status' => 'active', 'version' => 1, 'auth_version' => 1]);
+            DB::table('admin_role_assignments')->insert(['admin_user_id' => $id, 'role_id' => $role->id,
+                'assigned_by' => $id, 'assigned_at' => $now, 'created_at' => $now, 'updated_at' => $now]);
+            DB::table('admin_owner_bootstrap')->where('marker', 1)->update(['owner_id' => $id]);
+            $this->audit('owner_reset', $previousId, (string) $id);
+        });
+    }
+
     /** Synthetic preview staff who can reach the staff-only inventory operations. */
     public const PREVIEW_STAFF = [
         'preview.inventory' => [
