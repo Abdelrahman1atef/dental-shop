@@ -37,6 +37,11 @@ final class F03CartMySqlTest extends TestCase
         DB::beginTransaction();
         $this->fakeFirebase();
         $this->signIn();
+        // The customer session and CSRF cookies are the ones the middleware
+        // reads; they are set unencrypted because this suite talks to the API
+        // directly rather than through a browser.
+        $this->withUnencryptedCookies([config('customer_identity.session_cookie') => $this->handle,
+            config('customer_identity.csrf_cookie') => $this->csrf]);
     }
 
     protected function tearDown(): void
@@ -47,7 +52,9 @@ final class F03CartMySqlTest extends TestCase
 
     public function test_a_customer_with_no_cart_reads_null(): void
     {
-        $this->get('/api/v1/cart', $this->headers())->assertOk()->assertJsonPath('data', null);
+        $response = $this->get('/api/v1/cart', $this->headers());
+        self::assertSame(200, $response->status(), 'refused with: '.$response->getContent());
+        $response->assertJsonPath('data', null);
     }
 
     public function test_opening_a_cart_twice_returns_the_same_one(): void
