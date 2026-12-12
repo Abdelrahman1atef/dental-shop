@@ -24,6 +24,9 @@ final class F06CountMySqlTest extends TestCase
 
     private array $cookies = [];
 
+    /** @var array<string,string> TOTP seeds for accounts this test created */
+    private array $secrets = [];
+
     private string $skuId = '';
 
     private string $lotId = '';
@@ -369,7 +372,7 @@ final class F06CountMySqlTest extends TestCase
     {
         // The count maker is one person, the disputing maker another, and the
         // requester a third. Each separation clause has to be able to fail.
-        $this->loginMaker(['PERM-10', 'F06-API-012', 'F06-API-014']);
+        $countMakerId = $this->loginMaker(['PERM-10', 'F06-API-012', 'F06-API-014']);
         $created = $this->exchange('POST', self::BASE.'/stock-counts',
             ['items' => [['lot_id' => $this->lotId, 'bucket' => 'released', 'counted_qty' => 8]]],
             ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
@@ -394,8 +397,15 @@ final class F06CountMySqlTest extends TestCase
             ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $raised->headers->get('ETag')])
             ->assertStatus(403);
 
-        // The count maker cannot resolve either, even holding the checker grant.
-        $this->loginMaker(['PERM-11', 'F06-API-022', 'F06-API-011', 'PERM-F06-COUNT-READ']);
+        // The count maker cannot resolve either, even after being granted the checker
+        // operation: the counted_by clause is what refuses it.
+        $makerRoleId = (string) DB::table('admin_role_assignments')->where('admin_user_id', $countMakerId)->value('role_id');
+        $codes = json_decode((string) DB::table('admin_roles')->where('id', $makerRoleId)->value('permission_codes'), true);
+        $codes = array_values(array_unique(array_merge($codes,
+            ['PERM-11', 'F06-API-022', 'F06-API-011', 'PERM-F06-COUNT-READ'])));
+        DB::table('admin_roles')->where('id', $makerRoleId)
+            ->update(['permission_codes' => json_encode($codes, JSON_THROW_ON_ERROR)]);
+        $this->signIn($countMakerId);
         $etag = $this->exchange('GET', self::BASE.'/stock-counts/'.$countId)->assertOk()->headers->get('ETag');
         $this->exchange('POST', self::BASE.'/stock-count-lines/'.$lineId.'/dispute/resolve',
             ['resolution' => 'dismiss', 'reason' => 'Resolve the count I made'],
@@ -421,7 +431,7 @@ final class F06CountMySqlTest extends TestCase
             ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $submitted->headers->get('ETag')])->assertOk();
 
         // An open dispute blocks the close.
-        $this->loginMaker(['PERM-11', 'F06-API-011', 'F06-API-015', 'PERM-F06-COUNT-READ']);
+        $this->loginMaker(['PERM-11', 'F06-API-011', 'F06-API-015', 'F06-API-022', 'PERM-F06-COUNT-READ']);
         $etag = $this->exchange('GET', self::BASE.'/stock-counts/'.$countId)->assertOk()->headers->get('ETag');
         $blocked = $this->exchange('POST', self::BASE.'/stock-counts/'.$countId.'/close', ['reason' => 'Close anyway'],
             ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $etag]);
@@ -565,7 +575,7 @@ final class F06CountMySqlTest extends TestCase
             'released_qty' => 10, 'quarantine_qty' => 0, 'blocked_qty' => 0, 'reserved_qty' => 0, 'version' => 1]);
     }
 
-    private function loginMaker(array $permissions): void
+    private function loginMaker(array $permissions): string
     {
         $now = now();
         $staffId = (string) DB::table('admin_users')->insertGetId(['username' => 'count-maker-'.Str::lower(Str::random(8)),
@@ -578,6 +588,7 @@ final class F06CountMySqlTest extends TestCase
         DB::table('admin_role_assignments')->insert(['admin_user_id' => $staffId, 'role_id' => $roleId,
             'assigned_by' => $staffId, 'assigned_at' => $now, 'created_at' => $now, 'updated_at' => $now]);
         $secret = random_bytes(20);
+        $this->secrets[(string) $staffId] = $secret;
         DB::table('auth_factors')->insert(['admin_user_id' => $staffId, 'factor_type' => 'totp', 'enrollment_state' => 'active',
             'secret_ciphertext' => Crypt::encryptString(base64_encode($secret)),
             'last_accepted_step' => intdiv($now->timestamp, 30) - 1, 'verified_at' => $now,
@@ -586,6 +597,23 @@ final class F06CountMySqlTest extends TestCase
         $this->exchange('GET', '/sanctum/admin/csrf-cookie')->assertNoContent();
         $this->exchange('POST', self::BASE.'/auth/login', ['username' => DB::table('admin_users')->where('id', $staffId)->value('username'),
             'password' => self::PASSWORD])->assertOk();
+        $challenge = $this->exchange('POST', self::BASE.'/auth/mfa/challenges')->assertOk()->json('data.challenge_id');
+        $this->exchange('POST', self::BASE.'/auth/mfa/challenges/'.$challenge.'/verify',
+            ['proof' => AdminIdentity::totpForStep($secret, intdiv(now()->timestamp, 30))])->assertOk();
+
+        return (string) $staffId;
+    }
+
+    /** Sign back in as an account this test already created. */
+    private function signIn(string $adminId): void
+    {
+        $secret = $this->secrets[$adminId] ?? null;
+        self::assertNotNull($secret, 'Only an account this test created can be signed in again.');
+        $username = (string) DB::table('admin_users')->where('id', $adminId)->value('username');
+        $this->cookies = [];
+        $this->exchange('GET', '/sanctum/admin/csrf-cookie')->assertNoContent();
+        $this->exchange('POST', self::BASE.'/auth/login',
+            ['username' => $username, 'password' => self::PASSWORD])->assertOk();
         $challenge = $this->exchange('POST', self::BASE.'/auth/mfa/challenges')->assertOk()->json('data.challenge_id');
         $this->exchange('POST', self::BASE.'/auth/mfa/challenges/'.$challenge.'/verify',
             ['proof' => AdminIdentity::totpForStep($secret, intdiv(now()->timestamp, 30))])->assertOk();
