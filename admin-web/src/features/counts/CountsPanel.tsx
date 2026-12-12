@@ -34,6 +34,7 @@ export function CountsPanel({
   const canClose = access.write_operations.includes("F06-API-015");
   const canRequest = access.write_operations.includes("F06-API-018");
   const canDecide = access.write_operations.includes("F06-API-019");
+  const canReject = access.write_operations.includes("F06-API-020");
   const canDispute = access.write_operations.includes("F06-API-021");
   const canResolve = access.write_operations.includes("F06-API-022");
 
@@ -483,24 +484,26 @@ export function CountsPanel({
                 <td>{row.status}</td>
                 <td>
                   {canDecide && row.status === "pending" && (
+                    <button
+                      type="button"
+                      disabled={busy || reason === ""}
+                      onClick={() =>
+                        void act(async () => {
+                          const current = await countsApi.adjustment(row.id);
+                          await countsApi.approveAdjustment(
+                            row.id,
+                            { reason },
+                            current.etag ?? "",
+                            newKey(),
+                          );
+                        })
+                      }
+                    >
+                      {t("Approve", "اعتماد")}
+                    </button>
+                  )}
+                  {canReject && row.status === "pending" && (
                     <>
-                      <button
-                        type="button"
-                        disabled={busy || reason === ""}
-                        onClick={() =>
-                          void act(async () => {
-                            const current = await countsApi.adjustment(row.id);
-                            await countsApi.approveAdjustment(
-                              row.id,
-                              { reason },
-                              current.etag ?? "",
-                              newKey(),
-                            );
-                          })
-                        }
-                      >
-                        {t("Approve", "اعتماد")}
-                      </button>
                       <button
                         type="button"
                         disabled={busy || reason === ""}

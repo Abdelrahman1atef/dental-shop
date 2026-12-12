@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Identity\AdminIdentity;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -461,6 +462,66 @@ final class F06CountMySqlTest extends TestCase
         self::assertSame('rejected', DB::table('stock_count_line_outcomes')->value('outcome'));
         self::assertSame(0, DB::table('stock_movements')->count(), 'A rejected correction posts nothing.');
         self::assertNotNull($resolved->json('data.version'));
+    }
+
+    public function test_the_stage3_checks_and_uniques_bite(): void
+    {
+        // The design asks for constraint enforcement to be verified directly, so each
+        // row below is one the schema must refuse.
+        $this->loginMaker(['PERM-10', 'F06-API-012']);
+        $created = $this->exchange('POST', self::BASE.'/stock-counts',
+            ['items' => [['lot_id' => $this->lotId, 'bucket' => 'released', 'counted_qty' => 8]]],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $lineId = (string) $created->json('data.items.0.id');
+        $adminId = (string) DB::table('admin_users')->value('id');
+        $now = now();
+
+        $refused = function (callable $insert, string $label): void {
+            try {
+                $insert();
+            } catch (QueryException) {
+                return;
+            }
+            self::fail('The database accepted a row the schema should refuse: '.$label);
+        };
+
+        $dispute = ['created_at' => $now, 'stock_count_line_id' => $lineId, 'lot_id' => $this->lotId,
+            'bucket' => 'released', 'action' => 'raise', 'reason' => 'disagreement',
+            'actor_admin_id' => $adminId, 'operation_key' => 'check-'.Str::uuid()];
+
+        // A raise may not carry a resolution, and a resolve must name the raise it closes.
+        $refused(fn () => DB::table('stock_count_dispute_events')->insert(
+            $dispute + ['resolution' => 'dismiss']), 'raise with a resolution');
+        $refused(fn () => DB::table('stock_count_dispute_events')->insert(
+            array_merge($dispute, ['action' => 'resolve', 'resolution' => 'dismiss', 'target_action' => 'raise'])),
+            'resolve without a target raise');
+
+        // An adjustment must carry a real subject hash and a nonzero delta.
+        $adjustment = ['created_at' => $now, 'updated_at' => $now, 'count_line_id' => $lineId,
+            'source_revision_no' => 0, 'source_observed_qty' => 8, 'source_balance_version' => 1,
+            'reconciled_observed_qty' => 8, 'request_bucket_qty' => 10, 'request_balance_version' => 1,
+            'subject_hash' => str_repeat('a', 64), 'quantity_delta' => -2, 'requested_by' => $adminId,
+            'status' => 'pending', 'reason' => 'short', 'version' => 1];
+        $refused(fn () => DB::table('stock_adjustments')->insert(
+            array_merge($adjustment, ['quantity_delta' => 0])), 'zero delta');
+        $refused(fn () => DB::table('stock_adjustments')->insert(
+            array_merge($adjustment, ['subject_hash' => 'not-a-hash'])), 'malformed subject hash');
+        $refused(fn () => DB::table('stock_adjustments')->insert(
+            array_merge($adjustment, ['status' => 'posted'])), 'posted without movement or approval');
+
+        // Only one live adjustment per line.
+        DB::table('stock_adjustments')->insert($adjustment);
+        $refused(fn () => DB::table('stock_adjustments')->insert($adjustment), 'a second active adjustment');
+
+        // A close outcome must name the adjustment it records, once per line.
+        $outcome = ['created_at' => $now, 'stock_count_line_id' => $lineId, 'outcome' => 'posted',
+            'adjustment_id' => DB::table('stock_adjustments')->value('id'), 'checker_id' => $adminId,
+            'reason' => 'close', 'operation_key' => 'outcome-'.Str::uuid()];
+        $refused(fn () => DB::table('stock_count_line_outcomes')->insert(
+            array_merge($outcome, ['adjustment_id' => null])), 'posted outcome without an adjustment');
+        DB::table('stock_count_line_outcomes')->insert($outcome);
+        $refused(fn () => DB::table('stock_count_line_outcomes')->insert(
+            array_merge($outcome, ['operation_key' => 'outcome-'.Str::uuid()])), 'a second outcome for one line');
     }
 
     #[Group('smoke')]

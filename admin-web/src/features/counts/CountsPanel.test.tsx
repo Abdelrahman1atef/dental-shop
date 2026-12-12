@@ -19,7 +19,7 @@ async function english() {
   await localization.changeLanguage("en");
 }
 
-const page = {
+const listPage = (status: "open" | "review") => ({
   status: 200,
   body: {
     status: true,
@@ -31,7 +31,7 @@ const page = {
         counted_by: "1",
         started_at: "2026-12-12T00:00:00.000000Z",
         completed_at: null,
-        status: "review",
+        status,
         version: 3,
         items: [],
       },
@@ -44,9 +44,9 @@ const page = {
       has_more: false,
     },
   },
-};
+});
 
-const detail = {
+const detailPage = (status: "open" | "review") => ({
   status: 200,
   etag: '"v3-stock-count-7-v1"',
   body: {
@@ -58,7 +58,7 @@ const detail = {
       counted_by: "1",
       started_at: "2026-12-12T00:00:00.000000Z",
       completed_at: null,
-      status: "review",
+      status,
       version: 3,
       items: [
         {
@@ -73,35 +73,62 @@ const detail = {
       ],
     },
   },
-};
+});
 
 it("shows no count commands to a read-only grant", async () => {
   await english();
-  vi.spyOn(countsApi, "counts").mockResolvedValue(page as never);
-  vi.spyOn(countsApi, "adjustments").mockResolvedValue(page as never);
+  vi.spyOn(countsApi, "counts").mockResolvedValue(listPage("review") as never);
+  vi.spyOn(countsApi, "adjustments").mockResolvedValue(
+    listPage("review") as never,
+  );
+  vi.spyOn(countsApi, "count").mockResolvedValue(detailPage("review") as never);
   render(
     <CountsPanel
       scope="staff:session"
       access={{
-        read_operations: ["F06-API-010", "F06-API-016"],
+        read_operations: ["F06-API-010", "F06-API-011", "F06-API-016"],
         write_operations: [],
       }}
     />,
   );
-  expect(await screen.findByText("Open counts")).toBeTruthy();
+  fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+  await screen.findByText("SC-7 — review");
+  // The detail is loaded and the line is listed, so the absence below is real.
+  expect(screen.getByRole("button", { name: "11" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Create count" })).toBeNull();
   expect(
     screen.queryByRole("button", { name: "Dispute this line" }),
   ).toBeNull();
+  expect(screen.queryByRole("button", { name: "Record recount" })).toBeNull();
+});
+
+it("shows the dispute control to a maker holding F06-API-021", async () => {
+  await english();
+  vi.spyOn(countsApi, "counts").mockResolvedValue(listPage("review") as never);
+  vi.spyOn(countsApi, "count").mockResolvedValue(detailPage("review") as never);
+  render(
+    <CountsPanel
+      scope="staff:session"
+      access={{
+        read_operations: ["F06-API-010", "F06-API-011"],
+        write_operations: ["F06-API-021"],
+      }}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+  await screen.findByText("SC-7 — review");
+  expect(
+    screen.getByRole("button", { name: "Dispute this line" }),
+  ).toBeTruthy();
 });
 
 it("raises a dispute with the count etag and the selected line", async () => {
   await english();
-  vi.spyOn(countsApi, "counts").mockResolvedValue(page as never);
-  vi.spyOn(countsApi, "count").mockResolvedValue(detail as never);
+  vi.spyOn(countsApi, "counts").mockResolvedValue(listPage("review") as never);
+  vi.spyOn(countsApi, "count").mockResolvedValue(detailPage("review") as never);
   const raise = vi
     .spyOn(countsApi, "raiseDispute")
-    .mockResolvedValue(detail as never);
+    .mockResolvedValue(detailPage("review") as never);
   render(
     <CountsPanel
       scope="staff:session"
@@ -125,13 +152,13 @@ it("raises a dispute with the count etag and the selected line", async () => {
   expect(ifMatch).toBe('"v3-stock-count-7-v1"');
 });
 
-it("submits a review count with the current etag", async () => {
+it("submits an open count with the current etag", async () => {
   await english();
-  vi.spyOn(countsApi, "counts").mockResolvedValue(page as never);
-  vi.spyOn(countsApi, "count").mockResolvedValue(detail as never);
+  vi.spyOn(countsApi, "counts").mockResolvedValue(listPage("open") as never);
+  vi.spyOn(countsApi, "count").mockResolvedValue(detailPage("open") as never);
   const submit = vi
     .spyOn(countsApi, "submit")
-    .mockResolvedValue(detail as never);
+    .mockResolvedValue(detailPage("review") as never);
   render(
     <CountsPanel
       scope="staff:session"
@@ -142,10 +169,55 @@ it("submits a review count with the current etag", async () => {
     />,
   );
   fireEvent.click(await screen.findByRole("button", { name: "Open" }));
-  await screen.findByText("SC-7 — review");
-  // Submit is only offered while the count is open, so a review count hides it.
-  expect(
-    screen.queryByRole("button", { name: "Submit for review" }),
-  ).toBeNull();
-  expect(submit).not.toHaveBeenCalled();
+  await screen.findByText("SC-7 — open");
+  fireEvent.click(screen.getByRole("button", { name: "Submit for review" }));
+  await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+  const [countId, ifMatch] = submit.mock.calls[0];
+  expect(countId).toBe("7");
+  expect(ifMatch).toBe('"v3-stock-count-7-v1"');
+});
+
+it("offers reject only to the operation that owns it", async () => {
+  await english();
+  const adjustments = {
+    status: 200,
+    body: {
+      status: true,
+      message: "",
+      data: [
+        {
+          id: "21",
+          count_line_id: "11",
+          quantity_delta: "-2",
+          requested_by: "1",
+          checker_id: null,
+          approval_id: null,
+          status: "pending",
+          movement_id: null,
+          reason: "Short count",
+          version: 1,
+        },
+      ],
+      pagination: {
+        current_page: 1,
+        per_page: 30,
+        last_page: 1,
+        total: 1,
+        has_more: false,
+      },
+    },
+  };
+  vi.spyOn(countsApi, "counts").mockResolvedValue(listPage("review") as never);
+  vi.spyOn(countsApi, "adjustments").mockResolvedValue(adjustments as never);
+  render(
+    <CountsPanel
+      scope="staff:session"
+      access={{
+        read_operations: ["F06-API-010", "F06-API-016"],
+        write_operations: ["F06-API-019"],
+      }}
+    />,
+  );
+  expect(await screen.findByRole("button", { name: "Approve" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Reject" })).toBeNull();
 });
