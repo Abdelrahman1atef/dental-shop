@@ -112,6 +112,16 @@ final class PublicCatalogController
         if ($query['search'] !== null) {
             $this->search($rows, $query['search'], ['name_ar', 'name_en', 'brand']);
         }
+        // A product with no published variant is not on sale, so it is not in
+        // the list and not in the total either.
+        $rows->whereExists(static function ($exists): void {
+            $exists->select(DB::raw(1))->from('skus')
+                ->whereColumn('skus.product_group_id', 'products.id')
+                ->where('skus.publication_status', 'published');
+        });
+        if ($query['in_stock'] !== null) {
+            PublicCatalogProjection::applyProductsInStock($rows, $this->flag($query['in_stock']));
+        }
         $sort = $this->sort($query['sort_by'], ['id', 'name_ar', 'name_en'], 'id');
         $page = $rows->orderBy($sort)->orderBy('id')->paginate($this->perPage($request), ['*'], 'page',
             $this->page($request));
@@ -119,15 +129,8 @@ final class PublicCatalogController
         $signedIn = $this->signedIn($request);
         $items = [];
         foreach ($page->getCollection() as $product) {
-            $variants = $this->variants((string) $product->id, $signedIn);
-            if ($variants === []) {
-                continue;
-            }
-            $card = PublicCatalogProjection::product($product, $variants, $signedIn, false);
-            if ($query['in_stock'] !== null && $card['in_stock'] !== $this->flag($query['in_stock'])) {
-                continue;
-            }
-            $items[] = $card;
+            $items[] = PublicCatalogProjection::product($product, $this->variants((string) $product->id, $signedIn),
+                $signedIn, false);
         }
 
         return $this->list($items, $page);

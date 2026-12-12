@@ -192,6 +192,29 @@ final class PublicCatalogProjection
         $query->whereRaw('NOT ('.$sql.')', [$today]);
     }
 
+    /**
+     * The product-level in-stock filter, in SQL and before the page is cut, so
+     * `total` is the count of matching products rather than of all of them. A
+     * product is in stock when it has a published, purchasable variant that is
+     * in stock, which is the same predicate the row answer uses.
+     */
+    public static function applyProductsInStock(object $query, bool $wanted): void
+    {
+        $sql = "EXISTS (SELECT 1 FROM skus WHERE skus.product_group_id = products.id
+            AND skus.publication_status = 'published' AND skus.seed_batch IS NOT NULL AND skus.current_price IS NOT NULL
+            AND (skus.tracking_mode <> 'batch' OR (SELECT COALESCE(SUM(stock_balances.released_qty - stock_balances.reserved_qty), 0)
+                FROM lots INNER JOIN stock_balances ON stock_balances.lot_id = lots.id
+                WHERE lots.sku_id = skus.id AND lots.blocked = 0
+                  AND (lots.expiry_date IS NULL OR lots.expiry_date >= ?)) > 0))";
+        $today = Carbon::now('UTC')->toDateString();
+        if ($wanted) {
+            $query->whereRaw($sql, [$today]);
+
+            return;
+        }
+        $query->whereRaw('NOT ('.$sql.')', [$today]);
+    }
+
     private static function inStock(object $row): bool
     {
         if ($row->tracking_mode !== 'batch') {
