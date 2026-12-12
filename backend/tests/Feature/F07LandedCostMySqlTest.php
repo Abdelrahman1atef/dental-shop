@@ -290,7 +290,9 @@ final class F07LandedCostMySqlTest extends TestCase
             'legal_name' => 'Synthetic Distributor', 'status' => 'approved', 'version' => 1]);
         $poId = DB::table('purchase_orders')->insertGetId(['created_at' => $now, 'updated_at' => $now,
             'po_number' => 'PO-'.Str::upper(Str::random(8)), 'distributor_id' => $distributorId,
-            'status' => 'received', 'created_by' => $this->fixtureAdminId, 'currency' => 'EGP', 'version' => 1]);
+            // A draft PO carries no approval or commitment requirements; the landed
+            // cost slice never reads the PO status, only the receipt line.
+            'status' => 'draft', 'created_by' => $this->fixtureAdminId, 'currency' => 'EGP', 'version' => 1]);
         $poLineId = DB::table('purchase_order_lines')->insertGetId(['created_at' => $now, 'updated_at' => $now,
             'purchase_order_id' => $poId, 'sku_id' => $skuId, 'ordered_qty' => 10, 'unit_cost' => '100.000000']);
         $receiptDocumentId = DB::table('document_evidence')->insertGetId(['created_at' => $now,
