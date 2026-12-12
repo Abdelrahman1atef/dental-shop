@@ -76,6 +76,7 @@ Deny paths, as the slice actually answers them:
 - `422`, nothing written: an unknown field; a body carrying a derived field (an allocated share, a landed unit cost, tax, margin, price or a posting marker); a non-EGP amount; a zero amount.
 - `404`: evidence not staged under `landed_cost_document` by this actor and session, or a stage that has expired; a correction pointing at a row on a different receipt line.
 - `409 CORRECTION_EXISTS`: a second correction of the same original, decided by the unique key rather than by the service.
+- `409 CORRECTION_CHAIN_REFUSED`: a correction whose `original_allocation_id` is itself a correction, so a chain cannot form.
 - `409 POLICY_NOT_APPROVED` is defined in the S02 contract for an unapproved formula or proof. This slice has no derivation path at all, so it never reaches that response; the future allocation operation is where it lives.
 
 ## 6. Projection
@@ -93,7 +94,7 @@ A landed-cost section inside the existing procurement workspace, gated on the tw
 ## 8. Test plan
 
 - Unit: the `LandedCost` projection, the amount formatting, the correction-link rules.
-- MySQL integration: capture with evidence; idempotent replay; a body carrying a derived field refused; wrong-type evidence; evidence staged under another session; an expired stage; a correction of an original; a second correction refused by the unique key; a cross-line correction refused by the composite key; a zero amount refused by the CHECK; a non-EGP amount refused; the list scoped by permission and filtered by line.
+- MySQL integration: capture with evidence; idempotent replay; a body carrying a derived field refused; wrong-type evidence; evidence staged under another session; an expired stage; a correction of an original; a second correction refused by the unique key; a correction of a correction refused; a cross-line correction refused by the composite key; a zero amount refused by the CHECK; a non-EGP amount refused; a read grant projected into `read_operations` and not `write_operations`; both operations answering `MFA_REQUIRED` without a current proof; the list scoped by permission and filtered by line.
 - Smoke: one pass stage, capture, correct and list, asserting the persisted rows.
 - Admin Web: the section hidden without the grant, the capture call shape, and no zero shown where no row exists.
 
