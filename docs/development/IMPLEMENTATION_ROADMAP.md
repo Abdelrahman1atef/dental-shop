@@ -1,5 +1,9 @@
 # Implementation roadmap
 
+### F06 Stage 3 implementation — review branch (2026-12-12)
+
+Stage 3 is implemented on `feat/f06-stage3-count-adjustment` and open as PR #3 for review: schema, count and adjustment reads, maker and checker commands, the count-line dispute pair that replaced the proposed lot hold, MySQL integration and unit coverage, a smoke lifecycle test, and the Admin Web count workspace. It is not merged to main. F06-API-024, Admin Web browser evidence and dispute evidence upload remain open; DEP-014 and all operational gates stay open.
+
 ### F06 Stage 3 prerequisite design — focused closure (2026-12-11)
 
 COUNT-R01..04 are reconciled in the [Stage 3 proposal](F06_STAGE_03_PREREQUISITES_PROPOSED.md), with exact delta and acceptance matrices. The root agent instructions now point to one canonical mandatory first-pass quality gate in the global workflow. The read-only internal review's two findings are addressed. This remains PROPOSED/READY_FOR_REVIEW: no implementation, active contract, schema, grant, UI, or later-stage authority. Await independent design review and separate explicit owner authorization before build.

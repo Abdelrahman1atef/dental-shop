@@ -1,5 +1,20 @@
 # Test evidence
 
+## F06 Stage 3 implementation — 2026-12-12 (review branch, not merged)
+
+Branch `feat/f06-stage3-count-adjustment`, PR #3. Every result below is CI or local execution on that branch; nothing is merged to main and no operational gate moves.
+
+| Evidence category | Result and limits |
+|---|---|
+| CI Backend (GitHub Actions) | `Laravel (PHP 8.3)` and `Laravel (MySQL 8.4 integration)` pass on the commits up to `59dc6f3`. The MySQL job applies the Stage 3 migration and runs `--filter 'MySqlFoundationTest|F06Count'`. |
+| MySQL integration coverage | `backend/tests/Feature/F06CountMySqlTest.php`: create and idempotent replay, duplicate and malformed observations, missing precondition and grant, recount against a stale ETag and a moved balance, submit freshness, adjustment derivation and single posted movement, a ledger that moved after the request, a positive released correction staying policy-blocked, the dispute raise/resolve path, and the `Group('smoke')` lifecycle test. |
+| Unit coverage | `backend/tests/Unit/F06CountProjectionTest.php`: canonical count and adjustment representations, key order, UTC timestamps, string delta, both ETag shapes. No database. |
+| Admin Web | `countsApi` and `CountsPanel` with grant-gated controls; `src/features/counts/CountsPanel.test.tsx` (3 cases). `tsc --noEmit`, `eslint` and `prettier --check src` pass locally. |
+| Architecture | `python scripts/architecture/verify_architecture.py --scope meta` passes on the branch after the two-gate reconciliation. |
+| Known local failures, not from this work | `src/features/catalog/DraftCatalog.test.tsx` (2) and `src/features/purchasing/DistributorPanel.test.tsx` (1) fail on a clean checkout of the branch with the Stage 3 work stashed. They are carried as pre-existing and are not caused by this slice. |
+| Preview provisioning | `identity:bootstrap-preview-staff` and its `--check` mode are covered by a MySQL test that provisions both staff accounts, asserts their grants, and asserts a rerun neither duplicates nor resets them. The admin session projection is covered by the existing purchasing-projection assertions plus the new `count_access` block. |
+| Not covered | No rendered browser evidence for the count journey; the Admin Web count panel has no end-to-end browser run; evidence upload on dispute resolution is not built (D-F06-COUNT-EVIDENCE-01); the Windows launcher and its PowerShell were reviewed by reading only, not executed on Windows. |
+
 ## F06 Stage 2 acceptance and Stage 3 prerequisite design — 2026-12-11
 
 **Owner acceptance:** received 2026-12-11 and recorded verbatim in [OWNER_DECISIONS_2026-12-11_F06_STAGE_2_ACCEPTANCE_STAGE_3_DESIGN](../governance/approvals/OWNER_DECISIONS_2026-12-11_F06_STAGE_2_ACCEPTANCE_STAGE_3_DESIGN.md). Accepted implementation SHA: `8ed8c99d6a4d21685b6ac8943198dcb59082b1ed`. The acceptance is bounded synthetic Stage 2 only. The same instruction authorizes Stage 3 prerequisite design only; it does not authorize implementation or close any operational gate.

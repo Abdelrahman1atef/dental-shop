@@ -33,6 +33,46 @@ Artisan::command('identity:bootstrap-owner', function (AdminIdentity $identity):
     return 0;
 })->purpose('Provision the first owner in the isolated synthetic identity environment');
 
+Artisan::command('identity:bootstrap-preview-staff {--check}', function (AdminIdentity $identity): int {
+    $identity->ensureSynthetic();
+    $missing = $identity->previewStaffMissing();
+    if ($this->option('check')) {
+        if ($missing === []) {
+            $this->info('Preview staff accounts already exist.');
+
+            return 0;
+        }
+        $this->info('Missing preview staff accounts: '.implode(', ', $missing).'.');
+
+        return 2;
+    }
+    if (! $this->input->isInteractive()) {
+        $this->error('Preview staff provisioning requires an interactive terminal.');
+
+        return 1;
+    }
+    $password = $this->secret('Preview staff password', false);
+    $confirmation = $this->secret('Confirm preview staff password', false);
+    if (! is_string($password) || ! is_string($confirmation) || ! hash_equals($password, $confirmation)) {
+        $this->error('Password confirmation failed.');
+
+        return 1;
+    }
+    try {
+        $created = $identity->bootstrapPreviewStaff($password);
+    } catch (Throwable) {
+        $this->error('Preview staff provisioning failed. Nothing was committed.');
+
+        return 1;
+    }
+    $this->info($created === []
+        ? 'Preview staff accounts already exist; no password was changed.'
+        : 'Provisioned preview staff: '.implode(', ', $created).'.');
+    $this->info('The owner account is refused on every F06 operation; use a staff account for the count workspace.');
+
+    return 0;
+})->purpose('Provision the two synthetic preview staff accounts used by the count workspace');
+
 Artisan::command('identity:purge-expired', function (IdentityRetention $retention): void {
     $retention->purge();
 })->purpose('Purge eligible identity test data while honoring holds');

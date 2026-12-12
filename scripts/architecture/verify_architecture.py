@@ -17,6 +17,12 @@ from typing import Callable
 
 ROOT = Path(__file__).resolve().parents[2]
 SCOPES = ("all", "backend", "admin-web", "customer-web", "customer-mobile", "contracts", "meta")
+FOUNDATION_WORKFLOW = "foundation.yml"
+AREA_WORKFLOWS: dict[str, tuple[str, tuple[str, ...]]] = {
+    "ci-backend.yml": ("backend", ("composer install", "vendor/bin/pint --test", "php artisan test")),
+    "ci-web.yml": ("web", ("npm ci", "npm run lint", "npm run typecheck", "npm test", "npm run build")),
+    "ci-mobile.yml": ("mobile", ("flutter pub get", "flutter analyze", "flutter test")),
+}
 
 
 def plan(scope: str) -> list[tuple[str, list[str], str]]:
@@ -68,7 +74,7 @@ def platform_command(argv: list[str], windows: bool | None = None, resolver: Cal
     return argv
 
 
-def validate_workflow(text: str) -> list[str]:
+def validate_workflow(text: str, name: str = FOUNDATION_WORKFLOW) -> list[str]:
     try:
         import yaml
         class UniqueLoader(yaml.BaseLoader):
@@ -89,8 +95,19 @@ def validate_workflow(text: str) -> list[str]:
     if not isinstance(document, dict):
         return ["ARCH-WF-001 workflow root must be a mapping"]
     triggers = document.get("on", {})
-    if not isinstance(triggers, dict) or set(triggers) != {"workflow_dispatch"}:
-        errors.append("ARCH-WF-002 only manual workflow_dispatch is authorized")
+    foundation = name == FOUNDATION_WORKFLOW
+    area = AREA_WORKFLOWS.get(name)
+    if foundation:
+        if not isinstance(triggers, dict) or set(triggers) != {"workflow_dispatch"}:
+            errors.append("ARCH-WF-002 only manual workflow_dispatch is authorized")
+    elif area is None:
+        errors.append(f"ARCH-WF-007 {name} is neither the foundation gate nor a declared area workflow")
+    elif (
+        not isinstance(triggers, dict)
+        or not {"push", "pull_request"} & set(triggers)
+        or set(triggers) - {"push", "pull_request", "workflow_dispatch"}
+    ):
+        errors.append("ARCH-WF-002 area workflow must trigger on push or pull_request and may add workflow_dispatch only")
     jobs = document.get("jobs")
     if not isinstance(jobs, dict) or not jobs:
         return errors + ["ARCH-WF-003 workflow must define jobs"]
@@ -98,14 +115,15 @@ def validate_workflow(text: str) -> list[str]:
     inputs = ((triggers.get("workflow_dispatch") or {}).get("inputs") or {}) if isinstance(triggers, dict) else {}
     scope = inputs.get("scope") if isinstance(inputs, dict) else None
     choices = ((scope or {}).get("options") or []) if isinstance(scope, dict) else []
-    if set(choices) != scope_choices or len(choices) != len(scope_choices):
+    if foundation and (set(choices) != scope_choices or len(choices) != len(scope_choices)):
         errors.append("ARCH-WF-003 dispatch scope options do not match the supported foundation scopes")
     required_by_job = {
         "backend": ("php artisan test",),
         "web": ("npm test",),
         "contracts": ("python docs/audit/validate_foundation.py", "python docs/audit/test_openapi_coverage.py"),
     }
-    seen_required = {name: set() for name in required_by_job}
+    seen_required = {job: set() for job in required_by_job}
+    active_commands: list[str] = []
     for job_name, job in jobs.items():
         if not isinstance(job, dict):
             errors.append(f"ARCH-WF-003 job {job_name} must be a mapping")
@@ -139,14 +157,21 @@ def validate_workflow(text: str) -> list[str]:
                     errors.append(f"ARCH-WF-006 job {job_name} step {number} has a commented, empty or no-op command")
                 if swallowed_failure(active):
                     errors.append(f"ARCH-WF-005 job {job_name} step {number} can swallow command failure")
-                if job_name in required_by_job:
+                active_commands.append(active)
+                if foundation and job_name in required_by_job:
                     for expected in required_by_job[job_name]:
                         if re.search(rf"(?m)^\s*(?:[A-Z_][A-Z0-9_]*=\S+\s+)*{re.escape(expected)}\b", active):
                             seen_required[job_name].add(expected)
-    for job_name, expected_commands in required_by_job.items():
-        for expected in expected_commands:
-            if expected not in seen_required[job_name]:
-                errors.append(f"ARCH-WF-003 required verification command missing from {job_name}: {expected}")
+    if foundation:
+        for job_name, expected_commands in required_by_job.items():
+            for expected in expected_commands:
+                if expected not in seen_required[job_name]:
+                    errors.append(f"ARCH-WF-003 required verification command missing from {job_name}: {expected}")
+    elif area is not None:
+        joined = "\n".join(active_commands)
+        for expected in area[1]:
+            if not re.search(rf"(?m)^\s*(?:[A-Z_][A-Z0-9_]*=\S+\s+)*{re.escape(expected)}\b", joined):
+                errors.append(f"ARCH-WF-008 area workflow {name} is missing its required command: {expected}")
     return errors
 
 
@@ -185,7 +210,10 @@ def validate_all_workflows(root: Path) -> list[str]:
         return ["ARCH-WF-001 no workflow files discovered"]
     failures = []
     for file in files:
-        failures.extend(f"{file.relative_to(root)}: {error}" for error in validate_workflow(file.read_text(encoding="utf-8")))
+        failures.extend(
+            f"{file.relative_to(root)}: {error}"
+            for error in validate_workflow(file.read_text(encoding="utf-8"), file.name)
+        )
     return failures
 
 

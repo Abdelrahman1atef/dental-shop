@@ -1226,6 +1226,28 @@
       "sourceLine": 386
     },
     {
+      "operationId": "F06-API-021",
+      "feature": "F06",
+      "method": "POST",
+      "path": "/admin/stock-counts/{id}/lines/{lineId}/dispute",
+      "flags": "A; I,V",
+      "request": "`{reason:s500}`",
+      "response": "`Count` — 200",
+      "guardsAndTraceability": "current discrepant line in review only; one open dispute per line; no movement, no blocked_qty, no lot hold; FR-INV-003; PERM-10",
+      "sourceLine": 174
+    },
+    {
+      "operationId": "F06-API-022",
+      "feature": "F06",
+      "method": "POST",
+      "path": "/admin/stock-count-lines/{lineId}/dispute/resolve",
+      "flags": "A; I,V",
+      "request": "`{resolution:recount|accept_variance|dismiss,reason:s500}`",
+      "response": "`Count` — 200",
+      "guardsAndTraceability": "independent checker, distinct from the disputing maker and both count makers; recount needs a newer observation; no physical effect; FR-INV-003; PERM-11",
+      "sourceLine": 175
+    },
+    {
       "operationId": "F07-API-001",
       "feature": "F07",
       "method": "GET",

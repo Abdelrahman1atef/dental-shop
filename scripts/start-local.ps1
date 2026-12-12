@@ -229,7 +229,8 @@ try {
         } catch {
             $status = @(& php.exe artisan migrate:status --env=testing 2>&1 | ForEach-Object { "$_" })
             $statusTail = ($status | Select-Object -Last 15) -join [Environment]::NewLine
-            throw "Database migration failed. The failing migration and the driver error are above; migrate:status follows.$([Environment]::NewLine)$($_.Exception.Message)$([Environment]::NewLine)$statusTail"
+            $migrationLog = Join-Path $state 'logs\migrate.log'
+            throw "Database migration failed. The failing migration and the driver error are above; migrate:status follows.$([Environment]::NewLine)Full migration log: $migrationLog$([Environment]::NewLine)$($_.Exception.Message)$([Environment]::NewLine)$statusTail"
         }
         Run 'php.exe' @('artisan','catalog:bind-private-storage','--env=testing','--no-interaction')
         & (Join-Path $PSScriptRoot 'migrate-owner-catalog-storage.ps1') -SnapshotsRoot $state -StableRoot $catalogRoot
@@ -244,6 +245,15 @@ try {
             Run 'php.exe' @((Join-Path $snapshot 'scripts/owner-preview-status.php'))
         } elseif ($ownerStatus -ne 0) {
             throw "Cannot inspect synthetic owner provisioning (status $ownerStatus). Existing data was preserved."
+        }
+        # The count workspace is staff-only: the owner account is refused on every
+        # F06 operation, so the preview needs an Inventory maker and a Stock checker.
+        & php.exe artisan identity:bootstrap-preview-staff --check --env=testing | Out-Host
+        if ($LASTEXITCODE -eq 2) {
+            Write-Host 'First run: create the two synthetic preview staff accounts used by the count workspace. Use a NEW local-only password.'
+            Run 'php.exe' @('artisan','identity:bootstrap-preview-staff','--env=testing')
+        } elseif ($LASTEXITCODE -ne 0) {
+            throw "Cannot inspect the synthetic preview staff accounts (status $LASTEXITCODE). Existing data was preserved."
         }
     } finally { Pop-Location }
 
@@ -321,6 +331,7 @@ try {
     }
     Write-Host ''
     Write-Host 'Use synthetic accounts only. Enroll the owner with the existing TOTP flow.'
+    Write-Host 'Count workspace: sign in as preview.inventory to make a count and preview.checker to review, adjust and close it.'
     Write-Host 'For customer verification use the Auth Emulator verification link in its console, never real email.'
     Write-Host 'Press ENTER here to stop only this preview and save emulator state.'
     [void](Read-Host)
