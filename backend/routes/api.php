@@ -4,6 +4,7 @@ use App\Cart\CartController;
 use App\Catalog\CatalogEvidenceController;
 use App\Catalog\DraftCatalogController;
 use App\Checkout\CheckoutController;
+use App\Catalog\PublicCatalogController;
 use App\Checkout\DeliveryAreasController;
 use App\Checkout\StorefrontTextController as PublicStorefrontTextController;
 use App\Identity\AdminIdentityController;
@@ -58,6 +59,14 @@ Route::get('dev/login', DevLoginPage::class)->name('dev.login');
 // carries no personal data: only the places the owner has switched on.
 Route::get('checkout/delivery-areas', [DeliveryAreasController::class, 'index'])->name('F03-API-005');
 Route::get('checkout/storefront-text', [PublicStorefrontTextController::class, 'show'])->name('F03-API-010');
+
+// The catalogue a visitor browses before they have an account. Public by
+// contract (flag P): buying is the only thing that needs an identity.
+Route::prefix('catalog')->controller(PublicCatalogController::class)->group(function (): void {
+    Route::get('categories', 'categories')->name('F02-API-001');
+    Route::get('skus', 'skus')->name('F02-API-002');
+    Route::get('skus/{id}', 'sku')->whereNumber('id')->name('F02-API-003');
+});
 
 if (app()->environment('testing') && config('admin_identity.enabled')) {
     Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(AdminIdentityController::class)->group(function (): void {
