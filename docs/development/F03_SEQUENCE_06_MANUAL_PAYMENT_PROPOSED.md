@@ -40,7 +40,7 @@ A SKU starts as a draft and `current_price` starts null, and publication is DG-0
 
 **The rule needs a marker, because nothing in `skus` identifies a seeded row.** There is no seed, batch or provenance column today (`docs/01_Database_Design_and_Rules_PROPOSED.md`, the `skus` table), so "a SKU that came from the seed" would collapse into "a SKU that has a price", which is not the same rule and would make any later priced SKU buyable. Two ways out, and this design takes the first:
 
-- **Declared schema delta:** `skus.seed_batch VARCHAR(40) NULL`, written by the seed and read by the rule. Purchasable means `seed_batch IS NOT NULL` **and** `publication_status = 'published'` **and** `current_price IS NOT NULL`. A SKU that fails it can still be put in the cart, and the line comes back `is_purchasable: false` with a named code in its `issues` list (`SKU_NOT_SEEDED`, `SKU_NOT_PUBLISHED` or `PRICE_CHANGED`), which is the shape the approved `CartItem` DTO already carries. A silent false would tell the buyer nothing, and refusing the add would leave them holding a product page that says one thing and a cart that says another. The line cannot be priced into an order: the cart's `subtotal` is null while any line is unpurchasable. `publication_status` is the existing field, whose CHECK allows `draft`, `review`, `published` and `disabled`; "retired" in the first draft was a word for `disabled` and is now named as such. The column is a contract delta and needs its own acceptance, exactly like the `s40` narrowing in the F06 record.
+- **Declared schema delta:** `skus.seed_batch VARCHAR(40) NULL`, written by the seed and read by the rule. Purchasable means `seed_batch IS NOT NULL` **and** `publication_status = 'published'` **and** `current_price IS NOT NULL`. A SKU that fails it can still be put in the cart, and the line comes back `is_purchasable: false` with a named code in its `issues` list (one of `SKU_NOT_FOUND`, `SKU_NOT_SEEDED`, `SKU_NOT_PUBLISHED`, `SKU_UNPRICED` or `PRICE_CHANGED`), which is the shape the approved `CartItem` DTO already carries. A silent false would tell the buyer nothing, and refusing the add would leave them holding a product page that says one thing and a cart that says another. The line cannot be priced into an order: the cart's `subtotal` is null while any line is unpurchasable. `publication_status` is the existing field, whose CHECK allows `draft`, `review`, `published` and `disabled`; "retired" in the first draft was a word for `disabled` and is now named as such. The column is a contract delta and needs its own acceptance, exactly like the `s40` narrowing in the F06 record.
 - The alternative, dropping the marker and making the rule price-based and owner-only, was rejected because it is a hole rather than a trade-off: any SKU that F10 ever activates would become buyable with no publication decision at all, which is the exact thing DG-01 exists to prevent.
 
 **Stages 3 to 5 are unblocked** on DR-SEED-001, DR-SEED-002 and DR-DLV-003, subject to that column being accepted.
@@ -54,7 +54,7 @@ A SKU starts as a draft and `current_price` starts null, and publication is DG-0
 | Operation | Method and path | What it does | Authorized by |
 |---|---|---|---|
 | `F03-API-009` | `POST /orders/{id}/payment-proof` | The customer uploads the transfer screenshot for their own order: one image, size and type checked, stored privately. | item 14 |
-| `F04-API-020` | `POST /admin/orders/{id}/confirm` | His confirmation, the only exit from `awaiting_customer_confirmation`. Owner-only, audited, idempotent. | item 12 |
+| `F04-API-020` | `POST /admin/orders/{id}/confirm` | His confirmation, the only exit from `created`. Owner-only, audited, idempotent. | item 12 |
 | `F04-API-021` | `GET /admin/orders/{id}/payment-proof/content` | Admin-only read of the stored screenshot. The customer sees their own upload in the order detail they already have (`F04-API-002`), so this needs no eighth identifier. | item 14 |
 | `F14-API-039` | `GET /admin/delivery-coverage` | The country and region tree with its switches. | item 10 |
 | `F14-API-040` | `PUT /admin/delivery-coverage` | Replaces the tree under an ETag, one audit event per changed switch. | item 10 |
@@ -64,7 +64,7 @@ A SKU starts as a draft and `current_price` starts null, and publication is DG-0
 | `F04-API-022` | `POST /admin/orders/{id}/mark-collected` | Records that the cash for a COD order was collected. Owner-only, audited, idempotent, and the only writer of `payment_state` on a COD order. | item 21, DR-PAY-COD-001 |
 | `F04-API-023` | `POST /admin/orders/{id}/return-received` | Records the physical return of a refused order with its outcome, `intact` or `damaged`. Owner-only, audited, idempotent. Stock moves through the existing adjustment path, never here. | item 22, DR-PAY-COD-002 |
 
-`F03-API-007` gains `payment_options` and a null `shipping_amount` in its response.
+`F03-API-007` gains `payment_options` and a null `shipping_amount` in its response. The approved `CheckoutPreview` DTO at S02 line 82 does not carry `payment_options`, so that field is this sequence's declared addition to the response; the amount field keeps the DTO's name, `delivery_fee`, and the `shipping_amount` used earlier in this paragraph is the same field under the name the schema uses.
 
 **How the three options meet the approved two-value enum.** `CheckoutPreviewInput` and `PlaceOrder` take `payment_method: enum(cod, online)` (S02 line 82), which is a settlement class, not a list of brands. The mapping is fixed and total:
 
@@ -89,11 +89,13 @@ So adding a fourth transfer option later is a row in `payment_options` and no co
 ## 7. Order lifecycle
 
 ```
-awaiting_customer_confirmation --(F04-API-020, owner only)--> confirmed
-awaiting_customer_confirmation --(F04-API-012, admin cancel)--> cancelled
+created --(F04-API-020, owner only)--> confirmed
+created --(F04-API-012, admin cancel)--> cancelled
 picking | packed | handed_to_carrier --(refused at the door)--> return_to_sender
 return_to_sender --(F04-API-023, owner only)--> return_in_progress
 ```
+
+A transfer order waits in `created` with `payment_state = pending`. The first draft of this section called that state `awaiting_customer_confirmation`, which is not an `order_state` value, so it is corrected here under the section 9a rule rather than kept as a name the contract does not have. A cash-on-delivery order never waits: one successful checkout confirms it (DR-GAP14-COD-001).
 
 Every name above is an approved value. `return_to_sender` and `return_in_progress` are `order_state` values (S01 line 699), and a refusal also moves `delivery_state.status` to `rts_pending`, then to `rts_received` when the goods are back (S01 line 851). The refusal edge starts from `picking`, `packed` or `handed_to_carrier`, not from `confirmed`, because a door refusal happens after the order left.
 
