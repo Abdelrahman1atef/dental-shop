@@ -676,6 +676,10 @@ final class F06CountMySqlTest extends TestCase
         $this->exchange('POST', self::BASE.'/auth/login',
             ['username' => $username, 'password' => self::PASSWORD])->assertOk();
         $challenge = $this->exchange('POST', self::BASE.'/auth/mfa/challenges')->assertOk()->json('data.challenge_id');
+        // The first sign-in already consumed this 30-second step; reopen it so the
+        // second sign-in is a fresh proof rather than a replay.
+        DB::table('auth_factors')->where('admin_user_id', $adminId)
+            ->update(['last_accepted_step' => intdiv(now()->timestamp, 30) - 1]);
         $this->exchange('POST', self::BASE.'/auth/mfa/challenges/'.$challenge.'/verify',
             ['proof' => AdminIdentity::totpForStep($secret, intdiv(now()->timestamp, 30))])->assertOk();
     }
