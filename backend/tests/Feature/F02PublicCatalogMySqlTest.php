@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
@@ -147,7 +148,7 @@ final class F02PublicCatalogMySqlTest extends TestCase
         $name = $overrides['name_en'] ?? 'Synthetic item';
 
         return (string) DB::table('skus')->insertGetId($overrides + ['sku_code' => 'SKU-'.strtoupper(bin2hex(random_bytes(4))),
-            'public_id' => (string) \Illuminate\Support\Str::ulid(), 'category_id' => $categoryId,
+            'public_id' => (string) Str::ulid(), 'category_id' => $categoryId,
             'name_ar' => $name, 'name_en' => $name, 'description_ar' => null, 'description_en' => null,
             'brand' => null, 'shade' => null, 'pack_variant' => 'box', 'pack_units' => null,
             'tracking_mode' => 'untracked', 'expiry_required' => false, 'min_remaining_days' => null,

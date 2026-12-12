@@ -3,8 +3,8 @@
 use App\Cart\CartController;
 use App\Catalog\CatalogEvidenceController;
 use App\Catalog\DraftCatalogController;
-use App\Checkout\CheckoutController;
 use App\Catalog\PublicCatalogController;
+use App\Checkout\CheckoutController;
 use App\Checkout\DeliveryAreasController;
 use App\Checkout\StorefrontTextController as PublicStorefrontTextController;
 use App\Identity\AdminIdentityController;
