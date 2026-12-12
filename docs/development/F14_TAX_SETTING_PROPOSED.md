@@ -21,7 +21,7 @@ admin_settings
   created_at, updated_at DATETIME(6)
   version INT UNSIGNED NOT NULL              CHECK version >= 1
   value JSON NOT NULL                        -- the setting's own shape, below
-  updated_by BIGINT UNSIGNED NOT NULL        FK admin_users RESTRICT
+  updated_by BIGINT UNSIGNED NULL            FK admin_users RESTRICT
 ```
 
 The `tax` value is a small object with its own constraints, checked by the service and by a JSON schema test rather than by a CHECK the database cannot express:
@@ -30,6 +30,8 @@ The `tax` value is a small object with its own constraints, checked by the servi
 - `rate_percent` — a decimal string with up to two fraction digits, `0` to `100`, or null when the rate is not decided yet.
 - `note` — up to 500 characters, optional.
 - `recorded_manually` — always `true`; it exists so the projection says out loud that nothing computes with this value.
+
+`updated_by` is nullable on purpose: the seeded row exists before anyone has written it, so a NOT NULL column would have needed a fabricated author. Every update sets it, and the tests assert the value.
 
 One row, keyed `tax`, so "in one place" is a database fact rather than a convention. A second row cannot exist, and the key CHECK makes the table refuse one. The cost of that choice is explicit: a second setting, such as the per-product override he deferred, arrives as a migration that rewrites the constraint, not as a row insert.
 
