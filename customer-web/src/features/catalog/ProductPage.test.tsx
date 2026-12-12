@@ -142,6 +142,50 @@ it("keeps the range until every axis is chosen", async () => {
   expect(screen.getByText("Choose an option")).toBeTruthy();
 });
 
+it("keeps every value of an axis visible, and only takes away the selectable ones", async () => {
+  await english();
+  const withLarge = [
+    variant("31", ["S", "صغير"], ["Blue", "أزرق"]),
+    variant("33", ["M", "وسط"], ["Blue", "أزرق"], { current_price: "185.00" }),
+    variant("35", ["L", "كبير"], ["Blue", "أزرق"], { current_price: "195.00" }),
+    variant("34", ["M", "وسط"], ["Pink", "وردي"], { current_price: "190.00" }),
+  ];
+  vi.spyOn(catalogApi, "product").mockResolvedValue({
+    status: 200,
+    body: {
+      status: true,
+      message: "",
+      data: {
+        ...detail,
+        price_to: "195.00",
+        variant_count: 4,
+        variants: withLarge,
+      },
+    },
+    etag: '"product-1-abc"',
+  } as never);
+
+  renderPage();
+  await screen.findByTestId("product-price");
+
+  const size = (name: string) =>
+    screen.getByRole("button", { name }) as HTMLButtonElement;
+  for (const name of ["S", "M", "L"]) {
+    expect(size(name).disabled).toBe(false);
+  }
+
+  // Only a size is chosen: L still exists in blue, so it stays selectable and
+  // the axis keeps its three values.
+  fireEvent.click(size("M"));
+  expect(size("L").disabled).toBe(false);
+
+  // Now the choice rules L out. It stays on screen, unselectable: an axis that
+  // changed shape as the buyer clicked would be worse than a struck-out value.
+  fireEvent.click(screen.getByRole("button", { name: "Pink" }));
+  expect(size("L")).toBeTruthy();
+  expect(size("L").disabled).toBe(true);
+});
+
 it("takes the value away that the rest of the choice leaves without a variant", async () => {
   await english();
   vi.spyOn(catalogApi, "product").mockResolvedValue({
