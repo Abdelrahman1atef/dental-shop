@@ -5,6 +5,8 @@
 - Added the Admin Web count workspace (`countsApi`, `CountsPanel`) with grant-gated controls.
 - Added unit coverage for the canonical projections and a Group('smoke') lifecycle test over real MySQL.
 - Architecture meta check now passes: the checker separates the manual Foundation gate from the declared push-triggered area gates while keeping the no-bypass, no-masking and no-no-op step rules on both.
+- `identity:bootstrap-preview-staff` provisions the two synthetic preview staff accounts (`preview.inventory`, `preview.checker`) with their count grants, idempotently and without resetting an existing password, because the owner account is refused on every F06 operation.
+- The admin session projection now carries a `count_access` block, so a staff account holding the count grants actually sees the count workspace.
 - Open for review on PR #3; nothing is merged to main. DEP-014 and every operational gate remain open; F06 is not DONE.
 
 ## 2026-12-10 — F06 Stage 2 finite design closure (PROPOSED)
