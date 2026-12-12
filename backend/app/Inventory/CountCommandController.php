@@ -18,6 +18,9 @@ final class CountCommandController
 
     private const CHECKER = ['PERM-11'];
 
+    // F06-013 is the one count command a stock checker may also make.
+    private const RECOUNTER = ['PERM-10', 'PERM-11'];
+
     public function __construct(private readonly PurchasingAuthorization $authorization,
         private readonly CountCommandService $commands) {}
 
@@ -46,11 +49,11 @@ final class CountCommandController
         $this->noQuery($request);
         $input = $this->recountInput(IdentityInput::read($request, 65536));
         $key = $this->key($request);
-        [$user] = $this->authorization->authorize($request, 'F06-API-013', self::MAKER);
+        [$user] = $this->authorization->authorize($request, 'F06-API-013', self::RECOUNTER);
         $etag = $this->precondition($request, 'stock-count');
 
         return $this->respond($this->commands->recount($id, $input, $etag, $key, (string) $user->id,
-            fn () => $this->authorization->authorize($request, 'F06-API-013', self::MAKER),
+            fn () => $this->authorization->authorize($request, 'F06-API-013', self::RECOUNTER),
             (string) ($request->attributes->get('requestId') ?? '')));
     }
 

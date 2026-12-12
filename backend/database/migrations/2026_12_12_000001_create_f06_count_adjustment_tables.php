@@ -224,7 +224,6 @@ return new class extends Migration
               stock_count_line_id BIGINT UNSIGNED NOT NULL,
               outcome VARCHAR(20) NOT NULL,
               adjustment_id BIGINT UNSIGNED NULL,
-              dispute_event_id BIGINT UNSIGNED NULL,
               checker_id BIGINT UNSIGNED NOT NULL,
               reason VARCHAR(500) NOT NULL,
               operation_key VARCHAR(120) NOT NULL,
@@ -232,13 +231,11 @@ return new class extends Migration
               UNIQUE KEY stock_count_line_outcomes_operation_key (operation_key),
               FOREIGN KEY (stock_count_line_id) REFERENCES stock_count_lines(id) ON DELETE RESTRICT,
               FOREIGN KEY (adjustment_id) REFERENCES stock_adjustments(id) ON DELETE RESTRICT,
-              FOREIGN KEY (dispute_event_id) REFERENCES stock_count_dispute_events(id) ON DELETE RESTRICT,
               FOREIGN KEY (checker_id) REFERENCES admin_users(id) ON DELETE RESTRICT,
               CHECK (outcome IN ('no_op','posted','rejected')),
               CHECK (reason <> ''),
-              CHECK ((outcome = 'no_op' AND adjustment_id IS NULL AND dispute_event_id IS NULL)
-                OR (outcome = 'posted' AND adjustment_id IS NOT NULL AND dispute_event_id IS NULL)
-                OR (outcome = 'rejected' AND adjustment_id IS NOT NULL AND dispute_event_id IS NULL))
+              CHECK ((outcome = 'no_op' AND adjustment_id IS NULL)
+                OR (outcome IN ('posted','rejected') AND adjustment_id IS NOT NULL))
             ) ENGINE=InnoDB
             SQL);
     }

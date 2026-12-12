@@ -459,10 +459,14 @@ final class CountCommandService
             $this->beginIntent($scope, 'F06-API-022', $key, $hash);
             [$user] = $reauthorize();
             abort_unless((string) $user->id === $actorId, 401);
+            // Resolve locks the count root before the line, the same order every other
+            // count command takes, so two commands cannot deadlock across the pair.
+            $peek = DB::table('stock_count_lines')->where('id', $lineId)->first();
+            abort_unless($peek, 404);
+            $count = DB::table('stock_counts')->where('id', $peek->stock_count_id)->lockForUpdate()->first();
+            abort_unless($count, 404);
             $line = DB::table('stock_count_lines')->where('id', $lineId)->lockForUpdate()->first();
             abort_unless($line, 404);
-            $count = DB::table('stock_counts')->where('id', $line->stock_count_id)->lockForUpdate()->first();
-            abort_unless($count, 404);
             if (hash_equals(CountProjection::countEtag((string) $count->id, (int) $count->version), $etag) === false) {
                 $this->error(412, 'VERSION_CONFLICT');
             }
@@ -558,14 +562,13 @@ final class CountCommandService
                 $balance = $this->lockedBalance((string) $line->lot_id);
                 $observed = $line->recount_qty === null ? (int) $line->counted_qty : (int) $line->recount_qty;
                 if ($posted !== null) {
-                    $outcomes[] = ['line' => $line, 'outcome' => 'posted', 'adjustment' => $posted->id, 'dispute' => null];
+                    $outcomes[] = ['line' => $line, 'outcome' => 'posted', 'adjustment' => $posted->id];
                 } elseif ($rejected !== null) {
                     // A rejected correction is recorded as rejected; the remaining variance
                     // stays in the ledger and blocks nothing. No count-level stock hold exists.
-                    $outcomes[] = ['line' => $line, 'outcome' => 'rejected', 'adjustment' => $rejected->id,
-                        'dispute' => null];
+                    $outcomes[] = ['line' => $line, 'outcome' => 'rejected', 'adjustment' => $rejected->id];
                 } elseif ($observed === (int) $balance->{$line->bucket.'_qty'}) {
-                    $outcomes[] = ['line' => $line, 'outcome' => 'no_op', 'adjustment' => null, 'dispute' => null];
+                    $outcomes[] = ['line' => $line, 'outcome' => 'no_op', 'adjustment' => null];
                 } else {
                     $this->error(409, 'INVALID_STATE_TRANSITION');
                 }
@@ -575,7 +578,7 @@ final class CountCommandService
             foreach ($outcomes as $outcome) {
                 DB::table('stock_count_line_outcomes')->insert(['created_at' => $now,
                     'stock_count_line_id' => $outcome['line']->id, 'outcome' => $outcome['outcome'],
-                    'adjustment_id' => $outcome['adjustment'], 'dispute_event_id' => $outcome['dispute'],
+                    'adjustment_id' => $outcome['adjustment'],
                     'checker_id' => $user->id, 'reason' => $input['reason'],
                     'operation_key' => 'F06-API-015:'.$key.':'.$outcome['line']->id]);
             }
@@ -690,7 +693,9 @@ final class CountCommandService
             $this->error(409, 'IDEMPOTENCY_CONFLICT');
         }
 
-        abort_unless($record->state === 'processing' && (int) $inserted === 1, 409, 'REQUEST_IN_PROGRESS');
+        if ($record->state !== 'processing' || (int) $inserted !== 1) {
+            $this->error(409, 'REQUEST_IN_PROGRESS');
+        }
     }
 
     private function completeIntent(string $scope, string $operation, string $key, array $result): void
