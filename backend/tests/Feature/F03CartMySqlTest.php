@@ -1,0 +1,232 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Identity\Customer\CustomerFirebaseAuth;
+use App\Identity\Customer\FirebasePrincipal;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\Group;
+use Tests\TestCase;
+
+/**
+ * The cart (F03-API-001 to 004) against the isolated MySQL 8.4 profile.
+ *
+ * The rules under test are the ones the design promised: one active cart per
+ * customer, absolute quantities, a version tag on every write, and the price the
+ * buyer actually saw kept so a change needs their assent (BR-011, FR-ORD-007).
+ */
+final class F03CartMySqlTest extends TestCase
+{
+    private string $handle;
+
+    private string $csrf = 'synthetic-csrf-token-for-the-cart-suite';
+
+    private string $customerId;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        if (getenv('DENTAL_MYSQL_TEST') !== '1') {
+            $this->markTestSkipped('Set the explicitly verified isolated MySQL 8.4 test profile.');
+        }
+        $this->assertSame('mysql', DB::getDriverName());
+        config(['app.key' => 'base64:'.base64_encode(str_repeat('c', 32)), 'cache.default' => 'array']);
+        DB::beginTransaction();
+        $this->fakeFirebase();
+        $this->signIn();
+    }
+
+    protected function tearDown(): void
+    {
+        DB::rollBack();
+        parent::tearDown();
+    }
+
+    public function test_a_customer_with_no_cart_reads_null(): void
+    {
+        $this->get('/api/v1/cart', $this->headers())->assertOk()->assertJsonPath('data', null);
+    }
+
+    public function test_opening_a_cart_twice_returns_the_same_one(): void
+    {
+        $first = $this->get('/api/v1/cart', $this->headers());
+        $this->post('/api/v1/cart', [], $this->headers())->assertStatus(201)->assertJsonPath('data.version', 1);
+        $this->post('/api/v1/cart', [], $this->headers())->assertOk();
+
+        self::assertSame(1, DB::table('carts')->where('customer_id', $this->customerId)->count(),
+            'A second open returns the active cart rather than creating another.');
+        self::assertNull($first->json('data'));
+    }
+
+    public function test_quantity_is_absolute_not_incremental(): void
+    {
+        $this->post('/api/v1/cart', [], $this->headers());
+        $sku = $this->seededSku();
+        $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 2], $this->headers())->assertOk()->assertJsonPath('data.items.0.quantity', 2);
+        $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 5], $this->headers())->assertOk()->assertJsonPath('data.items.0.quantity', 5);
+    }
+
+    public function test_a_sku_that_did_not_come_from_the_seed_is_not_purchasable(): void
+    {
+        $this->post('/api/v1/cart', [], $this->headers());
+        $sku = $this->seededSku(seed: false);
+        $line = $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 1], $this->headers())->assertOk()->json('data.items.0');
+
+        self::assertFalse($line['is_purchasable']);
+        self::assertSame(['SKU_NOT_SEEDED'], $line['issues']);
+    }
+
+    public function test_an_unpublished_sku_is_not_purchasable(): void
+    {
+        $this->post('/api/v1/cart', [], $this->headers());
+        $sku = $this->seededSku(published: false);
+        $line = $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 1], $this->headers())->assertOk()->json('data.items.0');
+
+        self::assertFalse($line['is_purchasable']);
+        self::assertSame(['SKU_NOT_PUBLISHED'], $line['issues']);
+    }
+
+    public function test_a_changed_price_needs_the_buyers_assent(): void
+    {
+        $this->post('/api/v1/cart', [], $this->headers());
+        $sku = $this->seededSku(price: '100.00');
+        $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 2], $this->headers())->assertOk()
+            ->assertJsonPath('data.items.0.last_seen_unit_price', '100.00');
+        DB::table('skus')->where('id', $sku)->update(['current_price' => '120.00']);
+
+        $line = $this->get('/api/v1/cart', $this->headers())->assertOk()->json('data.items.0');
+        self::assertTrue($line['requires_assent']);
+        self::assertFalse($line['is_purchasable'], 'A price that moved under the buyer is not silently accepted.');
+        self::assertSame('100.00', $line['last_seen_unit_price']);
+        self::assertSame(['PRICE_CHANGED'], $line['issues']);
+
+        $assented = $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 2, 'assent' => true], $this->headers())
+            ->assertOk()->json('data.items.0');
+        self::assertFalse($assented['requires_assent']);
+        self::assertTrue($assented['is_purchasable']);
+        self::assertSame('120.00', $assented['last_seen_unit_price']);
+    }
+
+    public function test_a_stale_tag_is_refused_and_changes_nothing(): void
+    {
+        $this->post('/api/v1/cart', [], $this->headers());
+        $sku = $this->seededSku();
+        $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 1], $this->headers())->assertOk();
+
+        $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 9], $this->headers(['HTTP_IF_MATCH' => '"v1-cart"']))
+            ->assertStatus(412);
+        self::assertSame(1, (int) DB::table('cart_lines')->where('sku_id', $sku)->value('quantity'));
+    }
+
+    public function test_removing_a_line_that_is_not_there_is_a_404(): void
+    {
+        $this->post('/api/v1/cart', [], $this->headers());
+        $sku = $this->seededSku();
+        $this->delete('/api/v1/cart/items/'.$sku, $this->headers())->assertStatus(404);
+        $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 1], $this->headers())->assertOk();
+        $this->delete('/api/v1/cart/items/'.$sku, $this->headers())->assertOk()->assertJsonPath('data.items', []);
+    }
+
+    #[Group('smoke')]
+    public function test_cart_smoke(): void
+    {
+        $this->post('/api/v1/cart', [], $this->headers())->assertStatus(201);
+        $sku = $this->seededSku(price: '250.00');
+        $cart = $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 3], $this->headers())->assertOk()->json('data');
+
+        self::assertTrue($cart['items'][0]['is_purchasable']);
+        self::assertSame('750.00', $cart['subtotal']);
+        $read = $this->get('/api/v1/cart', $this->headers())->assertOk();
+        self::assertSame($cart['subtotal'], $read->json('data.subtotal'));
+    }
+
+    private function fakeFirebase(): void
+    {
+        $principal = new FirebasePrincipal('synthetic-project', 'synthetic-uid', 'cart@example.test',
+            'cart@example.test', true, false, 'password', now()->timestamp - 60, now()->timestamp - 30);
+        $this->app->instance(CustomerFirebaseAuth::class, new class($principal) implements CustomerFirebaseAuth
+        {
+            public function __construct(private readonly FirebasePrincipal $principal) {}
+
+            public function verifyIdToken(string $token): FirebasePrincipal
+            {
+                return $this->principal;
+            }
+
+            public function verifySessionCookie(string $cookie): FirebasePrincipal
+            {
+                return $this->principal;
+            }
+
+            public function createSessionCookie(string $idToken, int $ttlSeconds): string
+            {
+                return 'synthetic-session-cookie';
+            }
+        });
+    }
+
+    private function signIn(): void
+    {
+        $now = now();
+        $this->customerId = (string) DB::table('customers')->insertGetId(['public_id' => (string) Str::ulid(),
+            'firebase_project_id' => 'synthetic-project', 'firebase_uid' => 'synthetic-uid',
+            'email' => 'cart@example.test', 'mobile' => '201022322742', 'status' => 'active', 'version' => 1,
+            'auth_version' => 1, 'created_at' => $now, 'updated_at' => $now]);
+        $this->handle = bin2hex(random_bytes(32));
+        DB::table('customer_web_sessions')->insert(['handle_hash' => hash('sha256', $this->handle),
+            'customer_id' => $this->customerId,
+            'firebase_session_cookie_ciphertext' => Crypt::encryptString('synthetic-session-cookie'),
+            'csrf_hash' => hash('sha256', $this->csrf), 'auth_version' => 1, 'created_at' => $now,
+            'expires_at' => $now->copy()->addHour()]);
+    }
+
+    private function seededSku(bool $seed = true, bool $published = true, string $price = '100.00'): string
+    {
+        $categoryId = DB::table('categories')->insertGetId(['code' => 'cat-'.Str::lower(Str::random(6)),
+            'name_ar' => 'تصنيف', 'name_en' => 'Category', 'status' => 'draft', 'version' => 1,
+            'created_at' => now(), 'updated_at' => now()]);
+
+        return (string) DB::table('skus')->insertGetId(['category_id' => $categoryId,
+            'sku_code' => 'SKU-'.Str::upper(Str::random(8)), 'public_id' => (string) Str::ulid(),
+            'name_ar' => 'منتج', 'name_en' => 'Product', 'pack_variant' => 'box',
+            'tracking_mode' => 'untracked', 'expiry_required' => false,
+            'publication_status' => $published ? 'published' : 'draft',
+            'seed_batch' => $seed ? 'seed-2026-12-12' : null,
+            'current_price' => $price, 'currency' => 'EGP', 'version' => 1,
+            'created_at' => now(), 'updated_at' => now()]);
+    }
+
+    private function headers(array $extra = []): array
+    {
+        return $extra + ['HTTP_ORIGIN' => (string) config('customer_identity.web_origin'),
+            'HTTP_ACCEPT' => 'application/json', 'HTTP_X_CUSTOMER_CSRF' => $this->csrf,
+            'CONTENT_TYPE' => 'application/json'];
+    }
+
+    protected function get($uri, array $headers = [], $cookies = []): TestResponse
+    {
+        return parent::get($uri, $headers, $cookies + [config('customer_identity.session_cookie') => $this->handle,
+            config('customer_identity.csrf_cookie') => $this->csrf]);
+    }
+
+    protected function post($uri, array $data = [], array $headers = [], $cookies = []): TestResponse
+    {
+        return parent::post($uri, $data, $headers, $cookies + [config('customer_identity.session_cookie') => $this->handle,
+            config('customer_identity.csrf_cookie') => $this->csrf]);
+    }
+
+    protected function put($uri, array $data = [], array $headers = [], $cookies = []): TestResponse
+    {
+        return parent::put($uri, $data, $headers, $cookies + [config('customer_identity.session_cookie') => $this->handle,
+            config('customer_identity.csrf_cookie') => $this->csrf]);
+    }
+
+    protected function delete($uri, array $headers = [], $data = [], $cookies = []): TestResponse
+    {
+        return parent::delete($uri, $headers, $data, $cookies + [config('customer_identity.session_cookie') => $this->handle,
+            config('customer_identity.csrf_cookie') => $this->csrf]);
+    }
+}
