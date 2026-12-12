@@ -253,7 +253,7 @@ final class F07LandedCostMySqlTest extends TestCase
             'provided_by_admin_id' => $adminId, 'source_label' => 'Synthetic freight invoice',
         ]);
         $session = DB::table('admin_sessions')->where('admin_user_id', $adminId)->whereNull('revoked_at')
-            ->orderByDesc('id')->first();
+            ->where('stage', 'active')->orderByDesc('issued_at')->first();
         DB::table('procurement_evidence_staging')->insert([
             'created_at' => $createdAt, 'evidence_id' => $evidenceId, 'handle_hash' => random_bytes(32),
             'actor_admin_id' => $adminId, 'session_binding' => $binding ?? $session->handle_hash,
@@ -267,7 +267,8 @@ final class F07LandedCostMySqlTest extends TestCase
 
     private function lastAdminId(): string
     {
-        return (string) DB::table('admin_sessions')->whereNull('revoked_at')->orderByDesc('id')->value('admin_user_id');
+        return (string) DB::table('admin_sessions')->whereNull('revoked_at')->whereNotNull('admin_user_id')
+            ->orderByDesc('issued_at')->value('admin_user_id');
     }
 
     private function fixture(): void
