@@ -64,7 +64,7 @@ A SKU starts as a draft and `current_price` starts null, and publication is DG-0
 | `F04-API-022` | `POST /admin/orders/{id}/mark-collected` | Records that the cash for a COD order was collected. Owner-only, audited, idempotent, and the only writer of `payment_state` on a COD order. | item 21, DR-PAY-COD-001 |
 | `F04-API-023` | `POST /admin/orders/{id}/return-received` | Records the physical return of a refused order with its outcome, `intact` or `damaged`. Owner-only, audited, idempotent. Stock moves through the existing adjustment path, never here. | item 22, DR-PAY-COD-002 |
 
-`F03-API-007` gains `payment_options` and a null `shipping_amount` in its response.
+`F03-API-007` gains `payment_options` and a null `shipping_amount` in its response. The approved `CheckoutPreview` DTO at S02 line 82 does not carry `payment_options`, so that field is this sequence's declared addition to the response; the amount field keeps the DTO's name, `delivery_fee`, and the `shipping_amount` used earlier in this paragraph is the same field under the name the schema uses.
 
 **How the three options meet the approved two-value enum.** `CheckoutPreviewInput` and `PlaceOrder` take `payment_method: enum(cod, online)` (S02 line 82), which is a settlement class, not a list of brands. The mapping is fixed and total:
 

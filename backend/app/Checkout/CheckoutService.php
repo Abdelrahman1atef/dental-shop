@@ -67,12 +67,19 @@ final class CheckoutService
         if ($region === null) {
             $issues[] = self::issue('DELIVERY_AREA_UNAVAILABLE', null, 'region_code');
         }
+        foreach (self::batchTracked($items) as $skuId) {
+            // The placement refuses these too, so the preview must not promise a
+            // quote the buyer cannot use: can_place_order is the field that
+            // answers whether an order could be placed.
+            $issues[] = self::issue('STOCK_TRACKING_UNSUPPORTED', $skuId, 'sku_id');
+        }
 
         $subtotal = $cartView['subtotal'];
         $canPlace = $issues === [] && $subtotal !== null;
-        $quote = $canPlace ? CheckoutQuote::issue(['cart_version' => (int) $cart->version,
-            'payment_method' => $input['payment_method'],
-            'address_digest' => self::digest($input['address']), 'subtotal' => (string) $subtotal]) : null;
+        $quote = $canPlace ? CheckoutQuote::issue(['customer_id' => $customerId, 'cart_id' => (string) $cart->id,
+            'cart_version' => (int) $cart->version, 'payment_method' => $input['payment_method'],
+            'address_hash' => self::digest($input['address']),
+            'price_hash' => self::priceHash($items, (string) $subtotal)]) : null;
 
         return ['cart_version' => (int) $cart->version, 'quote_token' => $quote['quote_token'] ?? null,
             'quote_expires_at' => $quote['quote_expires_at'] ?? null, 'items' => $items,
@@ -139,7 +146,9 @@ final class CheckoutService
     {
         $quote = CheckoutQuote::read($input['quote_token']);
         if ($quote === null || $quote['payment_method'] !== $input['payment_method']
-            || hash_equals((string) $quote['address_digest'], self::digest($input['address'])) === false) {
+            || (string) $quote['customer_id'] !== $customerId
+            || hash_equals((string) $quote['address_hash'], self::digest($input['address'])) === false
+            || ($quote['policy_version'] ?? null) !== CheckoutQuote::POLICY_VERSION) {
             self::refuse(422, 'QUOTE_INVALID');
         }
         $region = self::openRegion($input['address']['region_code']);
@@ -153,23 +162,31 @@ final class CheckoutService
                 ->where('state', 'active')->lockForUpdate()->first();
             abort_unless($cart, 404);
             if ((int) $cart->version !== (int) $quote['cart_version']
-                || (int) $cart->version !== $input['cart_version']) {
+                || (int) $cart->version !== $input['cart_version']
+                || (string) $quote['cart_id'] !== (string) $cart->id) {
                 self::refuse(409, 'CART_VERSION_CONFLICT');
             }
 
+            // The version check above and this issue check are what keep the
+            // promise that the total is still the quoted total: a line that moved
+            // in price, lost its publication or needs assent is an issue, and the
+            // subtotal is null as soon as any line is unpurchasable.
             $view = CartProjection::cart($cart);
             foreach ($view['items'] as $item) {
-                // The refusal names the reason, so the client can tell a buyer to
-                // re-confirm a price rather than only telling them to reload.
-                if ($item['is_purchasable'] === false || $item['issues'] !== []) {
-                    self::refuse(409, (string) ($item['issues'][0] ?? 'CART_VERSION_CONFLICT'));
+                if ($item['issues'] === [] && $item['is_purchasable']) {
+                    continue;
                 }
-                if ($item['unit_price'] !== $item['last_seen_unit_price']) {
-                    self::refuse(409, 'PRICE_CHANGED');
+                // A price conflict has its own code, because the buyer's next move
+                // is a fresh preview and a new assent, not a reload (SC-04).
+                if (in_array('PRICE_CHANGED', $item['issues'], true)
+                    || $item['unit_price'] !== $item['last_seen_unit_price']) {
+                    self::refuse(409, 'PRICE_CHANGED_RECONFIRM');
                 }
+                self::refuse(409, (string) ($item['issues'][0] ?? 'CART_VERSION_CONFLICT'));
             }
-            if ($view['subtotal'] === null || $view['subtotal'] !== (string) $quote['subtotal']) {
-                self::refuse(409, 'CART_VERSION_CONFLICT');
+            if ($view['subtotal'] === null
+                || hash_equals((string) $quote['price_hash'], self::priceHash($view['items'], (string) $view['subtotal'])) === false) {
+                self::refuse(409, 'PRICE_CHANGED_RECONFIRM');
             }
 
             $skus = DB::table('skus')->whereIn('id', array_column($view['items'], 'sku_id'))->get()->keyBy('id');
@@ -257,7 +274,22 @@ final class CheckoutService
     private function writeProof(string $customerId, string $orderId, UploadedFile $file, string $contents,
         string $sha256): array
     {
-        $proofId = DB::transaction(function () use ($customerId, $orderId, $file, $contents, $sha256): int {
+        $key = null;
+        try {
+            return $this->storeProof($customerId, $orderId, $file, $contents, $sha256, $key);
+        } catch (\Throwable $exception) {
+            if ($key !== null) {
+                Storage::disk('catalog_private')->delete($key);
+            }
+            throw $exception;
+        }
+    }
+
+    /** @return array{body:array,status:int,etag:string,result_id:string} */
+    private function storeProof(string $customerId, string $orderId, UploadedFile $file, string $contents,
+        string $sha256, ?string &$key): array
+    {
+        $proofId = DB::transaction(function () use ($customerId, $orderId, $file, $contents, $sha256, &$key): int {
             $order = DB::table('orders')->where('id', $orderId)->where('customer_id', $customerId)->lockForUpdate()->first();
             abort_if($order === null, 404);
             if ($order->payment_method !== 'online' || $order->order_state !== 'created') {
@@ -296,6 +328,40 @@ final class CheckoutService
     {
         abort(response()->json(['status' => false, 'message' => __('api.'.$code),
             'code' => $code, 'data' => null], $status)->header('Cache-Control', 'no-store'));
+    }
+
+    /**
+     * The SKUs in the cart that are tracked in batches, which placement refuses
+     * because a reservation needs a lot and that table is not built yet.
+     *
+     * @param  list<array<string,mixed>>  $items
+     * @return list<string>
+     */
+    private static function batchTracked(array $items): array
+    {
+        if ($items === []) {
+            return [];
+        }
+        $tracked = DB::table('skus')->whereIn('id', array_column($items, 'sku_id'))
+            ->where('tracking_mode', 'batch')->pluck('id')->all();
+
+        return array_values(array_map(static fn (mixed $id): string => (string) $id, $tracked));
+    }
+
+    /**
+     * A hash of the whole price breakdown the quote was issued against: every
+     * line at its unit price and quantity, and the totals. R05 binds this so a
+     * quote cannot be replayed against a differently priced cart.
+     *
+     * @param  list<array<string,mixed>>  $items
+     */
+    private static function priceHash(array $items, string $subtotal): string
+    {
+        $facts = array_map(static fn (array $item): string => $item['sku_id'].':'.$item['unit_price'].':'.$item['quantity'],
+            $items);
+        sort($facts);
+
+        return hash('sha256', json_encode([CheckoutQuote::POLICY_VERSION, $facts, $subtotal], JSON_THROW_ON_ERROR));
     }
 
     /** @param array<string,mixed> $address */

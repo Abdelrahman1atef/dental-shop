@@ -191,7 +191,7 @@ final class F03CheckoutMySqlTest extends TestCase
         $token = $this->quote();
         DB::table('skus')->where('id', $sku)->update(['current_price' => '120.00']);
 
-        $this->place($token)->assertStatus(409)->assertJsonPath('code', 'PRICE_CHANGED');
+        $this->place($token)->assertStatus(409)->assertJsonPath('code', 'PRICE_CHANGED_RECONFIRM');
         self::assertSame(0, DB::table('orders')->count(), 'Nothing is written for a price the buyer did not assent to.');
     }
 
@@ -282,6 +282,41 @@ final class F03CheckoutMySqlTest extends TestCase
     public function test_an_order_that_is_not_the_buyers_is_a_404(): void
     {
         $this->upload('999999999', (string) Str::uuid())->assertStatus(404);
+    }
+
+
+    public function test_a_batch_tracked_cart_gets_no_quote(): void
+    {
+        $this->cartWith(['quantity' => 1], tracking: 'batch');
+
+        $preview = $this->preview()->assertOk()->json('data');
+
+        self::assertFalse($preview['can_place_order'], 'The preview must not promise a quote the placement refuses.');
+        self::assertNull($preview['quote_token']);
+        self::assertSame(['STOCK_TRACKING_UNSUPPORTED'], array_column($preview['issues'], 'code'));
+    }
+
+    public function test_an_expired_quote_is_refused(): void
+    {
+        $this->cartWith(['quantity' => 1]);
+        $token = $this->quote();
+
+        $this->travel(6)->minutes();
+
+        $this->place($token)->assertStatus(422)->assertJsonPath('code', 'QUOTE_INVALID');
+        self::assertSame(0, DB::table('orders')->count());
+    }
+
+    public function test_an_oversized_screenshot_is_refused(): void
+    {
+        $orderId = $this->transferOrder();
+        $big = UploadedFile::fake()->create('receipt.png', 6000, 'image/png');
+
+        $this->call('POST', '/api/v1/orders/'.$orderId.'/payment-proof', [], $this->cookies(),
+            ['file' => $big], $this->server(['CONTENT_TYPE' => 'multipart/form-data; boundary=synthetic',
+                'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()]), null)
+            ->assertStatus(413)->assertJsonPath('code', 'FILE_TOO_LARGE');
+        self::assertSame(0, DB::table('order_payment_proofs')->count());
     }
 
     #[Group('smoke')]

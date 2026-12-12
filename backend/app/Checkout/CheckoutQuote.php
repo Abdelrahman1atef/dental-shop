@@ -2,34 +2,48 @@
 
 namespace App\Checkout;
 
-use Illuminate\Support\Str;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Crypt;
 
 /**
- * The signed quote a buyer consents to when they place an order (F03-API-007 to
- * 008).
+ * The quote token a buyer consents to when they place an order (F03-API-007 to
+ * 008), as R05 and S03 require it.
  *
- * The token is what makes "pressing checkout consents to the signed quote"
- * literal: it carries the cart version, the payment method, the address digest
- * and the subtotal that were shown, so a placement can refuse a quote that no
- * longer matches the cart instead of quietly charging a different number.
+ * Laravel's authenticated encryption, not a hand-rolled MAC: the contract names
+ * `Crypt`, and the token has to be both tamper-evident and opaque. It carries the
+ * customer and the cart it was issued for, the cart version, the payment method,
+ * a hash of the normalized address, a hash of the whole price breakdown and the
+ * policy version it was priced under, plus when it was issued and when it
+ * expires. No personal data goes in it in the clear, and there is no quote table:
+ * the server recomputes from the cart and refuses a token that no longer matches.
  *
- * The lifetime is fifteen minutes, the same hold the approved contract gives an
- * electronic payment attempt; nothing in this sequence names a longer one.
+ * Five minutes, the initial validity R05 names. That number is engineering's
+ * rather than a business rule, and it is deliberately not the fifteen-minute
+ * online reservation clock, which starts at placement and governs stock.
  */
 final class CheckoutQuote
 {
-    public const int LIFETIME_SECONDS = 900;
+    public const int LIFETIME_SECONDS = 300;
 
-    /** @param array{cart_version:int,payment_method:string,address_digest:string,subtotal:string} $facts */
+    public const string POLICY_VERSION = 'checkout-pilot-1';
+
+    /**
+     * @param  array{customer_id:string,cart_id:string,cart_version:int,payment_method:string,
+     *               address_hash:string,price_hash:string}  $facts
+     * @return array{quote_token:string,quote_expires_at:string}
+     */
     public static function issue(array $facts): array
     {
         $expiresAt = now()->addSeconds(self::LIFETIME_SECONDS);
-        $payload = ['v' => 1, 'cart_version' => $facts['cart_version'], 'payment_method' => $facts['payment_method'],
-            'address_digest' => $facts['address_digest'], 'subtotal' => $facts['subtotal'], 'currency' => 'EGP',
-            'exp' => $expiresAt->getTimestamp(), 'nonce' => (string) Str::ulid()];
-        $json = json_encode($payload, JSON_THROW_ON_ERROR);
+        $payload = ['v' => 1, 'customer_id' => $facts['customer_id'], 'cart_id' => $facts['cart_id'],
+            'cart_version' => $facts['cart_version'], 'payment_method' => $facts['payment_method'],
+            'address_hash' => $facts['address_hash'], 'price_hash' => $facts['price_hash'],
+            'policy_version' => self::POLICY_VERSION, 'issued_at' => now()->getTimestamp(),
+            'exp' => $expiresAt->getTimestamp()];
 
-        return ['quote_token' => self::encode($json).'.'.self::sign($json), 'quote_expires_at' => $expiresAt->toIso8601String()];
+        return ['quote_token' => Crypt::encryptString(json_encode($payload, JSON_THROW_ON_ERROR)),
+            'quote_expires_at' => Carbon::createFromTimestamp($expiresAt->getTimestamp(), 'UTC')
+                ->format('Y-m-d\TH:i:s.u\Z')];
     }
 
     /**
@@ -40,12 +54,9 @@ final class CheckoutQuote
      */
     public static function read(string $token): ?array
     {
-        $parts = explode('.', $token);
-        if (count($parts) !== 2) {
-            return null;
-        }
-        $json = self::decode($parts[0]);
-        if ($json === null || ! hash_equals(self::sign($json), $parts[1])) {
+        try {
+            $json = Crypt::decryptString($token);
+        } catch (\Throwable) {
             return null;
         }
         $payload = json_decode($json, true);
@@ -57,27 +68,5 @@ final class CheckoutQuote
         }
 
         return $payload;
-    }
-
-    private static function sign(string $json): string
-    {
-        return self::encode(hash_hmac('sha256', 'checkout-quote.'.$json, self::key(), true));
-    }
-
-    private static function key(): string
-    {
-        return (string) config('app.key');
-    }
-
-    private static function encode(string $raw): string
-    {
-        return rtrim(strtr(base64_encode($raw), '+/', '-_'), '=');
-    }
-
-    private static function decode(string $encoded): ?string
-    {
-        $raw = base64_decode(strtr($encoded, '-_', '+/'), true);
-
-        return $raw === false ? null : $raw;
     }
 }
