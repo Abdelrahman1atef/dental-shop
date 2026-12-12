@@ -9,6 +9,7 @@ use App\Identity\Customer\CustomerIdentityController;
 use App\Identity\Customer\ResolveFirebaseIdentity;
 use App\Inventory\CountCommandController;
 use App\Inventory\CountReadController;
+use App\Inventory\LandedCostController;
 use App\Inventory\ReceivingCommandController;
 use App\Inventory\ReceivingReadController;
 use App\Purchasing\DistributorController;
@@ -112,6 +113,10 @@ if (app()->environment('testing') && config('admin_identity.enabled')) {
         Route::get('stock-counts/{id}', 'count')->whereNumber('id')->name('F06-API-011');
         Route::get('stock-adjustments', 'adjustments')->name('F06-API-016');
         Route::get('stock-adjustments/{id}', 'adjustment')->whereNumber('id')->name('F06-API-017');
+    });
+    Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(LandedCostController::class)->group(function (): void {
+        Route::get('landed-costs', 'index')->name('F07-API-018');
+        Route::post('landed-costs', 'store')->name('F07-API-019');
     });
     Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(DistributorQuoteController::class)->group(function (): void {
         Route::get('distributor-quotes/compare', 'compare')->name('F07-API-009');

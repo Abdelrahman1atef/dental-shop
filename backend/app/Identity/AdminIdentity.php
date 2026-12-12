@@ -61,6 +61,8 @@ final class AdminIdentity
         'F07-API-015' => ['PERM-07'],
         'F07-API-016' => ['PERM-07'],
         'F07-API-017' => ['PERM-06', 'PERM-07'],
+        'F07-API-018' => ['PERM-F07-LANDED-COST-READ'],
+        'F07-API-019' => ['PERM-F07-LANDED-COST-WRITE'],
         'F14-API-016' => ['PERM-06', 'PERM-07'],
         'F14-API-017' => ['PERM-06', 'PERM-07'],
     ];
@@ -368,6 +370,9 @@ final class AdminIdentity
             // Either source permission is sufficient within one active role;
             // currentPurchasingGrant keeps that OR from crossing role rows.
             'po_commitment' => [['PERM-06', 'PERM-07'], 'F07-API-011'],
+            // Landed cost evidence is staged by whoever may capture a cost and read
+            // back by whoever may list costs; neither reuses the quote permissions.
+            'landed_cost_document' => ['PERM-F07-LANDED-COST-WRITE', 'F07-API-018'],
         ];
         $result = ['F14-API-034' => [], 'F14-API-035' => [], 'F14-API-036' => []];
         foreach ($types as $type => [$permissions, $parentRead]) {
