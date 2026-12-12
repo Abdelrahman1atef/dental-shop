@@ -87,11 +87,13 @@ export function DeliveryCoveragePanel({
         await onAuthorizationFailure?.();
         return;
       }
+      // A stale ETag is 412 VERSION_CONFLICT here: these endpoints write no
+      // idempotency record, so 409 never reaches them.
       setError(
-        failure instanceof ApiError && failure.status === 409
+        failure instanceof ApiError && failure.status === 412
           ? t(
-              "Someone else changed these areas. Reload before saving again.",
-              "غيّر شخص آخر هذه المناطق. أعد التحميل قبل الحفظ مرة أخرى.",
+              "Someone else changed these areas. Reload the page before saving again.",
+              "غيّر شخص آخر هذه المناطق. أعد تحميل الصفحة قبل الحفظ مرة أخرى.",
             )
           : t("Could not save the delivery areas.", "تعذر حفظ مناطق التوصيل."),
       );

@@ -6,6 +6,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { ApiError } from "@/core/api/client";
 import { localization } from "@/core/localization";
 import { settingsApi } from "./settingsApi";
 import { DeliveryCoveragePanel } from "./DeliveryCoveragePanel";
@@ -78,7 +79,7 @@ it("saves the refund policy under the ETag the read returned", async () => {
   expect(get).toHaveBeenCalledTimes(1);
 });
 
-it("warns that an enabled option with no destination stays hidden", async () => {
+it("cannot enable an option that needs a destination it does not have", async () => {
   await english();
   vi.spyOn(settingsApi, "storefrontText").mockResolvedValue(
     envelope(text) as never,
@@ -88,11 +89,56 @@ it("warns that an enabled option with no destination stays hidden", async () => 
   const boxes = await screen.findAllByRole("checkbox", {
     name: /shown to the customer/i,
   });
-  fireEvent.click(boxes[0]); // enable InstaPay, which needs a destination
+  // InstaPay requires a destination and has none: the server refuses the write,
+  // so the switch is off-limits rather than merely unwise.
+  expect((boxes[0] as HTMLInputElement).disabled).toBe(true);
+  expect((boxes[1] as HTMLInputElement).disabled).toBe(false);
+  expect(
+    screen.getByText(/cannot be shown until it has a destination/i),
+  ).toBeTruthy();
+});
+
+it("tells him a stale version needs a reload rather than a retry", async () => {
+  await english();
+  vi.spyOn(settingsApi, "storefrontText").mockResolvedValue(
+    envelope(text) as never,
+  );
+  vi.spyOn(settingsApi, "updateRefundPolicy").mockRejectedValue(
+    new ApiError(
+      "http",
+      "PATCH",
+      412,
+      undefined,
+      undefined,
+      "VERSION_CONFLICT",
+    ),
+  );
+
+  render(<StorefrontTextPanel />);
+  const field = await screen.findByLabelText(/refund policy/i, {
+    selector: "textarea",
+  });
+  fireEvent.change(field, { target: { value: "نص" } });
+  fireEvent.click(screen.getByRole("button", { name: /save refund policy/i }));
 
   expect(
-    await screen.findByText(/stays hidden from the customer/i),
+    await screen.findByText(/reload the page before saving again/i),
   ).toBeTruthy();
+});
+
+it("asks the shell to refresh the session when the codes are missing", async () => {
+  await english();
+  vi.spyOn(settingsApi, "deliveryCoverage").mockRejectedValue(
+    new ApiError("http", "GET", 403),
+  );
+  const refresh = vi.fn(async () => undefined);
+
+  const { container } = render(
+    <DeliveryCoveragePanel onAuthorizationFailure={refresh} />,
+  );
+
+  await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+  expect(container.textContent).not.toContain("Delivery areas");
 });
 
 it("sends the whole delivery tree back when a region is switched", async () => {
@@ -134,7 +180,7 @@ it("sends the whole delivery tree back when a region is switched", async () => {
   fireEvent.click(screen.getByRole("button", { name: /save delivery areas/i }));
 
   await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
-  const [body] = put.mock.calls[0] as [never];
+  const [body] = put.mock.calls[0] as [unknown, string, string];
   expect(body).toEqual({
     countries: [
       {

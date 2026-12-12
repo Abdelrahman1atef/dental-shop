@@ -10,6 +10,32 @@ import {
 const newKey = () => crypto.randomUUID();
 
 /**
+ * A stale ETag comes back as 412 VERSION_CONFLICT, not 409: these endpoints
+ * write no idempotency record, so 409 never reaches them. Saying so is the only
+ * way the next attempt can work, because the tag in state is still stale.
+ */
+function conflictMessage(
+  failure: unknown,
+  t: (en: string, ar: string) => string,
+  what: string,
+) {
+  if (failure instanceof ApiError && failure.status === 412) {
+    return t(
+      `Someone else changed this ${what}. Reload the page before saving again.`,
+      "غيّر شخص آخر هذه البيانات. أعد تحميل الصفحة قبل الحفظ مرة أخرى.",
+    );
+  }
+  if (failure instanceof ApiError && failure.status === 422) {
+    return t(
+      "The server refused this change. Check the fields and try again.",
+      "رفض الخادم هذا التغيير. راجع الحقول وحاول مرة أخرى.",
+    );
+  }
+
+  return t(`Could not save the ${what}.`, "تعذر الحفظ.");
+}
+
+/**
  * The words the customer reads: the refund policy and the payment options.
  *
  * A payment option that needs a destination and has none is not shown to the
@@ -84,14 +110,7 @@ export function StorefrontTextPanel({
         await onAuthorizationFailure?.();
         return;
       }
-      setError(
-        failure instanceof ApiError && failure.status === 409
-          ? t(
-              "Someone else changed this text. Reload before saving again.",
-              "غيّر شخص آخر هذا النص. أعد التحميل قبل الحفظ مرة أخرى.",
-            )
-          : t("Could not save the refund policy.", "تعذر حفظ سياسة الاسترداد."),
-      );
+      setError(conflictMessage(failure, t, "refund policy"));
     } finally {
       setBusy(false);
     }
@@ -141,6 +160,9 @@ export function StorefrontTextPanel({
     );
   }
 
+  const needsDestination = (option: PaymentOption) =>
+    option.requires_destination && (option.destination ?? "") === "";
+
   const change = (code: string, patch: Partial<PaymentOption>) =>
     setOptions((rows) =>
       rows.map((row) => (row.code === code ? { ...row, ...patch } : row)),
@@ -181,22 +203,21 @@ export function StorefrontTextPanel({
               <input
                 type="checkbox"
                 checked={option.is_enabled}
+                disabled={needsDestination(option)}
                 onChange={(event) =>
                   change(option.code, { is_enabled: event.target.checked })
                 }
               />
               {t("Shown to the customer", "معروضة للعميل")}
             </label>
-            {option.requires_destination &&
-              option.destination === null &&
-              option.is_enabled && (
-                <p role="alert">
-                  {t(
-                    "Without a destination this option stays hidden from the customer.",
-                    "بدون رقم أو رابط التحويل ستبقى هذه الطريقة مخفية عن العميل.",
-                  )}
-                </p>
-              )}
+            {needsDestination(option) && (
+              <p role="note">
+                {t(
+                  "This option cannot be shown until it has a destination.",
+                  "لا يمكن عرض هذه الطريقة قبل إضافة رقم أو رابط التحويل.",
+                )}
+              </p>
+            )}
             <button
               type="button"
               disabled={busy}
