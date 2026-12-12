@@ -253,11 +253,62 @@ final class F02PublicCatalogMySqlTest extends TestCase
         $this->getJson(self::BASE.'/skus?per_page=0')->assertStatus(422);
     }
 
+    public function test_a_product_lists_its_variants_and_derives_its_own_answers(): void
+    {
+        $category = $this->category('Gloves', true);
+        $product = $this->product($category, 'Nitrile gloves');
+        $small = $this->sku($category, ['name_en' => 'Gloves S', 'current_price' => '175.00',
+            'product_group_id' => $product]);
+        $large = $this->sku($category, ['name_en' => 'Gloves L', 'current_price' => '195.00',
+            'product_group_id' => $product]);
+        $this->option($small, 'size', 'S');
+        $this->option($large, 'size', 'L');
+
+        $card = $this->getJson(self::BASE.'/products')->assertOk()->json('data.0');
+        self::assertSame('Nitrile gloves', $card['name_en']);
+        self::assertSame(2, $card['variant_count']);
+        self::assertSame('175.00', $card['price_from']);
+        self::assertSame('195.00', $card['price_to']);
+        self::assertTrue($card['is_purchasable']);
+        self::assertTrue($card['in_stock']);
+        self::assertSame('sign_in_required', $card['eligibility_status']);
+        self::assertArrayNotHasKey('variants', $card, 'the grid is one card per product');
+
+        $detail = $this->getJson(self::BASE.'/products/'.$product)->assertOk()->assertHeader('ETag')->json('data');
+        self::assertCount(2, $detail['variants']);
+        self::assertSame('S', $detail['variants'][0]['option_values'][0]['value_en']);
+        self::assertSame('size', $detail['variants'][0]['option_values'][0]['option_code']);
+    }
+
+    public function test_a_product_whose_variants_are_all_unpublished_is_a_404(): void
+    {
+        $category = $this->category('Hidden product', true);
+        $product = $this->product($category, 'Hidden product');
+        $this->sku($category, ['publication_status' => 'draft', 'product_group_id' => $product]);
+
+        $this->getJson(self::BASE.'/products/'.$product)->assertStatus(404);
+        self::assertSame(0, $this->getJson(self::BASE.'/products')->assertOk()->json('pagination.total'));
+    }
+
     private function category(string $name, bool $active): string
     {
         return (string) DB::table('categories')->insertGetId(['parent_id' => null, 'name_ar' => $name,
             'name_en' => $name, 'regulatory_class' => null, 'active' => $active, 'version' => 1,
             'created_at' => now(), 'updated_at' => now()]);
+    }
+
+    private function product(string $categoryId, string $name): string
+    {
+        return (string) DB::table('products')->insertGetId(['category_id' => $categoryId, 'name_ar' => $name,
+            'name_en' => $name, 'description_ar' => null, 'description_en' => null, 'brand' => null,
+            'version' => 1, 'created_at' => now(), 'updated_at' => now()]);
+    }
+
+    private function option(string $skuId, string $code, string $value): void
+    {
+        DB::table('sku_option_values')->insert(['sku_id' => $skuId, 'option_code' => $code,
+            'option_name_ar' => $code, 'option_name_en' => $code, 'value_ar' => $value, 'value_en' => $value,
+            'sort_order' => 0, 'version' => 1, 'created_at' => now(), 'updated_at' => now()]);
     }
 
     private function lot(string $skuId, array $overrides = []): void

@@ -51,6 +51,34 @@ final class F02PreviewCatalogMySqlTest extends TestCase
         }
     }
 
+    public function test_the_seed_shows_every_variant_case(): void
+    {
+        app(PreviewCatalog::class)->seed();
+
+        // Four products, and the four cases a screen has to handle: sizes,
+        // colours, both, and neither.
+        self::assertSame(4, DB::table('products')->count());
+        $counts = DB::table('skus')->whereNotNull('product_group_id')
+            ->selectRaw('product_group_id, COUNT(*) AS variants')->groupBy('product_group_id')
+            ->pluck('variants', 'product_group_id')->sort()->values()->all();
+        self::assertSame([1, 3, 3, 4], $counts);
+
+        // Every grouped SKU carries one option row per axis, and the axis names
+        // come back with it.
+        foreach (DB::table('skus')->whereNotNull('product_group_id')->pluck('id') as $skuId) {
+            $axes = DB::table('sku_option_values')->where('sku_id', $skuId)->pluck('option_code')->sort()->values()->all();
+            self::assertContains(count($axes), [0, 1, 2], 'a SKU has at most one value per axis');
+            self::assertSame(count($axes), count(array_unique($axes)));
+        }
+        // Both option kinds exist, and at least one SKU carries two axes, which
+        // is the "sizes and colours" case the product page has to render.
+        self::assertSame(['colour', 'size'], DB::table('sku_option_values')->distinct()
+            ->orderBy('option_code')->pluck('option_code')->all());
+        $twoAxes = DB::table('sku_option_values')->selectRaw('sku_id')->groupBy('sku_id')
+            ->havingRaw('COUNT(*) = 2')->get();
+        self::assertNotEmpty($twoAxes);
+    }
+
     public function test_a_second_run_adds_nothing(): void
     {
         $first = app(PreviewCatalog::class)->seed();
