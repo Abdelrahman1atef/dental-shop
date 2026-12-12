@@ -8,7 +8,6 @@ use App\Inventory\AdminReadBoundary;
 use App\Purchasing\PurchasingAuthorization;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -27,7 +26,10 @@ final class DeliveryCoverageController
 
     private const WRITE = ['PERM-F03-DELIVERY-WRITE'];
 
-    public function __construct(private readonly PurchasingAuthorization $authorization) {}
+    public function __construct(
+        private readonly PurchasingAuthorization $authorization,
+        private readonly DeliveryCoverageService $coverage,
+    ) {}
 
     public function show(Request $request): Response
     {
@@ -60,97 +62,12 @@ final class DeliveryCoverageController
         }
         $countries = $this->countries($body);
 
-        $changed = DB::transaction(function () use ($countries, $etags, $request, $user): array {
-            if (! hash_equals(DeliveryCoverageProjection::etag(), $etags[0])) {
-                $this->error(412, 'VERSION_CONFLICT');
-            }
-            $changed = [];
-            $existing = DB::table('delivery_countries')->lockForUpdate()->get()->keyBy('code');
-            $seen = [];
-            foreach ($countries as $country) {
-                $seen[] = $country['code'];
-                $row = $existing->get($country['code']);
-                if ($row === null) {
-                    $id = (string) DB::table('delivery_countries')->insertGetId(['code' => $country['code'],
-                        'name_ar' => $country['name_ar'], 'name_en' => $country['name_en'],
-                        'is_open' => $country['is_open'], 'sort_order' => $country['sort_order'], 'version' => 1,
-                        'updated_by' => (string) $user->id, 'created_at' => now(), 'updated_at' => now()]);
-                    $changed[] = ['country', $id, null, $country['is_open']];
-                } else {
-                    $id = (string) $row->id;
-                    if ((bool) $row->is_open !== $country['is_open']) {
-                        $changed[] = ['country', $id, (bool) $row->is_open, $country['is_open']];
-                    }
-                    DB::table('delivery_countries')->where('id', $id)->update(['name_ar' => $country['name_ar'],
-                        'name_en' => $country['name_en'], 'is_open' => $country['is_open'],
-                        'sort_order' => $country['sort_order'], 'version' => (int) $row->version + 1,
-                        'updated_by' => (string) $user->id, 'updated_at' => now()]);
-                }
-                $changed = $this->regions($country['regions'], $id, $user, $changed);
-            }
-            // A country the body leaves out is closed, never deleted.
-            foreach ($existing as $code => $row) {
-                if (in_array($code, $seen, true)) {
-                    continue;
-                }
-                if ((bool) $row->is_open) {
-                    $changed[] = ['country', (string) $row->id, true, false];
-                    DB::table('delivery_countries')->where('id', $row->id)->update(['is_open' => false,
-                        'version' => (int) $row->version + 1, 'updated_by' => (string) $user->id, 'updated_at' => now()]);
-                }
-            }
-            foreach ($changed as [$type, $subject, $from, $to]) {
-                DB::table('audit_events')->insert(['created_at' => now(), 'actor_type' => 'admin',
-                    'actor_admin_id' => (string) $user->id, 'event_type' => 'delivery_coverage.switched',
-                    'subject_type' => 'delivery_'.$type, 'subject_id' => $subject,
-                    'correlation_id' => $request->attributes->get('requestId') ?? (string) Str::uuid(),
-                    'safe_metadata' => json_encode(['from' => $from, 'to' => $to], JSON_THROW_ON_ERROR),
-                    'occurred_at' => now()]);
-            }
+        $changed = $this->coverage->replace($countries, $etags[0], (string) $user->id,
+            $request->attributes->get('requestId'));
 
-            return $changed;
-        }, 3);
-
-        return $this->success(['countries' => DeliveryCoverageProjection::tree(), 'changed' => count($changed)])
+        return $this->success(['countries' => DeliveryCoverageProjection::tree(), 'changed' => $changed])
             ->header('ETag', DeliveryCoverageProjection::etag())
             ->header('Cache-Control', 'no-store');
-    }
-
-    /** @return list<array<string,mixed>> */
-    private function regions(array $regions, string $countryId, object $user, array $changed): array
-    {
-        $existing = DB::table('delivery_regions')->where('country_id', $countryId)->lockForUpdate()->get()
-            ->keyBy('name_en');
-        $seen = [];
-        foreach ($regions as $region) {
-            $seen[] = $region['name_en'];
-            $row = $existing->get($region['name_en']);
-            if ($row === null) {
-                $id = (string) DB::table('delivery_regions')->insertGetId(['country_id' => $countryId,
-                    'name_ar' => $region['name_ar'], 'name_en' => $region['name_en'], 'is_open' => $region['is_open'],
-                    'sort_order' => $region['sort_order'], 'version' => 1, 'updated_by' => (string) $user->id,
-                    'created_at' => now(), 'updated_at' => now()]);
-                $changed[] = ['region', $id, null, $region['is_open']];
-
-                continue;
-            }
-            if ((bool) $row->is_open !== $region['is_open']) {
-                $changed[] = ['region', (string) $row->id, (bool) $row->is_open, $region['is_open']];
-            }
-            DB::table('delivery_regions')->where('id', $row->id)->update(['name_ar' => $region['name_ar'],
-                'is_open' => $region['is_open'], 'sort_order' => $region['sort_order'],
-                'version' => (int) $row->version + 1, 'updated_by' => (string) $user->id, 'updated_at' => now()]);
-        }
-        foreach ($existing as $name => $row) {
-            if (in_array($name, $seen, true) || ! $row->is_open) {
-                continue;
-            }
-            $changed[] = ['region', (string) $row->id, true, false];
-            DB::table('delivery_regions')->where('id', $row->id)->update(['is_open' => false,
-                'version' => (int) $row->version + 1, 'updated_by' => (string) $user->id, 'updated_at' => now()]);
-        }
-
-        return $changed;
     }
 
     /** @return list<array<string,mixed>> */
