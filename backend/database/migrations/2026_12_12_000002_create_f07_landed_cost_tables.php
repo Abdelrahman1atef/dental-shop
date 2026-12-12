@@ -44,8 +44,7 @@ return new class extends Migration
               CHECK (amount <> 0),
               CHECK (currency = 'EGP'),
               CHECK (allocation_basis <> ''),
-              CHECK (cost_status IN ('unknown','documented')),
-              CHECK (original_allocation_id IS NULL OR original_allocation_id <> id)
+              CHECK (cost_status IN ('unknown','documented'))
             ) ENGINE=InnoDB
             SQL);
 
