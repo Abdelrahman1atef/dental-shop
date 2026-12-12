@@ -36,7 +36,7 @@ final class DevLoginPage
             <p id="message"></p>
             <script>
               const message = document.getElementById('message');
-              async function signIn(path, target) {
+              async function signIn(path, check, target) {
                 message.textContent = 'Signing in...';
                 const response = await fetch(path, {method: 'POST', credentials: 'include',
                   headers: {'Accept': 'application/json', 'Content-Type': 'application/json'}, body: '{}'});
@@ -44,11 +44,22 @@ final class DevLoginPage
                   message.textContent = 'Refused (' + response.status + '). Is the flag on for this area?';
                   return;
                 }
-                message.textContent = 'Signed in. Opening the app...';
+                // The session cookie is HttpOnly, so the only way to know the browser
+                // kept it is to ask the API who it thinks we are. Without this a
+                // dropped cookie lands the next page signed out with nothing to show.
+                message.textContent = 'Confirming the session...';
+                const session = await fetch(check, {credentials: 'include', cache: 'no-store',
+                  headers: {'Accept': 'application/json'}});
+                if (session.status === 401) {
+                  message.textContent = 'The API signed you in, but the browser did not keep the session cookie, so the next page would show you signed out. Tell me this line and which browser you are using.';
+                  return;
+                }
+                message.textContent = session.ok ? 'Signed in. Opening the app...'
+                  : 'Signed in, but the session check answered ' + session.status + '. Opening the app anyway.';
                 window.location.assign(target);
               }
-              document.getElementById('admin').onclick = () => signIn('/api/v1/admin/auth/dev-login', '{$admin}');
-              document.getElementById('customer').onclick = () => signIn('/api/v1/auth/dev-login', '{$customer}');
+              document.getElementById('admin').onclick = () => signIn('/api/v1/admin/auth/dev-login', '/api/v1/admin/me', '{$admin}');
+              document.getElementById('customer').onclick = () => signIn('/api/v1/auth/dev-login', '/api/v1/me', '{$customer}');
             </script></body></html>
             HTML, 200, ['Content-Type' => 'text/html; charset=utf-8', 'Cache-Control' => 'no-store']);
     }
