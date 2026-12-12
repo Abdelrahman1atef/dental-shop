@@ -216,6 +216,12 @@ final class F10BundleMySqlTest extends TestCase
         self::assertSame(2, $created->json('data.items.0.quantity'));
     }
 
+    /**
+     * A duplicate code is refused 422 whichever layer answers: the exists()
+     * pre-check in a sequential request, and the unique key in the race that
+     * pre-check cannot close. No sequential body can reach the key, so this pins
+     * the answer, not the catch.
+     */
     public function test_a_duplicate_code_is_a_validation_refusal(): void
     {
         $this->login(self::WRITE);

@@ -72,7 +72,8 @@ final class BundleService
                     'version' => 1, 'created_by' => (string) $user->id,
                 ]);
             } catch (QueryException) {
-                // The unique key, not the pre-check, is the authority on a duplicate code.
+                // Backstop for the race the pre-check cannot close: two creates can pass
+                // the check together, and then the unique key decides.
                 $this->error(422, 'VALIDATION_ERROR');
             }
             $this->writeLines($id, $input['items']);
