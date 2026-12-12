@@ -102,7 +102,14 @@ It claims no separation of duties: the confirmation is owner-only and he is the 
 
 ## 11. The operation index for this delta
 
-The index check reads this document as the overlay for every identifier below, and each line names the decision row that authorizes it. `F03-API-005` is an approved operation whose reading of the switches is what stage 1 implements, with one controlled change: the approved row has it as a customer-audience read, and this delta makes it **public** (`P`), because the country selector has to work before a customer signs in and the answer carries no personal data. That audience change is the only difference from the approved row, and it is why the index carries this document as the overlay for it rather than the S02 table.
+The index check reads this document as the overlay for every identifier below, and each line names the decision row that authorizes it. ### The one controlled change to an approved row: `F03-API-005` audience
+
+`F03-API-005` `GET /checkout/delivery-areas` is approved in S02 as a customer-audience read (`C; -`). This delta declares it **public** (`P; -`), and the index therefore carries this document as its overlay instead of the S02 table.
+
+- **What changes:** the audience only. Same method, same path, same response shape, same rule that only switched-on places are returned.
+- **Why:** the country selector has to work before a customer signs in, and the answer carries no personal data — it is the list of places the owner switched on, nothing else.
+- **Authority:** FR-ACC-002 and the coverage decision itself (DR-DLV-001, DR-DLV-003). It is not a product decision and does not need one: no customer data is read or returned, and no gate is opened.
+- **How it is reversed:** move the route inside the customer-authentication group, change the record's flags back to `C; -`, and drop the `controlledSource` so the S02 row governs again. One route line and one index record, no schema and no data.
 
 | Operation | Method and path | Decision |
 |---|---|---|
