@@ -19,6 +19,8 @@ import { PurchaseOrderPanel } from "@/features/purchasing/PurchaseOrderPanel";
 import { ReceivingPanel } from "@/features/receiving/ReceivingPanel";
 import { CountsPanel } from "@/features/counts/CountsPanel";
 import { BundlesPanel } from "@/features/bundles/BundlesPanel";
+import { DeliveryCoveragePanel } from "@/features/settings/DeliveryCoveragePanel";
+import { StorefrontTextPanel } from "@/features/settings/StorefrontTextPanel";
 import { LandedCostsPanel } from "@/features/landedCosts/LandedCostsPanel";
 
 type DisplayCode = {
@@ -1289,6 +1291,10 @@ export function IdentityPanel() {
                   onAuthorizationFailure={refresh}
                 />
               )}
+            {/* The owner's own settings: the words the customer reads, and the
+                places he delivers to. Both are reachable from the sidebar. */}
+            <StorefrontTextPanel onAuthorizationFailure={refresh} />
+            <DeliveryCoveragePanel onAuthorizationFailure={refresh} />
           </>
         )}
       </fieldset>

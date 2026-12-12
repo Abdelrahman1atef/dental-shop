@@ -1,5 +1,6 @@
 <?php
 
+use App\Catalog\PreviewCatalog;
 use App\Identity\AdminIdentity;
 use App\Identity\IdentityRetention;
 use Illuminate\Support\Facades\Artisan;
@@ -119,6 +120,19 @@ Artisan::command('identity:bootstrap-preview-staff {--check}', function (AdminId
 
     return 0;
 })->purpose('Provision the two synthetic preview staff accounts used by the count workspace');
+
+Artisan::command('catalog:seed-preview', function (PreviewCatalog $catalog): int {
+    // The same guard as every other preview tool: this writes demo rows, and it
+    // has no business running anywhere but the isolated synthetic database.
+    app(AdminIdentity::class)->ensureSynthetic();
+    $created = $catalog->seed();
+    $this->info($created['skus'] === 0 && $created['categories'] === 0
+        ? 'The preview catalogue is already seeded; nothing was added.'
+        : sprintf('Seeded %d categor(ies) and %d SKUs (%d already present).',
+            $created['categories'], $created['skus'], $created['existing']));
+
+    return 0;
+})->purpose('Seed the synthetic preview catalogue so a signed-in owner sees a shop');
 
 Artisan::command('identity:purge-expired', function (IdentityRetention $retention): void {
     $retention->purge();
