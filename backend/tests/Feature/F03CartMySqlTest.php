@@ -192,9 +192,8 @@ final class F03CartMySqlTest extends TestCase
 
     private function seededSku(bool $seed = true, bool $published = true, string $price = '100.00'): string
     {
-        $categoryId = DB::table('categories')->insertGetId(['code' => 'cat-'.Str::lower(Str::random(6)),
-            'name_ar' => 'تصنيف', 'name_en' => 'Category', 'status' => 'draft', 'version' => 1,
-            'created_at' => now(), 'updated_at' => now()]);
+        $categoryId = DB::table('categories')->insertGetId(['name_ar' => 'تصنيف', 'name_en' => 'Category',
+            'active' => true, 'version' => 1, 'created_at' => now(), 'updated_at' => now()]);
 
         return (string) DB::table('skus')->insertGetId(['category_id' => $categoryId,
             'sku_code' => 'SKU-'.Str::upper(Str::random(8)), 'public_id' => (string) Str::ulid(),

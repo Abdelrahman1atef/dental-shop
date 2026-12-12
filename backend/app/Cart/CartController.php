@@ -30,9 +30,13 @@ final class CartController
     public function store(Request $request): Response
     {
         $this->boundary($request);
-        $cart = $this->carts->open($this->customerId($request));
+        $customerId = $this->customerId($request);
+        // 201 for a cart this request created, 200 for the one that was already
+        // there: the contract distinguishes the two and a retry must not look new.
+        $existing = $this->carts->show($customerId) !== null;
+        $cart = $this->carts->open($customerId);
 
-        return $this->respond(CartProjection::cart($cart), $cart, 201);
+        return $this->respond(CartProjection::cart($cart), $cart, $existing ? 200 : 201);
     }
 
     public function putItem(Request $request, string $skuId): Response
