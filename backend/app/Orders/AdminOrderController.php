@@ -107,7 +107,10 @@ final class AdminOrderController
         $key = $this->commandBoundary($request);
 
         return DB::transaction(function () use ($request, $id, $key): Response {
-            [$user] = $this->authorization->authorize($request, 'F04-API-020', self::OWNER, [], true);
+            [$user] = $this->authorization->authorize($request, 'F04-API-020', self::OWNER);
+            // The permission alone does not make a staff account the owner: the
+            // same rule the storefront text and the tax setting follow.
+            abort_unless($this->identity()->owner($user), 403);
 
             return $this->command($this->orders->confirm($id, (string) $user->id, $key, $this->requestId($request)));
         }, 3);
@@ -120,7 +123,8 @@ final class AdminOrderController
         $key = $this->commandBoundary($request);
 
         return DB::transaction(function () use ($request, $id, $key): Response {
-            [$user] = $this->authorization->authorize($request, 'F04-API-022', self::OWNER, [], true);
+            [$user] = $this->authorization->authorize($request, 'F04-API-022', self::OWNER);
+            abort_unless($this->identity()->owner($user), 403);
 
             return $this->command($this->orders->markCollected($id, (string) $user->id, $key, $this->requestId($request)));
         }, 3);
@@ -134,7 +138,8 @@ final class AdminOrderController
         $id = $this->decimalId($id);
 
         return DB::transaction(function () use ($request, $id): Response {
-            $this->authorization->authorize($request, 'F04-API-021', self::OWNER, [], true);
+            [$user] = $this->authorization->authorize($request, 'F04-API-021', self::OWNER);
+            abort_unless($this->identity()->owner($user), 403);
             $proof = $this->orders->proof($id);
             abort_if($proof === null, 404);
 

@@ -103,9 +103,7 @@ final class F04AdminOrderMySqlTest extends TestCase
         $orderId = $this->order('created', 'pending', 'online');
         $this->login($this->ownerGrants(), true);
 
-        $confirmed = $this->command('/orders/'.$orderId.'/confirm', (string) Str::uuid());
-        self::assertSame('DIAGNOSTIC', $confirmed->status().'/'.$confirmed->json('code').'/'.$confirmed->json('message'));
-        $confirmed->assertOk();
+        $confirmed = $this->command('/orders/'.$orderId.'/confirm', (string) Str::uuid())->assertOk();
 
         self::assertSame('confirmed', $confirmed->json('data.order_state'));
         self::assertNotNull($confirmed->json('data.confirmed_at'));
