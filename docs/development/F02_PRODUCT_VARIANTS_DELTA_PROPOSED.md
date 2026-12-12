@@ -1,7 +1,15 @@
 # F02 product variants: declared contract delta
 
-Owner's decision, 2026-12-12 22:54 (relayed through main): a product may have
-options, a size or a colour, with one SKU per combination. Until now the schema
+## Authority
+
+- The owner approved product options on 2026-12-12 at 22:54 EET, WhatsApp message
+  `wamid.HBgMMjAxMDIyMzIyNzQyFQIAEhgWM0VCMDc2MjcwQ0Y4MzkyQjhBREZENgA=`, in his
+  words: "اه خلصه الوقتى مع باقى الشغل".
+- Why he wants them, the same evening at 22:52 EET, message
+  `wamid.HBgMMjAxMDIyMzIyNzQyFQIAEhgWM0VCMEMxQTM0MDhGRTQ3Q0U0ODUwNwA=`, in his
+  words: "seed دا مجرد حاجه ليه انا عشان اشوف ال تصميم و اجرب كل ال feature بتاعانواع المنتجات زى المنتج ليه احجام ولا لا نوع المنتج ليه لون ولا لا نفس الافكااااار دى"
+
+A product may have options, a size or a colour, with one SKU per combination. Until now the schema
 had no grouping at all: `skus` was the only sellable unit, `shade` and
 `pack_variant` were free text on the SKU, and no table, column or DTO linked two
 SKUs as the same product.
@@ -25,6 +33,18 @@ change is recorded here rather than edited into the pinned document.
   `option_code` s40, `option_name_ar` s80, `option_name_en` s80, `value_ar` s80,
   `value_en` s80, `sort_order`, `version`. `U(sku_id,option_code)` so one SKU
   holds at most one value per axis. No rows means no options.
+
+**How the product's derived fields are decided** (stated here because a product
+holds no price and no stock of its own, and any-versus-all decides what a grid
+card's buy button does): every field is the product's published variants read
+together. `is_purchasable` is true when at least one published variant is
+purchasable; `in_stock` is true when at least one purchasable variant is in
+stock; `eligibility_status` is the most permissive of those variants in the order
+`eligible`, `sign_in_required`, `unknown`, `ineligible`; `variant_count` is the
+number of published variants, the same set the detail returns; `price_from` and
+`price_to` are the range over the purchasable variants, null when none is
+purchasable. None of these is a new rule: each is the SKU's own answer, read
+across the group.
 
 **Contract, in `docs/02_API_Design_and_Rules_APPROVED.md`:**
 
