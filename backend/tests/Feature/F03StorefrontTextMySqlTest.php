@@ -154,35 +154,6 @@ final class F03StorefrontTextMySqlTest extends TestCase
     }
 
     /** @return list<array<string,mixed>> */
-    private function areas(): array
-    {
-        return $this->getJson('/api/v1/checkout/delivery-areas')->assertOk()->json('data');
-    }
-
-    /** @return array<string,mixed> */
-    private function tree(): array
-    {
-        $body = $this->exchange('GET', self::BASE.'/delivery-coverage')->assertOk()->json('data');
-
-        return ['countries' => array_map(static function (array $country): array {
-            return ['code' => $country['code'], 'name_ar' => $country['name_ar'], 'name_en' => $country['name_en'],
-                'is_open' => $country['is_open'], 'sort_order' => $country['sort_order'],
-                'regions' => array_map(static fn (array $region): array => ['code' => $region['code'],
-                    'name_ar' => $region['name_ar'], 'name_en' => $region['name_en'], 'is_open' => $region['is_open'],
-                    'sort_order' => $region['sort_order']], $country['regions'])];
-        }, $body['countries'])];
-    }
-
-    /** @return array<string,string> */
-    private function ifMatch(array $body): array
-    {
-        $tag = $this->exchange('GET', self::BASE.'/delivery-coverage')->assertOk()->headers->get('ETag');
-        self::assertIsString($tag);
-        self::assertNotSame('', $tag);
-
-        return ['HTTP_IF_MATCH' => $tag];
-    }
-
     private function login(array $permissions, bool $owner): string
     {
         $now = now();
