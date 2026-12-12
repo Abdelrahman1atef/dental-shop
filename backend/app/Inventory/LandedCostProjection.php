@@ -2,8 +2,6 @@
 
 namespace App\Inventory;
 
-use Illuminate\Support\Carbon;
-
 /**
  * Canonical F07 landed cost representations, shared by the read endpoint and the
  * capture response so one row is never described two ways.
@@ -14,8 +12,6 @@ use Illuminate\Support\Carbon;
 final class LandedCostProjection
 {
     public const COST_TYPES = ['freight', 'customs', 'handling', 'insurance', 'other'];
-
-    public const COST_STATUSES = ['unknown', 'documented'];
 
     public static function row(object $row): array
     {
@@ -28,9 +24,6 @@ final class LandedCostProjection
             'allocation_basis' => $row->allocation_basis,
             'evidence_id' => (string) $row->evidence_id,
             'original_allocation_id' => $row->original_allocation_id === null ? null : (string) $row->original_allocation_id,
-            'cost_status' => $row->cost_status,
-            'created_at' => self::utc($row->created_at),
-            'created_by' => (string) $row->created_by,
         ];
     }
 
@@ -46,8 +39,4 @@ final class LandedCostProjection
         return ($negative ? '-' : '').$whole.'.'.$fraction;
     }
 
-    public static function utc(?string $value): ?string
-    {
-        return $value === null ? null : Carbon::parse($value, 'UTC')->format('Y-m-d\TH:i:s.u\Z');
-    }
 }

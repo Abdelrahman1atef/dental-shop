@@ -29,13 +29,14 @@ return new class extends Migration
               amount DECIMAL(18,6) NOT NULL,
               currency CHAR(3) NOT NULL,
               allocation_basis VARCHAR(120) NOT NULL,
-              cost_status VARCHAR(20) NOT NULL,
               evidence_id BIGINT UNSIGNED NOT NULL,
               created_by BIGINT UNSIGNED NOT NULL,
               operation_key VARCHAR(120) NOT NULL,
               UNIQUE KEY landed_cost_operation_key (operation_key),
               UNIQUE KEY landed_cost_original_unique (original_allocation_id),
-              KEY landed_cost_line_status (receipt_line_id,cost_status,id),
+              UNIQUE KEY landed_cost_id_line (id,receipt_line_id),
+              KEY landed_cost_line (receipt_line_id,id),
+              FOREIGN KEY (original_allocation_id,receipt_line_id) REFERENCES landed_cost_allocations(id,receipt_line_id) ON DELETE RESTRICT,
               FOREIGN KEY (receipt_line_id) REFERENCES receipt_lines(id) ON DELETE RESTRICT,
               FOREIGN KEY (original_allocation_id) REFERENCES landed_cost_allocations(id) ON DELETE RESTRICT,
               FOREIGN KEY (evidence_id) REFERENCES document_evidence(id) ON DELETE RESTRICT,
@@ -43,8 +44,7 @@ return new class extends Migration
               CHECK (cost_type IN ('freight','customs','handling','insurance','other')),
               CHECK (amount <> 0),
               CHECK (currency = 'EGP'),
-              CHECK (allocation_basis <> ''),
-              CHECK (cost_status IN ('unknown','documented'))
+              CHECK (allocation_basis <> '')
             ) ENGINE=InnoDB
             SQL);
 

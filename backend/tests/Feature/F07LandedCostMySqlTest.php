@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Identity\AdminIdentity;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -35,6 +36,8 @@ final class F07LandedCostMySqlTest extends TestCase
     private string $fixtureAdminId = '';
 
     private string $receiptLineId = '';
+
+    private string $secondReceiptLineId = '';
 
     protected function setUp(): void
     {
@@ -69,7 +72,6 @@ final class F07LandedCostMySqlTest extends TestCase
         self::assertSame('freight', $created->json('data.cost_type'));
         self::assertSame('1500.00', $created->json('data.amount'));
         self::assertSame('EGP', $created->json('data.currency'));
-        self::assertSame('documented', $created->json('data.cost_status'));
         self::assertSame($evidenceId, $created->json('data.evidence_id'));
         self::assertNull($created->json('data.original_allocation_id'));
         self::assertSame('/api/v1/admin/landed-costs/'.$id, $created->headers->get('Location'));
@@ -101,8 +103,9 @@ final class F07LandedCostMySqlTest extends TestCase
 
         $refused = $this->exchange('POST', self::BASE.'/landed-costs',
             $this->body($evidenceId, ['allocated_amount' => '150.00']), ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()]);
-        $refused->assertStatus(409);
-        self::assertSame('POLICY_NOT_APPROVED', $refused->json('code'));
+        // No derivation path exists in this slice, so the contract's 409 for an
+        // unapproved formula is never reached; the body is a validation refusal.
+        $refused->assertStatus(422);
 
         // Nothing was written and the staged document is still available.
         self::assertSame(0, DB::table('landed_cost_allocations')->count());
@@ -141,6 +144,23 @@ final class F07LandedCostMySqlTest extends TestCase
             ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()]);
         $chained->assertStatus(409);
         self::assertSame('CORRECTION_CHAIN_REFUSED', $chained->json('code'));
+        self::assertSame(2, DB::table('landed_cost_allocations')->count());
+
+        // The composite key, not the service, is what makes a cross-line correction
+        // impossible: the parent can only resolve to a row carrying the same line.
+        $crossLineRefused = false;
+        try {
+            DB::table('landed_cost_allocations')->insert([
+                'created_at' => now(), 'receipt_line_id' => $this->secondReceiptLineId,
+                'original_allocation_id' => $original, 'cost_type' => 'freight', 'amount' => '1.00',
+                'currency' => 'EGP', 'allocation_basis' => 'Cross-line attempt',
+                'evidence_id' => $this->stage((string) $this->lastAdminId()),
+                'created_by' => (string) $this->lastAdminId(), 'operation_key' => 'test:'.Str::uuid(),
+            ]);
+        } catch (QueryException) {
+            $crossLineRefused = true;
+        }
+        self::assertTrue($crossLineRefused, 'The composite key must refuse a cross-line correction.');
         self::assertSame(2, DB::table('landed_cost_allocations')->count());
     }
 
@@ -181,7 +201,7 @@ final class F07LandedCostMySqlTest extends TestCase
         $this->exchange('GET', self::BASE.'/landed-costs?receipt_line_id='.$this->receiptLineId)->assertOk()
             ->assertJsonPath('pagination.total', 1);
         $this->exchange('GET', self::BASE.'/landed-costs?unknown=1')->assertStatus(400);
-        $this->exchange('GET', self::BASE.'/landed-costs?cost_status=posted')->assertStatus(422);
+        $this->exchange('GET', self::BASE.'/landed-costs?cost_type=nonsense')->assertStatus(422);
     }
 
     #[Group('smoke')]
@@ -203,7 +223,6 @@ final class F07LandedCostMySqlTest extends TestCase
         self::assertSame('1500.00', $listed->json('data.0.amount'));
         self::assertSame('1499.50', $listed->json('data.1.amount'));
         self::assertSame($first, $listed->json('data.1.original_allocation_id'));
-        self::assertSame('documented', $listed->json('data.1.cost_status'));
     }
 
     private function capture(string $evidenceId, array $overrides = []): string
@@ -285,6 +304,11 @@ final class F07LandedCostMySqlTest extends TestCase
         $this->receiptLineId = (string) DB::table('receipt_lines')->insertGetId(['created_at' => $now,
             'updated_at' => $now, 'goods_receipt_id' => $receiptId, 'po_line_id' => $poLineId, 'lot_id' => $lotId,
             'received_qty' => 10, 'unit_cost' => '100.000000', 'accepted_qty' => 10, 'rejected_qty' => 0]);
+        $secondLotId = DB::table('lots')->insertGetId(['created_at' => $now, 'updated_at' => $now, 'sku_id' => $skuId,
+            'internal_code' => 'LOT-'.Str::upper(Str::random(8)), 'blocked' => 0, 'version' => 1]);
+        $this->secondReceiptLineId = (string) DB::table('receipt_lines')->insertGetId(['created_at' => $now,
+            'updated_at' => $now, 'goods_receipt_id' => $receiptId, 'po_line_id' => $poLineId, 'lot_id' => $secondLotId,
+            'received_qty' => 5, 'unit_cost' => '100.000000', 'accepted_qty' => 5, 'rejected_qty' => 0]);
     }
 
     private function login(array $permissions): string

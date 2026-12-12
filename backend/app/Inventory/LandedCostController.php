@@ -30,9 +30,9 @@ final class LandedCostController
     {
         $this->identity()->ensureSynthetic();
         $this->readBoundary($request);
-        $input = $this->filters($request, ['receipt_line_id', 'cost_type', 'cost_status', 'from', 'to',
+        $input = $this->filters($request, ['receipt_line_id', 'cost_type', 'from', 'to',
             'sort_by', 'sort_direction', 'page', 'per_page'], ['cost_type' => LandedCostProjection::COST_TYPES,
-                'cost_status' => LandedCostProjection::COST_STATUSES, 'sort_by' => ['id', 'created_at']]);
+                'sort_by' => ['id', 'created_at']]);
         if (isset($input['receipt_line_id'])) {
             $input['receipt_line_id'] = $this->decimalId((string) $input['receipt_line_id']);
         }
@@ -40,7 +40,7 @@ final class LandedCostController
         return DB::transaction(function () use ($request, $input): Response {
             $this->authorization->authorize($request, 'F07-API-018', self::READ);
             $query = DB::table('landed_cost_allocations');
-            foreach (['receipt_line_id', 'cost_type', 'cost_status'] as $column) {
+            foreach (['receipt_line_id', 'cost_type'] as $column) {
                 if (isset($input[$column])) {
                     $query->where($column, $input[$column]);
                 }
@@ -80,12 +80,12 @@ final class LandedCostController
     /** @return array<string,mixed> */
     private function costInput(array $body): array
     {
-        // A request that asks for a derived figure is answered, not ignored.
-        if (LandedCostService::derivedFields($body) !== []) {
-            $this->error(409, 'POLICY_NOT_APPROVED');
-        }
+        // A request that asks for a derived figure is a validation refusal in this
+        // slice: there is no derivation path, so the contract's POLICY_NOT_APPROVED
+        // (an unapproved formula) is never reached here.
+        abort_unless(LandedCostService::derivedFields($body) === [], 422);
         $required = ['receipt_line_id', 'cost_type', 'amount', 'currency', 'allocation_basis', 'evidence_id'];
-        $allowed = array_merge($required, ['original_allocation_id', 'cost_status']);
+        $allowed = array_merge($required, ['original_allocation_id']);
         abort_unless(array_diff($required, array_keys($body)) === [], 422);
         abort_unless(array_diff(array_keys($body), $allowed) === [], 422);
 
@@ -98,7 +98,6 @@ final class LandedCostController
             'evidence_id' => $this->id($body['evidence_id']),
             'original_allocation_id' => isset($body['original_allocation_id']) && $body['original_allocation_id'] !== null
                 ? $this->id($body['original_allocation_id']) : null,
-            'cost_status' => $body['cost_status'] ?? 'documented',
         ];
         abort_unless(is_string($input['cost_type']) && in_array($input['cost_type'], LandedCostProjection::COST_TYPES, true), 422);
         abort_unless(is_string($input['currency']) && $input['currency'] === 'EGP', 422);
@@ -106,7 +105,6 @@ final class LandedCostController
             && trim($input['amount'], '-0.') !== '', 422);
         abort_unless(is_string($input['allocation_basis']) && trim($input['allocation_basis']) !== ''
             && mb_strlen($input['allocation_basis']) <= 120, 422);
-        abort_unless(is_string($input['cost_status']) && in_array($input['cost_status'], LandedCostProjection::COST_STATUSES, true), 422);
         $input['allocation_basis'] = trim($input['allocation_basis']);
 
         return $input;

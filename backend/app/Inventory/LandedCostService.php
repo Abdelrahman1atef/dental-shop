@@ -94,7 +94,6 @@ final class LandedCostService
                     'amount' => $input['amount'],
                     'currency' => $input['currency'],
                     'allocation_basis' => $input['allocation_basis'],
-                    'cost_status' => $input['cost_status'],
                     'evidence_id' => $input['evidence_id'],
                     'created_by' => (string) $user->id,
                     'operation_key' => self::OPERATION.':'.$key,
