@@ -1,6 +1,7 @@
 <?php
 
 use App\Identity\AdminIdentity;
+use App\Support\SchemaGuard;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -19,7 +20,7 @@ return new class extends Migration
     public function up(): void
     {
         app(AdminIdentity::class)->ensureSynthetic();
-        abort_if(Schema::hasTable('delivery_countries'), 409, 'Delivery coverage schema fingerprint mismatch.');
+        SchemaGuard::assertAbsent(['delivery_countries'], 'Delivery coverage');
 
         DB::statement(<<<'SQL'
             CREATE TABLE delivery_countries (

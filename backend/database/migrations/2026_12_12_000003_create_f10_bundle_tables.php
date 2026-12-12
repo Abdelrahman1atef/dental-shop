@@ -1,6 +1,7 @@
 <?php
 
 use App\Identity\AdminIdentity;
+use App\Support\SchemaGuard;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -17,7 +18,7 @@ return new class extends Migration
     public function up(): void
     {
         app(AdminIdentity::class)->ensureSynthetic();
-        abort_if(Schema::hasTable('bundles'), 409, 'Bundle schema fingerprint mismatch.');
+        SchemaGuard::assertAbsent(['bundles'], 'Bundle');
 
         DB::statement(<<<'SQL'
             CREATE TABLE bundles (

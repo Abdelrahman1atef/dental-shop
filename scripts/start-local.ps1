@@ -1,5 +1,5 @@
-# Owner-only local synthetic preview. Never operates on the agent's working tree.
-param([switch]$SkipMobile)
+﻿# Owner-only local synthetic preview. Never operates on the agent's working tree.
+param([switch]$SkipMobile, [switch]$ResetDatabase)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
@@ -219,6 +219,13 @@ try {
 
     $compose = @('--context',$context,'compose','-p',$project,'-f',(Join-Path $snapshot 'compose.owner-preview.yml'))
     # Dedicated Docker project/volume; never touch the regular development or agent test database.
+    if ($ResetDatabase) {
+        # Only this preview's own volume is removed: its contents are synthetic demo
+        # data, and a half-applied migration cannot be repaired in place.
+        Write-Host 'Resetting the local preview database (synthetic data only)...'
+        Run 'docker.exe' ($compose + @('down','-v','--remove-orphans'))
+        $dbStarted = $false
+    }
     $dbStarted = $true
     Run 'docker.exe' ($compose + @('up','-d','--wait','testing'))
     Push-Location $backend
@@ -230,7 +237,11 @@ try {
             $status = @(& php.exe artisan migrate:status --env=testing 2>&1 | ForEach-Object { "$_" })
             $statusTail = ($status | Select-Object -Last 15) -join [Environment]::NewLine
             $migrationLog = Join-Path $state 'logs\migrate.log'
-            throw "Database migration failed. The failing migration and the driver error are above; migrate:status follows.$([Environment]::NewLine)Full migration log: $migrationLog$([Environment]::NewLine)$($_.Exception.Message)$([Environment]::NewLine)$statusTail"
+            $remedy = ''
+            if ($_.Exception.Message -match 'already exists') {
+                $remedy = "$([Environment]::NewLine)One or more tables this migration creates are already in the preview database, which usually means an earlier attempt stopped before its migration row was written. The preview database holds synthetic demo data only, so it can be recreated: run START_LOCAL.bat -ResetDatabase."
+            }
+            throw "Database migration failed. The failing migration and the driver error are above; migrate:status follows.$remedy$([Environment]::NewLine)Full migration log: $migrationLog$([Environment]::NewLine)$($_.Exception.Message)$([Environment]::NewLine)$statusTail"
         }
         Run 'php.exe' @('artisan','catalog:bind-private-storage','--env=testing','--no-interaction')
         & (Join-Path $PSScriptRoot 'migrate-owner-catalog-storage.ps1') -SnapshotsRoot $state -StableRoot $catalogRoot

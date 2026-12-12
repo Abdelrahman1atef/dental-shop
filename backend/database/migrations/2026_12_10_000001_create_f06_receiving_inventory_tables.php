@@ -1,6 +1,7 @@
 <?php
 
 use App\Identity\AdminIdentity;
+use App\Support\SchemaGuard;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -14,7 +15,7 @@ return new class extends Migration
         app(AdminIdentity::class)->ensureSynthetic();
         foreach (['goods_receipts', 'lots', 'receipt_lines', 'stock_balances', 'stock_movements', 'qc_records',
             'lot_hold_events', 'lot_active_holds'] as $table) {
-            abort_if(Schema::hasTable($table), 409, 'F06 schema fingerprint mismatch.');
+            SchemaGuard::assertAbsent([$table], 'F06');
         }
 
         $stagingCheck = DB::selectOne("SELECT tc.CONSTRAINT_NAME FROM information_schema.TABLE_CONSTRAINTS tc JOIN information_schema.CHECK_CONSTRAINTS cc ON cc.CONSTRAINT_SCHEMA=tc.CONSTRAINT_SCHEMA AND cc.CONSTRAINT_NAME=tc.CONSTRAINT_NAME WHERE tc.TABLE_SCHEMA=DATABASE() AND tc.TABLE_NAME='procurement_evidence_staging' AND tc.CONSTRAINT_TYPE='CHECK' AND cc.CHECK_CLAUSE LIKE '%distributor_terms%'");

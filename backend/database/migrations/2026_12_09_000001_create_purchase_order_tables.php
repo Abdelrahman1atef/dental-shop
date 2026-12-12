@@ -1,6 +1,7 @@
 <?php
 
 use App\Identity\AdminIdentity;
+use App\Support\SchemaGuard;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -12,7 +13,7 @@ return new class extends Migration
         app(AdminIdentity::class)->ensureSynthetic();
 
         foreach (['approvals', 'purchase_orders', 'purchase_order_lines', 'purchase_order_revisions', 'purchase_order_line_evidence_history'] as $table) {
-            abort_if(Schema::hasTable($table), 409, 'PO schema fingerprint mismatch.');
+            SchemaGuard::assertAbsent([$table], 'PO');
         }
 
         DB::statement(<<<'SQL'

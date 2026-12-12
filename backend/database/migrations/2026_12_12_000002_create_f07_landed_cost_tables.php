@@ -1,6 +1,7 @@
 <?php
 
 use App\Identity\AdminIdentity;
+use App\Support\SchemaGuard;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -17,7 +18,7 @@ return new class extends Migration
     public function up(): void
     {
         app(AdminIdentity::class)->ensureSynthetic();
-        abort_if(Schema::hasTable('landed_cost_allocations'), 409, 'Landed cost schema fingerprint mismatch.');
+        SchemaGuard::assertAbsent(['landed_cost_allocations'], 'Landed cost');
 
         DB::statement(<<<'SQL'
             CREATE TABLE landed_cost_allocations (

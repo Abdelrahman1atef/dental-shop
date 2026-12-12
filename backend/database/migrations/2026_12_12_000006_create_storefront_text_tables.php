@@ -1,6 +1,7 @@
 <?php
 
 use App\Identity\AdminIdentity;
+use App\Support\SchemaGuard;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -20,7 +21,7 @@ return new class extends Migration
     public function up(): void
     {
         app(AdminIdentity::class)->ensureSynthetic();
-        abort_if(Schema::hasTable('payment_options'), 409, 'Storefront text schema fingerprint mismatch.');
+        SchemaGuard::assertAbsent(['payment_options'], 'Storefront text');
 
         DB::statement(<<<'SQL'
             CREATE TABLE payment_options (
