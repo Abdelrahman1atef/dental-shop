@@ -83,6 +83,40 @@ function renderPanel(over: Partial<ContentTransport> = {}) {
   return port;
 }
 
+it("shows the QR the read returned as the picture, and clears it through the save", async () => {
+  await english();
+  const withQr = {
+    ...content,
+    paymentOptions: [
+      {
+        ...content.paymentOptions[0],
+        qr_evidence_id: "41",
+        qr: { mime_type: "image/png", base64: "iVBORw0KGgo=" },
+      },
+    ],
+  };
+  const port = renderPanel({
+    load: vi.fn(async () => ({ data: withQr, etag: '"content-1"' })),
+  });
+
+  // The image, not a filename: what he checks before saving is what the buyer will scan.
+  const picture = await screen.findByRole("img", { name: /current QR/i });
+  expect(picture.getAttribute("src")).toBe(
+    "data:image/png;base64,iVBORw0KGgo=",
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: /remove the QR/i }));
+  fireEvent.click(screen.getByRole("button", { name: /save option/i }));
+
+  // An explicit null is what clears it: an absent key would keep the stored picture.
+  await waitFor(() =>
+    expect(port.savePaymentOption).toHaveBeenCalledWith(
+      expect.objectContaining({ qr_evidence_id: null }),
+      expect.anything(),
+    ),
+  );
+});
+
 it("shows the trust strip in the order the read returned", async () => {
   await english();
   renderPanel();
