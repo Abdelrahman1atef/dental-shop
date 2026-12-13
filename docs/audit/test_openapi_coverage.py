@@ -37,7 +37,7 @@ class ContractTests(unittest.TestCase):
         self.assertTrue(defined["F01-API-005"])
         self.assertTrue(defined["F14-API-003"])
         self.assertIn("F01-API-001", defined)
-        self.assertEqual(len(defined), 85)
+        self.assertEqual(len(defined), 86)
         self.assertEqual({"F07-API-001", "F07-API-002", "F07-API-003", "F07-API-004"} & set(defined),
                          {"F07-API-001", "F07-API-002", "F07-API-003", "F07-API-004"})
         self.assertTrue({
@@ -58,7 +58,7 @@ class ContractTests(unittest.TestCase):
             "F14-API-037", "F14-API-038", "F14-API-039", "F14-API-040",
             "F14-API-041", "F14-API-042", "F14-API-043",
         } <= set(defined))
-        self.assertEqual(len(self.records), 306)
+        self.assertEqual(len(self.records), 307)
         self.assertEqual(len(defined) + len(missing), len(self.records))
 
     def test_invented_operation_and_alias_are_rejected(self):

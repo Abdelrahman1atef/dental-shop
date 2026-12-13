@@ -66,8 +66,11 @@ final class PublicCatalogController
         $options = PublicCatalogProjection::optionValuesFor($rows->map(
             static fn (object $row): string => (string) $row->id)->all());
 
+        $images = PublicCatalogProjection::imagesFor($rows->map(
+            static fn (object $row): string => (string) $row->id)->all());
+
         return $this->list($rows->map(static fn (object $row): array => PublicCatalogProjection::sku(
-            $row, $signedIn, $options[(string) $row->id] ?? []))->all(), $page);
+            $row, $signedIn, $options[(string) $row->id] ?? [], $images[(string) $row->id] ?? []))->all(), $page);
     }
 
     public function sku(Request $request, string $id): Response
@@ -102,6 +105,43 @@ final class PublicCatalogController
     }
 
     /** F02-API-027, the browsing grid: one row per product. */
+    /**
+     * F02-API-029: the photograph of a published SKU, for a visitor with no account.
+     *
+     * The bytes are the same private objects the admin preview serves. What decides whether a
+     * stranger may see them is the rule that decides whether the SKU is visible at all:
+     * publication_status is published. A draft, a SKU under review and a disabled SKU answer 404
+     * rather than 403, for the same reason the detail route does.
+     *
+     * The URL is stable for the stored object and its bytes change only when the owner replaces the
+     * image, so the response carries a validator and a public cache directive, and a conditional
+     * request revalidates instead of downloading the same picture again.
+     */
+    public function image(Request $request, string $id, string $media): Response
+    {
+        $this->query($request, []);
+        abort_unless(preg_match('/\A[1-9][0-9]{0,19}\z/', $id) === 1, 404);
+        abort_unless(preg_match('/\A[1-9][0-9]{0,19}\z/', $media) === 1, 404);
+        $sku = DB::table('skus')->where('id', $id)->where('publication_status', 'published')->first();
+        abort_unless($sku !== null, 404);
+        $row = DB::table('sku_media')->where('id', $media)->where('sku_id', (string) $sku->id)
+            ->whereNull('unlinked_at')->first();
+        abort_unless($row !== null, 404);
+
+        $etag = '"media-'.$row->id.'-'.substr(hash('sha256', (string) $row->storage_key), 0, 16).'"';
+        // Symfony recomputes the directive list from what it parses, so the value written here is
+        // the value a client receives: `max-age=300, public`, in that order.
+        $headers = ['Cache-Control' => 'max-age=300, public', 'ETag' => $etag,
+            'X-Content-Type-Options' => 'nosniff'];
+        if (in_array($etag, $request->getETags(), true)) {
+            return response('', 304, $headers);
+        }
+        [$bytes, $mime] = app(CatalogPrivateStorage::class)->openImage((string) $row->storage_key);
+
+        return response($bytes, 200, $headers + ['Content-Type' => $mime,
+            'Content-Length' => (string) strlen($bytes)]);
+    }
+
     public function products(Request $request): Response
     {
         $query = $this->query($request, ['category_id', 'search', 'in_stock', 'sort_by', 'page', 'per_page']);
@@ -135,10 +175,12 @@ final class PublicCatalogController
         $page = $rows->orderBy('id')->paginate($this->perPage($request), ['*'], 'page', $this->page($request));
 
         $signedIn = $this->signedIn($request);
+        $images = PublicCatalogProjection::productImagesFor($page->getCollection()->map(
+            static fn (object $row): string => (string) $row->id)->all());
         $items = [];
         foreach ($page->getCollection() as $product) {
             $items[] = PublicCatalogProjection::product($product, $this->variants((string) $product->id, $signedIn),
-                $signedIn, false);
+                $signedIn, false, $images[(string) $product->id] ?? []);
         }
 
         return $this->list($items, $page);
@@ -156,7 +198,8 @@ final class PublicCatalogController
         abort_if($variants === [], 404);
 
         return response()->json(['status' => true, 'message' => '',
-            'data' => PublicCatalogProjection::product($product, $variants, $this->signedIn($request), true)], 200)
+            'data' => PublicCatalogProjection::product($product, $variants, $this->signedIn($request), true,
+                PublicCatalogProjection::productImagesFor([(string) $product->id])[(string) $product->id] ?? [])], 200)
             ->header('ETag', '"product-'.(int) $product->version.'-'.substr(hash('sha256', (string) $product->name_en), 0, 8).'"')
             ->header('Cache-Control', 'no-store');
     }
@@ -171,11 +214,12 @@ final class PublicCatalogController
     {
         $rows = DB::table('skus')->where('product_group_id', $productId)
             ->where('publication_status', 'published')->orderBy('id')->get();
-        $options = PublicCatalogProjection::optionValuesFor($rows->map(
-            static fn (object $row): string => (string) $row->id)->all());
+        $ids = $rows->map(static fn (object $row): string => (string) $row->id)->all();
+        $options = PublicCatalogProjection::optionValuesFor($ids);
+        $images = PublicCatalogProjection::imagesFor($ids);
 
         return $rows->map(static fn (object $row): array => PublicCatalogProjection::sku(
-            $row, $signedIn, $options[(string) $row->id] ?? []))->all();
+            $row, $signedIn, $options[(string) $row->id] ?? [], $images[(string) $row->id] ?? []))->all();
     }
 
     /** @param list<string> $allowed */

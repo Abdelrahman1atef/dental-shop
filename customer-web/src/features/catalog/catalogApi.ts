@@ -32,6 +32,39 @@ const optionValue = z.strictObject({
   sort_order: z.int(),
 });
 
+/**
+ * The two forms the browser can load: an absolute http(s) URL, or a path rooted at the site.
+ *
+ * Anything else is dropped from the list rather than failing the parse of the whole page, because one
+ * unusable picture should cost one picture. A scheme-relative path, a bare storage key and a
+ * `javascript:` URL all fail this test, and each would otherwise reach the page as a broken image.
+ */
+export function imageSource(value: string): string | null {
+  if (/^https?:\/\/[^\s]+$/i.test(value)) return value;
+  if (/^\/[^/\s]/.test(value)) return value;
+  return null;
+}
+
+/** The images a page can actually show, in the order the server sent them. */
+const loadable = <T extends { url: string }>(rows: T[]): T[] =>
+  rows.filter((row) => imageSource(row.url) !== null);
+
+/**
+ * A public image: the identifier, the two alt lines and the site-rooted path the projection emits.
+ *
+ * The path is what the browser fetches; the alt lines are what a screen reader says. There is no
+ * primary flag, so the first entry of a list is the one a card shows.
+ */
+export const media = z.strictObject({
+  id,
+  alt_ar: z.string().max(255).nullable(),
+  alt_en: z.string().max(255).nullable(),
+  sort_order: z.int().min(0),
+  // Any string here: the form is decided by imageSource, which drops a picture it cannot load instead of
+  // failing the parse of the whole page.
+  url: z.string().min(1).max(2048),
+});
+
 export const sku = z.strictObject({
   id,
   sku_code: z.string().min(1).max(80),
@@ -51,9 +84,7 @@ export const sku = z.strictObject({
   is_purchasable: z.boolean(),
   eligibility_status: eligibility,
   option_values: z.array(optionValue).max(20),
-  // Empty until the public media shape is decided: the projection sends no
-  // image URL, so the storefront shows no picture rather than inventing one.
-  images: z.array(z.string()).max(0),
+  images: z.array(media).max(20).transform(loadable),
 });
 
 export const product = z.strictObject({
@@ -70,7 +101,10 @@ export const product = z.strictObject({
   price_from: money.nullable(),
   price_to: money.nullable(),
   variant_count: z.int().positive(),
-  images: z.array(z.string()).max(0),
+  // The pack lines of the published variants, in variant order: a buyer compares box-of-100 against
+  // box-of-50 before price, so the card leads with these.
+  pack_variants: z.array(z.string().min(1).max(180)).max(200),
+  images: z.array(media).max(20).transform(loadable),
 });
 
 export const productDetail = product.extend({

@@ -18,11 +18,12 @@ ROUTES = ROOT / "backend/routes/api.php"
 MIGRATIONS = ROOT / "backend/database/migrations"
 IDENTITY = ROOT / "backend/app/Identity/AdminIdentity.php"
 UNGRANTED = ROOT / "docs/architecture/ungranted-operations.json"
+INDEX = ROOT / "docs/architecture/api-operation-index.json"
 
 # Pinned so a file that loses or duplicates a route fails here instead of shrinking quietly. A
 # truncated routes file was the failure that produced this line: the guard counted fewer routes, the
 # ungranted list still matched, and every check stayed green.
-ROUTED_OPERATION_COUNT = 94
+ROUTED_OPERATION_COUNT = 95
 
 LANG_FILES = (ROOT / "backend/lang/en/api.php", ROOT / "backend/lang/ar/api.php")
 
@@ -41,6 +42,16 @@ def strip_comments(text: str) -> str:
     declared after one on the same line reads as absent and GRANT-001 reports it.
     """
     return COMMENT.sub("", text)
+
+
+def public_operations(index: Mapping) -> set[str]:
+    """The operations the contract makes public, which owe no grant.
+
+    A grant is an admin capability. A public route presents no admin identity, so there is nothing for a
+    migration to grant it, and an entry in the ungranted file says a grant is owed when none is.
+    """
+    return {record["operationId"] for record in index["operations"]
+            if record["flags"].split("; ", 1)[0] == "P"}
 
 
 def routed_operations(routes_text: str) -> list[str]:
@@ -114,11 +125,13 @@ def load_ungranted(path: Path | None = None) -> dict[str, dict[str, str]]:
 
 def check(routed: Iterable[str], granted: Iterable[str],
           listed: Mapping[str, Mapping[str, str]], staff: Iterable[str] = (),
-          holders: Mapping[str, set[str]] | None = None) -> list[str]:
+          holders: Mapping[str, set[str]] | None = None,
+          public: Iterable[str] = ()) -> list[str]:
     """Every violation, as text that names the code and what is wrong with it."""
     routed_set, granted_set, staff_set = set(routed), set(granted), set(staff)
+    public_set = set(public)
     violations: list[str] = []
-    for code in sorted(routed_set - granted_set - staff_set - set(listed)):
+    for code in sorted(routed_set - granted_set - staff_set - set(listed) - public_set):
         violations.append(f"GRANT-001 {code} is routed but nothing grants it and it is not in the ungranted list")
     for code in sorted(set(listed) & granted_set):
         violations.append(f"GRANT-002 {code} is in the ungranted list but a migration now grants it; delete the entry")
@@ -133,6 +146,8 @@ def check(routed: Iterable[str], granted: Iterable[str],
             violations.append(f"GRANT-006 {code} is held by {', '.join(sorted(roles))} and its entry names {', '.join(sorted(named)) or 'nobody'}")
     for code in sorted(set(listed) - routed_set):
         violations.append(f"GRANT-003 {code} is in the ungranted list but the routes no longer declare it")
+    for code in sorted(set(listed) & public_set):
+        violations.append(f"GRANT-009 {code} is public, so no grant is owed; delete the entry")
     for code, entry in sorted(listed.items()):
         for field in ("reason", "slice"):
             if not (entry.get(field) or "").strip():
@@ -173,7 +188,8 @@ def violations() -> list[str]:
     # goes quiet on exactly that kind of grant.
     holders = staff_roles(identity)
     elsewhere = bootstrap_granted_codes(identity) | set(holders)
-    findings = check(routed, granted, load_ungranted(), elsewhere, holders)
+    index = json.loads(INDEX.read_text(encoding="utf-8"))
+    findings = check(routed, granted, load_ungranted(), elsewhere, holders, public_operations(index))
     if len(routed) != ROUTED_OPERATION_COUNT:
         findings.append(f"GRANT-008 {len(routed)} routed operations, pinned at {ROUTED_OPERATION_COUNT}; "
             "move the pin in the same commit as the route")

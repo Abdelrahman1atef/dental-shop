@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Catalog\CatalogPrivateStorage;
 use App\Catalog\PublicCatalogProjection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -20,6 +22,9 @@ final class F02PublicCatalogMySqlTest extends TestCase
     private const BASE = '/api/v1/catalog';
 
     private const CUSTOMER_COOKIE = '__Host-dental-customer-test';
+
+    /** A 1x1 PNG, written to the private disk under a key the storage guard accepts. */
+    private const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8AAAwAB/AF/1wAAAABJRU5ErkJggg==';
 
     protected function setUp(): void
     {
@@ -397,5 +402,122 @@ final class F02PublicCatalogMySqlTest extends TestCase
             'low_stock_threshold' => null, 'near_expiry_days' => null,
             'publication_status' => 'published', 'current_price' => '185.00', 'currency' => 'EGP',
             'version' => 1, 'seed_batch' => 'test-batch', 'created_at' => now(), 'updated_at' => now()]);
+    }
+
+    public function test_a_product_carries_the_pack_lines_of_its_published_variants(): void
+    {
+        $category = $this->category('Packs', true);
+        $product = $this->product($category, 'Composite');
+        $this->sku($category, ['name_en' => 'Composite A', 'product_group_id' => $product,
+            'pack_variant' => 'علبة 100 / box of 100', 'current_price' => '240.00']);
+        $this->sku($category, ['name_en' => 'Composite B', 'product_group_id' => $product,
+            'pack_variant' => 'علبة 50 / box of 50', 'current_price' => '140.00']);
+        $this->sku($category, ['name_en' => 'Composite C', 'product_group_id' => $product,
+            'pack_variant' => 'علبة 50 / box of 50', 'current_price' => '140.00']);
+        $this->sku($category, ['name_en' => 'Hidden pack', 'product_group_id' => $product,
+            'pack_variant' => 'علبة 20 / box of 20', 'publication_status' => 'draft']);
+
+        // The card prints these: both packs, each once, and never the draft variant's.
+        $card = $this->getJson(self::BASE.'/products')->assertOk()->json('data.0');
+        self::assertSame(['علبة 100 / box of 100', 'علبة 50 / box of 50'], $card['pack_variants']);
+        $detail = $this->getJson(self::BASE.'/products/'.$product)->assertOk()->json('data');
+        self::assertSame($card['pack_variants'], $detail['pack_variants']);
+    }
+
+    public function test_a_published_sku_serves_its_images_and_the_lowest_sort_order_comes_first(): void
+    {
+        $category = $this->category('Photographed', true);
+        $sku = $this->sku($category, ['name_en' => 'Composite', 'current_price' => '240.00']);
+        // Insertion order disagrees with sort_order, so a projection leaning on the id cannot pass.
+        $late = $this->storedImage($sku, 5, 'second photo');
+        $first = $this->storedImage($sku, 1, 'first photo');
+
+        $row = $this->getJson(self::BASE.'/skus/'.$sku)->assertOk()->json('data');
+        self::assertSame([$first, $late], array_column($row['images'], 'id'));
+        self::assertSame(1, $row['images'][0]['sort_order']);
+        self::assertSame('first photo', $row['images'][0]['alt_en']);
+        // The exact form the client accepts: a path rooted at the site. A storage key or a
+        // scheme-relative path is dropped there without an error, so the form is the assertion.
+        self::assertSame('/api/v1/catalog/skus/'.$sku.'/images/'.$first, $row['images'][0]['url']);
+
+        $image = $this->get(self::BASE.'/skus/'.$sku.'/images/'.$first)
+            ->assertOk()->assertHeader('Content-Type', 'image/png')
+            ->assertHeader('Cache-Control', 'max-age=300, public')
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+        self::assertNotEmpty($image->getContent());
+        $etag = (string) $image->headers->get('ETag');
+        self::assertNotSame('', $etag);
+        $this->get(self::BASE.'/skus/'.$sku.'/images/'.$first, ['If-None-Match' => $etag])
+            ->assertStatus(304);
+    }
+
+    public function test_a_stored_object_that_is_not_an_image_is_not_served(): void
+    {
+        $category = $this->category('Not pictures', true);
+        $sku = $this->sku($category, ['name_en' => 'Broken photo']);
+        $media = $this->storedImage($sku, 0, 'broken');
+        // The key says .png and the row is a legitimate published image; the bytes are text, which is
+        // what a corrupt or hostile object looks like once it is past the upload rules.
+        Storage::disk('catalog_private')->put(
+            (string) DB::table('sku_media')->where('id', $media)->value('storage_key'),
+            'not an image at all');
+
+        $this->get(self::BASE.'/skus/'.$sku.'/images/'.$media)->assertStatus(503);
+    }
+
+    public function test_the_image_of_an_unpublished_sku_is_a_404(): void
+    {
+        $category = $this->category('Hidden pictures', true);
+        $draft = $this->sku($category, ['publication_status' => 'draft']);
+        $draftImage = $this->storedImage($draft, 0, 'draft photo');
+        $disabled = $this->sku($category, ['publication_status' => 'disabled']);
+        $disabledImage = $this->storedImage($disabled, 0, 'disabled photo');
+        $published = $this->sku($category, ['name_en' => 'Live']);
+        $unlinked = $this->storedImage($published, 0, 'removed photo');
+        DB::table('sku_media')->where('id', $unlinked)->update(['unlinked_at' => now()]);
+
+        $this->get(self::BASE.'/skus/'.$draft.'/images/'.$draftImage)->assertStatus(404);
+        $this->get(self::BASE.'/skus/'.$disabled.'/images/'.$disabledImage)->assertStatus(404);
+        $this->get(self::BASE.'/skus/'.$published.'/images/'.$unlinked)->assertStatus(404);
+        // A published SKU's image path is not a way to read another SKU's picture.
+        $this->get(self::BASE.'/skus/'.$published.'/images/'.$draftImage)->assertStatus(404);
+        // And the projection does not advertise what the route refuses: the draft is not a SKU
+        // a visitor can see at all.
+        $this->getJson(self::BASE.'/skus/'.$draft)->assertStatus(404);
+    }
+
+    public function test_a_product_shows_the_images_of_its_published_variants_only(): void
+    {
+        $category = $this->category('Grouped', true);
+        $product = $this->product($category, 'Cement');
+        $live = $this->sku($category, ['name_en' => 'Cement A', 'product_group_id' => $product,
+            'current_price' => '90.00']);
+        $hidden = $this->sku($category, ['name_en' => 'Cement B', 'product_group_id' => $product,
+            'publication_status' => 'draft']);
+        $liveImage = $this->storedImage($live, 0, 'live photo');
+        $hiddenImage = $this->storedImage($hidden, 0, 'hidden photo');
+
+        $card = $this->getJson(self::BASE.'/products')->assertOk()->json('data.0');
+        self::assertSame([$liveImage], array_column($card['images'], 'id'));
+        self::assertSame('/api/v1/catalog/skus/'.$live.'/images/'.$liveImage, $card['images'][0]['url']);
+
+        $detail = $this->getJson(self::BASE.'/products/'.$product)->assertOk()->json('data');
+        self::assertSame([$liveImage], array_column($detail['images'], 'id'));
+        self::assertNotContains($hiddenImage, array_column($detail['images'], 'id'));
+    }
+
+    private function storedImage(string $skuId, int $sortOrder, string $alt): string
+    {
+        config(['filesystems.disks.catalog_private.root' => storage_path('framework/testing/catalog-public-media')]);
+        Storage::forgetDisk('catalog_private');
+        // The profile marker is written into an empty root, so it has to be bound before the first
+        // object lands there; a root with a file in it and no marker is refused as unbound (503).
+        app(CatalogPrivateStorage::class)->bindProfile();
+        $key = 'media/'.Str::random(48).'.png';
+        Storage::disk('catalog_private')->put($key, base64_decode(self::PNG));
+
+        return (string) DB::table('sku_media')->insertGetId(['sku_id' => $skuId, 'storage_key' => $key,
+            'alt_ar' => null, 'alt_en' => $alt, 'sort_order' => $sortOrder,
+            'created_at' => now(), 'updated_at' => now()]);
     }
 }

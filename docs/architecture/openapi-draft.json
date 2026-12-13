@@ -13664,6 +13664,118 @@
           }
         }
       }
+    },
+    "/catalog/skus/{id}/images/{media}": {
+      "get": {
+        "operationId": "F02-API-029",
+        "summary": "GET /catalog/skus/{id}/images/{media}",
+        "description": "The photograph of a published SKU, for a visitor with no account. A draft, a SKU under review and a disabled SKU answer 404 rather than 403.",
+        "x-release-gates": [
+          "DEP-017",
+          "DEP-018",
+          "DEP-036"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,19}$"
+            }
+          },
+          {
+            "name": "media",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,19}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stored image",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Correlation id",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "max-age=300, public"
+                }
+              },
+              "ETag": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"media-[1-9][0-9]{0,19}-[0-9a-f]{16}\"$"
+                }
+              },
+              "X-Content-Type-Options": {
+                "required": true,
+                "schema": {
+                  "const": "nosniff"
+                }
+              }
+            },
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The validator matched",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "max-age=300, public"
+                }
+              },
+              "ETag": {
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request"
+          },
+          "404": {
+            "description": "No published SKU, or no such media on it"
+          },
+          "429": {
+            "description": "Rate limited"
+          },
+          "500": {
+            "description": "Internal error"
+          },
+          "503": {
+            "description": "The stored object is not a servable image"
+          }
+        }
+      }
     }
   },
   "components": {
