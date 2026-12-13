@@ -72,7 +72,13 @@ export const cartApi = {
     api.get(`/catalog/skus/${id.parse(idValue)}`, success(named), { signal }),
   read: (signal?: AbortSignal) =>
     api.get("/cart", success(cart.nullable()), { signal }),
-  open: () => api.mutate("POST", "/cart", success(cart), { body: {} }),
+  // F03-API-002 carries I, and CartController::key() aborts 400 when the header is
+  // missing or is not a v4 uuid, so an open without one is a cart nobody can add to.
+  open: () =>
+    api.mutate("POST", "/cart", success(cart), {
+      body: {},
+      idempotencyKey: newKey(),
+    }),
   setQuantity: (
     skuId: string,
     quantity: number,
