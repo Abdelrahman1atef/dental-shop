@@ -1804,6 +1804,15 @@ textarea:focus-visible {
   /* The cap alone left the stack against the inline start with an empty band opposite it. */
   margin-inline: auto;
 }
+/* The review button sits outside the card stack; with the stack capped and centred it has to
+   share the same column, or it detaches from the cards it acts on. */
+.shop-checkout-action {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  max-width: 46rem;
+  margin: 0.9rem auto 0;
+}
 .shop-checkout-card {
   display: grid;
   gap: 0.5rem;

@@ -645,7 +645,7 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
             aria-label={t("Review", "المراجعة")}
           >
             <h2 className="shop-rail-title">
-              {t("What the shop will charge", "ما سيدفعه المتجر")}
+              {t("What you will pay", "ما ستدفعه")}
             </h2>
             {preview.grand_total !== null &&
             preview.grand_total !== undefined ? (
@@ -706,7 +706,7 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
       )}
 
       {cart !== null && cart !== undefined && signedIn && (
-        <>
+        <div className="shop-checkout-action">
           <button
             type="button"
             className="button-primary"
@@ -728,7 +728,7 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
               )}
             </p>
           )}
-        </>
+        </div>
       )}
 
       {cart !== null && cart !== undefined && !signedIn && (
