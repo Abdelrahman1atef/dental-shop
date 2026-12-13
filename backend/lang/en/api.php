@@ -17,6 +17,8 @@ return [
     'RESOURCE_NOT_FOUND' => 'Resource not found.',
     'METHOD_NOT_ALLOWED' => 'Method not allowed.',
     'VERSION_CONFLICT' => 'The resource has changed. Refresh and try again.',
+    'OWNER_APPROVAL_REQUIRED' => 'The payment is already verified, so only the shop can cancel this order.',
+    'CANCEL_WINDOW_CLOSED' => 'The cancellation window for this order has closed. Contact the shop if you still need it cancelled.',
     'FILE_TOO_LARGE' => 'The request exceeds the permitted size.',
     'UNSUPPORTED_MEDIA_TYPE' => 'Unsupported media type.',
     'VALIDATION_ERROR' => 'The submitted data is invalid.',

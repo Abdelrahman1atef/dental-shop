@@ -642,7 +642,9 @@
       "request": "`{reason?:s500&#124;null}`",
       "response": "`Order` — 200",
       "guardsAndTraceability": "<=30m inclusive and state safe; no after handover; cancel releases safe stock, refund separate; otherwise CANCEL_WINDOW_CLOSED then support; FR-ORD-001; PERM-03",
-      "sourceLine": 328
+      "sourceLine": 328,
+      "disposition": "controlled",
+      "controlledSource": "development/F04_BUYER_CANCEL_CONTROLLED_DELTA_PROPOSED.md"
     },
     {
       "operationId": "F04-API-005",

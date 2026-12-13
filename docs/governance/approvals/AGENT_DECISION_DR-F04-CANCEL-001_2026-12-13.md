@@ -31,8 +31,19 @@ pending, unknown, paid, failed, review_required` (both CHECK-constrained,
 
 **1. Cancellation is free and immediate while payment is not verified.**
 No money has moved, so there is nothing to reverse and no one to ask. Charging or gating here would punish
-the buyer for the shop's own delay. Unverified means `payment_state` in (`unpaid`, `pending`), and the order
-must still be at `created` or `confirmed`.
+the buyer for the shop's own delay. The order must still be at `created` or `confirmed`.
+
+**Amended 2026-12-13, decided by this agent under the owner's standing instruction and recorded with its
+reason.** The instruction is the same grant this record already cites,
+`wamid.HBgMMjAxMDIyMzIyNzQyFQIAEhgWM0VCMDg1QjAyNkI4RTY2OEU3M0Y0NQA=`: he asked to be
+spared the business questions and to have them researched, decided and recorded instead. This amendment is one
+of those decisions, not a sentence of his, and it is written here as such so the next reader can tell which
+parts of this record are his words and which are ours. The predicate is
+"may cancel unless `payment_state` is `paid` or `review_required`", not the narrower "in (`unpaid`,
+`pending`)" this rule first said. `failed` and `unknown` are cancellable, because neither is a settled
+payment and nothing is in dispute. `review_required` is not cancellable by the buyer at all, for a reason of
+its own: that state means someone is looking at a proof that did not add up, and letting the buyer withdraw
+the order at that moment destroys the evidence of what they submitted. `paid` stays the owner's decision.
 
 **2. Once payment is verified the buyer cannot cancel; only the owner can, and cancelling records a refund
 owed rather than moving money.**
@@ -90,6 +101,10 @@ verified and the order has not moved past `confirmed`, and for cash on delivery 
 `self_cancel_until`, because cash is unverified until collection and the window is what stops a buyer
 cancelling after the parcel is packed. For a transfer order the predicate is the unverified payment alone.
 This is rule 1 seen from the buyer's side and removes manual work from the owner rather than adding it.
+
+**The window fails closed.** Placement always writes `self_cancel_until` for cash on delivery, so a null one
+is not "no window" but a record that is not what placement writes, and reading it as open-ended is how a
+missing value becomes a cancel after the parcel is packed. A null refuses with `CANCEL_WINDOW_CLOSED`.
 
 ## What this does not decide
 
