@@ -593,7 +593,7 @@
       "method": "GET",
       "path": "/orders",
       "flags": "C; L",
-      "request": "`{order_state?:OrderState,from?:date,to?:date,sort_by?:enum(id,created_at)}`",
+      "request": "`{order_state?:OrderState,from?:date,to?:date,sort_by?:enum(id,created_at),sort_direction?:enum(asc,desc)}`",
       "response": "`L(Order)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-ORD-001/004; FR-OUT-002",
       "sourceLine": 324

@@ -321,7 +321,7 @@ Paths relative to `/api/v1`. Operation IDs generated in source order, stable in 
 
 | Operation ID / method / path | Principal / control | Request | Response / success HTTP | Guard / failure and source |
 |---|---|---|---|---|
-| F04-API-001 `GET /orders` | C; L | `{order_state?:OrderState,from?:date,to?:date,sort_by?:enum(id,created_at)}` | `L(Order)` — 200 | authorized projection and filters only; FR-ORD-001/004; FR-OUT-002 |
+| F04-API-001 `GET /orders` | C; L | `{order_state?:OrderState,from?:date,to?:date,sort_by?:enum(id,created_at),sort_direction?:enum(asc,desc)}` | `L(Order)` — 200 | authorized projection and filters only; FR-ORD-001/004; FR-OUT-002 |
 | F04-API-002 `GET /orders/{id}` | C; - | `{}` | `Order` — 200 | resolve resource within scope; return ETag if versioned; FR-ORD-001/004; FR-OUT-002 |
 | F04-API-003 `GET /orders/{id}/payment` | C; - | `{}` | `Payment&#124;null` — 200 | own order; COD null (COD state in Order), only current verified online attempt; no provider secret; FR-ORD-008; FR-PAY-001 |
 | F04-API-004 `POST /orders/{id}/cancel` | C; I,V | `{reason?:s500&#124;null}` | `Order` — 200 | <=30m inclusive and state safe; no after handover; cancel releases safe stock, refund separate; otherwise CANCEL_WINDOW_CLOSED then support; FR-ORD-001; PERM-03 |
