@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Identity\AdminIdentity;
+use App\Settings\StorefrontContentDefaults;
 use App\Settings\StorefrontTextProjection;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -189,6 +190,29 @@ final class F03StorefrontTextMySqlTest extends TestCase
     }
 
     /** @return array<string,mixed> */
+    public function test_the_default_hero_is_the_line_the_approved_design_puts_in_the_band(): void
+    {
+        // Literal on purpose, and the same three lines the storefront's own HomePage falls back to. The
+        // default is what the shop shows before he writes anything, so a change to these words is a
+        // decision someone makes rather than something a refactor is allowed to drift into.
+        self::assertSame(
+            [
+                'title' => 'كل ما تحتاجه العيادة، بالكود وبالعبوة، في طلب واحد',
+                'subtitle' => 'اطلب بالكود أو من الكتالوج. الأسعار للعبوة.',
+                'cta_label' => 'تصفّح المتجر',
+            ],
+            StorefrontContentDefaults::for('ar')['hero'],
+        );
+        self::assertSame(
+            [
+                'title' => 'Everything the clinic uses, by the code and by the box, in one order',
+                'subtitle' => 'Order by the code off the box or browse the catalogue. Prices are per pack.',
+                'cta_label' => 'Browse the catalogue',
+            ],
+            StorefrontContentDefaults::for('en')['hero'],
+        );
+    }
+
     public function test_the_customer_reads_a_default_hero_until_he_writes_one(): void
     {
         // An empty hero is a state the shop cannot be in, so the read resolves it rather than serving blanks.

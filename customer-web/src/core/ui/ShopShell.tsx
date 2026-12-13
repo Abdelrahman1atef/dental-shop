@@ -1,18 +1,38 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
+/** The bar's words and the row's categories, as the feature that reads them hands
+ * them over: the frame renders what it is given and reads nothing itself, because a
+ * core component may not import a feature. */
+export type ShellTopBar = { phone: string; hours: string; notice: string };
+export type ShellCategory = { id: string; name_ar: string; name_en: string };
 
 /**
- * The shop frame both storefront screens sit in: the brand, the language switch
- * and the one line that says what the shop is.
+ * The shop frame every storefront screen sits in: the utility bar, the header with
+ * the search, the category row, and the footer.
  *
- * The language switch lives here rather than in the account page because a
- * visitor who never signs in still has to be able to read the shop in their own
- * language.
+ * The words in the bar and the footer are the owner's, read from F03-API-010. The
+ * categories in the row come from the catalogue, so a speciality he adds appears
+ * here without a deploy. A failed read leaves the bar and the row out rather than
+ * rendering empty boxes: the chrome is the frame, not the message.
  */
-export function ShopShell({ children }: { children: ReactNode }) {
+export function ShopShell({
+  children,
+  topbar,
+  categories = [],
+  footerNote,
+}: {
+  children: ReactNode;
+  topbar?: ShellTopBar;
+  categories?: ShellCategory[];
+  footerNote?: string;
+}) {
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage ?? "ar";
+  const ar = language !== "en";
+  const navigate = useNavigate();
+
+  const [term, setTerm] = useState("");
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -21,50 +41,114 @@ export function ShopShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="shop-shell">
+      {topbar !== undefined &&
+        (topbar.phone !== "" ||
+          topbar.hours !== "" ||
+          topbar.notice !== "") && (
+          <div className="shop-topbar">
+            <div className="shop-topbar-inner">
+              <span>{topbar.notice}</span>
+              <span className="shop-topbar-contact">
+                {topbar.phone !== "" && <span dir="ltr">{topbar.phone}</span>}
+                {topbar.hours !== "" && <span>{topbar.hours}</span>}
+              </span>
+            </div>
+          </div>
+        )}
+
       <header className="shop-header">
-        <Link className="shop-brand" to="/">
-          <span className="brand-mark" aria-hidden="true">
-            DS
-          </span>
-          <span>
-            <strong>{t("title")}</strong>
-            <span className="shop-brand-line">
-              {language === "ar"
-                ? "مستلزمات وأجهزة طب الأسنان"
-                : "Dental supplies and equipment"}
+        <div className="shop-header-inner">
+          <Link className="shop-brand" to="/">
+            <span className="brand-mark" aria-hidden="true">
+              DS
             </span>
-          </span>
-        </Link>
-        <div className="shop-header-tools">
-          <Link className="button-quiet" to="/cart">
-            {language === "ar" ? "السلة" : "Cart"}
+            <span>
+              <strong>{t("title")}</strong>
+              <span className="shop-brand-line">
+                {ar
+                  ? "مستلزمات وأجهزة طب الأسنان"
+                  : "Dental supplies and equipment"}
+              </span>
+            </span>
           </Link>
-          <Link className="button-quiet" to="/orders">
-            {language === "ar" ? "طلباتي" : "Orders"}
-          </Link>
-          <Link className="button-quiet" to="/account">
-            {language === "ar" ? "حسابي" : "Account"}
-          </Link>
-          <label className="sr-only" htmlFor="shop-language">
-            {t("language")}
-          </label>
-          <select
-            id="shop-language"
-            className="language-control"
-            value={language}
-            onChange={(event) => void i18n.changeLanguage(event.target.value)}
+
+          <form
+            className="shop-search"
+            role="search"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const trimmed = term.trim();
+              navigate(
+                trimmed === ""
+                  ? "/catalogue"
+                  : `/catalogue?search=${encodeURIComponent(trimmed)}`,
+              );
+            }}
           >
-            <option value="en">English</option>
-            <option value="ar">العربية</option>
-          </select>
+            <input
+              className="field-control"
+              type="search"
+              value={term}
+              aria-label={ar ? "بحث" : "Search"}
+              placeholder={
+                ar ? "منتج أو ماركة أو رمز" : "Product, brand or code"
+              }
+              onChange={(event) => setTerm(event.target.value)}
+            />
+            <button className="button-primary" type="submit">
+              {ar ? "بحث" : "Search"}
+            </button>
+          </form>
+
+          <div className="shop-header-tools">
+            <Link className="button-quiet" to="/cart">
+              {ar ? "السلة" : "Cart"}
+            </Link>
+            <Link className="button-quiet" to="/orders">
+              {ar ? "طلباتي" : "Orders"}
+            </Link>
+            <Link className="button-quiet" to="/account">
+              {ar ? "حسابي" : "Account"}
+            </Link>
+            <label className="sr-only" htmlFor="shop-language">
+              {t("language")}
+            </label>
+            <select
+              id="shop-language"
+              className="language-control"
+              value={language}
+              onChange={(event) => void i18n.changeLanguage(event.target.value)}
+            >
+              <option value="en">English</option>
+              <option value="ar">العربية</option>
+            </select>
+          </div>
         </div>
+
+        {categories.length > 0 && (
+          <nav
+            className="shop-depts"
+            aria-label={ar ? "التخصصات" : "Specialities"}
+          >
+            <Link to="/catalogue">{ar ? "كل المنتجات" : "All products"}</Link>
+            {categories.map((row) => (
+              <Link key={row.id} to={`/catalogue?category_id=${row.id}`}>
+                {ar ? row.name_ar : row.name_en}
+              </Link>
+            ))}
+          </nav>
+        )}
       </header>
+
       <main className="shop-main">{children}</main>
+
       <footer className="shop-footer">
-        <span>{t("title")}</span>
         <span>
-          {language === "ar" ? "الأسعار بالجنيه المصري" : "Prices in EGP"}
+          {footerNote !== undefined && footerNote !== ""
+            ? footerNote
+            : t("title")}
         </span>
+        <span>{ar ? "الأسعار بالجنيه المصري" : "Prices in EGP"}</span>
       </footer>
     </div>
   );

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { ShopShell } from "@/core/ui/ShopShell";
+import { StorefrontChrome } from "@/core/ui/StorefrontChrome";
 import {
   catalogApi,
   type Category,
@@ -9,7 +9,12 @@ import {
   type ProductQuery,
   type StorefrontText,
 } from "./catalogApi";
-import { availability, packLabel, priceRange } from "./presentation";
+import {
+  availability,
+  cartAction,
+  packLabel,
+  priceLabel,
+} from "./presentation";
 
 /**
  * The front page: what the shop is, the two ways in, and the catalogue itself.
@@ -24,7 +29,9 @@ const QUICK_ROWS = 3;
 
 type Row = { code: string; quantity: string };
 
-type RowState = { status: "idle" | "adding" | "added" | "missing" | "failed" };
+type RowState = {
+  status: "idle" | "adding" | "added" | "missing" | "unavailable" | "failed";
+};
 
 export function HomePage({
   onAddToCart,
@@ -44,6 +51,9 @@ export function HomePage({
   const [rowState, setRowState] = useState<RowState[]>(
     Array.from({ length: QUICK_ROWS }, () => ({ status: "idle" as const })),
   );
+  const [cardState, setCardState] = useState<
+    Record<string, "adding" | "added" | "failed">
+  >({});
 
   useEffect(() => {
     const controller = new AbortController();
@@ -109,6 +119,13 @@ export function HomePage({
           mark(index, "missing");
           return;
         }
+        // The code was found, so "no such item" is the wrong sentence and so is
+        // "could not be checked". Whether it can go in the cart is the cart's own
+        // rule, and it says why in words this row reuses rather than re-invents.
+        if (cartAction(match).kind === "blocked") {
+          mark(index, "unavailable");
+          return;
+        }
         // The quantity he typed is the point of the row; dropping it would add one
         // box and leave the promise above the rows untrue.
         const quantity = Number.parseInt(rows[index].quantity, 10);
@@ -124,8 +141,34 @@ export function HomePage({
     [onAddToCart, rows],
   );
 
+  /**
+   * A card adds only where there is nothing left to choose: one variant.
+   *
+   * The grid row carries `variant_count` but no sku id, so the id comes from the
+   * detail read this click makes. A product with several variants keeps the link to
+   * its own page, because the card cannot pick a size for the buyer.
+   */
+  const addCard = useCallback(
+    async (productId: string) => {
+      setCardState((current) => ({ ...current, [productId]: "adding" }));
+      try {
+        const detail = await catalogApi.product(productId);
+        const only = detail.body.data.variants[0];
+        if (only === undefined) {
+          setCardState((current) => ({ ...current, [productId]: "failed" }));
+          return;
+        }
+        await onAddToCart(only.id, 1);
+        setCardState((current) => ({ ...current, [productId]: "added" }));
+      } catch {
+        setCardState((current) => ({ ...current, [productId]: "failed" }));
+      }
+    },
+    [onAddToCart],
+  );
+
   return (
-    <ShopShell>
+    <StorefrontChrome>
       <section className="shop-hero">
         <div className="shop-hero-copy">
           <p className="page-eyebrow">
@@ -200,6 +243,13 @@ export function HomePage({
                   {t("No item has that code.", "لا يوجد صنف بهذا الكود.")}
                 </p>
               )}
+              {rowState[index].status === "unavailable" && (
+                <p className="shop-quick-error" role="alert">
+                  {/* The catalogue only carries rows the shop can sell, so the one
+                      reachable reason a found code is blocked is that it is sold out. */}
+                  {t("That code is out of stock.", "هذا الكود غير متوفر.")}
+                </p>
+              )}
               {rowState[index].status === "failed" && (
                 <p className="shop-quick-error" role="alert">
                   {t(
@@ -263,6 +313,7 @@ export function HomePage({
           <ul className="shop-grid">
             {products.map((row) => {
               const stock = availability(row);
+              const action = cartAction(row);
               const packs = [
                 ...new Set(
                   row.pack_variants
@@ -286,9 +337,6 @@ export function HomePage({
                       loading="lazy"
                     />
                   )}
-                  {packLine !== null && (
-                    <p className="shop-card-pack">{packLine}</p>
-                  )}
                   <div className="shop-card-top">
                     <span className="shop-brand-chip">
                       {row.brand ?? t("Dental supplies", "مستلزمات أسنان")}
@@ -302,18 +350,53 @@ export function HomePage({
                       {ar ? row.name_ar : row.name_en}
                     </Link>
                   </h3>
-                  {/* One left-to-right run: with "EGP" on both ends of a range the
-                      bidi algorithm puts the currency in the middle of the numbers. */}
-                  <p className="shop-card-price" dir="ltr">
-                    {priceRange(row.price_from, row.price_to) ??
-                      t("Price on request", "السعر عند الطلب")}
+                  {packLine !== null && (
+                    <p className="shop-card-pack">{packLine}</p>
+                  )}
+                  <p className="shop-card-price">
+                    {priceLabel(row.price_from, row.price_to, ar)}
                   </p>
+                  {row.variant_count === 1 && action.kind === "blocked" ? (
+                    <button
+                      className="button-secondary shop-card-action"
+                      type="button"
+                      disabled
+                    >
+                      {/* The badge above already says which kind of blocked this is,
+                          and the words are the cart's own, so the two cannot drift. */}
+                      {t(action.label[0], action.label[1])}
+                    </button>
+                  ) : row.variant_count === 1 ? (
+                    <button
+                      className="button-primary shop-card-action"
+                      type="button"
+                      disabled={cardState[row.id] === "adding"}
+                      onClick={() => void addCard(row.id)}
+                    >
+                      {cardState[row.id] === "adding"
+                        ? t("Adding…", "جارٍ الإضافة…")
+                        : cardState[row.id] === "added"
+                          ? t("Added", "تمت الإضافة")
+                          : cardState[row.id] === "failed"
+                            ? t("Try again", "تعذر، حاول ثانية")
+                            : t(action.label[0], action.label[1])}
+                    </button>
+                  ) : (
+                    <Link
+                      className="button-primary shop-card-action"
+                      to={`/product/${row.id}`}
+                    >
+                      {/* One product, several variants: the card cannot pick a size,
+                          so it says what it does instead of promising an add. */}
+                      {ar ? "اختر المقاس أو اللون" : "Choose the options"}
+                    </Link>
+                  )}
                 </li>
               );
             })}
           </ul>
         )}
       </section>
-    </ShopShell>
+    </StorefrontChrome>
   );
 }

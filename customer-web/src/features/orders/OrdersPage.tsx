@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { ShopShell } from "@/core/ui/ShopShell";
+import { StorefrontChrome } from "@/core/ui/StorefrontChrome";
 import { formatMoment, formatMoney } from "@/core/utils";
 import { ordersApi, type CustomerOrder } from "./ordersApi";
 
@@ -66,7 +66,7 @@ export function OrdersPage({ signedIn }: { signedIn: boolean }) {
   }, [page, signedIn, attempt]);
 
   return (
-    <ShopShell>
+    <StorefrontChrome>
       <h1 className="page-title">{t("My orders", "طلباتي")}</h1>
 
       {!signedIn && (
@@ -185,6 +185,6 @@ export function OrdersPage({ signedIn }: { signedIn: boolean }) {
           </button>
         </div>
       )}
-    </ShopShell>
+    </StorefrontChrome>
   );
 }

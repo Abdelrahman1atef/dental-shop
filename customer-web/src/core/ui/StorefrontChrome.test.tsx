@@ -1,0 +1,190 @@
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+import { MemoryRouter } from "react-router";
+import { afterEach, expect, it, vi } from "vitest";
+import { localization } from "@/core/localization";
+import { storefrontFrameApi } from "@/core/api/storefront";
+import { server } from "@/test/setup";
+import { StorefrontChrome } from "./StorefrontChrome";
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+const page = (rows: unknown[]) => ({
+  status: 200,
+  body: {
+    status: true,
+    message: "",
+    data: rows,
+    pagination: {
+      current_page: 1,
+      per_page: 100,
+      last_page: 1,
+      total: rows.length,
+      has_more: false,
+    },
+  },
+});
+
+const text = (over: Record<string, unknown> = {}) => ({
+  status: 200,
+  body: {
+    status: true,
+    message: "",
+    data: {
+      refund_policy: "14 days, sealed packs",
+      content: {
+        topbar: {
+          phone: "01070834448",
+          hours: "10:00–19:00",
+          notice: "Delivery everywhere in Egypt",
+        },
+        footer: { note: "Prices in Egyptian pounds" },
+      },
+      ...over,
+    },
+  },
+});
+
+function renderShell() {
+  return render(
+    <MemoryRouter>
+      <StorefrontChrome>
+        <p>a screen</p>
+      </StorefrontChrome>
+    </MemoryRouter>,
+  );
+}
+
+it("carries the owner's phone, hours and notice on every screen", async () => {
+  await localization.changeLanguage("en");
+  vi.spyOn(storefrontFrameApi, "text").mockResolvedValue(text() as never);
+  vi.spyOn(storefrontFrameApi, "categories").mockResolvedValue(
+    page([]) as never,
+  );
+
+  renderShell();
+
+  // The bar is the only place his phone number appears on every screen, so it is
+  // read from the document rather than written into the frame.
+  expect(await screen.findByText("01070834448")).toBeTruthy();
+  expect(screen.getByText("Delivery everywhere in Egypt")).toBeTruthy();
+  expect(screen.getByText("10:00–19:00")).toBeTruthy();
+});
+
+it("leaves the bar out rather than rendering it empty", async () => {
+  await localization.changeLanguage("en");
+  vi.spyOn(storefrontFrameApi, "text").mockRejectedValue(new Error("offline"));
+  vi.spyOn(storefrontFrameApi, "categories").mockResolvedValue(
+    page([]) as never,
+  );
+
+  renderShell();
+
+  expect(await screen.findByText("a screen")).toBeTruthy();
+  expect(document.querySelector(".shop-topbar")).toBeNull();
+});
+
+it("lists the specialities from the catalogue and links each to its filter", async () => {
+  await localization.changeLanguage("en");
+  vi.spyOn(storefrontFrameApi, "text").mockResolvedValue(text() as never);
+  vi.spyOn(storefrontFrameApi, "categories").mockResolvedValue(
+    page([
+      {
+        id: "4",
+        parent_id: null,
+        name_ar: "مستلزمات",
+        name_en: "Consumables",
+        active: true,
+        version: 1,
+      },
+    ]) as never,
+  );
+
+  renderShell();
+
+  const row = await screen.findByRole("navigation", { name: "Specialities" });
+  expect(
+    within(row).getByRole("link", { name: "Consumables" }).getAttribute("href"),
+  ).toBe("/catalogue?category_id=4");
+});
+
+/**
+ * The frame's own read, over the real client rather than a mocked one.
+ *
+ * The three tests above replace `storefrontFrameApi.text` itself, so they stay green
+ * whatever that function does with the request. This one answers the HTTP call and
+ * lets the client's own path rules and schema run, which is the only way a path it
+ * refuses can fail here: a query string smuggled into the path is refused before a
+ * request is made, and the shop then renders with no bar at all.
+ */
+it("reads the bar over the wire, with the locale as a parameter", async () => {
+  await localization.changeLanguage("en");
+  let asked: URL | null = null;
+  server.use(
+    http.get("*/api/v1/checkout/storefront-text", ({ request }) => {
+      asked = new URL(request.url);
+      return HttpResponse.json({
+        status: true,
+        message: "",
+        data: {
+          refund_policy: "14 days, sealed packs",
+          content: {
+            topbar: {
+              phone: "01070834448",
+              hours: "Saturday to Thursday, 10am to 6pm",
+              notice: "Cash on delivery is available",
+            },
+            footer: { note: "Dental supplies store." },
+          },
+        },
+      });
+    }),
+    http.get("*/api/v1/catalog/categories", () => HttpResponse.json(page([]))),
+  );
+
+  renderShell();
+
+  expect(await screen.findByText("01070834448")).toBeTruthy();
+  expect(screen.getByText("Cash on delivery is available")).toBeTruthy();
+  expect(screen.getByText("Dental supplies store.")).toBeTruthy();
+  expect(asked).not.toBeNull();
+  expect(asked!.pathname).toBe("/api/v1/checkout/storefront-text");
+  expect(asked!.searchParams.get("locale")).toBe("en");
+});
+
+it("reads the owner's words again when the language changes in place", async () => {
+  await localization.changeLanguage("en");
+  const asked: string[] = [];
+  const bar = (notice: string) => ({
+    status: true,
+    message: "",
+    data: {
+      refund_policy: "",
+      content: {
+        topbar: { phone: "", hours: "", notice },
+        footer: { note: "" },
+      },
+    },
+  });
+  server.use(
+    http.get("*/api/v1/checkout/storefront-text", ({ request }) => {
+      const locale = new URL(request.url).searchParams.get("locale") ?? "";
+      asked.push(locale);
+      return HttpResponse.json(
+        bar(locale === "en" ? "Cash on delivery" : "الدفع عند الاستلام متاح"),
+      );
+    }),
+    http.get("*/api/v1/catalog/categories", () => HttpResponse.json(page([]))),
+  );
+
+  renderShell();
+  expect(await screen.findByText("Cash on delivery")).toBeTruthy();
+
+  await localization.changeLanguage("ar");
+
+  expect(await screen.findByText("الدفع عند الاستلام متاح")).toBeTruthy();
+  expect(asked).toEqual(["en", "ar"]);
+});

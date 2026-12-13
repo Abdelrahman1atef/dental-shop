@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
 import { ApiError } from "@/core/api/client";
-import { ShopShell } from "@/core/ui/ShopShell";
+import { StorefrontChrome } from "@/core/ui/StorefrontChrome";
 import { formatMoment, formatMoney } from "@/core/utils";
 import { ordersApi, type CustomerOrder } from "./ordersApi";
 import { stateLabel } from "./OrdersPage";
@@ -57,7 +57,7 @@ export function OrderPage({ signedIn }: { signedIn: boolean }) {
   }) => (ar ? item.name_ar_snapshot : item.name_en_snapshot);
 
   return (
-    <ShopShell>
+    <StorefrontChrome>
       <h1 className="page-title">
         {state === "missing"
           ? t("This order is not here", "هذا الطلب غير موجود")
@@ -201,6 +201,6 @@ export function OrderPage({ signedIn }: { signedIn: boolean }) {
           </Link>
         </>
       )}
-    </ShopShell>
+    </StorefrontChrome>
   );
 }

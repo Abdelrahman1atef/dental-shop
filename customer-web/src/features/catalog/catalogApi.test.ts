@@ -1,5 +1,7 @@
+import { http, HttpResponse } from "msw";
 import { expect, it } from "vitest";
-import { imageSource, product } from "./catalogApi";
+import { server } from "@/test/setup";
+import { catalogApi, imageSource, product } from "./catalogApi";
 
 const image = (url: string) => ({
   id: "7",
@@ -66,4 +68,44 @@ it("still parses a page whose pictures are all unusable", () => {
 
   expect(parsed.images).toEqual([]);
   expect(parsed.variant_count).toBe(1);
+});
+
+/**
+ * The band's words, over the real client.
+ *
+ * The home page's own test replaces `catalogApi.storefrontText`, so it agrees with
+ * whatever that function does; this one answers the HTTP call and lets the client's
+ * path rules run, which is where a `?locale=` smuggled into the path is refused.
+ */
+it("asks for the shop's words on the path the client allows, with the locale as a parameter", async () => {
+  let asked: URL | null = null;
+  server.use(
+    http.get("*/api/v1/checkout/storefront-text", ({ request }) => {
+      asked = new URL(request.url);
+      return HttpResponse.json({
+        status: true,
+        message: "",
+        data: {
+          refund_policy: "14 days, sealed packs",
+          content: {
+            hero: {
+              title: "Store title",
+              subtitle: "Store subtitle",
+              cta_label: "Shop now",
+            },
+            trust: [{ title: "Original", subtitle: "From suppliers" }],
+            topbar: { phone: "", hours: "10 to 6", notice: "Cash on delivery" },
+            footer: { note: "Dental supplies store." },
+          },
+        },
+      });
+    }),
+  );
+
+  const result = await catalogApi.storefrontText("en");
+
+  expect(result.body.data.content.hero.title).toBe("Store title");
+  expect(asked).not.toBeNull();
+  expect(asked!.pathname).toBe("/api/v1/checkout/storefront-text");
+  expect(asked!.searchParams.get("locale")).toBe("en");
 });

@@ -213,3 +213,23 @@ export function packLabel(
   const chosen = arabic ? (arabicHalf ?? latinHalf) : (latinHalf ?? arabicHalf);
   return chosen === undefined ? pack.trim() : chosen.trim();
 }
+
+/**
+ * The price as the card says it: "من 175.00 إلى 195.00 ج.م" for a range, one price for
+ * a product that has one. Written in words rather than with a dash because an en dash
+ * between two numbers in an RTL line puts the currency in the middle of the range.
+ */
+export function priceLabel(
+  from: string | null,
+  to: string | null,
+  arabic: boolean,
+): string {
+  if (from === null && to === null) {
+    return arabic ? "السعر عند الطلب" : "Price on request";
+  }
+  if (from === null || to === null || from === to) {
+    const one = (from ?? to) as string;
+    return `${one} ${arabic ? "ج.م" : "EGP"}`;
+  }
+  return arabic ? `من ${from} إلى ${to} ج.م` : `${from} – ${to} EGP`;
+}
