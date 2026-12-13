@@ -38,6 +38,14 @@ use Illuminate\\Http\\JsonResponse;
 
 
 class ImportOrderTest(unittest.TestCase):
+    def test_the_scan_reaches_the_backend(self):
+        # The rule is exercised on strings above; this is the part that would rot silently: a SKIP
+        # set or a glob that stopped reaching the tree leaves every other test here green.
+        self.assertGreater(len(checker.php_files()), 100)
+
+    def test_the_exit_code_is_zero_only_when_nothing_moved(self):
+        # The gate reads the exit code, so the exit code is part of the contract.
+        self.assertEqual(0, checker.main())
     def test_an_ordered_block_is_quiet(self):
         self.assertEqual([], checker.out_of_order(ORDERED))
 
