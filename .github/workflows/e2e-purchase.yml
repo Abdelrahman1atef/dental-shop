@@ -91,7 +91,7 @@ jobs:
       # the same emulator the launcher runs.
       - name: Start the Auth emulator
         run: |
-          npm install -g firebase-tools
+          npm install -g firebase-tools@13.29.1
           mkdir -p /tmp/firebase
           printf '%s' '{"emulators":{"auth":{"port":9099},"ui":{"enabled":false},"singleProjectMode":true}}' > /tmp/firebase/firebase.json
           cd /tmp/firebase
@@ -174,9 +174,9 @@ jobs:
 
       # Unconditional: ARCH-WF-005 refuses a step whose condition mentions failure(),
       # so the artifacts are always collected and an empty set is ignored instead.
-      # `if: always()` on a step that runs no command: ARCH-WF-005 forbids a condition
-      # only where there is an exit code to mask, and without it the upload is skipped
-      # on failure, so a red run hands back no evidence at all.
+      # `if: always()` on a step that runs no command. ARCH-WF-005 refuses a condition only
+      # where there is an exit code to mask, and a uses-only step has none; without this the
+      # upload is skipped on failure, so a red run hands back no evidence at all.
       - name: Keep what a failure needs
         if: always()
         uses: actions/upload-artifact@v4
