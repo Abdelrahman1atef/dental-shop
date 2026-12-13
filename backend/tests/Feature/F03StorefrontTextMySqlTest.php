@@ -269,9 +269,11 @@ final class F03StorefrontTextMySqlTest extends TestCase
         // purchasing grant or finance MFA, which is the point of the type being here at all.
         $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041',
             'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
-        $png = base64_decode(self::PNG, true);
+        // A picture the pipeline's own image check will accept, drawn by GD rather than hand-rolled:
+        // the staging path decodes what it stores, so a byte string that only looks like a PNG is
+        // refused before it ever reaches the evidence table.
         $staged = $this->multipart('POST', '/api/v1/admin/procurement-evidence/staging',
-            ['document_type' => 'payment_qr'], UploadedFile::fake()->createWithContent('qr.png', (string) $png),
+            ['document_type' => 'payment_qr'], UploadedFile::fake()->image('qr.png', 64, 64),
             // The route is idempotent, so it refuses a call with no key: a retry has to be the same
             // upload rather than a second copy of the same picture.
             ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()]);
