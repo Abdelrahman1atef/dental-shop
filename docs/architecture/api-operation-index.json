@@ -1563,7 +1563,7 @@
       "path": "/admin/cod-collections",
       "flags": "F; I,G",
       "request": "`{shipment_id:id,gross_collected:money,collected_at:dt,remittance_due_at?:dt&#124;null,evidence_id:evidence}`",
-      "response": "`CODCollection` — 201 (existing 200 if specified)",
+      "response": "`CODCollection` — 201 (existing 200 if specified); immutable, no version tag",
       "guardsAndTraceability": "verified actual collected, unique shipment, no company cash inference; contract due date; FR-PAY-005; PERM-15; DEP-007",
       "sourceLine": 429
     },
