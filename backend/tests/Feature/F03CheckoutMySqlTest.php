@@ -308,9 +308,10 @@ final class F03CheckoutMySqlTest extends TestCase
         // This test used to assert 422 STOCK_TRACKING_UNSUPPORTED: a batch-tracked SKU could not be ordered at all,
         // because there was no way to hold stock for it. The refusal is gone and the assertion is flipped on purpose,
         // so the reason it existed is not lost: what refuses a tracked line now is having nothing to hold.
-        $sku = $this->cartWith(['quantity' => 1]);
+        // A tracked SKU with no lot and no balance row: the cart can hold it, and the quote can price it, but there
+        // is nothing on a shelf to hold.
+        $sku = $this->cartWith(['quantity' => 1], tracking: 'batch');
         $token = $this->quote();
-        DB::table('skus')->where('id', $sku)->update(['tracking_mode' => 'batch']);
 
         $this->place($token)->assertStatus(409)->assertJsonPath('code', 'STOCK_INSUFFICIENT');
         self::assertSame(0, DB::table('orders')->count());
@@ -339,7 +340,8 @@ final class F03CheckoutMySqlTest extends TestCase
         $orderId = (string) $this->place($this->quote())->assertStatus(201)->json('data.order.id');
         self::assertSame(3, (int) DB::table('stock_balances')->where('sku_id', $sku)->value('reserved_qty'));
 
-        $this->delete('/api/v1/orders/'.$orderId.'/cancel',
+        // F04-API-004 is POST, not DELETE: the cancel is a command with a body, not a removal.
+        $this->post('/api/v1/orders/'.$orderId.'/cancel',
             ['reason' => 'changed my mind'],
             $this->headers(['HTTP_IF_MATCH' => '"order-'.$orderId.'-v1"',
                 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()]))->assertOk();

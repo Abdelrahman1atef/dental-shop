@@ -757,6 +757,7 @@ final class F06CountMySqlTest extends TestCase
         $this->lotId = (string) DB::table('lots')->insertGetId(['created_at' => $now, 'updated_at' => $now,
             'sku_id' => $this->skuId, 'internal_code' => 'LOT-'.Str::upper(Str::random(8)), 'blocked' => 0, 'version' => 1]);
         DB::table('stock_balances')->insert(['created_at' => $now, 'updated_at' => $now, 'lot_id' => $this->lotId,
+            'sku_id' => $this->skuId,
             'released_qty' => 10, 'quarantine_qty' => 0, 'blocked_qty' => 0, 'reserved_qty' => 0, 'version' => 1]);
     }
 
