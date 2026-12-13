@@ -8,13 +8,14 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "lint": "eslint .",
+    "lint": "eslint . && npm run lint:css",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
     "test:arch": "node ../tools/architecture/typescript_architecture.mjs . && node --test ../tools/architecture/typescript_architecture.test.mjs && vitest run src/core/api/architecture_contract.test.ts",
     "test": "npm run test:arch && vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "lint:css": "stylelint \"src/**/*.css\""
   },
   "dependencies": {
     "@hookform/resolvers": "5.9.2",
@@ -43,6 +44,7 @@
     "jsdom": "27.4.0",
     "msw": "2.15.0",
     "prettier": "3.10.2",
+    "stylelint": "18.2.0",
     "tailwindcss": "4.3.5",
     "typescript": "5.9.3",
     "typescript-eslint": "8.74.0",
