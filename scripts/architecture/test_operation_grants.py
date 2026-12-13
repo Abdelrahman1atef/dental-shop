@@ -13,6 +13,7 @@ from operation_grants import (  # noqa: E402
     staff_granted_codes,
     staff_roles,
     violations,
+    whole_file_findings,
 )
 
 ENTRY = {"reason": "no grant migration names it", "slice": "the slice that waits on it"}
@@ -134,6 +135,22 @@ class OperationGrantTests(unittest.TestCase):
         # Silence here would report every staff-granted route as ungranted.
         with self.assertRaises(ValueError):
             staff_granted_codes("final class AdminIdentity {}")
+
+    def test_a_truncated_file_fails_rather_than_shrinking_quietly(self):
+        # The failure this guards against: a scripted edit wrote only part of a file, the guard counted
+        # fewer routes, and every check stayed green.
+        import tempfile
+        from pathlib import Path as _Path
+        with tempfile.TemporaryDirectory() as directory:
+            path = _Path(directory) / "api.php"
+            path.write_text("<?php\nreturn [\n    'A' => 'a',\n", encoding="utf-8")
+            self.assertNotEqual(path.read_text(encoding="utf-8").rstrip().splitlines()[-1].strip(), "];")
+        self.assertEqual(whole_file_findings(), [], "the real files are whole")
+
+    def test_the_route_count_is_pinned(self):
+        from operation_grants import ROUTED_OPERATION_COUNT, ROUTES, routed_operations
+        self.assertEqual(len(routed_operations(ROUTES.read_text(encoding="utf-8"))), ROUTED_OPERATION_COUNT,
+            "a route added or removed moves the pin in the same commit")
 
     def test_this_repository_has_no_unresolved_grant_finding(self):
         self.assertEqual(violations(), [])

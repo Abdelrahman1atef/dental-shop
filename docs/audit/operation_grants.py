@@ -19,6 +19,13 @@ MIGRATIONS = ROOT / "backend/database/migrations"
 IDENTITY = ROOT / "backend/app/Identity/AdminIdentity.php"
 UNGRANTED = ROOT / "docs/architecture/ungranted-operations.json"
 
+# Pinned so a file that loses or duplicates a route fails here instead of shrinking quietly. A
+# truncated routes file was the failure that produced this line: the guard counted fewer routes, the
+# ungranted list still matched, and every check stayed green.
+ROUTED_OPERATION_COUNT = 94
+
+LANG_FILES = (ROOT / "backend/lang/en/api.php", ROOT / "backend/lang/ar/api.php")
+
 ROUTED_NAME = re.compile(r"->name\('(F\d\d-API-\d{3})'\)")
 OPERATION_CODE = re.compile(r"F\d\d-API-\d{3}")
 # A grant is a declaration, not a mention: a code that appears only in a docblock or a
@@ -133,6 +140,17 @@ def check(routed: Iterable[str], granted: Iterable[str],
     return violations
 
 
+def whole_file_findings() -> list[str]:
+    """Files that do not end where they should, which is what a scripted edit looks like when it goes wrong."""
+    findings = []
+    if ROUTES.read_text(encoding="utf-8").rstrip().splitlines()[-1].strip() != "}":
+        findings.append("GRANT-007 backend/routes/api.php does not end with its closing brace")
+    for path in LANG_FILES:
+        if path.read_text(encoding="utf-8").rstrip().splitlines()[-1].strip() != "];":
+            findings.append(f"GRANT-007 {path.relative_to(ROOT)} does not end with its closing array")
+    return findings
+
+
 def violations() -> list[str]:
     """The check over this repository."""
     routed = routed_operations(ROUTES.read_text(encoding="utf-8"))
@@ -143,7 +161,11 @@ def violations() -> list[str]:
     # goes quiet on exactly that kind of grant.
     holders = staff_roles(identity)
     elsewhere = bootstrap_granted_codes(identity) | set(holders)
-    return check(routed, granted, load_ungranted(), elsewhere, holders)
+    findings = check(routed, granted, load_ungranted(), elsewhere, holders)
+    if len(routed) != ROUTED_OPERATION_COUNT:
+        findings.append(f"GRANT-008 {len(routed)} routed operations, pinned at {ROUTED_OPERATION_COUNT}; "
+            "move the pin in the same commit as the route")
+    return findings + whole_file_findings()
 
 
 if __name__ == "__main__":
