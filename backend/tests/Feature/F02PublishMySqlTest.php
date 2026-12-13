@@ -28,6 +28,8 @@ final class F02PublishMySqlTest extends TestCase
 
     private string $categoryId = '';
 
+    private string $skuCode = '';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -107,8 +109,10 @@ final class F02PublishMySqlTest extends TestCase
         $this->command($sku, 'submit-review', 1, [])->assertOk();
         $this->command($sku, 'publish', 2, ['reason' => 'ready to sell'])->assertOk();
 
+        // The public DTO answers the internal id, not the public one, so the row is found by its
+        // code rather than by the id the admin route uses.
         $public = $this->getJson('/api/v1/catalog/skus')->assertOk();
-        self::assertContains($sku, array_column($public->json('data'), 'id'),
+        self::assertContains($this->skuCode, array_column($public->json('data'), 'sku_code'),
             'A published product the owner created must be in the public catalogue.');
     }
 
@@ -193,7 +197,8 @@ final class F02PublishMySqlTest extends TestCase
         // string of letters 404s on a SKU that exists.
         $publicId = (string) Str::ulid();
 
-        DB::table('skus')->insert(['sku_code' => 'SKU-'.Str::upper(Str::random(8)), 'public_id' => $publicId,
+        $this->skuCode = 'SKU-'.Str::upper(Str::random(8));
+        DB::table('skus')->insert(['sku_code' => $this->skuCode, 'public_id' => $publicId,
             'category_id' => $this->categoryId, 'name_ar' => 'منتج', 'name_en' => 'Product', 'pack_variant' => 'box',
             'tracking_mode' => 'untracked', 'expiry_required' => 0, 'publication_status' => $state,
             'current_price' => $price, 'currency' => 'EGP', 'version' => 1, 'created_at' => $now, 'updated_at' => $now]);
