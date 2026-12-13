@@ -22,9 +22,11 @@ final class StorefrontContentDefaults
     private static function arabic(): array
     {
         return [
-            'hero' => ['title' => 'كل مستلزمات العيادة في مكان واحد',
-                'subtitle' => 'منتجات أسنان مختارة، بأسعار واضحة، وتوصيل داخل مصر.',
-                'cta_label' => 'تسوق الآن'],
+            // The three lines the approved design puts in the band, copied from the storefront's own
+            // HomePage rather than retyped, so the default and the page that falls back to it cannot drift.
+            'hero' => ['title' => 'كل ما تحتاجه العيادة، بالكود وبالعبوة، في طلب واحد',
+                'subtitle' => 'اطلب بالكود أو من الكتالوج. الأسعار للعبوة.',
+                'cta_label' => 'تصفّح المتجر'],
             'trust' => [
                 ['title' => 'منتجات أصلية', 'subtitle' => 'من موردين معتمدين'],
                 ['title' => 'دفع عند الاستلام', 'subtitle' => 'أو تحويل بنكي'],
@@ -40,9 +42,9 @@ final class StorefrontContentDefaults
     private static function english(): array
     {
         return [
-            'hero' => ['title' => 'Every clinic supply in one place',
-                'subtitle' => 'Selected dental products, clear prices, delivery inside Egypt.',
-                'cta_label' => 'Shop now'],
+            'hero' => ['title' => 'Everything the clinic uses, by the code and by the box, in one order',
+                'subtitle' => 'Order by the code off the box or browse the catalogue. Prices are per pack.',
+                'cta_label' => 'Browse the catalogue'],
             'trust' => [
                 ['title' => 'Original products', 'subtitle' => 'From approved suppliers'],
                 ['title' => 'Cash on delivery', 'subtitle' => 'Or a bank transfer'],
