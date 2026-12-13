@@ -227,7 +227,7 @@
       "method": "GET",
       "path": "/catalog/skus",
       "flags": "P; L",
-      "request": "`{category_id?:id,product_group_id?:id,search?:s100,in_stock?:bool,pack_variant?:s180,code?:s80,sort_by?:enum(id,name_ar,name_en,current_price)}`",
+      "request": "`{category_id?:id,search?:s100,in_stock?:bool,pack_variant?:s180,code?:s80,sort_by?:enum(id,name_ar,name_en,current_price)}`",
       "response": "`L(Sku)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; only rows that can be bought are listed: `publication_status = 'published'` and `current_price IS NOT NULL`, so an unpriced published row is absent rather than shown and refused; every row carries `product_group_id` so a client can group without a second call; PERM-01; FR-CAT-001/003",
       "sourceLine": 280

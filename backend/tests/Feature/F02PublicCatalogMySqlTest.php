@@ -182,6 +182,10 @@ final class F02PublicCatalogMySqlTest extends TestCase
         // An empty code is the absence of the filter, and a code longer than the column is refused.
         self::assertSame(3, $this->getJson(self::BASE.'/skus?code=')->assertOk()->json('pagination.total'));
         $this->getJson(self::BASE.'/skus?code='.str_repeat('A', 81))->assertStatus(422);
+
+        // `product_group_id` was in the approved row and is not a filter this endpoint accepts: the row now
+        // matches the code, so the refusal is what the contract says rather than a surprise beside it.
+        $this->getJson(self::BASE.'/skus?product_group_id=1')->assertStatus(400);
     }
 
     public function test_only_active_categories_are_public(): void

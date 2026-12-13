@@ -62,10 +62,11 @@ final class PublicCatalogController
         }
         // Quick order asks for a code, not for a page of results. A LIKE over the code column can push the
         // exact match off page one, and the panel that then says "no such item" is wrong about a code that
-        // exists. This is an equality, case-insensitive because a buyer types a code by hand, and it runs in
-        // SQL before the page is cut so `total` describes the same set.
+        // exists. This is an equality, so it uses the column's index; the case-insensitivity a buyer expects
+        // comes from the column's collation rather than from a function wrapped around it, which would make
+        // the comparison unusable to the index. The test pins the behaviour either way.
         if ($query['code'] !== null) {
-            $rows->whereRaw('LOWER(skus.sku_code) = ?', [mb_strtolower($query['code'])]);
+            $rows->where('sku_code', $query['code']);
         }
         // The in-stock filter runs in SQL, before the page is cut: filtering the
         // rows already fetched would make `total` and `last_page` describe a
