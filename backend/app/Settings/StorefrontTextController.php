@@ -87,9 +87,9 @@ final class StorefrontTextController
 
     private function apply(array $body, string $etag, string $actorId, ?string $correlationId): void
     {
-        abort_unless(array_diff(array_keys($body), ['payment_option', 'refund_policy', 'content', 'locale']) === [], 422);
+        abort_unless(array_diff(array_keys($body), ['payment_option', 'refund_policy', 'content', 'locale', 'popular']) === [], 422);
         $variants = (int) array_key_exists('payment_option', $body) + (int) array_key_exists('refund_policy', $body)
-            + (int) array_key_exists('content', $body);
+            + (int) array_key_exists('content', $body) + (int) array_key_exists('popular', $body);
         abort_unless($variants === 1, 422);
 
         if (array_key_exists('content', $body)) {
@@ -100,6 +100,14 @@ final class StorefrontTextController
             return;
         }
         abort_if(array_key_exists('locale', $body), 422);
+
+        if (array_key_exists('popular', $body)) {
+            // Shop-wide, so it carries no locale: the row is the same in both languages.
+            abort_unless(is_array($body['popular']), 422);
+            $this->text->updatePopular($body['popular'], $etag, $actorId, $correlationId);
+
+            return;
+        }
 
         if (array_key_exists('refund_policy', $body)) {
             $text = $body['refund_policy'];

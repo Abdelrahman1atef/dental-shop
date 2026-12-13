@@ -14,6 +14,21 @@ import type { PaymentOption } from "./settingsApi";
  */
 export type TrustItem = { id: string; title: string; subtitle: string };
 
+/** One SKU he picked for the manual row, with the state the shop will find it in. */
+export type PopularSku = {
+  /** Null only for a SKU that has since been deleted: the entry keeps its place. */
+  sku_public_id: string | null;
+  sku_code: string;
+  name_ar: string;
+  name_en: string;
+  state: "available" | "sold_out" | "unpublished" | "missing";
+};
+
+export type PopularSetting = {
+  mode: "auto" | "manual";
+  skus: PopularSku[];
+};
+
 export type StorefrontContent = {
   hero: { title: string; subtitle: string; cta_label: string };
   trust: TrustItem[];
@@ -22,6 +37,8 @@ export type StorefrontContent = {
   /** The words the customer reads before paying, and the ways they can pay. */
   refundPolicy: string;
   paymentOptions: PaymentOption[];
+  /** Where the "most ordered" row gets its products from. Shop-wide, not per locale. */
+  popular: PopularSetting;
 };
 
 export type StoredContent = {
@@ -56,6 +73,10 @@ export type ContentTransport = {
     option: PaymentOption,
     etag: string,
   ) => Promise<ContentRead>;
+  /** The popular row's mode and picked order, shop-wide and under the same ETag. */
+  savePopular: (popular: PopularSetting, etag: string) => Promise<ContentRead>;
+  /** Finds one SKU by its code, so he picks by the code on the box. */
+  findSku: (code: string) => Promise<PopularSku | null>;
 };
 
 /** The ceilings F14-API-042 enforces, so the panel refuses what the server would. */
@@ -80,6 +101,7 @@ export const emptyContent: StorefrontContent = {
   footer: { note: "" },
   refundPolicy: "",
   paymentOptions: [],
+  popular: { mode: "auto", skus: [] },
 };
 
 const tooLong = (value: string, limit: number) => value.trim().length > limit;
@@ -277,6 +299,7 @@ export function StorefrontContentPanel({
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [skuCode, setSkuCode] = useState("");
   const ids = useRef<string[]>([]);
   // Whether the strip was edited in this session: the difference between "his list"
   // and "the defaults we showed him".
@@ -412,6 +435,55 @@ export function StorefrontContentPanel({
       setError(conflict(failure, t, "refund policy"));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const savePopular = async (next: PopularSetting) => {
+    if (etag === "" || busy) return;
+    setBusy(true);
+    setError(null);
+    setStatus(null);
+    try {
+      applyRead(await transport.savePopular(next, etag));
+      setStatus(t("Popular row saved.", "تم حفظ صف الأكثر طلبًا."));
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.status === 403) {
+        await onAuthorizationFailure?.();
+        return;
+      }
+      setError(conflict(failure, t, "popular row"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const addSku = async () => {
+    const code = skuCode.trim();
+    if (code === "" || draft === null || busy) return;
+    setError(null);
+    try {
+      const found = await transport.findSku(code);
+      if (found === null) {
+        setError(t("No item has that code.", "لا يوجد صنف بهذا الكود."));
+        return;
+      }
+      if (
+        draft.popular.skus.some(
+          (sku) => sku.sku_public_id === found.sku_public_id,
+        )
+      ) {
+        setError(
+          t("That item is already in the row.", "هذا الصنف موجود في الصف."),
+        );
+        return;
+      }
+      setSkuCode("");
+      await savePopular({
+        mode: "manual",
+        skus: [...draft.popular.skus, found],
+      });
+    } catch {
+      setError(t("That code could not be checked.", "تعذر التحقق من الكود."));
     }
   };
 
@@ -718,6 +790,134 @@ export function StorefrontContentPanel({
           onClick={() => void saveRefund()}
         >
           {t("Save refund policy", "حفظ سياسة الاسترداد")}
+        </button>
+      </fieldset>
+
+      <fieldset className="admin-fieldset">
+        <legend>{t("The most-ordered row", "صف الأكثر طلبًا")}</legend>
+        <p className="admin-hint">
+          {t(
+            "Automatic ranks by what actually sold, and with no sales yet it shows the newest items rather than pretending something is popular. Manual is the order you pick, and an item that is sold out, unpublished or deleted keeps its place here so you can see it needs attention.",
+            "الترتيب التلقائي يعتمد على المبيعات الفعلية، وقبل وجود مبيعات يعرض الأحدث بدل الادعاء بأن شيئًا مطلوب. والترتيب اليدوي هو ما تختاره أنت، والصنف الذي نفد أو لم يُنشر أو حُذف يحتفظ بمكانه هنا لتراه.",
+          )}
+        </p>
+        <label>
+          <input
+            type="radio"
+            name="popular-mode"
+            checked={draft.popular.mode === "auto"}
+            disabled={busy}
+            onChange={() =>
+              void savePopular({ ...draft.popular, mode: "auto" })
+            }
+          />
+          {t("Automatic", "تلقائي")}
+        </label>
+        <label>
+          <input
+            type="radio"
+            name="popular-mode"
+            checked={draft.popular.mode === "manual"}
+            disabled={busy}
+            onChange={() =>
+              void savePopular({ ...draft.popular, mode: "manual" })
+            }
+          />
+          {t("The order I pick", "الترتيب الذي أختاره")}
+        </label>
+
+        <ol className="admin-list">
+          {draft.popular.skus.map((sku, index) => (
+            <li
+              key={sku.sku_public_id ?? `gone:${sku.sku_code}`}
+              className="admin-list-row"
+            >
+              <code>{sku.sku_code}</code>
+              <span>{ar ? sku.name_ar : sku.name_en}</span>
+              {sku.state !== "available" && (
+                <span role="note">
+                  {sku.state === "sold_out"
+                    ? t("sold out", "غير متوفر")
+                    : sku.state === "unpublished"
+                      ? t("not published", "غير منشور")
+                      : t("deleted", "محذوف")}
+                </span>
+              )}
+              <div className="admin-list-actions">
+                <button
+                  type="button"
+                  className="button-quiet"
+                  aria-label={t(
+                    `Move picked item ${index + 1} up`,
+                    `حرّك العنصر ${index + 1} لأعلى`,
+                  )}
+                  disabled={index === 0 || busy}
+                  onClick={() => {
+                    const next = [...draft.popular.skus];
+                    [next[index - 1], next[index]] = [
+                      next[index],
+                      next[index - 1],
+                    ];
+                    void savePopular({ ...draft.popular, skus: next });
+                  }}
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  className="button-quiet"
+                  aria-label={t(
+                    `Move picked item ${index + 1} down`,
+                    `حرّك العنصر ${index + 1} لأسفل`,
+                  )}
+                  disabled={index === draft.popular.skus.length - 1 || busy}
+                  onClick={() => {
+                    const next = [...draft.popular.skus];
+                    [next[index + 1], next[index]] = [
+                      next[index],
+                      next[index + 1],
+                    ];
+                    void savePopular({ ...draft.popular, skus: next });
+                  }}
+                >
+                  ↓
+                </button>
+                <button
+                  type="button"
+                  className="button-quiet"
+                  aria-label={t(
+                    `Remove picked item ${index + 1}`,
+                    `احذف العنصر ${index + 1}`,
+                  )}
+                  disabled={busy}
+                  onClick={() =>
+                    void savePopular({
+                      ...draft.popular,
+                      skus: draft.popular.skus.filter((_, at) => at !== index),
+                    })
+                  }
+                >
+                  ✕
+                </button>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <label className="admin-field">
+          <span>{t("Add by the code on the box", "أضف بكود العلبة")}</span>
+          <input
+            value={skuCode}
+            maxLength={80}
+            onChange={(event) => setSkuCode(event.target.value)}
+          />
+        </label>
+        <button
+          type="button"
+          className="button-secondary"
+          disabled={busy || etag === "" || skuCode.trim() === ""}
+          onClick={() => void addSku()}
+        >
+          {t("Add to the row", "أضف إلى الصف")}
         </button>
       </fieldset>
 

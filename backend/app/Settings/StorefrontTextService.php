@@ -67,6 +67,86 @@ final class StorefrontTextService
      *
      * @param  array<string,mixed>  $content
      */
+    /**
+     * The "most ordered" row's source: the mode, and the ordered SKUs he picks for manual.
+     *
+     * The order is the array order, written as sort_order, so the read reproduces exactly what he saved. A SKU
+     * is checked to exist at write time; a SKU that stops existing afterwards keeps its row and the read
+     * reports it as missing, because a curated list that loses entries silently is worse than one that shows
+     * him what needs attention.
+     */
+    public function updatePopular(array $popular, string $etag, string $actorId, ?string $correlationId): void
+    {
+        DB::transaction(function () use ($popular, $etag, $actorId, $correlationId): void {
+            $row = DB::table('storefront_popular')->where('id', 1)->lockForUpdate()->first();
+            abort_unless($row, 404);
+            $this->guard($etag);
+
+            abort_unless(array_diff(array_keys($popular), ['mode', 'skus']) === [], 422);
+            abort_unless(array_key_exists('mode', $popular) || array_key_exists('skus', $popular), 422);
+
+            $changes = [];
+            if (array_key_exists('mode', $popular)) {
+                abort_unless(in_array($popular['mode'], ['auto', 'manual'], true), 422);
+                $changes['mode'] = $popular['mode'];
+            }
+
+            // The list speaks the SKU's public id, the same id every other admin screen uses, and each
+            // entry carries the code it had when he picked it. An entry whose SKU has since been deleted is
+            // kept by its snapshot code, so reordering the row does not quietly erase it.
+            $skus = null;
+            if (array_key_exists('skus', $popular)) {
+                abort_unless(is_array($popular['skus']) && array_is_list($popular['skus']), 422);
+                abort_if(count($popular['skus']) > 12, 422);
+                $skus = [];
+                $seen = [];
+                foreach ($popular['skus'] as $entry) {
+                    abort_unless(is_array($entry), 422);
+                    abort_unless(array_diff(array_keys($entry), ['sku_public_id', 'sku_code']) === [], 422);
+                    $code = $entry['sku_code'] ?? null;
+                    abort_unless(is_string($code) && $code !== '', 422);
+                    $publicId = $entry['sku_public_id'] ?? null;
+                    if ($publicId === null) {
+                        // A deleted SKU keeps its place, but an entry cannot be invented: the code has to be
+                        // one this list already held with no live SKU behind it.
+                        abort_unless(DB::table('storefront_popular_skus')->whereNull('sku_id')
+                            ->where('sku_code', $code)->exists(), 422);
+                        abort_if(isset($seen['code:'.$code]), 422);
+                        $seen['code:'.$code] = true;
+                        $skus[] = ['id' => null, 'sku_code' => $code];
+
+                        continue;
+                    }
+                    abort_unless(is_string($publicId) && $publicId !== '', 422);
+                    $sku = DB::table('skus')->where('public_id', $publicId)->first(['id', 'sku_code']);
+                    abort_unless($sku !== null, 422);
+                    abort_if(isset($seen['id:'.$sku->id]), 422, 'A SKU appears twice in the popular row.');
+                    $seen['id:'.$sku->id] = true;
+                    // The id travels as it was read: sku_id is BIGINT UNSIGNED and the
+                    // repo keeps ids above the signed range rather than saturating them.
+                    $skus[] = ['id' => (string) $sku->id, 'sku_code' => (string) $sku->sku_code];
+                }
+            }
+
+            // Read before the rewrite: the audit's "from" is what the row held, and a count
+            // taken afterwards would say nothing changed.
+            $before = DB::table('storefront_popular_skus')->count();
+            DB::table('storefront_popular')->where('id', 1)->update($changes + [
+                'version' => (int) $row->version + 1, 'updated_by' => $actorId, 'updated_at' => now()]);
+            if ($skus !== null) {
+                DB::table('storefront_popular_skus')->delete();
+                foreach ($skus as $order => $sku) {
+                    DB::table('storefront_popular_skus')->insert(['sort_order' => $order, 'sku_id' => $sku['id'],
+                        'sku_code' => $sku['sku_code'], 'created_at' => now(), 'updated_at' => now()]);
+                }
+            }
+            $this->audit('storefront_popular', 'popular', $actorId, $correlationId,
+                ['version' => (int) $row->version, 'mode' => $row->mode, 'sku_count' => $before],
+                ['version' => (int) $row->version + 1, 'mode' => $changes['mode'] ?? $row->mode,
+                    'sku_count' => DB::table('storefront_popular_skus')->count()]);
+        }, 3);
+    }
+
     public function updateContent(string $locale, array $content, string $etag, string $actorId, ?string $correlationId): void
     {
         DB::transaction(function () use ($locale, $content, $etag, $actorId, $correlationId): void {
