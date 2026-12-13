@@ -2,6 +2,7 @@
 
 namespace App\Settings;
 
+use App\Identity\AdminIdentity;
 use App\Identity\IdentityInput;
 use App\Inventory\AdminReadBoundary;
 use App\Purchasing\PurchasingAuthorization;
@@ -68,6 +69,11 @@ final class SeedPriceController
 
         return response()->json($result['body'], $result['status'])->header('ETag', $result['etag'])
             ->header('Cache-Control', 'no-store');
+    }
+
+    private function identity(): AdminIdentity
+    {
+        return $this->authorization->identity();
     }
 
     private function jsonBoundary(Request $request): void
