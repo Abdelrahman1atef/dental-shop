@@ -1,6 +1,6 @@
 import type { Eligibility } from "./catalogApi";
 
-export { formatMoney, priceRange } from "@/core/utils";
+export { formatMoney, packLabel, priceRange } from "@/core/utils";
 
 /** The fields every buyable row carries, whether it is a product or a variant. */
 export type Buyable = {
@@ -188,30 +188,6 @@ export function valueAvailable<
         ),
       ),
   );
-}
-
-/**
- * The pack line, in the language the page is in.
- *
- * The catalogue stores one bilingual string per pack — `علبة 100 / box of 100` — Arabic
- * first, Latin second. Printed whole inside a right-to-left paragraph, the bidi
- * algorithm reorders the Latin half and it reads as `علبة 100/100 box`, so the page
- * picks its own half instead. A pack with no separator is shown as it is: guessing
- * which half is which would be worse than showing what the data says.
- */
-export function packLabel(
-  pack: string | null | undefined,
-  arabic: boolean,
-): string | null {
-  if (pack === null || pack === undefined) return null;
-  const halves = pack.split(" / ");
-  if (halves.length < 2) return pack.trim();
-  // Which half is which is a property of the script, not of the position: the field
-  // is only a string, so an admin may type the pair either way round.
-  const arabicHalf = halves.find((half) => /[\u0600-\u06FF]/.test(half));
-  const latinHalf = halves.find((half) => !/[\u0600-\u06FF]/.test(half));
-  const chosen = arabic ? (arabicHalf ?? latinHalf) : (latinHalf ?? arabicHalf);
-  return chosen === undefined ? pack.trim() : chosen.trim();
 }
 
 /**

@@ -157,8 +157,34 @@ function parameters(
  * wins and an empty one falls back to the built-in default, so what arrives is always
  * something a page can render.
  */
+/**
+ * The most-ordered row, as the public read resolves it.
+ *
+ * `mode` says which source produced the order, and the cards are only what the shop can sell: a
+ * SKU that is unpublished, unpriced or out of stock is not in this list even when it is in his.
+ * There is no compare-at price here because the catalogue has none.
+ */
+const popularCard = z.strictObject({
+  sku_public_id: z.string(),
+  sku_code: z.string(),
+  product_group_id: id.nullable(),
+  name_ar: z.string(),
+  name_en: z.string(),
+  brand: z.string().nullable(),
+  pack_variant: z.string(),
+  current_price: z.string(),
+  currency: z.string(),
+  image_url: z.string().nullable(),
+});
+export type PopularCard = z.infer<typeof popularCard>;
+
 export const storefrontText = z.object({
   refund_policy: z.string(),
+  /** The row the home renders: its source and the cards the shop can actually sell. */
+  popular: z.object({
+    mode: z.enum(["auto", "manual"]),
+    skus: z.array(popularCard),
+  }),
   content: z.object({
     hero: z.object({
       title: z.string(),
@@ -171,11 +197,25 @@ export const storefrontText = z.object({
       hours: z.string(),
       notice: z.string(),
     }),
-    footer: z.object({ note: z.string() }),
+    footer: z.object({ note: z.string(), address: z.string().nullable() }),
   }),
 });
 
 export type StorefrontText = z.infer<typeof storefrontText>;
+
+/**
+ * The counts the specialities list shows, from the catalogue's own facet read.
+ *
+ * A count is a fact about the shop, so it comes from the endpoint that counts rather than from the
+ * page length or a guess: a speciality with nothing published says zero instead of vanishing.
+ */
+const facets = z.object({
+  // A category's row is the catalogue's own projection, with its parent, both names, its state and
+  // its version beside the count. The page reads the id and the count, so this takes those two and
+  // lets the rest fall away: a schema that refused the extra fields would empty every count on the
+  // page and raise nothing, because a failed facets read is the page's quiet path.
+  categories: z.array(z.object({ id, sku_count: z.int().nonnegative() })),
+});
 
 export const catalogApi = {
   storefrontText: (locale: "ar" | "en", signal?: AbortSignal) =>
@@ -186,6 +226,8 @@ export const catalogApi = {
       query: { locale },
       signal,
     }),
+  facets: (signal?: AbortSignal) =>
+    api.get("/catalog/facets", success(facets), { signal }),
   categories: (page = 1, signal?: AbortSignal) =>
     api.list("/catalog/categories", paginated(category), {
       query: { per_page: 100, page, sort_by: "name_en" },

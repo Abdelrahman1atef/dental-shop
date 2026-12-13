@@ -72,7 +72,7 @@ approved document already defines and this document adds nothing to it.
 |---|---|---|---|---|
 | `F03-API-005` | GET | /checkout/delivery-areas | — | — |
 | `F03-API-009` | POST | /orders/{id}/payment-proof | `multipart image` | `PaymentProof` — 201 |
-| `F03-API-010` | GET | /checkout/storefront-text | `{locale?:enum(ar,en)}` | `CustomerStorefrontText` — 200, `payment_options[].link` and `.qr` when set |
+| `F03-API-010` | GET | /checkout/storefront-text | `{locale?:enum(ar,en)}` | `CustomerStorefrontText` — 200, with `payment_options[].link` and `.qr` when set, `content.footer.address`, and `popular` as {mode,skus[]} of the sellable cards |
 | `F04-API-020` | POST | /admin/orders/{id}/confirm | `{}` | `Order` — 200 |
 | `F04-API-021` | GET | /admin/orders/{id}/payment-proof/content | `{}` | binary image — 200 |
 | `F04-API-022` | POST | /admin/orders/{id}/mark-collected | `{}` | `Order` — 200 |

@@ -2,30 +2,89 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { StorefrontChrome } from "@/core/ui/StorefrontChrome";
-import {
-  catalogApi,
-  type Category,
-  type Product,
-  type ProductQuery,
-  type StorefrontText,
-} from "./catalogApi";
-import {
-  availability,
-  cartAction,
-  packLabel,
-  priceLabel,
-} from "./presentation";
+import { countLabel } from "@/core/utils";
+import { PopularRow } from "./PopularRow";
+import { catalogApi, type Category, type StorefrontText } from "./catalogApi";
+import { cartAction } from "./presentation";
 
 /**
- * The front page: what the shop is, the two ways in, and the catalogue itself.
+ * The front page, to the owner's prototype: the band, the code off the box, the promises he
+ * wrote, the specialities with the catalogue's own counts, and the most-ordered row.
  *
- * The band carries the two routes a buyer actually takes. One is the grid below and
- * the specialities; the other is a code off the box, which is how a clinic that has
- * ordered before buys. Everything a promise would be (delivery window, minimum order,
- * exchange) is deliberately absent here: those are the owner's words and none of them
- * exists as stored text yet.
+ * Nothing here invents a fact. The promises are his stored strip items, the counts are the
+ * facets' own numbers, and the row waits for a source rather than presenting the newest items as
+ * popularity. A section with nothing true to show is left out rather than filled with a
+ * placeholder that reads as content.
  */
 const QUICK_ROWS = 3;
+
+/** One icon per position in his strip; a fifth item reuses the first rather than showing nothing. */
+const TRUST_ICONS = [
+  <svg
+    key="pay"
+    viewBox="0 0 24 24"
+    width="15"
+    height="15"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.7"
+    aria-hidden="true"
+  >
+    <ellipse cx="12" cy="7" rx="7" ry="3" />
+    <path d="M5 7v5c0 1.7 3.1 3 7 3s7-1.3 7-3V7M5 12v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5" />
+  </svg>,
+  <svg
+    key="delivery"
+    viewBox="0 0 24 24"
+    width="15"
+    height="15"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.7"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M2 7h11v9H2zM13 10h4l4 3v3h-8" />
+    <circle cx="6" cy="18" r="1.6" />
+    <circle cx="17" cy="18" r="1.6" />
+  </svg>,
+  <svg
+    key="exchange"
+    viewBox="0 0 24 24"
+    width="15"
+    height="15"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.7"
+    strokeLinecap="round"
+    aria-hidden="true"
+  >
+    <path d="M20 11a8 8 0 1 0-2.3 6.4" />
+    <path d="M20 5v6h-6" />
+  </svg>,
+  <svg
+    key="minimum"
+    viewBox="0 0 24 24"
+    width="15"
+    height="15"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.7"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M12 3 5 6v6c0 4.2 3 7.4 7 9 4-1.6 7-4.8 7-9V6z" />
+    <path d="m9 12 2 2 4-4" />
+  </svg>,
+];
+
+/** The stepper never reaches zero: a row at zero is a row he has to retype. */
+const step = (value: string, by: number): string => {
+  const current = Number.parseInt(value, 10);
+  const next = (Number.isFinite(current) ? current : 1) + by;
+
+  return String(Math.min(999, Math.max(1, next)));
+};
 
 type Row = { code: string; quantity: string };
 
@@ -38,12 +97,12 @@ export function HomePage({
 }: {
   onAddToCart: (skuId: string, quantity: number) => Promise<unknown>;
 }) {
-  const { t, i18n } = useTranslation();
+  const { i18n } = useTranslation();
   const ar = i18n.resolvedLanguage !== "en";
 
   const [text, setText] = useState<StorefrontText | null>(null);
   const [categories, setCategories] = useState<Category[] | null>(null);
-  const [products, setProducts] = useState<Product[] | null>(null);
+  const [counts, setCounts] = useState<Record<string, number>>({});
   const [error, setError] = useState<string | null>(null);
   const [rows, setRows] = useState<Row[]>(
     Array.from({ length: QUICK_ROWS }, () => ({ code: "", quantity: "1" })),
@@ -51,36 +110,49 @@ export function HomePage({
   const [rowState, setRowState] = useState<RowState[]>(
     Array.from({ length: QUICK_ROWS }, () => ({ status: "idle" as const })),
   );
-  const [cardState, setCardState] = useState<
-    Record<string, "adding" | "added" | "failed">
-  >({});
-
   useEffect(() => {
     const controller = new AbortController();
-    const query: ProductQuery = { per_page: 12, sort_by: "id" };
 
     Promise.all([
       catalogApi.categories(1, controller.signal),
-      catalogApi.products(query, controller.signal),
-      // The words are the owner's, written in the admin. A failed read leaves the
-      // built-in copy in place rather than an empty hero.
+      // The counts are the catalogue's own: a speciality with nothing published says zero rather
+      // than disappearing, which is why this is a read and not a length.
+      catalogApi.facets(controller.signal).catch(() => null),
+      // The words are the owner's, written in the admin. A failed read leaves the built-in copy in
+      // place rather than an empty band.
       catalogApi
         .storefrontText(ar ? "ar" : "en", controller.signal)
         .catch(() => null),
     ])
-      .then(([categoryResult, productResult, textResult]) => {
+      .then(([categoryResult, facetResult, textResult]) => {
         setCategories(categoryResult.body.data);
-        setProducts(productResult.body.data);
+        setCounts(
+          facetResult === null
+            ? {}
+            : Object.fromEntries(
+                facetResult.body.data.categories.map((row) => [
+                  row.id,
+                  row.sku_count,
+                ]),
+              ),
+        );
         if (textResult !== null) setText(textResult.body.data);
       })
       .catch(() => {
         if (!controller.signal.aborted) {
-          setError(t("The shop could not be loaded.", "تعذر تحميل المتجر."));
+          setError(ar ? "تعذر تحميل المتجر." : "The shop could not be loaded.");
         }
       });
 
     return () => controller.abort();
-  }, [ar, t]);
+  }, [ar]);
+
+  // The stored strip items carry no id of their own; the position is the identity, and the strip is
+  // replaced wholesale when he edits it, so a position is what is stable across a read.
+  const trustItems = (text?.content.trust ?? []).map((item, index) => ({
+    ...item,
+    id: `${index}:${item.title}`,
+  }));
 
   const setRow = (index: number, next: Partial<Row>) => {
     setRows((current) =>
@@ -141,262 +213,207 @@ export function HomePage({
     [onAddToCart, rows],
   );
 
-  /**
-   * A card adds only where there is nothing left to choose: one variant.
-   *
-   * The grid row carries `variant_count` but no sku id, so the id comes from the
-   * detail read this click makes. A product with several variants keeps the link to
-   * its own page, because the card cannot pick a size for the buyer.
-   */
-  const addCard = useCallback(
-    async (productId: string) => {
-      setCardState((current) => ({ ...current, [productId]: "adding" }));
-      try {
-        const detail = await catalogApi.product(productId);
-        const only = detail.body.data.variants[0];
-        if (only === undefined) {
-          setCardState((current) => ({ ...current, [productId]: "failed" }));
-          return;
-        }
-        await onAddToCart(only.id, 1);
-        setCardState((current) => ({ ...current, [productId]: "added" }));
-      } catch {
-        setCardState((current) => ({ ...current, [productId]: "failed" }));
-      }
-    },
-    [onAddToCart],
-  );
-
   return (
     <StorefrontChrome>
-      <section className="shop-hero">
-        <div className="shop-hero-copy">
-          <p className="page-eyebrow">
-            {t("Dental supplies", "مستلزمات طب الأسنان")}
-          </p>
-          <h1 className="page-title">
-            {text?.content.hero.title ??
-              t(
-                "Everything the clinic uses, by the code and by the box, in one order",
-                "كل ما تحتاجه العيادة، بالكود وبالعبوة، في طلب واحد",
-              )}
-          </h1>
-          <p className="page-description">
-            {text?.content.hero.subtitle ??
-              t(
-                "Order by the code off the box or browse the catalogue. Prices are per pack.",
-                "اطلب بالكود أو من الكتالوج. الأسعار للعبوة.",
-              )}
-          </p>
-          <a className="button-primary shop-hero-action" href="#catalogue">
+      {/* The band: what the shop is, in his words, and the two ways in. */}
+      <section className="home-hero">
+        <p className="home-hero-eyebrow">
+          {ar ? "مستلزمات طب الأسنان" : "Dental supplies"}
+        </p>
+        <h1 className="home-hero-title">
+          {text?.content.hero.title ??
+            (ar
+              ? "كل مستلزمات العيادة بالكود وبالبوكس"
+              : "Everything the clinic uses, by the code and by the box")}
+        </h1>
+        <p className="home-hero-lede">
+          {text?.content.hero.subtitle ??
+            (ar
+              ? "اطلب بالكود أو من الكتالوج. الأسعار شاملة الضريبة والتوصيل لكل المحافظات."
+              : "Order by the code off the box or browse the catalogue. Prices include tax, and delivery reaches every governorate.")}
+        </p>
+        <div className="home-hero-actions">
+          <a className="home-button" href="#catalogue">
             {text?.content.hero.cta_label ??
-              t("Browse the catalogue", "تصفّح المتجر")}
+              (ar ? "تسوّق الكتالوج" : "Browse the catalogue")}
+          </a>
+          <a className="home-button home-button-quiet" href="#quick-order">
+            {ar ? "اطلب بالكود" : "Order by code"}
           </a>
         </div>
-
-        <div className="shop-quick">
-          <h2 className="shop-quick-title">
-            {t("Order by code", "اطلب بالكود")}
-          </h2>
-          <p className="shop-quick-note">
-            {t(
-              "The code and the quantity, as they are on the box.",
-              "كود الصنف والكمية كما هما على العبوة.",
-            )}
+        {/* The promises are the owner's own strip items, not sentences this screen invented: the
+            first three of them, in the order he put them in. */}
+        {trustItems.length > 0 && (
+          <p className="home-hero-meta">
+            {trustItems.slice(0, 3).map((item, index) => (
+              <span key={item.id}>
+                {index > 0 && <span className="home-hero-dot">·</span>}
+                {item.title}
+              </span>
+            ))}
           </p>
-          {rows.map((row, index) => (
-            <form
-              className="shop-quick-row"
-              key={index}
-              onSubmit={(event) => {
-                event.preventDefault();
-                void addByCode(index);
-              }}
-            >
-              <input
-                className="field-control"
-                aria-label={t("Item code", "كود الصنف")}
-                value={row.code}
-                onChange={(event) =>
-                  setRow(index, { code: event.target.value })
-                }
-                dir="ltr"
-              />
-              <input
-                className="field-control"
-                aria-label={t("Quantity", "الكمية")}
-                value={row.quantity}
-                inputMode="numeric"
-                onChange={(event) =>
-                  setRow(index, { quantity: event.target.value })
-                }
-              />
+        )}
+      </section>
+
+      {/* The code off the box: the way a clinic that has ordered before buys. */}
+      <section className="home-quick" id="quick-order">
+        <div className="home-quick-head">
+          <div>
+            <h2 className="home-section-title">
+              {ar ? "اطلب بالكود" : "Order by code"}
+            </h2>
+            <p className="home-quick-note">
+              {ar
+                ? "اكتب كود الصنف والكمية زي ما هي على العلبة."
+                : "The code and the quantity, as they are on the box."}
+            </p>
+          </div>
+          <span className="home-pill">{ar ? "أسرع طريقة" : "Fastest way"}</span>
+        </div>
+        {rows.map((row, index) => (
+          <form
+            className="home-quick-row"
+            key={index}
+            onSubmit={(event) => {
+              event.preventDefault();
+              void addByCode(index);
+            }}
+          >
+            <input
+              className="home-field home-field-code"
+              aria-label={ar ? "كود الصنف" : "Item code"}
+              placeholder={ar ? "كود الصنف" : "Item code"}
+              value={row.code}
+              onChange={(event) => setRow(index, { code: event.target.value })}
+              dir="ltr"
+            />
+            <div className="home-stepper">
               <button
-                className="button-secondary"
-                type="submit"
-                disabled={rowState[index].status === "adding"}
+                type="button"
+                aria-label={
+                  ar ? `زيادة الصف ${index + 1}` : `More of row ${index + 1}`
+                }
+                onClick={() =>
+                  setRow(index, { quantity: step(row.quantity, 1) })
+                }
               >
-                {t("Add", "أضف")}
+                +
               </button>
-              {rowState[index].status === "missing" && (
-                <p className="shop-quick-error" role="alert">
-                  {t("No item has that code.", "لا يوجد صنف بهذا الكود.")}
-                </p>
-              )}
-              {rowState[index].status === "unavailable" && (
-                <p className="shop-quick-error" role="alert">
-                  {/* The catalogue only carries rows the shop can sell, so the one
-                      reachable reason a found code is blocked is that it is sold out. */}
-                  {t("That code is out of stock.", "هذا الكود غير متوفر.")}
-                </p>
-              )}
-              {rowState[index].status === "failed" && (
-                <p className="shop-quick-error" role="alert">
-                  {t(
-                    "That code could not be checked.",
-                    "تعذر التحقق من الكود.",
-                  )}
-                </p>
-              )}
-              {rowState[index].status === "added" && (
-                <p className="shop-quick-added" role="status">
-                  {t("Added to the cart.", "تمت الإضافة إلى السلة.")}
-                </p>
-              )}
-            </form>
-          ))}
+              <span>{row.quantity}</span>
+              <button
+                type="button"
+                aria-label={
+                  ar ? `تقليل الصف ${index + 1}` : `Less of row ${index + 1}`
+                }
+                onClick={() =>
+                  setRow(index, { quantity: step(row.quantity, -1) })
+                }
+              >
+                −
+              </button>
+            </div>
+            <button
+              className="home-add"
+              type="submit"
+              disabled={rowState[index].status === "adding"}
+            >
+              {ar ? "أضف" : "Add"}
+            </button>
+            {rowState[index].status === "missing" && (
+              <p className="home-quick-error" role="alert">
+                {ar ? "لا يوجد صنف بهذا الكود." : "No item has that code."}
+              </p>
+            )}
+            {rowState[index].status === "unavailable" && (
+              <p className="home-quick-error" role="alert">
+                {ar ? "هذا الكود غير متوفر." : "That code is out of stock."}
+              </p>
+            )}
+            {rowState[index].status === "failed" && (
+              <p className="home-quick-error" role="alert">
+                {ar
+                  ? "تعذر التحقق من الكود."
+                  : "That code could not be checked."}
+              </p>
+            )}
+            {rowState[index].status === "added" && (
+              <p className="home-quick-added" role="status">
+                {ar ? "تمت الإضافة إلى السلة." : "Added to the cart."}
+              </p>
+            )}
+          </form>
+        ))}
+        <div className="home-quick-foot">
+          <span>
+            {ar
+              ? "تعرف كود الصنف من العلبة أو من فاتورة قديمة."
+              : "The code is on the box, or on an old invoice."}
+          </span>
         </div>
       </section>
 
-      {categories !== null && categories.length > 0 && (
+      {/* What the shop promises, in his words and his order. */}
+      {trustItems.length > 0 && (
         <section
-          className="shop-strip"
-          aria-label={t("Specialities", "التخصصات")}
+          className="home-trust"
+          aria-label={ar ? "ما يضمنه المتجر" : "What the shop promises"}
         >
-          <ul className="shop-spec-list">
-            {categories.map((row) => (
-              <li key={row.id}>
-                <Link to={`/catalogue?category_id=${row.id}`}>
-                  <span className="shop-spec-name">
-                    {ar ? row.name_ar : row.name_en}
-                  </span>
-                  <span className="shop-spec-go" aria-hidden="true">
-                    ←
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          {trustItems.map((item, index) => (
+            <div key={item.id} className="home-trust-item">
+              <span className="home-trust-icon" aria-hidden="true">
+                {TRUST_ICONS[index % TRUST_ICONS.length]}
+              </span>
+              <span>
+                <b>{item.title}</b>
+                <small>{item.subtitle}</small>
+              </span>
+            </div>
+          ))}
         </section>
       )}
 
-      <section className="shop-results" id="catalogue">
-        <div className="shop-results-head">
-          <h2 className="page-title">{t("The catalogue", "الكتالوج")}</h2>
-          <Link to="/catalogue">
-            {t("Filters and sorting", "التصفية والترتيب")}
-          </Link>
-        </div>
+      {/* The specialities, with the catalogue's own counts. */}
+      {categories !== null && categories.length > 0 && (
+        <section
+          className="home-specs"
+          aria-label={ar ? "التخصصات" : "Specialities"}
+        >
+          <div className="home-section-head">
+            <h2 className="home-section-title">
+              {ar ? "تخصصات" : "Specialities"}
+            </h2>
+            <Link to="/catalogue">{ar ? "كل الأقسام" : "All departments"}</Link>
+          </div>
+          <div className="home-spec-card">
+            {categories.map((row) => (
+              <Link
+                key={row.id}
+                className="home-spec-row"
+                to={`/catalogue?category_id=${row.id}`}
+              >
+                <span className="home-spec-name">
+                  {ar ? row.name_ar : row.name_en}
+                </span>
+                <span className="home-spec-count">
+                  {counts[row.id] === undefined
+                    ? ""
+                    : countLabel(counts[row.id], ar)}
+                </span>
+                <span className="home-spec-chev" aria-hidden="true">
+                  ‹
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
-        {error !== null && <p className="shop-empty">{error}</p>}
-        {error === null && products === null && (
-          <p className="shop-empty">{t("Loading…", "جارٍ التحميل…")}</p>
-        )}
-
-        {products !== null && products.length === 0 && (
-          <p className="shop-empty">
-            {t("Nothing is published yet.", "لا توجد أصناف منشورة بعد.")}
-          </p>
-        )}
-
-        {products !== null && products.length > 0 && (
-          <ul className="shop-grid">
-            {products.map((row) => {
-              const stock = availability(row);
-              const action = cartAction(row);
-              const packs = [
-                ...new Set(
-                  row.pack_variants
-                    .map((pack) => packLabel(pack, ar))
-                    .filter((label): label is string => label !== null),
-                ),
-              ];
-              const packLine =
-                packs.length === 0
-                  ? null
-                  : row.variant_count === 1
-                    ? packs[0]
-                    : packs.join(" · ");
-              return (
-                <li key={row.id} className="shop-card">
-                  {row.images.length > 0 && (
-                    <img
-                      className="shop-card-image"
-                      src={row.images[0].url}
-                      alt=""
-                      loading="lazy"
-                    />
-                  )}
-                  <div className="shop-card-top">
-                    <span className="shop-brand-chip">
-                      {row.brand ?? t("Dental supplies", "مستلزمات أسنان")}
-                    </span>
-                    <span className={`shop-badge shop-badge-${stock.kind}`}>
-                      {t(stock.label[0], stock.label[1])}
-                    </span>
-                  </div>
-                  <h3>
-                    <Link to={`/product/${row.id}`}>
-                      {ar ? row.name_ar : row.name_en}
-                    </Link>
-                  </h3>
-                  {packLine !== null && (
-                    <p className="shop-card-pack">{packLine}</p>
-                  )}
-                  <p className="shop-card-price">
-                    {priceLabel(row.price_from, row.price_to, ar)}
-                  </p>
-                  {row.variant_count === 1 && action.kind === "blocked" ? (
-                    <button
-                      className="button-secondary shop-card-action"
-                      type="button"
-                      disabled
-                    >
-                      {/* The badge above already says which kind of blocked this is,
-                          and the words are the cart's own, so the two cannot drift. */}
-                      {t(action.label[0], action.label[1])}
-                    </button>
-                  ) : row.variant_count === 1 ? (
-                    <button
-                      className="button-primary shop-card-action"
-                      type="button"
-                      disabled={cardState[row.id] === "adding"}
-                      onClick={() => void addCard(row.id)}
-                    >
-                      {cardState[row.id] === "adding"
-                        ? t("Adding…", "جارٍ الإضافة…")
-                        : cardState[row.id] === "added"
-                          ? t("Added", "تمت الإضافة")
-                          : cardState[row.id] === "failed"
-                            ? t("Try again", "تعذر، حاول ثانية")
-                            : t(action.label[0], action.label[1])}
-                    </button>
-                  ) : (
-                    <Link
-                      className="button-primary shop-card-action"
-                      to={`/product/${row.id}`}
-                    >
-                      {/* One product, several variants: the card cannot pick a size,
-                          so it says what it does instead of promising an add. */}
-                      {ar ? "اختر المقاس أو اللون" : "Choose the options"}
-                    </Link>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+      {/* The row the shop actually sells most, or the order he picked. Its source is the setting,
+          so the page never presents an arbitrary order as popularity. */}
+      {text !== null && text.popular.skus.length > 0 && (
+        <PopularRow cards={text.popular.skus} onAddToCart={onAddToCart} />
+      )}
+      {error !== null && <p className="shop-empty">{error}</p>}
     </StorefrontChrome>
   );
 }
