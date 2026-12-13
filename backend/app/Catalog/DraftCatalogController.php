@@ -206,7 +206,7 @@ final class DraftCatalogController
                 $this->error(409, 'DUPLICATE_REFERENCE');
             }
             $changes = $this->changes($row, $data);
-            if ($options !== null && $options !== $this->optionStore->stored($id)) {
+            if ($options !== null && $this->normaliseOptionValues($options) !== $this->normaliseOptionValues($this->optionStore->stored($id))) {
                 $changes['option_values'] = $options;
             }
             if ($changes !== []) {
@@ -554,7 +554,7 @@ final class DraftCatalogController
             'pack_units' => 'sometimes|nullable|integer|min:1|max:4294967295', 'tracking_mode' => "$required|in:batch,untracked",
             'expiry_required' => "$required|boolean", 'min_remaining_days' => 'sometimes|nullable|integer|min:0|max:4294967295',
             'low_stock_threshold' => 'sometimes|nullable|integer|min:0|max:4294967295', 'near_expiry_days' => 'sometimes|nullable|integer|min:0|max:4294967295',
-            'product_group_id' => 'sometimes|nullable|string|regex:/\A[1-9][0-9]{0,19}\z/', 'option_values' => 'sometimes|array',
+            'product_group_id' => 'sometimes|nullable|string|regex:/\A[1-9][0-9]{0,19}\z/', 'option_values' => 'sometimes|array|max:20',
             'option_values.*.option_code' => 'required|string|min:1|max:40', 'option_values.*.option_name_ar' => 'required|string|min:1|max:80',
             'option_values.*.option_name_en' => 'required|string|min:1|max:80', 'option_values.*.value_ar' => 'required|string|min:1|max:80',
             'option_values.*.value_en' => 'required|string|min:1|max:80', 'option_values.*.sort_order' => 'sometimes|integer|min:0|max:4294967295'];
@@ -608,6 +608,11 @@ final class DraftCatalogController
                 'value_ar' => (string) $option['value_ar'], 'value_en' => (string) $option['value_en'],
                 'sort_order' => (int) ($option['sort_order'] ?? 0)];
         }
+        // The same axes in a different order are the same axes: order canonically
+        // so a reordered payload compares equal to what is stored and the version
+        // only moves on a real change. sort_order first, then the axis code.
+        usort($normalised, static fn (array $left, array $right): int => [$left['sort_order'], $left['option_code']]
+            <=> [$right['sort_order'], $right['option_code']]);
 
         return $normalised;
     }
@@ -693,7 +698,10 @@ final class DraftCatalogController
                 'pd.sku_id', 'pd.id', 'pd.document_id', 'pd.approval_state', 'pd.reviewed_at',
             ])->groupBy('sku_id') : collect();
         $options = DB::table('sku_option_values')->whereIn('sku_id', $internalIds)
-            ->orderBy('sku_id')->orderBy('sort_order')->orderBy('id')->get()->groupBy('sku_id');
+            ->orderBy('sku_id')->orderBy('sort_order')->orderBy('option_code')->orderBy('id')->get()->groupBy('sku_id');
+        foreach ($rows as $row) {
+            abort_if($options->get((string) $row->id, collect())->count() > 20, 503);
+        }
 
         return array_map(fn (stdClass $row): array => $this->sku($row, $includeMedia, $includeEvidence,
             $images->get((string) $row->id, collect())->all(), $documents->get((string) $row->id, collect())->all(),
@@ -720,6 +728,7 @@ final class DraftCatalogController
             : collect($projectedDocuments);
         abort_if($images->count() > 20 || $documents->count() > 20, 503);
         $options = $projectedOptions === null ? $this->optionStore->stored($internalId) : $projectedOptions;
+        abort_if(count($options) > 20, 503);
 
         return ['id' => (string) $row->public_id, 'sku_code' => $row->sku_code, 'category_id' => (string) $row->category_id,
             'product_group_id' => $row->product_group_id === null ? null : (string) $row->product_group_id,

@@ -80,6 +80,24 @@ final class F02PublicCatalogMySqlTest extends TestCase
         $this->getJson(self::BASE.'/skus/'.$draft)->assertStatus(404);
     }
 
+    public function test_the_public_axes_are_ordered_by_sort_order_then_code(): void
+    {
+        $category = $this->category('Ordered axes', true);
+        $sku = $this->sku($category, ['name_en' => 'Composite with axes', 'current_price' => '240.00']);
+        // Insertion order disagrees with the code order and with the sort order,
+        // so a projection leaning on id or on insertion order cannot pass this.
+        $this->optionAt($sku, 'shade', 2, 'A2');
+        $this->optionAt($sku, 'size', 1, 'Large');
+        $this->optionAt($sku, 'colour', 1, 'Amber');
+        $this->optionAt($sku, 'pack', 0, 'Box of 4');
+
+        $row = $this->getJson(self::BASE.'/skus/'.$sku)->assertOk()->json('data');
+
+        self::assertSame(['pack', 'colour', 'size', 'shade'], array_column($row['option_values'], 'option_code'),
+            'Axes come back in sort_order, with a tie broken by the axis code.');
+        self::assertSame([0, 1, 1, 2], array_column($row['option_values'], 'sort_order'));
+    }
+
     public function test_a_published_sku_carries_its_version_as_an_etag(): void
     {
         $category = $this->category('Visible', true);
@@ -335,6 +353,13 @@ final class F02PublicCatalogMySqlTest extends TestCase
         DB::table('sku_option_values')->insert(['sku_id' => $skuId, 'option_code' => $code,
             'option_name_ar' => $code, 'option_name_en' => $code, 'value_ar' => $value, 'value_en' => $value,
             'sort_order' => 0, 'version' => 1, 'created_at' => now(), 'updated_at' => now()]);
+    }
+
+    private function optionAt(string $skuId, string $code, int $sortOrder, string $value): void
+    {
+        DB::table('sku_option_values')->insert(['sku_id' => $skuId, 'option_code' => $code,
+            'option_name_ar' => $code, 'option_name_en' => $code, 'value_ar' => $value, 'value_en' => $value,
+            'sort_order' => $sortOrder, 'version' => 1, 'created_at' => now(), 'updated_at' => now()]);
     }
 
     private function lot(string $skuId, array $overrides = []): void

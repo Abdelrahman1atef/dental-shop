@@ -141,6 +141,91 @@ final class F02AdminSkuOptionAxesMySqlTest extends TestCase
         self::assertSame(0, DB::table('sku_option_values')->where('sku_id', $this->skuIds[0])->count());
     }
 
+    public function test_the_admin_axes_are_ordered_by_sort_order_then_code(): void
+    {
+        $this->loginOwner();
+        $categoryId = $this->createCategory('Option axes order');
+
+        $response = $this->exchange('POST', self::BASE.'/skus', $this->skuBody($categoryId, 'AXES-ORDER-1', [
+            'option_values' => [
+                ['option_code' => 'size', 'option_name_ar' => 'المقاس', 'option_name_en' => 'Size',
+                    'value_ar' => 'كبير', 'value_en' => 'Large', 'sort_order' => 1],
+                ['option_code' => 'shade', 'option_name_ar' => 'الدرجة', 'option_name_en' => 'Shade',
+                    'value_ar' => 'A2', 'value_en' => 'A2', 'sort_order' => 2],
+                ['option_code' => 'colour', 'option_name_ar' => 'اللون', 'option_name_en' => 'Colour',
+                    'value_ar' => 'أحمر', 'value_en' => 'Red', 'sort_order' => 1],
+            ],
+        ]), ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $this->trackSku((string) $response->json('data.id'));
+
+        self::assertSame(['colour', 'size', 'shade'], array_column($response->json('data.option_values'), 'option_code'),
+            'The same sort_order is broken by the axis code, the same way the public projection does it.');
+        self::assertSame([1, 1, 2], array_column($response->json('data.option_values'), 'sort_order'));
+    }
+
+    public function test_a_reordered_identical_payload_does_not_bump_the_version(): void
+    {
+        $this->loginOwner();
+        $categoryId = $this->createCategory('Option axes reorder');
+
+        $created = $this->exchange('POST', self::BASE.'/skus', $this->skuBody($categoryId, 'AXES-REORDER-1', [
+            'option_values' => [
+                ['option_code' => 'colour', 'option_name_ar' => 'اللون', 'option_name_en' => 'Colour',
+                    'value_ar' => 'أحمر', 'value_en' => 'Red', 'sort_order' => 0],
+                ['option_code' => 'size', 'option_name_ar' => 'المقاس', 'option_name_en' => 'Size',
+                    'value_ar' => 'كبير', 'value_en' => 'Large', 'sort_order' => 1],
+            ],
+        ]), ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $publicId = (string) $created->json('data.id');
+        $this->trackSku($publicId);
+        $version = $created->json('data.version');
+        $auditRows = DB::table('audit_events')->where('subject_type', 'sku')
+            ->where('subject_id', $this->skuIds[0])->count();
+
+        $tag = $this->exchange('GET', self::BASE.'/skus/'.$publicId)->assertOk()->headers->get('ETag');
+        $reordered = $this->exchange('PATCH', self::BASE.'/skus/'.$publicId, ['option_values' => [
+            ['option_code' => 'size', 'option_name_ar' => 'المقاس', 'option_name_en' => 'Size',
+                'value_ar' => 'كبير', 'value_en' => 'Large', 'sort_order' => 1],
+            ['option_code' => 'colour', 'option_name_ar' => 'اللون', 'option_name_en' => 'Colour',
+                'value_ar' => 'أحمر', 'value_en' => 'Red', 'sort_order' => 0],
+        ]], ['HTTP_IF_MATCH' => $tag])->assertOk();
+
+        self::assertSame($version, $reordered->json('data.version'),
+            'The same axes in another order are not a change, so the version must not move.');
+        self::assertSame($auditRows, DB::table('audit_events')->where('subject_type', 'sku')
+            ->where('subject_id', $this->skuIds[0])->count(), 'A reorder is not an audited change either.');
+        self::assertSame(['colour', 'size'], array_column($reordered->json('data.option_values'), 'option_code'));
+    }
+
+    public function test_a_sku_may_carry_twenty_axes_and_not_twenty_one(): void
+    {
+        $this->loginOwner();
+        $categoryId = $this->createCategory('Option axes bound');
+
+        $axes = static function (int $count): array {
+            $rows = [];
+            for ($index = 0; $index < $count; $index++) {
+                $rows[] = ['option_code' => sprintf('axis-%02d', $index), 'option_name_ar' => 'محور',
+                    'option_name_en' => 'Axis', 'value_ar' => 'قيمة', 'value_en' => 'Value', 'sort_order' => $index];
+            }
+
+            return $rows;
+        };
+
+        $this->exchange('POST', self::BASE.'/skus', $this->skuBody($categoryId, 'AXES-BOUND-21', [
+            'option_values' => $axes(21),
+        ]), ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertStatus(422);
+        self::assertFalse(DB::table('skus')->where('sku_code', 'AXES-BOUND-21')->exists(),
+            'A refused payload creates no SKU, so it writes no axes.');
+
+        $created = $this->exchange('POST', self::BASE.'/skus', $this->skuBody($categoryId, 'AXES-BOUND-20', [
+            'option_values' => $axes(20),
+        ]), ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $this->trackSku((string) $created->json('data.id'));
+
+        self::assertCount(20, $created->json('data.option_values'), 'Twenty axes is the boundary the media rows already use.');
+    }
+
     public function test_a_second_row_for_the_same_axis_is_refused(): void
     {
         $this->loginOwner();
