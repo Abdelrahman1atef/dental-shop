@@ -26,6 +26,14 @@ import {
 } from "./checkoutApi";
 
 /**
+ * The owner's cash-on-delivery option code, seeded with the storefront text.
+ * Every other option is a transfer, which the order records as `online`: the
+ * API's enum is cod|online, so the rail is a display choice and the method is
+ * the pair it belongs to.
+ */
+const CASH_ON_DELIVERY = "cash_on_delivery";
+
+/**
  * Checkout: the address first, the sign-in at the moment of buying, then the
  * order.
  *
@@ -39,14 +47,6 @@ import {
  * the transfer, from the owner's own words, and uploads the screenshot
  * (F03-API-009); the owner confirms the money.
  */
-/**
- * The owner's cash-on-delivery option code, seeded with the storefront text.
- * Every other option is a transfer, which the order records as `online`: the
- * API's enum is cod|online, so the rail is a display choice and the method is
- * the pair it belongs to.
- */
-const CASH_ON_DELIVERY = "cash_on_delivery";
-
 export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
   const { i18n } = useTranslation();
   const ar = i18n.resolvedLanguage !== "en";
@@ -225,7 +225,11 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
       );
       return;
     }
-    if (code === "VALIDATION_ERROR") {
+    // The controller refuses a bad address with a bare 422 that carries no
+    // code, so a 422 that names nothing else is the address case. A code for it
+    // is queued on the backend; until then, saying "check the address" is truer
+    // than a generic failure.
+    if (cause instanceof ApiError && cause.status === 422) {
       setError(
         t(
           "The shop did not accept the address. Check it and try again.",
@@ -266,6 +270,7 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
           cart_version: preview.cart_version,
           quote_token: preview.quote_token,
           payment_method: method,
+          payment_option: optionCode,
           address: payload(),
         },
         keyForQuote(preview.quote_token),
