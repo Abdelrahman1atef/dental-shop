@@ -238,6 +238,12 @@ final class DraftCatalogController
      * Nothing becomes visible here. The transition exists because S02 declares publish as
      * review -> published, and because it keeps a half-finished draft one deliberate step away
      * from the storefront instead of one click.
+     *
+     * S02 also makes review conditional on required source evidence and configured tracking. Tracking
+     * is structural rather than waived: tracking_mode is a required column, so every SKU carries one.
+     * Source evidence has no operation that records it, and the owner waived it on the same decision
+     * that waived publish's gates (DR-F02-PUBLISH-001 carries that waiver), so review asks for a
+     * draft, an approved price and the owner's own authority and nothing else.
      */
     public function submitReview(Request $request, string $id): Response
     {
@@ -248,14 +254,7 @@ final class DraftCatalogController
                 $this->error(409, 'INVALID_STATE_TRANSITION');
             }
             $this->priceApproved($row);
-            // S02 makes review conditional on required source evidence and tracking being configured.
-            // Tracking is a create-time column and is always set; source evidence would be recorded by
-            // F02-API-019, which has no route, so it is recorded as unanswered rather than assumed.
-            $row = $this->publishState($request, $user, $row, 'review', 'F02-API-015', ['gates' => [
-                'approved_price' => 'satisfied',
-                'tracking_configured' => 'satisfied',
-                'required_source_evidence' => 'not_assessed',
-            ]]);
+            $row = $this->publishState($request, $user, $row, 'review', 'F02-API-015', []);
 
             return $this->resource($this->sku($row,
                 $this->identity->currentOwnerPermission($user, 'F02-API-026'),
@@ -267,11 +266,11 @@ final class DraftCatalogController
     /**
      * F02-API-016: review -> published, the operation that puts a product in front of a buyer.
      *
-     * The gates S02 names are recorded rather than pretended. Approved price and at least one image
-     * are enforced here; the publishing authority is the owner, who is the only account that holds
-     * this code; legal and QC document approval (F02-API-019) and DG-06 eligibility (F02-API-024/025)
-     * have no operation to satisfy them yet, so they are written into the audit row as not assessed
-     * and stay named in the decision record rather than being counted as passed.
+     * The condition is an approved price, at least one image and the owner's own authority, which is the
+     * account that holds this code. S02 also names legal/QC document approval and DG-06 eligibility; the
+     * operations that would satisfy them do not exist, and the owner waived them (DR-F02-PUBLISH-001
+     * carries the waiver in his words), so the audit row records who published, when and why and says
+     * nothing about gates that were never assessed.
      */
     public function publish(Request $request, string $id): Response
     {
@@ -289,13 +288,6 @@ final class DraftCatalogController
             $row = $this->publishState($request, $user, $row, 'published', 'F02-API-016', [
                 'reason' => $input['reason'],
                 'evidence_id' => $input['evidence_id'] ?? null,
-                'gates' => [
-                    'publication_authority' => 'owner',
-                    'approved_price' => 'satisfied',
-                    'image' => 'satisfied',
-                    'legal_and_qc_document_approval' => 'not_assessed',
-                    'eligibility_dg06' => 'not_assessed',
-                ],
             ]);
 
             return $this->resource($this->sku($row,

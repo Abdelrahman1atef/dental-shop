@@ -90,16 +90,16 @@ final class F02PublishMySqlTest extends TestCase
         self::assertSame('published', $published->json('data.publication_status'));
         self::assertSame(3, $published->json('data.version'));
 
+        // The audit row records who published, when and why. It carries no gate fields: the owner
+        // considered the legal and eligibility gates, the operations that would satisfy them do not
+        // exist, and he waived them (DR-F02-PUBLISH-001), so recording them as unassessed would be a
+        // record of a question nobody is asking.
         $metadata = json_decode((string) DB::table('audit_events')->where('event_type', 'catalog.sku_published')
             ->where('subject_id', (string) DB::table('skus')->where('public_id', $sku)->value('id'))->value('safe_metadata'),
             true, flags: JSON_THROW_ON_ERROR);
-        self::assertSame('owner', $metadata['gates']['publication_authority']);
-        self::assertSame('satisfied', $metadata['gates']['approved_price']);
-        self::assertSame('satisfied', $metadata['gates']['image']);
-        // The two gates with no operation behind them are recorded as unanswered, not as passed.
-        self::assertSame('not_assessed', $metadata['gates']['legal_and_qc_document_approval']);
-        self::assertSame('not_assessed', $metadata['gates']['eligibility_dg06']);
         self::assertSame('price and photo checked', $metadata['reason']);
+        self::assertSame('F02-API-016', $metadata['operation']);
+        self::assertArrayNotHasKey('gates', $metadata);
     }
 
     public function test_a_published_product_appears_in_the_public_catalog(): void
