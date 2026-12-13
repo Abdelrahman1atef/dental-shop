@@ -24,7 +24,9 @@ final class OrderReferenceTest extends TestCase
         }
         // The pattern is derived from the alphabet, so this is one fact: every symbol the generator can
         // produce is a symbol the pattern accepts, and nothing else is.
-        self::assertSame('[2-9A-HJ-KM-NP-TV-Z]', OrderReference::characterClass());
+        // The class without its brackets; pattern() is what wraps it.
+        self::assertSame('2-9A-HJ-KM-NP-TV-Z', OrderReference::characterClass());
+        self::assertSame('/\AORD-[2-9A-HJ-KM-NP-TV-Z]{6}\z/', OrderReference::pattern());
         self::assertSame([], array_values(array_filter(str_split(OrderReference::ALPHABET),
             static fn (string $symbol): bool => strpbrk($symbol, '\\^]-') !== false)),
             'A symbol that means something inside a character class would change the pattern rather than join it.');
