@@ -210,7 +210,7 @@ export function CartPage() {
               {t("Your cart is empty.", "سلتك فارغة.")}
             </p>
           ) : (
-            <div className="admin-table-wrap">
+            <div className="shop-table-scroll">
               <table className="shop-table">
                 <caption className="sr-only">
                   {t("Cart lines", "أسطر السلة")}
