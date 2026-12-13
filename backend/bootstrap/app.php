@@ -8,7 +8,6 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -36,18 +35,11 @@ return Application::configure(basePath: dirname(__DIR__))
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
         $exceptions->render(ApiExceptionRenderer::render(...));
+        // One record per api failure, written by the renderer, which is the only place that
+        // knows the status and can keep a query's bindings out of the log. This closure's
+        // whole job is to stop the framework writing a second one, with its full context: a
+        // QueryException's context carries the bindings, and those are the shop's customers.
         $exceptions->report(function (Throwable $exception) {
-            $request = request();
-
-            if (! $request->is('api/*')) {
-                return null;
-            }
-
-            Log::error('API request failed unexpectedly.', [
-                'request_id' => $request->attributes->get('requestId'),
-                'exception_type' => $exception::class,
-            ]);
-
-            return false;
+            return request()->is('api/*') ? false : null;
         });
     })->create();

@@ -3,10 +3,12 @@
 namespace App\Http;
 
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Exceptions\OriginMismatchException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
@@ -52,6 +54,29 @@ final class ApiExceptionRenderer
             503 => 'SERVICE_UNAVAILABLE',
             default => 'INTERNAL_ERROR',
         };
+
+        // The body is deliberately the same sentence for every failure, so the log is the
+        // only place a 500 is named. Without this line a missing import and a broken query
+        // read identically from the outside, and finding out costs a round trip per guess.
+        if ($status === 500) {
+            $context = [
+                'exception' => $exception::class,
+                'at' => $exception->getFile().':'.$exception->getLine(),
+                'request_id' => $request->attributes->get('requestId'),
+                'path' => $request->path(),
+            ];
+            // A broken query is the fault this line exists to make findable, and it is also
+            // the one whose message and bindings carry the shop's customers: the SQL keeps the
+            // shape of the fault, the count says whether a value is missing, and neither
+            // writes a name or a phone number into a plaintext log.
+            if ($exception instanceof QueryException) {
+                $context['sql'] = $exception->getSql();
+                $context['bindings'] = count($exception->getBindings());
+            } else {
+                $context['message'] = $exception->getMessage();
+            }
+            Log::error('api.unhandled_exception', $context);
+        }
 
         $body = [
             'status' => false,
