@@ -23,7 +23,9 @@ Staff creation (F14-API-009) also inserts one role for that person in the same t
 
 - `code` is `staff-role-<admin user id>`, which is at most 31 characters against `admin_roles.code
   VARCHAR(60)`; deriving it from the id rather than the username is what keeps a 120-character username from
-  overflowing the column or colliding on the unique key. `name` is the display name.
+  overflowing the column or colliding on the unique key. `name` is the display name truncated to 120
+  characters, because `admin_roles.name` is `VARCHAR(120)` while F14-API-009 accepts 150: the role is a
+  label, the account keeps the name in full, and a name the contract allows must not fail the account.
 - `permission_codes` starts empty. That is the policy made structural: there is no preset catalogue, and a
   new account holds nothing.
 - The assignment row carries `assigned_by` = the owner, which S01 makes `NOT NULL`. The
@@ -36,7 +38,9 @@ Staff creation (F14-API-009) also inserts one role for that person in the same t
 - Owner only: the current `PERM-21` scope plus the operation's own code, and fresh MFA, because it changes
   what somebody can do.
 - `reason` is required and is audited with the before and after codes, so a permission change is always
-  explainable.
+  explainable. A write that leaves the set as it was records nothing and does not advance the version:
+  the comparison is by set, so the same codes in a different order are not a change, and the stored list
+  keeps the order the owner sent.
 - `If-Match` on the role's `version`. Missing is `428`, stale is `412`. The tag is `"v<version>-<code>"`, the
   two fields `GET /admin/roles` already states, because that list is the only role read here and a
   validator nobody can obtain would guard the write against everybody.

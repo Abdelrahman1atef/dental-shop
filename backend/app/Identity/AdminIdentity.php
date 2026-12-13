@@ -788,8 +788,11 @@ final class AdminIdentity
     {
         $code = 'staff-role-'.$staff->id;
         $timestamps = ['created_at' => now(), 'updated_at' => now()];
+        // admin_roles.name is VARCHAR(120) while F14-API-009 accepts a 150-character display name, so the
+        // label is truncated to fit: a name the contract allows must not fail the account it belongs to.
+        $name = mb_substr((string) $staff->display_name, 0, 120);
         $roleId = DB::table('admin_roles')->insertGetId($timestamps + [
-            'code' => $code, 'name' => $staff->display_name, 'permission_codes' => '[]', 'version' => 1,
+            'code' => $code, 'name' => $name, 'permission_codes' => '[]', 'version' => 1,
         ]);
         DB::table('admin_role_assignments')->insert($timestamps + [
             'admin_user_id' => $staff->id, 'role_id' => $roleId, 'assigned_by' => $owner->id, 'assigned_at' => now(),

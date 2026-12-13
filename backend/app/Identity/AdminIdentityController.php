@@ -286,10 +286,10 @@ final class AdminIdentityController
                 $id = (string) DB::table('admin_users')->insertGetId($data + [
                     'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
                 ]);
+                $staff = $this->staff($id, true);
                 // The account's own role is created with it and starts empty: DEP-018 gives nobody a
                 // permission by default, and F14-API-044 is how the owner adds what the job needs.
-                $this->identity->createPersonalRole($this->staff($id, true), $owner);
-                $staff = $this->staff($id, true);
+                $this->identity->createPersonalRole($staff, $owner);
                 [$code, $expiry] = $this->identity->issue($staff, 'activation', config('admin_identity.activation'), $owner);
                 $this->identity->audit('staff_created', $owner, $id, $request);
 
@@ -413,14 +413,16 @@ final class AdminIdentityController
                 function () use ($owner, $role, $data, $request, $id): array {
                     $before = array_values(json_decode((string) $role->permission_codes, true, flags: JSON_THROW_ON_ERROR));
                     $after = array_values($data['permission_codes']);
-                    if ($before !== $after) {
+                    // The set is what a grant means, so the same codes in another order are not a change:
+                    // nothing to bump, nobody to sign out, and no audit row for a write that wrote nothing.
+                    if (self::codeSet($before) !== self::codeSet($after)) {
                         DB::table('admin_roles')->where('id', $role->id)->update([
                             'permission_codes' => json_encode($after, JSON_THROW_ON_ERROR),
                             'version' => DB::raw('version + 1'), 'updated_at' => now()]);
                         // A grant or a revocation takes effect now, not at the next sign-in.
                         $this->revokeRoleHolders((string) $role->id);
+                        $this->auditRoleUpdate($owner, (string) $role->id, $before, $after, $data['reason'], $request);
                     }
-                    $this->auditRoleUpdate($owner, (string) $role->id, $before, $after, $data['reason'], $request);
 
                     return [$this->role($id), 200];
                 });
@@ -607,7 +609,10 @@ final class AdminIdentityController
             if (! hash_equals($stored->request_hash, $hash)) {
                 $this->conflict('IDEMPOTENCY_CONFLICT');
             }
-            abort_unless($stored->state === 'completed', 409);
+            if ($stored->state !== 'completed') {
+                // The same named code as the role writer uses: a bare 409 renders as INTERNAL_ERROR.
+                $this->conflict('REQUEST_IN_PROGRESS');
+            }
 
             return $this->ok(json_decode((string) $stored->safe_result, true, flags: JSON_THROW_ON_ERROR),
                 (int) $stored->response_status);
@@ -851,7 +856,11 @@ final class AdminIdentityController
             if (! hash_equals($stored->request_hash, $hash)) {
                 $this->conflict('IDEMPOTENCY_CONFLICT');
             }
-            abort_unless($stored->state === 'completed', 409);
+            if ($stored->state !== 'completed') {
+                // A named code, not a bare 409: the renderer has no case for 409 and would answer
+                // INTERNAL_ERROR for a refusal the contract states.
+                $this->conflict('REQUEST_IN_PROGRESS');
+            }
             $recorded = json_decode((string) $stored->safe_result, true, flags: JSON_THROW_ON_ERROR);
 
             return $this->ok($recorded, (int) $stored->response_status)->header('ETag', $this->roleTag($recorded));
@@ -895,6 +904,23 @@ final class AdminIdentityController
                 'before' => $before, 'after' => $after], JSON_THROW_ON_ERROR),
             'occurred_at' => now(), 'created_at' => now(),
             'correlation_id' => $request->attributes->get('requestId') ?? Str::uuid()->toString()]);
+    }
+
+    /**
+     * A list of permission codes as the set it is: deduplicated and ordered, for comparison only.
+     *
+     * The stored list keeps the order the owner sent, because that is what "stored as given" means; this is
+     * what decides whether sending it again would change anything.
+     *
+     * @param  list<string>  $codes
+     * @return list<string>
+     */
+    private static function codeSet(array $codes): array
+    {
+        $codes = array_values(array_unique($codes));
+        sort($codes);
+
+        return $codes;
     }
 
     private function role(string $id, bool $lock = false): stdClass

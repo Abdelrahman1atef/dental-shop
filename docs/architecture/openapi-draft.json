@@ -15824,7 +15824,7 @@
             "$ref": "#/components/responses/Admin404ResourceNotFound"
           },
           "409": {
-            "$ref": "#/components/responses/Admin409IdempotencyConflictRequestInProgressInvalidStateTransition"
+            "$ref": "#/components/responses/Admin409IdempotencyConflictOwnerRoleImmutable"
           },
           "412": {
             "$ref": "#/components/responses/Admin412VersionConflict"
@@ -15850,8 +15850,8 @@
                     "type": "array",
                     "items": {
                       "type": "string",
-                      "minLength": 1,
-                      "maxLength": 64
+                      "maxLength": 65,
+                      "pattern": "^(?:PERM-[A-Za-z0-9-]{1,60}|F[0-9]{2}-API-[0-9]{3})$"
                     }
                   },
                   "reason": {
@@ -20579,6 +20579,34 @@
                   }
                 }
               ]
+            }
+          }
+        }
+      },
+      "Admin409IdempotencyConflictOwnerRoleImmutable": {
+        "description": "Canonical API rejection",
+        "headers": {
+          "X-Request-ID": {
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError",
+              "properties": {
+                "code": {
+                  "enum": [
+                    "IDEMPOTENCY_CONFLICT",
+                    "REQUEST_IN_PROGRESS",
+                    "OWNER_ROLE_IMMUTABLE"
+                  ]
+                }
+              }
             }
           }
         }

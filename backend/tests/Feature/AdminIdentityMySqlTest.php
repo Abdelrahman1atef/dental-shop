@@ -1259,6 +1259,15 @@ final class AdminIdentityMySqlTest extends TestCase
         $this->exchange('PATCH', $path, ['permission_codes' => ['PERM-09'], 'reason' => 'A different request.'],
             ['HTTP_IF_MATCH' => $tag, 'HTTP_IDEMPOTENCY_KEY' => $key])->assertStatus(409)
             ->assertJsonPath('code', 'IDEMPOTENCY_CONFLICT');
+        // The same set in another order is not a change: no version bump, no audit row, nobody signed out,
+        // and the stored list keeps the order the owner first sent.
+        $this->exchange('PATCH', $path, ['permission_codes' => ['F06-API-001', 'PERM-08'], 'reason' => 'Same set.'],
+            ['HTTP_IF_MATCH' => '"v2-staff-role-'.$staffId.'"', 'HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])
+            ->assertOk()->assertJsonPath('data.version', 2)
+            ->assertJsonPath('data.permission_codes', ['PERM-08', 'F06-API-001']);
+        self::assertSame(2, (int) DB::table('admin_users')->where('id', $staffId)->value('auth_version'));
+        self::assertSame(1, DB::table('audit_events')->where('event_type', 'identity.role_permission_codes_updated')
+            ->where('subject_id', $role->id)->count());
         // A stale tag is refused rather than overwriting a change the owner has not seen.
         $this->exchange('PATCH', $path, ['permission_codes' => ['PERM-09'], 'reason' => 'Stale tag.'],
             ['HTTP_IF_MATCH' => $tag, 'HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertStatus(412);
@@ -1288,6 +1297,23 @@ final class AdminIdentityMySqlTest extends TestCase
         self::assertSame(['PERM-08', 'F06-API-001'], $first['after']);
         self::assertSame('The receiving desk needs the list.', $first['reason']);
         self::assertSame($ownerId, (string) $audit->first()->actor_admin_id);
+    }
+
+    public function test_a_staff_account_with_the_longest_allowed_name_still_gets_its_role(): void
+    {
+        $this->owner();
+        // F14-API-009 accepts a 150-character display name while admin_roles.name holds 120, so the role
+        // label is truncated rather than the account failing for input its own contract allows.
+        $name = str_repeat('a', 150);
+        $created = $this->exchange('POST', self::BASE.'/users',
+            ['username' => 'long-name-fixture', 'display_name' => $name],
+            ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertCreated();
+        $staffId = (string) $created->json('data.user.id');
+        self::assertSame($name, DB::table('admin_users')->where('id', $staffId)->value('display_name'));
+        $role = DB::table('admin_roles')->where('code', 'staff-role-'.$staffId)->first();
+        self::assertNotNull($role, 'A display name at the contract maximum must not break role creation.');
+        self::assertSame(mb_substr($name, 0, 120), $role->name);
+        self::assertSame(120, mb_strlen($role->name));
     }
 
     public function test_the_role_permission_writer_is_granted_and_revocable(): void
