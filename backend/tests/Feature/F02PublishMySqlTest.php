@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Identity\AdminIdentity;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -23,6 +25,9 @@ final class F02PublishMySqlTest extends TestCase
     private const BASE = '/api/v1/admin';
 
     private const PASSWORD = 'Synthetic publish phrase 2026';
+
+    /** A 1x1 png: the scan outcome is configured, so the bytes only have to be an image. */
+    private const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 
     private array $cookies = [];
 
@@ -114,6 +119,27 @@ final class F02PublishMySqlTest extends TestCase
         $public = $this->getJson('/api/v1/catalog/skus')->assertOk();
         self::assertContains($this->skuCode, array_column($public->json('data'), 'sku_code'),
             'A published product the owner created must be in the public catalogue.');
+    }
+
+    public function test_a_photo_can_be_added_to_a_published_product(): void
+    {
+        // The path this branch is about: fixing a wrong photo is an upload, and every other test here
+        // is an unlink, so a draft-only helper on upload would have passed them all.
+        config(['filesystems.disks.catalog_private.root' => storage_path('framework/testing/catalog-media/'.Str::uuid()),
+            'catalog_evidence.synthetic_scanner_enabled' => true, 'catalog_evidence.synthetic_scanner_outcome' => 'clean']);
+        Storage::forgetDisk('catalog_private');
+        $this->owner();
+        $sku = $this->sku('draft', '100.00');
+        $this->image($sku);
+        $this->command($sku, 'submit-review', 1, [])->assertOk();
+        $this->command($sku, 'publish', 2, ['reason' => 'ready'])->assertOk();
+
+        $this->multipart('POST', self::BASE.'/skus/'.$sku.'/media', ['alt_en' => 'A better photo'],
+            UploadedFile::fake()->createWithContent('better.png', base64_decode(self::PNG)),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => '"sku-'.$sku.'-v3"'])
+            ->assertCreated();
+        self::assertSame(2, DB::table('sku_media')->where('sku_id', (string) DB::table('skus')->where('public_id', $sku)->value('id'))
+            ->whereNull('unlinked_at')->count());
     }
 
     public function test_a_published_product_cannot_lose_its_last_image(): void
@@ -263,6 +289,23 @@ final class F02PublishMySqlTest extends TestCase
     {
         return $this->exchange('POST', self::BASE.'/skus/'.$publicId.'/'.$action, $body,
             ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => '"sku-'.$publicId.'-v'.$version.'"']);
+    }
+
+    private function multipart(string $method, string $path, array $fields, UploadedFile $file, array $extra = []): TestResponse
+    {
+        $server = $extra + ['HTTP_ORIGIN' => config('admin_identity.origin'), 'HTTP_ACCEPT' => 'application/json',
+            'HTTP_X_ADMIN_CSRF' => $this->cookies[AdminIdentity::CSRF] ?? '', 'CONTENT_TYPE' => 'multipart/form-data; boundary=synthetic-test-boundary'];
+        $response = $this->call($method, $path, $fields, $this->cookies, ['file' => $file], $server);
+        foreach ($response->headers->getCookies() as $cookie) {
+            $value = $cookie->getValue();
+            if ($value === null || $value === '') {
+                unset($this->cookies[$cookie->getName()]);
+            } else {
+                $this->cookies[$cookie->getName()] = $value;
+            }
+        }
+
+        return $response;
     }
 
     private function exchange(string $method, string $path, array $body = [], array $extra = []): TestResponse
