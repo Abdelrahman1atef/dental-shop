@@ -29,7 +29,7 @@ const previewLine = z.object({
   unit_price: money.nullable(),
   line_total: money.nullable(),
   is_purchasable: z.boolean(),
-  issues: z.array(issue).max(2),
+  issues: z.array(issue),
 });
 
 const paymentOption = z.object({
@@ -44,7 +44,7 @@ export const checkoutPreview = z.object({
   cart_version: z.int().min(1),
   quote_token: z.string().max(4096).nullable(),
   quote_expires_at: z.string().nullable(),
-  items: z.array(previewLine).max(200),
+  items: z.array(previewLine),
   subtotal: money.nullable(),
   discount_total: money.nullable(),
   tax_total: money.nullable(),
@@ -52,8 +52,8 @@ export const checkoutPreview = z.object({
   grand_total: money.nullable(),
   currency: z.literal("EGP"),
   can_place_order: z.boolean(),
-  issues: z.array(issue).max(200),
-  payment_options: z.array(paymentOption).max(20),
+  issues: z.array(issue),
+  payment_options: z.array(paymentOption),
 });
 export type CheckoutPreview = z.infer<typeof checkoutPreview>;
 
@@ -89,7 +89,7 @@ export const placedOrder = z.object({
   created_at: z.string(),
   payment_state: z.string().min(1),
   delivery_state: z.string().min(1),
-  items: z.array(orderLine).max(200),
+  items: z.array(orderLine),
   address: z.object({
     recipient_name: z.string(),
     mobile: z.string(),

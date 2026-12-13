@@ -20,7 +20,7 @@ export type DeliveryArea = z.infer<typeof area>;
 
 export const deliveryAreasApi = {
   list: (signal?: AbortSignal) =>
-    api.get("/checkout/delivery-areas", success(z.array(area).max(50)), {
+    api.get("/checkout/delivery-areas", success(z.array(area)), {
       signal,
     }),
 };

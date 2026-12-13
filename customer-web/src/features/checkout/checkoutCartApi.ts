@@ -23,7 +23,7 @@ const line = z.object({
 export const checkoutCart = z.object({
   id,
   version: z.int().min(1),
-  items: z.array(line).max(200),
+  items: z.array(line),
   subtotal: money.nullable(),
 });
 export type CheckoutCart = z.infer<typeof checkoutCart>;

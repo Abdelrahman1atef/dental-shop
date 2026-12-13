@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { ApiError } from "@/core/api/client";
@@ -39,6 +39,14 @@ import {
  * the transfer, from the owner's own words, and uploads the screenshot
  * (F03-API-009); the owner confirms the money.
  */
+/**
+ * The owner's cash-on-delivery option code, seeded with the storefront text.
+ * Every other option is a transfer, which the order records as `online`: the
+ * API's enum is cod|online, so the rail is a display choice and the method is
+ * the pair it belongs to.
+ */
+const CASH_ON_DELIVERY = "cash_on_delivery";
+
 export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
   const { i18n } = useTranslation();
   const ar = i18n.resolvedLanguage !== "en";
@@ -56,6 +64,30 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState<"review" | "place" | "proof" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // One key per thing attempted, not per click: if the response is lost the
+  // server may already have committed, so the retry has to be the same request
+  // for the server to answer with what it did instead of a 404.
+  const placeKey = useRef<{ quote: string; key: string } | null>(null);
+  const proofKey = useRef<{ order: string; file: File; key: string } | null>(
+    null,
+  );
+
+  const keyForQuote = (quote: string) => {
+    if (placeKey.current === null || placeKey.current.quote !== quote) {
+      placeKey.current = { quote, key: crypto.randomUUID() };
+    }
+    return placeKey.current.key;
+  };
+
+  const keyForProof = (order: string, file: File) => {
+    const current = proofKey.current;
+    if (current !== null && current.order === order && current.file === file) {
+      return current.key;
+    }
+    const key = crypto.randomUUID();
+    proofKey.current = { order, file, key };
+    return key;
+  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -123,7 +155,7 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
 
   const chosen = (options ?? []).find((option) => option.code === optionCode);
   const method: "cod" | "online" =
-    chosen?.code === "cash_on_delivery" ? "cod" : "online";
+    chosen?.code === CASH_ON_DELIVERY ? "cod" : "online";
   const complete =
     address.recipient_name.trim() !== "" &&
     address.mobile.trim() !== "" &&
@@ -143,7 +175,10 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
   });
 
   const failure = (cause: unknown) => {
-    if (cause instanceof ApiError && cause.code === "CART_VERSION_CONFLICT") {
+    const code = cause instanceof ApiError ? cause.code : undefined;
+    // Each refusal has its own cause, and the buyer is told the one that
+    // happened: a stale review is not a bad address.
+    if (code === "CART_VERSION_CONFLICT") {
       setError(
         t(
           "The cart changed in another tab. Reload before trying again.",
@@ -152,7 +187,45 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
       );
       return;
     }
-    if (cause instanceof ApiError && cause.status === 422) {
+    if (code === "QUOTE_INVALID") {
+      setPreview(null);
+      setError(
+        t(
+          "This review is out of date. Review the order again before placing it.",
+          "هذه المراجعة قديمة. راجع الطلب مرة أخرى قبل تأكيده.",
+        ),
+      );
+      return;
+    }
+    if (code === "PRICE_CHANGED_RECONFIRM") {
+      setPreview(null);
+      setError(
+        t(
+          "A price changed since you reviewed the order. Review it again.",
+          "تغير سعر منذ مراجعتك للطلب. راجعه مرة أخرى.",
+        ),
+      );
+      return;
+    }
+    if (code === "DELIVERY_AREA_UNAVAILABLE") {
+      setError(
+        t(
+          "The shop does not deliver to that governorate.",
+          "المتجر لا يوصل إلى هذه المحافظة.",
+        ),
+      );
+      return;
+    }
+    if (code === "STOCK_TRACKING_UNSUPPORTED") {
+      setError(
+        t(
+          "One of these lines cannot be ordered as it stands.",
+          "أحد السطور لا يمكن طلبه كما هو.",
+        ),
+      );
+      return;
+    }
+    if (code === "VALIDATION_ERROR") {
       setError(
         t(
           "The shop did not accept the address. Check it and try again.",
@@ -195,7 +268,7 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
           payment_method: method,
           address: payload(),
         },
-        crypto.randomUUID(),
+        keyForQuote(preview.quote_token),
       );
       clearAddressDraft();
       setPlaced(result.body.data.order);
@@ -214,7 +287,7 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
       const result = await checkoutApi.uploadProof(
         placed.id,
         file,
-        crypto.randomUUID(),
+        keyForProof(placed.id, file),
       );
       setProof(result.body.data.proof);
     } catch {

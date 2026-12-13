@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import { localization } from "@/core/localization";
+import { ApiError } from "@/core/api/client";
 import { checkoutApi } from "./checkoutApi";
 import { checkoutCartApi } from "./checkoutCartApi";
 import { CheckoutPage } from "./CheckoutPage";
@@ -387,4 +388,103 @@ it("sends an empty cart back to the catalogue instead of offering checkout", asy
   expect(
     screen.queryByRole("link", { name: /sign in to continue/i }),
   ).toBeNull();
+});
+
+it("reuses the same idempotency key when the buyer tries the same placement again", async () => {
+  await english();
+  vi.spyOn(checkoutApi, "preview").mockResolvedValue(preview() as never);
+  const place = vi
+    .spyOn(checkoutApi, "place")
+    .mockRejectedValueOnce(new ApiError("network", "POST"))
+    .mockResolvedValue({
+      status: 201,
+      body: {
+        status: true,
+        message: "",
+        data: { order: placed, payment: null },
+      },
+    } as never);
+  renderPage(true);
+  await fillAddress();
+
+  fireEvent.click(screen.getByRole("button", { name: /review the order/i }));
+  await screen.findByTestId("preview-total");
+  fireEvent.click(screen.getByRole("button", { name: /place the order/i }));
+  await screen.findByRole("alert");
+  fireEvent.click(screen.getByRole("button", { name: /place the order/i }));
+  await screen.findByTestId("placed-number");
+
+  // The first attempt may have committed on the server before its response was
+  // lost, so the retry has to be the same request, not a new one.
+  expect(place).toHaveBeenCalledTimes(2);
+  expect(place.mock.calls[0]?.[1]).toBe(place.mock.calls[1]?.[1]);
+});
+
+it("reuses the same idempotency key when the screenshot is sent again", async () => {
+  await english();
+  vi.spyOn(checkoutApi, "preview").mockResolvedValue(preview() as never);
+  vi.spyOn(checkoutApi, "place").mockResolvedValue({
+    status: 201,
+    body: { status: true, message: "", data: { order: placed, payment: null } },
+  } as never);
+  const upload = vi
+    .spyOn(checkoutApi, "uploadProof")
+    .mockRejectedValueOnce(new ApiError("timeout", "POST"))
+    .mockResolvedValue({
+      status: 201,
+      body: {
+        status: true,
+        message: "",
+        data: {
+          proof: {
+            id: "9",
+            order_id: "77",
+            mime_type: "image/png",
+            byte_size: 128,
+            sha256: "abc",
+            original_name: "transfer.png",
+            uploaded_at: "2026-12-13T00:06:00.000000Z",
+          },
+        },
+      },
+    } as never);
+  renderPage(true);
+  await fillAddress();
+
+  fireEvent.click(screen.getByRole("button", { name: /review the order/i }));
+  await screen.findByTestId("preview-total");
+  fireEvent.click(screen.getByRole("button", { name: /place the order/i }));
+  await screen.findByTestId("placed-number");
+
+  const file = new File(["png"], "transfer.png", { type: "image/png" });
+  fireEvent.change(screen.getByLabelText("Transfer screenshot"), {
+    target: { files: [file] },
+  });
+  fireEvent.click(screen.getByRole("button", { name: /send the screenshot/i }));
+  await screen.findByRole("alert");
+  fireEvent.click(screen.getByRole("button", { name: /send the screenshot/i }));
+  await screen.findByTestId("proof-sent");
+
+  expect(upload).toHaveBeenCalledTimes(2);
+  expect(upload.mock.calls[0]?.[2]).toBe(upload.mock.calls[1]?.[2]);
+});
+
+it("says a stale review is stale instead of blaming the address", async () => {
+  await english();
+  vi.spyOn(checkoutApi, "preview").mockResolvedValue(preview() as never);
+  vi.spyOn(checkoutApi, "place").mockRejectedValue(
+    new ApiError("http", "POST", 422, undefined, undefined, "QUOTE_INVALID"),
+  );
+  renderPage(true);
+  await fillAddress();
+
+  fireEvent.click(screen.getByRole("button", { name: /review the order/i }));
+  await screen.findByTestId("preview-total");
+  fireEvent.click(screen.getByRole("button", { name: /place the order/i }));
+
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toMatch(/review is out of date/i);
+  expect(alert.textContent).not.toMatch(/address/i);
+  // The stale review is dropped, so the buyer has to review again before placing.
+  expect(screen.queryByRole("button", { name: /place the order/i })).toBeNull();
 });

@@ -18,7 +18,7 @@ const option = z.object({
 export type PaymentOption = z.infer<typeof option>;
 
 export const storefrontText = z.object({
-  payment_options: z.array(option).max(20),
+  payment_options: z.array(option),
   refund_policy: z.string(),
 });
 
