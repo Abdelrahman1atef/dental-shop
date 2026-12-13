@@ -121,7 +121,9 @@ final class F14SeedPriceMySqlTest extends TestCase
         $this->loginOwner();
         $unknown = (string) Str::ulid();
 
-        $this->edit($unknown, '199.50', 'no such sku', (string) Str::uuid())
+        // A well-formed tag for a SKU that does not exist: the tag is validated first,
+        // so a bogus one would answer 400 and prove nothing about the lookup.
+        $this->edit($unknown, '199.50', 'no such sku', (string) Str::uuid(), etag: '"sku-'.$unknown.'-v1"')
             ->assertStatus(404);
         self::assertSame(0, DB::table('audit_events')->where('event_type', 'seed_price.updated')->count());
     }
