@@ -200,6 +200,7 @@ final class F03StorefrontTextMySqlTest extends TestCase
 
     public function test_the_public_read_is_cacheable_for_the_minute_the_admin_screen_names(): void
     {
+        $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041'], true);
         $response = $this->get('/api/v1/checkout/storefront-text')->assertOk();
         $directives = array_map('trim', explode(',', (string) $response->headers->get('Cache-Control')));
         self::assertContains('public', $directives);

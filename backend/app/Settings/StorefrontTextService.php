@@ -169,7 +169,9 @@ final class StorefrontTextService
     {
         DB::table('audit_events')->insert(['created_at' => now(), 'actor_type' => 'admin',
             'actor_admin_id' => $actorId, 'event_type' => 'storefront_text.updated',
-            'subject_type' => $subjectType, 'subject_id' => $subjectId === 'refund_policy' ? null : $subjectId,
+            // The subject of a content write is a locale, which is not an id: the audit row keeps the
+            // subject type and puts the locale in the metadata rather than writing a word into an id column.
+            'subject_type' => $subjectType, 'subject_id' => is_numeric($subjectId) ? $subjectId : null,
             'correlation_id' => $correlationId ?? (string) Str::uuid(),
             'safe_metadata' => json_encode(['from' => $from, 'to' => $to], JSON_THROW_ON_ERROR),
             'occurred_at' => now()]);
