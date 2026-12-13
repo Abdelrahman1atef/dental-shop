@@ -24,7 +24,7 @@ final class CountReadController
 
     public function counts(Request $request): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->readBoundary($request);
         $input = $this->filters($request, ['status', 'from', 'to', 'sort_by', 'sort_direction', 'page', 'per_page'],
             ['status' => ['open', 'review', 'closed'], 'sort_by' => ['id', 'started_at']]);
@@ -52,7 +52,7 @@ final class CountReadController
 
     public function count(Request $request, string $id): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->readBoundary($request);
         $this->noQuery($request);
         $id = $this->decimalId($id);
@@ -71,7 +71,7 @@ final class CountReadController
 
     public function adjustments(Request $request): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->readBoundary($request);
         $input = $this->filters($request,
             ['status', 'count_line_id', 'sort_by', 'sort_direction', 'page', 'per_page'],
@@ -96,7 +96,7 @@ final class CountReadController
 
     public function adjustment(Request $request, string $id): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->readBoundary($request);
         $this->noQuery($request);
         $id = $this->decimalId($id);

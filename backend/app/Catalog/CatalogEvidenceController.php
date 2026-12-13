@@ -413,7 +413,7 @@ final class CatalogEvidenceController
 
     private function read(Request $request, string $operation, callable $effect): mixed
     {
-        app(AdminIdentity::class)->ensureSynthetic();
+        app(AdminIdentity::class)->ensureReachable();
         $this->origin($request, false);
         abort_if($request->getContent() !== '' || $request->headers->has('Authorization'), 400);
 

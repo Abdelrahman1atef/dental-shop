@@ -17,7 +17,7 @@ final class ReceivingCommandController
 
     public function receive(Request $request): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->jsonBoundary($request);
         $this->noQuery($request);
         $input = $this->receiptInput(IdentityInput::read($request, 65536));
@@ -50,7 +50,7 @@ final class ReceivingCommandController
 
     public function inspect(Request $request, string $id): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $id = $this->id($id);
         $this->jsonBoundary($request);
         $this->noQuery($request);
@@ -84,7 +84,7 @@ final class ReceivingCommandController
 
     public function blockLot(Request $request, string $id): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $id = $this->id($id);
         $this->jsonBoundary($request);
         $this->noQuery($request);

@@ -26,7 +26,7 @@ final class CountCommandController
 
     public function create(Request $request): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->jsonBoundary($request);
         $this->noQuery($request);
         $input = $this->countInput(IdentityInput::read($request, 65536));
@@ -43,7 +43,7 @@ final class CountCommandController
 
     public function recount(Request $request, string $id): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $id = $this->id($id);
         $this->jsonBoundary($request);
         $this->noQuery($request);
@@ -59,7 +59,7 @@ final class CountCommandController
 
     public function submit(Request $request, string $id): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $id = $this->id($id);
         $this->jsonBoundary($request);
         $this->noQuery($request);
@@ -75,7 +75,7 @@ final class CountCommandController
 
     public function requestAdjustment(Request $request, string $id): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $id = $this->id($id);
         $this->jsonBoundary($request);
         $this->noQuery($request);
@@ -104,7 +104,7 @@ final class CountCommandController
 
     private function decideAdjustment(Request $request, string $id, string $operation, bool $approve): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $id = $this->id($id);
         $this->jsonBoundary($request);
         $this->noQuery($request);
@@ -127,7 +127,7 @@ final class CountCommandController
 
     public function raiseDispute(Request $request, string $id, string $lineId): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $id = $this->id($id);
         $lineId = $this->id($lineId);
         $this->jsonBoundary($request);
@@ -147,7 +147,7 @@ final class CountCommandController
 
     public function resolveDispute(Request $request, string $lineId): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $lineId = $this->id($lineId);
         $this->jsonBoundary($request);
         $this->noQuery($request);
@@ -167,7 +167,7 @@ final class CountCommandController
 
     public function close(Request $request, string $id): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $id = $this->id($id);
         $this->jsonBoundary($request);
         $this->noQuery($request);

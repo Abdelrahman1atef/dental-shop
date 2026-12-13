@@ -27,7 +27,7 @@ final class BundleController
 
     public function index(Request $request): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->readBoundary($request);
         $input = $this->filters($request, ['status', 'search', 'sort_by', 'sort_direction', 'page', 'per_page'],
             ['status' => BundleProjection::FILTER_STATUSES, 'sort_by' => ['id']]);
@@ -57,7 +57,7 @@ final class BundleController
 
     public function show(Request $request, string $id): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->readBoundary($request);
         $this->noQuery($request);
         $id = $this->decimalId($id);
@@ -76,7 +76,7 @@ final class BundleController
 
     public function store(Request $request): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->jsonBoundary($request);
         $this->noQuery($request);
         $body = IdentityInput::read($request, 32768);
@@ -91,7 +91,7 @@ final class BundleController
 
     public function update(Request $request, string $id): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $id = $this->decimalId($id);
         $this->jsonBoundary($request);
         $this->noQuery($request);

@@ -166,54 +166,61 @@ final class AdminIdentity
     public const CSRF = '__Host-dental-admin-csrf';
 
     /**
-     * The one place that decides whether an admin request may be served in this environment.
+     * The synthetic-profile guard, for the work that may only ever touch the isolated test database.
      *
-     * Two branches, and each one protects something different.
-     *
-     * Under the test runner the conditions are the synthetic-profile checks, unchanged: a testing environment, admin
-     * identity on, and a MySQL connection that is provably the isolated test database rather than a real one. Their job
-     * is to stop a test run from writing to a live database, and a deployment can never satisfy them, which is exactly
-     * why they must not be asked of one.
-     *
-     * Anywhere else the precondition is the real one: the admin surface is configured, and an owner has actually been
-     * seeded. A deployment with no owner has no panel to serve, and answering 404 is the same "absent" answer the rest
-     * of the identity layer gives, rather than a 500 that says a table is missing.
-     *
-     * Login is not covered here and does not call this: it is the operation that exists before there is an owner, so an
-     * owner precondition would make it impossible to reach the screen that creates one.
+     * A test run, admin identity on, and a MySQL connection that is provably the test database rather than a real one.
+     * Its job is to stop a test run from writing to a live database, and a deployment can never satisfy it. Callers are
+     * the console commands that reset or repair data, and the migrations that seed grants: they run in the test runner
+     * and nowhere else, and they must keep refusing everywhere else.
      */
     public function ensureSynthetic(): void
     {
+        abort_unless(app()->environment('testing') && config('admin_identity.enabled')
+            && DB::getDriverName() === 'mysql' && DB::getDatabaseName() === 'dental_shop_test'
+            && config('database.connections.mysql.database') === 'dental_shop_test'
+            && config('database.connections.mysql.host') === '127.0.0.1'
+            && (
+                (config('admin_identity.owner_preview') !== true
+                    && (int) config('database.connections.mysql.port') === (int) env('DENTAL_MYSQL_TEST_PORT', 3308)
+                    && config('database.connections.mysql.username') === 'dental_test'
+                    && config('database.connections.mysql.password') === 'synthetic-local-test'
+                    && ! config('database.connections.mysql.unix_socket'))
+                || (config('admin_identity.owner_preview') === true
+                    && (int) config('database.connections.mysql.port') === 3309
+                    && config('database.connections.mysql.username') === 'dental_preview'
+                    && is_string(config('database.connections.mysql.password'))
+                    && preg_match('/\A[0-9a-f]{64}\z/', config('database.connections.mysql.password'))
+                    && ! config('database.connections.mysql.unix_socket'))
+            )
+            && ! config('database.connections.mysql.url'), 404);
+    }
+
+    /**
+     * The one place that decides whether an admin request may be served in this environment.
+     *
+     * Under the test runner it is exactly the synthetic-profile guard above, because a test run must not reach a real
+     * database and nothing changes about that.
+     *
+     * Anywhere else the precondition is the real one: the admin surface is configured, and an owner has actually been
+     * seeded. A deployment with no owner has no panel to serve, and answering 404 is the same "absent" answer the rest
+     * of the identity layer gives rather than a 500 that says a table is missing.
+     *
+     * Sign-in is exempt, and says so where the exemption lives (`AuditIdentityFailures::PRE_OWNER`): it is the operation
+     * that exists before there is an owner, so an owner precondition here would make the panel impossible to enter.
+     */
+    public function ensureReachable(): void
+    {
         if (app()->environment('testing')) {
-            abort_unless(config('admin_identity.enabled')
-                && DB::getDriverName() === 'mysql' && DB::getDatabaseName() === 'dental_shop_test'
-                && config('database.connections.mysql.database') === 'dental_shop_test'
-                && config('database.connections.mysql.host') === '127.0.0.1'
-                && (
-                    (config('admin_identity.owner_preview') !== true
-                        && (int) config('database.connections.mysql.port') === (int) env('DENTAL_MYSQL_TEST_PORT', 3308)
-                        && config('database.connections.mysql.username') === 'dental_test'
-                        && config('database.connections.mysql.password') === 'synthetic-local-test'
-                        && ! config('database.connections.mysql.unix_socket'))
-                    || (config('admin_identity.owner_preview') === true
-                        && (int) config('database.connections.mysql.port') === 3309
-                        && config('database.connections.mysql.username') === 'dental_preview'
-                        && is_string(config('database.connections.mysql.password'))
-                        && preg_match('/\A[0-9a-f]{64}\z/', config('database.connections.mysql.password'))
-                        && ! config('database.connections.mysql.unix_socket'))
-                )
-                && ! config('database.connections.mysql.url'), 404);
+            $this->ensureSynthetic();
 
             return;
         }
-
         abort_unless((bool) config('admin_identity.enabled'), 404);
         $seeded = false;
         try {
             $seeded = DB::table('admin_owner_bootstrap')->where('marker', 1)->value('owner_id') !== null;
         } catch (\Throwable) {
-            // No owner table at all is not an owner: the surface has nothing to serve and answers absent, like any other
-            // request the identity layer cannot place.
+            // No owner table at all is not an owner: the surface has nothing to serve.
             $seeded = false;
         }
         abort_unless($seeded, 404);

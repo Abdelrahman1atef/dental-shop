@@ -28,7 +28,7 @@ final class LandedCostController
 
     public function index(Request $request): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->readBoundary($request);
         // S02 line 409 approves exactly {receipt_line_id?, sort_by?}; nothing else is accepted.
         $input = $this->filters($request, ['receipt_line_id', 'sort_by', 'sort_direction', 'page', 'per_page'],
@@ -55,7 +55,7 @@ final class LandedCostController
 
     public function store(Request $request): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->jsonBoundary($request);
         $this->noQuery($request);
         $body = IdentityInput::read($request, 16384);

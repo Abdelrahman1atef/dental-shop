@@ -27,7 +27,7 @@ final class PurchaseOrderController
 
     public function index(Request $request): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->readBoundary($request);
         $filters = $this->filters($request);
 
@@ -56,7 +56,7 @@ final class PurchaseOrderController
 
     public function show(Request $request, string $id): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->readBoundary($request);
         $this->noQuery($request);
         $id = $this->id($id, 'id');
@@ -72,7 +72,7 @@ final class PurchaseOrderController
 
     public function store(Request $request): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->noQuery($request);
         $data = $this->input($this->body($request), false);
         $this->noMatch($request);
@@ -107,7 +107,7 @@ final class PurchaseOrderController
 
     public function update(Request $request, string $id): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->noQuery($request);
         $id = $this->id($id, 'id');
         $data = $this->input($this->body($request), true);
@@ -216,7 +216,7 @@ final class PurchaseOrderController
 
     public function submit(Request $request, string $id): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->body($request);
         $submitted = json_decode($request->getContent(), false, 64, JSON_THROW_ON_ERROR);
         abort_unless($submitted instanceof stdClass && get_object_vars($submitted) === [], 422);
@@ -227,7 +227,7 @@ final class PurchaseOrderController
 
     public function approve(Request $request, string $id): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->noQuery($request);
         $requestInput = IdentityInput::read($request, 65536);
         abort_unless(is_array($requestInput), 422);
@@ -267,7 +267,7 @@ final class PurchaseOrderController
 
     public function commit(Request $request, string $id): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->noQuery($request);
         $requestInput = IdentityInput::read($request, 65536);
         abort_unless(is_array($requestInput), 422);
@@ -295,7 +295,7 @@ final class PurchaseOrderController
 
     public function approvalIndex(Request $request): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->readBoundary($request);
         $f = $this->approvalFilters($request);
 
@@ -321,7 +321,7 @@ final class PurchaseOrderController
 
     public function approvalShow(Request $request, string $approvalId): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->readBoundary($request);
         $this->noQuery($request);
         $approvalId = $this->id($approvalId, 'id');
@@ -339,7 +339,7 @@ final class PurchaseOrderController
     private function transition(Request $request, string $rawId, string $operation, array $input, callable $effect,
         bool $ownerOnly = false, array $proofFingerprints = []): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->noQuery($request);
         $id = $this->id($rawId, 'id');
         $this->bodyAlreadyRead($request);

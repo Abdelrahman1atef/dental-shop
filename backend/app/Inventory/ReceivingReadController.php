@@ -16,7 +16,7 @@ final class ReceivingReadController
 
     public function lots(Request $request): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->readBoundary($request);
         $input = $this->filters($request, ['sku_id', 'blocked', 'expiry_before', 'search', 'sort_by', 'sort_direction', 'page', 'per_page']);
 
@@ -52,7 +52,7 @@ final class ReceivingReadController
 
     public function lot(Request $request, string $id): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->readBoundary($request);
         $this->noQuery($request);
         $id = $this->decimalId($id);
@@ -76,7 +76,7 @@ final class ReceivingReadController
 
     public function receipts(Request $request): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->readBoundary($request);
         $input = $this->filters($request, ['purchase_order_id', 'status', 'sort_by', 'sort_direction', 'page', 'per_page']);
         if (isset($input['purchase_order_id'])) {
@@ -107,7 +107,7 @@ final class ReceivingReadController
 
     public function receipt(Request $request, string $id): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->readBoundary($request);
         $this->noQuery($request);
         $id = $this->decimalId($id);
@@ -124,7 +124,7 @@ final class ReceivingReadController
 
     public function purchaseOrder(Request $request, string $id): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->readBoundary($request);
         abort_unless($request->query->all() === [], 422);
         $id = $this->decimalId($id);

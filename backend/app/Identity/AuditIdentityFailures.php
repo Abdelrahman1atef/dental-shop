@@ -27,7 +27,7 @@ final class AuditIdentityFailures
     public function handle(Request $request, Closure $next): Response
     {
         if (! in_array($request->route()?->getActionMethod(), self::PRE_OWNER, true)) {
-            $this->identity->ensureSynthetic();
+            $this->identity->ensureReachable();
         }
         try {
             $response = $next($request);

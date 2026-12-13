@@ -20,7 +20,7 @@ final class DistributorController
 
     public function index(Request $request): Response
     {
-        $this->identity->ensureSynthetic();
+        $this->identity->ensureReachable();
         $this->readRequest($request);
         $filters = $this->filters($request);
 
@@ -53,7 +53,7 @@ final class DistributorController
 
     public function show(Request $request, string $id): Response
     {
-        $this->identity->ensureSynthetic();
+        $this->identity->ensureReachable();
         $this->readRequest($request);
         $this->noQuery($request);
         $id = $this->id($id, 'id');
@@ -70,7 +70,7 @@ final class DistributorController
 
     public function store(Request $request): Response
     {
-        $this->identity->ensureSynthetic();
+        $this->identity->ensureReachable();
         $this->noQuery($request);
         $input = $this->body($request);
         $this->noPrecondition($request);
@@ -142,7 +142,7 @@ final class DistributorController
 
     public function update(Request $request, string $id): Response
     {
-        $this->identity->ensureSynthetic();
+        $this->identity->ensureReachable();
         $this->noQuery($request);
         $input = $this->body($request);
         abort_if($request->headers->has('Idempotency-Key'), 400);

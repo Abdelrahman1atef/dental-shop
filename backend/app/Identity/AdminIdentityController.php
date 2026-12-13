@@ -27,7 +27,7 @@ final class AdminIdentityController
     public function devLogin(Request $request): JsonResponse
     {
         DevLogin::assertEnabled('admin_identity');
-        $this->identity->ensureSynthetic();
+        $this->identity->ensureReachable();
         DevLogin::assertSameOrigin($request, 'admin_identity');
         $ownerId = DB::table('admin_owner_bootstrap')->where('marker', 1)->value('owner_id');
         abort_if($ownerId === null, 404, 'No seeded owner exists yet. Run identity:bootstrap-owner first.');
@@ -49,7 +49,7 @@ final class AdminIdentityController
 
     public function transport(Request $request): Response
     {
-        $this->identity->ensureSynthetic();
+        $this->identity->ensureReachable();
         $origin = $request->headers->get('Origin');
         abort_if($origin !== null && $origin !== config('admin_identity.origin'), 403);
         abort_if($request->headers->get('Sec-Fetch-Site') === 'cross-site', 403);
@@ -92,7 +92,7 @@ final class AdminIdentityController
 
     public function me(Request $request): Response
     {
-        $this->identity->ensureSynthetic();
+        $this->identity->ensureReachable();
         abort_if($request->query() !== [] || $request->getContent() !== '', 400);
         $session = $this->identity->session($request);
         abort_unless($session, 401);
@@ -133,7 +133,7 @@ final class AdminIdentityController
 
     public function enrollment(Request $request): Response
     {
-        $this->identity->ensureSynthetic();
+        $this->identity->ensureReachable();
         $this->identity->limit($request, 'enrollment', '');
 
         return $this->command($request, function ($session, $user) use ($request): Response {
@@ -178,7 +178,7 @@ final class AdminIdentityController
 
     public function verify(Request $request, string $id): Response
     {
-        $this->identity->ensureSynthetic();
+        $this->identity->ensureReachable();
         $this->identity->limit($request, 'mfa-verify', (string) ($this->identity->session($request)?->admin_user_id ?? 'unknown'));
 
         return $this->command($request, function ($session, $user) use ($request, $id): Response {
@@ -203,7 +203,7 @@ final class AdminIdentityController
 
     public function activate(Request $request): Response
     {
-        $this->identity->ensureSynthetic();
+        $this->identity->ensureReachable();
         $data = $this->input($request, ['username' => 'required|string|max:120',
             'activation_code' => $this->codeRule(), 'password' => 'present|string|max:128']);
         $this->identity->limit($request, 'activation', $data['username']);
@@ -224,7 +224,7 @@ final class AdminIdentityController
 
     public function recover(Request $request): Response
     {
-        $this->identity->ensureSynthetic();
+        $this->identity->ensureReachable();
         $data = $this->input($request, ['username' => 'required|string|max:120', 'password' => 'present|string|max:128',
             'method' => 'required|in:recovery_code,owner_emergency,staff_recovery', 'code' => $this->codeRule()]);
         $this->identity->limit($request, 'recovery', $data['username']);
@@ -297,7 +297,7 @@ final class AdminIdentityController
 
     public function staffList(Request $request): Response
     {
-        $this->identity->ensureSynthetic();
+        $this->identity->ensureReachable();
         [$owner, $session] = $this->reader($request);
         $this->identity->requireOwner($owner, $session, false, 'PERM-21');
         $this->countInteractiveRead($session);
@@ -316,7 +316,7 @@ final class AdminIdentityController
 
     public function staffDetail(Request $request, string $id): Response
     {
-        $this->identity->ensureSynthetic();
+        $this->identity->ensureReachable();
         [$owner, $session] = $this->reader($request);
         $this->identity->requireOwner($owner, $session, false, 'PERM-21');
         $this->countInteractiveRead($session);
@@ -391,7 +391,7 @@ final class AdminIdentityController
 
     public function auditList(Request $request): Response
     {
-        $this->identity->ensureSynthetic();
+        $this->identity->ensureReachable();
         [$owner, $session] = $this->reader($request);
         $this->identity->requireOwner($owner, $session, false, 'PERM-20');
         $this->countInteractiveRead($session);
@@ -422,7 +422,7 @@ final class AdminIdentityController
 
     public function auditDetail(Request $request, string $id): Response
     {
-        $this->identity->ensureSynthetic();
+        $this->identity->ensureReachable();
         [$owner, $session] = $this->reader($request);
         $this->identity->requireOwner($owner, $session, false, 'PERM-20');
         $this->countInteractiveRead($session);
@@ -602,7 +602,7 @@ final class AdminIdentityController
 
     private function command(Request $request, callable $handle): Response
     {
-        $this->identity->ensureSynthetic();
+        $this->identity->ensureReachable();
 
         return DB::transaction(function () use ($request, $handle): Response {
             $current = $this->identity->session($request);
