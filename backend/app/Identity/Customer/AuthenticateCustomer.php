@@ -17,9 +17,20 @@ final class AuthenticateCustomer
         private readonly CustomerIdentityPolicy $policy,
     ) {}
 
-    public function handle(Request $request, Closure $next): Response
+    /**
+     * The `optional` mode is for the cart, which a visitor may use before there is
+     * an account. A request with no identity at all continues; a request that
+     * carries one is checked exactly as it is everywhere else, so a broken or
+     * forged session is refused rather than quietly downgraded to a guest cart.
+     *
+     * A guest write carries no CSRF token because it carries no session, and the
+     * guest cart cookie is SameSite=Lax, so a cross-site page cannot make the
+     * browser send it. The signed-in branch keeps its CSRF check untouched.
+     */
+    public function handle(Request $request, Closure $next, string ...$modes): Response
     {
-        if (! config('customer_identity.enabled') && ! app()->environment('testing')) {
+        $optional = in_array('optional', $modes, true);
+        if (! $optional && ! config('customer_identity.enabled') && ! app()->environment('testing')) {
             return CustomerIdentityResponse::fail($request, 503, 'SERVICE_UNAVAILABLE');
         }
         $authorization = $request->header('Authorization');
@@ -99,6 +110,8 @@ final class AuthenticateCustomer
                 $principal = $proof;
                 $request->attributes->set('customerIdentityProofValidated', true);
             }
+        } elseif ($optional) {
+            return $next($request);
         } else {
             return CustomerIdentityResponse::fail($request, 401, 'UNAUTHENTICATED');
         }

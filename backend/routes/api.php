@@ -37,15 +37,19 @@ Route::prefix('auth')->controller(CustomerIdentityController::class)->group(func
     Route::post('identity-sync', 'synchronizeIdentity')->middleware(ResolveFirebaseIdentity::class)->name('customer.identity-sync');
 });
 
+// The cart works before there is an account: a visitor is known by the cart
+// cookie, a customer by the session, and CartOwner decides which. Checkout and
+// the order reads still need an identity, so they stay behind the guard below.
+Route::middleware(AuthenticateCustomer::class.':optional')->controller(CartController::class)->group(function (): void {
+    Route::get('cart', 'show')->name('F03-API-001');
+    Route::post('cart', 'store')->name('F03-API-002');
+    Route::put('cart/items/{skuId}', 'putItem')->whereNumber('skuId')->name('F03-API-003');
+    Route::delete('cart/items/{skuId}', 'deleteItem')->whereNumber('skuId')->name('F03-API-004');
+});
+
 Route::middleware(AuthenticateCustomer::class)->group(function (): void {
     Route::get('me', [CustomerIdentityController::class, 'me'])->name('customer.me');
     Route::patch('me', [CustomerIdentityController::class, 'updateProfile'])->name('customer.me.update');
-    Route::controller(CartController::class)->group(function (): void {
-        Route::get('cart', 'show')->name('F03-API-001');
-        Route::post('cart', 'store')->name('F03-API-002');
-        Route::put('cart/items/{skuId}', 'putItem')->whereNumber('skuId')->name('F03-API-003');
-        Route::delete('cart/items/{skuId}', 'deleteItem')->whereNumber('skuId')->name('F03-API-004');
-    });
     Route::post('checkout/preview', [CheckoutController::class, 'preview'])->name('F03-API-007');
     Route::post('orders', [CheckoutController::class, 'place'])->name('F03-API-008');
     Route::post('orders/{orderId}/payment-proof', [CheckoutController::class, 'uploadProof'])

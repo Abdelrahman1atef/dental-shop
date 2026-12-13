@@ -2,6 +2,7 @@
 
 namespace App\Checkout;
 
+use App\Cart\CartOwner;
 use App\Cart\CartProjection;
 use App\Cart\CartService;
 use App\Idempotency\IdempotencyGuard;
@@ -40,7 +41,8 @@ final class CheckoutService
     /** @param array{cart_version:int,payment_method:string,address:array<string,mixed>} $input */
     public function preview(string $customerId, array $input): array
     {
-        $cart = $this->carts->show($customerId);
+        $owner = CartOwner::customer($customerId);
+        $cart = $this->carts->show($owner);
         abort_if($cart === null, 404);
         if ((int) $cart->version !== $input['cart_version']) {
             abort(response()->json(['status' => false, 'message' => __('api.CART_VERSION_CONFLICT'),

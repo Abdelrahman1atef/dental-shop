@@ -2,6 +2,9 @@
 
 namespace App\Identity\Customer;
 
+use App\Cart\CartOwner;
+use App\Cart\CartService;
+use App\Cart\GuestCartCookie;
 use App\Support\DevLogin;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
@@ -22,6 +25,7 @@ final class CustomerIdentityController
     public function __construct(
         private readonly CustomerFirebaseAuth $firebase,
         private readonly CustomerIdentityPolicy $policy,
+        private readonly CartService $carts,
     ) {}
 
     public function csrfCookie(Request $request): Response
@@ -241,10 +245,11 @@ final class CustomerIdentityController
 
         $expiresAt = now()->addSeconds((int) config('customer_identity.session_lifetime_seconds'));
 
-        return response()->json(['status' => true, 'message' => '', 'data' => ['customer_id' => (string) $customer->id]], 200)
-            ->header('Cache-Control', 'no-store')
-            ->withCookie($this->cookie((string) config('customer_identity.session_cookie'), $customer->handle, $expiresAt, true))
-            ->withCookie($this->cookie((string) config('customer_identity.csrf_cookie'), $customer->csrf, $expiresAt, false));
+        return $this->adoptGuestCart($request, (string) $customer->id,
+            response()->json(['status' => true, 'message' => '', 'data' => ['customer_id' => (string) $customer->id]], 200)
+                ->header('Cache-Control', 'no-store')
+                ->withCookie($this->cookie((string) config('customer_identity.session_cookie'), $customer->handle, $expiresAt, true))
+                ->withCookie($this->cookie((string) config('customer_identity.csrf_cookie'), $customer->csrf, $expiresAt, false)));
     }
 
     public function exchangeWebSession(Request $request): JsonResponse
@@ -303,10 +308,11 @@ final class CustomerIdentityController
         }
         $this->audit('customer.web_session_created', (int) $customer->id, $request, []);
 
-        return CustomerIdentityResponse::success($request, ['user' => $this->project($customer)])
-            ->header('ETag', $this->etag($customer))
-            ->withCookie($this->cookie(config('customer_identity.session_cookie'), $handle, $expiresAt, true))
-            ->withCookie($this->cookie(config('customer_identity.csrf_cookie'), $csrf, $expiresAt, false));
+        return $this->adoptGuestCart($request, (string) $customer->id,
+            CustomerIdentityResponse::success($request, ['user' => $this->project($customer)])
+                ->header('ETag', $this->etag($customer))
+                ->withCookie($this->cookie(config('customer_identity.session_cookie'), $handle, $expiresAt, true))
+                ->withCookie($this->cookie(config('customer_identity.csrf_cookie'), $csrf, $expiresAt, false)));
     }
 
     public function logout(Request $request): JsonResponse
@@ -472,6 +478,23 @@ final class CustomerIdentityController
         }
 
         return $response;
+    }
+
+    /**
+     * A visitor who filled a cart before signing in keeps it: the lines move to
+     * the customer's cart inside the same request that establishes the session,
+     * and the guest cookie is cleared so signing out later does not resurrect a
+     * cart that has already been merged.
+     */
+    private function adoptGuestCart(Request $request, string $customerId, JsonResponse $response): JsonResponse
+    {
+        $token = GuestCartCookie::token($request);
+        if ($token === null) {
+            return $response;
+        }
+        $this->carts->mergeGuest(CartOwner::guest(GuestCartCookie::hash($token)), $customerId);
+
+        return $response->withCookie(GuestCartCookie::forget());
     }
 
     private function principal(Request $request): FirebasePrincipal

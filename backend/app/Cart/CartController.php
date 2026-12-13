@@ -3,7 +3,6 @@
 namespace App\Cart;
 
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -17,12 +16,16 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class CartController
 {
+    /** The token minted for this request, so the response can hand it back. */
+    private ?string $mintedGuestToken = null;
+
     public function __construct(private readonly CartService $carts) {}
 
     public function show(Request $request): Response
     {
         $this->boundary($request);
-        $cart = $this->carts->show($this->customerId($request));
+        $owner = CartOwner::fromRequest($request);
+        $cart = $owner === null ? null : $this->carts->show($owner);
 
         return $this->respond(CartProjection::cart($cart), $cart);
     }
@@ -30,16 +33,16 @@ final class CartController
     public function store(Request $request): Response
     {
         $this->boundary($request);
-        $customerId = $this->customerId($request);
+        $owner = $this->owner($request);
         $key = $this->key($request);
 
-        return $this->send($this->carts->idempotent($customerId, 'F03-API-002', $key, [],
-            function () use ($customerId): array {
+        return $this->send($this->carts->idempotent($owner, 'F03-API-002', $key, [],
+            function () use ($owner): array {
                 // 201 for a cart this request created, 200 for the one that was
                 // already there: the row says both, so both are asserted. open()
                 // answers which, and answers it inside the lock that creates the
                 // row, so two simultaneous posts cannot both claim 201.
-                $opened = $this->carts->open($customerId);
+                $opened = $this->carts->open($owner);
 
                 return ['body' => ['status' => true, 'message' => '', 'data' => CartProjection::cart($opened['cart'])],
                     'status' => $opened['created'] ? 201 : 200, 'etag' => CartProjection::etag($opened['cart']),
@@ -59,14 +62,14 @@ final class CartController
         $assent = $body['assent'] ?? false;
         abort_unless(is_bool($assent), 422);
         $this->skuId($skuId);
-        $customerId = $this->customerId($request);
+        $owner = $this->owner($request);
         $etag = $this->etag($request);
         $key = $this->key($request);
 
-        return $this->send($this->carts->idempotent($customerId, 'F03-API-003', $key,
+        return $this->send($this->carts->idempotent($owner, 'F03-API-003', $key,
             ['sku_id' => $skuId, 'quantity' => $quantity, 'assent' => $assent, 'etag' => $etag],
-            function () use ($customerId, $skuId, $quantity, $etag, $assent): array {
-                $cart = $this->carts->setQuantity($customerId, $skuId, $quantity, $etag, $assent);
+            function () use ($owner, $skuId, $quantity, $etag, $assent): array {
+                $cart = $this->carts->setQuantity($owner, $skuId, $quantity, $etag, $assent);
 
                 return ['body' => ['status' => true, 'message' => '', 'data' => CartProjection::cart($cart)],
                     'status' => 200, 'etag' => CartProjection::etag($cart), 'result_id' => (string) $cart->id];
@@ -77,14 +80,14 @@ final class CartController
     {
         $this->boundary($request);
         $this->skuId($skuId);
-        $customerId = $this->customerId($request);
+        $owner = $this->owner($request);
         $etag = $this->etag($request);
         $key = $this->key($request);
 
-        return $this->send($this->carts->idempotent($customerId, 'F03-API-004', $key,
+        return $this->send($this->carts->idempotent($owner, 'F03-API-004', $key,
             ['sku_id' => $skuId, 'etag' => $etag],
-            function () use ($customerId, $skuId, $etag): array {
-                $cart = $this->carts->removeLine($customerId, $skuId, $etag);
+            function () use ($owner, $skuId, $etag): array {
+                $cart = $this->carts->removeLine($owner, $skuId, $etag);
 
                 return ['body' => ['status' => true, 'message' => '', 'data' => CartProjection::cart($cart)],
                     'status' => 200, 'etag' => CartProjection::etag($cart), 'result_id' => (string) $cart->id];
@@ -93,8 +96,34 @@ final class CartController
 
     private function send(array $result): Response
     {
-        return response()->json($result['body'], $result['status'])
-            ->header('ETag', $result['etag'])->header('Cache-Control', 'no-store');
+        return $this->withGuestCookie(response()->json($result['body'], $result['status'])
+            ->header('ETag', $result['etag'])->header('Cache-Control', 'no-store'));
+    }
+
+    /**
+     * The owner of this request, minting a guest cart token when a visitor writes
+     * without one. Only a write mints: reading an empty cart must not leave a
+     * cookie behind for a visitor who never asked for a cart.
+     */
+    private function owner(Request $request): CartOwner
+    {
+        $owner = CartOwner::fromRequest($request);
+        if ($owner !== null) {
+            return $owner;
+        }
+        $token = GuestCartCookie::mint();
+        $this->mintedGuestToken = $token;
+
+        return CartOwner::guest(GuestCartCookie::hash($token));
+    }
+
+    private function withGuestCookie(Response $response): Response
+    {
+        if ($this->mintedGuestToken !== null) {
+            $response->headers->setCookie(GuestCartCookie::cookie($this->mintedGuestToken));
+        }
+
+        return $response;
     }
 
     private function key(Request $request): string
@@ -114,15 +143,7 @@ final class CartController
             $response->header('ETag', CartProjection::etag($row));
         }
 
-        return $response;
-    }
-
-    private function customerId(Request $request): string
-    {
-        $session = $request->attributes->get('customerSession');
-        abort_unless($session !== null, 401);
-
-        return (string) DB::table('customer_web_sessions')->where('handle_hash', $session->handle_hash)->value('customer_id');
+        return $this->withGuestCookie($response);
     }
 
     /**
