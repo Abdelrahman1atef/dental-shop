@@ -38,7 +38,13 @@ test("a guest fills a cart, signs in, keeps the address, and places an order the
   await expect(add).toBeDisabled();
   await page.getByRole("group", { name: /المقاس|Size/ }).getByRole("button").first().click();
   await expect(add).toBeEnabled();
-  await add.click();
+  // The click is only half the story: the line has to reach the API, and a refusal
+  // here would otherwise show up three screens later as an empty cart.
+  const [added] = await Promise.all([
+    page.waitForResponse((response) => response.request().method() === "POST" && response.url().includes("/cart")),
+    add.click(),
+  ]);
+  expect(added.ok(), `the cart refused the line: ${added.status()} ${await added.text()}`).toBe(true);
 
   // 3. The cart holds the line, as a guest with no account.
   await page.goto("/cart");
