@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import { ApiError } from "@/core/api/client";
@@ -91,14 +97,24 @@ const detail: ProductDetail = {
   variants,
 };
 
-function renderPage(id = "11") {
-  return render(
+function renderPage(
+  id = "11",
+  onAddToCart = vi.fn(async (skuId: string) => {
+    void skuId;
+    return undefined;
+  }),
+) {
+  render(
     <MemoryRouter initialEntries={[`/product/${id}`]}>
       <Routes>
-        <Route path="/product/:id" element={<ProductPage />} />
+        <Route
+          path="/product/:id"
+          element={<ProductPage onAddToCart={onAddToCart} />}
+        />
       </Routes>
     </MemoryRouter>,
   );
+  return onAddToCart;
 }
 
 it("shows the range until a combination is chosen, then that variant's price", async () => {
@@ -241,7 +257,7 @@ it("reads the buy state from the chosen variant, not from the product", async ()
   expect(screen.queryByRole("button", { name: "Add to cart" })).toBeNull();
 });
 
-it("sends a guest to sign in rather than to a dead buy button", async () => {
+it("lets a guest add to the cart and says where sign-in happens", async () => {
   await english();
   vi.spyOn(catalogApi, "product").mockResolvedValue({
     status: 200,
@@ -260,11 +276,52 @@ it("sends a guest to sign in rather than to a dead buy button", async () => {
     etag: '"product-1-abc"',
   } as never);
 
-  renderPage();
+  const add = renderPage();
   await screen.findByTestId("product-price");
 
-  const link = screen.getByRole("link", { name: /sign in to buy/i });
-  expect(link.getAttribute("href")).toBe("/account");
+  fireEvent.click(screen.getByRole("button", { name: "S" }));
+  fireEvent.click(screen.getByRole("button", { name: "Blue" }));
+
+  // The guest cart is the point of the guest-first catalogue: eligibility is
+  // the checkout's question, so the button is live with no account.
+  const button = screen.getByRole("button", { name: "Add to cart" });
+  expect((button as HTMLButtonElement).disabled).toBe(false);
+  expect(screen.getByText(/you sign in when you check out/i)).toBeTruthy();
+
+  fireEvent.click(button);
+  await waitFor(() => expect(add).toHaveBeenCalledTimes(1));
+  expect(add.mock.calls[0]?.[0]).toBe("31");
+  expect(await screen.findByText(/added to the cart/i)).toBeTruthy();
+  expect(
+    screen.getByRole("link", { name: /open the cart/i }).getAttribute("href"),
+  ).toBe("/cart");
+});
+
+it("will not add a combination that is not chosen or not in stock", async () => {
+  await english();
+  vi.spyOn(catalogApi, "product").mockResolvedValue({
+    status: 200,
+    body: { status: true, message: "", data: detail },
+    etag: '"product-1-abc"',
+  } as never);
+
+  const add = renderPage();
+  await screen.findByTestId("product-price");
+
+  // Nothing chosen yet.
+  expect(
+    (screen.getByRole("button", { name: "Add to cart" }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+
+  // The chosen combination is out of stock.
+  fireEvent.click(screen.getByRole("button", { name: "M" }));
+  fireEvent.click(screen.getByRole("button", { name: "Blue" }));
+  expect(
+    (screen.getByRole("button", { name: "Out of stock" }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+  expect(add).not.toHaveBeenCalled();
 });
 
 it("says a product it cannot find is not in the catalogue", async () => {

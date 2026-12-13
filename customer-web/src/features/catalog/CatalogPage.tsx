@@ -4,8 +4,8 @@ import { Link } from "react-router";
 import { ApiError } from "@/core/api/client";
 import type { Pagination } from "@/core/api/client";
 import { catalogApi, type Category, type Product } from "./catalogApi";
-import { availability, buyState, priceRange } from "./presentation";
-import { ShopShell } from "./ShopShell";
+import { availability, cartAction, priceRange } from "./presentation";
+import { ShopShell } from "@/core/ui/ShopShell";
 
 /**
  * The catalogue grid (F02-API-027), the first thing a visitor sees.
@@ -235,7 +235,7 @@ export function CatalogPage() {
 
           <ul className="shop-grid">
             {(products ?? []).map((row) => {
-              const state = buyState(row);
+              const action = cartAction(row);
               const stock = availability(row);
               const price = priceRange(row.price_from, row.price_to);
               return (
@@ -266,14 +266,7 @@ export function CatalogPage() {
                       {price ?? t("Price on request", "السعر عند الطلب")}
                     </span>
                   </p>
-                  {state.kind === "sign_in" ? (
-                    <Link
-                      className="button-secondary shop-card-action"
-                      to="/account"
-                    >
-                      {t(state.label[0], state.label[1])}
-                    </Link>
-                  ) : state.kind === "available" ? (
+                  {action.kind === "add" ? (
                     <Link
                       className="button-primary shop-card-action"
                       to={`/product/${row.id}`}
@@ -286,7 +279,7 @@ export function CatalogPage() {
                       className="button-secondary shop-card-action"
                       disabled
                     >
-                      {t(state.label[0], state.label[1])}
+                      {t(action.label[0], action.label[1])}
                     </button>
                   )}
                 </li>

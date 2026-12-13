@@ -559,6 +559,50 @@ textarea:focus-visible {
   color: var(--ui-muted);
   font-size: 0.86rem;
 }
+.shop-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-border);
+  border-radius: 12px;
+}
+.shop-table th,
+.shop-table td {
+  padding: 0.7rem 0.8rem;
+  border-bottom: 1px solid var(--ui-border);
+  text-align: start;
+  vertical-align: top;
+}
+.shop-table tr:last-child td {
+  border-bottom: 0;
+}
+.shop-table th {
+  background: #f8fafb;
+  color: var(--ui-secondary);
+  font-size: 0.78rem;
+}
+.shop-quantity {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.shop-quantity button {
+  min-width: 34px;
+  min-height: 34px;
+  border: 1px solid var(--ui-control-border);
+  border-radius: 8px;
+  background: var(--ui-surface);
+}
+.shop-issue {
+  margin: 0.3rem 0 0;
+  color: var(--color-warning);
+  font-size: 0.8rem;
+}
+.shop-total {
+  margin: 1rem 0 0.25rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
 .shop-breadcrumb {
   display: flex;
   gap: 0.5rem;

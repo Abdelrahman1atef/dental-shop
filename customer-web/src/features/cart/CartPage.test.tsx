@@ -1,0 +1,219 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { MemoryRouter } from "react-router";
+import { afterEach, expect, it, vi } from "vitest";
+import { ApiError } from "@/core/api/client";
+import { localization } from "@/core/localization";
+import { CartPage } from "./CartPage";
+import { cartApi, type Cart, type NamedSku } from "./cartApi";
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+async function english() {
+  await localization.changeLanguage("en");
+}
+
+const line = (
+  skuId: string,
+  quantity: number,
+  over: Partial<Cart["items"][0]> = {},
+) => ({
+  sku_id: skuId,
+  quantity,
+  unit_price: "185.00",
+  last_seen_unit_price: "185.00",
+  line_total: `${185 * quantity}.00`,
+  is_purchasable: true,
+  requires_assent: false,
+  issues: [] as Cart["items"][0]["issues"],
+  ...over,
+});
+
+const cart = (over: Partial<Cart> = {}): Cart => ({
+  id: "5",
+  version: 3,
+  items: [line("41", 2)],
+  subtotal: "370.00",
+  ...over,
+});
+
+const sku = (id: string, name: string): NamedSku => ({
+  id,
+  name_ar: "جوانتي نيتريل",
+  name_en: name,
+  pack_variant: "box of 100",
+});
+
+const envelope = (data: Cart | null, etag = '"v3-cart"') => ({
+  status: 200,
+  body: { status: true, message: "", data },
+  etag,
+});
+
+function renderPage() {
+  vi.spyOn(cartApi, "sku").mockImplementation((id: string) =>
+    Promise.resolve({
+      status: 200,
+      body: { status: true, message: "", data: sku(id, "Nitrile gloves") },
+      etag: '"sku-1-abc"',
+    } as never),
+  );
+  return render(
+    <MemoryRouter>
+      <CartPage />
+    </MemoryRouter>,
+  );
+}
+
+it("shows an empty cart with a way back to the catalogue", async () => {
+  await english();
+  vi.spyOn(cartApi, "read").mockResolvedValue(envelope(null) as never);
+
+  renderPage();
+
+  expect(await screen.findByText("Your cart is empty.")).toBeTruthy();
+  expect(
+    screen
+      .getByRole("link", { name: "Browse the catalogue" })
+      .getAttribute("href"),
+  ).toBe("/");
+});
+
+it("names each line from the catalogue, because the cart carries only the id", async () => {
+  await english();
+  vi.spyOn(cartApi, "read").mockResolvedValue(envelope(cart()) as never);
+
+  renderPage();
+
+  expect(await screen.findByText("Nitrile gloves")).toBeTruthy();
+  expect(screen.getByText("box of 100")).toBeTruthy();
+  const row = screen.getByRole("row", { name: /nitrile gloves/i });
+  expect(within(row).getByText("370.00 EGP")).toBeTruthy();
+  expect(screen.getByTestId("cart-subtotal").textContent).toContain(
+    "370.00 EGP",
+  );
+});
+
+it("sets the quantity it shows, under the cart version it read", async () => {
+  await english();
+  vi.spyOn(cartApi, "read").mockResolvedValue(envelope(cart()) as never);
+  const put = vi
+    .spyOn(cartApi, "setQuantity")
+    .mockResolvedValue(
+      envelope(
+        cart({ version: 4, items: [line("41", 3)], subtotal: "555.00" }),
+        '"v4-cart"',
+      ) as never,
+    );
+
+  renderPage();
+  await screen.findByText("Nitrile gloves");
+  fireEvent.click(screen.getByRole("button", { name: /more of/i }));
+
+  await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+  const [skuId, quantity, assent, etag] = put.mock.calls[0] as [
+    string,
+    number,
+    boolean,
+    string,
+  ];
+  // Absolute, not incremental: a retried request must not add twice.
+  expect(skuId).toBe("41");
+  expect(quantity).toBe(3);
+  expect(assent).toBe(false);
+  expect(etag).toBe('"v3-cart"');
+  expect(screen.getByTestId("cart-subtotal").textContent).toContain(
+    "555.00 EGP",
+  );
+});
+
+it("removes a line under the same version", async () => {
+  await english();
+  vi.spyOn(cartApi, "read").mockResolvedValue(envelope(cart()) as never);
+  const remove = vi
+    .spyOn(cartApi, "remove")
+    .mockResolvedValue(
+      envelope(cart({ version: 4, items: [], subtotal: "0.00" })) as never,
+    );
+
+  renderPage();
+  await screen.findByText("Nitrile gloves");
+  fireEvent.click(screen.getByRole("button", { name: /remove/i }));
+
+  await waitFor(() => expect(remove).toHaveBeenCalledTimes(1));
+  expect(remove.mock.calls[0]).toEqual(["41", '"v3-cart"']);
+  expect(await screen.findByText("Your cart is empty.")).toBeTruthy();
+});
+
+it("keeps a changed price visible and needs assent before it counts", async () => {
+  await english();
+  vi.spyOn(cartApi, "read").mockResolvedValue(
+    envelope(
+      cart({
+        items: [
+          line("41", 2, {
+            unit_price: "195.00",
+            last_seen_unit_price: "185.00",
+            line_total: "390.00",
+            is_purchasable: false,
+            requires_assent: true,
+            issues: ["PRICE_CHANGED"],
+          }),
+        ],
+        subtotal: null,
+      }),
+    ) as never,
+  );
+  const put = vi
+    .spyOn(cartApi, "setQuantity")
+    .mockResolvedValue(envelope(cart({ version: 4 })) as never);
+
+  renderPage();
+
+  // Both prices are on screen: what it costs now and what the buyer saw.
+  expect(
+    await screen.findByText(/the price changed since you added it/i),
+  ).toBeTruthy();
+  expect(screen.getByText("195.00 EGP")).toBeTruthy();
+  expect(screen.getByText("185.00 EGP")).toBeTruthy();
+  // No total over a line that cannot be bought.
+  expect(screen.getByTestId("cart-subtotal").textContent).toContain("—");
+
+  fireEvent.click(
+    screen.getByRole("button", { name: /accept the new price/i }),
+  );
+  await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+  const [, quantity, assent] = put.mock.calls[0] as [
+    string,
+    number,
+    boolean,
+    string,
+  ];
+  expect(quantity).toBe(2);
+  expect(assent).toBe(true);
+});
+
+it("tells the buyer to reload when the cart moved under them", async () => {
+  await english();
+  vi.spyOn(cartApi, "read").mockResolvedValue(envelope(cart()) as never);
+  vi.spyOn(cartApi, "setQuantity").mockRejectedValue(
+    new ApiError("http", "PUT", 412, undefined, undefined, "VERSION_CONFLICT"),
+  );
+
+  renderPage();
+  await screen.findByText("Nitrile gloves");
+  fireEvent.click(screen.getByRole("button", { name: /more of/i }));
+
+  expect(
+    await screen.findByText(/the cart changed in another tab/i),
+  ).toBeTruthy();
+});
