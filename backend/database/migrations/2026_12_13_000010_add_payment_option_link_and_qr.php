@@ -1,0 +1,69 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * A payment option's link and QR, so the owner can change his own instructions.
+ *
+ * The phone or account already lives in `payment_options.destination`, which he can edit. The link he sends buyers to and
+ * the QR he shows them had nowhere to live, so they could not be changed without a deploy. Both are nullable: an option
+ * without a link renders no link, and one without a QR renders no image.
+ *
+ * The QR is a document like every other piece of evidence in this repo, so it goes through the staging pipeline that
+ * already exists rather than a second upload path. That means its document type has to be accepted by both CHECKs that
+ * name the types, in the read-assert-write shape `2026_12_09_000002` and `2026_12_10_000001` use: read the live clause,
+ * assert the types an earlier feature depends on are there and the new one is not, then write the full list.
+ */
+return new class extends Migration
+{
+    private const TYPE = 'payment_qr';
+
+    public function up(): void
+    {
+        DB::statement('ALTER TABLE payment_options ADD COLUMN link VARCHAR(500) NULL DEFAULT NULL AFTER instructions');
+        DB::statement('ALTER TABLE payment_options ADD COLUMN qr_evidence_id BIGINT UNSIGNED NULL DEFAULT NULL AFTER link');
+        DB::statement('ALTER TABLE payment_options ADD CONSTRAINT payment_options_qr_foreign '
+            .'FOREIGN KEY (qr_evidence_id) REFERENCES document_evidence(id) ON DELETE RESTRICT');
+
+        $this->rewrite('procurement_evidence_staging', 'procurement_staging_type_check', true);
+        $this->rewrite('document_evidence', 'document_evidence_type_check', true);
+    }
+
+    public function down(): void
+    {
+        if (DB::table('payment_options')->whereNotNull('qr_evidence_id')->exists()) {
+            throw new LogicException('A payment QR is attached, which a destructive rollback would orphan.');
+        }
+        $this->rewrite('procurement_evidence_staging', 'procurement_staging_type_check', false);
+        $this->rewrite('document_evidence', 'document_evidence_type_check', false);
+        DB::statement('ALTER TABLE payment_options DROP FOREIGN KEY payment_options_qr_foreign');
+        DB::statement('ALTER TABLE payment_options DROP COLUMN qr_evidence_id');
+        DB::statement('ALTER TABLE payment_options DROP COLUMN link');
+    }
+
+    /**
+     * Add or remove one value from a CHECK's list, reading the live list first.
+     *
+     * The list is parsed out of the constraint rather than written out here, because a hardcoded list is how a value an
+     * earlier feature depends on gets dropped by a later migration. What makes the rewrite safe is the assertion in the
+     * middle: the types this feature's pipeline depends on must be in the clause, and the value being added must not be.
+     */
+    private function rewrite(string $table, string $constraint, bool $add): void
+    {
+        $clause = (string) DB::table('information_schema.CHECK_CONSTRAINTS')
+            ->where('CONSTRAINT_SCHEMA', DB::getDatabaseName())->where('CONSTRAINT_NAME', $constraint)
+            ->value('CHECK_CLAUSE');
+        preg_match_all("/'([a-z0-9_]+)'/", $clause, $matches);
+        $types = array_values(array_unique($matches[1]));
+        // The evidence pipeline this QR rides on needs its own types present, or the upload it stages would fail later
+        // with a constraint error that points nowhere near this migration.
+        abort_unless($clause !== '' && in_array('receipt_source_document', $types, true), 409);
+        abort_if(in_array(self::TYPE, $types, true) === $add, 409);
+        $types = $add ? [...$types, self::TYPE] : array_values(array_diff($types, [self::TYPE]));
+        sort($types);
+        DB::statement('ALTER TABLE `'.$table.'` DROP CHECK `'.$constraint.'`');
+        DB::statement('ALTER TABLE `'.$table.'` ADD CONSTRAINT `'.$constraint.'` CHECK (document_type IN ('
+            .implode(',', array_map(static fn (string $type): string => "'".$type."'", $types)).'))');
+    }
+};

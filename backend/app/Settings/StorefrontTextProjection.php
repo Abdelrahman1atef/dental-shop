@@ -2,6 +2,7 @@
 
 namespace App\Settings;
 
+use App\Catalog\CatalogPrivateStorage;
 use App\Catalog\PublicCatalogProjection;
 use Illuminate\Support\Facades\DB;
 
@@ -173,12 +174,55 @@ final class StorefrontTextProjection
     {
         $out = ['code' => $row->code, 'name_ar' => $row->name_ar, 'name_en' => $row->name_en,
             'destination' => $row->destination, 'instructions' => $row->instructions];
+        // A link appears only when there is one: an empty string would render an anchor with no destination, and the
+        // buyer would tap it. The QR is the same rule taken further: it is served as the image itself, read out of the
+        // evidence row on this request, so a QR he replaced or an option he disabled simply is not in the answer.
+        if (is_string($row->link ?? null) && trim($row->link) !== '') {
+            $out['link'] = $row->link;
+        }
+        $qr = self::qr($row);
+        if ($qr !== null) {
+            $out['qr'] = $qr;
+        }
         if ($admin) {
             $out += ['requires_destination' => (bool) $row->requires_destination, 'is_enabled' => (bool) $row->is_enabled,
-                'sort_order' => (int) $row->sort_order, 'version' => (int) $row->version];
+                'sort_order' => (int) $row->sort_order, 'version' => (int) $row->version,
+                'qr_evidence_id' => $row->qr_evidence_id === null ? null : (string) $row->qr_evidence_id];
         }
 
         return $out;
+    }
+
+    /**
+     * The option's QR as an image the storefront can render, or null when there is none to serve.
+     *
+     * It is read here rather than linked to, so the answer can never point at an image for an option that has since been
+     * disabled or repointed: the row is checked on every read, and a stale URL cannot outlive the change.
+     *
+     * @return array{mime_type: string, base64: string}|null
+     */
+    private static function qr(object $row): ?array
+    {
+        if (($row->qr_evidence_id ?? null) === null) {
+            return null;
+        }
+        $evidence = DB::table('document_evidence')->where('id', $row->qr_evidence_id)
+            ->where('document_type', 'payment_qr')->first();
+        if ($evidence === null) {
+            return null;
+        }
+        try {
+            // The same reader the catalogue uses for a private image: it enforces the disk, the size and the fact that
+            // the key belongs to this storage, so a QR cannot be served out of some other file.
+            [$bytes, $mime] = app(CatalogPrivateStorage::class)->openImage((string) $evidence->storage_key);
+        } catch (\Throwable) {
+            return null;
+        }
+        if (! is_string($bytes) || $bytes === '') {
+            return null;
+        }
+
+        return ['mime_type' => $mime, 'base64' => base64_encode($bytes)];
     }
 
     private static function refund(): array
