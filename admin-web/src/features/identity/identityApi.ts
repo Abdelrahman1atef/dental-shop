@@ -359,7 +359,8 @@ export const identityApi = {
         body: { reason: z.string().min(1).max(500).parse(reason) },
       },
     ),
-  audit: () => api.list("/admin/audit-events", paginated(auditEvent)),
+  audit: (page = 1) =>
+    api.list("/admin/audit-events", paginated(auditEvent), { query: { page } }),
   // The detail applies the same owner check and the same identity-only scope as
   // the list, on the server; this call adds no parameter that could widen it.
   auditEvent: (idValue: string, signal?: AbortSignal) =>
