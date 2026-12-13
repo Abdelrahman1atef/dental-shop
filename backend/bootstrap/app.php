@@ -18,7 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
         then: function (): void {
             Route::get('/sanctum/customer/csrf-cookie', [CustomerIdentityController::class, 'csrfCookie']);
-            if (app()->environment('testing') && config('admin_identity.enabled')) {
+            if (config('admin_identity.enabled')) {
                 Route::get('/sanctum/admin/csrf-cookie', [AdminIdentityController::class, 'transport']);
             }
         },

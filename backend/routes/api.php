@@ -85,9 +85,12 @@ Route::prefix('catalog')->controller(PublicCatalogController::class)->group(func
     Route::get('facets', 'facets')->name('F02-API-030');
 });
 
-if (app()->environment('testing') && config('admin_identity.enabled')) {
+// The whole admin surface is registered in every environment. It used to sit behind the test runner, which meant no
+// admin route existed in production at all - not the login, and not one screen behind it - so a panel that had passed
+// every test could not be used by anybody. Each route enforces its own permission inside its controller, and the boot
+// check in bootstrap/app.php refuses to start outside testing unless admin identity is configured.
+if (config('admin_identity.enabled')) {
     Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(AdminIdentityController::class)->group(function (): void {
-        Route::post('auth/dev-login', 'devLogin')->name('admin.dev-login');
         Route::post('auth/login', 'login');
         Route::post('auth/logout', 'logout');
         Route::get('me', 'me');
@@ -235,5 +238,12 @@ if (app()->environment('testing') && config('admin_identity.enabled')) {
         Route::post('purchase-orders/{id}/commit', 'commit')->whereNumber('id')->name('F07-API-017');
         Route::get('approvals', 'approvalIndex')->name('F14-API-016');
         Route::get('approvals/{approvalId}', 'approvalShow')->whereNumber('approvalId')->name('F14-API-017');
+    });
+}
+
+// The dev login mints a session without a password, so it stays behind the test runner and nowhere else.
+if (app()->environment('testing') && config('admin_identity.enabled')) {
+    Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(AdminIdentityController::class)->group(function (): void {
+        Route::post('auth/dev-login', 'devLogin')->name('admin.dev-login');
     });
 }
