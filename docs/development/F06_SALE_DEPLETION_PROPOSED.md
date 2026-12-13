@@ -132,15 +132,52 @@ then, so a long delivery window does not silently free stock that is already pac
 - The listing filter and the placement agree: a fully reserved SKU is not in the listing and is refused at placement.
 - Consumption at `handed_to_carrier` moves `released_qty` down and `reserved_qty` with it, leaving no ghost hold.
 
-## What this does not decide, and needs a word before code
+## The four answers, recorded
 
-1. **Consume at handed-over, or at cash collected?** I recommend handed-over, above. If the shop wants the balance to
-   follow the money instead, the refusal-at-the-door path needs a compensating return on day one.
-2. **Is an untracked SKU still always in stock?** Today it is, and every seeded product is untracked. Once batch
-   products are sellable, an untracked product is the one nobody counts, which is fine for consumables but should be
-   a stated rule rather than an accident of the seed.
-3. **Does the sweep also cancel an unpaid online order at 15 minutes?** DR-GAP14-COD-001 says the electronic hold is
-   15 minutes; it does not say what the customer is told when it lapses. My proposal: the order is cancelled with
-   `hold_expired`, the cart is left alone, and the customer sees the reason on the order.
-4. **A named code for "not enough stock"**: `STOCK_INSUFFICIENT`, with the SKU code and the quantity available in the
-   message, because the buyer's next question is how many there are.
+These were put to review as questions on 2026-12-13 and answered the same day. They are decisions of the build, taken
+under the owner's standing instruction to settle product questions and record them; none of them is a sentence of his.
+
+1. **Consumption is at handover.** The ledger follows the goods, not the money, and here the money arrives by a manual
+   transfer at an unpredictable moment. The refused-at-door return stays out of scope until DEP-007 answers.
+2. **An untracked SKU is counted without lots.** Aggregate stock on a balance row, and reservation and depletion apply
+   to it exactly as to a tracked one, with no lot to pick and no expiry to honour. This is the case that matters first:
+   it is the whole current catalogue, so the untracked path is what stops the shop overselling today, and the tracked
+   path adds lot selection and expiry on top of a mechanism that already works.
+3. **One clock, not two.** The hold expires when the buyer's own cancel window closes: the unverified-payment window
+   for a transfer, `self_cancel_until` for cash. While the buyer may still cancel, the stock is held; when that window
+   closes unpaid, the hold lapses and the order stays awaiting payment. No separate fifteen minutes, and nothing
+   proactive is said to the customer, because nothing has changed for them: they have not paid and the order exists.
+4. **`STOCK_INSUFFICIENT` refuses the whole placement.** A partial reservation is worse than a refusal: it leaves the
+   buyer with an order the shop cannot fill and no way to tell which line caused it.
+
+### What answer 3 means for a transfer, stated rather than discovered
+
+A transfer order carries no deadline today: `self_cancel_until` is written only for cash, and F04-API-004 lets the
+buyer cancel a transfer while `payment_state` is unverified, with no time limit. Under the single-clock rule the hold
+on a transfer therefore lasts until the buyer cancels or the owner confirms the payment. That is a real consequence:
+an abandoned transfer order holds its stock indefinitely, and a popular SKU can go dark in the shop because somebody
+else left a transfer order open. I am not inventing a deadline to fix it, since the rule says not to. If it should be
+bounded, the bound belongs on the unverified-payment window itself, which changes what a transfer order means rather
+than what a hold means.
+
+## The physical delta this needs, and why it is not an edit to S01
+
+S01's `stock_balances` is one row per lot with `lot_id NOT NULL`, which cannot express an untracked SKU, and S01's
+`reservations` has `lot_id NOT NULL` for the same reason. Answer 2 needs both to allow a row with no lot. S01 is
+baseline evidence with a pinned digest in `docs/audit/validate_foundation.py`, so the change is carried as a
+controlled delta here rather than by editing the baseline:
+
+| Change | Shape | Why |
+|---|---|---|
+| `stock_balances.lot_id` | becomes `NULL`-able, with a new `sku_id BIGINT UNSIGNED NOT NULL` on every row and `U(sku_id, lot_id)` | an untracked SKU has one aggregate row: `lot_id` null, `sku_id` set. A tracked SKU keeps one row per lot, and `sku_id` is derivable but stored so the in-stock filter stops joining through `lots` for the untracked case |
+| `stock_balances` new CHECK | `(lot_id IS NULL) = (sku_id IS NOT NULL)` is not needed; instead `C(lot_id IS NULL OR sku_id = (SELECT sku_id FROM lots WHERE id = lot_id))` is not expressible in MySQL, so the rule is enforced in code and by the unique key | the pair is written by one service |
+| `reservations.lot_id` | becomes `NULL`-able, plus `sku_id BIGINT UNSIGNED NOT NULL` and `U(operation_key)` unchanged | a hold on an untracked SKU names the SKU and no lot |
+| `reservations` new index | `I(sku_id,status)` | the in-stock answer and the release both read by SKU |
+
+Both nullable-lot columns are a declared schema delta and need their own acceptance, like the `s40` narrowing and the
+`skus.seed_batch` column before them.
+
+The in-stock filter then answers in one shape for both kinds: `released_qty - reserved_qty`, summed over the SKU's
+balance rows, where an untracked SKU has exactly one and a tracked SKU has one per lot that is not blocked and not
+past its expiry. That is the predicate `PublicCatalogProjection` already uses, with the `lots` join becoming a left
+join and the blocked/expiry conditions applying only when `lot_id` is not null.
