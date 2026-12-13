@@ -178,6 +178,9 @@ test("a guest fills a cart, signs in, keeps the address, and places an order the
     /سلتك|Your cart/,
   );
   await expect(page.getByText(PRODUCT_NAME).first()).toBeVisible();
+  // The same width assertion runs inside capture(), so every screen the flow passes
+  // through is now checked for a sideways scroll, not only the two it started with.
+  await capture(page, "cart");
 
   // 4. Checkout asks for the address before it asks for an account.
   await page.goto("/checkout");
@@ -227,6 +230,7 @@ test("a guest fills a cart, signs in, keeps the address, and places an order the
 
   // 7. The cart line survived the sign-in merge.
   await expect(page.getByText(PRODUCT_NAME).first()).toBeVisible();
+  await capture(page, "checkout");
 
   // 8. Review, then place. The total the review shows is the one the order must
   //    charge, so the spec carries it across rather than accepting any number.
@@ -249,6 +253,7 @@ test("a guest fills a cart, signs in, keeps the address, and places an order the
   )?.[0];
   expect(number, "the placed screen must show the order number").toBeTruthy();
   await expect(page.getByText(reviewed as string).first()).toBeVisible();
+  await capture(page, "confirmation");
 
   // 9. The buyer's own history shows that order, found by number rather than position.
   await page.goto("/orders");
