@@ -72,7 +72,7 @@ final class PublicCatalogProjection
         $rows = DB::table('sku_option_values')->whereIn('sku_id', $skuIds)
             ->orderBy('sort_order')->orderBy('option_code')->orderBy('id')->get();
         foreach ($rows as $row) {
-            // The admin caps a SKU's axes at 20; the public projection must not
+            // The admin refuses a SKU past 20 axes; the public projection must not
             // quietly serve a longer list a direct write left behind.
             abort_if(isset($out[(string) $row->sku_id]) && count($out[(string) $row->sku_id]) >= 20, 503);
             $out[(string) $row->sku_id][] = ['option_code' => $row->option_code,

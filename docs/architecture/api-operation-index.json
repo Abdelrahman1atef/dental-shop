@@ -3330,9 +3330,9 @@
       "method": "PATCH",
       "path": "/admin/prices/seed",
       "flags": "A; I,V",
-      "request": "`{sku_id:decimal,price:money,reason:s200}`",
+      "request": "`{sku_id:id,price:money,reason:s200}`",
       "response": "`SeedPrice` — 200",
-      "guardsAndTraceability": "owner-only pilot edit of a seeded price; If-Match; Idempotency-Key; audited; touches no F10 record; DR-SEED-001/DR-SEED-003",
+      "guardsAndTraceability": "owner-only pilot edit of a seeded price; a SKU without seed_batch is 409 INVALID_STATE_TRANSITION; If-Match on the SKU's own ETag; Idempotency-Key with the replay payload; one audit row per accepted edit; touches no F10 record; DR-SEED-001/DR-SEED-003",
       "disposition": "controlled",
       "controlledSource": "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md"
     },
