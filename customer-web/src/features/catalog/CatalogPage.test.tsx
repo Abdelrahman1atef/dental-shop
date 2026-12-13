@@ -301,7 +301,7 @@ it("shows the primary image on the card and keeps the rest off it", async () => 
   renderPage();
 
   await screen.findByText("Composite syringe");
-  const images = [...document.querySelectorAll("img")];
+  const images = [...document.querySelectorAll("main img")];
   expect(images).toHaveLength(1);
   // The first one is the primary, and the card stops there: the rest belong to
   // the product page, where they are listed in order.
@@ -321,7 +321,7 @@ it("shows no image at all on a card whose product carries none", async () => {
 
   await screen.findByText("Nitrile gloves");
   // Nothing, not a placeholder tile: an empty array is a product with no picture.
-  expect(document.querySelectorAll("img")).toHaveLength(0);
+  expect(document.querySelectorAll("main img")).toHaveLength(0);
 });
 
 it("leads with one action into the grid rather than a headline in space", async () => {

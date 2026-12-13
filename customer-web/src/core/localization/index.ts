@@ -7,7 +7,19 @@ void localization.use(initReactI18next).init({
   fallbackLng: "ar",
   interpolation: { escapeValue: false },
   resources: {
-    en: { translation: { title: "Dental Shop Egypt", language: "Language" } },
-    ar: { translation: { title: "متجر مستلزمات الأسنان", language: "اللغة" } },
+    en: {
+      translation: {
+        title: "KelanCare",
+        tagline: "Dental Supplies & Equipment",
+        language: "Language",
+      },
+    },
+    ar: {
+      translation: {
+        title: "كيلان كير",
+        tagline: "مستلزمات وتجهيزات طب الأسنان",
+        language: "اللغة",
+      },
+    },
   },
 });

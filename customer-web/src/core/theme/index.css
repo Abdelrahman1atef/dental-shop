@@ -1,10 +1,9 @@
 @import "tailwindcss";
 
 @theme {
-  --color-background: #f4f8f8;
-  --color-foreground: #12262e;
-  --color-primary: #0e6e78;
-  --color-primary-soft: #e7f3f4;
+  --color-background: #f5f7fa;
+  --color-foreground: #0f2a59;
+  --color-primary-soft: #e7f7f5;
   --color-secondary: #3d5159;
   --color-muted: #596c74;
   --color-border: #dde5e8;
@@ -12,16 +11,25 @@
   --color-warning: #8f5b0c;
   --color-danger: #b3342c;
   --color-info: #2f5fa7;
+  /*
+   * Tailwind's view of the palette, one dialect only: the --ui-* tokens below are what the app
+   * actually reads, so these names carry the brand's values rather than a second set of copies.
+   *
+   * --color-primary is the darkened action fill, not the bright teal: the name someone reaches
+   * for when they want a filled button has to be the colour white text survives on. The bright
+   * teal is the accent, for borders, icons and the gradient, never under text.
+   */
+  --color-primary: #0b7c73;
+  --color-accent: #12b6a6;
 }
 
 :root {
   /*
-   * One type pair, one ink, one accent. Cairo carries Arabic, Plus Jakarta Sans carries
-   * Latin; the browser picks per glyph, so a mixed line reads as one family.
+   * One type pair, one ink, one accent. Cairo carries Arabic, Inter carries Latin; the browser
+   * picks per glyph, so a mixed line reads as one family.
    */
   --font-stack:
-    "Plus Jakarta Sans Variable", "Cairo Variable", "Segoe UI", system-ui,
-    sans-serif;
+    "Inter Variable", "Cairo Variable", "Segoe UI", system-ui, sans-serif;
   font-family: var(--font-stack);
   color: #12262e;
   background: #f4f8f8;
@@ -34,11 +42,11 @@
   line-height: 1.6;
   font-weight: 400;
 
-  --ui-primary: #0e6e78;
-  --ui-primary-hover: #0a5961;
-  --ui-background: #f4f8f8;
+  --ui-primary: #0f2a59;
+  --ui-primary-hover: #0a1f44;
+  --ui-background: #f5f7fa;
   --ui-surface: #fff;
-  --ui-ink: #12262e;
+  --ui-ink: #0f2a59;
   --ui-secondary: #3d5159;
   /*
    * Two values deliberately differ from docs/design/UI-01_Design_System_and_Master_Plan_PROPOSED.md:
@@ -51,6 +59,13 @@
   --ui-border: #dde5e8;
   --ui-control-border: #75868e;
   --ui-focus: #75868e;
+  --ui-brand-navy: #0f2a59;
+  /* Decoration only: borders, icons, the gradient. White on it measures 2.5:1. */
+  --ui-brand-teal: #12b6a6;
+  /* Filled surfaces and anything with white text on it: 4.62:1. */
+  --ui-brand-action: #0b7c73;
+  --ui-brand-background: #f5f7fa;
+  --ui-brand-surface: #e4eaf1;
 
   /* Four radii and one shadow, as the direction settles them. */
   --radius-pill: 999px;
@@ -127,14 +142,57 @@ textarea:focus-visible {
   color: var(--ui-ink);
   font-weight: 700;
 }
-.brand-mark {
-  display: grid;
-  width: 40px;
+/*
+ * The logo slot. The artwork is the owner's and it is still changing, so the size lives here and
+ * the file comes from the brand module: a new pair lands without touching layout. When the file is
+ * missing the slot falls back to the wordmark, which is the brand in its own type.
+ */
+.brand-logo {
+  display: block;
+  max-width: 100%;
+  object-fit: contain;
+}
+.brand-logo-full {
+  display: block;
+  /* The header is an inline-flex lockup in a 320px viewport: a fixed width there cannot shrink and
+     the page scrolls sideways, so the file is bounded by the space it has and keeps its ratio. */
+  height: auto;
+  width: auto;
+  max-width: min(150px, 40vw);
+  max-height: 38px;
+}
+.brand-logo-mark {
+  display: block;
+  width: 38px;
+  height: 38px;
+}
+/* The footer's lockup is knocked out white: the navy name would vanish on the navy footer. */
+.brand-logo-full-light {
+  display: block;
   height: 40px;
-  place-items: center;
-  border-radius: var(--radius-media);
-  background: #e7f3f4;
-  color: var(--ui-primary);
+  width: auto;
+}
+.brand-fallback {
+  font-weight: 800;
+  letter-spacing: 0.2px;
+  color: var(--ui-brand-navy);
+  font-size: 1.05rem;
+}
+.shop-footer-brand .brand-fallback {
+  color: #fff;
+}
+.shop-footer-brand {
+  display: flex;
+  align-items: center;
+}
+@media (max-width: 360px) {
+  .brand-logo-full {
+    max-height: 32px;
+    max-width: min(127px, 42vw);
+  }
+  .brand-logo-full-light {
+    height: 34px;
+  }
 }
 .language-control {
   min-height: 48px;
@@ -438,6 +496,7 @@ textarea:focus-visible {
   }
 }
 .shop-brand {
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   gap: 0.75rem;
@@ -803,6 +862,11 @@ textarea:focus-visible {
 }
 .shop-summary li:last-child {
   border-bottom: 0;
+}
+/* One unbroken Latin token in an RTL line: it needs a break opportunity of its own, or it
+   overflows the viewport at 320 and is clipped at the left edge. */
+.order-number {
+  overflow-wrap: anywhere;
 }
 .shop-total {
   margin: 1rem 0 0.25rem;

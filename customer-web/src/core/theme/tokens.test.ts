@@ -39,28 +39,30 @@ it("declares those four radii once, as tokens", () => {
   expect(declarations("--radius-field")).toEqual(["10px"]);
 });
 
-it("sets Arabic in Cairo and Latin in Plus Jakarta Sans", () => {
+it("sets Arabic in Cairo and Latin in Inter, the brand's two faces", () => {
   // The stack is one token, used by the page and by every scale shorthand.
   const stack = declarations("--font-stack")[0];
 
-  expect(stack).toContain("Plus Jakarta Sans Variable");
+  expect(stack).toContain("Inter Variable");
   expect(stack).toContain("Cairo Variable");
   // Cairo after the Latin face, so a mixed line falls back per glyph rather than
   // handing the whole page to a font that has no Arabic in it.
-  expect(stack.indexOf("Plus Jakarta Sans")).toBeLessThan(
-    stack.indexOf("Cairo"),
-  );
+  expect(stack.indexOf("Inter Variable")).toBeLessThan(stack.indexOf("Cairo"));
 });
 
-it("keeps the palette, including its deliberate drift from the documented system", () => {
-  expect(css).toContain("--ui-primary: #0e6e78;");
-  expect(css).toContain("--ui-ink: #12262e;");
+it("keeps the brand palette, taken from the owner's tokens", () => {
+  // Navy is the structure and teal the accent, and the action fill is the darkened teal: white on
+  // the bright one measures 2.5:1, which is why the two are different tokens.
+  expect(css).toContain("--ui-primary: #0f2a59;");
+  expect(css).toContain("--ui-brand-teal: #12b6a6;");
+  expect(css).toContain("--ui-brand-action: #0b7c73;");
+  expect(css).toContain("--ui-ink: #0f2a59;");
   expect(css).toContain("--ui-muted: #596c74;");
   expect(css).toContain("--ui-border: #dde5e8;");
   expect(css).toContain("--ui-control-border: #75868e;");
-  // UI-01 documents muted as #6b7c83 and the background as #f5f8f9. Both were changed
-  // on purpose: the documented muted measures 4.07:1 on its background, this one 5.14:1.
-  expect(css).toContain("--ui-background: #f4f8f8;");
+  // The background is the brand's #f5f7fa now, and the documented muted was replaced by one that
+  // measures 5.14:1 on it rather than 4.07:1.
+  expect(css).toContain("--ui-background: #f5f7fa;");
 });
 
 it("carries one shadow, on the floating action only", () => {
@@ -76,8 +78,13 @@ it("carries one shadow, on the floating action only", () => {
   ]);
 });
 
-it("does not fall back to Inter, which has no Arabic", () => {
-  expect(css).not.toMatch(/\bInter\b/);
+it("keeps an Arabic face behind the Latin one, so a mixed line is never tofu", () => {
+  // Inter is the brand's Latin face and it has no Arabic in it, which is why the stack names
+  // Cairo straight after: a mixed line falls back per glyph instead of rendering boxes.
+  const stack = declarations("--font-stack")[0];
+
+  expect(stack).toContain("Cairo Variable");
+  expect(stack.indexOf("Cairo")).toBeGreaterThan(stack.indexOf("Inter"));
 });
 
 it("never writes a font shorthand without the family", () => {

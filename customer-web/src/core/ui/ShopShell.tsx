@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
+import { BRAND } from "@/core/brand";
+import { BrandLogo } from "./BrandLogo";
 /** The bar's words and the row's categories, as the feature that reads them hands
  * them over: the frame renders what it is given and reads nothing itself, because a
  * core component may not import a feature. */
@@ -59,17 +61,9 @@ export function ShopShell({
       <header className="shop-header">
         <div className="shop-header-inner">
           <Link className="shop-brand" to="/">
-            <span className="brand-mark" aria-hidden="true">
-              DS
-            </span>
-            <span>
-              <strong>{t("title")}</strong>
-              <span className="shop-brand-line">
-                {ar
-                  ? "مستلزمات وأجهزة طب الأسنان"
-                  : "Dental supplies and equipment"}
-              </span>
-            </span>
+            {/* The lockup carries both languages, so the name is set beside it only when the
+                file is missing: the slot falls back to the wordmark rather than to a gap. */}
+            <BrandLogo src={BRAND.logoFull} variant="full" />
           </Link>
 
           <form
@@ -143,6 +137,9 @@ export function ShopShell({
       <main className="shop-main">{children}</main>
 
       <footer className="shop-footer">
+        <div className="shop-footer-brand">
+          <BrandLogo src={BRAND.logoFullLight} variant="full-light" />
+        </div>
         <span>
           {footerNote !== undefined && footerNote !== ""
             ? footerNote

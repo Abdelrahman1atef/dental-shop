@@ -38,7 +38,7 @@ it("starts in Arabic and switches to English with LTR layout", async () => {
     </AppProviders>,
   );
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
-    "إدارة متجر مستلزمات الأسنان",
+    "كيلان كير",
   );
   expect(document.documentElement.dir).toBe("rtl");
   fireEvent.change(document.getElementById("admin-language") as Element, {
@@ -46,7 +46,7 @@ it("starts in Arabic and switches to English with LTR layout", async () => {
   });
   await waitFor(() => expect(document.documentElement.dir).toBe("ltr"));
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
-    "Dental Shop Administration",
+    "KelanCare",
   );
 });
 

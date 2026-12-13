@@ -9,12 +9,17 @@ void localization.use(initReactI18next).init({
   resources: {
     en: {
       translation: {
-        title: "Dental Shop Administration",
+        title: "KelanCare",
+        tagline: "Dental Supplies & Equipment · Administration",
         language: "Language",
       },
     },
     ar: {
-      translation: { title: "إدارة متجر مستلزمات الأسنان", language: "اللغة" },
+      translation: {
+        title: "كيلان كير",
+        tagline: "مستلزمات وتجهيزات طب الأسنان · الإدارة",
+        language: "اللغة",
+      },
     },
   },
 });

@@ -88,13 +88,20 @@ textarea:focus-visible {
   font-weight: 700;
 }
 .admin-brand-mark {
-  display: grid;
   width: 38px;
   height: 38px;
-  place-items: center;
-  border-radius: 11px;
-  background: #e7f3f4;
-  color: var(--ui-primary);
+  flex: none;
+  object-fit: contain;
+}
+.admin-brand-name {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.admin-brand-name small {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--ui-muted);
 }
 .admin-topbar-controls {
   display: flex;
