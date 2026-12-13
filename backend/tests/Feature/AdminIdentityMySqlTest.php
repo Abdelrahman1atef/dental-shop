@@ -1180,17 +1180,19 @@ final class AdminIdentityMySqlTest extends TestCase
         $id = (string) $this->exchange('POST', $path, ['review_date' => '2026-12-10'],
             ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertCreated()->json('data.id');
         $etag = $this->exchange('GET', $path.'/'.$id)->assertOk()->headers->get('ETag');
-        // Without the grants every one of the four operations answers 403 rather than half-working. The codes
+        // Without the grants every one of the four operations refuses rather than half-working. A bare 403 is
+        // not enough on its own: mfaRequired() answers 403 too, so each refusal also has to say why.
+        $this->assertGrantRefusal('GET', $path);
+        $this->assertGrantRefusal('GET', $path.'/'.$id);
+        $this->assertGrantRefusal('POST', $path, ['review_date' => '2026-12-09'],
+            ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()]);
+        $this->assertGrantRefusal('POST', $path.'/'.$id.'/complete', [],
+            ['HTTP_IF_MATCH' => $etag, 'HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()]);
+        // The codes
         // are removed directly here: the grant migration also revokes the owner's sessions by design, which
         // would turn these into 401s and prove nothing about the grant gate.
         $withheld = array_values(array_diff($codes(), AdminIdentity::OWNER_SECURITY_REVIEW));
         DB::table('admin_roles')->where('code', 'owner')->update(['permission_codes' => json_encode($withheld, JSON_THROW_ON_ERROR)]);
-        $this->exchange('GET', $path)->assertForbidden();
-        $this->exchange('GET', $path.'/'.$id)->assertForbidden();
-        $this->exchange('POST', $path, ['review_date' => '2026-12-09'],
-            ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertForbidden();
-        $this->exchange('POST', $path.'/'.$id.'/complete', [],
-            ['HTTP_IF_MATCH' => $etag, 'HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertForbidden();
         DB::table('admin_roles')->where('code', 'owner')->update(['permission_codes' => json_encode($codes(), JSON_THROW_ON_ERROR)]);
         // The migration applies the same constant to an owner that predates the operations, is safe to re-run,
         // and removes only what it added.
@@ -1330,6 +1332,14 @@ final class AdminIdentityMySqlTest extends TestCase
             $this->assertSame('Synthetic hold store failure', $exception->getMessage());
         }
         $this->assertDatabaseHas('audit_events', ['id' => $id]);
+    }
+
+    /** A refusal that says it is the grant and not a stale MFA challenge. */
+    private function assertGrantRefusal(string $method, string $path, array $body = [], array $headers = []): void
+    {
+        $response = $this->exchange($method, $path, $body, $headers)->assertForbidden();
+        self::assertSame('FORBIDDEN', $response->json('code'),
+            'A 403 must not be indistinguishable from MFA_REQUIRED: '.$method.' '.$path);
     }
 
     private function owner(): array

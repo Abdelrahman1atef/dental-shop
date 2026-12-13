@@ -1,7 +1,7 @@
 # Owner decisions: identity grants and the daily security review
 
 Date: 2026-12-13. Source: the owner's app chat with Instinct, message
-`chatevent-01M9RE9ETF0000000000000000`, 21:34:04 EET. His words, verbatim:
+`ingressevent-01M9REBSKRTE9FGR1WZDY0WG8Y`, 21:34:04 EET. His words, verbatim:
 
 > اه تمام فى دول
 
