@@ -269,14 +269,7 @@ final class F03StorefrontTextMySqlTest extends TestCase
         // purchasing grant or finance MFA, which is the point of the type being here at all.
         $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041',
             'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
-        // The private disk and the synthetic scanner the pipeline stores through have to be stood up
-        // for this test, the same way the read test sets the disk up: without either, the staging call
-        // answers 503 before the chain runs, and the refusal would look like a bug in the type.
-        config(['filesystems.disks.catalog_private.root' => storage_path('framework/testing/payment-qr-staging')]);
-        Storage::forgetDisk('catalog_private');
-        app(CatalogPrivateStorage::class)->bindProfile();
-        config(['catalog_evidence.synthetic_scanner_enabled' => true,
-            'catalog_evidence.synthetic_scanner_outcome' => 'clean']);
+        $this->standUpEvidencePipeline();
         // A real PNG, drawn by GD and then decoded by the pipeline's own image check: the QR is a
         // picture, and a document standing in for it would prove the plumbing and not the feature.
         $staged = $this->multipart('POST', '/api/v1/admin/procurement-evidence/staging',
@@ -315,6 +308,55 @@ final class F03StorefrontTextMySqlTest extends TestCase
         $body .= "xref\n0 2\n0000000000 65535 f \n".sprintf('%010d', strlen($prefix))." 00000 n \n";
 
         return $body."trailer\n<< /Size 2 /Root 1 0 R >>\nstartxref\n".$xref."\n%%EOF\n";
+    }
+
+    /**
+     * The private disk and the synthetic scanner the evidence pipeline stores through.
+     *
+     * Without either, a staging call answers 503 before it reaches the type: the disk has no root and
+     * the scanner is not enabled in a test run, and the refusal reads as a bug in the type rather
+     * than in the test's setup.
+     */
+    private function standUpEvidencePipeline(): void
+    {
+        config(['filesystems.disks.catalog_private.root' => storage_path('framework/testing/payment-qr-staging')]);
+        Storage::forgetDisk('catalog_private');
+        app(CatalogPrivateStorage::class)->bindProfile();
+        config(['catalog_evidence.synthetic_scanner_enabled' => true,
+            'catalog_evidence.synthetic_scanner_outcome' => 'clean']);
+    }
+
+    public function test_a_staff_role_with_the_settings_permission_cannot_stage_a_payment_qr(): void
+    {
+        // The settings write aborts unless the caller is the owner, and the staging branch claims to
+        // be authorized exactly as that write is. A staff role holding the permission is still not the
+        // owner, and the picture buyers pay from is the owner's, so this has to refuse for the same
+        // reason the write does rather than for a different one.
+        $this->standUpEvidencePipeline();
+        $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041',
+            'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], false);
+
+        $this->multipart('POST', '/api/v1/admin/procurement-evidence/staging',
+            ['document_type' => 'payment_qr'], UploadedFile::fake()->image('qr.png', 64, 64),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])
+            ->assertForbidden();
+        self::assertSame(0, DB::table('document_evidence')->where('document_type', 'payment_qr')->count());
+    }
+
+    public function test_a_document_that_is_not_an_image_is_refused_as_a_payment_qr(): void
+    {
+        // The picker offers png and jpeg, and the server has to agree: a PDF would stage, the id would
+        // attach, and the storefront read would decode nothing and show no QR while the panel said the
+        // upload had worked.
+        $this->standUpEvidencePipeline();
+        $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041',
+            'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
+
+        $this->multipart('POST', '/api/v1/admin/procurement-evidence/staging',
+            ['document_type' => 'payment_qr'], UploadedFile::fake()->createWithContent('qr.pdf', self::validPdf()),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])
+            ->assertUnprocessable();
+        self::assertSame(0, DB::table('document_evidence')->where('document_type', 'payment_qr')->count());
     }
 
     private function multipart(string $method, string $path, array $fields, UploadedFile $file, array $extra = []): TestResponse
