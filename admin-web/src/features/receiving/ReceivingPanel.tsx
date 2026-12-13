@@ -703,8 +703,8 @@ export function ReceivingPanel({
         </h2>
         <p>
           {t(
-            "Incoming stock stays in quarantine until an approved policy permits release.",
-            "تظل الكميات الواردة في الحجر حتى تسمح سياسة معتمدة بالإفراج عنها.",
+            "Incoming stock stays in quarantine until an authorized inspection releases it.",
+            "تظل الكميات الواردة في الحجر حتى يتم تسجيل فحص معتمد وإتاحتها للبيع.",
           )}
         </p>
       </header>
@@ -1050,68 +1050,75 @@ export function ReceivingPanel({
                   required
                 />
               </label>
-              <button
-                type="button"
-                disabled={
-                  busy ||
-                  Boolean(pending) ||
-                  !receipt.etag ||
-                  !reason.trim() ||
-                  Number(quantity) >
-                    (receipt.body.data.items.find((item) => item.id === lineId)
-                      ?.qc_summary?.uninspected_qty ?? 0)
-                }
-                onClick={() => submitQC("reject")}
-              >
-                {t("Reject quantity", "رفض الكمية")}
-              </button>
-              <button
-                type="button"
-                disabled={
-                  busy ||
-                  Boolean(pending) ||
-                  !receipt.etag ||
-                  !reason.trim() ||
-                  Number(quantity) >
-                    (receipt.body.data.items.find((item) => item.id === lineId)
-                      ?.qc_summary?.uninspected_qty ?? 0)
-                }
-                onClick={() => submitQC("block")}
-              >
-                {t("Block pending QC quantity", "حظر كمية فحص معلقة")}
-              </button>
-              {canRelease ? (
+              <div className="admin-actions">
                 <button
+                  className="admin-button-secondary"
                   type="button"
                   disabled={
                     busy ||
                     Boolean(pending) ||
                     !receipt.etag ||
-                    !lineId ||
                     !reason.trim() ||
-                    !stagedEvidence.qc_inspection_record ||
-                    !Number.isInteger(Number(quantity)) ||
-                    Number(quantity) < 1 ||
                     Number(quantity) >
                       (receipt.body.data.items.find(
                         (item) => item.id === lineId,
                       )?.qc_summary?.uninspected_qty ?? 0)
                   }
-                  onClick={() => submitQC("release")}
+                  onClick={() => submitQC("reject")}
                 >
-                  {t(
-                    "Record inspection pass and release quantity",
-                    "تسجيل نجاح الفحص وإتاحة الكمية للبيع",
-                  )}
+                  {t("Reject quantity", "رفض الكمية")}
                 </button>
-              ) : (
-                <p>
-                  {t(
-                    "Release is unavailable under the current approval.",
-                    "الإفراج غير متاح وفق الاعتماد الحالي.",
-                  )}
-                </p>
-              )}
+                <button
+                  className="admin-button-secondary"
+                  type="button"
+                  disabled={
+                    busy ||
+                    Boolean(pending) ||
+                    !receipt.etag ||
+                    !reason.trim() ||
+                    Number(quantity) >
+                      (receipt.body.data.items.find(
+                        (item) => item.id === lineId,
+                      )?.qc_summary?.uninspected_qty ?? 0)
+                  }
+                  onClick={() => submitQC("block")}
+                >
+                  {t("Block pending QC quantity", "حظر كمية فحص معلقة")}
+                </button>
+                {canRelease ? (
+                  <button
+                    className="admin-button"
+                    type="button"
+                    disabled={
+                      busy ||
+                      Boolean(pending) ||
+                      !receipt.etag ||
+                      !lineId ||
+                      !reason.trim() ||
+                      !stagedEvidence.qc_inspection_record ||
+                      !Number.isInteger(Number(quantity)) ||
+                      Number(quantity) < 1 ||
+                      Number(quantity) >
+                        (receipt.body.data.items.find(
+                          (item) => item.id === lineId,
+                        )?.qc_summary?.uninspected_qty ?? 0)
+                    }
+                    onClick={() => submitQC("release")}
+                  >
+                    {t(
+                      "Record inspection pass and release quantity",
+                      "تسجيل نجاح الفحص وإتاحة الكمية للبيع",
+                    )}
+                  </button>
+                ) : (
+                  <p>
+                    {t(
+                      "Release is unavailable under the current approval.",
+                      "الإفراج غير متاح وفق الاعتماد الحالي.",
+                    )}
+                  </p>
+                )}
+              </div>
             </div>
           )}
         </section>

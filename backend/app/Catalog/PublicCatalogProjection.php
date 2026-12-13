@@ -287,7 +287,7 @@ final class PublicCatalogProjection
             OR (skus.tracking_mode = 'batch' AND (SELECT COALESCE(SUM(stock_balances.released_qty - stock_balances.reserved_qty), 0)
                 FROM lots INNER JOIN stock_balances ON stock_balances.lot_id = lots.id
                 WHERE lots.sku_id = skus.id AND lots.blocked = 0
-                  AND ".LotShelfLife::sql().") > 0)";
+                  AND ".LotShelfLife::sql().') > 0)';
         $today = Carbon::now('UTC')->toDateString();
         if ($wanted) {
             $query->whereRaw($sql, [$today]);
@@ -313,7 +313,7 @@ final class PublicCatalogProjection
                 OR (skus.tracking_mode = 'batch' AND (SELECT COALESCE(SUM(stock_balances.released_qty - stock_balances.reserved_qty), 0)
                     FROM lots INNER JOIN stock_balances ON stock_balances.lot_id = lots.id
                     WHERE lots.sku_id = skus.id AND lots.blocked = 0
-                      AND ".LotShelfLife::sql().") > 0)))";
+                      AND ".LotShelfLife::sql().') > 0)))';
         $today = Carbon::now('UTC')->toDateString();
         if ($wanted) {
             $query->whereRaw($sql, [$today]);
