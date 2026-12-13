@@ -606,6 +606,111 @@ textarea:focus-visible {
   max-width: 40ch;
   color: var(--ui-on-brand);
 }
+/*
+ * The cart's lines: a picture, the name with its brand, pack and code, then the stepper and the
+ * money on one row. The table this replaces clipped its own last header at 390.
+ */
+.shop-cart-lines {
+  padding: 0 0.9rem;
+}
+.shop-cart-line {
+  display: flex;
+  gap: 0.7rem;
+  padding: 0.9rem 0;
+  border-bottom: 1px solid var(--ui-border);
+}
+.shop-cart-line:last-child {
+  border-bottom: 0;
+}
+.shop-cart-thumb {
+  flex: none;
+  width: 62px;
+  height: 62px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--radius-field);
+  background: var(--ui-brand-surface);
+  overflow: hidden;
+}
+.shop-cart-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.shop-cart-main {
+  flex: 1;
+  min-width: 0;
+}
+.shop-cart-name {
+  margin: 0;
+  font-weight: 700;
+  color: var(--ui-ink);
+}
+.shop-cart-meta {
+  margin: 0.15rem 0 0;
+  font-size: 0.78rem;
+  color: var(--ui-muted);
+}
+/* The code and its separator are one run, so neither can strand itself at a line end alone. */
+/* sku_code is VARCHAR(80): at 320 a 44-character code took scrollWidth to 470 against 320, so
+   the code breaks rather than pushing the page sideways. The pack stays whole. */
+.shop-cart-code {
+  overflow-wrap: anywhere;
+}
+.shop-cart-pack {
+  white-space: nowrap;
+}
+.shop-cart-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  margin-top: 0.5rem;
+}
+.shop-cart-price {
+  /* Pushed to the far edge and allowed to wrap under the stepper rather than overrun the line:
+     at 320 the stepper takes most of the column, and the money was leaving its own box. */
+  margin-inline-start: auto;
+  font-weight: 800;
+  color: var(--ui-ink);
+  white-space: nowrap;
+}
+.shop-cart-remove {
+  align-self: flex-start;
+  border: 0;
+  background: none;
+  color: var(--ui-muted);
+  font-size: 0.95rem;
+  padding: 0.1rem 0.3rem;
+  cursor: pointer;
+}
+.shop-cart-assent {
+  margin-inline-start: 0.5rem;
+  min-height: 36px;
+  padding: 0 0.6rem;
+}
+.shop-cart-sum {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 1rem;
+  padding: 0.9rem;
+}
+.shop-cart-sum-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.86rem;
+  color: var(--ui-secondary);
+}
+.shop-cart-checkout {
+  margin-top: 0.6rem;
+  text-align: center;
+  text-decoration: none;
+}
+.shop-cart-keep {
+  justify-self: center;
+  color: var(--ui-secondary);
+  font-size: 0.85rem;
+}
 .shop-hero {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -831,11 +936,6 @@ textarea:focus-visible {
 .shop-card-name a:hover {
   color: var(--ui-primary);
   text-decoration: underline;
-}
-.shop-card-meta {
-  margin: 0;
-  color: var(--ui-muted);
-  font-size: 0.82rem;
 }
 .shop-card-price {
   margin: 0.2rem 0 0.4rem;

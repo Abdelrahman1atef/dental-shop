@@ -66,6 +66,14 @@ const named = z.object({
   name_ar: z.string().min(1).max(255),
   name_en: z.string().min(1).max(255),
   pack_variant: z.string().min(1).max(180),
+  // What a cart line shows beside the name: the brand, the code he types into the quick order, and
+  // the first picture. They are in the answer already; dropping them left the line as four fields.
+  sku_code: z.string().min(1).max(80),
+  brand: z.string().nullable(),
+  images: z
+    .array(z.object({ url: z.string() }))
+    .max(20)
+    .default([]),
 });
 export type NamedSku = z.infer<typeof named>;
 

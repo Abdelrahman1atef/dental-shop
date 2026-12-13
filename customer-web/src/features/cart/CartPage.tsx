@@ -210,146 +210,170 @@ export function CartPage() {
               {t("Your cart is empty.", "سلتك فارغة.")}
             </p>
           ) : (
-            <div className="shop-table-scroll">
-              <table className="shop-table">
-                <caption className="sr-only">
-                  {t("Cart lines", "أسطر السلة")}
-                </caption>
-                <thead>
-                  <tr>
-                    <th scope="col">{t("Product", "المنتج")}</th>
-                    <th scope="col">{t("Unit price", "سعر الوحدة")}</th>
-                    <th scope="col">{t("Quantity", "الكمية")}</th>
-                    <th scope="col">{t("Line total", "إجمالي السطر")}</th>
-                    <th scope="col">{t("Actions", "إجراءات")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {cart.items.map((item) => {
-                    const sku = skus[item.sku_id];
-                    return (
-                      <tr key={item.sku_id}>
-                        <td>
-                          <span>{name(item.sku_id)}</span>
-                          {sku !== undefined && (
-                            <span className="shop-card-meta">
-                              {" "}
-                              <bdi>{packLabel(sku.pack_variant, ar)}</bdi>
-                            </span>
-                          )}
-                          {item.issues.map((issue) => (
-                            <p key={issue} className="shop-issue">
-                              {t(issueText[issue][0], issueText[issue][1])}
-                            </p>
-                          ))}
-                          {item.requires_assent && (
-                            <button
-                              type="button"
-                              className="button-secondary"
-                              disabled={busy}
-                              onClick={() =>
-                                void setQuantity(
-                                  item.sku_id,
-                                  item.quantity,
-                                  true,
-                                )
-                              }
-                            >
-                              {t("Accept the new price", "اقبل السعر الجديد")}
-                            </button>
-                          )}
-                        </td>
-                        <td>
-                          <span dir="ltr">
-                            {formatMoney(item.unit_price) ?? "—"}
-                          </span>
-                          {item.requires_assent && (
-                            <span className="shop-card-meta">
-                              {" ("}
-                              {t("was", "كان")}{" "}
-                              <span dir="ltr">
-                                {formatMoney(item.last_seen_unit_price)}
-                              </span>
-                              {")"}
-                            </span>
-                          )}
-                        </td>
-                        <td>
-                          <div className="shop-quantity">
-                            <button
-                              type="button"
-                              aria-label={t(
-                                `Fewer of ${name(item.sku_id)}`,
-                                `تقليل ${name(item.sku_id)}`,
-                              )}
-                              disabled={busy || item.quantity <= 1}
-                              onClick={() =>
-                                void setQuantity(item.sku_id, item.quantity - 1)
-                              }
-                            >
-                              −
-                            </button>
-                            <span aria-live="polite">{item.quantity}</span>
-                            <button
-                              type="button"
-                              aria-label={t(
-                                `More of ${name(item.sku_id)}`,
-                                `زيادة ${name(item.sku_id)}`,
-                              )}
-                              disabled={busy || item.quantity >= 999}
-                              onClick={() =>
-                                void setQuantity(item.sku_id, item.quantity + 1)
-                              }
-                            >
-                              +
-                            </button>
-                          </div>
-                        </td>
-                        <td>
-                          <span dir="ltr">
-                            {formatMoney(item.line_total) ?? "—"}
-                          </span>
-                        </td>
-                        <td>
+            /*
+             * Lines, not a table. A four-column table on a 390 screen clipped its last header to
+             * "إج", and a cart line is a product with a picture, a price and a stepper, which is a
+             * row of facts about one thing rather than a grid of comparable columns.
+             */
+            <section className="shop-card shop-cart-lines">
+              {cart.items.map((item) => {
+                const sku = skus[item.sku_id];
+                const pack =
+                  sku === undefined ? null : packLabel(sku.pack_variant, ar);
+                return (
+                  <article
+                    className="shop-cart-line"
+                    key={item.sku_id}
+                    aria-label={name(item.sku_id)}
+                  >
+                    <div className="shop-cart-thumb">
+                      {sku?.images?.[0]?.url !== undefined && (
+                        <img src={sku.images[0].url} alt="" loading="lazy" />
+                      )}
+                    </div>
+                    <div className="shop-cart-main">
+                      <p className="shop-cart-name">{name(item.sku_id)}</p>
+                      <p className="shop-cart-meta">
+                        {sku?.brand !== null && sku?.brand !== undefined && (
+                          <span>{sku.brand}</span>
+                        )}
+                        {pack !== null && (
+                          <>
+                            {sku?.brand != null && <span> · </span>}
+                            {/* One run: wrapped, "علبة 100" breaks after the unit word and the
+                                number lands beside the code, where "GLV-NIT-S" and "100" read as
+                                one code the shop does not sell. */}
+                            <bdi className="shop-cart-pack">{pack}</bdi>
+                          </>
+                        )}
+                        {sku !== undefined && (
+                          // The dot sits in a plain span outside the code's isolated run and is
+                          // glued to it with a non-breaking space. Inside the bdi the dot belongs
+                          // to the Latin run, so it renders on the code's outer end and the line
+                          // reads "علبة 100 GLV-NIT-M ·" with the dot introducing nothing; a normal
+                          // space would let it strand at the end of a line, away from the code.
+                          <span>{" ·\u00A0"}</span>
+                        )}
+                        {sku !== undefined && (
+                          <bdi className="shop-cart-code">{sku.sku_code}</bdi>
+                        )}
+                      </p>
+                      {item.issues.map((issue) => (
+                        <p key={issue} className="shop-issue">
+                          {t(issueText[issue][0], issueText[issue][1])}
+                        </p>
+                      ))}
+                      {item.requires_assent && (
+                        <p className="shop-cart-meta">
+                          {t("was", "كان")}{" "}
+                          <bdi>
+                            {formatMoney(item.last_seen_unit_price) ?? "—"}
+                          </bdi>
                           <button
                             type="button"
-                            className="button-quiet"
+                            className="button-secondary shop-cart-assent"
                             disabled={busy}
-                            onClick={() => void remove(item.sku_id)}
+                            onClick={() =>
+                              void setQuantity(item.sku_id, item.quantity, true)
+                            }
                           >
-                            {t("Remove", "حذف")}
+                            {t("Accept the new price", "اقبل السعر الجديد")}
                           </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                        </p>
+                      )}
+                      <div className="shop-cart-row">
+                        <div className="shop-quantity">
+                          <button
+                            type="button"
+                            aria-label={t(
+                              `Fewer of ${name(item.sku_id)}`,
+                              `تقليل ${name(item.sku_id)}`,
+                            )}
+                            disabled={busy || item.quantity <= 1}
+                            onClick={() =>
+                              void setQuantity(item.sku_id, item.quantity - 1)
+                            }
+                          >
+                            −
+                          </button>
+                          <span aria-live="polite">{item.quantity}</span>
+                          <button
+                            type="button"
+                            aria-label={t(
+                              `More of ${name(item.sku_id)}`,
+                              `زيادة ${name(item.sku_id)}`,
+                            )}
+                            disabled={busy || item.quantity >= 999}
+                            onClick={() =>
+                              void setQuantity(item.sku_id, item.quantity + 1)
+                            }
+                          >
+                            +
+                          </button>
+                        </div>
+                        <span className="shop-cart-price">
+                          {/* On a line waiting for assent the number that matters is the new unit
+                              price, because that is what he is being asked to accept; every other
+                              line shows what the line costs. */}
+                          <bdi>
+                            {formatMoney(
+                              item.requires_assent
+                                ? item.unit_price
+                                : item.line_total,
+                            ) ?? "—"}
+                          </bdi>
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="shop-cart-remove"
+                      aria-label={t(
+                        `Remove ${name(item.sku_id)}`,
+                        `حذف ${name(item.sku_id)}`,
+                      )}
+                      disabled={busy}
+                      onClick={() => void remove(item.sku_id)}
+                    >
+                      ✕
+                    </button>
+                  </article>
+                );
+              })}
+            </section>
           )}
 
-          <p className="shop-total" data-testid="cart-subtotal">
-            {t("Subtotal", "الإجمالي الفرعي")}:{" "}
-            <span dir="ltr">{formatMoney(cart.subtotal) ?? "—"}</span>
-          </p>
-          {cart.subtotal === null && cart.items.length > 0 && (
-            <p className="shop-product-hint">
-              {t(
-                "A line in the cart cannot be bought as it stands, so there is no total yet.",
-                "يوجد سطر لا يمكن شراؤه كما هو، لذلك لا يوجد إجمالي بعد.",
-              )}
-            </p>
-          )}
-          <div className="shop-paging">
-            <Link className="button-secondary" to="/catalogue">
+          {/*
+           * The summary is a card, not a line under a table. Delivery is not known here and the
+           * cart read does not carry it, so the card says who decides it rather than printing a
+           * total that would be the subtotal wearing a different word.
+           */}
+          <section className="shop-card shop-cart-sum">
+            <div className="shop-cart-sum-row">
+              <span>{t("Subtotal", "الإجمالي الفرعي")}</span>
+              <bdi data-testid="cart-subtotal">
+                {formatMoney(cart.subtotal) ?? "—"}
+              </bdi>
+            </div>
+            <div className="shop-cart-sum-row">
+              <span>{t("Delivery", "التوصيل")}</span>
+              <span>{t("Set by the governorate", "يُحدد حسب المحافظة")}</span>
+            </div>
+            {cart.subtotal === null && cart.items.length > 0 && (
+              <p className="shop-product-hint">
+                {t(
+                  "A line in the cart cannot be bought as it stands, so there is no total yet.",
+                  "يوجد سطر لا يمكن شراؤه كما هو، لذلك لا يوجد إجمالي بعد.",
+                )}
+              </p>
+            )}
+            <Link className="button-primary shop-cart-checkout" to="/checkout">
+              {t("Checkout", "إتمام الطلب")}
+            </Link>
+            <Link className="shop-cart-keep" to="/catalogue">
               {t("Keep shopping", "متابعة التسوق")}
             </Link>
-            {/* The checkout route is on this branch now, so the way forward is
-                a real link: the router test proves it lands on the screen. */}
-            <Link className="button-primary" to="/checkout">
-              {t("Checkout", "إتمام الشراء")}
-            </Link>
-          </div>
+          </section>
         </>
       )}
     </StorefrontChrome>
