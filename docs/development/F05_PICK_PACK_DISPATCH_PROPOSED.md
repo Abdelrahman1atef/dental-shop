@@ -67,7 +67,7 @@ where a third state would have to be re-checked on every move.
 still has unallocated. A pick therefore cannot choose a different lot than the hold chose, which is what makes the
 expiry rule hold end to end rather than only at the moment of sale.
 
-A pick that genuinely needs another lot is `F05-API-006`, the allocation endpoint. Its approved body is
+A pick that genuinely needs another lot is `F05-API-006`, the allocation endpoint. Its answer is `Pick` — 200, not the 201 the index row carried: it appends to an existing pick and creates nothing a caller could address by a new Location, and the approved row's "201 (existing 200 if specified)" is resolved to the existing case. Its approved body is
 `{items:{reservation_id,quantity}[]}` and it carries no field naming the line a replacement replaces, so what it does
 has to be stated rather than assumed: it appends allocations against reservations the order already holds, and when a
 line already has an effective allocation for that reservation the earlier line becomes `reversed` with the reason

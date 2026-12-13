@@ -82,6 +82,29 @@ final class F05PickGrantMySqlTest extends TestCase
         self::assertSame(1, DB::table('audit_events')->where('event_type', 'picking.grants_removed')->count());
     }
 
+    public function test_the_command_migration_grants_only_its_three_codes_and_rolls_back_only_those(): void
+    {
+        $this->owner();
+        // The state an owner who ran 000009 and nothing else is in: the first three operations and none of the commands.
+        $this->withhold(['F05-API-004', 'F05-API-005', 'F05-API-006']);
+        self::assertSame([], array_values(array_intersect(['F05-API-004', 'F05-API-005', 'F05-API-006'], $this->codes())));
+        self::assertSame([], array_values(array_diff(['F05-API-001', 'F05-API-002', 'F05-API-003'], $this->codes())),
+            'The fixture has to start from the state 000009 leaves, or the rollback assertion proves nothing.');
+
+        $migration = require database_path('migrations/2026_12_13_000011_grant_owner_picking_command_permissions.php');
+        $migration->up();
+        self::assertSame([], array_values(array_diff(['F05-API-004', 'F05-API-005', 'F05-API-006'], $this->codes())));
+        self::assertSame(1, DB::table('audit_events')->where('event_type', 'picking.command_grants_seeded')->count());
+
+        // The claim the body makes: rolling this back takes the three it added and leaves the earlier three alone. A
+        // down() that removed the whole constant would pass a test that only counted what was gone.
+        $migration->down();
+        self::assertSame([], array_values(array_intersect(['F05-API-004', 'F05-API-005', 'F05-API-006'], $this->codes())));
+        self::assertSame([], array_values(array_diff(['F05-API-001', 'F05-API-002', 'F05-API-003'], $this->codes())),
+            'A rollback of the command grant must not take away what 000009 granted.');
+        self::assertSame(1, DB::table('audit_events')->where('event_type', 'picking.command_grants_removed')->count());
+    }
+
     public function test_a_staff_account_without_the_write_code_is_refused_by_the_endpoint(): void
     {
         // The read code and the read operation, and nothing that lets it create a pick: the endpoint carries the

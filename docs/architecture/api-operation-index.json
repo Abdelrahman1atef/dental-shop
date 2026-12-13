@@ -886,7 +886,7 @@
       "path": "/admin/picks/{id}/allocations",
       "flags": "A; I,V",
       "request": "`{items:{reservation_id:id,quantity:qty}[]}`",
-      "response": "`Pick` — 201 (existing 200 if specified)",
+      "response": "`Pick` — 200",
       "guardsAndTraceability": "replacement/current reserved eligible lot; preserve history; no duplicate effective allocation; FR-INV-002; PERM-13",
       "sourceLine": 355
     },
