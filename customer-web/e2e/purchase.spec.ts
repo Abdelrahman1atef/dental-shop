@@ -16,9 +16,15 @@ import { expect, test, type Page } from "@playwright/test";
 const PRODUCT_NAME = /Nitrile gloves|جوانتي نيتريل/;
 const ORDER_NUMBER = /ORD-[0-9A-Z]{26}/;
 
-async function signInAsDevCustomer(page: Page): Promise<void> {
+async function signInAsDevCustomer(
+  page: Page,
+  baseURL: string | undefined,
+): Promise<void> {
+  // The origin comes from the config rather than from a literal: the dev sign-in answers
+  // 403 to an origin it does not recognise, and two places to change a port is one too many.
+  const origin = new URL(baseURL ?? "http://127.0.0.1:5175").origin;
   const response = await page.request.post("/api/v1/auth/dev-login", {
-    headers: { Origin: "http://127.0.0.1:5175", Accept: "application/json" },
+    headers: { Origin: origin, Accept: "application/json" },
   });
   expect(
     response.status(),
@@ -28,6 +34,7 @@ async function signInAsDevCustomer(page: Page): Promise<void> {
 
 test("a guest fills a cart, signs in, keeps the address, and places an order the history shows", async ({
   page,
+  baseURL,
 }) => {
   // 1. The shop, and the product the seed asserts by name rather than by id.
   await page.goto("/");
@@ -92,7 +99,11 @@ test("a guest fills a cart, signs in, keeps the address, and places an order the
     .getAttribute("value");
   expect(covered, "the seed must open at least one governorate").toBeTruthy();
   await governorate.selectOption(covered as string);
-  await page.getByRole("radio").first().check();
+  // By label, not by position: if the seed ever lists another method first, a positional
+  // pick takes that path and fails at the placed screen, which reads like a broken order.
+  await page
+    .getByRole("radio", { name: /الدفع عند الاستلام|Cash on delivery/ })
+    .check();
 
   // A guest cannot review or place: the rail offers the sign-in link instead.
   await expect(
@@ -100,7 +111,7 @@ test("a guest fills a cart, signs in, keeps the address, and places an order the
   ).toHaveCount(0);
 
   // 5. Signing in, through the same endpoint the one-click page calls.
-  await signInAsDevCustomer(page);
+  await signInAsDevCustomer(page, baseURL);
 
   // 6. Back on checkout with the address still there: the whole point of the flow.
   await page.goto("/checkout");
