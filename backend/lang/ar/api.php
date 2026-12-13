@@ -22,6 +22,7 @@ return [
     'CANCEL_WINDOW_CLOSED' => 'انتهت مدة الإلغاء لهذا الطلب. تواصل مع المتجر إذا كنت ما زلت تريد إلغاءه.',
     'FILE_TOO_LARGE' => 'تجاوز الطلب الحجم المسموح.',
     'UNSUPPORTED_MEDIA_TYPE' => 'نوع الوسائط غير مدعوم.',
+    'INSUFFICIENT_STOCK' => 'المخزون غير كافٍ للصنف :sku: المطلوب :requested والمتاح :available.',
     'VALIDATION_ERROR' => 'البيانات المدخلة غير صالحة.',
     'PRECONDITION_REQUIRED' => 'يلزم تقديم شرط مسبق للمورد.',
     'RATE_LIMIT_EXCEEDED' => 'طلبات كثيرة جدًا.',

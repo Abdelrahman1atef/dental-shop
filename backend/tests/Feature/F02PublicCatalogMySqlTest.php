@@ -427,7 +427,7 @@ final class F02PublicCatalogMySqlTest extends TestCase
             'internal_code' => 'LOT-'.strtoupper(bin2hex(random_bytes(3))), 'manufacturer_lot' => null,
             'expiry_date' => null, 'manufactured_date' => null, 'blocked' => false, 'block_reason' => null,
             'version' => 1, 'created_at' => now(), 'updated_at' => now()]);
-        DB::table('stock_balances')->insert(['lot_id' => $lotId,
+        DB::table('stock_balances')->insert(['lot_id' => $lotId, 'sku_id' => $skuId,
             'released_qty' => $overrides['released'] ?? 0, 'quarantine_qty' => 0, 'blocked_qty' => 0,
             'reserved_qty' => $overrides['reserved'] ?? 0, 'version' => 1,
             'created_at' => now(), 'updated_at' => now()]);

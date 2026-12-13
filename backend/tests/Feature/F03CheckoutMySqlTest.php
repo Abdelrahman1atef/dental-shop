@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Identity\Customer\CustomerFirebaseAuth;
 use App\Identity\Customer\FirebasePrincipal;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -303,17 +304,76 @@ final class F03CheckoutMySqlTest extends TestCase
         self::assertSame(0, DB::table('orders')->count());
     }
 
-    public function test_a_batch_tracked_sku_cannot_be_ordered(): void
+    public function test_a_batch_tracked_sku_with_no_stock_is_refused_at_placement(): void
     {
-        // Quoted while untracked, then the catalogue says otherwise before the
-        // buyer presses the button: the placement has to notice, not trust the
-        // quote it issued a moment ago.
-        $sku = $this->cartWith(['quantity' => 1]);
+        // This test used to assert 422 STOCK_TRACKING_UNSUPPORTED: a batch-tracked SKU could not be ordered at all,
+        // because there was no way to hold stock for it. The refusal is gone and the assertion is flipped on purpose,
+        // so the reason it existed is not lost: what refuses a tracked line now is having nothing to hold.
+        // A tracked SKU with no lot and no balance row: the cart can hold it, and the quote can price it, but there
+        // is nothing on a shelf to hold.
+        $sku = $this->cartWith(['quantity' => 1], tracking: 'batch');
         $token = $this->quote();
-        DB::table('skus')->where('id', $sku)->update(['tracking_mode' => 'batch']);
 
-        $this->place($token)->assertStatus(422)->assertJsonPath('code', 'STOCK_TRACKING_UNSUPPORTED');
+        $this->place($token)->assertStatus(409)->assertJsonPath('code', 'INSUFFICIENT_STOCK');
         self::assertSame(0, DB::table('orders')->count());
+        self::assertSame(0, DB::table('reservations')->count());
+    }
+
+    public function test_a_batch_tracked_sku_is_ordered_from_its_earliest_lot_and_the_hold_is_taken(): void
+    {
+        $sku = $this->cartWith(['quantity' => 2], tracking: 'batch');
+        $later = $this->lot($sku, '2027-06-01', 5);
+        $sooner = $this->lot($sku, '2027-01-01', 5);
+
+        $this->place($this->quote())->assertStatus(201);
+
+        $held = DB::table('reservations')->where('sku_id', $sku)->first();
+        self::assertSame((string) $sooner, (string) $held->lot_id, 'first expired, first out');
+        self::assertSame(2, (int) $held->quantity);
+        self::assertSame(2, (int) DB::table('stock_balances')->where('lot_id', $sooner)->value('reserved_qty'));
+        self::assertSame(0, (int) DB::table('stock_balances')->where('lot_id', $later)->value('reserved_qty'));
+    }
+
+    public function test_a_cancel_gives_the_hold_back_and_says_so(): void
+    {
+        $sku = $this->cartWith(['quantity' => 3]);
+        $orderId = (string) $this->place($this->quote())->assertStatus(201)->json('data.order.id');
+        self::assertSame(3, (int) DB::table('stock_balances')->where('sku_id', $sku)->value('reserved_qty'));
+
+        // F04-API-004 is POST, not DELETE: the cancel is a command with a body, not a removal.
+        $this->post('/api/v1/orders/'.$orderId.'/cancel',
+            ['reason' => 'changed my mind'],
+            $this->headers(['HTTP_IF_MATCH' => '"order-'.$orderId.'-v1"',
+                'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()]))->assertOk();
+
+        self::assertSame(0, (int) DB::table('stock_balances')->where('sku_id', $sku)->value('reserved_qty'));
+        self::assertSame('released', DB::table('reservations')->where('sku_id', $sku)->value('status'));
+        $audit = json_decode((string) DB::table('audit_events')->where('event_type', 'orders.cancelled_by_customer')
+            ->value('safe_metadata'), true, flags: JSON_THROW_ON_ERROR);
+        self::assertTrue($audit['stock_released']);
+    }
+
+    public function test_an_online_hold_expires_in_the_fifteen_minutes_the_decision_names(): void
+    {
+        // Nothing else in the suite reads `expires_at`, so without this a change back to a day would stay green:
+        // DR-GAP14-COD-001 decides fifteen minutes for the online payment reservation and forbids inventing a
+        // substitute deadline, and this is the assertion that holds it.
+        $orderId = $this->transferOrder();
+
+        $expires = DB::table('reservations')->where('order_id', $orderId)->value('expires_at');
+        self::assertNotNull($expires, 'an online hold must carry the window it lapses on');
+        $placedAt = Carbon::parse((string) DB::table('orders')->where('id', $orderId)->value('created_at'));
+        self::assertEqualsWithDelta(15.0, (float) $placedAt->diffInMinutes(Carbon::parse((string) $expires), false),
+            1.0, 'the online hold is fifteen minutes from placement');
+    }
+
+    public function test_a_cash_hold_carries_no_timer(): void
+    {
+        // Cash reserves at confirmation and is released by a cancel, a delivery failure or a return, never by a clock.
+        $this->cartWith(['quantity' => 1]);
+        $orderId = (string) $this->place($this->quote())->assertStatus(201)->json('data.order.id');
+
+        self::assertNull(DB::table('reservations')->where('order_id', $orderId)->value('expires_at'));
     }
 
     public function test_a_transfer_order_takes_one_screenshot(): void
@@ -366,15 +426,32 @@ final class F03CheckoutMySqlTest extends TestCase
         $this->upload('999999999', (string) Str::uuid())->assertStatus(404);
     }
 
-    public function test_a_batch_tracked_cart_gets_no_quote(): void
+    public function test_a_batch_tracked_cart_is_quoted_because_a_quote_reserves_nothing(): void
     {
+        // Flipped from "gets no quote": the preview used to refuse a tracked line because placement did too. The
+        // quote reserves nothing, so the only thing that can refuse a tracked line is having no stock to hold, and
+        // that is answered at placement.
         $this->cartWith(['quantity' => 1], tracking: 'batch');
 
         $preview = $this->preview()->assertOk()->json('data');
 
-        self::assertFalse($preview['can_place_order'], 'The preview must not promise a quote the placement refuses.');
-        self::assertNull($preview['quote_token']);
-        self::assertSame(['STOCK_TRACKING_UNSUPPORTED'], array_column($preview['issues'], 'code'));
+        self::assertTrue($preview['can_place_order']);
+        self::assertIsString($preview['quote_token']);
+        self::assertSame([], $preview['issues']);
+    }
+
+    /** A lot with a released balance, for a batch-tracked SKU. */
+    private function lot(string $skuId, string $expiry, int $released): string
+    {
+        $lotId = (string) DB::table('lots')->insertGetId(['created_at' => now(), 'updated_at' => now(),
+            'sku_id' => $skuId, 'internal_code' => 'LOT-'.Str::upper(Str::random(12)),
+            'manufacturer_lot' => 'M-'.Str::upper(Str::random(6)), 'expiry_date' => $expiry,
+            'manufactured_date' => null, 'blocked' => 0, 'block_reason' => null, 'version' => 1]);
+        DB::table('stock_balances')->insert(['created_at' => now(), 'updated_at' => now(), 'sku_id' => $skuId,
+            'lot_id' => $lotId, 'released_qty' => $released, 'quarantine_qty' => 0, 'blocked_qty' => 0,
+            'reserved_qty' => 0, 'version' => 1]);
+
+        return $lotId;
     }
 
     public function test_an_expired_quote_is_refused(): void
@@ -529,13 +606,23 @@ final class F03CheckoutMySqlTest extends TestCase
         $categoryId = DB::table('categories')->insertGetId(['name_ar' => 'تصنيف', 'name_en' => 'Category',
             'active' => true, 'version' => 1, 'created_at' => now(), 'updated_at' => now()]);
 
-        return (string) DB::table('skus')->insertGetId(['category_id' => $categoryId,
+        $id = (string) DB::table('skus')->insertGetId(['category_id' => $categoryId,
             'sku_code' => 'SKU-'.Str::upper(Str::random(8)), 'public_id' => (string) Str::ulid(),
             'name_ar' => 'منتج', 'name_en' => 'Product', 'pack_variant' => 'box',
             'tracking_mode' => $tracking, 'expiry_required' => false,
             'publication_status' => $published ? 'published' : 'draft',
             'seed_batch' => 'seed-2026-12-12', 'current_price' => $price, 'currency' => 'EGP', 'version' => 1,
             'created_at' => now(), 'updated_at' => now()]);
+        if ($tracking === 'untracked') {
+            // An untracked SKU's stock is one aggregate balance row with no lot, which is what the seed writes and
+            // what placement reserves against. A tracked SKU gets its stock through lots, so the test that needs
+            // some adds them itself.
+            DB::table('stock_balances')->insert(['created_at' => now(), 'updated_at' => now(), 'sku_id' => $id,
+                'lot_id' => null, 'released_qty' => 500, 'quarantine_qty' => 0, 'blocked_qty' => 0,
+                'reserved_qty' => 0, 'version' => 1]);
+        }
+
+        return $id;
     }
 
     private function fakeFirebase(): void

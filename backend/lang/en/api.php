@@ -22,6 +22,7 @@ return [
     'CANCEL_WINDOW_CLOSED' => 'The cancellation window for this order has closed. Contact the shop if you still need it cancelled.',
     'FILE_TOO_LARGE' => 'The request exceeds the permitted size.',
     'UNSUPPORTED_MEDIA_TYPE' => 'Unsupported media type.',
+    'INSUFFICIENT_STOCK' => 'Not enough stock for :sku: :requested asked, :available available.',
     'VALIDATION_ERROR' => 'The submitted data is invalid.',
     'PRECONDITION_REQUIRED' => 'A resource precondition is required.',
     'RATE_LIMIT_EXCEEDED' => 'Too many requests.',

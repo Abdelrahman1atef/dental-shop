@@ -4,6 +4,7 @@ namespace App\Orders;
 
 use App\Checkout\CheckoutProjection;
 use App\Idempotency\IdempotencyGuard;
+use App\Inventory\StockReservationService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -88,6 +89,7 @@ final class AdminOrderService
                     $verified = $order->payment_state === 'paid';
                     $refundState = $verified ? 'owed' : 'none';
                     $refundAmount = $verified ? (string) $order->grand_total : null;
+                    $released = app(StockReservationService::class)->release((string) $order->id);
                     DB::table('orders')->where('id', $order->id)->update([
                         'order_state' => 'cancelled',
                         'refund_state' => $refundState,
@@ -102,9 +104,9 @@ final class AdminOrderService
                         'payment_state' => (string) $order->payment_state,
                         'refund_state' => $refundState,
                         'refund_owed_amount' => $refundAmount,
-                        // No order holds stock yet; the release joins this transaction when
-                        // reservation and depletion land, and the flag turns true with it.
-                        'stock_released' => false,
+                        // The holds go back in the same transaction as the cancel, so a cancelled order
+                        // never leaves stock held for it.
+                        'stock_released' => $released > 0,
                         'reason' => $reason,
                         'evidence_id' => $evidenceId,
                     ]);

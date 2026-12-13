@@ -127,9 +127,10 @@ Artisan::command('catalog:seed-preview', function (PreviewCatalog $catalog): int
     app(AdminIdentity::class)->ensureSynthetic();
     $created = $catalog->seed();
     $this->info($created['skus'] === 0 && $created['categories'] === 0 && $created['images'] === 0
+        && $created['stock_rows'] === 0
         ? 'The preview catalogue is already seeded; nothing was added.'
-        : sprintf('Seeded %d categor(ies), %d SKUs and %d placeholder image(s) (%d SKUs already present).',
-            $created['categories'], $created['skus'], $created['images'], $created['existing']));
+        : sprintf('Seeded %d categor(ies), %d SKUs, %d placeholder image(s) and %d stock row(s) (%d SKUs already present).',
+            $created['categories'], $created['skus'], $created['images'], $created['stock_rows'], $created['existing']));
 
     return 0;
 })->purpose('Seed the synthetic preview catalogue so a signed-in owner sees a shop');
