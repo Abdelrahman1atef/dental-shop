@@ -110,8 +110,9 @@ const detail: ProductDetail = {
 
 function renderPage(
   id = "11",
-  onAddToCart = vi.fn(async (skuId: string) => {
+  onAddToCart = vi.fn(async (skuId: string, quantity: number) => {
     void skuId;
+    void quantity;
     return undefined;
   }),
 ) {
@@ -347,7 +348,7 @@ it("says a product it cannot find is not in the catalogue", async () => {
   expect(await screen.findByText(/not in the catalogue/i)).toBeTruthy();
 });
 
-it("shows the primary image large and the rest in the order the API sent them", async () => {
+it("shows one picture at a time and the rest as the gallery's thumbnails", async () => {
   await english();
   vi.spyOn(catalogApi, "product").mockResolvedValue({
     status: 200,
@@ -368,21 +369,116 @@ it("shows the primary image large and the rest in the order the API sent them", 
 
   renderPage();
 
-  const primary = (await screen.findByAltText(
+  const frame = (await screen.findByAltText(
     "Nitrile gloves",
   )) as HTMLImageElement;
-  expect(primary.getAttribute("src")).toBe(
-    "https://cdn.example.test/p/11-1.jpg",
-  );
+  expect(frame.getAttribute("src")).toBe("https://cdn.example.test/p/11-1.jpg");
 
-  const rest = [...document.querySelectorAll(".shop-product-images img")].map(
-    (node) => node.getAttribute("src"),
-  );
-  // Order is the API's: the second image stays second.
-  expect(rest).toEqual([
+  // Every picture is a thumbnail, in the order the API sent them, because the strip is the
+  // gallery's control rather than a list of the leftovers.
+  const thumbs = [
+    ...document.querySelectorAll<HTMLButtonElement>(".shop-product-thumb"),
+  ];
+  expect(
+    thumbs.map((node) => node.querySelector("img")?.getAttribute("src")),
+  ).toEqual([
+    "https://cdn.example.test/p/11-1.jpg",
     "https://cdn.example.test/p/11-2.jpg",
     "https://cdn.example.test/p/11-3.jpg",
   ]);
+  expect(thumbs[0].getAttribute("aria-pressed")).toBe("true");
+
+  fireEvent.click(thumbs[1]);
+
+  expect(
+    (screen.getByAltText("Nitrile gloves") as HTMLImageElement).getAttribute(
+      "src",
+    ),
+  ).toBe("https://cdn.example.test/p/11-2.jpg");
+  expect(thumbs[1].getAttribute("aria-pressed")).toBe("true");
+  expect(thumbs[0].getAttribute("aria-pressed")).toBe("false");
+});
+
+it("says which choice the disabled add button is waiting for", async () => {
+  await english();
+  vi.spyOn(catalogApi, "product").mockResolvedValue({
+    status: 200,
+    body: { status: true, message: "", data: detail },
+    etag: '"product-1-abc"',
+  } as never);
+
+  renderPage();
+
+  // The product has sizes and none is chosen. A grey button with no reason is the dead end this
+  // page used to be, so the page names the axis that is still open.
+  const hint = await screen.findByTestId("missing-choice");
+  expect(hint.textContent).toBe("Choose the Size");
+  expect(
+    (screen.getByRole("button", { name: /add to cart/i }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+});
+
+it("adds the quantity the stepper holds", async () => {
+  await english();
+  // One axis, so choosing it is a whole combination and the button becomes live: the quantity is
+  // the only thing left to decide.
+  const oneAxis = {
+    ...detail,
+    variants: [
+      variant("31", ["S", "صغير"], ["Blue", "أزرق"], {
+        option_values: [
+          variant("31", ["S", "صغير"], ["Blue", "أزرق"]).option_values[0],
+        ],
+      }),
+      variant("32", ["M", "وسط"], ["Blue", "أزرق"], {
+        option_values: [
+          variant("32", ["M", "وسط"], ["Blue", "أزرق"]).option_values[0],
+        ],
+        current_price: "185.00",
+        in_stock: true,
+      }),
+    ],
+  };
+  vi.spyOn(catalogApi, "product").mockResolvedValue({
+    status: 200,
+    body: { status: true, message: "", data: oneAxis },
+    etag: '"product-1-abc"',
+  } as never);
+  const onAddToCart = renderPage();
+
+  fireEvent.click(await screen.findByRole("button", { name: "M" }));
+  fireEvent.click(screen.getByRole("button", { name: "One more" }));
+  fireEvent.click(screen.getByRole("button", { name: "One more" }));
+  expect(screen.getByTestId("product-quantity").textContent).toBe("3");
+  fireEvent.click(screen.getByRole("button", { name: /add to cart/i }));
+
+  await waitFor(() => expect(onAddToCart).toHaveBeenCalled());
+  expect(onAddToCart.mock.calls[0][1]).toBe(3);
+});
+
+it("offers the chosen variant's code as one tap, and says when it is copied", async () => {
+  await english();
+  const writeText = vi.fn(async () => undefined);
+  Object.defineProperty(navigator, "clipboard", {
+    value: { writeText },
+    configurable: true,
+  });
+  vi.spyOn(catalogApi, "product").mockResolvedValue({
+    status: 200,
+    body: { status: true, message: "", data: detail },
+    etag: '"product-1-abc"',
+  } as never);
+  renderPage();
+
+  fireEvent.click(await screen.findByRole("button", { name: "M" }));
+  fireEvent.click(screen.getByRole("button", { name: "Blue" }));
+  fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+
+  // The code is what the quick order on the home screen asks for, so it is offered rather than
+  // left for him to select and retype off a phone screen.
+  expect(await screen.findByRole("button", { name: "Copied" })).toBeTruthy();
+  expect(writeText.mock.calls).toEqual([["GLV-M-Blue"]]);
 });
 
 it("shows no image block at all on a product that carries no image", async () => {

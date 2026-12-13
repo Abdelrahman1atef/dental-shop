@@ -27,7 +27,7 @@ import { StorefrontChrome } from "@/core/ui/StorefrontChrome";
 export function ProductPage({
   onAddToCart,
 }: {
-  onAddToCart: (skuId: string) => Promise<unknown>;
+  onAddToCart: (skuId: string, quantity: number) => Promise<unknown>;
 }) {
   const { id } = useParams();
   const { i18n } = useTranslation();
@@ -39,12 +39,19 @@ export function ProductPage({
   const [selection, setSelection] = useState<Record<string, string>>({});
   const [adding, setAdding] = useState(false);
   const [added, setAdded] = useState(false);
+  // The picture the buyer is looking at, and the quantity they asked for. Both are the page's own
+  // state: neither is a fact about the catalogue.
+  const [activeImage, setActiveImage] = useState(0);
+  const [quantity, setQuantity] = useState(1);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
     setProduct(null);
     setError(null);
     setSelection({});
+    setActiveImage(0);
+    setQuantity(1);
     if (id === undefined) {
       setError("missing");
       return () => controller.abort();
@@ -116,6 +123,25 @@ export function ProductPage({
   const selected = variantFor(product.variants, selection);
   const complete = axes.every((axis) => selection[axis.code] !== undefined);
   const action = cartAction(selected ?? product);
+  /**
+   * What the buyer still has to choose before the button will add anything.
+   *
+   * The button is disabled until a variant is chosen, and a disabled control with no reason is the
+   * dead end this page used to be: it names the axis that is still open instead of going grey.
+   */
+  const missing =
+    selected !== undefined || axes.length === 0
+      ? null
+      : (() => {
+          const open = axes.find((axis) => selection[axis.code] === undefined);
+          return open === undefined
+            ? t(
+                "That combination is not in the catalogue.",
+                "هذه التركيبة غير موجودة في المتجر.",
+              )
+            : t(`Choose the ${open.name[0]}`, `اختر ${open.name[1]}`);
+        })();
+
   const stock = availability(selected ?? product);
   const range = priceRange(product.price_from, product.price_to);
   const price =
@@ -154,20 +180,37 @@ export function ProductPage({
       >
         {product.images.length > 0 && (
           <div className="shop-product-media">
+            {/*
+             * One picture at a time with the rest as thumbnails, which is the prototype's gallery.
+             * Stacking them full width put a second screen of placeholder between the buyer and the
+             * price, and gave no way to look at the other angles at all.
+             */}
             <img
-              src={product.images[0].url}
+              className="shop-product-main"
+              src={product.images[activeImage]?.url ?? product.images[0].url}
               alt={
-                (ar ? product.images[0].alt_ar : product.images[0].alt_en) ??
+                (ar
+                  ? product.images[activeImage]?.alt_ar
+                  : product.images[activeImage]?.alt_en) ??
                 (ar ? product.name_ar : product.name_en)
               }
             />
             {product.images.length > 1 && (
-              // The rest in the order the API sent them: no gallery, no zoom,
-              // no thumbnails. The design phase decides how they are shown.
               <ul className="shop-product-images">
-                {product.images.slice(1).map((image) => (
+                {product.images.map((image, index) => (
                   <li key={image.id}>
-                    <img src={image.url} alt="" loading="lazy" />
+                    <button
+                      type="button"
+                      className="shop-product-thumb"
+                      aria-pressed={index === activeImage}
+                      aria-label={t(
+                        `Picture ${index + 1}`,
+                        `الصورة ${index + 1}`,
+                      )}
+                      onClick={() => setActiveImage(index)}
+                    >
+                      <img src={image.url} alt="" loading="lazy" />
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -242,7 +285,25 @@ export function ProductPage({
               ) ?? t("Not listed", "غير محدد")}
             </dd>
             <dt>{t("Code", "الرمز")}</dt>
-            <dd>{selected?.sku_code ?? t("Choose an option", "اختر خيارًا")}</dd>
+            <dd>
+              {selected?.sku_code ?? t("Choose an option", "اختر خيارًا")}
+              {/* The code is what he types into the quick order on the home screen, so the page
+                  offers it as one tap rather than a selection to retype. */}
+              {selected !== undefined && (
+                <button
+                  type="button"
+                  className="shop-copy"
+                  onClick={() => {
+                    void navigator.clipboard
+                      ?.writeText(selected.sku_code)
+                      .then(() => setCopied(true))
+                      .catch(() => setCopied(false));
+                  }}
+                >
+                  {copied ? t("Copied", "تم النسخ") : t("Copy", "نسخ")}
+                </button>
+              )}
+            </dd>
             <dt>{t("Availability", "التوفر")}</dt>
             <dd>
               <span className={`shop-badge shop-badge-${stock.kind}`}>
@@ -257,21 +318,57 @@ export function ProductPage({
             )}
           </dl>
 
-          <button
-            type="button"
-            className="button-primary shop-buy"
-            disabled={action.kind !== "add" || selected === undefined || adding}
-            onClick={() => {
-              if (selected === undefined) return;
-              setAdding(true);
-              setAdded(false);
-              void onAddToCart(selected.id)
-                .then(() => setAdded(true))
-                .finally(() => setAdding(false));
-            }}
-          >
-            {t(action.label[0], action.label[1])}
-          </button>
+          {/*
+           * The stepper and the add button are one row, as the prototype has them. A disabled button
+           * that does not say what is missing is a dead end on a phone: the buyer sees a grey control
+           * and no reason, so the label names the choice that is still open.
+           */}
+          <div className="shop-buyrow">
+            <div className="shop-stepper">
+              <button
+                type="button"
+                aria-label={t("One fewer", "أقل بواحد")}
+                disabled={quantity <= 1}
+                onClick={() =>
+                  setQuantity((current) => Math.max(1, current - 1))
+                }
+              >
+                −
+              </button>
+              <span aria-live="polite" data-testid="product-quantity">
+                {quantity}
+              </span>
+              <button
+                type="button"
+                aria-label={t("One more", "أكثر بواحد")}
+                onClick={() => setQuantity((current) => current + 1)}
+              >
+                +
+              </button>
+            </div>
+            <button
+              type="button"
+              className="button-primary shop-buy"
+              disabled={
+                action.kind !== "add" || selected === undefined || adding
+              }
+              onClick={() => {
+                if (selected === undefined) return;
+                setAdding(true);
+                setAdded(false);
+                void onAddToCart(selected.id, quantity)
+                  .then(() => setAdded(true))
+                  .finally(() => setAdding(false));
+              }}
+            >
+              {t(action.label[0], action.label[1])}
+            </button>
+          </div>
+          {selected === undefined && missing !== null && (
+            <p className="shop-product-hint" data-testid="missing-choice">
+              {missing}
+            </p>
+          )}
           {added && (
             <p role="status">
               {t("Added to the cart.", "تمت الإضافة إلى السلة.")}{" "}
