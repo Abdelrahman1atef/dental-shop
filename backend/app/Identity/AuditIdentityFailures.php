@@ -15,9 +15,20 @@ final class AuditIdentityFailures
 {
     public function __construct(private readonly AdminIdentity $identity) {}
 
+    /**
+     * The operations that must be reachable before an owner exists: signing in, and nothing else.
+     *
+     * They are exempt from the reachability guard because the guard's outside-testing branch requires a seeded owner,
+     * and an owner is exactly what these operations exist to create. Everything else is asked the question once, here,
+     * before its controller runs.
+     */
+    private const PRE_OWNER = ['login'];
+
     public function handle(Request $request, Closure $next): Response
     {
-        $this->identity->ensureSynthetic();
+        if (! in_array($request->route()?->getActionMethod(), self::PRE_OWNER, true)) {
+            $this->identity->ensureSynthetic();
+        }
         try {
             $response = $next($request);
         } catch (Throwable $error) {
