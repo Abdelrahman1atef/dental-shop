@@ -79,10 +79,10 @@
     "po_line_source",
     "po_owner_decision",
     "po_commitment",
+    "landed_cost_document",
+    "receipt_pricing_cost",
     "receipt_source_document",
     "qc_inspection_record",
-    "lot_hold_reason",
-    "landed_cost_document",
-    "receipt_pricing_cost"
+    "lot_hold_reason"
   ]
 }

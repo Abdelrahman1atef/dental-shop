@@ -10,6 +10,8 @@
  * file and `AdminIdentity::sessionInventory()` disagree, which is what makes regenerating it part of
  * adding an operation rather than something to remember.
  */
+use App\Identity\AdminIdentity;
+
 require __DIR__.'/../../vendor/autoload.php';
 
-echo json_encode(App\Identity\AdminIdentity::sessionInventory(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n";
+echo json_encode(AdminIdentity::sessionInventory(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n";

@@ -90,28 +90,35 @@ const sessionWith = (access: Record<string, Record<string, unknown>>) => ({
   },
 });
 
-it.each([
+type SessionField = "read_operations" | "write_operations";
+const sessionOperationRows: Array<{
+  bucket: "catalog" | "purchasing";
+  field: SessionField;
+  id: string;
+}> = [
   ...inventory.catalog_read_operations.map((id) => ({
-    bucket: "catalog",
-    field: "read_operations",
+    bucket: "catalog" as const,
+    field: "read_operations" as const,
     id,
   })),
   ...inventory.catalog_write_operations.map((id) => ({
-    bucket: "catalog",
-    field: "write_operations",
+    bucket: "catalog" as const,
+    field: "write_operations" as const,
     id,
   })),
   ...inventory.purchasing_read_operations.map((id) => ({
-    bucket: "purchasing",
-    field: "read_operations",
+    bucket: "purchasing" as const,
+    field: "read_operations" as const,
     id,
   })),
   ...inventory.purchasing_write_operations.map((id) => ({
-    bucket: "purchasing",
-    field: "write_operations",
+    bucket: "purchasing" as const,
+    field: "write_operations" as const,
     id,
   })),
-])(
+];
+
+it.each(sessionOperationRows)(
   "decodes the $bucket session operation $id the server can emit",
   async ({ bucket, field, id }) => {
     const catalog = {

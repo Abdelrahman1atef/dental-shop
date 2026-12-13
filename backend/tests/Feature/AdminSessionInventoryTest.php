@@ -41,6 +41,15 @@ final class AdminSessionInventoryTest extends TestCase
         }
     }
 
+    public function test_every_evidence_type_has_a_grant_rule_in_the_same_order(): void
+    {
+        $rules = (new \ReflectionClass(AdminIdentity::class))->getReflectionConstant('EVIDENCE_GRANT_RULES');
+        self::assertNotFalse($rules, 'The evidence grant table must exist for this test to mean anything.');
+        // The projection iterates the type list and looks each rule up, so the two must agree in both
+        // directions: a type without a rule is never offered, and a rule without a type is never read.
+        self::assertSame(AdminIdentity::PROCUREMENT_EVIDENCE_TYPES, array_keys($rules->getValue()));
+    }
+
     public function test_no_operation_is_both_a_read_and_a_write(): void
     {
         $inventory = AdminIdentity::sessionInventory();

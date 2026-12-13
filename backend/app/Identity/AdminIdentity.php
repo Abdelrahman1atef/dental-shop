@@ -19,10 +19,81 @@ final class AdminIdentity
 {
     private const CATALOG_STAGE_B_READ = ['F02-API-026', 'F14-API-023', 'F14-API-024'];
 
-    /** Every procurement evidence type the projection can offer, which is the closed set a client may pick from. */
+    /**
+     * Every procurement evidence type the projection can offer, in the order it reports them.
+     *
+     * The projection iterates this list and looks each type's grant rule up in EVIDENCE_GRANT_RULES, so a
+     * type added here without a rule fails loudly instead of being offered to nobody for ever, and a rule
+     * for a type that is not here fails the same way.
+     */
     public const PROCUREMENT_EVIDENCE_TYPES = ['distributor_terms', 'quote_terms', 'quote_quality',
-        'po_line_source', 'po_owner_decision', 'po_commitment', 'receipt_source_document',
-        'qc_inspection_record', 'lot_hold_reason', 'landed_cost_document', 'receipt_pricing_cost'];
+        'po_line_source', 'po_owner_decision', 'po_commitment', 'landed_cost_document',
+        'receipt_pricing_cost', 'receipt_source_document', 'qc_inspection_record', 'lot_hold_reason'];
+
+    /**
+     * The grant behind each evidence type: `[operation, source permissions, parent operations, owner only,
+     * all permissions required]`. One row per type and operation, so this table says exactly what three
+     * separate loops used to say.
+     */
+    private const EVIDENCE_GRANT_RULES = [
+        'distributor_terms' => [
+            ['F14-API-034', ['PERM-05', 'F07-API-002'], []],
+            ['F14-API-035', ['PERM-05', 'F07-API-002'], []],
+            ['F14-API-036', ['PERM-05', 'F07-API-002'], ['F07-API-002']],
+        ],
+        'quote_terms' => [
+            ['F14-API-034', ['PERM-05', 'F07-API-007'], []],
+            ['F14-API-035', ['PERM-05', 'F07-API-007'], []],
+            ['F14-API-036', ['PERM-05', 'F07-API-007'], ['F07-API-007']],
+        ],
+        'quote_quality' => [
+            ['F14-API-034', ['PERM-05', 'F07-API-007'], []],
+            ['F14-API-035', ['PERM-05', 'F07-API-007'], []],
+            ['F14-API-036', ['PERM-05', 'F07-API-007'], ['F07-API-007']],
+        ],
+        'po_line_source' => [
+            ['F14-API-034', ['PERM-06', 'F07-API-011'], []],
+            ['F14-API-035', ['PERM-06', 'F07-API-011'], []],
+            ['F14-API-036', ['PERM-06', 'F07-API-011'], ['F07-API-011']],
+        ],
+        'po_owner_decision' => [
+            ['F14-API-034', ['PERM-07', 'F07-API-011'], [], true],
+            ['F14-API-035', ['PERM-07', 'F07-API-011'], [], true],
+            ['F14-API-036', ['PERM-07', 'F07-API-011'], ['F07-API-011'], true],
+        ],
+        // Either source permission is sufficient within one active role;
+        // currentPurchasingGrant keeps that OR from crossing role rows.
+        'po_commitment' => [
+            ['F14-API-034', ['PERM-06', 'PERM-07'], ['F07-API-011']],
+            ['F14-API-035', ['PERM-06', 'PERM-07'], ['F07-API-011']],
+            ['F14-API-036', ['PERM-06', 'PERM-07'], ['F07-API-011']],
+        ],
+        // Landed cost evidence is staged by whoever may capture a cost and read
+        // back by whoever may list costs; neither reuses the quote permissions.
+        'landed_cost_document' => [
+            ['F14-API-034', ['PERM-F07-LANDED-COST-WRITE', 'F07-API-018'], []],
+            ['F14-API-035', ['PERM-F07-LANDED-COST-WRITE', 'F07-API-018'], []],
+            ['F14-API-036', ['PERM-F07-LANDED-COST-WRITE', 'F07-API-018'], ['F07-API-018']],
+        ],
+        'receipt_pricing_cost' => [
+            ['F14-API-034', ['PERM-F02-RECEIPT-PRICING-COST'], ['F02-API-032', 'F06-API-005'], true],
+        ],
+        'receipt_source_document' => [
+            ['F14-API-034', ['PERM-F06-EVIDENCE-STAGE', 'PERM-08'], ['F06-API-006'], false, true],
+            ['F14-API-035', ['PERM-F06-EVIDENCE-READ', 'PERM-08'], ['F06-API-005'], false, true],
+            ['F14-API-036', ['PERM-F06-EVIDENCE-READ', 'PERM-08'], ['F06-API-005'], false, true],
+        ],
+        'qc_inspection_record' => [
+            ['F14-API-034', ['PERM-F06-EVIDENCE-STAGE', 'PERM-09'], ['F06-API-007'], false, true],
+            ['F14-API-035', ['PERM-F06-EVIDENCE-READ', 'PERM-08'], ['F06-API-005'], false, true],
+            ['F14-API-036', ['PERM-F06-EVIDENCE-READ', 'PERM-08'], ['F06-API-005'], false, true],
+        ],
+        // A hold reason is staged and read back, and is never offered as completion evidence.
+        'lot_hold_reason' => [
+            ['F14-API-034', ['PERM-F06-EVIDENCE-STAGE', 'PERM-09'], ['F06-API-008'], false, true],
+            ['F14-API-035', ['PERM-F06-EVIDENCE-READ', 'PERM-08'], ['F06-API-002'], false, true],
+        ],
+    ];
 
     /** The stage-A catalogue operations the session projection splits into reads and writes. */
     private const CATALOG_STAGE_A_READ = ['F02-API-007', 'F02-API-008', 'F02-API-011', 'F02-API-012'];
@@ -147,7 +218,7 @@ final class AdminIdentity
 
     /**
      * The purchasing operations the projection reports as reads. Everything else in
-     * PURCHASING_SOURCE_PERMISSIONS is a write, except the ones held fail-closed below.
+     * PURCHASING_SOURCE_PERMISSIONS is a write, except the one held fail-closed below.
      */
     private const PURCHASING_READ = ['F06-API-001', 'F06-API-002', 'F06-API-004', 'F06-API-005',
         'F06-API-023', 'F06-API-010', 'F06-API-011', 'F06-API-016', 'F06-API-017',
@@ -550,62 +621,28 @@ final class AdminIdentity
 
     private function procurementEvidenceProjection(stdClass $user, bool $mfaValid): array
     {
-        if (! $mfaValid) {
-            return ['F14-API-034' => [], 'F14-API-035' => [], 'F14-API-036' => []];
-        }
-        $types = [
-            'distributor_terms' => ['PERM-05', 'F07-API-002'],
-            'quote_terms' => ['PERM-05', 'F07-API-007'],
-            'quote_quality' => ['PERM-05', 'F07-API-007'],
-            'po_line_source' => ['PERM-06', 'F07-API-011'],
-            'po_owner_decision' => ['PERM-07', 'F07-API-011'],
-            // Either source permission is sufficient within one active role;
-            // currentPurchasingGrant keeps that OR from crossing role rows.
-            'po_commitment' => [['PERM-06', 'PERM-07'], 'F07-API-011'],
-            // Landed cost evidence is staged by whoever may capture a cost and read
-            // back by whoever may list costs; neither reuses the quote permissions.
-            'landed_cost_document' => ['PERM-F07-LANDED-COST-WRITE', 'F07-API-018'],
-        ];
         $result = ['F14-API-034' => [], 'F14-API-035' => [], 'F14-API-036' => []];
-        foreach ($types as $type => [$permissions, $parentRead]) {
-            // The nested form documents an OR set. Flatten it before the grant
-            // check while preserving its same-active-role boundary.
-            if (isset($permissions[0]) && is_array($permissions[0])) {
-                $permissions = $permissions[0];
+        if (! $mfaValid) {
+            return $result;
+        }
+        foreach (self::PROCUREMENT_EVIDENCE_TYPES as $type) {
+            $rules = self::EVIDENCE_GRANT_RULES[$type] ?? null;
+            if ($rules === null) {
+                // A type with no rule would be offered to nobody and nothing would fail. Say so instead.
+                throw new RuntimeException('No grant rule for procurement evidence type '.$type.'.');
             }
-            foreach (['F14-API-034', 'F14-API-035'] as $op) {
-                if ($this->currentPurchasingGrant($user, $op, (array) $permissions, [], $type === 'po_owner_decision')) {
-                    $result[$op][] = $type;
+            foreach ($rules as $rule) {
+                if (! array_key_exists($rule[0], $result)) {
+                    throw new RuntimeException('Evidence type '.$type.' names unknown operation '.$rule[0].'.');
+                }
+                if ($this->currentPurchasingGrant($user, $rule[0], $rule[1], $rule[2], $rule[3] ?? false, $rule[4] ?? false)) {
+                    $result[$rule[0]][] = $type;
                 }
             }
-            if ($this->currentPurchasingGrant($user, 'F14-API-036', (array) $permissions, [$parentRead],
-                $type === 'po_owner_decision')) {
-                $result['F14-API-036'][] = $type;
-            }
         }
-
-        if ($this->currentPurchasingGrant($user, 'F14-API-034', ['PERM-F02-RECEIPT-PRICING-COST'],
-            ['F02-API-032', 'F06-API-005'], true)) {
-            $result['F14-API-034'][] = 'receipt_pricing_cost';
-        }
-
-        $f06Types = [
-            'receipt_source_document' => ['PERM-08', 'F06-API-006', 'F06-API-005'],
-            'qc_inspection_record' => ['PERM-09', 'F06-API-007', 'F06-API-005'],
-            'lot_hold_reason' => ['PERM-09', 'F06-API-008', 'F06-API-002'],
-        ];
-        foreach ($f06Types as $type => [$writePermission, $parentWrite, $parentRead]) {
-            if ($this->currentPurchasingGrant($user, 'F14-API-034', ['PERM-F06-EVIDENCE-STAGE', $writePermission],
-                [$parentWrite], false, true)) {
-                $result['F14-API-034'][] = $type;
-            }
-            if ($this->currentPurchasingGrant($user, 'F14-API-035', ['PERM-F06-EVIDENCE-READ', 'PERM-08'],
-                [$parentRead], false, true)) {
-                $result['F14-API-035'][] = $type;
-            }
-            if ($this->currentPurchasingGrant($user, 'F14-API-036', ['PERM-F06-EVIDENCE-READ', 'PERM-08'],
-                [$parentRead], false, true) && $type !== 'lot_hold_reason') {
-                $result['F14-API-036'][] = $type;
+        foreach (array_keys(self::EVIDENCE_GRANT_RULES) as $type) {
+            if (! in_array($type, self::PROCUREMENT_EVIDENCE_TYPES, true)) {
+                throw new RuntimeException('Evidence type '.$type.' has a rule but is not in the known list.');
             }
         }
 
@@ -959,28 +996,26 @@ final class AdminIdentity
     }
 
     /**
-     * Every operation id and evidence type the session projection above can emit, grouped as it emits them.
+     * Every operation id and evidence type the session projection can emit, grouped as it emits them.
      *
      * The web client validates the shape of an operation id rather than a fixed membership list, so an
-     * additive id cannot cost an owner their session. This inventory is what proves that: a test feeds
-     * every id here through the client decoder, and a second test fails when the projection grows an id
-     * that this list does not name. `admin-web/src/test/adminSessionInventory.json` is generated from this
-     * method by `backend/tests/Support/export_session_inventory.php`.
+     * additive id cannot cost an owner their session. This inventory is what proves that: a client test
+     * decodes every id here, and `AdminSessionInventoryTest` fails when the committed export and this method
+     * disagree. `admin-web/src/test/adminSessionInventory.json` is generated from it by
+     * `backend/tests/Support/export_session_inventory.php`.
      *
      * @return array<string, list<string>>
      */
     public static function sessionInventory(): array
     {
-        $purchasingWrite = array_values(array_diff(array_keys(self::PURCHASING_SOURCE_PERMISSIONS),
-            self::PURCHASING_READ, self::PURCHASING_SKIPPED));
-
         return [
             'catalog_read_operations' => array_values(array_unique(array_merge(
                 self::CATALOG_STAGE_A_READ, self::CATALOG_STAGE_B_READ))),
             'catalog_write_operations' => array_values(array_unique(array_merge(
                 self::CATALOG_STAGE_A_WRITE, self::CATALOG_STAGE_B_WRITE, ['F02-API-031']))),
             'purchasing_read_operations' => array_values(array_unique(self::PURCHASING_READ)),
-            'purchasing_write_operations' => $purchasingWrite,
+            'purchasing_write_operations' => array_values(array_diff(array_keys(self::PURCHASING_SOURCE_PERMISSIONS),
+                self::PURCHASING_READ, self::PURCHASING_SKIPPED)),
             'evidence_types' => self::PROCUREMENT_EVIDENCE_TYPES,
         ];
     }
