@@ -43,7 +43,6 @@ because a reader will look for an order state that does not exist.
 | `pick_exceptions` | `pick_pack_line_id` or `reservation_id`, `reason`, `evidence_id` NULL, `created_at` | a short, damaged or invalid lot pauses the pick without splitting it or substituting silently |
 | `pick_reversals` | `pick_pack_line_id`, `reason`, `evidence_id` NULL, `created_at` | append-only, pre-handover only, and the reservation stays protected until the reversal is resolved |
 | `shipments` | `order_id` unique, `carrier_code`, `carrier_reference`, `handover_at`, `evidence_id`, `dispatched_by`, `created_at` | one full validated shipment per order; the row is the record of the physical handover |
-| `orders.seed_batch` | `VARCHAR(60) NULL`, following `skus.seed_batch` | the demo order the preview seeds has to be marked as demo somewhere, and `orders` has no such column: without it a seeded confirmed order reads as a real sale in the owner's orders list. The admin order list shows the marker beside it |
 
 Every check constraint that can be expressed in the schema belongs in it: `quantity > 0`, the FK to `reservations`, the
 FK to `lots`, and the FK to `orders`. A rule enforced only in PHP is a rule the next writer can skip.
@@ -105,13 +104,24 @@ transaction would hold row locks for the length of somebody else's HTTP request.
 transaction, unknown booking is not a duplicate" is satisfied by there being no booking in this slice; when there is
 one, it wraps this transaction rather than joining it.
 
-## The handover evidence needs a document type
+## The handover evidence needs a document type, on two tables
 
-`F05-API-009` takes an `evidence_id`, and `procurement_evidence_staging` only accepts the document types its CHECK
-names. The slice therefore needs a migration that adds `dispatch_handover` to that CHECK, in the shape
-`2026_12_09_000002` and `2026_12_10_000001` use: read the live clause, drop the constraint, add it back with the new
-value. It must append to the clause it finds rather than writing out a list, because a hardcoded list is how a value an
-earlier feature depends on gets dropped.
+`F05-API-009` takes an `evidence_id`, and a document type is only accepted where a CHECK names it. There are two such
+CHECKs and both have to learn `dispatch_handover`: `procurement_evidence_staging` under `procurement_staging_type_check`,
+and `document_evidence` under `document_evidence_type_check`. `2026_12_10_000001` alters both with the same value list
+for exactly this reason, and a value added only to staging stages fine and then fails when the document row is written.
+
+The shape those precedents use, and the shape this slice follows, is read, assert, then write:
+
+1. Read the live clause out of `information_schema.CHECK_CONSTRAINTS`.
+2. Assert the types this feature depends on are there and the new value is not, in the precedents' own form:
+   `abort_unless(str_contains($clause, '<a type an earlier feature needs>') && ! str_contains($clause, 'dispatch_handover'), 409)`.
+   That assertion is what makes the migration safe: without it, a clause that had already lost a value would be
+   rewritten without it and nothing would say so.
+3. Drop the constraint and add it back with the full list, by hand, as `2026_12_09_000002` and `2026_12_10_000001` do.
+
+The precedents do not append blindly, and neither does this one: the hand-written list is the record of what the column
+accepts, and the assertion in the middle is what keeps it complete.
 
 ## Refusals
 
@@ -143,6 +153,22 @@ how two screens end up telling the owner different things about one state:
 - **A pick line for another order's reservation.** 404, and no line is written.
 - **A pick quantity above the reservation.** Refused, and the balance is untouched.
 - **Dispatch without evidence.** Refused before any write.
+
+## The delta against S01 that the demo order needs
+
+`orders` is an approved table, and `F04-API-010 GET /admin/orders` is an approved operation whose response is
+`L(AdminOrder)`. Adding `orders.seed_batch` is therefore a controlled delta on both, not a private detail of the seed,
+and it is declared here the way this repo declares one: a named change, the reason, and the acceptance it needs of its
+own.
+
+| Change | Shape | Why |
+|---|---|---|
+| `orders.seed_batch` | `VARCHAR(60) NULL`, following `skus.seed_batch` | a seeded order has to be distinguishable from a real sale. `orders` has no column for it and the row is otherwise indistinguishable: same states, same totals, same customer shape |
+| `F04-API-010 GET /admin/orders` response | each `AdminOrder` gains the marker, null for a real order | the owner's orders list is where a demo order would otherwise read as a sale. A marker the list does not show is a column nobody reads |
+| `F04-API-011 GET /admin/orders/{id}` response | the same marker | the detail screen shows the same row as the list, and a marker that appears in one and not the other is worse than neither |
+
+Like the nullable-lot columns in `F06_SALE_DEPLETION_PROPOSED.md`, this is a declared schema and contract delta and
+needs its own acceptance before the code that writes it lands.
 
 ## Seed
 
