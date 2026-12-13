@@ -80,7 +80,7 @@ approved document already defines and this document adds nothing to it.
 | `F14-API-039` | GET | /admin/delivery-coverage | `{}` | `DeliveryCoverage` — 200 |
 | `F14-API-040` | PUT | /admin/delivery-coverage | — | `DeliveryCoverage` — 200 |
 | `F14-API-041` | GET | /admin/settings/storefront-text | `{}` | `AdminStorefrontText` — 200 |
-| `F14-API-042` | PATCH | /admin/settings/storefront-text | `{payment_option:{code,destination?,instructions?,is_enabled?,sort_order?}} \| {refund_policy:s8000}` | `AdminStorefrontText` — 200 |
+| `F14-API-042` | PATCH | /admin/settings/storefront-text | `{payment_option:{code,destination?,instructions?,is_enabled?,sort_order?}} \| {refund_policy:s8000}` — exactly one of the two, never both | `AdminStorefrontText` — 200 |
 | `F14-API-043` | PATCH | /admin/prices/seed | `{sku_id:id,price:money,reason:s200}` | `SeedPrice` — 200 |
 
 **The `F14-API-043` request and response, stated here because the identifier had to be chosen.** It takes `{sku_id:id,price:money,reason:s200}` and returns `SeedPrice` `{id,sku_code,price,previous_price,reason,version}`. `sku_id` is the SKU's public id, the same identifier `F02-API-012` and `F02-API-014` carry in their paths and the one the SKU's ETag is built from, so the screen that shows a price can edit it without learning a second identifier. `price` is a money string as `DECIMAL(14,2)` stores it, and `reason` is what he typed. A SKU with no `seed_batch` is refused with 409 `INVALID_STATE_TRANSITION`: a price with no approval record behind it is the thing F10 exists to prevent, so the pilot route reaches seeded rows only.
