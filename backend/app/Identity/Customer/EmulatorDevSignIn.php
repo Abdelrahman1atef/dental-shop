@@ -27,18 +27,23 @@ final class EmulatorDevSignIn implements DevSignIn
         $body = ['email' => $email, 'password' => $password, 'returnSecureToken' => true];
         $this->post($base.'signUp?key=emulator', $body);
         $signedIn = $this->post($base.'signInWithPassword?key=emulator', $body);
-        abort_unless($signedIn->successful() && is_string($signedIn->json('idToken')), 503,
-            'The Auth emulator refused the local sign-in account.');
+        abort_unless($signedIn->successful() && is_string($signedIn->json('idToken'))
+            && is_string($signedIn->json('localId')), 503, 'The Auth emulator refused the local sign-in account.');
 
         // The emulator creates accounts unverified, and the customer policy refuses an
         // unverified principal with 403 EMAIL_VERIFICATION_REQUIRED. Marking it verified
-        // and signing in again is what makes the token carry the claim the policy reads.
-        $updated = $this->post($base.'update?key=emulator',
-            ['idToken' => (string) $signedIn->json('idToken'), 'emailVerified' => true]);
-        // Discarding this answer would return an unverified token and let the failure
-        // surface as the same 403 on the next request with nothing in the log, which is
-        // the shape this whole change exists to remove.
-        abort_unless($updated->successful(), 503, 'The Auth emulator did not verify the local sign-in account.');
+        // through the user's own endpoint does not take: it answers 200 and leaves the
+        // flag false, which is measured rather than guessed. The admin endpoint is the
+        // one that applies it, and the token has to be issued after it, because the claim
+        // the policy reads is baked into the token.
+        $project = (string) config('customer_identity.project_id');
+        abort_if($project === '', 500, 'The local sign-in needs FIREBASE_PROJECT_ID.');
+        $updated = $this->post('http://'.$host.'/identitytoolkit.googleapis.com/v1/projects/'.$project.'/accounts:update',
+            ['localId' => (string) $signedIn->json('localId'), 'emailVerified' => true],
+            ['Authorization' => 'Bearer owner']);
+        abort_unless($updated->successful() && $updated->json('emailVerified') === true, 503,
+            'The Auth emulator did not verify the local sign-in account.');
+
         $verified = $this->post($base.'signInWithPassword?key=emulator', $body);
         abort_unless($verified->successful() && is_string($verified->json('idToken')), 503,
             'The Auth emulator refused the local sign-in account.');
@@ -46,11 +51,14 @@ final class EmulatorDevSignIn implements DevSignIn
         return (string) $verified->json('idToken');
     }
 
-    /** @param array<string,mixed> $body */
-    private function post(string $url, array $body): Response
+    /**
+     * @param  array<string,mixed>  $body
+     * @param  array<string,string>  $headers
+     */
+    private function post(string $url, array $body, array $headers = []): Response
     {
         try {
-            return Http::acceptJson()->connectTimeout(2)->timeout(5)->post($url, $body);
+            return Http::acceptJson()->withHeaders($headers)->connectTimeout(2)->timeout(5)->post($url, $body);
         } catch (ConnectionException $exception) {
             Log::warning('The Auth emulator did not answer the local sign-in.', ['url' => $url]);
             abort(503, 'The Auth emulator did not answer.');
