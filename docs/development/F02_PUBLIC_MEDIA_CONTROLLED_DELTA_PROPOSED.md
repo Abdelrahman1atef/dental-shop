@@ -58,7 +58,7 @@ in the list, for the same reason its image is not.
 
 ## Caching
 
-`Cache-Control: public, max-age=300` with a strong `ETag` derived from the stored object. The bytes behind
+`Cache-Control: max-age=300, public` with a strong `ETag` derived from the stored object. The bytes behind
 a URL change only when the owner replaces the image, which changes the storage key, so the validator is
 stable and a conditional request answers `304`. Five minutes is short enough that a replaced photograph
 stops being served quickly and long enough that a grid does not re-fetch on every scroll.

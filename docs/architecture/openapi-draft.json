@@ -13710,7 +13710,7 @@
               "Cache-Control": {
                 "required": true,
                 "schema": {
-                  "const": "public, max-age=300"
+                  "const": "max-age=300, public"
                 }
               },
               "ETag": {
@@ -13748,7 +13748,7 @@
               "Cache-Control": {
                 "required": true,
                 "schema": {
-                  "const": "public, max-age=300"
+                  "const": "max-age=300, public"
                 }
               },
               "ETag": {

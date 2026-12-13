@@ -442,7 +442,7 @@ final class F02PublicCatalogMySqlTest extends TestCase
 
         $image = $this->get(self::BASE.'/skus/'.$sku.'/images/'.$first)
             ->assertOk()->assertHeader('Content-Type', 'image/png')
-            ->assertHeader('Cache-Control', 'public, max-age=300')
+            ->assertHeader('Cache-Control', 'max-age=300, public')
             ->assertHeader('X-Content-Type-Options', 'nosniff');
         self::assertNotEmpty($image->getContent());
         $etag = (string) $image->headers->get('ETag');

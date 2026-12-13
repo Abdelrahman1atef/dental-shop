@@ -129,7 +129,9 @@ final class PublicCatalogController
         abort_unless($row !== null, 404);
 
         $etag = '"media-'.$row->id.'-'.substr(hash('sha256', (string) $row->storage_key), 0, 16).'"';
-        $headers = ['Cache-Control' => 'public, max-age=300', 'ETag' => $etag,
+        // Symfony recomputes the directive list from what it parses, so the value written here is
+        // the value a client receives: `max-age=300, public`, in that order.
+        $headers = ['Cache-Control' => 'max-age=300, public', 'ETag' => $etag,
             'X-Content-Type-Options' => 'nosniff'];
         if (in_array($etag, $request->getETags(), true)) {
             return response('', 304, $headers);
