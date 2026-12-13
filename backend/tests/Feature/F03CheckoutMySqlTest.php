@@ -313,7 +313,7 @@ final class F03CheckoutMySqlTest extends TestCase
         $sku = $this->cartWith(['quantity' => 1], tracking: 'batch');
         $token = $this->quote();
 
-        $this->place($token)->assertStatus(409)->assertJsonPath('code', 'STOCK_INSUFFICIENT');
+        $this->place($token)->assertStatus(409)->assertJsonPath('code', 'INSUFFICIENT_STOCK');
         self::assertSame(0, DB::table('orders')->count());
         self::assertSame(0, DB::table('reservations')->count());
     }
@@ -321,7 +321,6 @@ final class F03CheckoutMySqlTest extends TestCase
     public function test_a_batch_tracked_sku_is_ordered_from_its_earliest_lot_and_the_hold_is_taken(): void
     {
         $sku = $this->cartWith(['quantity' => 2], tracking: 'batch');
-        DB::table('skus')->where('id', $sku)->update(['min_remaining_days' => null]);
         $later = $this->lot($sku, '2027-06-01', 5);
         $sooner = $this->lot($sku, '2027-01-01', 5);
 

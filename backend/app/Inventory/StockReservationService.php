@@ -38,7 +38,7 @@ final class StockReservationService
             if ($sku === null) {
                 throw new RuntimeException('A placed line names a SKU that does not exist: '.$line['sku_id']);
             }
-            $written += $this->reserveLine($orderId, $line, (string) $sku->sku_code, $sku->tracking_mode, $expiresAt);
+            $written += $this->reserveLine($orderId, $line, (string) $sku->sku_code, $expiresAt);
         }
 
         return $written;
@@ -76,12 +76,13 @@ final class StockReservationService
      * The balance rows a line may be held against, in the order they should be taken: a tracked SKU's eligible lots
      * earliest expiry first, an untracked SKU's single aggregate row.
      *
-     * A lot is eligible when it is not blocked, has not expired, and keeps the SKU's own shelf-life rule. The rule is
-     * applied here rather than in the pick screen because a lot the shop will not ship should not be held either.
+     * A lot is eligible when it is not blocked and has not expired, which is the same predicate the listing's in-stock
+     * filter uses. Nothing else is applied here: a shelf-life rule that refused a lot at placement but still counted it
+     * in the listing would refuse a SKU the catalogue offers.
      *
      * @return list<object>
      */
-    private function eligibleBalances(string $skuId, ?int $minRemainingDays): array
+    private function eligibleBalances(string $skuId): array
     {
         $today = CarbonImmutable::now('UTC')->toDateString();
         $rows = DB::table('stock_balances')
@@ -92,42 +93,23 @@ final class StockReservationService
                     $tracked->where('lots.blocked', 0);
                 });
             })
+            // First expired, first out, and every placement takes the same rows in the same order, so two placements
+            // cannot deadlock by locking the same two lots from opposite ends.
             ->orderByRaw('CASE WHEN lots.expiry_date IS NULL THEN 1 ELSE 0 END')
             ->orderBy('lots.expiry_date')->orderBy('stock_balances.lot_id')->orderBy('stock_balances.id')
             ->lockForUpdate()
             ->get(['stock_balances.id', 'stock_balances.lot_id', 'stock_balances.released_qty',
                 'stock_balances.reserved_qty', 'stock_balances.version', 'lots.expiry_date']);
 
-        return $rows->filter(function (object $row) use ($today, $minRemainingDays): bool {
-            if ($row->lot_id === null) {
-                return true;
-            }
-            if ($row->expiry_date !== null && (string) $row->expiry_date < $today) {
-                return false;
-            }
-            // The SKU's own shelf-life rule: a lot that expires inside the window the shop promises is not one it
-            // will ship, so it is not one it should hold either.
-            if ($minRemainingDays !== null && $row->expiry_date !== null
-                && CarbonImmutable::parse((string) $row->expiry_date)
-                    ->lessThan(CarbonImmutable::now('UTC')->addDays($minRemainingDays))) {
-                return false;
-            }
-
-            return true;
-        })->values()->all();
+        return $rows->filter(static fn (object $row): bool => $row->lot_id === null
+            || $row->expiry_date === null || (string) $row->expiry_date >= $today)->values()->all();
     }
 
     /** @param array{order_line_id: string, sku_id: string, quantity: int} $line */
-    private function reserveLine(string $orderId, array $line, string $skuCode, string $trackingMode,
-        ?string $expiresAt): int
+    private function reserveLine(string $orderId, array $line, string $skuCode, ?string $expiresAt): int
     {
         $quantity = (int) $line['quantity'];
-        $minRemainingDays = null;
-        if ($trackingMode === 'batch') {
-            $minRemainingDays = DB::table('skus')->where('id', $line['sku_id'])->value('min_remaining_days');
-            $minRemainingDays = $minRemainingDays === null ? null : (int) $minRemainingDays;
-        }
-        $balances = $this->eligibleBalances($line['sku_id'], $minRemainingDays);
+        $balances = $this->eligibleBalances($line['sku_id']);
         $available = 0;
         foreach ($balances as $balance) {
             $available += max(0, (int) $balance->released_qty - (int) $balance->reserved_qty);
@@ -157,8 +139,10 @@ final class StockReservationService
                 'order_line_id' => $line['order_line_id'], 'sku_id' => $line['sku_id'],
                 'lot_id' => $balance->lot_id, 'quantity' => $take, 'status' => self::HELD,
                 'expires_at' => $expiresAt,
-                // One hold per line per balance row: a replayed placement cannot take the same stock twice.
-                'operation_key' => 'order:'.$orderId.':line:'.$line['order_line_id'].':balance:'.$balance->id,
+                // One hold per line per lot, in the design's own shape: a replayed placement cannot take the same
+                // stock twice. An untracked SKU has no lot, and 0 is the key its aggregate row takes.
+                'operation_key' => 'order:'.$orderId.':line:'.$line['order_line_id'].':lot:'
+                    .($balance->lot_id ?? '0'),
                 'committed_at' => null, 'released_at' => null]);
             $remaining -= $take;
             $written++;

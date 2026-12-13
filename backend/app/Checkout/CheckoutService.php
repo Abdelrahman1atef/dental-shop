@@ -212,9 +212,6 @@ final class CheckoutService
                 'delivery_state' => 'not_dispatched',
                 'confirmed_at' => $cash ? $now : null,
                 'self_cancel_until' => $cash ? $now->copy()->addMinutes(30) : null,
-                // The hold's own deadline, separate from the cash window: a transfer is a same-day act, and a day is
-                // generous. The buyer's right to cancel is a different clock and is unchanged.
-                'payment_due_at' => $cash ? null : $now->copy()->addHours(24),
                 'subtotal' => $view['subtotal'], 'discount_total' => '0.00',
                 'tax_total' => null, 'delivery_fee' => null, 'grand_total' => $view['subtotal'],
                 'currency' => 'EGP',
@@ -247,15 +244,17 @@ final class CheckoutService
             // The holds are taken in the same transaction as the order, the lines and the cart: a placement that
             // cannot hold its stock is not a placement. The deadline is the hold's own, not the cancel window.
             try {
+                // DR-GAP14-COD-001: the online payment reservation is fifteen minutes; cash reserves at confirmation
+                // and carries no hold-expiry timer, so its hold has no deadline to lapse on.
                 app(StockReservationService::class)->reserve($orderId, $lines,
-                    $cash ? $now->copy()->addMinutes(30)->toDateTimeString() : $now->copy()->addHours(24)->toDateTimeString());
+                    $cash ? null : $now->copy()->addMinutes(15)->toDateTimeString());
             } catch (StockShortage $shortage) {
                 // The whole placement is refused, naming the line: a partial hold leaves the buyer with an order the
                 // shop cannot fill and no way to tell which line caused it.
                 abort(response()->json(['status' => false,
-                    'message' => __('api.STOCK_INSUFFICIENT', ['sku' => $shortage->skuCode,
+                    'message' => __('api.INSUFFICIENT_STOCK', ['sku' => $shortage->skuCode,
                         'requested' => $shortage->requested, 'available' => $shortage->available]),
-                    'code' => 'STOCK_INSUFFICIENT', 'data' => null], 409)->header('Cache-Control', 'no-store'));
+                    'code' => 'INSUFFICIENT_STOCK', 'data' => null], 409)->header('Cache-Control', 'no-store'));
             }
 
             DB::table('carts')->where('id', $cart->id)->update(['state' => 'ordered',

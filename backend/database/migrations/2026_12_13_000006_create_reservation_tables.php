@@ -11,8 +11,9 @@ use Illuminate\Support\Facades\DB;
  * nullable and both tables gain `sku_id`, so a tracked SKU keeps one row per lot and an untracked SKU has exactly one.
  * S01 stays baseline evidence and is not edited.
  *
- * `orders.payment_due_at` is the transfer hold's deadline and is deliberately not `self_cancel_until`: one column
- * meaning two things is how the next person gets this wrong.
+ * The hold's window lives on `reservations.expires_at`, which S01 already defines: fifteen minutes for an online
+ * order per DR-GAP14-COD-001, and nothing for cash, which reserves at confirmation with no timer. No order column
+ * carries a second deadline.
  */
 return new class extends Migration
 {
@@ -23,7 +24,11 @@ return new class extends Migration
             .'SET stock_balances.sku_id = lots.sku_id');
         DB::statement('ALTER TABLE stock_balances MODIFY sku_id BIGINT UNSIGNED NOT NULL');
         DB::statement('ALTER TABLE stock_balances MODIFY lot_id BIGINT UNSIGNED NULL');
-        DB::statement('ALTER TABLE stock_balances ADD UNIQUE KEY stock_balances_sku_lot_unique (sku_id,lot_id)');
+        // `UNIQUE (sku_id, lot_id)` would allow two aggregate rows for one SKU, because MySQL treats NULLs as
+        // distinct. The generated key makes the pair comparable, so the database refuses the second row itself.
+        DB::statement('ALTER TABLE stock_balances ADD COLUMN lot_key BIGINT UNSIGNED '
+            .'GENERATED ALWAYS AS (COALESCE(lot_id, 0)) STORED');
+        DB::statement('ALTER TABLE stock_balances ADD UNIQUE KEY stock_balances_sku_lot_unique (sku_id,lot_key)');
         DB::statement('ALTER TABLE stock_balances ADD CONSTRAINT stock_balances_sku_foreign '
             .'FOREIGN KEY (sku_id) REFERENCES skus(id) ON DELETE RESTRICT');
 
@@ -55,8 +60,6 @@ return new class extends Migration
             ) ENGINE=InnoDB
             SQL);
 
-        DB::statement('ALTER TABLE orders ADD COLUMN payment_due_at DATETIME(6) NULL DEFAULT NULL '
-            .'AFTER self_cancel_until');
     }
 
     public function down(): void
@@ -65,10 +68,10 @@ return new class extends Migration
             throw new LogicException('Reservation history prevents a destructive rollback.');
         }
         DB::statement('DROP TABLE `reservations`');
-        DB::statement('ALTER TABLE orders DROP COLUMN payment_due_at');
         DB::statement('ALTER TABLE stock_balances DROP FOREIGN KEY stock_balances_sku_foreign');
         DB::statement('ALTER TABLE stock_balances DROP INDEX stock_balances_sku_lot_unique');
         DB::statement('ALTER TABLE stock_balances MODIFY lot_id BIGINT UNSIGNED NOT NULL');
+        DB::statement('ALTER TABLE stock_balances DROP COLUMN lot_key');
         DB::statement('ALTER TABLE stock_balances DROP COLUMN sku_id');
     }
 };
