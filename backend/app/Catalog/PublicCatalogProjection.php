@@ -2,6 +2,7 @@
 
 namespace App\Catalog;
 
+use App\Inventory\LotShelfLife;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -286,7 +287,7 @@ final class PublicCatalogProjection
             OR (skus.tracking_mode = 'batch' AND (SELECT COALESCE(SUM(stock_balances.released_qty - stock_balances.reserved_qty), 0)
                 FROM lots INNER JOIN stock_balances ON stock_balances.lot_id = lots.id
                 WHERE lots.sku_id = skus.id AND lots.blocked = 0
-                  AND (lots.expiry_date IS NULL OR lots.expiry_date >= ?)) > 0)";
+                  AND ".LotShelfLife::sql().") > 0)";
         $today = Carbon::now('UTC')->toDateString();
         if ($wanted) {
             $query->whereRaw($sql, [$today]);
@@ -312,7 +313,7 @@ final class PublicCatalogProjection
                 OR (skus.tracking_mode = 'batch' AND (SELECT COALESCE(SUM(stock_balances.released_qty - stock_balances.reserved_qty), 0)
                     FROM lots INNER JOIN stock_balances ON stock_balances.lot_id = lots.id
                     WHERE lots.sku_id = skus.id AND lots.blocked = 0
-                      AND (lots.expiry_date IS NULL OR lots.expiry_date >= ?)) > 0)))";
+                      AND ".LotShelfLife::sql().") > 0)))";
         $today = Carbon::now('UTC')->toDateString();
         if ($wanted) {
             $query->whereRaw($sql, [$today]);
@@ -361,11 +362,9 @@ final class PublicCatalogProjection
 
         $available = DB::table('lots')
             ->join('stock_balances', 'stock_balances.lot_id', '=', 'lots.id')
+            ->join('skus', 'skus.id', '=', 'lots.sku_id')
             ->where('lots.sku_id', $row->id)->where('lots.blocked', false)
-            ->where(function ($query): void {
-                $query->whereNull('lots.expiry_date')
-                    ->orWhere('lots.expiry_date', '>=', Carbon::now('UTC')->toDateString());
-            })
+            ->whereRaw(LotShelfLife::sql(), [Carbon::now('UTC')->toDateString()])
             ->selectRaw('COALESCE(SUM(stock_balances.released_qty - stock_balances.reserved_qty), 0) AS available')
             ->value('available');
 

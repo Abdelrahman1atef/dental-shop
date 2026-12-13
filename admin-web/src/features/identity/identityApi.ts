@@ -110,6 +110,7 @@ const session = z.object({
       .object({
         read_operations: z.array(z.string().regex(/^F06-API-(00[1245]|023)$/)),
         write_operations: z.array(z.string().regex(/^F06-API-00[678]$/)),
+        can_release: z.boolean().optional(),
         evidence_read_types: z
           .array(
             z.enum([

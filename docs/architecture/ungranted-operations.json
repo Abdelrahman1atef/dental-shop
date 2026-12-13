@@ -86,10 +86,6 @@
       "reason": "no grant migration names the code, and PurchasingAuthorization refuses the owner on this F06 operation, so the operation answers 403 to the owner",
       "slice": "F06 inventory and stock counts: F06_STAGE_02/03/04_PREREQUISITES_PROPOSED.md"
     },
-    "F06-API-007": {
-      "reason": "no grant migration names the code, and PurchasingAuthorization refuses the owner on this F06 operation, so the operation answers 403 to the owner",
-      "slice": "F06 inventory and stock counts: F06_STAGE_02/03/04_PREREQUISITES_PROPOSED.md"
-    },
     "F06-API-008": {
       "reason": "no grant migration names the code, and PurchasingAuthorization refuses the owner on this F06 operation, so the operation answers 403 to the owner",
       "slice": "F06 inventory and stock counts: F06_STAGE_02/03/04_PREREQUISITES_PROPOSED.md"

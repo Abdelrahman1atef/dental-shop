@@ -136,7 +136,7 @@ export type QCInput = {
   items: Array<{
     line_id: string;
     quantity: number;
-    result: "reject" | "block";
+    result: "release" | "reject" | "block";
     reason: string;
     evidence_id?: string;
   }>;
@@ -216,7 +216,7 @@ export const receivingApi = {
                 z.strictObject({
                   line_id: id,
                   quantity: qty,
-                  result: z.enum(["reject", "block"]),
+                  result: z.enum(["release", "reject", "block"]),
                   reason: z.string().trim().min(1).max(500),
                   evidence_id: id.optional(),
                 }),

@@ -882,6 +882,49 @@ final class ProcurementQuotesMySqlTest extends TestCase
         $this->assertSame(array_reverse($lotIdsDefault), $lotIdsAsc);
     }
 
+    public function test_owner_releases_an_inspected_quantity_once_with_typed_evidence(): void
+    {
+        [$poId, $poLineId] = $this->committedReceivingOrder(5);
+        $po = $this->exchange('GET', self::BASE.'/receiving/purchase-orders/'.$poId)->assertOk();
+        $stage = fn (string $type): string => (string) $this->multipart('POST', self::BASE.'/procurement-evidence/staging',
+            ['document_type' => $type], UploadedFile::fake()->createWithContent('proof.pdf', self::validPdf()),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated()->json('data.id');
+        $receipt = $this->exchange('POST', self::BASE.'/receipts', ['purchase_order_id' => $poId,
+            'source_document_id' => $stage('receipt_source_document'), 'received_at' => now('UTC')->subSecond()->format('Y-m-d\\TH:i:s\\Z'),
+            'items' => [['po_line_id' => $poLineId, 'received_qty' => 5]]],
+            ['HTTP_IF_MATCH' => $po->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $id = (string) $receipt->json('data.id');
+        $line = (string) $receipt->json('data.items.0.id');
+        $path = self::BASE.'/receipts/'.$id.'/qc';
+        $body = ['items' => [['line_id' => $line, 'quantity' => 2, 'result' => 'release']]];
+        $headers = ['HTTP_IF_MATCH' => $receipt->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()];
+        $this->exchange('POST', $path, $body, $headers)->assertUnprocessable();
+        $body['items'][0]['evidence_id'] = $stage('qc_inspection_record');
+        $ownerCookies = $this->cookies;
+        $this->loginStaff(['PERM-09', 'F06-API-007', 'PERM-F06-OWNER-RELEASE']);
+        $this->exchange('POST', $path, $body, $headers)->assertForbidden();
+        $this->cookies = $ownerCookies;
+        $released = $this->exchange('POST', $path, $body, $headers)->assertOk()->assertJsonPath('data.items.0.qc_summary.accepted_qty', 2);
+        $this->exchange('POST', $path, $body, $headers)->assertOk()->assertExactJson($released->json());
+        $qc = DB::table('qc_records')->where('receipt_line_id', $line)->first();
+        $this->assertSame($this->ownerId, (string) $qc->inspected_by);
+        $movement = DB::table('stock_movements')->where('source_type', 'qc_record')->where('source_id', $qc->id)->get();
+        $this->assertCount(1, $movement);
+        $this->assertSame(2, (int) $movement->first()->released_delta);
+        $this->assertSame(-2, (int) $movement->first()->quarantine_delta);
+        $this->assertSame($this->ownerId, (string) $movement->first()->actor_admin_id);
+        $role = DB::table('admin_roles')->where('code', 'owner')->first();
+        $codes = json_decode($role->permission_codes, true, flags: JSON_THROW_ON_ERROR);
+        DB::table('admin_roles')->where('id', $role->id)->update([
+            'permission_codes' => json_encode(array_values(array_diff($codes, ['PERM-F06-OWNER-RELEASE'])), JSON_THROW_ON_ERROR),
+        ]);
+        try {
+            $this->exchange('POST', $path, $body, $headers)->assertForbidden();
+        } finally {
+            DB::table('admin_roles')->where('id', $role->id)->update(['permission_codes' => $role->permission_codes]);
+        }
+    }
+
     public function test_f06_qc_projection_is_truthful_and_replay_returns_the_original_safe_result(): void
     {
         [$poId, $poLineId] = $this->committedReceivingOrder(5);
