@@ -86,12 +86,13 @@ test("a guest fills a cart, signs in, keeps the address, and places an order the
   // band and the quick-order panel. Rather than assert a layout that is mid-change, the spec asks the API
   // for the seeded code and opens that product's page. The purchase is what this test is for; the shape of
   // the home is a screen test's business, and it has its own.
-  await expect(
-    page.getByRole("heading", { level: 1 }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await capture(page, "home");
   const found = await page.request.get("/api/v1/catalog/skus?code=GLV-NIT-M");
-  expect(found.ok(), `the catalogue refused the code lookup: ${found.status()}`).toBe(true);
+  expect(
+    found.ok(),
+    `the catalogue refused the code lookup: ${found.status()}`,
+  ).toBe(true);
   const body = await found.json();
   expect(
     body.pagination.total,
@@ -99,7 +100,10 @@ test("a guest fills a cart, signs in, keeps the address, and places an order the
   ).toBe(1);
   // The product page takes the product group, not the SKU: the SKU the code names is one variant of it.
   const productId = body.data[0].product_group_id;
-  expect(productId, "the seeded SKU must belong to a product group").toBeTruthy();
+  expect(
+    productId,
+    "the seeded SKU must belong to a product group",
+  ).toBeTruthy();
   await page.goto(`/product/${productId}`);
 
   // 2. The product page. Add is disabled until a variant is chosen, which is the
