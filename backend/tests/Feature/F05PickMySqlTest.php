@@ -130,8 +130,13 @@ final class F05PickMySqlTest extends TestCase
         // The state a request that is still running leaves behind: the record exists and is not completed yet. The
         // answer has to be "your other request is still running", not the state conflict a hand-rolled check gives,
         // because the order is confirmed and the caller would be told the wrong thing about why it was refused.
+        // The hash is the guard's own, computed the same way it computes it, so this row is a genuine in-flight record
+        // for this request rather than a row that only looks like one.
+        $hash = hash('sha256', json_encode(['F05-API-003', ['input' => ['order_id' => $orderId,
+            'items' => [['reservation_id' => $reservationId, 'quantity' => 1]]],
+            'etag' => '"order-'.$orderId.'-v'.$orderVersion.'"']], JSON_THROW_ON_ERROR));
         DB::table('idempotency_records')->insert(['actor_scope' => 'admin:'.$this->ownerId, 'operation' => 'F05-API-003',
-            'request_key' => $key, 'request_hash' => hash('sha256', 'in-flight'), 'state' => 'processing',
+            'request_key' => $key, 'request_hash' => $hash, 'state' => 'processing',
             'created_at' => now(), 'updated_at' => now()]);
 
         $this->refused($orderId, [['reservation_id' => $reservationId, 'quantity' => 1]], $orderVersion,
