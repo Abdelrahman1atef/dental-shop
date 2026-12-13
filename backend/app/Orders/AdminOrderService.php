@@ -2,9 +2,9 @@
 
 namespace App\Orders;
 
-use App\Inventory\StockReservationService;
 use App\Checkout\CheckoutProjection;
 use App\Idempotency\IdempotencyGuard;
+use App\Inventory\StockReservationService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;

@@ -2,8 +2,8 @@
 
 namespace App\Orders;
 
-use App\Inventory\StockReservationService;
 use App\Idempotency\IdempotencyGuard;
+use App\Inventory\StockReservationService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;

@@ -4,10 +4,10 @@ namespace App\Checkout;
 
 use App\Cart\CartOwner;
 use App\Cart\CartProjection;
-use App\Inventory\StockReservationService;
-use App\Inventory\StockShortage;
 use App\Cart\CartService;
 use App\Idempotency\IdempotencyGuard;
+use App\Inventory\StockReservationService;
+use App\Inventory\StockShortage;
 use App\Settings\DeliveryCoverageProjection;
 use App\Settings\StorefrontTextProjection;
 use Illuminate\Http\UploadedFile;

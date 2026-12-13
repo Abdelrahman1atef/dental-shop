@@ -2,7 +2,6 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
-use LogicException;
 
 /**
  * Holds, and the aggregate stock row an untracked SKU needs to have one.
@@ -63,7 +62,7 @@ return new class extends Migration
     public function down(): void
     {
         if (DB::table('reservations')->exists()) {
-            throw new LogicException('Reservation history prevents a destructive rollback.');
+            throw new \LogicException('Reservation history prevents a destructive rollback.');
         }
         DB::statement('DROP TABLE `reservations`');
         DB::statement('ALTER TABLE orders DROP COLUMN payment_due_at');
