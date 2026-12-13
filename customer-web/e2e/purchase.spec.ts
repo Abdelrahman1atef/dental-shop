@@ -16,6 +16,23 @@ import { expect, test, type Page } from "@playwright/test";
 const PRODUCT_NAME = /Nitrile gloves|جوانتي نيتريل/;
 const ORDER_NUMBER = /ORD-[0-9A-Z]{26}/;
 
+/**
+ * What the screens look like, captured on the way through the flow.
+ *
+ * These land under `test-results/`, which the workflow already uploads on every run
+ * (`if: always()`), so a green run hands back the pictures as well as a red one. They
+ * are the only visual evidence of the storefront that exists: PHP is not in every
+ * agent's environment, so "verified by DOM assertions" stops being the best answer.
+ */
+const SCREENSHOT_DIR = "test-results/screenshots";
+
+async function capture(page: Page, name: string): Promise<void> {
+  await page.screenshot({
+    path: `${SCREENSHOT_DIR}/${name}.png`,
+    fullPage: true,
+  });
+}
+
 async function signInAsDevCustomer(
   page: Page,
   baseURL: string | undefined,
@@ -40,6 +57,7 @@ test("a guest fills a cart, signs in, keeps the address, and places an order the
   await page.goto("/");
   const product = page.getByRole("link", { name: PRODUCT_NAME }).first();
   await expect(product).toBeVisible();
+  await capture(page, "catalog");
   await product.click();
 
   // 2. The product page. Add is disabled until a variant is chosen, which is the
@@ -48,6 +66,7 @@ test("a guest fills a cart, signs in, keeps the address, and places an order the
   await expect(page.getByRole("heading", { level: 1 })).toContainText(
     PRODUCT_NAME,
   );
+  await capture(page, "product");
   const add = page.getByRole("button", { name: /أضف إلى السلة|Add to cart/ });
   await expect(add).toBeDisabled();
   await page
