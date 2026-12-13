@@ -34,15 +34,31 @@ final class StorefrontTextController
     {
         $this->identity()->ensureSynthetic();
         $this->readBoundary($request);
-        $this->noQuery($request);
+        $locale = $this->locale($request);
 
-        return DB::transaction(function () use ($request): Response {
+        return DB::transaction(function () use ($request, $locale): Response {
             $this->authorization->authorize($request, 'F14-API-041', self::READ);
 
-            return $this->success(StorefrontTextProjection::admin())
+            return $this->success(StorefrontTextProjection::admin($locale))
                 ->header('ETag', StorefrontTextProjection::etag())
                 ->header('Cache-Control', 'no-store');
         }, 3);
+    }
+
+    /**
+     * `?locale=ar|en`, defaulting to Arabic, which is the shop's first language.
+     *
+     * The tag covers both locales, so one screen cannot overwrite the other's blocks with a tag it read
+     * before that write landed.
+     */
+    private function locale(Request $request): string
+    {
+        $all = $request->query->all();
+        abort_unless(array_diff(array_keys($all), ['locale']) === [], 400);
+        $locale = $all['locale'] ?? 'ar';
+        abort_unless(is_string($locale) && in_array($locale, ['ar', 'en'], true), 422);
+
+        return $locale;
     }
 
     public function update(Request $request): Response
@@ -64,15 +80,26 @@ final class StorefrontTextController
         }
         $this->apply($body, $etags[0], (string) $user->id, $request->attributes->get('requestId'));
 
-        return $this->success(StorefrontTextProjection::admin())
+        return $this->success(StorefrontTextProjection::admin($this->locale($request)))
             ->header('ETag', StorefrontTextProjection::etag())
             ->header('Cache-Control', 'no-store');
     }
 
     private function apply(array $body, string $etag, string $actorId, ?string $correlationId): void
     {
-        abort_unless(array_diff(array_keys($body), ['payment_option', 'refund_policy']) === [], 422);
-        abort_unless(array_key_exists('payment_option', $body) !== array_key_exists('refund_policy', $body), 422);
+        abort_unless(array_diff(array_keys($body), ['payment_option', 'refund_policy', 'content', 'locale']) === [], 422);
+        $variants = (int) array_key_exists('payment_option', $body) + (int) array_key_exists('refund_policy', $body)
+            + (int) array_key_exists('content', $body);
+        abort_unless($variants === 1, 422);
+
+        if (array_key_exists('content', $body)) {
+            abort_unless(is_array($body['content']), 422);
+            abort_unless(is_string($body['locale'] ?? null) && in_array($body['locale'], ['ar', 'en'], true), 422);
+            $this->text->updateContent($body['locale'], $body['content'], $etag, $actorId, $correlationId);
+
+            return;
+        }
+        abort_if(array_key_exists('locale', $body), 422);
 
         if (array_key_exists('refund_policy', $body)) {
             $text = $body['refund_policy'];

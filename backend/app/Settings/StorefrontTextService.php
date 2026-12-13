@@ -57,6 +57,103 @@ final class StorefrontTextService
         }, 3);
     }
 
+    /**
+     * F14-API-042, the storefront chrome he writes: hero, trust strip, top bar, footer, for one locale.
+     *
+     * Only the blocks the body carries are written, an explicit null clears one back to the built-in default,
+     * and the trust list is replaced wholesale because it is an ordered list bounded at six. Plain text only:
+     * a `<` or a `>` is refused with a message that names the two characters, because a content screen that
+     * answers "invalid" to a character he cannot see is the thing that stops him using it.
+     *
+     * @param  array<string,mixed>  $content
+     */
+    public function updateContent(string $locale, array $content, string $etag, string $actorId, ?string $correlationId): void
+    {
+        DB::transaction(function () use ($locale, $content, $etag, $actorId, $correlationId): void {
+            $row = DB::table('storefront_content')->where('locale', $locale)->lockForUpdate()->first();
+            abort_unless($row, 404);
+            $this->guard($etag);
+
+            $changes = [];
+            foreach (['hero' => ['title' => 120, 'subtitle' => 300, 'cta_label' => 40],
+                'topbar' => ['phone' => 30, 'hours' => 80, 'notice' => 160],
+                'footer' => ['note' => 300]] as $block => $fields) {
+                if (! array_key_exists($block, $content)) {
+                    continue;
+                }
+                abort_unless(is_array($content[$block]), 422);
+                abort_unless(array_diff(array_keys($content[$block]), array_keys($fields)) === [], 422);
+                foreach ($fields as $field => $maximum) {
+                    if (array_key_exists($field, $content[$block])) {
+                        $changes[$block.'_'.$field] = $this->plainText($content[$block][$field], $maximum);
+                    }
+                }
+            }
+            abort_unless($changes !== [] || array_key_exists('trust', $content), 422);
+
+            $items = null;
+            if (array_key_exists('trust', $content)) {
+                $items = $this->trustItems($content['trust']);
+            }
+
+            DB::table('storefront_content')->where('locale', $locale)->update($changes + [
+                'version' => (int) $row->version + 1, 'updated_by' => $actorId, 'updated_at' => now()]);
+            if ($items !== null) {
+                DB::table('storefront_content_trust_items')->where('locale', $locale)->delete();
+                foreach ($items as $order => $item) {
+                    DB::table('storefront_content_trust_items')->insert(['locale' => $locale,
+                        'sort_order' => $order, 'title' => $item['title'], 'subtitle' => $item['subtitle'],
+                        'created_at' => now(), 'updated_at' => now()]);
+                }
+            }
+            $this->audit('storefront_content', 'content', $actorId, $correlationId,
+                ['locale' => $locale, 'version' => (int) $row->version],
+                ['locale' => $locale, 'version' => (int) $row->version + 1, 'fields' => array_keys($changes),
+                    'trust_items' => $items === null ? null : count($items)]);
+        });
+    }
+
+    /** Plain text, trimmed, bounded, with no markup and no control characters. */
+    private function plainText(mixed $value, int $maximum): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+        abort_unless(is_string($value), 422);
+        $text = trim($value);
+        abort_if($text === '', 422);
+        if (str_contains($text, '<') || str_contains($text, '>')) {
+            // Named in his words rather than "invalid": a content screen that refuses a character he cannot
+            // see is the thing that makes him stop using it.
+            abort(response()->json(['status' => false, 'message' => __('api.STOREFRONT_CONTENT_HTML_REJECTED'),
+                'code' => 'STOREFRONT_CONTENT_HTML_REJECTED', 'data' => null], 422)
+                ->header('Cache-Control', 'no-store'));
+        }
+        abort_if(preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', $text) === 1, 422);
+        abort_unless(mb_strlen($text) <= $maximum, 422);
+
+        return $text;
+    }
+
+    /**
+     * The trust strip, in the order it was sent: at most six items, each with a title and a subtitle.
+     *
+     * @return list<array{title:string,subtitle:string}>
+     */
+    private function trustItems(mixed $value): array
+    {
+        abort_unless(is_array($value) && array_is_list($value), 422);
+        abort_unless(count($value) <= 6, 422);
+        $out = [];
+        foreach ($value as $item) {
+            abort_unless(is_array($item) && array_diff(array_keys($item), ['title', 'subtitle']) === [], 422);
+            $out[] = ['title' => (string) $this->plainText($item['title'] ?? null, 80),
+                'subtitle' => (string) $this->plainText($item['subtitle'] ?? null, 160)];
+        }
+
+        return $out;
+    }
+
     private function guard(string $etag): void
     {
         // Lock first, compare second: the same rule the delivery coverage write
