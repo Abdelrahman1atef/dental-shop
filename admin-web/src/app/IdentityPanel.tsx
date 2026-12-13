@@ -21,6 +21,7 @@ import { CountsPanel } from "@/features/counts/CountsPanel";
 import { BundlesPanel } from "@/features/bundles/BundlesPanel";
 import { DeliveryCoveragePanel } from "@/features/settings/DeliveryCoveragePanel";
 import { StorefrontTextPanel } from "@/features/settings/StorefrontTextPanel";
+import { TaxSettingPanel } from "@/features/settings/TaxSettingPanel";
 import { LandedCostsPanel } from "@/features/landedCosts/LandedCostsPanel";
 import { OrdersPanel } from "@/features/orders/OrdersPanel";
 
@@ -1302,6 +1303,7 @@ export function IdentityPanel() {
                 places he delivers to. Both are reachable from the sidebar. */}
             <StorefrontTextPanel onAuthorizationFailure={refresh} />
             <DeliveryCoveragePanel onAuthorizationFailure={refresh} />
+            <TaxSettingPanel onAuthorizationFailure={refresh} />
           </>
         )}
       </fieldset>
