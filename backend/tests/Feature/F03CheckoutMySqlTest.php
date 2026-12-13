@@ -67,7 +67,6 @@ final class F03CheckoutMySqlTest extends TestCase
         $this->post('/api/v1/checkout/preview', $version, $this->headers())->assertStatus(422)
             ->assertJsonPath('code', 'VALIDATION_ERROR')->assertJsonPath('data.field', 'cart_version');
 
-        $this->cartWith(['quantity' => 1]);
         $this->place('not-a-quote')->assertStatus(422)->assertJsonPath('code', 'QUOTE_INVALID');
     }
 
