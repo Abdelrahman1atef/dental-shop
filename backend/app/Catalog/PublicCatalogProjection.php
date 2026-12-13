@@ -138,12 +138,17 @@ final class PublicCatalogProjection
     }
 
     /**
-     * The purchasability rule the cart already enforces: seeded, published and
-     * priced. Kept identical so a visitor and a buyer never disagree.
+     * The purchasability rule the cart already enforces: published and priced, kept identical so a
+     * visitor and a buyer never disagree.
+     *
+     * `seed_batch` used to be part of it, because a priced SKU would otherwise have become buyable
+     * with no publication decision behind it. That decision now exists and is gated
+     * (DR-F02-PUBLISH-001, F02-API-016), so the marker no longer carries the rule: leaving it in would
+     * mean a product the owner created, priced, imaged and published never appears in the shop.
      */
     public static function purchasable(object $row): bool
     {
-        return $row->seed_batch !== null && $row->publication_status === 'published' && $row->current_price !== null;
+        return $row->publication_status === 'published' && $row->current_price !== null;
     }
 
     /**
@@ -181,7 +186,7 @@ final class PublicCatalogProjection
     {
         // The sum, not "a lot exists with stock": the per-row answer below is a
         // sum, and the filter must never disagree with the row it returns.
-        $sql = "(skus.tracking_mode <> 'batch' AND skus.seed_batch IS NOT NULL AND skus.current_price IS NOT NULL)
+        $sql = "(skus.tracking_mode <> 'batch' AND skus.current_price IS NOT NULL)
             OR (skus.tracking_mode = 'batch' AND (SELECT COALESCE(SUM(stock_balances.released_qty - stock_balances.reserved_qty), 0)
                 FROM lots INNER JOIN stock_balances ON stock_balances.lot_id = lots.id
                 WHERE lots.sku_id = skus.id AND lots.blocked = 0
@@ -225,8 +230,7 @@ final class PublicCatalogProjection
     public static function priceFromSql(): string
     {
         return "(SELECT MIN(skus.current_price) FROM skus WHERE skus.product_group_id = products.id
-            AND skus.publication_status = 'published' AND skus.seed_batch IS NOT NULL
-            AND skus.current_price IS NOT NULL)";
+            AND skus.publication_status = 'published' AND skus.current_price IS NOT NULL)";
     }
 
     private static function inStock(object $row): bool

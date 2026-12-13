@@ -95,6 +95,23 @@ final class F02PublishMySqlTest extends TestCase
         self::assertSame('price and photo checked', $metadata['reason']);
     }
 
+    public function test_a_published_product_appears_in_the_public_catalog(): void
+    {
+        // The assertion every other test in this file was missing: the admin response saying
+        // published is not the shop showing it. The public catalogue used to require the seed marker
+        // as well, so a product the owner created, priced, imaged and published answered 200 here and
+        // never appeared for a buyer.
+        $this->owner();
+        $sku = $this->sku('draft', '100.00');
+        $this->image($sku);
+        $this->command($sku, 'submit-review', 1, [])->assertOk();
+        $this->command($sku, 'publish', 2, ['reason' => 'ready to sell'])->assertOk();
+
+        $public = $this->getJson('/api/v1/skus')->assertOk();
+        self::assertContains($sku, array_column($public->json('data'), 'id'),
+            'A published product the owner created must be in the public catalogue.');
+    }
+
     public function test_publishing_a_draft_is_refused_because_review_comes_first(): void
     {
         $this->owner();

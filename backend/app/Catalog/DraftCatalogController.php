@@ -248,7 +248,14 @@ final class DraftCatalogController
                 $this->error(409, 'INVALID_STATE_TRANSITION');
             }
             $this->priceApproved($row);
-            $row = $this->publishState($request, $user, $row, 'review', 'F02-API-015', []);
+            // S02 makes review conditional on required source evidence and tracking being configured.
+            // Tracking is a create-time column and is always set; source evidence would be recorded by
+            // F02-API-019, which has no route, so it is recorded as unanswered rather than assumed.
+            $row = $this->publishState($request, $user, $row, 'review', 'F02-API-015', ['gates' => [
+                'approved_price' => 'satisfied',
+                'tracking_configured' => 'satisfied',
+                'required_source_evidence' => 'not_assessed',
+            ]]);
 
             return $this->resource($this->sku($row,
                 $this->identity->currentOwnerPermission($user, 'F02-API-026'),
