@@ -2,6 +2,7 @@
 
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Request;
+use Throwable;
 
 $root = dirname(__DIR__, 2);
 putenv('APP_ENV=production');
@@ -37,7 +38,7 @@ $probe = static function (string $path, string $method = 'GET', ?array $body = n
         $route = $app->make('router')->getRoutes()->match($request);
         $matched = ['uri' => $route->uri(), 'domain' => $route->getDomain(),
             'middleware' => array_values($route->gatherMiddleware())];
-    } catch (\Throwable $exception) {
+    } catch (Throwable $exception) {
         $matched = get_class($exception).': '.$exception->getMessage();
     }
     $response = $kernel->handle($request);
