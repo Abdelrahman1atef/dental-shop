@@ -28,6 +28,12 @@ final class ConcurrentCustomerFirebaseAuth implements CustomerFirebaseAuth
         return $payload.'.'.hash_hmac('sha256', $payload, self::KEY);
     }
 
+    public function devSignInToken(string $email, string $password): string
+    {
+        return self::issue(new FirebasePrincipal('isolated-concurrency-project', 'dev-customer-uid',
+            $email, $email, true, false, 'password', time(), time()));
+    }
+
     public function verifyIdToken(string $token): FirebasePrincipal
     {
         [$payload, $signature] = array_pad(explode('.', $token, 2), 2, '');

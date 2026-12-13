@@ -4,6 +4,7 @@ namespace App\Identity\Customer;
 
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\TransferException;
+use Illuminate\Support\Facades\Http;
 use Kreait\Firebase\Auth;
 use Kreait\Firebase\Exception\Auth\FailedToVerifySessionCookie;
 use Kreait\Firebase\Exception\Auth\FailedToVerifyToken;
@@ -11,7 +12,6 @@ use Kreait\Firebase\Exception\Auth\RevokedIdToken;
 use Kreait\Firebase\Exception\Auth\UserDisabled;
 use Kreait\Firebase\Exception\Auth\UserNotFound;
 use Kreait\Firebase\Factory;
-use Illuminate\Support\Facades\Http;
 use Lcobucci\JWT\UnencryptedToken;
 use Throwable;
 

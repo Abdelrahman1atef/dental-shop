@@ -28,7 +28,7 @@ final class DevLoginMySqlTest extends TestCase
         config(['app.key' => 'base64:'.base64_encode(str_repeat('d', 32)), 'cache.default' => 'array']);
         // Every success case here ends in a session the middleware has to verify, so the
         // boundary is faked for the whole class rather than per test.
-        $this->app->instance(CustomerFirebaseAuth::class, new DevLoginFirebaseAuth());
+        $this->app->instance(CustomerFirebaseAuth::class, new DevLoginFirebaseAuth);
         DB::beginTransaction();
     }
 

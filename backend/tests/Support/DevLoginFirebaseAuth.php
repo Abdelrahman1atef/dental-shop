@@ -27,7 +27,7 @@ final class DevLoginFirebaseAuth implements CustomerFirebaseAuth
     public function verifyIdToken(string $token): FirebasePrincipal
     {
         if ($token !== self::ID_TOKEN) {
-            throw new FirebaseIdentityRejected();
+            throw new FirebaseIdentityRejected;
         }
 
         return $this->principal();
@@ -36,7 +36,7 @@ final class DevLoginFirebaseAuth implements CustomerFirebaseAuth
     public function verifySessionCookie(string $cookie): FirebasePrincipal
     {
         if ($cookie !== self::SESSION_COOKIE) {
-            throw new FirebaseIdentityRejected();
+            throw new FirebaseIdentityRejected;
         }
 
         return $this->principal();
@@ -45,7 +45,7 @@ final class DevLoginFirebaseAuth implements CustomerFirebaseAuth
     public function createSessionCookie(string $idToken, int $ttlSeconds): string
     {
         if ($idToken !== self::ID_TOKEN) {
-            throw new FirebaseIdentityRejected();
+            throw new FirebaseIdentityRejected;
         }
 
         return self::SESSION_COOKIE;
