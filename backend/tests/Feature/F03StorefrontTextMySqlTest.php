@@ -6,6 +6,7 @@ use App\Catalog\CatalogPrivateStorage;
 use App\Identity\AdminIdentity;
 use App\Settings\StorefrontContentDefaults;
 use App\Settings\StorefrontTextProjection;
+use App\Purchasing\ProcurementEvidenceController;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -13,6 +14,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\Group;
+use ReflectionClass;
 use Tests\TestCase;
 
 /**
@@ -298,6 +300,19 @@ final class F03StorefrontTextMySqlTest extends TestCase
             ['document_type' => 'payment_qr_extra'], UploadedFile::fake()->createWithContent('qr.png', 'x'),
             ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])
             ->assertStatus(422);
+    }
+
+    public function test_every_declared_upload_type_reaches_authentication_not_the_default_refusal(): void
+    {
+        $types = (new ReflectionClass(ProcurementEvidenceController::class))->getConstant('TYPES');
+        self::assertIsArray($types);
+        self::assertNotEmpty($types);
+        foreach ($types as $type) {
+            $response = $this->multipart('POST', '/api/v1/admin/procurement-evidence/staging',
+                ['document_type' => $type], UploadedFile::fake()->createWithContent('synthetic-evidence.pdf', self::validPdf()),
+                ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()]);
+            self::assertSame(401, $response->status(), $type.' must reach authentication rather than the unhandled-type 404.');
+        }
     }
 
     public function test_fully_migrated_mysql_preserves_receipt_source_staging(): void
