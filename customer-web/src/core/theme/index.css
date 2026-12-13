@@ -404,7 +404,9 @@ textarea:focus-visible {
   grid-template-columns: minmax(0, 1fr);
   gap: 1.5rem;
   margin-bottom: 1.25rem;
-  padding: clamp(1.75rem, 4vw, 3rem);
+  /* Sized to the words in it, not to the photograph it may one day hold: the band
+     is three lines and a button, and it was a third of a screen tall. */
+  padding: clamp(1.25rem, 2.5vw, 2rem);
   border: 1px solid var(--ui-border);
   border-radius: var(--radius-card);
   background:
@@ -781,6 +783,10 @@ textarea:focus-visible {
 .shop-product-body {
   display: grid;
   gap: 0.5rem;
+  /* The detail column stops at a width a person can read; the spec box and the
+     button sit inside it instead of spanning the page. It stays at the RTL start,
+     so the space beside it reads as margin. */
+  max-width: 760px;
 }
 .shop-product-body .page-title {
   margin: 0.2rem 0 0;
