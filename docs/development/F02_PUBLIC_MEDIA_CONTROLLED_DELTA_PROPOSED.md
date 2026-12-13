@@ -45,6 +45,17 @@ unchanged.
 A `Product` carries the images of its **published** variants in that same order, so the browsing grid has
 a picture without a second call. Its detail answer still carries the variants, each with its own images.
 
+## The pack line the card leads with
+
+`Product` gains `pack_variants`: the distinct pack lines of its **published** variants, in variant order,
+each one the bilingual string `skus.pack_variant` already stores (`علبة 100 / box of 100`). No second
+shape is invented for it and nothing is translated again.
+
+A list rather than one string, because a product group is exactly the case where the packs differ. The
+card can print the first, join them, or print the pair; what it must not do is print one variant's pack as
+the group's, which is a claim about the other variants that nothing supports. A draft variant's pack is not
+in the list, for the same reason its image is not.
+
 ## Caching
 
 `Cache-Control: public, max-age=300` with a strong `ETag` derived from the stored object. The bytes behind

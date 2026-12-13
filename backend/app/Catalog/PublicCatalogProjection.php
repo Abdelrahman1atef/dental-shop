@@ -124,9 +124,34 @@ final class PublicCatalogProjection
             'price_from' => $prices === [] ? null : min($prices),
             'price_to' => $prices === [] ? null : max($prices),
             'variant_count' => count($variants),
+            'pack_variants' => self::packVariants($variants),
             'images' => $images ?? self::productImagesFor([(string) $row->id])[(string) $row->id] ?? []];
         if ($detail) {
             $out['variants'] = $variants;
+        }
+
+        return $out;
+    }
+
+    /**
+     * The pack lines of a product's published variants, in variant order, each the bilingual string
+     * the seed stores ("علبة 100 / box of 100").
+     *
+     * A list rather than one string, because a product group is exactly the case where the packs
+     * differ: a dental buyer compares box-of-100 against box-of-50 before price, and printing one
+     * variant's pack for the whole group would be a claim about the others that nothing supports.
+     *
+     * @param  list<array<string,mixed>>  $variants
+     * @return list<string>
+     */
+    private static function packVariants(array $variants): array
+    {
+        $out = [];
+        foreach ($variants as $variant) {
+            $pack = $variant['pack_variant'] ?? null;
+            if (is_string($pack) && $pack !== '' && ! in_array($pack, $out, true)) {
+                $out[] = $pack;
+            }
         }
 
         return $out;

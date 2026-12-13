@@ -22,6 +22,9 @@ final class F02PublicCatalogMySqlTest extends TestCase
 
     private const CUSTOMER_COOKIE = '__Host-dental-customer-test';
 
+    /** A 1x1 PNG, written to the private disk under a key the storage guard accepts. */
+    private const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8AAAwAB/AF/1wAAAABJRU5ErkJggg==';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -399,6 +402,26 @@ final class F02PublicCatalogMySqlTest extends TestCase
             'publication_status' => 'published', 'current_price' => '185.00', 'currency' => 'EGP',
             'version' => 1, 'seed_batch' => 'test-batch', 'created_at' => now(), 'updated_at' => now()]);
     }
+    public function test_a_product_carries_the_pack_lines_of_its_published_variants(): void
+    {
+        $category = $this->category('Packs', true);
+        $product = $this->product($category, 'Composite');
+        $this->sku($category, ['name_en' => 'Composite A', 'product_group_id' => $product,
+            'pack_variant' => 'علبة 100 / box of 100', 'current_price' => '240.00']);
+        $this->sku($category, ['name_en' => 'Composite B', 'product_group_id' => $product,
+            'pack_variant' => 'علبة 50 / box of 50', 'current_price' => '140.00']);
+        $this->sku($category, ['name_en' => 'Composite C', 'product_group_id' => $product,
+            'pack_variant' => 'علبة 50 / box of 50', 'current_price' => '140.00']);
+        $this->sku($category, ['name_en' => 'Hidden pack', 'product_group_id' => $product,
+            'pack_variant' => 'علبة 20 / box of 20', 'publication_status' => 'draft']);
+
+        // The card prints these: both packs, each once, and never the draft variant's.
+        $card = $this->getJson(self::BASE.'/products')->assertOk()->json('data.0');
+        self::assertSame(['علبة 100 / box of 100', 'علبة 50 / box of 50'], $card['pack_variants']);
+        $detail = $this->getJson(self::BASE.'/products/'.$product)->assertOk()->json('data');
+        self::assertSame($card['pack_variants'], $detail['pack_variants']);
+    }
+
     public function test_a_published_sku_serves_its_images_and_the_lowest_sort_order_comes_first(): void
     {
         $category = $this->category('Photographed', true);
@@ -466,9 +489,6 @@ final class F02PublicCatalogMySqlTest extends TestCase
         self::assertSame([$liveImage], array_column($detail['images'], 'id'));
         self::assertNotContains($hiddenImage, array_column($detail['images'], 'id'));
     }
-
-    /** A 1x1 PNG, written to the private disk under a key the storage guard accepts. */
-    private const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8AAAwAB/AF/1wAAAABJRU5ErkJggg==';
 
     private function storedImage(string $skuId, int $sortOrder, string $alt): string
     {
