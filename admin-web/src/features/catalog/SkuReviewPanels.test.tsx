@@ -327,3 +327,73 @@ it("refuses two axes that share a code", async () => {
   ).toBe(true);
   expect(called).toBe(0);
 });
+
+it("treats the same axes in a different key order as unchanged", async () => {
+  await english();
+  let called = 0;
+  server.use(
+    http.patch(`*/api/v1/admin/skus/${id}`, () => {
+      called += 1;
+      return HttpResponse.json({ status: true, message: "", data: sku() });
+    }),
+  );
+
+  // The same axis, with its fields arriving in a different order: serialising
+  // would call this an edit and offer a save that changes nothing.
+  const reordered = {
+    value_en: axis.value_en,
+    sort_order: axis.sort_order,
+    option_name_en: axis.option_name_en,
+    value_ar: axis.value_ar,
+    option_code: axis.option_code,
+    option_name_ar: axis.option_name_ar,
+  };
+
+  render(
+    <SkuAxesPanel
+      sku={sku({ option_values: [reordered] })}
+      etag={`"sku-${id}-v2"`}
+      onSaved={() => undefined}
+    />,
+  );
+
+  expect(
+    (screen.getByRole("button", { name: "Save axes" }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+  expect(called).toBe(0);
+});
+
+it("keeps a non-numeric order in the field and refuses to save it", async () => {
+  await english();
+  let called = 0;
+  server.use(
+    http.patch(`*/api/v1/admin/skus/${id}`, () => {
+      called += 1;
+      return HttpResponse.json({ status: true, message: "", data: sku() });
+    }),
+  );
+
+  render(
+    <SkuAxesPanel
+      sku={sku({ option_values: [axis] })}
+      etag={`"sku-${id}-v2"`}
+      onSaved={() => undefined}
+    />,
+  );
+
+  fireEvent.change(screen.getByLabelText("sort_order 0"), {
+    target: { value: "first" },
+  });
+
+  // The typo stays where it was typed instead of becoming 0.
+  expect(
+    (screen.getByLabelText("sort_order 0") as HTMLInputElement).value,
+  ).toBe("first");
+  expect(screen.getByText(/has to be a whole number/i)).toBeTruthy();
+  expect(
+    (screen.getByRole("button", { name: "Save axes" }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+  expect(called).toBe(0);
+});
