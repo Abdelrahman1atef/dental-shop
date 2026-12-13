@@ -92,14 +92,47 @@ final class F03CartMySqlTest extends TestCase
         self::assertSame([], $line['issues']);
     }
 
-    public function test_an_unpublished_sku_is_not_purchasable(): void
+    public function test_an_unpublished_sku_cannot_be_added(): void
     {
+        // This assertion used to be the opposite: the line was accepted and came back is_purchasable false with
+        // SKU_NOT_PUBLISHED. Accepting it put a product in the basket that checkout could never take, and the buyer
+        // learned that at the last step. The refusal now happens at add time, with the same code the projection would
+        // have reported, and the cart is left as it was.
         $this->post('/api/v1/cart', [], $this->headers());
         $sku = $this->seededSku(published: false);
-        $line = $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 1], $this->headers(['HTTP_IF_MATCH' => $this->tag()]))->assertOk()->json('data.items.0');
+        $tag = $this->tag();
+        $refused = $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 1], $this->headers(['HTTP_IF_MATCH' => $tag]));
+        $refused->assertStatus(409);
+        self::assertSame('SKU_NOT_PUBLISHED', $refused->json('code'));
+        self::assertSame($tag, $this->tag());
+        self::assertSame(0, DB::table('cart_lines')->count());
+        self::assertSame([], $this->get('/api/v1/cart', $this->headers())->json('data.items'));
+    }
 
-        self::assertFalse($line['is_purchasable']);
-        self::assertSame(['SKU_NOT_PUBLISHED'], $line['issues']);
+    public function test_an_unpriced_sku_cannot_be_added(): void
+    {
+        $this->post('/api/v1/cart', [], $this->headers());
+        $sku = $this->seededSku();
+        DB::table('skus')->where('id', $sku)->update(['current_price' => null]);
+
+        $refused = $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 1], $this->headers(['HTTP_IF_MATCH' => $this->tag()]));
+        $refused->assertStatus(409);
+        self::assertSame('SKU_UNPRICED', $refused->json('code'));
+        self::assertSame(0, DB::table('cart_lines')->count());
+    }
+
+    public function test_a_line_whose_product_is_unpublished_cannot_be_raised(): void
+    {
+        // The refusal is not only about new lines: a line the buyer already holds stops being editable once the
+        // product is withdrawn, because the same write would be the shop selling something it has taken off sale.
+        $this->post('/api/v1/cart', [], $this->headers());
+        $sku = $this->seededSku();
+        $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 1], $this->headers(['HTTP_IF_MATCH' => $this->tag()]))->assertOk();
+        DB::table('skus')->where('id', $sku)->update(['publication_status' => 'draft']);
+
+        $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 2], $this->headers(['HTTP_IF_MATCH' => $this->tag()]))
+            ->assertStatus(409);
+        self::assertSame(1, DB::table('cart_lines')->where('sku_id', $sku)->value('quantity'));
     }
 
     public function test_a_changed_price_needs_the_buyers_assent(): void

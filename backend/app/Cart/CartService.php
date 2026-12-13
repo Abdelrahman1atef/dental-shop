@@ -2,6 +2,7 @@
 
 namespace App\Cart;
 
+use App\Catalog\PublicCatalogProjection;
 use App\Idempotency\IdempotencyGuard;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -86,6 +87,14 @@ final class CartService
             $cart = $this->lockedCart($owner, $etag);
             $sku = DB::table('skus')->where('id', $skuId)->lockForUpdate()->first();
             abort_unless($sku, 404);
+            // A product the shop cannot sell is not added at all. Accepting it would put a line in the cart that reads
+            // as "in the basket" while checkout can never take it, and the buyer finds out at the last step. The two
+            // facts that decide it are publication and price, which is the catalogue's own purchasable rule; stock
+            // stays indicative here, because F03-API-003 says availability at add time is indicative and a hard stock
+            // check would be a promise the reservation rules have not made yet.
+            if (PublicCatalogProjection::purchasable($sku) === false) {
+                $this->refuse($sku->publication_status !== 'published' ? 'SKU_NOT_PUBLISHED' : 'SKU_UNPRICED');
+            }
             $line = DB::table('cart_lines')->where('cart_id', $cart->id)->where('sku_id', $skuId)->first();
             // The price the buyer saw is captured on the first sight of the line
             // and replaced only when they assent to a new one.
@@ -115,6 +124,16 @@ final class CartService
 
             return DB::table('carts')->where('id', $cart->id)->first();
         }, 3);
+    }
+
+    /**
+     * A write refused because the product cannot be sold, answered with the same code the cart projection would
+     * have reported on the line, so a client renders one message for one condition.
+     */
+    private function refuse(string $code): never
+    {
+        abort(response()->json(['status' => false, 'message' => __('api.'.$code), 'code' => $code, 'data' => null], 409)
+            ->header('Cache-Control', 'no-store'));
     }
 
     private function lockedCart(CartOwner $owner, string $etag): object

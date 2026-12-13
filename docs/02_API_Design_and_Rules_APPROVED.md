@@ -30,7 +30,7 @@
 | 403 | FORBIDDEN / MFA_REQUIRED / CSRF_FAILED | no grant, fresh MFA missing, CSRF invalid (normalize Laravel 419) |
 | 404 | RESOURCE_NOT_FOUND | missing or out-of-scope resource |
 | 405 | METHOD_NOT_ALLOWED | Allow header |
-| 409 | INVALID_STATE_TRANSITION / INSUFFICIENT_STOCK / PRICE_CHANGED_RECONFIRM / HOLD_EXPIRED / IDEMPOTENCY_CONFLICT / REQUEST_IN_PROGRESS / OWNER_APPROVAL_REQUIRED / POLICY_NOT_APPROVED / QUALITY_HOLD / PAYMENT_UNKNOWN / SKU_NOT_ELIGIBLE / ALLOCATION_EXCEEDED / DUPLICATE_REFERENCE / CANCEL_WINDOW_CLOSED / CARRIER_EVENT_UNVERIFIED / NOT_CONFIGURED / PRICE_NOT_APPROVED / IMAGE_REQUIRED / LAST_IMAGE_REQUIRED | domain conflict, no unauthorized effect; refresh or authorized review |
+| 409 | INVALID_STATE_TRANSITION / INSUFFICIENT_STOCK / PRICE_CHANGED_RECONFIRM / HOLD_EXPIRED / IDEMPOTENCY_CONFLICT / REQUEST_IN_PROGRESS / OWNER_APPROVAL_REQUIRED / POLICY_NOT_APPROVED / QUALITY_HOLD / PAYMENT_UNKNOWN / SKU_NOT_ELIGIBLE / ALLOCATION_EXCEEDED / DUPLICATE_REFERENCE / CANCEL_WINDOW_CLOSED / CARRIER_EVENT_UNVERIFIED / NOT_CONFIGURED / PRICE_NOT_APPROVED / SKU_NOT_PUBLISHED / SKU_UNPRICED / IMAGE_REQUIRED / LAST_IMAGE_REQUIRED | domain conflict, no unauthorized effect; refresh or authorized review |
 | 412 | VERSION_CONFLICT | refetch and explicit re-evaluation |
 | 413 | FILE_TOO_LARGE | reject stream before storage |
 | 415 | UNSUPPORTED_MEDIA_TYPE | reject |
@@ -312,7 +312,7 @@ Paths relative to `/api/v1`. Operation IDs generated in source order, stable in 
 |---|---|---|---|---|
 | F03-API-001 `GET /cart` | C&#124;G; - | `{}` | `Cart&#124;null` — 200 | read only; no cart create on GET; null if no active draft; FR-ORD-007/008; PERM-02 |
 | F03-API-002 `POST /cart` | C&#124;G; I | `{}` | `Cart` — 201 (existing 200 if specified) | create/get sole active cart under customer lock; no reserve; FR-ORD-007; PERM-02 |
-| F03-API-003 `PUT /cart/items/{sku_id}` | C&#124;G; I,V | `{quantity:qty,assent?:bool}` | `Cart` — 200 | active own cart; absolute quantity not increment; eligibility/availability indicative; check V; `assent` accepts the current price of a line whose price moved since it was added, and without it such a line comes back `requires_assent` and is not re-priced; FR-ORD-007; PERM-02 |
+| F03-API-003 `PUT /cart/items/{sku_id}` | C&#124;G; I,V | `{quantity:qty,assent?:bool}` | `Cart` — 200 | active own cart; absolute quantity not increment; unpublished or unpriced SKU returns 409 (`SKU_NOT_PUBLISHED` or `SKU_UNPRICED`) without changing the cart; eligibility/stock availability indicative; check V; `assent` accepts the current price of a line whose price moved since it was added, and without it such a line comes back `requires_assent` and is not re-priced; FR-ORD-007; PERM-02 |
 | F03-API-004 `DELETE /cart/items/{sku_id}` | C&#124;G; I,V | `{}` | `Cart` — 200 | own draft; remove only this line; FR-ORD-007; PERM-02 |
 | F03-API-005 `GET /checkout/delivery-areas` | C; - | `{}` | `DeliveryArea[]0` — 200 | configured lawful zones only; DG-03, empty not fake coverage; FR-ACC-002; DG-03 |
 | F03-API-006 `GET /operating-hours` | P; - | `{}` | `Hours[]0` — 200 | published effective hours; 24/7 order intake unaffected; omit internal version if public consumer separate projection; FR-ORD-005 |
