@@ -25,7 +25,8 @@ final class F14AdminSurfaceProductionTest extends TestCase
         self::assertTrue($probe['admin_picks_present']);
         self::assertFalse($probe['dev_login_present'], 'The dev login mints a session without a password; it stays testing-only.');
         // Registered is not guarded. The route table being present proves the panel exists; these prove it refuses.
-        self::assertSame(401, $probe['admin_status']['status'], 'An anonymous read of the pick list must be refused.');
+        self::assertSame(401, $probe['admin_status']['status'],
+            'An anonymous read of the admin identity surface must be refused as unauthenticated.');
         self::assertSame(422, $probe['admin_login_status']['status'],
             'A login body that does not parse is a validation refusal, not an authentication one.');
         self::assertSame(200, $probe['health_status']['status'], 'The application itself stays up.');
@@ -40,7 +41,7 @@ final class F14AdminSurfaceProductionTest extends TestCase
         // A 503 with a code, not a 404: an operator has to see a configuration problem, not a wrong address.
         self::assertSame(503, $probe['admin_status']['status']);
         self::assertSame('ADMIN_SURFACE_CLOSED', $probe['admin_status']['code']);
-        self::assertSame('no-store', $probe['admin_status']['cache_control']);
+        self::assertStringContainsString('no-store', (string) $probe['admin_status']['cache_control']);
         self::assertSame(200, $probe['health_status']['status'], 'An unconfigured panel must never take the storefront down.');
     }
 

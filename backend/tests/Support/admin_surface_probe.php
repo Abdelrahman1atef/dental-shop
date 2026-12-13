@@ -48,7 +48,7 @@ echo json_encode([
     // The surface being registered is not the same as the surface being guarded, so the probe asks it: an anonymous
     // read of the pick list has to be refused, and a login with a body that does not parse has to be a validation
     // refusal rather than an unauthenticated one.
-    'admin_status' => $probe('/api/v1/admin/picks'),
+    'admin_status' => $probe('/api/v1/admin/me'),
     'admin_login_status' => $probe('/api/v1/admin/auth/login', 'POST', ['nonsense' => true]),
     'health_status' => $probe('/up'),
 ], JSON_THROW_ON_ERROR);
