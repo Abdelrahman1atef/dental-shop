@@ -6,6 +6,10 @@ export const cn = (...values: ClassValue[]) => twMerge(clsx(values));
  * A price, with Western digits in both languages: an Egyptian trade catalogue
  * prints `175.00 EGP`, and Arabic-Indic digits inside a right-to-left line put
  * the currency on the wrong side of the number.
+ *
+ * The order of the words is fixed here and stays fixed. Where it sits in a
+ * right-to-left line is the renderer's problem, and the answer is <bdi> around
+ * the price, not a second format.
  */
 export function formatMoney(value: string | null) {
   if (value === null) return null;
@@ -24,6 +28,27 @@ export function priceRange(from: string | null, to: string | null) {
   if (low === null && high === null) return null;
   if (low === null || high === null || from === to) return low ?? high;
   return `${low} – ${high}`;
+}
+
+/**
+ * How many items a speciality holds, in the form the number takes.
+ *
+ * Arabic counts by the shape of the number, not by a single plural: two takes the dual,
+ * three to ten the plural, and eleven and up the singular accusative. One string for all
+ * of them reads as a mistake to anyone who speaks it, so the boundary is where the test is.
+ */
+export function countLabel(count: number, arabic: boolean) {
+  if (!arabic) return `${count} ${count === 1 ? "item" : "items"}`;
+  const form = new Intl.PluralRules("ar-EG").select(count);
+  const word =
+    form === "two"
+      ? "صنفان"
+      : form === "few"
+        ? "أصناف"
+        : form === "many" || form === "other"
+          ? "صنفًا"
+          : "صنف";
+  return `${count} ${word}`;
 }
 
 /**

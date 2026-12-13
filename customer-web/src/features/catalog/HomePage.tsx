@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { StorefrontChrome } from "@/core/ui/StorefrontChrome";
+import { countLabel } from "@/core/utils";
 import { PopularRow } from "./PopularRow";
 import { catalogApi, type Category, type StorefrontText } from "./catalogApi";
 import { cartAction } from "./presentation";
@@ -396,9 +397,7 @@ export function HomePage({
                 <span className="home-spec-count">
                   {counts[row.id] === undefined
                     ? ""
-                    : ar
-                      ? `${counts[row.id]} صنفًا`
-                      : `${counts[row.id]} items`}
+                    : countLabel(counts[row.id], ar)}
                 </span>
                 <span className="home-spec-chev" aria-hidden="true">
                   ‹

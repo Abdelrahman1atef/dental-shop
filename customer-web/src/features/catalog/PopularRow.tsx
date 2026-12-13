@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { formatMoney } from "@/core/utils";
+import { packLabel } from "./presentation";
 import { catalogApi, type PopularCard } from "./catalogApi";
 
 /**
@@ -108,7 +109,12 @@ export function PopularRow({
               <h3 className="home-card-name">
                 {ar ? card.name_ar : card.name_en}
               </h3>
-              <p className="home-card-pack">{card.pack_variant}</p>
+              {/* One language per line: the catalogue stores both halves in one field, and
+                  printing it whole lets the slashes and the numbers reorder against each
+                  other in a right-to-left line. */}
+              <p className="home-card-pack" dir={ar ? "rtl" : "ltr"}>
+                {packLabel(card.pack_variant, ar)}
+              </p>
               <p className="home-card-price">
                 {formatMoney(card.current_price)}
               </p>
