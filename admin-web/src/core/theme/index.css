@@ -34,12 +34,6 @@
   --ui-border: #dde5e8;
   --ui-control-border: #75868e;
   --ui-focus: #75868e;
-  /* KelanCare's palette, the same values as the storefront's, from the owner's brand-tokens.css. */
-  --ui-brand-navy: #0f2a59;
-  --ui-brand-teal: #12b6a6;
-  --ui-brand-action: #0b7c73;
-  --ui-brand-background: #f5f7fa;
-  --ui-brand-surface: #e4eaf1;
 }
 * {
   box-sizing: border-box;

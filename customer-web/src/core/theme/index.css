@@ -1,10 +1,9 @@
 @import "tailwindcss";
 
 @theme {
-  --color-background: #f4f8f8;
-  --color-foreground: #12262e;
-  --color-primary: #0e6e78;
-  --color-primary-soft: #e7f3f4;
+  --color-background: #f5f7fa;
+  --color-foreground: #0f2a59;
+  --color-primary-soft: #e7f7f5;
   --color-secondary: #3d5159;
   --color-muted: #596c74;
   --color-border: #dde5e8;
@@ -13,22 +12,16 @@
   --color-danger: #b3342c;
   --color-info: #2f5fa7;
   /*
-   * KelanCare's palette, taken from the owner's brand-tokens.css rather than retyped from a
-   * screenshot. Navy is the structure, teal the accent, and the action fill is a darkened teal:
-   * white on the bright teal measures 2.5:1, which the platform flagged, so bright teal stays on
-   * borders, icons and the gradient while filled buttons use #0b7c73.
+   * Tailwind's view of the palette, one dialect only: the --ui-* tokens below are what the app
+   * actually reads, so these names carry the brand's values rather than a second set of copies.
    */
-  --color-brand-navy: #0f2a59;
-  --color-brand-teal: #12b6a6;
-  --color-brand-action: #0b7c73;
-  --color-brand-background: #f5f7fa;
-  --color-brand-surface: #e4eaf1;
+  --color-primary: #12b6a6;
 }
 
 :root {
   /*
-   * One type pair, one ink, one accent. Cairo carries Arabic, Plus Jakarta Sans carries
-   * Latin; the browser picks per glyph, so a mixed line reads as one family.
+   * One type pair, one ink, one accent. Cairo carries Arabic, Inter carries Latin; the browser
+   * picks per glyph, so a mixed line reads as one family.
    */
   --font-stack:
     "Inter Variable", "Cairo Variable", "Segoe UI", system-ui, sans-serif;
@@ -154,8 +147,12 @@ textarea:focus-visible {
 }
 .brand-logo-full {
   display: block;
-  height: 38px;
-  width: 150px;
+  /* The header is an inline-flex lockup in a 320px viewport: a fixed width there cannot shrink and
+     the page scrolls sideways, so the file is bounded by the space it has and keeps its ratio. */
+  height: auto;
+  width: auto;
+  max-width: min(150px, 40vw);
+  max-height: 38px;
 }
 .brand-logo-mark {
   display: block;
@@ -183,8 +180,8 @@ textarea:focus-visible {
 }
 @media (max-width: 360px) {
   .brand-logo-full {
-    height: 32px;
-    width: 127px;
+    max-height: 32px;
+    max-width: min(127px, 42vw);
   }
   .brand-logo-full-light {
     height: 34px;
@@ -492,6 +489,7 @@ textarea:focus-visible {
   }
 }
 .shop-brand {
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   gap: 0.75rem;
