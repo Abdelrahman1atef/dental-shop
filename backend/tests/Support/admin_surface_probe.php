@@ -22,7 +22,7 @@ foreach ($app->make('router')->getRoutes()->getRoutes() as $route) {
 }
 
 /** @return array{status: int, code: ?string, cache_control: ?string} */
-$probe = static function (string $path, string $method = 'GET', ?array $body = null) use ($kernel): array {
+$probe = static function (string $path, string $method = 'GET', ?array $body = null) use ($kernel, $app): array {
     $server = ['HTTP_ACCEPT' => 'application/json', 'REMOTE_ADDR' => '127.0.0.1'];
     if ($body !== null) {
         $server['CONTENT_TYPE'] = 'application/json';
