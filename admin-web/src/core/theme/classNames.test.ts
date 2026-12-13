@@ -83,14 +83,7 @@ it("names no admin- class the stylesheet does not style", () => {
   // removed from the screens, must leave the list in the same change.
   const used = new Set<string>();
   for (const path of sources(root)) {
-    const text = readFileSync(path, "utf8");
-    for (const match of text.matchAll(
-      /className=(?:"([^"]+)"|\{`([^`]+)`\})/g,
-    )) {
-      for (const name of (match[1] ?? match[2] ?? "").split(/\s+/)) {
-        used.add(name);
-      }
-    }
+    for (const name of classesIn(readFileSync(path, "utf8"))) used.add(name);
   }
   expect(
     Array.from(KNOWN_UNSTYLED).filter((name) => !used.has(name)),

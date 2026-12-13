@@ -366,3 +366,27 @@ it("tells him a stale version needs a reload rather than a retry", async () => {
     await screen.findByText(/reload the page before saving again/i),
   ).toBeTruthy();
 });
+
+it("carries the ETag forward, so a second save needs no re-read", async () => {
+  await english();
+  const port = renderPanel();
+
+  const field = await screen.findByLabelText(/refund policy/i, {
+    selector: "textarea",
+  });
+  fireEvent.change(field, { target: { value: "نص" } });
+  fireEvent.click(screen.getByRole("button", { name: /save refund policy/i }));
+
+  // The refund save answers the whole document with a new tag; the option save that
+  // follows has to use that tag, not the one from the original read, or the server
+  // refuses it as stale even though nothing else changed.
+  await waitFor(() => expect(port.saveRefundPolicy).toHaveBeenCalled());
+  fireEvent.click(screen.getByRole("button", { name: /save option/i }));
+
+  await waitFor(() =>
+    expect(port.savePaymentOption).toHaveBeenCalledWith(
+      expect.objectContaining({ code: "cash_on_delivery" }),
+      '"content-3"',
+    ),
+  );
+});
