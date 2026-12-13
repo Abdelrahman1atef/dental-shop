@@ -92,6 +92,18 @@ class OperationGrantTests(unittest.TestCase):
         )
         self.assertEqual(bootstrap_granted_codes(identity), {"F02-API-007", "F02-API-008", "F02-API-009"})
 
+    def test_a_constant_bootstrap_merges_counts_and_one_it_does_not_does_not(self):
+        identity = (
+            "const MERGED = ['F10-API-008'];\n"
+            "const UNMERGED = ['F07-API-009'];\n"
+            "public function bootstrap(string $u): void\n"
+            "    {\n"
+            "        $codes = array_merge(self::MERGED);\n"
+            "    }\n"
+            "    public function next(): void {}\n"
+        )
+        self.assertEqual(bootstrap_granted_codes(identity), {"F10-API-008"})
+
     def test_a_missing_bootstrap_raises_instead_of_reporting_no_owner_grants(self):
         with self.assertRaises(ValueError):
             bootstrap_granted_codes("final class AdminIdentity {}")

@@ -203,22 +203,6 @@
       "reason": "no grant migration names the code, and PurchasingAuthorization refuses the owner outright on every F06 operation, so the operation answers 403 to the owner",
       "slice": "F06 inventory and stock counts: F06_STAGE_02/03/04_PREREQUISITES_PROPOSED.md"
     },
-    "F07-API-001": {
-      "reason": "no grant migration names the code, so PurchasingAuthorization::authorize refuses with 403",
-      "slice": "F07 distributor register: F07_F06_INTEGRATED_DESIGN_PROPOSED.md"
-    },
-    "F07-API-002": {
-      "reason": "no grant migration names the code, so PurchasingAuthorization::authorize refuses with 403",
-      "slice": "F07 distributor register: F07_F06_INTEGRATED_DESIGN_PROPOSED.md"
-    },
-    "F07-API-003": {
-      "reason": "no grant migration names the code, so PurchasingAuthorization::authorize refuses with 403",
-      "slice": "F07 distributor register: F07_F06_INTEGRATED_DESIGN_PROPOSED.md"
-    },
-    "F07-API-004": {
-      "reason": "no grant migration names the code, so PurchasingAuthorization::authorize refuses with 403",
-      "slice": "F07 distributor register: F07_F06_INTEGRATED_DESIGN_PROPOSED.md"
-    },
     "F07-API-006": {
       "reason": "no grant migration names the code, so PurchasingAuthorization::authorize refuses with 403",
       "slice": "F07 stage 01 distributor quotes: F07_STAGE_01_PREREQUISITES_PROPOSED.md"
@@ -274,22 +258,6 @@
     "F07-API-019": {
       "reason": "no grant migration names the code, so PurchasingAuthorization::authorize refuses with 403",
       "slice": "F07 landed cost: F07_F06_INTEGRATED_DESIGN_PROPOSED.md"
-    },
-    "F10-API-008": {
-      "reason": "no migration declares the code, so PurchasingAuthorization::authorize refuses every caller with 403; the only place it appears in a migration is a docblock that names it without granting it",
-      "slice": "F10 bundles: F10_SEQUENCE_05_PREREQUISITES_PROPOSED.md"
-    },
-    "F10-API-009": {
-      "reason": "no grant migration names the code, so PurchasingAuthorization::authorize refuses with 403",
-      "slice": "F10 bundles: F10_SEQUENCE_05_PREREQUISITES_PROPOSED.md"
-    },
-    "F10-API-010": {
-      "reason": "no grant migration names the code, so PurchasingAuthorization::authorize refuses with 403",
-      "slice": "F10 bundles: F10_SEQUENCE_05_PREREQUISITES_PROPOSED.md"
-    },
-    "F10-API-011": {
-      "reason": "no grant migration names the code, so PurchasingAuthorization::authorize refuses with 403",
-      "slice": "F10 bundles: F10_SEQUENCE_05_PREREQUISITES_PROPOSED.md"
     },
     "F14-API-016": {
       "reason": "no grant migration names the code, so PurchasingAuthorization::authorize refuses with 403",

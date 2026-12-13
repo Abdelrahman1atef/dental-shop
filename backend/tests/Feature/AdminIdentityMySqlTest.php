@@ -131,7 +131,10 @@ final class AdminIdentityMySqlTest extends TestCase
     {
         $this->owner();
         $ownerJar = $this->jar;
-        $this->exchange('GET', self::BASE.'/distributors')->assertForbidden();
+        // The owner holds the register now: AdminIdentity::REGISTER_AND_BUNDLE is merged by
+        // bootstrap(), so this read is 200 and the MFA gate below is what refuses. The assertion
+        // here used to be assertForbidden(), which encoded the gap the grant seed closed.
+        $this->exchange('GET', self::BASE.'/distributors')->assertOk();
         $ownerSession = $this->app->make(AdminIdentity::class)->digest('session', $ownerJar[AdminIdentity::COOKIE]);
         DB::table('admin_sessions')->where('handle_hash', $ownerSession)->update(['mfa_verified_at' => now()->subMinutes(61)]);
         $this->exchange('GET', self::BASE.'/distributors')->assertForbidden()->assertJsonPath('code', 'MFA_REQUIRED');

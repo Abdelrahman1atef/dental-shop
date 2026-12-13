@@ -38,6 +38,7 @@
             <file>tests/Feature/F06CountMySqlTest.php</file>
             <file>tests/Feature/F07LandedCostMySqlTest.php</file>
             <file>tests/Feature/F10BundleMySqlTest.php</file>
+            <file>tests/Feature/F07F10OwnerGrantMySqlTest.php</file>
         </testsuite>
     </testsuites>
     <source>
