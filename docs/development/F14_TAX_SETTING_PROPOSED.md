@@ -55,7 +55,7 @@ are stated above, and nothing here adds to them.
 | `F14-API-037` | GET | /admin/settings/tax | `{}` | `TaxSetting` — 200 |
 | `F14-API-038` | PATCH | /admin/settings/tax | `{label:s80,rate_percent?:decimal\|null,note?:s500\|null}` | `TaxSetting` — 200 |
 
-Why owner-only for the write: a tax label and rate is a business policy value that appears on customer-facing documents later. The register's nearest row is `PERM-12` (*Approve price/promotion/bundle activation*, owner only), which is about commercial offers rather than configuration, so this package proposes two narrow permissions instead of reusing it. As with every package here, they are proposals: no grant seed, role assignment or route activation follows from this document.
+Why owner-only for the write: a tax label and rate is a business policy value that appears on customer-facing documents later. The register's nearest row is `PERM-12` (*Approve price/promotion/bundle activation*, owner only), which is about commercial offers rather than configuration, so this package proposes two narrow permissions instead of reusing it. Those permissions are registered now, not proposed: `backend/routes/api.php:145-148` routes both operations under those names, `TaxSettingController` and `TaxSettingService` carry them, `2026_12_12_000010_grant_owner_settings_permissions.php` seeds the owner grant, and `F14TaxSettingMySqlTest` exercises them. The sentence that said no grant seed, role assignment or route activation followed from this document was stale.
 
 Deny paths:
 
