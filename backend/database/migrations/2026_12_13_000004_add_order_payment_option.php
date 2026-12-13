@@ -32,8 +32,8 @@ return new class extends Migration
         DB::statement('ALTER TABLE payment_options ADD COLUMN settlement_class VARCHAR(20) NULL DEFAULT NULL AFTER code');
         DB::statement("UPDATE payment_options SET settlement_class = 'online' WHERE code IN ('instapay','vodafone_cash')");
         DB::statement("UPDATE payment_options SET settlement_class = 'cod' WHERE code = 'cash_on_delivery'");
-        // No default and no guess for anything else: a row that is not one of the three
-        // the seed writes fails here rather than silently settling as something.
+        // No default and no guess for any other row: one the seed does not write
+        // fails here rather than settling as something nobody chose.
         DB::statement('ALTER TABLE payment_options MODIFY settlement_class VARCHAR(20) NOT NULL');
         DB::statement("ALTER TABLE payment_options ADD CONSTRAINT payment_options_settlement_class_check "
             ."CHECK (settlement_class IN ('cod','online'))");
