@@ -1,5 +1,6 @@
 <?php
 
+use App\Identity\AdminIdentity;
 use App\Support\SchemaGuard;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +20,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // The same guard every other preview-only tool calls, here because this migration's rows are demo stock and
+        // pick history: it refuses anything but the isolated test database or the dedicated owner-preview one.
+        app(AdminIdentity::class)->ensureSynthetic();
         SchemaGuard::assertAbsent(['picks', 'pick_pack_lines', 'pick_exceptions', 'pick_reversals', 'shipments'],
             'F05', basename(__FILE__, '.php'));
 
