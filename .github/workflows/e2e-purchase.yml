@@ -1,0 +1,147 @@
+name: E2E purchase
+
+# The only job that proves the flow rather than a screen: a real MySQL, the real
+# Laravel API, the real storefront, and a browser buying something.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'customer-web/**'
+      - '.github/workflows/e2e-purchase.yml'
+
+concurrency:
+  group: e2e-purchase-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  purchase:
+    name: Buy one product end to end
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The same pinned digest ci-backend runs, so the flow meets the engine the
+    # foundation does.
+    services:
+      mysql:
+        image: mysql:8.4@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5
+        env:
+          MYSQL_RANDOM_ROOT_PASSWORD: 'yes'
+          MYSQL_DATABASE: dental_shop_test
+          MYSQL_USER: dental_test
+          MYSQL_PASSWORD: synthetic-local-test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysql --protocol=TCP -h 127.0.0.1 -u dental_test -psynthetic-local-test dental_shop_test -e 'SELECT 1'"
+          --health-interval=3s
+          --timeout=5s
+          --health-retries=20
+    env:
+      # `testing` is what the preview seed's guard accepts, and it is also one of the
+      # two environments the dev sign-in allows. Nothing here is a production path.
+      APP_ENV: testing
+      APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      APP_URL: http://127.0.0.1:8000
+      DB_CONNECTION: mysql
+      DB_URL: ''
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_DATABASE: dental_shop_test
+      DB_USERNAME: dental_test
+      DB_PASSWORD: synthetic-local-test
+      DENTAL_MYSQL_TEST: '1'
+      DENTAL_MYSQL_TEST_PORT: '3306'
+      ADMIN_IDENTITY_ENABLED: 'true'
+      ADMIN_IDENTITY_SYNTHETIC: 'true'
+      ADMIN_IDENTITY_OWNER_PREVIEW: 'false'
+      CUSTOMER_IDENTITY_ENABLED: 'true'
+      CUSTOMER_IDENTITY_DEV_LOGIN: 'true'
+      # The browser reaches the app on 5175 over plain http, so a secure-only cookie
+      # would never be sent back.
+      CUSTOMER_IDENTITY_SECURE_COOKIES: 'false'
+      CUSTOMER_WEB_ORIGIN: http://127.0.0.1:5175
+      CATALOG_PRIVATE_ROOT: /tmp/catalog-private
+      PROCUREMENT_TEST_PRIVATE_ROOT: /tmp/procurement-private
+      SESSION_DRIVER: array
+      CACHE_STORE: array
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: bcmath, ctype, curl, dom, fileinfo, gd, intl, mbstring, openssl, pdo_mysql, tokenizer, xml, zip
+          coverage: none
+
+      - name: Install Composer dependencies
+        working-directory: backend
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare the API
+        working-directory: backend
+        run: |
+          mkdir -p "$CATALOG_PRIVATE_ROOT" "$PROCUREMENT_TEST_PRIVATE_ROOT"
+          cp .env.example .env
+          php artisan config:clear
+          php artisan migrate --force --no-interaction
+          php artisan catalog:seed-preview
+
+      - name: Start the API
+        working-directory: backend
+        run: |
+          nohup php artisan serve --host=127.0.0.1 --port=8000 > /tmp/api.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8000/api/v1/catalog/skus > /dev/null; then
+              echo "API ready after ${attempt}s"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "The API did not answer"; tail -50 /tmp/api.log; exit 1
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: customer-web/package-lock.json
+
+      - name: Install the storefront
+        working-directory: customer-web
+        run: npm ci
+
+      - name: Start the storefront
+        working-directory: customer-web
+        env:
+          API_PROXY_TARGET: http://127.0.0.1:8000
+        run: |
+          nohup npm run dev > /tmp/storefront.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:5175/ > /dev/null; then
+              echo "Storefront ready after ${attempt}s"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "The storefront did not answer"; tail -50 /tmp/storefront.log; exit 1
+
+      - name: Install the browser
+        working-directory: customer-web
+        run: npx playwright install --with-deps chromium
+
+      - name: Buy a product
+        working-directory: customer-web
+        run: npx playwright test --config=playwright.ci.config.ts
+
+      - name: Keep what a failure needs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-purchase-${{ github.run_id }}
+          path: |
+            customer-web/playwright-report
+            customer-web/test-results
+            /tmp/api.log
+            /tmp/storefront.log
+          retention-days: 7
