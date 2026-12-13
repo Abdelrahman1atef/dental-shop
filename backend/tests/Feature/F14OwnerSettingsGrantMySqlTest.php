@@ -151,6 +151,10 @@ final class F14OwnerSettingsGrantMySqlTest extends TestCase
 
         // A deleted SKU keeps its entry, with the code it had when he picked it: the
         // foreign key nulls instead of cascading, so the row is not silently erased.
+        // A SKU is deleted after its stock goes: `lots` refuses the delete while a lot still
+        // points at it, which is the real order of those two operations.
+        DB::table('stock_balances')->where('sku_id', $second['id'])->delete();
+        DB::table('lots')->where('sku_id', $second['id'])->delete();
         DB::table('skus')->where('public_id', $second['sku_public_id'])->delete();
         $gone = $this->exchange('GET', self::BASE.'/settings/storefront-text')->assertOk();
         self::assertSame($second['sku_code'], $gone->json('data.popular.skus.0.sku_code'));
