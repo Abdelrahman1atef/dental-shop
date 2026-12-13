@@ -64,3 +64,20 @@ it("accepts a product with no image at all", async () => {
 
   expect(body.data[0].images).toEqual([]);
 });
+
+it("keeps a rooted path and drops a value that is neither absolute nor rooted", async () => {
+  serves([
+    "/media/skus/11/1.jpg",
+    "not a url at all",
+    "https://cdn.example.test/p/11-2.jpg",
+  ]);
+
+  const { body } = await catalogApi.products();
+
+  // One unusable entry costs that entry, not the catalogue: the page still renders
+  // the two sources a browser can actually fetch.
+  expect(body.data[0].images).toEqual([
+    "/media/skus/11/1.jpg",
+    "https://cdn.example.test/p/11-2.jpg",
+  ]);
+});

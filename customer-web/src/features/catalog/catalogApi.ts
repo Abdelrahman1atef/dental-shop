@@ -15,6 +15,21 @@ const id = z
   .refine((value) => value.length < 20 || value <= "18446744073709551615");
 const money = z.string().regex(/^-?[0-9]{1,12}(\.[0-9]{1,4})?$/);
 
+/**
+ * One image source: an absolute URL, or a path from the site root.
+ *
+ * Deliberately not `z.url()`: the public media shape is not decided yet, and a signed or
+ * relative path is a likely answer. A value that is neither is dropped by the array below
+ * rather than failing the parse, because one bad entry must not blank a whole catalogue.
+ */
+const imageSource = (value: string) =>
+  value.startsWith("/") || /^https?:\/\/[^\s]+$/i.test(value);
+
+const images = z
+  .array(z.string().min(1).max(2048))
+  .max(200)
+  .transform((sources) => sources.filter(imageSource));
+
 export const eligibility = z.enum([
   "eligible",
   "sign_in_required",
@@ -53,7 +68,12 @@ export const sku = z.strictObject({
   option_values: z.array(optionValue).max(20),
   // Ordered by sort_order, first is the primary; empty when the SKU carries no
   // image, and the storefront then shows no picture rather than a placeholder.
-  images: z.array(z.url()).max(200),
+  //
+  // The public projection sends an empty array today (PublicCatalogProjection),
+  // deliberately: no public image URL until the delivery shape is decided. This
+  // renders whatever arrives, so the pictures appear when the server fills it and
+  // nothing here changes for that.
+  images,
 });
 
 export const product = z.strictObject({
@@ -70,7 +90,7 @@ export const product = z.strictObject({
   price_from: money.nullable(),
   price_to: money.nullable(),
   variant_count: z.int().positive(),
-  images: z.array(z.url()).max(200),
+  images,
 });
 
 export const productDetail = product.extend({
