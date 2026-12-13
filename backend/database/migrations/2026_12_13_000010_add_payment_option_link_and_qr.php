@@ -26,8 +26,8 @@ return new class extends Migration
         DB::statement('ALTER TABLE payment_options ADD CONSTRAINT payment_options_qr_foreign '
             .'FOREIGN KEY (qr_evidence_id) REFERENCES document_evidence(id) ON DELETE RESTRICT');
 
-        $this->rewrite('procurement_evidence_staging', 'procurement_staging_type_check', true);
-        $this->rewrite('document_evidence', 'document_evidence_type_check', true);
+        $this->rewrite('procurement_evidence_staging', 'distributor_terms', true);
+        $this->rewrite('document_evidence', 'catalog_product_evidence', true);
     }
 
     public function down(): void
@@ -35,8 +35,8 @@ return new class extends Migration
         if (DB::table('payment_options')->whereNotNull('qr_evidence_id')->exists()) {
             throw new LogicException('A payment QR is attached, which a destructive rollback would orphan.');
         }
-        $this->rewrite('procurement_evidence_staging', 'procurement_staging_type_check', false);
-        $this->rewrite('document_evidence', 'document_evidence_type_check', false);
+        $this->rewrite('procurement_evidence_staging', 'distributor_terms', false);
+        $this->rewrite('document_evidence', 'catalog_product_evidence', false);
         DB::statement('ALTER TABLE payment_options DROP FOREIGN KEY payment_options_qr_foreign');
         DB::statement('ALTER TABLE payment_options DROP COLUMN qr_evidence_id');
         DB::statement('ALTER TABLE payment_options DROP COLUMN link');
@@ -49,11 +49,20 @@ return new class extends Migration
      * earlier feature depends on gets dropped by a later migration. What makes the rewrite safe is the assertion in the
      * middle: the types this feature's pipeline depends on must be in the clause, and the value being added must not be.
      */
-    private function rewrite(string $table, string $constraint, bool $add): void
+    private function rewrite(string $table, string $probe, bool $add): void
     {
-        $clause = (string) DB::table('information_schema.CHECK_CONSTRAINTS')
-            ->where('CONSTRAINT_SCHEMA', DB::getDatabaseName())->where('CONSTRAINT_NAME', $constraint)
-            ->value('CHECK_CLAUSE');
+        // The constraint is found by the type its clause mentions, not by a name guessed here: the precedents that
+        // extended this list named the constraint differently from migration to migration, and a name that does not
+        // match is indistinguishable from a clause that is missing.
+        $row = DB::selectOne('SELECT tc.CONSTRAINT_NAME AS name, cc.CHECK_CLAUSE AS clause
+            FROM information_schema.TABLE_CONSTRAINTS tc
+            JOIN information_schema.CHECK_CONSTRAINTS cc ON cc.CONSTRAINT_SCHEMA = tc.CONSTRAINT_SCHEMA
+              AND cc.CONSTRAINT_NAME = tc.CONSTRAINT_NAME
+            WHERE tc.TABLE_SCHEMA = DATABASE() AND tc.TABLE_NAME = ? AND tc.CONSTRAINT_TYPE = \'CHECK\'
+              AND cc.CHECK_CLAUSE LIKE ?', [$table, '%'.$probe.'%']);
+        abort_unless($row !== null, 409, 'No document-type CHECK on '.$table.' mentions '.$probe.'.');
+        $constraint = (string) $row->name;
+        $clause = (string) $row->clause;
         // MySQL stores a value in a CHECK clause as `_utf8mb4'value'`, so the introducer is part of what has to be
         // matched; a pattern that expects a bare quote finds nothing and the assertion below then refuses the migration.
         preg_match_all("/_?[a-z0-9]*'([a-z0-9_]+)'/i", $clause, $matches);
@@ -61,7 +70,7 @@ return new class extends Migration
         // The clause has to be the document-type list this migration expects, or the rewrite would replace something
         // else. The probe is a type that has been in the list since it was created, not one a later feature added:
         // asserting on a newer type would make this migration fail whenever an earlier one changed the list.
-        abort_unless($clause !== '' && str_contains($clause, 'document_type') && in_array('quote_terms', $types, true), 409,
+        abort_unless($clause !== '' && in_array($probe, $types, true), 409,
             'The '.$constraint.' clause is not the document-type list this migration expects: found ['.implode(',', $types).'].');
         abort_if(in_array(self::TYPE, $types, true) === $add, 409,
             'The '.$constraint.' clause already has the state this migration is trying to reach for '.self::TYPE.'.');
