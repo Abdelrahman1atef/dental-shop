@@ -651,7 +651,8 @@ textarea:focus-visible {
   color: var(--ui-muted);
 }
 /* The code and its separator are one run, so neither can strand itself at a line end alone. */
-.shop-cart-code {
+.shop-cart-code,
+.shop-cart-pack {
   white-space: nowrap;
 }
 .shop-cart-row {

@@ -240,7 +240,10 @@ export function CartPage() {
                         {pack !== null && (
                           <>
                             {sku?.brand != null && <span> · </span>}
-                            <bdi>{pack}</bdi>
+                            {/* One run: wrapped, "علبة 100" breaks after the unit word and the
+                                number lands beside the code, where "GLV-NIT-S" and "100" read as
+                                one code the shop does not sell. */}
+                            <bdi className="shop-cart-pack">{pack}</bdi>
                           </>
                         )}
                         {sku !== undefined && (
