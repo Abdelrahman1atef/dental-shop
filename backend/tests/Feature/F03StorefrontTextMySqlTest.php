@@ -269,11 +269,14 @@ final class F03StorefrontTextMySqlTest extends TestCase
         // purchasing grant or finance MFA, which is the point of the type being here at all.
         $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041',
             'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
-        // The private disk the pipeline stores into has to exist for this test, the same way the
-        // read test sets it up: without a root the storage write answers 503 and the chain never runs.
+        // The private disk and the synthetic scanner the pipeline stores through have to be stood up
+        // for this test, the same way the read test sets the disk up: without either, the staging call
+        // answers 503 before the chain runs, and the refusal would look like a bug in the type.
         config(['filesystems.disks.catalog_private.root' => storage_path('framework/testing/payment-qr-staging')]);
         Storage::forgetDisk('catalog_private');
         app(CatalogPrivateStorage::class)->bindProfile();
+        config(['catalog_evidence.synthetic_scanner_enabled' => true,
+            'catalog_evidence.synthetic_scanner_outcome' => 'clean']);
         // A PDF stands in for the picture here, and that is a limit of this environment rather than
         // of the route: the staging pipeline decodes an image with GD before it stores it, and this
         // CI image has no GD, so any image is refused with 503 before it reaches the evidence table.
