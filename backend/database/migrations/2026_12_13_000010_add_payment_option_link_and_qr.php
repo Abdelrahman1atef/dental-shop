@@ -61,8 +61,10 @@ return new class extends Migration
         // The clause has to be the document-type list this migration expects, or the rewrite would replace something
         // else. The probe is a type that has been in the list since it was created, not one a later feature added:
         // asserting on a newer type would make this migration fail whenever an earlier one changed the list.
-        abort_unless($clause !== '' && str_contains($clause, 'document_type') && in_array('quote_terms', $types, true), 409);
-        abort_if(in_array(self::TYPE, $types, true) === $add, 409);
+        abort_unless($clause !== '' && str_contains($clause, 'document_type') && in_array('quote_terms', $types, true), 409,
+            'The '.$constraint.' clause is not the document-type list this migration expects: found ['.implode(',', $types).'].');
+        abort_if(in_array(self::TYPE, $types, true) === $add, 409,
+            'The '.$constraint.' clause already has the state this migration is trying to reach for '.self::TYPE.'.');
         $types = $add ? [...$types, self::TYPE] : array_values(array_diff($types, [self::TYPE]));
         sort($types);
         DB::statement('ALTER TABLE `'.$table.'` DROP CHECK `'.$constraint.'`');
