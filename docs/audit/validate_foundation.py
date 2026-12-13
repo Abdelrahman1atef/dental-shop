@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 from urllib.parse import unquote, urlsplit
 
+from operation_grants import violations as grant_violations
 from source_lines import UNCHECKED_DELTAS, contract_drift, deltas_without_contract_table, stale, unreferenced
 from validate_openapi_coverage import unique_keys, validate_coverage
 
@@ -90,6 +91,12 @@ assert len(rows) == len({row[0] for row in rows}) == len({row[1:3] for row in ro
 assert len(list((ROOT / ".agents/rules").rglob("*.md"))) == 18
 assert len(list((ROOT / ".agents/skills").rglob("SKILL.md"))) == 21
 assert len(list((ROOT / ".agents/workflows").glob("*.md"))) == 15
+# A route that ships without its grant answers a refusal to every caller while the
+# suite stays green, because the feature tests insert the codes into the role row
+# themselves. Every routed operation is therefore either named by a grant migration
+# or listed in the ungranted file with the reason and the slice it waits on.
+grant_findings = grant_violations()
+assert grant_findings == [], "\n".join(grant_findings)
 requirements = json.loads((ROOT / "docs/audit/requirements-traceability.json").read_text(encoding="utf-8"))
 requirement_ids = {row["id"] for row in requirements}
 assert len(requirements) == len(requirement_ids) == 144
