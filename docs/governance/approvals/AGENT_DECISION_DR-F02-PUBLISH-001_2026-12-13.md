@@ -24,7 +24,7 @@ saying "buy it".
 | Approved price (`skus.current_price` not null) | Enforced | A product with no price cannot be sold, and the storefront would show a broken row. |
 | At least one image | Enforced | The storefront is a grid of pictures; a product without one is invisible in practice. |
 | Publishing authority (DG-01) | Owner | The decision to put something in front of a buyer is the owner's, and only the owner role holds the code. |
-| Legal and QC document approval | **Waived by the owner** | The operation that would record it, `F02-API-019`, has no route and no controller. His position (2026-12-13 09:11, `chatevent-01M9Q2ZPGZ0000000000000000`): sourcing and the documentation behind it are the shop owner's responsibility and outside what the system verifies. Asked again, he dropped the record too (09:15, `chatevent-01M9Q3X4D60000000000000000`): the supplier relationship already tells him what is being listed, so a stored record of an unassessed gate buys him nothing. |
+| Legal and QC document approval | **Waived by the owner** | The operation that would record it, `F02-API-019`, has no route and no controller. His position (2026-12-13 09:11, `ingressevent-01M9Q3VK7C0EZW2EG5MW1557JH`, an attachment: a voice note, so the sentence below is the only text of his we hold): sourcing and the documentation behind it are the shop owner's responsibility and outside what the system verifies. Asked again, he dropped the record too (09:15, `ingressevent-01M9Q42GA8655W974KZGEVZZ19`): "خلاص فكك منه كدا كدا هبقا عارف من الموردين ايه المنتجات الى هينشروها عندى" — the supplier relationship already tells him what is being listed, so a stored record of an unassessed gate buys him nothing. |
 | Restricted-product eligibility (DG-06) | **Waived by the owner**, on the same decision | `F02-API-024` and `F02-API-025` have no routes either, and the same reasoning applies. |
 
 ## What the code enforces, and what the record carries
@@ -34,9 +34,9 @@ account holding the code. That is the whole condition. The audit row records who
 which is ordinary and costs nothing.
 
 **The gates are not in the response or in the audit row.** They were considered, the operations that would
-satisfy them do not exist, and the owner waived them in his own words. This record is where that waiver
-lives: without it, the code would contradict S02 line 296 with nothing to show why, and the next reader
-would take it for an oversight.
+satisfy them do not exist, and the owner waived them in the sentence quoted in the table above. This
+record is where that waiver lives: without it, the code would contradict S02 line 296 with nothing to
+show why, and the next reader would take it for an oversight.
 
 **This record must never be read as saying the gates were assessed and passed.** They were not assessed.
 Publishing proceeds on his decision that sourcing and its documentation sit outside the system.

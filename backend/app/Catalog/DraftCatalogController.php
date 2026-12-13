@@ -238,6 +238,11 @@ final class DraftCatalogController
      * Nothing becomes visible here. The transition exists because S02 declares publish as
      * review -> published, and because it keeps a half-finished draft one deliberate step away
      * from the storefront instead of one click.
+     *
+     * S02 also makes review conditional on required source evidence and configured tracking. No
+     * operation records either, and the owner waived them on the same decision that waived publish's
+     * gates (DR-F02-PUBLISH-001 carries the waiver in his words), so review asks for a draft, an
+     * approved price and the owner's own authority and nothing else.
      */
     public function submitReview(Request $request, string $id): Response
     {
