@@ -9,10 +9,11 @@ use Illuminate\Support\Facades\DB;
  * The order as the owner reads it (F04-API-010/011, the approved `AdminOrder`
  * DTO).
  *
- * `allowed_actions` is empty because the only action a buyer's order could offer
- * here, cancelling, is gated by DG-02 and therefore not offered rather than shown
- * and refused. `refund_state` is `none` because no refund path is authorized in
- * this sequence.
+ * `allowed_actions` offers the cancel the owner may take now: the order is in a state a cancel
+ * leaves (`created` or `confirmed`), which is the same predicate the command enforces, so the
+ * projection cannot promise an action the command would refuse (DR-F04-CANCEL-001).
+ * `refund_state` is the recorded refund debt, not a computed guess; the amount it owes is the order's
+ * grand_total, which is why the DTO carries the state and not a second number.
  */
 final class AdminOrderProjection
 {
@@ -42,8 +43,11 @@ final class AdminOrderProjection
             'created_at' => self::moment($row->created_at),
             'payment_state' => (string) $row->payment_state,
             'delivery_state' => (string) $row->delivery_state,
-            'refund_state' => 'none',
-            'allowed_actions' => [],
+            // The amount owed is the order's grand_total while the state is `owed`, so the DTO
+            // shape the contract approved does not change to carry a second number.
+            'refund_state' => (string) ($row->refund_state ?? 'none'),
+            'allowed_actions' => in_array((string) $row->order_state, ['created', 'confirmed'], true)
+                ? ['cancel'] : [],
             'items' => $lines->map(static fn (object $line): array => [
                 'line_key' => (string) $line->line_key,
                 'revision' => (int) $line->revision,

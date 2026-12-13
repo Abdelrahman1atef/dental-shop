@@ -60,7 +60,9 @@ final class F04AdminOrderMySqlTest extends TestCase
         self::assertSame('unpaid', $detail->json('data.payment_state'));
         self::assertSame('not_dispatched', $detail->json('data.delivery_state'));
         self::assertSame('none', $detail->json('data.refund_state'));
-        self::assertSame([], $detail->json('data.allowed_actions'));
+        // A confirmed order is one the owner may cancel, so the projection offers it
+        // (DR-F04-CANCEL-001); the command accepts exactly this predicate.
+        self::assertSame(['cancel'], $detail->json('data.allowed_actions'));
         self::assertSame(2, $detail->json('data.items.0.quantity'));
         self::assertSame('DK', $detail->json('data.address.region_code'));
         self::assertSame('"order-'.$first.'-v1"', $detail->headers->get('ETag'));
@@ -216,17 +218,102 @@ final class F04AdminOrderMySqlTest extends TestCase
         self::assertSame('created', DB::table('orders')->where('id', $orderId)->value('order_state'));
     }
 
-    public function test_cancelling_is_refused_with_a_named_reason(): void
+    public function test_cancelling_an_unverified_order_is_free_and_terminal(): void
     {
-        $orderId = $this->order();
+        // A cash order at confirmed holds no money, so nothing is reversed and no refund is owed
+        // (DR-F04-CANCEL-001 rule 1).
+        $orderId = $this->order('confirmed', 'unpaid', 'cod');
+        $this->login($this->ownerGrants(), true);
+
+        $cancelled = $this->cancel($orderId, 1, 'buyer changed their mind')->assertOk();
+
+        self::assertSame('cancelled', $cancelled->json('data.order_state'));
+        // S02 line 335 declares AdminOrder for this operation, and AdminOrder carries customer_id
+        // where the customer Order does not, so the shape is asserted rather than assumed.
+        self::assertNotNull($cancelled->json('data.customer_id'));
+        self::assertSame('none', $cancelled->json('data.refund_state'));
+        self::assertNull(DB::table('orders')->where('id', $orderId)->value('refund_owed_amount'));
+        self::assertSame(2, $cancelled->json('data.version'));
+        $metadata = json_decode((string) DB::table('audit_events')->where('event_type', 'orders.cancelled')
+            ->where('subject_id', $orderId)->value('safe_metadata'), true, flags: JSON_THROW_ON_ERROR);
+        self::assertFalse($metadata['stock_released']);
+        self::assertSame('none', $metadata['refund_state']);
+        self::assertSame('buyer changed their mind', $metadata['reason']);
+    }
+
+    public function test_cancelling_a_verified_transfer_records_the_refund_it_owes(): void
+    {
+        // The money is in his hands, so the cancel is his call and the order records the debt
+        // rather than moving money (DR-F04-CANCEL-001 rule 2).
+        $orderId = $this->order('confirmed', 'paid', 'online');
+        $this->login($this->ownerGrants(), true);
+
+        $cancelled = $this->cancel($orderId, 1, 'out of stock after payment')->assertOk();
+
+        self::assertSame('cancelled', $cancelled->json('data.order_state'));
+        self::assertSame('owed', $cancelled->json('data.refund_state'));
+        self::assertSame('owed', DB::table('orders')->where('id', $orderId)->value('refund_state'));
+        self::assertSame('200.00', DB::table('orders')->where('id', $orderId)->value('refund_owed_amount'));
+    }
+
+    public function test_a_cancelled_order_cannot_be_cancelled_again(): void
+    {
+        $orderId = $this->order('confirmed', 'unpaid', 'cod');
+        $this->login($this->ownerGrants(), true);
+        $this->cancel($orderId, 1, 'first')->assertOk();
+
+        $this->cancel($orderId, 2, 'second')->assertStatus(409)
+            ->assertJsonPath('code', 'INVALID_STATE_TRANSITION');
+    }
+
+    public function test_an_order_past_confirmation_is_not_cancelled_but_returned(): void
+    {
+        // picking and later belong to the refusal and return path, not to cancellation.
+        $orderId = $this->order('picking', 'unpaid', 'cod');
+        $this->login($this->ownerGrants(), true);
+
+        $this->cancel($orderId, 1, 'too late')->assertStatus(409)
+            ->assertJsonPath('code', 'INVALID_STATE_TRANSITION');
+        self::assertSame('picking', DB::table('orders')->where('id', $orderId)->value('order_state'));
+    }
+
+    public function test_a_stale_tag_is_refused_with_a_version_conflict(): void
+    {
+        $orderId = $this->order('confirmed', 'unpaid', 'cod');
+        $this->login($this->ownerGrants(), true);
+
+        $this->cancel($orderId, 7, 'stale')->assertStatus(412)->assertJsonPath('code', 'VERSION_CONFLICT');
+        self::assertSame('confirmed', DB::table('orders')->where('id', $orderId)->value('order_state'));
+    }
+
+    public function test_a_tag_for_another_order_is_refused(): void
+    {
+        $orderId = $this->order('confirmed', 'unpaid', 'cod');
+        $other = $this->order('confirmed', 'unpaid', 'cod');
+        $this->login($this->ownerGrants(), true);
+
+        $this->exchange('POST', self::BASE.'/orders/'.$orderId.'/cancel', ['reason' => 'wrong tag'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => '"order-'.$other.'-v1"'])
+            ->assertStatus(400);
+        self::assertSame('confirmed', DB::table('orders')->where('id', $orderId)->value('order_state'));
+    }
+
+    public function test_a_cancel_without_a_reason_is_refused(): void
+    {
+        $orderId = $this->order('confirmed', 'unpaid', 'cod');
         $this->login($this->ownerGrants(), true);
 
         $this->command('/orders/'.$orderId.'/cancel', (string) Str::uuid())->assertStatus(428);
-        $this->exchange('POST', self::BASE.'/orders/'.$orderId.'/cancel', [],
+        $this->exchange('POST', self::BASE.'/orders/'.$orderId.'/cancel', ['reason' => '   '],
             ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => '"order-'.$orderId.'-v1"'])
-            ->assertStatus(409)->assertJsonPath('code', 'POLICY_NOT_APPROVED')
-            ->assertJsonPath('message', __('api.POLICY_NOT_APPROVED'));
+            ->assertStatus(422);
         self::assertSame('confirmed', DB::table('orders')->where('id', $orderId)->value('order_state'));
+    }
+
+    private function cancel(string $orderId, int $version, string $reason): TestResponse
+    {
+        return $this->exchange('POST', self::BASE.'/orders/'.$orderId.'/cancel', ['reason' => $reason],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => '"order-'.$orderId.'-v'.$version.'"']);
     }
 
     #[Group('smoke')]

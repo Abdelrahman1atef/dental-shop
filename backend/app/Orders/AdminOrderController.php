@@ -131,31 +131,46 @@ final class AdminOrderController
     }
 
     /**
-     * F04-API-012, answered rather than absent.
+     * F04-API-012, the cancel edge DR-F04-CANCEL-001 decides.
      *
-     * Cancelling needs the cancellation and refund policy (DG-02), which is not
-     * decided. A route that does not exist would read as an oversight; this one
-     * refuses with a named reason and changes nothing.
+     * The tag names the version the decision was taken against, and the order it belongs to, so a
+     * tag for one order cannot authorise another. The body is the approved `DecisionInput`: a
+     * reason, and optionally the evidence the decision rests on.
      */
     public function cancel(Request $request, string $id): Response
     {
         $this->identity()->ensureSynthetic();
         $id = $this->decimalId($id);
-        $this->commandBoundary($request);
-        // The row carries V, so the tag is required even though nothing is written
-        // yet: a cancel that cannot name the version it was decided against is not
-        // a cancel this endpoint can reason about.
-        $this->ifMatch($request);
+        $key = $this->commandBoundary($request, true);
+        $version = $this->ifMatch($request, $id);
+        [$reason, $evidenceId] = $this->decisionInput($request);
 
-        return DB::transaction(function () use ($request, $id): Response {
+        return DB::transaction(function () use ($request, $id, $key, $version, $reason, $evidenceId): Response {
             [$user] = $this->authorization->authorize($request, 'F04-API-012', self::OWNER);
             abort_unless($this->identity()->owner($user), 403);
-            abort_if(DB::table('orders')->where('id', $id)->doesntExist(), 404);
 
-            return response()->json(['status' => false, 'message' => __('api.POLICY_NOT_APPROVED'),
-                'code' => 'POLICY_NOT_APPROVED', 'data' => null], 409)
-                ->header('Cache-Control', 'no-store');
+            return $this->command($this->orders->cancel($id, (string) $user->id, $key,
+                $this->requestId($request), $version, $reason, $evidenceId));
         }, 3);
+    }
+
+    /** @return array{0:string,1:?string} */
+    private function decisionInput(Request $request): array
+    {
+        $body = json_decode((string) $request->getContent(), true);
+        abort_unless(is_array($body), 422);
+        $keys = array_keys($body);
+        sort($keys);
+        abort_unless(in_array($keys, [['reason'], ['evidence_id', 'reason']], true)
+            && is_string($body['reason']) && trim($body['reason']) !== ''
+            && mb_strlen($body['reason']) <= 500, 422);
+        $evidenceId = null;
+        if (array_key_exists('evidence_id', $body)) {
+            abort_unless(is_string($body['evidence_id']) && preg_match('/\A[1-9][0-9]*\z/', $body['evidence_id']) === 1, 422);
+            $evidenceId = $body['evidence_id'];
+        }
+
+        return [trim($body['reason']), $evidenceId];
     }
 
     public function proof(Request $request, string $id): Response
@@ -177,15 +192,19 @@ final class AdminOrderController
         }, 3);
     }
 
-    /** The guarded-write tag: 428 when it is missing, 400 when it is malformed. */
-    private function ifMatch(Request $request): string
+    /**
+     * The guarded-write tag: 428 when it is missing, 400 when it is malformed, and 400 when it
+     * names a different order than the one in the path. Returns the version it carries.
+     */
+    private function ifMatch(Request $request, string $id): int
     {
         $values = $request->headers->all('If-Match');
         abort_if($values === [], 428);
         abort_unless(count($values) === 1 && is_string($values[0])
-            && preg_match('/\A"order-[1-9][0-9]*-v[1-9][0-9]*"\z/', $values[0]) === 1, 400);
+            && preg_match('/\A"order-([1-9][0-9]*)-v([1-9][0-9]*)"\z/', $values[0], $matches) === 1, 400);
+        abort_unless($matches[1] === $id, 400);
 
-        return $values[0];
+        return (int) $matches[2];
     }
 
     /** @param array{body:array,status:int,etag:string} $result */
@@ -203,14 +222,14 @@ final class AdminOrderController
     }
 
     /** A command carries no body, and one key: the same key replays, a new one acts. */
-    private function commandBoundary(Request $request): string
+    private function commandBoundary(Request $request, bool $allowsBody = false): string
     {
         abort_unless($request->query->all() === [], 400);
         abort_if($request->headers->has('Authorization'), 401);
         abort_if($request->headers->get('Sec-Fetch-Site') === 'cross-site', 403);
         abort_unless($request->headers->get('Origin') === config('admin_identity.origin'), 419);
         $body = (string) $request->getContent();
-        if ($body !== '') {
+        if ($body !== '' && ! $allowsBody) {
             $decoded = json_decode($body, true);
             abort_unless(is_array($decoded) && $decoded === [], 400);
         }
