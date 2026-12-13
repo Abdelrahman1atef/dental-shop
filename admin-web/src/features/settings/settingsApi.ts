@@ -121,6 +121,51 @@ const taxPatch = z.strictObject({
 });
 export type TaxSetting = z.infer<typeof taxSetting>;
 
+/** One locale's content as F14-API-041 answers it: null where nothing is stored. */
+export const storefrontContentBlock = z.object({
+  hero: z.object({
+    title: z.string().nullable(),
+    subtitle: z.string().nullable(),
+    cta_label: z.string().nullable(),
+  }),
+  trust: z
+    .array(z.object({ title: z.string(), subtitle: z.string() }))
+    .nullable(),
+  topbar: z.object({
+    phone: z.string().nullable(),
+    hours: z.string().nullable(),
+    notice: z.string().nullable(),
+  }),
+  footer: z.object({ note: z.string().nullable() }),
+});
+
+export const storefrontContentDocument = storefrontText.extend({
+  content: storefrontContentBlock,
+  defaults: storefrontContentBlock,
+  public_cache_seconds: z.number().int(),
+});
+
+/**
+ * The content variant of F14-API-042: one locale, the blocks being written.
+ *
+ * `trust` may be absent, and that is not the same as empty: absent keeps the rows the
+ * server holds, an empty list is how the strip is cleared. A null is refused, because
+ * the server's list has to be a list. Sending the list on a save that only touched the
+ * hero would turn our defaults into his rows.
+ */
+export const contentPatch = z.strictObject({
+  content: z.object({
+    hero: storefrontContentBlock.shape.hero.optional(),
+    // Not nullable: the server requires a list when the key is present.
+    trust: z
+      .array(z.object({ title: z.string(), subtitle: z.string() }))
+      .optional(),
+    topbar: storefrontContentBlock.shape.topbar.optional(),
+    footer: storefrontContentBlock.shape.footer.optional(),
+  }),
+  locale: z.enum(["ar", "en"]),
+});
+
 export const settingsApi = {
   storefrontText: (signal?: AbortSignal) =>
     api.get("/admin/settings/storefront-text", success(storefrontText), {
@@ -147,6 +192,23 @@ export const settingsApi = {
       "/admin/settings/storefront-text",
       success(storefrontText),
       { body: paymentOptionPatch.parse(body), idempotencyKey: key, ifMatch },
+    ),
+  storefrontContent: (locale: "ar" | "en", signal?: AbortSignal) =>
+    api.get(
+      `/admin/settings/storefront-text?locale=${locale}`,
+      success(storefrontContentDocument),
+      { signal },
+    ),
+  updateContent: (
+    body: z.input<typeof contentPatch>,
+    ifMatch: string,
+    key: string,
+  ) =>
+    api.mutate(
+      "PATCH",
+      "/admin/settings/storefront-text",
+      success(storefrontContentDocument),
+      { body: contentPatch.parse(body), idempotencyKey: key, ifMatch },
     ),
   tax: (signal?: AbortSignal) =>
     api.get("/admin/settings/tax", success(taxSetting), { signal }),
