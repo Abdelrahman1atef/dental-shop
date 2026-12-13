@@ -1172,35 +1172,37 @@ final class AdminIdentityMySqlTest extends TestCase
     public function test_the_security_review_operations_are_granted_and_revocable(): void
     {
         $this->owner();
-        self::assertSame([], array_values(array_diff(AdminIdentity::OWNER_SECURITY_REVIEW, json_decode(
-            (string) DB::table('admin_roles')->where('code', 'owner')->value('permission_codes'), true, flags: JSON_THROW_ON_ERROR))),
+        $codes = static fn (): array => json_decode(
+            (string) DB::table('admin_roles')->where('code', 'owner')->value('permission_codes'), true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame([], array_values(array_diff(AdminIdentity::OWNER_SECURITY_REVIEW, $codes())),
             'bootstrap() must grant every security review operation.');
         $path = self::BASE.'/security-reviews';
         $id = (string) $this->exchange('POST', $path, ['review_date' => '2026-12-10'],
             ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertCreated()->json('data.id');
         $etag = $this->exchange('GET', $path.'/'.$id)->assertOk()->headers->get('ETag');
-        // The migration applies the same constant to an owner that predates the operations, and removes only
-        // what it added on the way back down.
-        $codes = json_decode((string) DB::table('admin_roles')->where('code', 'owner')->value('permission_codes'),
-            true, flags: JSON_THROW_ON_ERROR);
-        DB::table('admin_roles')->where('code', 'owner')->update(['permission_codes' => json_encode(
-            array_values(array_diff($codes, AdminIdentity::OWNER_SECURITY_REVIEW)), JSON_THROW_ON_ERROR)]);
-        $migration = require database_path('migrations/2026_12_13_000030_grant_owner_security_review_permissions.php');
-        $migration->up();
-        $migration->up();
-        self::assertSame([], array_values(array_diff(AdminIdentity::OWNER_SECURITY_REVIEW, json_decode(
-            (string) DB::table('admin_roles')->where('code', 'owner')->value('permission_codes'), true, flags: JSON_THROW_ON_ERROR))));
-        self::assertSame(1, DB::table('audit_events')->where('event_type', 'identity.security_review_grants_seeded')->count());
-        $migration->down();
-        self::assertSame([], array_values(array_intersect(AdminIdentity::OWNER_SECURITY_REVIEW, json_decode(
-            (string) DB::table('admin_roles')->where('code', 'owner')->value('permission_codes'), true, flags: JSON_THROW_ON_ERROR))));
-        // Without the grants the surface answers 403 rather than half-working.
+        // Without the grants every one of the four operations answers 403 rather than half-working. The codes
+        // are removed directly here: the grant migration also revokes the owner's sessions by design, which
+        // would turn these into 401s and prove nothing about the grant gate.
+        $withheld = array_values(array_diff($codes(), AdminIdentity::OWNER_SECURITY_REVIEW));
+        DB::table('admin_roles')->where('code', 'owner')->update(['permission_codes' => json_encode($withheld, JSON_THROW_ON_ERROR)]);
         $this->exchange('GET', $path)->assertForbidden();
         $this->exchange('GET', $path.'/'.$id)->assertForbidden();
         $this->exchange('POST', $path, ['review_date' => '2026-12-09'],
             ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertForbidden();
         $this->exchange('POST', $path.'/'.$id.'/complete', [],
             ['HTTP_IF_MATCH' => $etag, 'HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertForbidden();
+        DB::table('admin_roles')->where('code', 'owner')->update(['permission_codes' => json_encode($codes(), JSON_THROW_ON_ERROR)]);
+        // The migration applies the same constant to an owner that predates the operations, is safe to re-run,
+        // and removes only what it added.
+        DB::table('admin_roles')->where('code', 'owner')->update(['permission_codes' => json_encode($withheld, JSON_THROW_ON_ERROR)]);
+        $migration = require database_path('migrations/2026_12_13_000030_grant_owner_security_review_permissions.php');
+        $migration->up();
+        $migration->up();
+        self::assertSame([], array_values(array_diff(AdminIdentity::OWNER_SECURITY_REVIEW, $codes())));
+        self::assertSame(1, DB::table('audit_events')->where('event_type', 'identity.security_review_grants_seeded')->count());
+        $migration->down();
+        self::assertSame([], array_values(array_intersect(AdminIdentity::OWNER_SECURITY_REVIEW, $codes())));
+        self::assertSame(1, DB::table('audit_events')->where('event_type', 'identity.security_review_grants_removed')->count());
     }
 
     public function test_staff_emergency_recovery_does_not_gain_owner_access(): void
