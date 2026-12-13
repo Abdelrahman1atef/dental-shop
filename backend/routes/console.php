@@ -140,6 +140,11 @@ Artisan::command('catalog:seed-preview', function (PreviewCatalog $catalog): int
     // has no business running anywhere but the isolated synthetic database.
     app(AdminIdentity::class)->ensureSynthetic();
     $created = $catalog->seed();
+    // The footer's address is the owner's own field, and an empty one is left out of the page. The
+    // preview fills it only when it is empty, so the footer is shown the way he will see it once he
+    // types his, and so a preview that already has one is never overwritten with demo text.
+    DB::table('storefront_content')->where('footer_address', '')
+        ->update(['footer_address' => '12 شارع الجمهورية، المنصورة']);
     $this->info($created['skus'] === 0 && $created['categories'] === 0 && $created['images'] === 0
         && $created['stock_rows'] === 0
         ? 'The preview catalogue is already seeded; nothing was added.'

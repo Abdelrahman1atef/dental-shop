@@ -171,7 +171,10 @@ export function ShopShell({
               </Link>
             ))}
           </nav>
-          <nav className="shop-footer-col" aria-label={ar ? "المساعدة" : "Help"}>
+          <nav
+            className="shop-footer-col"
+            aria-label={ar ? "المساعدة" : "Help"}
+          >
             <span className="shop-footer-heading">
               {ar ? "المساعدة" : "Help"}
             </span>

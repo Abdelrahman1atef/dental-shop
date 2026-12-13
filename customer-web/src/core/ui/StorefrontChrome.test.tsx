@@ -141,9 +141,9 @@ it("puts the shop's own routes in the footer, and no route that does not exist",
   // Every href here is a route the app already answers: the grid, its own filter, and the
   // account's orders. A footer link into a page that does not exist is worse than no link.
   expect(
-    within(catalogue).getByRole("link", { name: "All products" }).getAttribute(
-      "href",
-    ),
+    within(catalogue)
+      .getByRole("link", { name: "All products" })
+      .getAttribute("href"),
   ).toBe("/catalogue");
   expect(
     within(catalogue)
@@ -180,9 +180,7 @@ it("leaves the call link out when the shop has given no number", async () => {
 
   const help = await screen.findByRole("navigation", { name: "Help" });
   expect(within(help).queryByRole("link", { name: "Call us" })).toBeNull();
-  expect(
-    within(help).getByRole("link", { name: "My orders" }),
-  ).toBeTruthy();
+  expect(within(help).getByRole("link", { name: "My orders" })).toBeTruthy();
 });
 
 /**
