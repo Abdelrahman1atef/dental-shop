@@ -3361,9 +3361,9 @@
       "method": "PATCH",
       "path": "/admin/settings/storefront-text",
       "flags": "A; V",
-      "request": "`{payment_option:{code,destination?,instructions?,is_enabled?,sort_order?}} \\| {refund_policy:s8000} \\| {content:{hero?,trust?,topbar?,footer?},locale:enum(ar,en)} \\| {popular:{mode?:enum(auto,manual),skus?:[{sku_public_id:nullable,sku_code}]}}` — exactly one of the four, never more",
-      "response": "`AdminStorefrontText` — 200, `popular` included",
-      "guardsAndTraceability": "owner-only write under If-Match; no idempotency record, the version tag is the guard; absent keys keep the stored value and an explicit null clears it; an option that needs a destination cannot be enabled without one; the popular list is at most 12, unique by SKU and by code, and an entry whose SKU is gone is kept by its code rather than invented; one audit row per write; DR-REF-001, DR-CONTENT-001",
+      "request": "`{payment_option:{code,destination?,instructions?,link?,qr_evidence_id?,is_enabled?,sort_order?}} \\| {refund_policy:s8000} \\| {content:{hero?,trust?,topbar?,footer?},locale:enum(ar,en)} \\| {popular:{mode?:enum(auto,manual),skus?:[{sku_public_id:nullable,sku_code}]}}` — exactly one of the four, never more",
+      "response": "`AdminStorefrontText` — 200, `popular` included, `payment_options[].link` and `payment_options[].qr` when set",
+      "guardsAndTraceability": "owner-only write under If-Match; no idempotency record, the version tag is the guard; absent keys keep the stored value and an explicit null clears it; an option that needs a destination cannot be enabled without one; a link must be an absolute http(s) URL and a QR must be a payment_qr document staged by that admin; the popular list is at most 12, unique by SKU and by code, and an entry whose SKU is gone is kept by its code rather than invented; one audit row per write; DR-REF-001, DR-CONTENT-001",
       "disposition": "controlled",
       "controlledSource": "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md",
       "sourceLine": 62
@@ -3466,8 +3466,8 @@
       "path": "/checkout/storefront-text",
       "flags": "P; -",
       "request": "`{locale?:enum(ar,en)}`",
-      "response": "`CustomerStorefrontText` — 200",
-      "guardsAndTraceability": "public read; CustomerStorefrontText: payment_options as an array of {code,name_ar,name_en,destination,instructions} and refund_policy as a plain string; an option needing a destination with none is absent; his words unchanged; DR-REF-001, DR-CONTENT-001, DR-PAY-MANUAL-001",
+      "response": "`CustomerStorefrontText` — 200, `payment_options[].link` and `.qr` when set",
+      "guardsAndTraceability": "public read; CustomerStorefrontText: payment_options as an array of {code,name_ar,name_en,destination,instructions,link?,qr?} where qr is {mime_type,base64} and never a URL and refund_policy as a plain string; an option needing a destination with none is absent; his words unchanged; DR-REF-001, DR-CONTENT-001, DR-PAY-MANUAL-001",
       "disposition": "controlled",
       "controlledSource": "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md",
       "sourceLine": 75
