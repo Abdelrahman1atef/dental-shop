@@ -28,6 +28,10 @@ it("names no class the stylesheet does not style", () => {
     Array.from(css.matchAll(/\.([A-Za-z0-9_-]+)/g), (match) => match[1]),
   );
 
+  // Tailwind generates these from its own layer, so they are styled without a rule in
+  // our stylesheet. Anything else without a rule is ours and unstyled.
+  const generated = new Set(["sr-only"]);
+
   const missing = new Map<string, string>();
   for (const path of sources(root)) {
     const text = readFileSync(path, "utf8");
@@ -37,7 +41,8 @@ it("names no class the stylesheet does not style", () => {
       for (const name of raw.split(/\s+/)) {
         // A template hole is a computed name; the static half is checked elsewhere.
         if (name === "" || name.includes("$") || name.includes("{")) continue;
-        if (!styled.has(name)) missing.set(name, path.slice(root.length));
+        if (!styled.has(name) && !generated.has(name))
+          missing.set(name, path.slice(root.length));
       }
     }
   }
