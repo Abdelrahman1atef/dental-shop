@@ -45,6 +45,20 @@ def granted_codes(migration_texts: Iterable[str]) -> set[str]:
     return codes
 
 
+def bootstrap_granted_codes(identity_text: str) -> set[str]:
+    """The codes AdminIdentity::bootstrap seeds into a freshly provisioned owner role."""
+    start = identity_text.find("function bootstrap(")
+    if start < 0:
+        raise ValueError("AdminIdentity::bootstrap is missing; the owner grants cannot be read")
+    end = identity_text.find("\n    public function ", start + 1)
+    body = strip_comments(identity_text[start:end if end > 0 else len(identity_text)])
+    codes = set(OPERATION_CODE.findall(body))
+    for prefix, first, last in re.findall(
+            r"sprintf\('(F\d\d)-API-%03d'[\s\S]{0,160}?range\((\d+),\s*(\d+)\)", body):
+        codes.update(f"{prefix}-API-{number:03d}" for number in range(int(first), int(last) + 1))
+    return codes
+
+
 def staff_granted_codes(identity_text: str) -> set[str]:
     """The codes the preview staff roles carry. They are grants outside any migration."""
     start = identity_text.find("PREVIEW_STAFF = [")
@@ -71,7 +85,7 @@ def check(routed: Iterable[str], granted: Iterable[str],
         violations.append(f"GRANT-002 {code} is in the ungranted list but a migration now grants it; delete the entry")
     for code in sorted(set(listed) & staff_set):
         if not (listed[code].get("granted_to") or "").strip():
-            violations.append(f"GRANT-005 {code} is granted to a staff role, so its entry has to name that role in granted_to")
+            violations.append(f"GRANT-005 {code} is granted outside a migration, so its entry has to name where in granted_to")
     for code in sorted(set(listed) - routed_set):
         violations.append(f"GRANT-003 {code} is in the ungranted list but the routes no longer declare it")
     for code, entry in sorted(listed.items()):
@@ -85,8 +99,12 @@ def violations() -> list[str]:
     """The check over this repository."""
     routed = routed_operations(ROUTES.read_text(encoding="utf-8"))
     granted = granted_codes(path.read_text(encoding="utf-8") for path in sorted(MIGRATIONS.glob("*.php")))
-    staff = staff_granted_codes(IDENTITY.read_text(encoding="utf-8"))
-    return check(routed, granted, load_ungranted(), staff)
+    identity = IDENTITY.read_text(encoding="utf-8")
+    # A grant is a grant wherever it is declared. The owner's bootstrap and the staff
+    # roles grant codes outside any migration, and a guard that reads only migrations
+    # goes quiet on exactly that kind of grant.
+    elsewhere = bootstrap_granted_codes(identity) | staff_granted_codes(identity)
+    return check(routed, granted, load_ungranted(), elsewhere)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 {
-  "note": "Every operation the routes declare is either granted, or listed here with the reason it is ungranted and the slice it waits on. A grant is either a code a migration names or a code a preview staff role carries in AdminIdentity::PREVIEW_STAFF; an entry for a staff-granted code names that role in granted_to, so the file shows both who can call the operation today and what the owner still cannot. docs/audit/operation_grants.py enforces every direction: a route that nothing grants fails, and an entry that a migration has since granted, an entry whose route is gone, an entry without a reason or a slice, and a staff-granted entry that does not name its role all fail.",
+  "note": "Every operation the routes declare is either granted, or listed here with the reason it is ungranted and the slice it waits on. A grant is either a code a migration names or a code AdminIdentity::bootstrap seeds into the owner role or a preview staff role carries in AdminIdentity::PREVIEW_STAFF; an entry for a staff-granted code names that role in granted_to, so the file shows both who can call the operation today and what the owner still cannot. docs/audit/operation_grants.py enforces every direction: a route that nothing grants fails, and an entry that a migration has since granted, an entry whose route is gone, an entry without a reason or a slice, and a staff-granted entry that does not name its role all fail.",
   "operations": {
     "F02-API-001": {
       "reason": "the public storefront presents no admin identity, so no admin grant can apply",
@@ -14,36 +14,44 @@
       "slice": "none: not an admin operation, so no grant is owed"
     },
     "F02-API-007": {
-      "reason": "no grant migration names the code, so DraftCatalogController refuses the owner",
-      "slice": "F02 draft catalog authoring: F02_DRAFT_CATALOG_DESIGN_PROPOSED.md"
+      "reason": "AdminIdentity::bootstrap seeds this code into the owner role at provisioning time, so a new install has it; only an owner provisioned before that line existed lacks it, which is what a grant migration is for",
+      "slice": "no slice waits on it: the code is granted at owner provisioning",
+      "granted_to": "a freshly provisioned owner (AdminIdentity::bootstrap)"
     },
     "F02-API-008": {
-      "reason": "no grant migration names the code, so DraftCatalogController refuses the owner",
-      "slice": "F02 draft catalog authoring: F02_DRAFT_CATALOG_DESIGN_PROPOSED.md"
+      "reason": "AdminIdentity::bootstrap seeds this code into the owner role at provisioning time, so a new install has it; only an owner provisioned before that line existed lacks it, which is what a grant migration is for",
+      "slice": "no slice waits on it: the code is granted at owner provisioning",
+      "granted_to": "a freshly provisioned owner (AdminIdentity::bootstrap)"
     },
     "F02-API-009": {
-      "reason": "no grant migration names the code, so DraftCatalogController refuses the owner",
-      "slice": "F02 draft catalog authoring: F02_DRAFT_CATALOG_DESIGN_PROPOSED.md"
+      "reason": "AdminIdentity::bootstrap seeds this code into the owner role at provisioning time, so a new install has it; only an owner provisioned before that line existed lacks it, which is what a grant migration is for",
+      "slice": "no slice waits on it: the code is granted at owner provisioning",
+      "granted_to": "a freshly provisioned owner (AdminIdentity::bootstrap)"
     },
     "F02-API-010": {
-      "reason": "no grant migration names the code, so DraftCatalogController refuses the owner",
-      "slice": "F02 draft catalog authoring: F02_DRAFT_CATALOG_DESIGN_PROPOSED.md"
+      "reason": "AdminIdentity::bootstrap seeds this code into the owner role at provisioning time, so a new install has it; only an owner provisioned before that line existed lacks it, which is what a grant migration is for",
+      "slice": "no slice waits on it: the code is granted at owner provisioning",
+      "granted_to": "a freshly provisioned owner (AdminIdentity::bootstrap)"
     },
     "F02-API-011": {
-      "reason": "no grant migration names the code, so DraftCatalogController refuses the owner",
-      "slice": "F02 draft catalog authoring: F02_DRAFT_CATALOG_DESIGN_PROPOSED.md"
+      "reason": "AdminIdentity::bootstrap seeds this code into the owner role at provisioning time, so a new install has it; only an owner provisioned before that line existed lacks it, which is what a grant migration is for",
+      "slice": "no slice waits on it: the code is granted at owner provisioning",
+      "granted_to": "a freshly provisioned owner (AdminIdentity::bootstrap)"
     },
     "F02-API-012": {
-      "reason": "no grant migration names the code, so DraftCatalogController refuses the owner",
-      "slice": "F02 draft catalog authoring: F02_DRAFT_CATALOG_DESIGN_PROPOSED.md"
+      "reason": "AdminIdentity::bootstrap seeds this code into the owner role at provisioning time, so a new install has it; only an owner provisioned before that line existed lacks it, which is what a grant migration is for",
+      "slice": "no slice waits on it: the code is granted at owner provisioning",
+      "granted_to": "a freshly provisioned owner (AdminIdentity::bootstrap)"
     },
     "F02-API-013": {
-      "reason": "no grant migration names the code, so DraftCatalogController refuses the owner",
-      "slice": "F02 draft catalog authoring: F02_DRAFT_CATALOG_DESIGN_PROPOSED.md"
+      "reason": "AdminIdentity::bootstrap seeds this code into the owner role at provisioning time, so a new install has it; only an owner provisioned before that line existed lacks it, which is what a grant migration is for",
+      "slice": "no slice waits on it: the code is granted at owner provisioning",
+      "granted_to": "a freshly provisioned owner (AdminIdentity::bootstrap)"
     },
     "F02-API-014": {
-      "reason": "no grant migration names the code, so DraftCatalogController refuses the owner",
-      "slice": "F02 draft catalog authoring: F02_DRAFT_CATALOG_DESIGN_PROPOSED.md"
+      "reason": "AdminIdentity::bootstrap seeds this code into the owner role at provisioning time, so a new install has it; only an owner provisioned before that line existed lacks it, which is what a grant migration is for",
+      "slice": "no slice waits on it: the code is granted at owner provisioning",
+      "granted_to": "a freshly provisioned owner (AdminIdentity::bootstrap)"
     },
     "F02-API-027": {
       "reason": "the public storefront presents no admin identity, so no admin grant can apply",

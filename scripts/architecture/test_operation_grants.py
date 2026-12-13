@@ -5,7 +5,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "docs/audit"))
 
-from operation_grants import check, granted_codes, routed_operations, staff_granted_codes, violations  # noqa: E402
+from operation_grants import (  # noqa: E402
+    bootstrap_granted_codes,
+    check,
+    granted_codes,
+    routed_operations,
+    staff_granted_codes,
+    violations,
+)
 
 ENTRY = {"reason": "no grant migration names it", "slice": "the slice that waits on it"}
 
@@ -69,6 +76,24 @@ class OperationGrantTests(unittest.TestCase):
         self.assertTrue(findings[0].startswith("GRANT-005"), findings)
         named = dict(ENTRY, granted_to="preview staff")
         self.assertEqual(check(["F99-API-001"], [], {"F99-API-001": named}, ["F99-API-001"]), [])
+
+    def test_the_bootstrap_reader_expands_the_range_the_owner_is_seeded_with(self):
+        # The owner is seeded with a range, not a literal list; reading only literals
+        # would report every one of those operations as ungranted.
+        identity = (
+            "public function bootstrap(string $u, string $n, string $p): void\n"
+            "    {\n"
+            "        $codes = array_merge(['PERM-21'], array_map(\n"
+            "            static fn (int $operation): string => sprintf('F02-API-%03d', $operation), range(7, 9),\n"
+            "        ));\n"
+            "    }\n"
+            "    public function next(): void {}\n"
+        )
+        self.assertEqual(bootstrap_granted_codes(identity), {"F02-API-007", "F02-API-008", "F02-API-009"})
+
+    def test_a_missing_bootstrap_raises_instead_of_reporting_no_owner_grants(self):
+        with self.assertRaises(ValueError):
+            bootstrap_granted_codes("final class AdminIdentity {}")
 
     def test_the_staff_reader_takes_the_codes_from_the_staff_roles(self):
         identity = "public const PREVIEW_STAFF = ['a' => ['permissions' => ['PERM-10', 'F06-API-001']]];"
