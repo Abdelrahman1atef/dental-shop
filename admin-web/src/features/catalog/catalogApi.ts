@@ -47,6 +47,16 @@ const optionValue = z.strictObject({
 });
 export type OptionValue = z.infer<typeof optionValue>;
 
+const money = z.string().regex(/^(?:0|[1-9][0-9]{0,11})\.[0-9]{2}$/);
+const costBasis = z.strictObject({
+  method: z.enum(["sellable_batch_weighted", "cumulative_approved_receipts"]),
+  unit_cost: z
+    .string()
+    .regex(/^(?:0|[1-9][0-9]{0,11})\.[0-9]{6}$/)
+    .nullable(),
+  below_cost: z.boolean(),
+});
+
 const sku = z.strictObject({
   id: publicSkuId,
   sku_code: z.string().min(1).max(80),
@@ -70,6 +80,8 @@ const sku = z.strictObject({
   near_expiry_days: z.int().nonnegative().nullable(),
   publication_status: z.enum(["draft", "review", "published", "disabled"]),
   current_price: z.string().nullable(),
+  compare_at_price: money.nullable().optional(),
+  cost_basis: costBasis.optional(),
   currency: z.literal("EGP"),
   version: z.int().min(1),
   images: z.array(media).max(20),
@@ -129,21 +141,22 @@ const skuInput = z.strictObject({
     .optional(),
 });
 
-const seedPriceInput = z.strictObject({
-  sku_id: publicSkuId,
-  // Exactly as the column stores it: DECIMAL(14,2).
-  price: z.string().regex(/^(?:0|[1-9][0-9]{0,11})\.[0-9]{2}$/),
-  reason: z.string().trim().min(1).max(200),
+const catalogPriceInput = z.strictObject({
+  price: money,
+  compare_at_price: money.nullable(),
+  reason: z.string().trim().min(1).max(200).optional(),
 });
-const seedPrice = z.strictObject({
+const catalogPrice = z.strictObject({
   id: publicSkuId,
   sku_code: z.string().min(1).max(80),
   price: z.string(),
   previous_price: z.string().nullable(),
-  reason: z.string(),
+  compare_at_price: money.nullable(),
+  cost_basis: costBasis,
+  reason: z.string().nullable(),
   version: z.int().min(1),
 });
-export type SeedPrice = z.infer<typeof seedPrice>;
+export type CatalogPrice = z.infer<typeof catalogPrice>;
 
 function normalizedQuery(query: Record<string, string | number | boolean>) {
   const result = { ...query };
@@ -222,16 +235,22 @@ export const catalogApi = {
       success(sku),
       { body: { option_values: optionValues }, ifMatch: etag },
     ),
-  updateSeedPrice: (
-    body: { sku_id: string; price: string; reason: string },
+  updateCatalogPrice: (
+    skuId: string,
+    body: { price: string; compare_at_price: string | null; reason?: string },
     etag: string,
     key: string,
   ) =>
-    api.mutate("PATCH", "/admin/prices/seed", success(seedPrice), {
-      body: seedPriceInput.parse(body),
-      ifMatch: etag,
-      idempotencyKey: key,
-    }),
+    api.mutate(
+      "PATCH",
+      `/admin/skus/${publicSkuId.parse(skuId)}/price`,
+      success(catalogPrice),
+      {
+        body: catalogPriceInput.parse(body),
+        ifMatch: etag,
+        idempotencyKey: key,
+      },
+    ),
   uploadEvidence: (file: File, sourceLabel: string | null, key: string) => {
     const body = new FormData();
     body.append("file", file);

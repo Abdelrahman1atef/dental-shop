@@ -38,7 +38,7 @@
             <file>tests/Feature/F02PreviewCatalogMySqlTest.php</file>
             <file>tests/Feature/F02PublicCatalogMySqlTest.php</file>
             <file>tests/Feature/F02AdminSkuOptionAxesMySqlTest.php</file>
-            <file>tests/Feature/F14SeedPriceMySqlTest.php</file>
+            <file>tests/Feature/F02CatalogPriceMySqlTest.php</file>
             <file>tests/Feature/F03CartMySqlTest.php</file>
             <file>tests/Feature/F03GuestCartMySqlTest.php</file>
             <file>tests/Feature/F03CheckoutMySqlTest.php</file>
@@ -49,6 +49,7 @@
             <file>tests/Feature/F04AdminOrderMySqlTest.php</file>
             <file>tests/Feature/F06CountMySqlTest.php</file>
             <file>tests/Feature/F07LandedCostMySqlTest.php</file>
+            <file>tests/Feature/ProcurementQuotesMySqlTest.php</file>
             <file>tests/Feature/F10BundleMySqlTest.php</file>
             <file>tests/Feature/F07F10OwnerGrantMySqlTest.php</file>
             <file>tests/Feature/F02PublishMySqlTest.php</file>

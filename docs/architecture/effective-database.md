@@ -15,6 +15,8 @@ Use the field definitions, cardinalities, indexes and lifecycle constraints in S
 | S02 R14/R15, S03 G08 | Apply PO-line provenance FKs with the approved submit/commit guards. Scope provider inbox uniqueness by kind, provider, merchant and event. Apply the durable lease fields and indexes only to the approved tables. |
 | S02 R16/R17, S03 G03/G04/G13/G14 | Add the approved customer auth version in its migration slice. Require separate principals, strict validation and verified evidence. Keep verification, recovery, MFA and affected stock corrections gated. |
 | S02 R18, S05 R10/R11/R14 | Preserve allocations and revisions. Retain typed reversal evidence, actual-lot custody and loss-budget design as affected gates. |
+| F06 lotless receipt migration `2026_12_13_000007` | Supersedes the original S01 `receipt_lines.lot_id NOT NULL`: use `BIGINT UNSIGNED NULL REFERENCES lots(id) ON DELETE RESTRICT`. Batch-tracked receipt lines have a lot; untracked receipt lines have NULL. The existing unique key still prevents reuse of a non-null lot and permits multiple NULLs. |
+| [F02 pilot catalogue pricing](../development/F02_CATALOG_PRICE_EDITOR_CONTROLLED_DELTA_PROPOSED.md#physical-schema-effective-s01-overlay) | Adds nullable `skus.compare_at_price` and append-only `receipt_pricing_costs` with restricted receipt, evidence and actor references. See linked DDL and rules for both cost bases. |
 
 ## Migration dependencies
 

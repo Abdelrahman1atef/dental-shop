@@ -309,6 +309,9 @@ export function CatalogPage() {
               const action = cartAction(row);
               const stock = availability(row);
               const price = priceRange(row.price_from, row.price_to);
+              const previous = row.compare_at_price
+                ? priceRange(row.compare_at_price, row.compare_at_price)
+                : null;
               // A buyer compares pack against pack before price. One SKU shows its
               // own pack; a group shows the distinct packs it comes in, never one
               // variant's pack as if it spoke for the group.
@@ -357,6 +360,23 @@ export function CatalogPage() {
                     <span dir="ltr">
                       {price ?? t("Price on request", "السعر عند الطلب")}
                     </span>
+                    {previous !== null && (
+                      <span className="shop-price-comparison">
+                        {" "}
+                        <s
+                          dir="ltr"
+                          aria-label={t(
+                            `Before discount: ${previous}`,
+                            `قبل الخصم: ${previous}`,
+                          )}
+                        >
+                          {previous}
+                        </s>{" "}
+                        <span className="shop-badge shop-badge-sale">
+                          {t("Sale", "خصم")}
+                        </span>
+                      </span>
+                    )}
                   </p>
                   {action.kind === "add" ? (
                     <Link

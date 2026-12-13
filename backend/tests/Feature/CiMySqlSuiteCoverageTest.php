@@ -22,7 +22,6 @@ final class CiMySqlSuiteCoverageTest extends TestCase
     private const NOT_YET_WIRED = [
         'CustomerIdentityMySqlTest.php' => 'fails on the shared server: 403 where the case expects 422 or 204 on the CSRF path',
         'CatalogEvidenceMySqlTest.php' => 'needs CATALOG_PRIVATE_ROOT and fails without it; wired once the root is proven in the pipeline',
-        'ProcurementQuotesMySqlTest.php' => 'needs PROCUREMENT_TEST_PRIVATE_ROOT and fails without it; wired once the root is proven in the pipeline',
     ];
 
     public function test_every_gated_case_is_in_exactly_one_mysql_group(): void

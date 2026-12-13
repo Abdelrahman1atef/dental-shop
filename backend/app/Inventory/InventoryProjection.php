@@ -17,7 +17,7 @@ final class InventoryProjection
             'status' => $receipt->status, 'version' => (int) $receipt->version,
             'items' => $items->map(function ($line) use ($detail, $command): array {
                 $result = ['id' => (string) $line->id, 'goods_receipt_id' => (string) $line->goods_receipt_id,
-                    'po_line_id' => (string) $line->po_line_id, 'lot_id' => (string) $line->lot_id,
+                    'po_line_id' => (string) $line->po_line_id, 'lot_id' => $line->lot_id === null ? null : (string) $line->lot_id,
                     'received_qty' => (int) $line->received_qty, 'accepted_qty' => (int) $line->accepted_qty,
                     'rejected_qty' => (int) $line->rejected_qty];
                 if ($detail || $command) {

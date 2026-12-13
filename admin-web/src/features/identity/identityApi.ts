@@ -74,6 +74,7 @@ const session = z.object({
             "qc_inspection_record",
             "lot_hold_reason",
             "landed_cost_document",
+            "receipt_pricing_cost",
           ]),
         ),
         "F14-API-035": z.array(

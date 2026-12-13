@@ -147,6 +147,8 @@ export function ProductPage({
   const price =
     selected === undefined ? range : formatMoney(selected.current_price);
 
+  const previous = formatMoney(selected?.compare_at_price ?? null);
+
   const choose = (code: string, key: string) => {
     setSelection((current) => {
       // Choosing the value that is already chosen clears it, which is how a
@@ -233,6 +235,23 @@ export function ProductPage({
             <span dir="ltr">
               {price ?? t("Price on request", "السعر عند الطلب")}
             </span>
+            {previous !== null && (
+              <span className="shop-price-comparison">
+                {" "}
+                <s
+                  dir="ltr"
+                  aria-label={t(
+                    `Before discount: ${previous}`,
+                    `قبل الخصم: ${previous}`,
+                  )}
+                >
+                  {previous}
+                </s>{" "}
+                <span className="shop-badge shop-badge-sale">
+                  {t("Sale", "خصم")}
+                </span>
+              </span>
+            )}
           </p>
           {selected === undefined && axes.length > 0 && (
             <p className="shop-product-hint">

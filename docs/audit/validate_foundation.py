@@ -29,6 +29,7 @@ effective_source_rows = [row for row in rows if row[0] not in controlled_operati
 assert effective_source_rows == [tuple(row[column] for column in columns) for row in records
                                  if "controlledSource" not in row]
 DECLARED_DELTAS = {
+    "development/F02_CATALOG_PRICE_EDITOR_CONTROLLED_DELTA_PROPOSED.md": "ingressevent-01M9R7NM5WCXWXVDPHZ4JS838R",
     "development/F02_PUBLIC_MEDIA_CONTROLLED_DELTA_PROPOSED.md": "DR-F02-MEDIA-001",
     "development/F02_CATALOG_FACETS_CONTROLLED_DELTA_PROPOSED.md": "DR-F02-CATALOG-001",
     "development/F04_BUYER_CANCEL_CONTROLLED_DELTA_PROPOSED.md": "DR-F04-CANCEL-001",
@@ -38,6 +39,7 @@ DECLARED_DELTAS = {
 for record in records:
     if "controlledSource" in record:
         assert record["controlledSource"] in {
+            "development/F02_CATALOG_PRICE_EDITOR_CONTROLLED_DELTA_PROPOSED.md",
             "development/IDENTITY-02_DESIGN.md",
             "development/IDENTITY-03_DESIGN.md",
             "development/F02_DRAFT_CATALOG_DESIGN_PROPOSED.md",

@@ -34,8 +34,7 @@ final class AdminIdentity
     private const STOREFRONT_TEXT = ['PERM-F03-STOREFRONT-TEXT-READ', 'PERM-F03-STOREFRONT-TEXT-WRITE',
         'F14-API-041', 'F14-API-042'];
 
-    /** F14-API-043: the pilot price edit on a seeded SKU. */
-    private const SEED_PRICE = ['PERM-F14-SEED-PRICE-WRITE', 'F14-API-043'];
+    public const CATALOG_PRICING = ['PERM-F02-CATALOG-PRICE', 'F02-API-031', 'PERM-F02-RECEIPT-PRICING-COST', 'F02-API-032'];
 
     /**
      * Publishing a product, which is the owner's own act: the draft -> review -> published edge is the
@@ -569,6 +568,11 @@ final class AdminIdentity
             }
         }
 
+        if ($this->currentPurchasingGrant($user, 'F14-API-034', ['PERM-F02-RECEIPT-PRICING-COST'],
+            ['F02-API-032', 'F06-API-005'], true)) {
+            $result['F14-API-034'][] = 'receipt_pricing_cost';
+        }
+
         $f06Types = [
             'receipt_source_document' => ['PERM-08', 'F06-API-006', 'F06-API-005'],
             'qc_inspection_record' => ['PERM-09', 'F06-API-007', 'F06-API-005'],
@@ -635,7 +639,7 @@ final class AdminIdentity
                     Schema::hasTable('delivery_regions') ? self::DELIVERY_COVERAGE : [],
                     Schema::hasTable('storefront_texts') ? self::STOREFRONT_TEXT : [],
                     Schema::hasTable('admin_settings') ? self::TAX_SETTING : [],
-                    Schema::hasColumn('skus', 'seed_batch') ? self::SEED_PRICE : [],
+                    Schema::hasTable('receipt_pricing_costs') ? self::CATALOG_PRICING : [],
                     Schema::hasTable('distributors') && Schema::hasTable('bundles') ? self::REGISTER_AND_BUNDLE : [],
                     Schema::hasColumn('skus', 'publication_status') ? self::PUBLISHING : [],
                     Schema::hasTable('picks') ? self::PICKING : [],
@@ -914,6 +918,9 @@ final class AdminIdentity
             if (in_array($operation, $catalogCodes, true) && $this->proof($session, 'fresh')) {
                 $writeOperations[] = $operation;
             }
+        }
+        if ($verified && $this->ownerPermission($user, 'PERM-F02-CATALOG-PRICE') && in_array('F02-API-031', $catalogCodes, true)) {
+            $writeOperations[] = 'F02-API-031';
         }
         $stage = $session->stage === 'active' && $required && ! $verified ? 'mfa_required' : $session->stage;
 

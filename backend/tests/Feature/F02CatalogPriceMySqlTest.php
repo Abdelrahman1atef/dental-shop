@@ -9,16 +9,7 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
-/**
- * F14-API-043, the pilot price edit on a seeded SKU.
- *
- * The only approved writer of `skus.current_price` is F10-API-007, which needs a
- * cost proof that does not exist, so this route is the pilot way to change a
- * seeded price. Each case here fails if the route drifts into an ordinary price
- * writer: an unseeded SKU must be refused, the version must guard the write, and
- * a replay must not edit twice.
- */
-final class F14SeedPriceMySqlTest extends TestCase
+final class F02CatalogPriceMySqlTest extends TestCase
 {
     private const BASE = '/api/v1/admin';
 
@@ -53,7 +44,7 @@ final class F14SeedPriceMySqlTest extends TestCase
                 if ($this->skuIds !== []) {
                     DB::table('audit_events')->where('subject_type', 'sku')
                         ->whereIn('subject_id', array_map('strval', $this->skuIds))->delete();
-                    DB::table('idempotency_records')->where('operation', 'F14-API-043')->delete();
+                    DB::table('idempotency_records')->where('operation', 'F02-API-031')->delete();
                     DB::table('skus')->whereIn('id', $this->skuIds)->delete();
                 }
                 if ($this->staffIds !== []) {
@@ -97,23 +88,23 @@ final class F14SeedPriceMySqlTest extends TestCase
         self::assertSame(2, $response->json('data.version'));
         self::assertSame('199.50', (string) DB::table('skus')->where('public_id', $publicId)->value('current_price'));
         $audit = DB::table('audit_events')->where('subject_type', 'sku')
-            ->where('subject_id', $this->skuIds[0])->where('event_type', 'seed_price.updated')->get();
+            ->where('subject_id', $this->skuIds[0])->where('event_type', 'catalog_price.updated')->get();
         self::assertCount(1, $audit, 'One accepted edit leaves one audit row.');
         $metadata = json_decode((string) $audit[0]->safe_metadata, true, flags: JSON_THROW_ON_ERROR);
-        self::assertSame(['185.00', '199.50'], [$metadata['from'], $metadata['to']]);
-        self::assertTrue($metadata['pilot']);
+        self::assertSame(['185.00', '199.50'], [$metadata['from']['price'], $metadata['to']['price']]);
+        self::assertSame(2, $metadata['to']['version']);
     }
 
-    public function test_a_sku_that_did_not_come_from_the_seed_is_refused(): void
+    public function test_an_unseeded_sku_accepts_price_without_a_cost_basis(): void
     {
         $this->loginOwner();
         $publicId = $this->seededSku('185.00', seedBatch: null);
 
-        $this->edit($publicId, '199.50', 'not seeded', (string) Str::uuid())
-            ->assertStatus(409)->assertJsonPath('code', 'INVALID_STATE_TRANSITION');
-        self::assertSame('185.00', (string) DB::table('skus')->where('public_id', $publicId)->value('current_price'));
-        self::assertSame(0, DB::table('audit_events')->where('subject_type', 'sku')
-            ->where('subject_id', $this->skuIds[0])->count());
+        $this->exchange('PATCH', self::BASE.'/skus/'.$publicId.'/price', ['compare_at_price' => null, 'price' => '199.50'],
+            ['HTTP_IF_MATCH' => $this->tag($publicId), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertOk()
+            ->assertJsonPath('data.reason', null)
+            ->assertJsonPath('data.cost_basis.unit_cost', null)->assertJsonPath('data.cost_basis.below_cost', false);
+        self::assertSame('199.50', (string) DB::table('skus')->where('public_id', $publicId)->value('current_price'));
     }
 
     public function test_an_unknown_sku_id_is_a_404(): void
@@ -125,7 +116,7 @@ final class F14SeedPriceMySqlTest extends TestCase
         // so a bogus one would answer 400 and prove nothing about the lookup.
         $this->edit($unknown, '199.50', 'no such sku', (string) Str::uuid(), etag: '"sku-'.$unknown.'-v1"')
             ->assertStatus(404);
-        self::assertSame(0, DB::table('audit_events')->where('event_type', 'seed_price.updated')->count());
+        self::assertSame(0, DB::table('audit_events')->where('event_type', 'catalog_price.updated')->count());
     }
 
     public function test_the_stale_and_the_missing_precondition_are_told_apart(): void
@@ -177,22 +168,22 @@ final class F14SeedPriceMySqlTest extends TestCase
         $publicId = $this->seededSku('185.00');
         $etag = $this->tag($publicId);
 
-        $this->exchange('PATCH', self::BASE.'/prices/seed', ['sku_id' => $publicId, 'price' => '199.5', 'reason' => 'one decimal'],
+        $this->exchange('PATCH', self::BASE.'/skus/'.$publicId.'/price', ['compare_at_price' => null, 'price' => '199.5', 'reason' => 'one decimal'],
             ['HTTP_IF_MATCH' => $etag, 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertStatus(422);
-        $this->exchange('PATCH', self::BASE.'/prices/seed', ['sku_id' => $publicId, 'price' => '199.50', 'reason' => 'extra', 'note' => 'x'],
+        $this->exchange('PATCH', self::BASE.'/skus/'.$publicId.'/price', ['compare_at_price' => null, 'price' => '199.50', 'reason' => 'extra', 'note' => 'x'],
             ['HTTP_IF_MATCH' => $etag, 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertStatus(422);
-        $this->exchange('PATCH', self::BASE.'/prices/seed', ['sku_id' => $publicId, 'price' => '199.50', 'reason' => ''],
+        $this->exchange('PATCH', self::BASE.'/skus/'.$publicId.'/price', ['compare_at_price' => null, 'price' => '199.50', 'reason' => ''],
             ['HTTP_IF_MATCH' => $etag, 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertStatus(422);
 
         self::assertSame('185.00', (string) DB::table('skus')->where('public_id', $publicId)->value('current_price'));
-        self::assertSame(0, DB::table('idempotency_records')->where('operation', 'F14-API-043')->count());
+        self::assertSame(0, DB::table('idempotency_records')->where('operation', 'F02-API-031')->count());
     }
 
     public function test_a_staff_account_holding_the_permission_is_still_refused(): void
     {
         $this->loginOwner();
         $publicId = $this->seededSku('185.00');
-        $this->loginStaff(['PERM-F14-SEED-PRICE-WRITE', 'F14-API-043']);
+        $this->loginStaff(['PERM-F02-CATALOG-PRICE', 'F02-API-031']);
 
         $this->edit($publicId, '199.50', 'staff attempt', (string) Str::uuid())->assertStatus(403);
         self::assertSame('185.00', (string) DB::table('skus')->where('public_id', $publicId)->value('current_price'));
@@ -206,8 +197,8 @@ final class F14SeedPriceMySqlTest extends TestCase
             $headers['HTTP_IF_MATCH'] = $tag;
         }
 
-        return $this->exchange('PATCH', self::BASE.'/prices/seed',
-            ['sku_id' => $publicId, 'price' => $price, 'reason' => $reason], $headers);
+        return $this->exchange('PATCH', self::BASE.'/skus/'.$publicId.'/price',
+            ['compare_at_price' => null, 'price' => $price, 'reason' => $reason], $headers);
     }
 
     private function tag(string $publicId): string

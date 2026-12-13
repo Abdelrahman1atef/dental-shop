@@ -79,6 +79,7 @@ export const sku = z.strictObject({
   pack_variant: z.string().min(1).max(180),
   pack_units: z.int().nullable(),
   current_price: money.nullable(),
+  compare_at_price: money.nullable().optional(),
   currency: z.literal("EGP"),
   in_stock: z.boolean(),
   is_purchasable: z.boolean(),
@@ -100,6 +101,7 @@ export const product = z.strictObject({
   eligibility_status: eligibility,
   price_from: money.nullable(),
   price_to: money.nullable(),
+  compare_at_price: money.nullable().optional(),
   variant_count: z.int().positive(),
   // The pack lines of the published variants, in variant order: a buyer compares box-of-100 against
   // box-of-50 before price, so the card leads with these.

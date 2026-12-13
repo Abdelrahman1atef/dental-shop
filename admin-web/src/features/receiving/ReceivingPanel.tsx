@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ReceiptPricingCostPanel } from "./ReceiptPricingCostPanel";
 import { ApiError } from "@/core/api/client";
 import {
   receivingApi,
@@ -1018,6 +1019,16 @@ export function ReceivingPanel({
                   ? `${t("unresolved", "غير محسوم")} ${item.qc_summary.unresolved_qty}`
                   : t("QC pending", "فحص الجودة معلق")}
               </p>
+              {item.pricing_cost &&
+                access.procurement_evidence_types?.["F14-API-034"]?.includes(
+                  "receipt_pricing_cost",
+                ) && (
+                  <ReceiptPricingCostPanel
+                    key={`${scope}:${accessKey}:${item.id}`}
+                    initial={item.pricing_cost}
+                    onAuthorizationFailure={onAuthorizationFailure}
+                  />
+                )}
               {(item.qc_records ?? []).map((record) => (
                 <p key={record.id}>
                   {record.result} · {record.quantity} · {record.id}

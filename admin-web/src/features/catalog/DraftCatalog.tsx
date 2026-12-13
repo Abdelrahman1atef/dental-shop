@@ -11,7 +11,7 @@ import {
   type Sku,
 } from "./catalogApi";
 import { CatalogEvidencePanel } from "./CatalogEvidencePanel";
-import { SeedPricePanel } from "./SeedPricePanel";
+import { CatalogPricePanel } from "./CatalogPricePanel";
 import { SkuAxesPanel } from "./SkuAxesPanel";
 
 type Access = { read_operations: string[]; write_operations: string[] };
@@ -1575,6 +1575,39 @@ export function DraftCatalog({
                 </button>
               </dl>
             )}
+          {selectedSku && access.write_operations.includes("F02-API-031") && (
+            <CatalogPricePanel
+              key={`price-${selectedSku.row.id}`}
+              sku={selectedSku.row}
+              etag={selectedSku.etag}
+              onSaved={async (
+                price,
+                compare_at_price,
+                cost_basis,
+                version,
+                etag,
+              ) => {
+                setSelectedSku((current) =>
+                  current?.row.id === selectedSku.row.id &&
+                  current.etag === selectedSku.etag
+                    ? {
+                        row: {
+                          ...current.row,
+                          current_price: price,
+                          compare_at_price,
+                          cost_basis,
+                          version,
+                        },
+                        etag,
+                      }
+                    : current,
+                );
+                await queryClient.invalidateQueries({
+                  queryKey: ["catalog", scope],
+                });
+              }}
+            />
+          )}
           {skusQuery.data &&
             pageControl(
               skuPage,
@@ -1811,18 +1844,6 @@ export function DraftCatalog({
                   "مسودة فقط؛ لا توجد أدوات نشر أو مخزون.",
                 )}
               </p>
-              {selectedSku !== undefined && (
-                <SeedPricePanel
-                  key={`price-${selectedSku.row.id}-${selectedSku.etag}`}
-                  sku={selectedSku.row}
-                  etag={selectedSku.etag}
-                  onSaved={async () => {
-                    await queryClient.invalidateQueries({
-                      queryKey: ["catalog", scope],
-                    });
-                  }}
-                />
-              )}
               {selectedSku !== undefined && (
                 <SkuAxesPanel
                   key={`axes-${selectedSku.row.id}-${selectedSku.etag}`}

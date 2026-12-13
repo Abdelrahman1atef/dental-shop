@@ -48,6 +48,7 @@ final class PublicCatalogProjection
             'brand' => $row->brand, 'shade' => $row->shade, 'pack_variant' => $row->pack_variant,
             'pack_units' => $row->pack_units === null ? null : (int) $row->pack_units,
             'current_price' => $row->current_price === null ? null : (string) $row->current_price,
+            'compare_at_price' => self::compareAt($row->current_price, $row->compare_at_price),
             'currency' => $row->currency,
             'in_stock' => self::inStock($row),
             'is_purchasable' => self::purchasable($row),
@@ -55,6 +56,11 @@ final class PublicCatalogProjection
             'option_values' => $optionValues ?? self::optionValues((string) $row->id),
             'images' => $images ?? self::imagesFor([(string) $row->id])[(string) $row->id] ?? [],
         ];
+    }
+
+    private static function compareAt(?string $price, ?string $compareAt): ?string
+    {
+        return $price !== null && $compareAt !== null && bccomp($compareAt, $price, 2) > 0 ? $compareAt : null;
     }
 
     /**
@@ -124,6 +130,7 @@ final class PublicCatalogProjection
             'eligibility_status' => $variants === [] ? 'ineligible' : $eligibility,
             'price_from' => $prices === [] ? null : min($prices),
             'price_to' => $prices === [] ? null : max($prices),
+            'compare_at_price' => count($variants) === 1 ? $variants[0]['compare_at_price'] : null,
             'variant_count' => count($variants),
             'pack_variants' => self::packVariants($variants),
             'images' => $images ?? self::productImagesFor([(string) $row->id])[(string) $row->id] ?? []];
@@ -306,7 +313,7 @@ final class PublicCatalogProjection
     public static function applyProductsInStock(object $query, bool $wanted): void
     {
         $sql = "EXISTS (SELECT 1 FROM skus WHERE skus.product_group_id = products.id
-            AND skus.publication_status = 'published' AND skus.seed_batch IS NOT NULL AND skus.current_price IS NOT NULL
+            AND skus.publication_status = 'published' AND skus.current_price IS NOT NULL
             AND ((skus.tracking_mode <> 'batch' AND (SELECT COALESCE(SUM(stock_balances.released_qty - stock_balances.reserved_qty), 0)
                     FROM stock_balances WHERE stock_balances.sku_id = skus.id
                       AND stock_balances.lot_id IS NULL) > 0)
@@ -325,7 +332,7 @@ final class PublicCatalogProjection
 
     /**
      * The product's lowest purchasable price, as SQL, for ordering the grid by
-     * price. It is the same rule the card shows: published, seeded, priced.
+     * price. It is the same rule the card shows: published and priced.
      */
     public static function priceFromSql(): string
     {

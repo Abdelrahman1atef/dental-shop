@@ -912,6 +912,23 @@ textarea:focus-visible {
   font-size: 0.72rem;
   font-weight: 700;
 }
+.shop-badge-sale {
+  color: #145b51;
+  background: #def1eb;
+}
+.shop-price-comparison {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block-start: 0.2rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.shop-price-comparison s {
+  color: #52666e;
+  white-space: nowrap;
+}
 .shop-badge-available {
   background: #e6f4ec;
   color: var(--color-success);

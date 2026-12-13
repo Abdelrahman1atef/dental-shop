@@ -10,7 +10,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { localization } from "@/core/localization";
 import { server } from "@/test/setup";
 import type { Sku } from "./catalogApi";
-import { SeedPricePanel } from "./SeedPricePanel";
+import { CatalogPricePanel } from "./CatalogPricePanel";
 import { SkuAxesPanel } from "./SkuAxesPanel";
 
 afterEach(() => {
@@ -61,7 +61,7 @@ const axis = {
   sort_order: 0,
 };
 
-it("sends a seeded price under the product's own tag, with its reason", async () => {
+it("sends a catalogue price under the product's own tag, with its reason", async () => {
   await english();
   const seen: Array<{
     body: unknown;
@@ -69,7 +69,7 @@ it("sends a seeded price under the product's own tag, with its reason", async ()
     key: string | null;
   }> = [];
   server.use(
-    http.patch("*/api/v1/admin/prices/seed", async ({ request }) => {
+    http.patch(`*/api/v1/admin/skus/${id}/price`, async ({ request }) => {
       seen.push({
         body: await request.json(),
         ifMatch: request.headers.get("If-Match"),
@@ -84,6 +84,12 @@ it("sends a seeded price under the product's own tag, with its reason", async ()
             sku_code: "GLV-NIT-M",
             price: "199.00",
             previous_price: "185.00",
+            compare_at_price: null,
+            cost_basis: {
+              method: "sellable_batch_weighted",
+              unit_cost: "205.000000",
+              below_cost: true,
+            },
             reason: "pilot price",
             version: 3,
           },
@@ -94,7 +100,7 @@ it("sends a seeded price under the product's own tag, with its reason", async ()
   );
 
   render(
-    <SeedPricePanel
+    <CatalogPricePanel
       sku={sku()}
       etag={`"sku-${id}-v2"`}
       onSaved={() => undefined}
@@ -104,7 +110,7 @@ it("sends a seeded price under the product's own tag, with its reason", async ()
   fireEvent.change(screen.getByLabelText("New price"), {
     target: { value: "199.00" },
   });
-  fireEvent.change(screen.getByLabelText("Reason"), {
+  fireEvent.change(screen.getByLabelText("Reason (optional)"), {
     target: { value: "pilot price" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Save price" }));
@@ -112,49 +118,63 @@ it("sends a seeded price under the product's own tag, with its reason", async ()
   await screen.findByText(/changed from/i);
   expect(seen).toHaveLength(1);
   expect(seen[0].body).toEqual({
-    sku_id: id,
+    compare_at_price: null,
     price: "199.00",
     reason: "pilot price",
   });
   expect(seen[0].ifMatch).toBe(`"sku-${id}-v2"`);
   expect(seen[0].key).toMatch(/^[0-9a-f-]{36}$/i);
-  expect(screen.getByText(/199\.00/)).toBeTruthy();
+  expect(screen.getByText(/below the advisory cost/)).toBeTruthy();
+  expect(screen.getByText("205.00 EGP")).toBeTruthy();
 });
 
-it("will not send a price with no reason", async () => {
+it("saves without a reason or known cost", async () => {
   await english();
-  let called = 0;
+  const bodies: unknown[] = [];
   server.use(
-    http.patch("*/api/v1/admin/prices/seed", () => {
-      called += 1;
-      return HttpResponse.json({ status: true, message: "", data: null });
+    http.patch(`*/api/v1/admin/skus/${id}/price`, async ({ request }) => {
+      bodies.push(await request.json());
+      return HttpResponse.json({
+        status: true,
+        message: "",
+        data: {
+          id,
+          sku_code: "GLV-NIT-M",
+          price: "199.00",
+          previous_price: "185.00",
+          compare_at_price: null,
+          reason: null,
+          version: 3,
+          cost_basis: {
+            method: "sellable_batch_weighted",
+            unit_cost: null,
+            below_cost: false,
+          },
+        },
+      });
     }),
   );
-
   render(
-    <SeedPricePanel
+    <CatalogPricePanel
       sku={sku()}
       etag={`"sku-${id}-v2"`}
       onSaved={() => undefined}
     />,
   );
-
   fireEvent.change(screen.getByLabelText("New price"), {
     target: { value: "199.00" },
   });
-
-  expect(
-    (screen.getByRole("button", { name: "Save price" }) as HTMLButtonElement)
-      .disabled,
-  ).toBe(true);
-  expect(called).toBe(0);
+  fireEvent.click(screen.getByRole("button", { name: "Save price" }));
+  await screen.findByText("Price saved.");
+  expect(bodies).toEqual([{ price: "199.00", compare_at_price: null }]);
+  expect(screen.getByText(/unavailable/i)).toBeTruthy();
 });
 
 it("keeps one key when the same price edit is retried", async () => {
   await english();
   const keys: Array<string | null> = [];
   server.use(
-    http.patch("*/api/v1/admin/prices/seed", ({ request }) => {
+    http.patch(`*/api/v1/admin/skus/${id}/price`, ({ request }) => {
       keys.push(request.headers.get("Idempotency-Key"));
       if (keys.length === 1) {
         return HttpResponse.json(
@@ -176,6 +196,12 @@ it("keeps one key when the same price edit is retried", async () => {
             sku_code: "GLV-NIT-M",
             price: "199.00",
             previous_price: "185.00",
+            compare_at_price: null,
+            cost_basis: {
+              method: "sellable_batch_weighted",
+              unit_cost: "205.000000",
+              below_cost: true,
+            },
             reason: "pilot price",
             version: 3,
           },
@@ -186,7 +212,7 @@ it("keeps one key when the same price edit is retried", async () => {
   );
 
   render(
-    <SeedPricePanel
+    <CatalogPricePanel
       sku={sku()}
       etag={`"sku-${id}-v2"`}
       onSaved={() => undefined}
@@ -196,7 +222,7 @@ it("keeps one key when the same price edit is retried", async () => {
   fireEvent.change(screen.getByLabelText("New price"), {
     target: { value: "199.00" },
   });
-  fireEvent.change(screen.getByLabelText("Reason"), {
+  fireEvent.change(screen.getByLabelText("Reason (optional)"), {
     target: { value: "pilot price" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Save price" }));

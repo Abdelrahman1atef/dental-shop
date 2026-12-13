@@ -10,6 +10,7 @@ const evidenceType = z.enum([
   "receipt_source_document",
   "qc_inspection_record",
   "lot_hold_reason",
+  "receipt_pricing_cost",
 ]);
 const qty = z.number().int().min(1).max(4294967295);
 const stock = z.object({
@@ -56,11 +57,19 @@ const qcSummary = z.object({
   uninspected_qty: z.number().int().nonnegative(),
   unresolved_qty: z.number().int().nonnegative(),
 });
+const pricingCost = z.object({
+  receipt_line_id: id,
+  version: z.int().nonnegative(),
+  unit_cost: z.string().nullable(),
+  etag: z.string(),
+});
+export type PricingCost = z.infer<typeof pricingCost>;
 const receiptLine = z.object({
   id,
   goods_receipt_id: id,
   po_line_id: id,
-  lot_id: id,
+  lot_id: id.nullable(),
+  pricing_cost: pricingCost.optional(),
   received_qty: qty,
   accepted_qty: z.number().int().nonnegative(),
   rejected_qty: z.number().int().nonnegative(),
@@ -196,6 +205,18 @@ export const receivingApi = {
       { idempotencyKey: key, body: form },
     );
   },
+  savePricingCost: (
+    line: string,
+    body: { unit_cost: string; evidence_id: string; reason: string },
+    ifMatch: string,
+    key: string,
+  ) =>
+    api.mutate(
+      "PATCH",
+      `/admin/receipt-lines/${id.parse(line)}/pricing-cost`,
+      success(pricingCost),
+      { body, ifMatch, idempotencyKey: key },
+    ),
   receive: (body: ReceiptInput, ifMatch: string, key: string) =>
     api.mutate("POST", "/admin/receipts", success(receipt), {
       body: parseReceiptInput(body),

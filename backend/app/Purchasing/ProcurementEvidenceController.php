@@ -17,7 +17,7 @@ use Symfony\Component\HttpFoundation\Response;
 final class ProcurementEvidenceController
 {
     private const TYPES = ['distributor_terms', 'quote_terms', 'quote_quality', 'po_line_source', 'po_owner_decision', 'po_commitment',
-        'receipt_source_document', 'qc_inspection_record', 'lot_hold_reason', 'landed_cost_document', 'payment_qr'];
+        'receipt_source_document', 'qc_inspection_record', 'lot_hold_reason', 'landed_cost_document', 'payment_qr', 'receipt_pricing_cost'];
 
     /** The two types a phone camera reads. Anything else is not a QR, whatever it is called. */
     private const QR_MIMES = ['image/png', 'image/jpeg'];
@@ -273,6 +273,12 @@ final class ProcurementEvidenceController
             abort_unless($this->identity()->owner($user), 403);
 
             return [$user, $session];
+        }
+        if ($type === 'receipt_pricing_cost') {
+            abort_unless($operation === 'F14-API-034', 404);
+
+            return $this->authorization->authorize($request, $operation, ['PERM-F02-RECEIPT-PRICING-COST'],
+                ['F02-API-032', 'F06-API-005'], true, true);
         }
         $permissions = match ($type) {
             'distributor_terms','quote_terms','quote_quality' => ['PERM-05'],

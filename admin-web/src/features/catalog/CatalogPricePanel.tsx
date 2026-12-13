@@ -3,25 +3,27 @@ import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
 import { catalogApi, type Sku } from "./catalogApi";
 
-/**
- * F14-API-043, the seeded price edit.
- *
- * Owner-only, audited and under the SKU's own ETag, so the panel reuses the tag
- * the row was read with instead of asking for a second identifier. The reason is
- * required by the contract: a price change with no reason is not something the
- * audit can explain later.
- *
- * The idempotency key is held against the edit it was minted for, so a retry
- * after a lost response is the same request rather than a second price change.
- */
-export function SeedPricePanel({
+function displayAdvisoryCost(cost: string): string {
+  // The exact warning is calculated by the API. Round only the displayed number.
+  const millionths = BigInt(cost.replace(".", ""));
+  const pennies = ((millionths + 5000n) / 10000n).toString().padStart(3, "0");
+  return `${pennies.slice(0, -2)}.${pennies.slice(-2)}`;
+}
+
+export function CatalogPricePanel({
   sku,
   etag,
   onSaved,
 }: {
   sku: Sku;
   etag: string;
-  onSaved: () => void | Promise<void>;
+  onSaved: (
+    price: string,
+    compareAt: string | null,
+    cost: Sku["cost_basis"],
+    version: number,
+    tag: string,
+  ) => void | Promise<void>;
 }) {
   const { i18n } = useTranslation();
   // The shop's admin reads one language at a time; the pair is chosen here
@@ -29,6 +31,8 @@ export function SeedPricePanel({
   const t = (en: string, arabic: string) =>
     i18n.resolvedLanguage === "ar" ? arabic : en;
   const [price, setPrice] = useState(sku.current_price ?? "");
+  const [compareAt, setCompareAt] = useState(sku.compare_at_price ?? "");
+  const [basis, setBasis] = useState(sku.cost_basis);
   const [reason, setReason] = useState("");
   const [tag, setTag] = useState(etag);
   const [busy, setBusy] = useState(false);
@@ -46,8 +50,10 @@ export function SeedPricePanel({
     return keyRef.current.key;
   };
 
-  const validPrice = /^(?:0|[1-9][0-9]{0,11})\.[0-9]{2}$/.test(price);
-  const validReason = reason.trim() !== "" && reason.trim().length <= 200;
+  const money = /^(?:0|[1-9][0-9]{0,11})\.[0-9]{2}$/;
+  const validPrice =
+    money.test(price) && (compareAt === "" || money.test(compareAt));
+  const validReason = reason.trim().length <= 200;
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -55,19 +61,31 @@ export function SeedPricePanel({
     setBusy(true);
     setMessage("");
     try {
-      const result = await catalogApi.updateSeedPrice(
-        { sku_id: sku.id, price, reason: reason.trim() },
+      const result = await catalogApi.updateCatalogPrice(
+        sku.id,
+        {
+          price,
+          compare_at_price: compareAt || null,
+          reason: reason.trim() || undefined,
+        },
         tag,
-        keyFor(`${sku.id}:${tag}:${price}:${reason.trim()}`),
+        keyFor(JSON.stringify([sku.id, tag, price, compareAt, reason.trim()])),
       );
       setTag(result.etag ?? tag);
       setReceipt({
         previous: result.body.data.previous_price,
         price: result.body.data.price,
       });
+      setBasis(result.body.data.cost_basis);
       setReason("");
       keyRef.current = null;
-      await onSaved();
+      await onSaved(
+        result.body.data.price,
+        result.body.data.compare_at_price,
+        result.body.data.cost_basis,
+        result.body.data.version,
+        result.etag ?? tag,
+      );
       setMessage(t("Price saved.", "تم حفظ السعر."));
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 412) {
@@ -94,14 +112,41 @@ export function SeedPricePanel({
 
   return (
     <section
-      aria-label={t("Seeded price", "سعر مبدئي")}
+      aria-label={t("Catalogue price", "سعر الكتالوج")}
       className="md:col-span-2 rounded border border-gray-300 p-3"
     >
       <h3 className="font-semibold">{t("Price", "السعر")}</h3>
       <p>
-        {t("Current", "الحالي")}:{" "}
-        <span dir="ltr">{sku.current_price ?? t("Unset", "غير محدد")}</span> EGP
+        {t("Advisory unit cost", "تكلفة الوحدة الاسترشادية")}:{" "}
+        {basis?.unit_cost === null || basis === undefined ? (
+          t("Unavailable", "غير متاحة")
+        ) : (
+          <span dir="ltr">{displayAdvisoryCost(basis.unit_cost)} EGP</span>
+        )}
+        {basis && (
+          <>
+            {" "}
+            ·{" "}
+            {basis.method === "sellable_batch_weighted"
+              ? t(
+                  "Weighted by sellable stock",
+                  "متوسط مرجح بالمخزون المتاح للبيع",
+                )
+              : t(
+                  "Cumulative approved receipt average",
+                  "المتوسط التراكمي للاستلامات ذات التكلفة المعتمدة",
+                )}
+          </>
+        )}
       </p>
+      {basis?.below_cost && (
+        <p role="status">
+          {t(
+            "The saved selling price is below the advisory cost.",
+            "سعر البيع المحفوظ أقل من التكلفة الاسترشادية.",
+          )}
+        </p>
+      )}
       {receipt !== null && (
         <p role="status">
           {t("Changed from", "تغير من")}{" "}
@@ -124,8 +169,21 @@ export function SeedPricePanel({
             className="rounded border border-gray-400 px-2 py-1"
           />
         </label>
+        <label className="grid gap-1">
+          <span>
+            {t("Compare-at price (optional)", "السعر قبل الخصم (اختياري)")}
+          </span>
+          <input
+            name="compare_at_price"
+            inputMode="decimal"
+            dir="ltr"
+            value={compareAt}
+            onChange={(event) => setCompareAt(event.target.value)}
+            className="rounded border border-gray-400 px-2 py-1"
+          />
+        </label>
         <label className="grid gap-1 md:col-span-2">
-          <span>{t("Reason", "السبب")}</span>
+          <span>{t("Reason (optional)", "السبب (اختياري)")}</span>
           <input
             name="reason"
             value={reason}
@@ -136,8 +194,8 @@ export function SeedPricePanel({
         </label>
         <p className="text-sm text-gray-700 md:col-span-2">
           {t(
-            "A price needs two decimals and a reason; both are recorded.",
-            "السعر يحتاج رقمين عشريين وسببًا؛ كلاهما يُسجل.",
+            "Enter prices to two decimal places. You can add a reason for the audit log.",
+            "أدخل الأسعار برقمين عشريين. يمكنك إضافة سبب لسجل التغييرات.",
           )}
         </p>
         <button
