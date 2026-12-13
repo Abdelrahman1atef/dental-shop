@@ -932,7 +932,7 @@ textarea:focus-visible {
   font-weight: 700;
   letter-spacing: 0.08em;
 }
-.shop-product-media img,
+.shop-product-main,
 .shop-card-image,
 .shop-product-images img {
   display: block;
@@ -944,12 +944,86 @@ textarea:focus-visible {
   margin-bottom: 0.6rem;
 }
 .shop-product-images {
-  display: grid;
+  display: flex;
   gap: 0.5rem;
   margin: 0.75rem 0 0;
   padding: 0;
   list-style: none;
   width: 100%;
+  overflow-x: auto;
+}
+/* The thumbnails are the gallery's controls, not decoration: each one is a button that shows its
+   picture in the frame above, and the pressed one is marked with the action colour's border. */
+.shop-product-thumb {
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--radius-media);
+  background: var(--ui-surface);
+  overflow: hidden;
+  cursor: pointer;
+}
+.shop-product-thumb[aria-pressed="true"] {
+  border: 2px solid var(--ui-brand-action);
+}
+.shop-product-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/*
+ * The stepper and the add button in one row, as the direction draws them: the quantity is a
+ * decision the buyer makes here rather than a second trip to the cart.
+ */
+.shop-buyrow {
+  display: flex;
+  gap: 0.6rem;
+  align-items: stretch;
+  margin-top: 1rem;
+}
+.shop-buyrow .shop-copy {
+  margin-inline-start: 0.5rem;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--radius-pill);
+  background: var(--ui-surface);
+  color: var(--ui-brand-action);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.shop-buy {
+  flex: 1;
+  margin-top: 0;
+}
+.shop-stepper {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  border: 1px solid var(--ui-control-border);
+  border-radius: var(--radius-pill);
+  background: var(--ui-surface);
+  padding: 0 0.25rem;
+}
+.shop-stepper button {
+  width: 36px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: var(--ui-ink);
+  font-size: 1.15rem;
+  cursor: pointer;
+}
+.shop-stepper button:disabled {
+  color: var(--ui-border);
+  cursor: default;
+}
+.shop-stepper span {
+  min-width: 1.5rem;
+  text-align: center;
+  font-weight: 700;
+  color: var(--ui-ink);
 }
 .shop-product-body {
   display: grid;
