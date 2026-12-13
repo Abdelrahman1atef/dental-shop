@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Catalog\CatalogPrivateStorage;
 use App\Catalog\PreviewCatalog;
+use App\Catalog\PreviewProductImage;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -38,7 +40,9 @@ final class F02PreviewCatalogMySqlTest extends TestCase
     {
         $created = app(PreviewCatalog::class)->seed();
 
-        self::assertSame(1, $created['categories']);
+        // Eight categories, pinned: the seed opens one per part of the trade it shows, and a seed that
+        // quietly grew or lost a category would be a different shop than the one this test describes.
+        self::assertSame(8, $created['categories']);
         self::assertGreaterThan(0, $created['skus']);
 
         $skus = DB::table('skus')->where('seed_batch', PreviewCatalog::SEED_BATCH)->get();
@@ -59,13 +63,16 @@ final class F02PreviewCatalogMySqlTest extends TestCase
     {
         app(PreviewCatalog::class)->seed();
 
-        // Four products, and the four cases a screen has to handle: sizes,
-        // colours, both, and neither.
-        self::assertSame(4, DB::table('products')->count());
+        // A couple of dozen products, and the four cases a screen has to handle: sizes, colours, both, and
+        // neither. The shapes are asserted rather than the exact list, so adding a product to the seed does
+        // not fail this test while losing one of the four cases does.
+        self::assertGreaterThanOrEqual(20, DB::table('products')->count());
         $counts = DB::table('skus')->whereNotNull('product_group_id')
             ->selectRaw('product_group_id, COUNT(*) AS variants')->groupBy('product_group_id')
-            ->pluck('variants', 'product_group_id')->sort()->values()->all();
-        self::assertSame([1, 3, 3, 4], $counts);
+            ->pluck('variants', 'product_group_id')->all();
+        foreach ([1, 3, 4] as $shape) {
+            self::assertContains($shape, array_map('intval', $counts), 'the seed lost its '.$shape.'-variant case');
+        }
 
         // Every grouped SKU carries one option row per axis, and the axis names
         // come back with it.
@@ -74,13 +81,46 @@ final class F02PreviewCatalogMySqlTest extends TestCase
             self::assertContains(count($axes), [0, 1, 2], 'a SKU has at most one value per axis');
             self::assertSame(count($axes), count(array_unique($axes)));
         }
-        // Both option kinds exist, and at least one SKU carries two axes, which
-        // is the "sizes and colours" case the product page has to render.
-        self::assertSame(['colour', 'size'], DB::table('sku_option_values')->distinct()
-            ->orderBy('option_code')->pluck('option_code')->all());
+        // Sizes and colours both exist, and at least one SKU carries two axes, which is the "sizes and
+        // colours" case the product page has to render. Other axis kinds are allowed: the catalogue also
+        // sells by length and by type, and this test is about the two the screens branch on.
+        $codes = DB::table('sku_option_values')->distinct()->pluck('option_code')->all();
+        self::assertContains('size', $codes);
+        self::assertContains('colour', $codes);
         $twoAxes = DB::table('sku_option_values')->selectRaw('sku_id')->groupBy('sku_id')
             ->havingRaw('COUNT(*) = 2')->get();
         self::assertNotEmpty($twoAxes);
+    }
+
+    public function test_every_seeded_product_carries_a_placeholder_picture_that_is_really_an_image(): void
+    {
+        $created = app(PreviewCatalog::class)->seed();
+        self::assertGreaterThanOrEqual(20, $created['images']);
+
+        // Every product, not every SKU: the product page collects the images of its published variants, so a
+        // product with one picture on one variant is a product with a picture.
+        $products = DB::table('products')->pluck('id');
+        foreach ($products as $productId) {
+            $images = DB::table('sku_media')->join('skus', 'skus.id', '=', 'sku_media.sku_id')
+                ->where('skus.product_group_id', (string) $productId)->whereNull('sku_media.unlinked_at')
+                ->pluck('sku_media.storage_key');
+            self::assertGreaterThan(0, $images->count(), 'product '.$productId.' has no picture');
+            foreach ($images as $key) {
+                // The key has to be one the storage layer will serve: a seeded row that points at a file the
+                // public route refuses is worse than no row, because the screen shows a broken picture.
+                self::assertMatchesRegularExpression('~^media/[A-Za-z0-9]{48}\.png$~', (string) $key);
+                [$bytes, $mime] = app(CatalogPrivateStorage::class)->openImage((string) $key);
+                self::assertSame('image/png', $mime);
+                $size = getimagesizefromstring($bytes);
+                self::assertIsArray($size);
+                self::assertSame(PreviewProductImage::SIZE, $size[0]);
+            }
+        }
+
+        // One product carries a gallery, because a product page with a second picture is a case the screen
+        // has to render and the seed is the only place it can come from.
+        self::assertGreaterThanOrEqual(1, DB::table('sku_media')->selectRaw('sku_id')->groupBy('sku_id')
+            ->havingRaw('COUNT(*) > 1')->get()->count(), 'no SKU carries a gallery, so the gallery case is not seeded');
     }
 
     public function test_a_second_run_adds_nothing(): void
@@ -90,6 +130,8 @@ final class F02PreviewCatalogMySqlTest extends TestCase
 
         self::assertSame(0, $second['categories']);
         self::assertSame(0, $second['skus']);
+        self::assertSame(0, $second['images'], 'a second run must not add a picture to a sku that has one');
+        self::assertSame($first['images'], DB::table('sku_media')->count());
         self::assertSame($first['skus'], $second['existing']);
         self::assertSame($first['skus'], DB::table('skus')->where('seed_batch', PreviewCatalog::SEED_BATCH)->count());
         self::assertSame(1, DB::table('categories')->where('name_en', 'Dental consumables')->count());
@@ -99,10 +141,15 @@ final class F02PreviewCatalogMySqlTest extends TestCase
     {
         app(PreviewCatalog::class)->seed();
 
-        $categoryId = DB::table('categories')->where('name_en', 'Dental consumables')->value('id');
-        self::assertNotNull($categoryId);
+        // Every seeded SKU sits in one of the categories the seed opened, and the seed is the only thing
+        // that put it there: a SKU in a category nobody seeded would be a product the owner would have to
+        // hunt for.
+        $seeded = ['Dental consumables', 'Restorative materials', 'Endodontics', 'Impression materials',
+            'Infection control', 'Anesthesia', 'Orthodontics', 'Instruments and burs'];
+        $ids = DB::table('categories')->whereIn('name_en', $seeded)->pluck('id')->all();
+        self::assertCount(count($seeded), $ids);
         self::assertSame(0, DB::table('skus')->where('seed_batch', PreviewCatalog::SEED_BATCH)
-            ->where('category_id', '!=', $categoryId)->count());
+            ->whereNotIn('category_id', $ids)->count());
         self::assertSame(0, DB::table('skus')->where('seed_batch', PreviewCatalog::SEED_BATCH)
             ->whereNull('current_price')->count());
     }
