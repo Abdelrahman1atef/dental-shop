@@ -665,3 +665,137 @@ it("says nothing was cancelled when the order moved since it was read", async ()
     screen.getByRole("button", { name: "Cancel this order" }),
   ).toBeTruthy();
 });
+
+/** Serves the detail of order 7 with a cancel on offer, and answers the cancel. */
+function servesCancellable(cancelled: AdminOrder, etag = '"order-7-v1"') {
+  server.use(
+    http.get("*/api/v1/admin/orders/7", () =>
+      HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: order({
+            id: "7",
+            payment_state: "unpaid",
+            allowed_actions: ["cancel"],
+          }),
+        },
+        { headers: { ETag: etag } },
+      ),
+    ),
+    http.post("*/api/v1/admin/orders/7/cancel", () =>
+      HttpResponse.json(
+        { status: true, message: "", data: cancelled },
+        { headers: { ETag: `"order-7-v${cancelled.version}"` } },
+      ),
+    ),
+  );
+}
+
+const cancelledSeven = order({
+  id: "7",
+  order_state: "cancelled",
+  payment_state: "unpaid",
+  version: 2,
+  allowed_actions: [],
+});
+
+it("cancels the row in the list too, not only the order it has open", async () => {
+  await english();
+  vi.spyOn(ordersApi, "list").mockImplementation(endpoint(all) as never);
+  servesCancellable(cancelledSeven);
+
+  render(<OrdersPanel owner />);
+  fireEvent.click(
+    (await screen.findAllByRole("button", { name: /open order/i }))[2]!,
+  );
+  await screen.findByText(/Samir Fathy/);
+  fireEvent.change(screen.getByLabelText(/why this order is cancelled/i), {
+    target: { value: "duplicate" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Cancel this order" }));
+  await screen.findByText("Order cancelled.");
+
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+
+  // The row is the same order, so a list still saying "Created" is the screen
+  // disagreeing with the cancel it just recorded.
+  const row = screen.getByText("DS-0007").closest("tr")!;
+  expect(row.textContent).toContain("Cancelled");
+});
+
+it("offers no cancel to a staff session the endpoint would refuse", async () => {
+  await english();
+  vi.spyOn(ordersApi, "list").mockImplementation(endpoint(all) as never);
+  servesCancellable(cancelledSeven);
+
+  render(<OrdersPanel owner={false} />);
+  fireEvent.click(
+    (await screen.findAllByRole("button", { name: /open order/i }))[2]!,
+  );
+  await screen.findByText(/Samir Fathy/);
+
+  expect(
+    screen.queryByRole("button", { name: "Cancel this order" }),
+  ).toBeNull();
+  expect(screen.queryByLabelText(/why this order is cancelled/i)).toBeNull();
+});
+
+it("sends the same key when the same cancel is retried after a lost answer", async () => {
+  await english();
+  vi.spyOn(ordersApi, "list").mockImplementation(endpoint(all) as never);
+  server.use(
+    http.get("*/api/v1/admin/orders/7", () =>
+      HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: order({
+            id: "7",
+            payment_state: "unpaid",
+            allowed_actions: ["cancel"],
+          }),
+        },
+        { headers: { ETag: '"order-7-v1"' } },
+      ),
+    ),
+  );
+  const keys: Array<string | null> = [];
+  let attempt = 0;
+  server.use(
+    http.post("*/api/v1/admin/orders/7/cancel", ({ request }) => {
+      keys.push(request.headers.get("Idempotency-Key"));
+      attempt += 1;
+      if (attempt === 1) {
+        return HttpResponse.json(
+          { status: false, message: "Server error", data: null },
+          { status: 500 },
+        );
+      }
+      return HttpResponse.json(
+        { status: true, message: "", data: cancelledSeven },
+        { headers: { ETag: '"order-7-v2"' } },
+      );
+    }),
+  );
+
+  render(<OrdersPanel owner />);
+  fireEvent.click(
+    (await screen.findAllByRole("button", { name: /open order/i }))[2]!,
+  );
+  await screen.findByText(/Samir Fathy/);
+  fireEvent.change(screen.getByLabelText(/why this order is cancelled/i), {
+    target: { value: "duplicate" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Cancel this order" }));
+  await screen.findByText(/could not cancel the order/i);
+
+  fireEvent.click(screen.getByRole("button", { name: "Cancel this order" }));
+  await screen.findByText("Order cancelled.");
+
+  expect(keys).toHaveLength(2);
+  // The same decision, so the same key: a new one turns a retry into a second
+  // cancel the endpoint answers with 409.
+  expect(keys[0]).toBe(keys[1]);
+  expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/i);
+});

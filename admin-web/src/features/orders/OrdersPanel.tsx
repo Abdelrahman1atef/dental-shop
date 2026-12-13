@@ -221,7 +221,7 @@ export function OrdersPanel({
    * the row he opened supplies the one the command result does not send.
    */
   const applyCommand = useCallback(
-    (result: Order, etag: string | undefined) => {
+    (result: Order | AdminOrder, etag: string | undefined) => {
       setDetail((current) =>
         current === undefined
           ? current
@@ -320,14 +320,18 @@ export function OrdersPanel({
     setBusy(true);
     setError(null);
     setNotice(null);
+    const edit = `${detail.etag}:${written}`;
     try {
       const result = await ordersApi.cancel(
         detail.row.id,
-        newKey(),
+        cancelKeyFor(edit),
         detail.etag,
         written,
       );
-      setDetail({ row: result.body.data, etag: result.etag ?? detail.etag });
+      // The list row is the order too: a cancel that leaves it reading
+      // "confirmed" with a cancel offer is the screen contradicting the server.
+      applyCommand(result.body.data, result.etag);
+      cancelKey.current = null;
       setReason("");
       setNotice(t("Order cancelled.", "تم إلغاء الطلب."));
     } catch (failure) {
@@ -348,7 +352,17 @@ export function OrdersPanel({
     } finally {
       setBusy(false);
     }
-  }, [detail, onAuthorizationFailure, reason, refuse, t]);
+  }, [applyCommand, detail, onAuthorizationFailure, reason, refuse, t]);
+
+  // The key belongs to the decision it was minted for: a retry of the same
+  // version and the same reason is the same cancel, not a second one.
+  const cancelKey = useRef<{ edit: string; key: string } | null>(null);
+  const cancelKeyFor = (edit: string) => {
+    if (cancelKey.current === null || cancelKey.current.edit !== edit) {
+      cancelKey.current = { edit, key: newKey() };
+    }
+    return cancelKey.current.key;
+  };
 
   const showProof = useCallback(async () => {
     if (detail === undefined) return;
@@ -394,7 +408,11 @@ export function OrdersPanel({
   // The cancel needs a version to be decided against and a reason to be
   // recorded; without either the button would send a request the endpoint refuses.
   const canCancel =
-    detail !== undefined && detail.etag !== "" && reason.trim() !== "" && !busy;
+    owner &&
+    detail !== undefined &&
+    detail.etag !== "" &&
+    reason.trim() !== "" &&
+    !busy;
 
   const moment = (value: string | null) =>
     value === null
@@ -837,7 +855,7 @@ export function OrdersPanel({
               {t("Close", "إغلاق")}
             </button>
           </div>
-          {detail.row.allowed_actions.includes("cancel") && (
+          {owner && detail.row.allowed_actions.includes("cancel") && (
             <div className="admin-card">
               <h4>{t("Cancel this order", "إلغاء هذا الطلب")}</h4>
               <p>
