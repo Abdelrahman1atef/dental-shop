@@ -154,10 +154,21 @@ final class F08CodCollectionMySqlTest extends TestCase
 
     private function exchange(string $method, string $path, array $body = [], array $extra = []): TestResponse
     {
-        $server = ['HTTP_ORIGIN' => 'http://127.0.0.1:5174', 'HTTP_X_ADMIN_CSRF' => $this->cookies[AdminIdentity::CSRF],
-            'CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'] + $extra;
+        $server = $extra + ['HTTP_ORIGIN' => config('admin_identity.origin'), 'HTTP_ACCEPT' => 'application/json',
+            'HTTP_X_ADMIN_CSRF' => $this->cookies[AdminIdentity::CSRF] ?? '', 'CONTENT_TYPE' => 'application/json'];
+        $response = $this->call($method, $path, [], $this->cookies, [], $server,
+            in_array($method, ['GET', 'HEAD'], true) ? null : json_encode((object) $body, JSON_THROW_ON_ERROR));
+        // Cookies are carried by hand between calls: the CSRF cookie the transport route sets is what the next request
+        // has to echo, and nothing else in a test run does that for us.
+        foreach ($response->headers->getCookies() as $cookie) {
+            if ($cookie->getValue() === null || $cookie->getValue() === '') {
+                unset($this->cookies[$cookie->getName()]);
+            } else {
+                $this->cookies[$cookie->getName()] = $cookie->getValue();
+            }
+        }
 
-        return $this->withCookies($this->cookies)->json($method, $path, $body, $server);
+        return $response;
     }
 
     private function fixture(): void
