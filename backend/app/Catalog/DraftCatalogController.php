@@ -699,9 +699,6 @@ final class DraftCatalogController
             ])->groupBy('sku_id') : collect();
         $options = DB::table('sku_option_values')->whereIn('sku_id', $internalIds)
             ->orderBy('sku_id')->orderBy('sort_order')->orderBy('option_code')->orderBy('id')->get()->groupBy('sku_id');
-        foreach ($rows as $row) {
-            abort_if($options->get((string) $row->id, collect())->count() > 20, 503);
-        }
 
         return array_map(fn (stdClass $row): array => $this->sku($row, $includeMedia, $includeEvidence,
             $images->get((string) $row->id, collect())->all(), $documents->get((string) $row->id, collect())->all(),
@@ -728,7 +725,6 @@ final class DraftCatalogController
             : collect($projectedDocuments);
         abort_if($images->count() > 20 || $documents->count() > 20, 503);
         $options = $projectedOptions === null ? $this->optionStore->stored($internalId) : $projectedOptions;
-        abort_if(count($options) > 20, 503);
 
         return ['id' => (string) $row->public_id, 'sku_code' => $row->sku_code, 'category_id' => (string) $row->category_id,
             'product_group_id' => $row->product_group_id === null ? null : (string) $row->product_group_id,
