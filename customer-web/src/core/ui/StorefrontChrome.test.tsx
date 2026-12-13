@@ -1,8 +1,10 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import { localization } from "@/core/localization";
 import { storefrontFrameApi } from "@/core/api/storefront";
+import { server } from "@/test/setup";
 import { StorefrontChrome } from "./StorefrontChrome";
 
 afterEach(() => {
@@ -107,4 +109,48 @@ it("lists the specialities from the catalogue and links each to its filter", asy
   expect(
     within(row).getByRole("link", { name: "Consumables" }).getAttribute("href"),
   ).toBe("/catalogue?category_id=4");
+});
+
+/**
+ * The frame's own read, over the real client rather than a mocked one.
+ *
+ * The three tests above replace `storefrontFrameApi.text` itself, so they stay green
+ * whatever that function does with the request. This one answers the HTTP call and
+ * lets the client's own path rules and schema run, which is the only way a path it
+ * refuses can fail here: a query string smuggled into the path is refused before a
+ * request is made, and the shop then renders with no bar at all.
+ */
+it("reads the bar over the wire, with the locale as a parameter", async () => {
+  await localization.changeLanguage("en");
+  let asked: URL | null = null;
+  server.use(
+    http.get("*/api/v1/checkout/storefront-text", ({ request }) => {
+      asked = new URL(request.url);
+      return HttpResponse.json({
+        status: true,
+        message: "",
+        data: {
+          refund_policy: "14 days, sealed packs",
+          content: {
+            topbar: {
+              phone: "01070834448",
+              hours: "Saturday to Thursday, 10am to 6pm",
+              notice: "Cash on delivery is available",
+            },
+            footer: { note: "Dental supplies store." },
+          },
+        },
+      });
+    }),
+    http.get("*/api/v1/catalog/categories", () => HttpResponse.json(page([]))),
+  );
+
+  renderShell();
+
+  expect(await screen.findByText("01070834448")).toBeTruthy();
+  expect(screen.getByText("Cash on delivery is available")).toBeTruthy();
+  expect(screen.getByText("Dental supplies store.")).toBeTruthy();
+  expect(asked).not.toBeNull();
+  expect(asked!.pathname).toBe("/api/v1/checkout/storefront-text");
+  expect(asked!.searchParams.get("locale")).toBe("en");
 });

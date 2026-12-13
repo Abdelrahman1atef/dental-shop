@@ -31,7 +31,12 @@ export type ShellCategory = z.infer<typeof categoryRow>;
 
 export const storefrontFrameApi = {
   text: (locale: "ar" | "en", signal?: AbortSignal) =>
-    api.get(`/checkout/storefront-text?locale=${locale}`, success(frame), {
+    // The locale travels as a parameter, not in the path: the client refuses a path
+    // that carries a query string, and the refusal is a rejected promise rather than
+    // a request, so a `?locale=` here reads as "the shop has no words" instead of
+    // failing loudly. This was that bug, and the bar was missing from every screen.
+    api.get("/checkout/storefront-text", success(frame), {
+      query: { locale },
       signal,
     }),
   categories: (signal?: AbortSignal) =>

@@ -59,6 +59,25 @@ const skuRow = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+const productRow = (over: Record<string, unknown> = {}) => ({
+  id: "5",
+  category_id: "3",
+  name_ar: "كمامة طبية",
+  name_en: "Medical mask",
+  description_ar: null,
+  description_en: null,
+  brand: "Synthetic",
+  in_stock: true,
+  is_purchasable: true,
+  eligibility_status: "sign_in_required",
+  price_from: "90.00",
+  price_to: null,
+  variant_count: 1,
+  pack_variants: ["علبة 50 / box of 50"],
+  images: [],
+  ...over,
+});
+
 function renderPage(onAddToCart = vi.fn(async () => undefined)) {
   render(
     <MemoryRouter>
@@ -234,4 +253,51 @@ it("keeps the built-in copy when the document cannot be read", async () => {
   expect(
     await screen.findByText(/Everything the clinic uses|كل ما تحتاجه العيادة/),
   ).toBeTruthy();
+});
+
+it("adds the only variant from the card, so the card's button is an add and not a detour", async () => {
+  await english();
+  quietCatalogue();
+  vi.spyOn(catalogApi, "products").mockResolvedValue(
+    envelope([productRow({ id: "5", variant_count: 1 })]) as never,
+  );
+  // The grid row carries no sku id, so the click reads the detail and adds the one
+  // variant it finds. A card that opened the product page instead would pass a test
+  // that only checked the label.
+  const detail = vi.spyOn(catalogApi, "product").mockResolvedValue({
+    status: 200,
+    body: {
+      status: true,
+      message: "",
+      data: { ...productRow({ id: "5" }), variants: [skuRow({ id: "57" })] },
+    },
+  } as never);
+  const onAddToCart = renderPage();
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: /Add to cart|أضف إلى السلة/ }),
+  );
+
+  await waitFor(() => expect(onAddToCart).toHaveBeenCalledWith("57", 1));
+  expect(detail).toHaveBeenCalledWith("5");
+});
+
+it("offers the choice instead of an add when the product has several variants", async () => {
+  await english();
+  quietCatalogue();
+  vi.spyOn(catalogApi, "products").mockResolvedValue(
+    envelope([productRow({ id: "5", variant_count: 3 })]) as never,
+  );
+  const detail = vi.spyOn(catalogApi, "product");
+  const onAddToCart = renderPage();
+
+  const choose = await screen.findByRole("link", {
+    name: /Choose the options|اختر المقاس أو اللون/,
+  });
+  expect(choose.getAttribute("href")).toBe("/product/5");
+  expect(
+    screen.queryByRole("button", { name: /Add to cart|أضف إلى السلة/ }),
+  ).toBeNull();
+  expect(detail).not.toHaveBeenCalled();
+  expect(onAddToCart).not.toHaveBeenCalled();
 });

@@ -44,6 +44,9 @@ export function HomePage({
   const [rowState, setRowState] = useState<RowState[]>(
     Array.from({ length: QUICK_ROWS }, () => ({ status: "idle" as const })),
   );
+  const [cardState, setCardState] = useState<
+    Record<string, "adding" | "added" | "failed">
+  >({});
 
   useEffect(() => {
     const controller = new AbortController();
@@ -122,6 +125,32 @@ export function HomePage({
       }
     },
     [onAddToCart, rows],
+  );
+
+  /**
+   * A card adds only where there is nothing left to choose: one variant.
+   *
+   * The grid row carries `variant_count` but no sku id, so the id comes from the
+   * detail read this click makes. A product with several variants keeps the link to
+   * its own page, because the card cannot pick a size for the buyer.
+   */
+  const addCard = useCallback(
+    async (productId: string) => {
+      setCardState((current) => ({ ...current, [productId]: "adding" }));
+      try {
+        const detail = await catalogApi.product(productId);
+        const only = detail.body.data.variants[0];
+        if (only === undefined) {
+          setCardState((current) => ({ ...current, [productId]: "failed" }));
+          return;
+        }
+        await onAddToCart(only.id, 1);
+        setCardState((current) => ({ ...current, [productId]: "added" }));
+      } catch {
+        setCardState((current) => ({ ...current, [productId]: "failed" }));
+      }
+    },
+    [onAddToCart],
   );
 
   return (
@@ -305,21 +334,31 @@ export function HomePage({
                   <p className="shop-card-price">
                     {priceLabel(row.price_from, row.price_to, ar)}
                   </p>
-                  <Link
-                    className="button-primary shop-card-action"
-                    to={`/product/${row.id}`}
-                  >
-                    {/* The list carries no sku id, so a card cannot add to the cart
-                        itself: it opens the product, where the choice is made. The
-                        label says that rather than promising an add it cannot do. */}
-                    {row.variant_count > 1
-                      ? ar
-                        ? "اختر المقاس أو اللون"
-                        : "Choose the options"
-                      : ar
-                        ? "عرض الصنف"
-                        : "View the product"}
-                  </Link>
+                  {row.variant_count === 1 ? (
+                    <button
+                      className="button-primary shop-card-action"
+                      type="button"
+                      disabled={cardState[row.id] === "adding"}
+                      onClick={() => void addCard(row.id)}
+                    >
+                      {cardState[row.id] === "adding"
+                        ? t("Adding…", "جارٍ الإضافة…")
+                        : cardState[row.id] === "added"
+                          ? t("Added", "تمت الإضافة")
+                          : cardState[row.id] === "failed"
+                            ? t("Try again", "تعذر، حاول ثانية")
+                            : t("Add to cart", "أضف إلى السلة")}
+                    </button>
+                  ) : (
+                    <Link
+                      className="button-primary shop-card-action"
+                      to={`/product/${row.id}`}
+                    >
+                      {/* One product, several variants: the card cannot pick a size,
+                          so it says what it does instead of promising an add. */}
+                      {ar ? "اختر المقاس أو اللون" : "Choose the options"}
+                    </Link>
+                  )}
                 </li>
               );
             })}
