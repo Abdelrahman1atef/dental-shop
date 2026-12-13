@@ -33,7 +33,12 @@ pending, unknown, paid, failed, review_required` (both CHECK-constrained,
 No money has moved, so there is nothing to reverse and no one to ask. Charging or gating here would punish
 the buyer for the shop's own delay. The order must still be at `created` or `confirmed`.
 
-**Amended 2026-12-13, settled by the owner through main and recorded here with its reason.** The predicate is
+**Amended 2026-12-13, decided by this agent under the owner's standing instruction and recorded with its
+reason.** The instruction is the same grant this record already cites,
+`wamid.HBgMMjAxMDIyMzIyNzQyFQIAEhgWM0VCMDg1QjAyNkI4RTY2OEU3M0Y0NQA=`: he asked to be
+spared the business questions and to have them researched, decided and recorded instead. This amendment is one
+of those decisions, not a sentence of his, and it is written here as such so the next reader can tell which
+parts of this record are his words and which are ours. The predicate is
 "may cancel unless `payment_state` is `paid` or `review_required`", not the narrower "in (`unpaid`,
 `pending`)" this rule first said. `failed` and `unknown` are cancellable, because neither is a settled
 payment and nothing is in dispute. `review_required` is not cancellable by the buyer at all, for a reason of
