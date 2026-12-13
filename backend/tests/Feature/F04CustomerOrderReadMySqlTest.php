@@ -56,8 +56,14 @@ final class F04CustomerOrderReadMySqlTest extends TestCase
 
         self::assertSame([$mine], array_column($response->json('data'), 'id'));
         self::assertNotContains($theirs, array_column($response->json('data'), 'id'));
-        self::assertArrayNotHasKey('customer_id', $response->json('data.0'),
-            'The approved Order DTO is AdminOrder without customer_id.');
+        // The buyer DTO is the admin row minus one key, so the key set is asserted
+        // rather than only the absent one: a field added to the admin projection
+        // must not appear in a buyer's response by accident.
+        self::assertSame(['id', 'order_number', 'order_state', 'payment_method', 'confirmed_at', 'self_cancel_until',
+            'subtotal', 'discount_total', 'tax_total', 'delivery_fee', 'grand_total', 'currency', 'current_revision',
+            'version', 'created_at', 'payment_state', 'delivery_state', 'refund_state', 'allowed_actions', 'items',
+            'address'], array_keys($response->json('data.0')),
+            'The approved Order DTO is AdminOrder without customer_id, and nothing else.');
         self::assertSame(1, $response->json('pagination.total'));
     }
 
