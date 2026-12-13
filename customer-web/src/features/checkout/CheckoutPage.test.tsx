@@ -98,7 +98,9 @@ const preview = (over: Record<string, unknown> = {}) => ({
 
 const placed = {
   id: "77",
-  order_number: "DS-0077",
+  // The real shape: a prefix and a ULID. A seven-character fixture cannot show whether the
+  // number wraps or where it sits.
+  order_number: "ORD-01M9RKH7Q4THPZRPSEJYHXFSPP",
   order_state: "created",
   payment_method: "online" as const,
   confirmed_at: null,
@@ -723,4 +725,90 @@ it("does not tell a buyer to reload when a 403 is not about the session proof", 
   const alert = await screen.findByRole("alert");
   expect(alert.textContent).toMatch(/could not be completed/i);
   expect(alert.textContent).not.toMatch(/reload/i);
+});
+
+it("shows the address the order carries, not the one in the form", async () => {
+  await english();
+  vi.spyOn(checkoutApi, "preview").mockResolvedValue(preview() as never);
+  vi.spyOn(checkoutApi, "place").mockResolvedValue({
+    status: 201,
+    body: {
+      status: true,
+      message: "",
+      data: {
+        order: {
+          ...placed,
+          address: {
+            ...placed.address,
+            street_details: "99 El Nasr St",
+            region_label: "Cairo",
+          },
+        },
+        payment: null,
+      },
+    },
+  } as never);
+  renderPage(true);
+  await fillAddress();
+
+  fireEvent.click(screen.getByRole("button", { name: /review the order/i }));
+  await screen.findByTestId("checkout-delivery");
+  fireEvent.click(screen.getByRole("button", { name: /place the order/i }));
+
+  // The order is what the shop will deliver to. Rendering the form's draft instead would show a
+  // street the buyer typed after placing, or one the order never carried.
+  const shown = (await screen.findByTestId("placed-address")).textContent ?? "";
+  expect(shown).toContain("99 El Nasr St");
+  expect(shown).toContain("Cairo");
+  expect(shown).not.toContain("12 El Gomhoria St");
+});
+
+it("says what happens next once the order exists", async () => {
+  await english();
+  vi.spyOn(checkoutApi, "preview").mockResolvedValue(preview() as never);
+  vi.spyOn(checkoutApi, "place").mockResolvedValue({
+    status: 201,
+    body: { status: true, message: "", data: { order: placed, payment: null } },
+  } as never);
+  renderPage(true);
+  await fillAddress();
+
+  fireEvent.click(screen.getByRole("button", { name: /review the order/i }));
+  await screen.findByTestId("checkout-delivery");
+  fireEvent.click(screen.getByRole("button", { name: /place the order/i }));
+
+  await screen.findByTestId("placed-number");
+  for (const step of [
+    "We confirm the order",
+    "We pack it",
+    "You receive and pay",
+  ]) {
+    expect(screen.getByText(step)).toBeTruthy();
+  }
+});
+
+it("keeps the transfer screenshot off a cash order", async () => {
+  await english();
+  vi.spyOn(checkoutApi, "preview").mockResolvedValue(preview() as never);
+  vi.spyOn(checkoutApi, "place").mockResolvedValue({
+    status: 201,
+    body: {
+      status: true,
+      message: "",
+      data: { order: { ...placed, payment_method: "cod" }, payment: null },
+    },
+  } as never);
+  renderPage(true);
+  await fillAddress();
+
+  fireEvent.click(screen.getByLabelText(/cash on delivery/i));
+  fireEvent.click(screen.getByRole("button", { name: /review the order/i }));
+  await screen.findByTestId("checkout-delivery");
+  fireEvent.click(screen.getByRole("button", { name: /place the order/i }));
+
+  await screen.findByTestId("placed-number");
+  // Nothing is transferred on a cash order, so there is nothing to send a screenshot of, and
+  // the screen says where the money goes instead.
+  expect(screen.queryByLabelText("Transfer screenshot")).toBeNull();
+  expect(screen.getByText(/pay the courier in cash/i)).toBeTruthy();
 });

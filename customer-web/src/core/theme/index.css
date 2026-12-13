@@ -1839,3 +1839,90 @@ textarea:focus-visible {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* The confirmation: what landed, what happens next, where it goes, how it is paid. The prototype
+   had these as cards on the same stack as the checkout. */
+.shop-confirm-number {
+  margin: 0;
+  font-weight: 700;
+  color: var(--ui-ink);
+}
+/* The number is the one thing the buyer reads down a phone, so it has to be whole. At 0.9rem the
+   ULID alone measures about 251px against a 242px content box at 320 with a scrollbar, so a font
+   fallback, a zoom step or a longer translation drops it either side of that margin; at 0.8rem it
+   is about 224px and keeps its slack. It renders as "ORD-" and then the whole ULID. The smaller
+   size is a legibility trade. */
+.shop-confirm-number .order-number {
+  font-size: 0.8rem;
+}
+.shop-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.shop-confirm-actions > * {
+  flex: none;
+}
+.shop-steps {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.shop-step {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+}
+.shop-step-number {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: var(--radius-pill);
+  background: var(--ui-brand-surface);
+  color: var(--ui-primary);
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+.shop-step-body {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.shop-step-title {
+  font-weight: 700;
+  color: var(--ui-ink);
+}
+.shop-confirm-address {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0;
+  color: var(--ui-ink);
+}
+/* The mobile is an LTR token in an RTL card: stretched across the grid it drifted to the far
+   edge, away from the name and street it belongs with. */
+.shop-confirm-address > bdi {
+  justify-self: start;
+}
+.shop-checkout-card > .button-primary,
+.shop-checkout-card > .button-secondary {
+  justify-self: start;
+}
+.shop-confirm-link {
+  justify-self: start;
+  color: var(--ui-primary);
+  font-weight: 700;
+}
+.shop-confirm-method {
+  margin: 0;
+  font-weight: 700;
+  color: var(--ui-ink);
+}
+.shop-confirm-proof {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
