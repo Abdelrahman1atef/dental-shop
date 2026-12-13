@@ -263,9 +263,11 @@ final class F14OwnerSettingsGrantMySqlTest extends TestCase
         self::assertSame($address, $public->json('data.content.footer.address'));
 
         // Clearing it goes back to nothing stored, and the page then has nothing to show: an
-        // empty address is left out rather than rendered as a blank line.
+        // empty address is left out rather than rendered as a blank line. A null is how a block is
+        // cleared, which is what the panel sends for a blank field: an empty string is refused,
+        // because a field that reads as absent and one that was emptied are not the same thing.
         $cleared = $this->exchange('PATCH', self::BASE.'/settings/storefront-text',
-            ['content' => ['footer' => ['address' => '']], 'locale' => 'ar'],
+            ['content' => ['footer' => ['address' => null]], 'locale' => 'ar'],
             ['HTTP_IF_MATCH' => (string) $saved->headers->get('ETag')])->assertOk();
         self::assertNull($cleared->json('data.content.footer.address'));
         self::assertSame('', $this->getJson('/api/v1/checkout/storefront-text?locale=ar')
