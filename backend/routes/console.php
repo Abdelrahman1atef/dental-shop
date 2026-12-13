@@ -5,10 +5,13 @@ use App\Identity\AdminIdentity;
 use App\Identity\IdentityRetention;
 use App\Orders\ExpiredHoldRelease;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('identity:bootstrap-owner', function (AdminIdentity $identity): int {
-    $identity->ensureSynthetic();
+    // The guard is in AdminIdentity::bootstrap(), not here: it is the one place that decides, so this command and any
+    // other caller cannot disagree about who may be provisioned where. What this command owns is asking the operator
+    // and showing what is about to be written.
     if (! $this->input->isInteractive()) {
         $this->error('Owner provisioning requires an interactive terminal.');
 
@@ -24,8 +27,17 @@ Artisan::command('identity:bootstrap-owner', function (AdminIdentity $identity):
 
         return 1;
     }
+    // Said before anything is written: the owner's name, the role it receives, and the surface it unlocks.
+    $this->line('About to create the owner account '.$username.' ('.$name.') on database '
+        .DB::getDatabaseName().' with the owner role and the admin surface it carries.');
+    $this->line('No other account is changed. The password is not echoed back.');
     try {
         $identity->bootstrap((string) $username, (string) $name, $password);
+    } catch (RuntimeException $refusal) {
+        // The guard's own sentence, so an operator learns why rather than a generic failure with the cause swallowed.
+        $this->error($refusal->getMessage());
+
+        return 1;
     } catch (Throwable) {
         $this->error('Owner provisioning failed. No new owner was committed.');
 
@@ -34,7 +46,7 @@ Artisan::command('identity:bootstrap-owner', function (AdminIdentity $identity):
     $this->info('The named owner was provisioned. MFA enrollment is required.');
 
     return 0;
-})->purpose('Provision the first owner in the isolated synthetic identity environment');
+})->purpose('Provision the first owner: the isolated test database under the test runner, the configured database on a deployment');
 
 Artisan::command('identity:reset-owner {--username=} {--name=} {--unattended}', function (AdminIdentity $identity): int {
     $identity->ensureSynthetic();

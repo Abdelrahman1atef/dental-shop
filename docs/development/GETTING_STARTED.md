@@ -40,7 +40,7 @@ The [owner-approved workflow](../governance/foundation-registers.md#controlled-o
 
 Start only the documented isolated `testing` MySQL service. The admin identity
 routes, commands and migration require `APP_ENV=testing`,
-`ADMIN_IDENTITY_SYNTHETIC=true`, and the MySQL test database at
+`ADMIN_IDENTITY_ENABLED=true`, and the MySQL test database at
 `127.0.0.1:3308/dental_shop_test`. Use the synthetic database account from
 `compose.foundation.yml` and a local synthetic encryption key. Do not carry
 these settings into an operational environment. Keep the database URL unset

@@ -33,7 +33,7 @@ final class SeedPriceController
 
     public function update(Request $request): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->jsonBoundary($request);
         $this->noQuery($request);
         $body = IdentityInput::read($request, 8192);

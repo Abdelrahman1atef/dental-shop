@@ -21,9 +21,11 @@
             <file>tests/Feature/DistributorConcurrencyMySqlTest.php</file>
             <file>tests/Feature/F14OwnerSettingsGrantMySqlTest.php</file>
             <file>tests/Feature/F05PickGrantMySqlTest.php</file>
+            <file>tests/Feature/F14IdentityGrantMySqlTest.php</file>
             <file>tests/Feature/F05PickMySqlTest.php</file>
             <file>tests/Feature/F05PackDispatchMySqlTest.php</file>
             <file>tests/Feature/F05DispatchConcurrencyMySqlTest.php</file>
+            <file>tests/Feature/F14AdminSurfaceProductionTest.php</file>
             <file>tests/Feature/F14TaxSettingMySqlTest.php</file>
         </testsuite>
         <testsuite name="MySqlCatalog">

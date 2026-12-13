@@ -27,7 +27,7 @@ final class ProcurementEvidenceController
 
     public function stage(Request $request): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->multipart($request);
         $type = $request->input('document_type');
         if (! is_string($type) || ! in_array($type, self::TYPES, true)) {
@@ -130,7 +130,7 @@ final class ProcurementEvidenceController
 
     public function metadata(Request $request, string $opaqueHandle): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->readRequest($request);
         $this->noQuery($request);
         abort_unless(preg_match('/\\A[A-Za-z0-9_-]{43}\\z/', $opaqueHandle), 404);
@@ -154,7 +154,7 @@ final class ProcurementEvidenceController
 
     public function content(Request $request, string $evidenceId): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->readRequest($request);
         $this->noQuery($request);
         $evidenceId = $this->decimalId($evidenceId);

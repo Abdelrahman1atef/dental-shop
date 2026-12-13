@@ -201,7 +201,7 @@ try {
         CACHE_STORE='file'; SESSION_DRIVER='array'; QUEUE_CONNECTION='database'; MAIL_MAILER='array'
         FILESYSTEM_DISK='local'; LOG_CHANNEL='single'; LOG_LEVEL='info'
         CATALOG_PRIVATE_ROOT=$catalogRoot; CATALOG_STORAGE_PROFILE=$project
-        ADMIN_IDENTITY_SYNTHETIC='true'; ADMIN_IDENTITY_OWNER_PREVIEW='true'; ADMIN_IDENTITY_ORIGIN='http://127.0.0.1:5174'
+        ADMIN_IDENTITY_ENABLED='true'; ADMIN_IDENTITY_OWNER_PREVIEW='true'; ADMIN_IDENTITY_ORIGIN='http://127.0.0.1:5174'
         CUSTOMER_IDENTITY_ENABLED='true'; CUSTOMER_WEB_ORIGIN='http://127.0.0.1:5175'
         # The one-click local sign-in, and only here: both endpoints answer 404 in
         # any environment other than local or testing.

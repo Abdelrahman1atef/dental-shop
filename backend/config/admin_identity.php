@@ -6,7 +6,11 @@ return [
     'dev_login' => (bool) env('ADMIN_IDENTITY_DEV_LOGIN', false),
 
     'blocklist_path' => config_path('admin-password-blocklist.txt'),
-    'enabled' => env('ADMIN_IDENTITY_SYNTHETIC', false),
+    // Whether this deployment has an admin surface at all. Off by default; a deployment that forgets to set it
+    // answers 503 on /api/v1/admin and logs at error level, and the storefront keeps selling.
+    // `ADMIN_IDENTITY_SYNTHETIC` is the name this variable had before it was renamed, and it still works for one
+    // release so an existing deployment does not lose its panel on upgrade. Nothing new should use it.
+    'enabled' => env('ADMIN_IDENTITY_ENABLED', env('ADMIN_IDENTITY_SYNTHETIC', false)),
     'owner_preview' => (bool) env('ADMIN_IDENTITY_OWNER_PREVIEW', false),
     'origin' => env('ADMIN_IDENTITY_ORIGIN', 'http://127.0.0.1:5174'),
     'idle' => 30 * 60,

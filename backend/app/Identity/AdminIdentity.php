@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 use stdClass;
 
 final class AdminIdentity
@@ -54,6 +55,39 @@ final class AdminIdentity
      * the operation it calls and the permission behind it, and a fresh install and an existing owner must get the
      * same list.
      */
+    /**
+     * The admin identity surface the owner carries: the panel's own login-adjacent operations.
+     *
+     * The three pre-authentication operations are not here and cannot be: `F14-API-001` login, `F14-API-028` activate
+     * and `F14-API-031` recovery run before there is an admin identity to grant anything to, and the contract flags them
+     * public, which is why they appear in neither this constant nor the ungranted list. Everything else in the surface
+     * is the owner's own act, like publishing, and a freshly provisioned owner gets these from bootstrap() while the
+     * grant migration applies the same constant to an owner that already exists.
+     *
+     * These ids are bookkeeping for the grant checker, not the enforcement: what actually decides access is owner
+     * identity plus `PERM-21` (or `PERM-20` for audit) in `AdminIdentityController`.
+     */
+    public const ADMIN_IDENTITY = [
+        'F14-API-002',
+        'F14-API-003',
+        'F14-API-004',
+        'F14-API-005',
+        'F14-API-006',
+        'F14-API-007',
+        'F14-API-008',
+        'F14-API-009',
+        'F14-API-011',
+        'F14-API-014',
+        'F14-API-015',
+        'F14-API-025',
+        'F14-API-026',
+        'F14-API-027',
+        'F14-API-029',
+        'F14-API-030',
+        'F14-API-032',
+        'F14-API-033',
+    ];
+
     public const PICKING = ['PERM-F05-PICK-READ', 'PERM-F05-PICK-WRITE',
         'F05-API-001', 'F05-API-002', 'F05-API-003', 'F05-API-004', 'F05-API-005', 'F05-API-006',
         'F05-API-007', 'F05-API-008', 'F05-API-009'];
@@ -132,6 +166,14 @@ final class AdminIdentity
 
     public const CSRF = '__Host-dental-admin-csrf';
 
+    /**
+     * The synthetic-profile guard, for the work that may only ever touch the isolated test database.
+     *
+     * A test run, admin identity on, and a MySQL connection that is provably the test database rather than a real one.
+     * Its job is to stop a test run from writing to a live database, and a deployment can never satisfy it. Callers are
+     * the console commands that reset or repair data, and the migrations that seed grants: they run in the test runner
+     * and nowhere else, and they must keep refusing everywhere else.
+     */
     public function ensureSynthetic(): void
     {
         abort_unless(app()->environment('testing') && config('admin_identity.enabled')
@@ -152,6 +194,37 @@ final class AdminIdentity
                     && ! config('database.connections.mysql.unix_socket'))
             )
             && ! config('database.connections.mysql.url'), 404);
+    }
+
+    /**
+     * The one place that decides whether an admin request may be served in this environment.
+     *
+     * Under the test runner it is exactly the synthetic-profile guard above, because a test run must not reach a real
+     * database and nothing changes about that.
+     *
+     * Anywhere else the precondition is the real one: the admin surface is configured, and an owner has actually been
+     * seeded. A deployment with no owner has no panel to serve, and answering 404 is the same "absent" answer the rest
+     * of the identity layer gives rather than a 500 that says a table is missing.
+     *
+     * Sign-in is exempt, and says so where the exemption lives (`AuditIdentityFailures::PRE_OWNER`): it is the operation
+     * that exists before there is an owner, so an owner precondition here would make the panel impossible to enter.
+     */
+    public function ensureReachable(): void
+    {
+        if (app()->environment('testing')) {
+            $this->ensureSynthetic();
+
+            return;
+        }
+        abort_unless((bool) config('admin_identity.enabled'), 404);
+        $seeded = false;
+        try {
+            $seeded = DB::table('admin_owner_bootstrap')->where('marker', 1)->value('owner_id') !== null;
+        } catch (\Throwable) {
+            // No owner table at all is not an owner: the surface has nothing to serve.
+            $seeded = false;
+        }
+        abort_unless($seeded, 404);
     }
 
     public static function totpForStep(string $seed, int $step): string
@@ -490,9 +563,26 @@ final class AdminIdentity
         return $result;
     }
 
+    /**
+     * Create the first owner.
+     *
+     * This is the one write that has to work on a real deployment, so the guard lives here rather than in the command
+     * that calls it: under the test runner it is the synthetic-profile guard, and anywhere else the precondition is a
+     * configured admin surface pointed at something that is not the test database. A live owner provisioned into a test
+     * schema, or a test owner into a live one, is the mistake this refuses, and every caller inherits the refusal.
+     */
     public function bootstrap(string $username, string $name, string $password): void
     {
-        $this->ensureSynthetic();
+        if (app()->environment('testing')) {
+            $this->ensureSynthetic();
+        } else {
+            if (! config('admin_identity.enabled')) {
+                throw new RuntimeException('Admin identity is not configured, so there is no panel to provision an owner for.');
+            }
+            if (DB::getDatabaseName() === 'dental_shop_test') {
+                throw new RuntimeException('Refusing to provision an owner into the test database outside the test runner.');
+            }
+        }
         if (trim($username) !== $username || trim($name) === '' || mb_strlen($name) > 150
             || ! preg_match('/\A[a-zA-Z0-9_.-]{1,120}\z/', $username)) {
             throw ValidationException::withMessages(['username' => ['Invalid username or display name.']]);
@@ -519,7 +609,8 @@ final class AdminIdentity
                     Schema::hasColumn('skus', 'seed_batch') ? self::SEED_PRICE : [],
                     Schema::hasTable('distributors') && Schema::hasTable('bundles') ? self::REGISTER_AND_BUNDLE : [],
                     Schema::hasColumn('skus', 'publication_status') ? self::PUBLISHING : [],
-                    Schema::hasTable('picks') ? self::PICKING : [])),
+                    Schema::hasTable('picks') ? self::PICKING : [],
+                    self::ADMIN_IDENTITY)),
             ]);
             DB::table('admin_role_assignments')->insert($timestamps + [
                 'admin_user_id' => $id, 'role_id' => $role, 'assigned_by' => $id, 'assigned_at' => now(),
@@ -736,7 +827,7 @@ final class AdminIdentity
             && Carbon::parse($session->mfa_verified_at)->addSeconds(config("admin_identity.$limit"))->gt(now());
     }
 
-    public function requireOwner(stdClass $user, stdClass $session, bool $fresh = true, string $permission = 'PERM-21'): void
+    public function requireOwner(stdClass $user, stdClass $session, bool $fresh, string $permission): void
     {
         abort_unless($this->ownerPermission($user, $permission), 403);
         if (! $this->proof($session, $fresh ? 'fresh' : 'mfa')) {

@@ -44,7 +44,7 @@ export default function App() {
         </div>
       </header>
       {/* The workspace renders for whoever the identity panel has authenticated.
-          It used to render only when VITE_ADMIN_IDENTITY_SYNTHETIC was set, which
+          It used to render only when VITE_ADMIN_IDENTITY_ENABLED was set, which
           meant a production build showed "not enabled" and no screen at all; the
           panels are gated by the session inside the identity panel, not by the
           build. */}

@@ -24,7 +24,7 @@ final class PickCommandController
 
     public function store(Request $request): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->jsonBoundary($request);
         $this->noQuery($request);
         $input = $this->input(IdentityInput::read($request, 65536));
@@ -78,7 +78,7 @@ final class PickCommandController
      */
     public function dispatch(Request $request): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->jsonBoundary($request);
         $this->noQuery($request);
         $orderId = $this->id($request->route('id'));
@@ -149,7 +149,7 @@ final class PickCommandController
      */
     private function command(Request $request, string $operation, string $method, callable $parse): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->jsonBoundary($request);
         $this->noQuery($request);
         $pickId = $this->id($request->route('id'));

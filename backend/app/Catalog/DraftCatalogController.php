@@ -358,7 +358,7 @@ final class DraftCatalogController
 
     private function read(Request $request, string $operation, callable $effect): Response
     {
-        $this->identity->ensureSynthetic();
+        $this->identity->ensureReachable();
         $this->origin($request, false);
         abort_if($request->getContent() !== '' || $request->headers->has('Authorization'), 400);
 
@@ -379,7 +379,7 @@ final class DraftCatalogController
 
     private function command(Request $request, string $operation, callable $effect, string $resultType, int $status = 200): Response
     {
-        $this->identity->ensureSynthetic();
+        $this->identity->ensureReachable();
         $input = $this->body($request);
         $idempotent = in_array($operation, ['F02-API-009', 'F02-API-013', 'F02-API-015', 'F02-API-016'], true);
         $key = $request->header('Idempotency-Key');

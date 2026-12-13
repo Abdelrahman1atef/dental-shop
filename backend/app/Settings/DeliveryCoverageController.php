@@ -33,7 +33,7 @@ final class DeliveryCoverageController
 
     public function show(Request $request): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->readBoundary($request);
         $this->noQuery($request);
 
@@ -48,7 +48,7 @@ final class DeliveryCoverageController
 
     public function update(Request $request): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->jsonBoundary($request);
         $this->noQuery($request);
         $body = IdentityInput::read($request, 65536);

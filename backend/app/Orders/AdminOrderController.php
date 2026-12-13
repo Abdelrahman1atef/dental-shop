@@ -39,7 +39,7 @@ final class AdminOrderController
 
     public function index(Request $request): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->readBoundary($request);
         $input = $this->filters($request, ['customer_id', 'order_state', 'payment_state', 'delivery_state',
             'search', 'from', 'to', 'sort_by', 'sort_direction', 'page', 'per_page'], [
@@ -84,7 +84,7 @@ final class AdminOrderController
 
     public function show(Request $request, string $id): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->readBoundary($request);
         $this->noQuery($request);
         $id = $this->decimalId($id);
@@ -102,7 +102,7 @@ final class AdminOrderController
 
     public function confirm(Request $request, string $id): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $id = $this->decimalId($id);
         $key = $this->commandBoundary($request);
 
@@ -118,7 +118,7 @@ final class AdminOrderController
 
     public function markCollected(Request $request, string $id): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $id = $this->decimalId($id);
         $key = $this->commandBoundary($request);
 
@@ -139,7 +139,7 @@ final class AdminOrderController
      */
     public function cancel(Request $request, string $id): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $id = $this->decimalId($id);
         $key = $this->commandBoundary($request, true);
         $version = $this->ifMatch($request, $id);
@@ -175,7 +175,7 @@ final class AdminOrderController
 
     public function proof(Request $request, string $id): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->readBoundary($request);
         $this->noQuery($request);
         $id = $this->decimalId($id);

@@ -19,7 +19,7 @@ final class DistributorQuoteController
 
     public function index(Request $request): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->readRequest($request);
         $filters = $this->filters($request, false);
 
@@ -49,7 +49,7 @@ final class DistributorQuoteController
 
     public function compare(Request $request): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->readRequest($request);
         $filters = $this->filters($request, true);
 
@@ -64,7 +64,7 @@ final class DistributorQuoteController
 
     public function show(Request $request, string $id): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->readRequest($request);
         $this->noQuery($request);
         $id = $this->decimalId($id, 'id');
@@ -81,7 +81,7 @@ final class DistributorQuoteController
 
     public function store(Request $request): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->noQuery($request);
         $input = $this->body($request);
         $data = $this->validateQuote($input);

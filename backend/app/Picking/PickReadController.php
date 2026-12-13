@@ -27,7 +27,7 @@ final class PickReadController
 
     public function index(Request $request): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->readBoundary($request);
         $input = $this->filters($request, ['order_id', 'status', 'sort_by', 'sort_direction', 'page', 'per_page'],
             ['status' => self::STATUSES, 'sort_by' => ['id']]);
@@ -54,7 +54,7 @@ final class PickReadController
 
     public function show(Request $request, string $id): Response
     {
-        $this->identity()->ensureSynthetic();
+        $this->identity()->ensureReachable();
         $this->readBoundary($request);
         $this->noQuery($request);
         $id = $this->decimalId($id);

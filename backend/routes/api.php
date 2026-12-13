@@ -31,6 +31,8 @@ use App\Settings\SeedPriceController;
 use App\Settings\StorefrontTextController;
 use App\Settings\TaxSettingController;
 use App\Support\DevLoginPage;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('auth')->controller(CustomerIdentityController::class)->group(function (): void {
@@ -85,30 +87,33 @@ Route::prefix('catalog')->controller(PublicCatalogController::class)->group(func
     Route::get('facets', 'facets')->name('F02-API-030');
 });
 
-if (app()->environment('testing') && config('admin_identity.enabled')) {
+// The whole admin surface is registered in every environment. It used to sit behind the test runner, which meant no
+// admin route existed in production at all - not the login, and not one screen behind it - so a panel that had passed
+// every test could not be used by anybody. Each route enforces its own permission inside its controller. With admin
+// identity unconfigured the group is not registered and the catch-all at the end of this file answers 503.
+if (config('admin_identity.enabled')) {
     Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(AdminIdentityController::class)->group(function (): void {
-        Route::post('auth/dev-login', 'devLogin')->name('admin.dev-login');
-        Route::post('auth/login', 'login');
-        Route::post('auth/logout', 'logout');
-        Route::get('me', 'me');
-        Route::post('auth/mfa/challenges', 'challenge');
-        Route::post('auth/mfa/challenges/{id}/verify', 'verify');
-        Route::post('auth/mfa/enrollment/start', 'startEnrollment');
-        Route::post('auth/mfa/enrollment', 'enrollment');
-        Route::post('auth/activate', 'activate');
-        Route::post('auth/recovery', 'recover');
-        Route::post('auth/recovery-codes/rotate', 'rotateRecovery');
-        Route::post('auth/password/change', 'changePassword');
-        Route::get('users', 'staffList');
-        Route::post('users', 'createStaff');
-        Route::get('users/{id}', 'staffDetail');
-        Route::post('users/{id}/disable', 'disable');
-        Route::post('users/{id}/activation-code', 'issueActivation');
-        Route::delete('users/{id}/activation-code', 'revokeActivation');
-        Route::post('users/{id}/recovery-authorizations', 'issueRecovery');
-        Route::delete('users/{id}/recovery-authorizations/current', 'revokeRecovery');
-        Route::get('audit-events', 'auditList');
-        Route::get('audit-events/{id}', 'auditDetail');
+        Route::post('auth/login', 'login')->name('F14-API-001');
+        Route::post('auth/logout', 'logout')->name('F14-API-002');
+        Route::get('me', 'me')->name('F14-API-003');
+        Route::post('auth/mfa/challenges', 'challenge')->name('F14-API-004');
+        Route::post('auth/mfa/challenges/{id}/verify', 'verify')->name('F14-API-005');
+        Route::post('auth/mfa/enrollment/start', 'startEnrollment')->name('F14-API-025');
+        Route::post('auth/mfa/enrollment', 'enrollment')->name('F14-API-006');
+        Route::post('auth/activate', 'activate')->name('F14-API-028');
+        Route::post('auth/recovery', 'recover')->name('F14-API-031');
+        Route::post('auth/recovery-codes/rotate', 'rotateRecovery')->name('F14-API-032');
+        Route::post('auth/password/change', 'changePassword')->name('F14-API-033');
+        Route::get('users', 'staffList')->name('F14-API-007');
+        Route::post('users', 'createStaff')->name('F14-API-009');
+        Route::get('users/{id}', 'staffDetail')->name('F14-API-008');
+        Route::post('users/{id}/disable', 'disable')->name('F14-API-011');
+        Route::post('users/{id}/activation-code', 'issueActivation')->name('F14-API-026');
+        Route::delete('users/{id}/activation-code', 'revokeActivation')->name('F14-API-027');
+        Route::post('users/{id}/recovery-authorizations', 'issueRecovery')->name('F14-API-029');
+        Route::delete('users/{id}/recovery-authorizations/current', 'revokeRecovery')->name('F14-API-030');
+        Route::get('audit-events', 'auditList')->name('F14-API-014');
+        Route::get('audit-events/{id}', 'auditDetail')->name('F14-API-015');
         // F14-API-013 remains gated for unresolved grant mappings.
     });
     Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(DraftCatalogController::class)->group(function (): void {
@@ -235,5 +240,26 @@ if (app()->environment('testing') && config('admin_identity.enabled')) {
         Route::post('purchase-orders/{id}/commit', 'commit')->whereNumber('id')->name('F07-API-017');
         Route::get('approvals', 'approvalIndex')->name('F14-API-016');
         Route::get('approvals/{approvalId}', 'approvalShow')->whereNumber('approvalId')->name('F14-API-017');
+    });
+}
+
+// With admin identity unconfigured the group above is not registered, and an /admin request would 404 as if the panel
+// did not exist. This answers it with a 503 that says what is missing, so an operator sees a configuration problem
+// instead of a wrong address.
+if (! config('admin_identity.enabled')) {
+    Route::any('admin/{any?}', static function (): JsonResponse {
+        // Logged here rather than at boot: this is the request that found the panel closed, so the line names what an
+        // operator actually tried, and it appears once per admin request instead of once per process.
+        Log::error('Admin surface closed: admin identity is not configured.', ['path' => request()->path()]);
+
+        return response()->json(['status' => false, 'message' => 'The admin surface is not configured on this deployment.',
+            'code' => 'ADMIN_SURFACE_CLOSED', 'data' => null], 503)->header('Cache-Control', 'no-store');
+    })->where('any', '.*');
+}
+
+// The dev login mints a session without a password, so it stays behind the test runner and nowhere else.
+if (app()->environment('testing') && config('admin_identity.enabled')) {
+    Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(AdminIdentityController::class)->group(function (): void {
+        Route::post('auth/dev-login', 'devLogin')->name('admin.dev-login');
     });
 }
