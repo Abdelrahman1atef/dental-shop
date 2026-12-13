@@ -167,7 +167,11 @@ final class PreviewCatalog
     private function price(array $spec, array $combination): string
     {
         if ($combination === []) {
-            return $spec['price'] ?? '0.00';
+            if (! isset($spec['price'])) {
+                throw new \LogicException('The seeded product '.$spec['code'].' carries no price of its own.');
+            }
+
+            return $spec['price'];
         }
         $cents = null;
         foreach ($combination as $value) {
@@ -176,7 +180,13 @@ final class PreviewCatalog
                 $cents = $own;
             }
         }
+        // A combination with no price of its own used to fall back to 0.00, which made a
+        // published, purchasable row that reads EGP 0.00 in the shop. A spec mistake now stops
+        // the seed instead of putting a free box of gloves on the shelf.
+        if ($cents === null) {
+            throw new \LogicException('The seeded combination of '.$spec['code'].' carries no price on any axis.');
+        }
 
-        return $cents === null ? '0.00' : number_format($cents / 100, 2, '.', '');
+        return number_format($cents / 100, 2, '.', '');
     }
 }
