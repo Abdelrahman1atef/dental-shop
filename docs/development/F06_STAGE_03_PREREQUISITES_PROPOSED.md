@@ -169,7 +169,7 @@ Keep S02 F06-010..020 methods, paths, canonical request DTO names and I/V/L flag
 | F06-019 | `POST /api/v1/admin/stock-adjustments/{id}/approve`; `A; I,V` | `DecisionInput` → `Adjustment` + `basis`, 200 | PERM-11 + F06-API-019 in same active checker role; actor differs from `requested_by`, `counted_by`, and any maker/author of the bound observation | Adjustment ETag from 017; key required; exact approval and posting atomic. |
 | F06-020 | `POST /api/v1/admin/stock-adjustments/{id}/reject`; `A; I,V` | `DecisionInput` → `Adjustment` + `basis`, 200 | PERM-11 + F06-API-020 in same checker role, same separation rule | Adjustment ETag; key required; no movement. |
 
-The following two IDs are **unregistered proposals only**, preserved from the integrated design; this package does not add them to the registry or OpenAPI:
+The following two IDs began as unregistered proposals from the integrated design and are **registered and implemented now**: `backend/routes/api.php` routes both under those names, `CountCommandService` carries them, and `F06CountMySqlTest` exercises them. The sentence that said otherwise was stale, and the index was right.
 
 | Proposed operation | Exact proposed contract if separately accepted | Proposed permission and version rule |
 |---|---|---|
