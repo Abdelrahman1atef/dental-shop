@@ -22,6 +22,17 @@ files are a record, not a specification, and nothing should be rebuilt from them
 as approved. `render.mjs` is the script that took them; it reads a `prototype/`
 directory that no longer exists, so it is kept for the record and does not run.
 
+## The two 390 images that are wider than 390
+
+`home-390.png` is 439 pixels wide and `listing-390.png` is 487, while the other four
+390 images are exactly 390. That is the prototype's own doing, not a slip in the
+capture: both pages overflowed horizontally at a 390 viewport, and a full-page
+screenshot is as wide as the page's scroll width, so the extra pixels are content the
+prototype had pushed off the screen. The clipped right edge of the top bar in both
+images is that overflow. The four screens that fit exactly are `product`, `cart`,
+`checkout` and `confirm`. The images are kept as they were taken, not re-cropped, and
+the implemented screens do not inherit the overflow.
+
 ## What the reference research found
 
 Restated on 2026-12-13 from the sites it was read from, since the note itself was not
