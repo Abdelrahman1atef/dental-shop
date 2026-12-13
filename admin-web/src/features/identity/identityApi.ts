@@ -69,6 +69,8 @@ const session = z.object({
     staff_security_management: z.boolean(),
     staff_name_edit: z.boolean().optional(),
     role_list: z.boolean().optional(),
+    // Absent from an older server, which is the same as "not offered".
+    security_review: z.boolean().optional(),
   }),
   catalog_draft_access: z.object({
     read_operations: operations,
@@ -137,6 +139,21 @@ const auditEvent = z.object({
   outcome: z.enum(["success", "denied"]),
   reason_code: z.string().nullable(),
 });
+const securityReview = z.object({
+  id: identifier,
+  reviewer_id: identifier,
+  version: z.int().min(1),
+  review_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  status: z.enum(["open", "completed", "escalated"]),
+  notes: z.string().nullable(),
+  suspicious_event_id: identifier.nullable(),
+  escalation: z
+    .object({ target_admin_id: identifier, delivery_state: z.string() })
+    .nullable(),
+  escalated_at: z.iso.datetime().nullable(),
+  completed_at: z.iso.datetime().nullable(),
+  created_at: z.iso.datetime(),
+});
 const enrollment = z.object({
   provisioning_uri: z.string().startsWith("otpauth://totp/"),
   expires_at: z.iso.datetime(),
@@ -148,6 +165,7 @@ const challenge = z.object({
 });
 
 export type AdminSession = z.infer<typeof session>;
+export type SecurityReview = z.infer<typeof securityReview>;
 export type Staff = z.infer<typeof staff>;
 export type AuditEvent = z.infer<typeof auditEvent>;
 
@@ -337,6 +355,49 @@ export const identityApi = {
     api.list("/admin/audit-events", paginated(auditEvent), { query: { page } }),
   // The detail applies the same owner check and the same identity-only scope as
   // the list, on the server; this call adds no parameter that could widen it.
+  securityReviews: (page = 1, status?: string) =>
+    api.list("/admin/security-reviews", paginated(securityReview), {
+      query: status === undefined ? { page } : { page, status },
+    }),
+  // The detail carries the version as an ETag, which is what the completion is guarded by.
+  securityReview: (idValue: string, signal?: AbortSignal) =>
+    api.get(
+      `/admin/security-reviews/${identifier.parse(idValue)}`,
+      success(securityReview),
+      { signal },
+    ),
+  recordSecurityReview: (body: unknown, key: string, receiptOnly = false) =>
+    api.mutate("POST", "/admin/security-reviews", success(securityReview), {
+      idempotencyKey: key,
+      receiptOnly,
+      body: z
+        .strictObject({
+          review_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+          notes: z.string().max(5000).optional(),
+          suspicious_event_id: identifier.optional(),
+        })
+        .parse(body),
+    }),
+  completeSecurityReview: (
+    idValue: string,
+    notes: string | undefined,
+    ifMatch: string,
+    key: string,
+    receiptOnly = false,
+  ) =>
+    api.mutate(
+      "POST",
+      `/admin/security-reviews/${identifier.parse(idValue)}/complete`,
+      success(securityReview),
+      {
+        ifMatch,
+        idempotencyKey: key,
+        receiptOnly,
+        body: z
+          .strictObject({ notes: z.string().max(5000).optional() })
+          .parse(notes === undefined ? {} : { notes }),
+      },
+    ),
   auditEvent: (idValue: string, signal?: AbortSignal) =>
     api.get(
       `/admin/audit-events/${identifier.parse(idValue)}`,

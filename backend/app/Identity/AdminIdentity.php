@@ -1038,7 +1038,11 @@ final class AdminIdentity
                 'staff_recovery' => $permitted, 'staff_security_management' => $permitted,
                 'staff_name_edit' => $permitted && in_array('F14-API-010', $catalogCodes, true),
                 'role_list' => $verified && $owner && in_array('PERM-21', $catalogCodes, true)
-                    && in_array('F14-API-012', $catalogCodes, true)],
+                    && in_array('F14-API-012', $catalogCodes, true),
+                // The daily security review sits with PERM-20, the audit scope, not with PERM-21: offering the
+                // panel on the wrong grant would show the owner a screen whose every call the server refuses.
+                'security_review' => $verified && $owner && in_array('PERM-20', $catalogCodes, true)
+                    && in_array('F14-API-018', $catalogCodes, true)],
             'catalog_draft_access' => ['read_operations' => $readOperations, 'write_operations' => $writeOperations],
             'purchasing_access' => $this->purchasingProjection($user, $session)];
     }

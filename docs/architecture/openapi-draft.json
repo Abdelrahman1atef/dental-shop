@@ -16143,6 +16143,9 @@
           },
           "role_list": {
             "type": "boolean"
+          },
+          "security_review": {
+            "type": "boolean"
           }
         },
         "required": [
