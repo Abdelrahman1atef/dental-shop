@@ -32,6 +32,12 @@ final class DraftCatalogConcurrencyMySqlTest extends TestCase
 
     private const OWNER_USERNAME = 'catalog-race-owner';
 
+    // Every category and SKU this test creates carries one of these, so a run that was killed before its cleanup
+    // can still be found from a fresh instance that knows none of its ids.
+    private const CATEGORY_PREFIX = 'Race fixture ';
+
+    private const SKU_PREFIX = 'race-fixture-';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -53,6 +59,11 @@ final class DraftCatalogConcurrencyMySqlTest extends TestCase
             $this->deleteOwnedRows($this->ownerIds());
             $this->ownerId = null;
         }
+        // The owner is not the whole of a killed run: the categories and SKUs it created are unreachable from a fresh
+        // instance whose id arrays are empty, and they surface later as a count or a listing that reads like a product
+        // failure. Every row this test writes carries one of its two prefixes, so the sweep finds them by name and code
+        // without touching anything another test made.
+        $this->sweepFixtures();
         $this->assertSame(0, DB::table('admin_owner_bootstrap')->count(), 'This test requires a clean synthetic identity schema.');
     }
 
@@ -82,6 +93,28 @@ final class DraftCatalogConcurrencyMySqlTest extends TestCase
                 }
             }
             parent::tearDown();
+        }
+    }
+
+    /**
+     * Delete the categories and SKUs a killed run left behind, by the prefixes this test alone writes.
+     *
+     * SKUs go first: a SKU names its category, and the foreign key would refuse the other order.
+     */
+    private function sweepFixtures(): void
+    {
+        $skuIds = DB::table('skus')->where('sku_code', 'like', self::SKU_PREFIX.'%')->pluck('id')->all();
+        if ($skuIds !== []) {
+            DB::table('audit_events')->where('subject_type', 'sku')
+                ->whereIn('subject_id', array_map('strval', $skuIds))->delete();
+            DB::table('skus')->whereIn('id', $skuIds)->delete();
+        }
+        $categoryIds = DB::table('categories')->where('name_en', 'like', self::CATEGORY_PREFIX.'%')->pluck('id')->all();
+        if ($categoryIds !== []) {
+            DB::table('audit_events')->where('subject_type', 'category')
+                ->whereIn('subject_id', array_map('strval', $categoryIds))->delete();
+            DB::table('categories')->whereIn('id', $categoryIds)->update(['parent_id' => null]);
+            DB::table('categories')->whereIn('id', $categoryIds)->delete();
         }
     }
 
@@ -184,7 +217,7 @@ final class DraftCatalogConcurrencyMySqlTest extends TestCase
         $this->assertSame([201, 409], collect($sameCode)->pluck('status')->sort()->values()->all());
         $duplicateFailure = collect($sameCode)->firstWhere('status', 409);
         $this->assertSame('DUPLICATE_REFERENCE', $duplicateFailure['body']['code']);
-        $this->assertSame(1, DB::table('skus')->whereRaw('sku_code = ?', ['caserace-1'])->count());
+        $this->assertSame(1, DB::table('skus')->whereRaw('sku_code = ?', [self::SKU_PREFIX.'caserace-1'])->count());
 
         $sameIntentKey = (string) Str::uuid();
         $sameBody = $this->skuBody($categoryA, 'SameIntent-1');
@@ -198,7 +231,7 @@ final class DraftCatalogConcurrencyMySqlTest extends TestCase
         $this->assertSame($sameIntent[0]['headers']['Location'], $sameIntent[1]['headers']['Location']);
         $this->assertSame($sameIntent[0]['headers']['ETag'], $sameIntent[1]['headers']['ETag']);
         $this->assertSame($sameIntent[0]['headers']['ETag'], $sameIntent[1]['headers']['ETag']);
-        $this->assertSame(1, DB::table('skus')->where('sku_code', 'SameIntent-1')->count());
+        $this->assertSame(1, DB::table('skus')->where('sku_code', self::SKU_PREFIX.'SameIntent-1')->count());
         $this->assertSame(1, DB::table('idempotency_records')->where('request_key', strtolower($sameIntentKey))->count());
         $replayedId = $sameIntent[0]['body']['data']['id'];
         $replayedRow = DB::table('skus')->where('public_id', $replayedId)->first();
@@ -430,7 +463,7 @@ final class DraftCatalogConcurrencyMySqlTest extends TestCase
         $this->app->make(AdminIdentity::class)->bootstrap(self::OWNER_USERNAME, 'Catalog Race Owner', self::PASSWORD);
         $this->ownerId = (int) DB::table('admin_users')->where('username', self::OWNER_USERNAME)->value('id');
         $this->exchange('GET', '/sanctum/admin/csrf-cookie')->assertNoContent();
-        $this->exchange('POST', self::BASE.'/auth/login', ['username' => 'catalog-race-owner', 'password' => self::PASSWORD])
+        $this->exchange('POST', self::BASE.'/auth/login', ['username' => self::OWNER_USERNAME, 'password' => self::PASSWORD])
             ->assertOk()->assertJsonPath('data.stage', 'enrollment_required');
         $this->exchange('POST', self::BASE.'/auth/mfa/enrollment/start')->assertOk();
         $encrypted = DB::table('auth_factors')->where('enrollment_state', 'pending')->value('secret_ciphertext');
@@ -439,7 +472,7 @@ final class DraftCatalogConcurrencyMySqlTest extends TestCase
         $this->exchange('POST', self::BASE.'/auth/mfa/enrollment', ['proof' => $proof])->assertOk();
         $this->travel(30)->seconds();
         $this->exchange('GET', '/sanctum/admin/csrf-cookie')->assertNoContent();
-        $this->exchange('POST', self::BASE.'/auth/login', ['username' => 'catalog-race-owner', 'password' => self::PASSWORD])
+        $this->exchange('POST', self::BASE.'/auth/login', ['username' => self::OWNER_USERNAME, 'password' => self::PASSWORD])
             ->assertOk()->assertJsonPath('data.stage', 'mfa_required');
         $challenge = $this->exchange('POST', self::BASE.'/auth/mfa/challenges')->assertOk()->json('data.challenge_id');
         $encrypted = DB::table('auth_factors')->where('enrollment_state', 'active')->value('secret_ciphertext');
@@ -449,7 +482,7 @@ final class DraftCatalogConcurrencyMySqlTest extends TestCase
 
     private function createCategory(string $name): string
     {
-        $response = $this->exchange('POST', self::BASE.'/categories', ['name_ar' => 'فئة '.$name, 'name_en' => $name],
+        $response = $this->exchange('POST', self::BASE.'/categories', ['name_ar' => 'فئة '.$name, 'name_en' => self::CATEGORY_PREFIX.$name],
             ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()]);
         // The id is recorded before the assertion: a request that succeeded and then failed its assertion has still
         // committed a row, and the cleanup can only reach it through an id it was told about.
@@ -476,7 +509,7 @@ final class DraftCatalogConcurrencyMySqlTest extends TestCase
 
     private function skuBody(string $categoryId, string $code): array
     {
-        return ['sku_code' => $code, 'category_id' => (string) $categoryId, 'name_ar' => 'صنف اختبار', 'name_en' => 'Race SKU',
+        return ['sku_code' => self::SKU_PREFIX.$code, 'category_id' => (string) $categoryId, 'name_ar' => 'صنف اختبار', 'name_en' => 'Race SKU',
             'description_ar' => null, 'description_en' => null, 'brand' => null, 'shade' => null, 'pack_variant' => 'Single',
             'pack_units' => 1, 'tracking_mode' => 'untracked', 'expiry_required' => false, 'min_remaining_days' => null,
             'low_stock_threshold' => 0, 'near_expiry_days' => null];
