@@ -519,7 +519,7 @@
       "request": "`{}`",
       "response": "`Cart&#124;null` — 200",
       "guardsAndTraceability": "read only; no cart create on GET; null if no active draft; FR-ORD-007/008; PERM-02",
-      "sourceLine": 305
+      "sourceLine": 311
     },
     {
       "operationId": "F03-API-002",
@@ -530,7 +530,7 @@
       "request": "`{}`",
       "response": "`Cart` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "create/get sole active cart under customer lock; no reserve; FR-ORD-007; PERM-02",
-      "sourceLine": 306
+      "sourceLine": 312
     },
     {
       "operationId": "F03-API-003",
@@ -538,10 +538,10 @@
       "method": "PUT",
       "path": "/cart/items/{sku_id}",
       "flags": "C&#124;G; I,V",
-      "request": "`{quantity:qty}`",
+      "request": "`{quantity:qty,assent?:bool}`",
       "response": "`Cart` — 200",
-      "guardsAndTraceability": "active own cart; absolute quantity not increment; eligibility/availability indicative; check V; FR-ORD-007; PERM-02",
-      "sourceLine": 307
+      "guardsAndTraceability": "active own cart; absolute quantity not increment; eligibility/availability indicative; check V; `assent` accepts the current price of a line whose price moved since it was added, and without it such a line comes back `requires_assent` and is not re-priced; FR-ORD-007; PERM-02",
+      "sourceLine": 313
     },
     {
       "operationId": "F03-API-004",
@@ -552,7 +552,7 @@
       "request": "`{}`",
       "response": "`Cart` — 200",
       "guardsAndTraceability": "own draft; remove only this line; FR-ORD-007; PERM-02",
-      "sourceLine": 308
+      "sourceLine": 314
     },
     {
       "operationId": "F03-API-006",
