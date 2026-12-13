@@ -339,11 +339,6 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
     }
   };
 
-  const name = (item: {
-    name_ar_snapshot: string;
-    name_en_snapshot: string;
-  }) => (ar ? item.name_ar_snapshot : item.name_en_snapshot);
-
   if (placed !== null) {
     return (
       <StorefrontChrome>
