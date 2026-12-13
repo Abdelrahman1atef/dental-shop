@@ -54,7 +54,9 @@ return new class extends Migration
         $clause = (string) DB::table('information_schema.CHECK_CONSTRAINTS')
             ->where('CONSTRAINT_SCHEMA', DB::getDatabaseName())->where('CONSTRAINT_NAME', $constraint)
             ->value('CHECK_CLAUSE');
-        preg_match_all("/'([a-z0-9_]+)'/", $clause, $matches);
+        // MySQL stores a value in a CHECK clause as `_utf8mb4'value'`, so the introducer is part of what has to be
+        // matched; a pattern that expects a bare quote finds nothing and the assertion below then refuses the migration.
+        preg_match_all("/_?[a-z0-9]*'([a-z0-9_]+)'/i", $clause, $matches);
         $types = array_values(array_unique($matches[1]));
         // The evidence pipeline this QR rides on needs its own types present, or the upload it stages would fail later
         // with a constraint error that points nowhere near this migration.
