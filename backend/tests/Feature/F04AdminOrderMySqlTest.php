@@ -60,7 +60,9 @@ final class F04AdminOrderMySqlTest extends TestCase
         self::assertSame('unpaid', $detail->json('data.payment_state'));
         self::assertSame('not_dispatched', $detail->json('data.delivery_state'));
         self::assertSame('none', $detail->json('data.refund_state'));
-        self::assertSame([], $detail->json('data.allowed_actions'));
+        // A confirmed order is one the owner may cancel, so the projection offers it
+        // (DR-F04-CANCEL-001); the command accepts exactly this predicate.
+        self::assertSame(['cancel'], $detail->json('data.allowed_actions'));
         self::assertSame(2, $detail->json('data.items.0.quantity'));
         self::assertSame('DK', $detail->json('data.address.region_code'));
         self::assertSame('"order-'.$first.'-v1"', $detail->headers->get('ETag'));

@@ -44,7 +44,7 @@ final class CheckoutProjection
             'delivery_state' => (string) $order->delivery_state,
             // The amount owed is the order's grand_total while the state is `owed`, so the DTO
             // shape the contract approved does not change to carry a second number.
-            'refund_state' => (string) ($row->refund_state ?? 'none'),
+            'refund_state' => (string) ($order->refund_state ?? 'none'),
             'allowed_actions' => [],
             'items' => $lines->map(static fn (object $line): array => [
                 'line_key' => (string) $line->line_key,
