@@ -200,7 +200,12 @@ final class F05PickMySqlTest extends TestCase
             (string) Str::uuid(), $this->ownerId, '');
 
         self::assertSame(200, $reallocated['status']);
-        self::assertSame(2, $reallocated['body']['data']['lines'][0]['quantity']);
+        // The first line is still in the answer, reversed, so the assertion names the line that is effective rather than
+        // the first one in id order.
+        $effective = array_values(array_filter($reallocated['body']['data']['lines'],
+            static fn (array $line): bool => $line['status'] === 'allocated'));
+        self::assertCount(1, $effective);
+        self::assertSame(2, $effective[0]['quantity']);
         self::assertSame(1, DB::table('pick_pack_lines')->where('pick_id', $pickId)->where('status', 'allocated')->count());
         self::assertSame(2, DB::table('pick_pack_lines')->where('pick_id', $pickId)->count());
     }
