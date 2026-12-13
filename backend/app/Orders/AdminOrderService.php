@@ -38,10 +38,17 @@ final class AdminOrderService
                         self::refuse(409, 'INVALID_STATE_TRANSITION');
                     }
                     $now = now();
+                    // Confirming a transfer order is the act of verifying the money, so the payment
+                    // state says so. Without this a transfer order reads pending forever and
+                    // "verified" has one key for cash and another for a transfer
+                    // (DR-F04-CANCEL-001). Cash on delivery keeps unpaid: the money arrives at the door.
+                    $paid = $order->payment_method === 'online' ? 'paid' : (string) $order->payment_state;
                     DB::table('orders')->where('id', $order->id)->update(['order_state' => 'confirmed',
-                        'confirmed_at' => $now, 'version' => (int) $order->version + 1, 'updated_at' => $now]);
+                        'confirmed_at' => $now, 'payment_state' => $paid,
+                        'version' => (int) $order->version + 1, 'updated_at' => $now]);
                     self::audit('orders.confirmed', (string) $order->id, $adminId, $requestId,
-                        ['order_number' => (string) $order->order_number, 'from' => (string) $order->order_state]);
+                        ['order_number' => (string) $order->order_number, 'from' => (string) $order->order_state,
+                            'payment_state_from' => (string) $order->payment_state, 'payment_state_to' => $paid]);
 
                     return DB::table('orders')->where('id', $order->id)->first();
                 }, 3);
