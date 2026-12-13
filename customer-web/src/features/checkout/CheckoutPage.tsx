@@ -12,6 +12,7 @@ import {
 } from "./addressDraft";
 import { deliveryAreasApi, type DeliveryArea } from "./deliveryAreasApi";
 import { storefrontTextApi, type PaymentOption } from "./storefrontTextApi";
+import { Confirmation } from "./Confirmation";
 import {
   checkoutCartApi,
   type CheckoutCart,
@@ -347,98 +348,21 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
     return (
       <StorefrontChrome>
         <h1 className="page-title">{t("Order placed", "تم إنشاء الطلب")}</h1>
-        <p className="shop-total" data-testid="placed-number">
-          {t("Order number", "رقم الطلب")}:{" "}
-          {/* The order number is one unbroken Latin token in an RTL line: without a break
-              opportunity it overflows the viewport at 320 and is clipped at the left edge. */}
-          <span className="order-number" dir="ltr">
-            {placed.order_number}
-          </span>
-        </p>
-        <ul className="shop-summary">
-          {placed.items.map((item) => (
-            <li key={item.line_key}>
-              <span>{name(item)}</span>
-              <span>{`× ${item.quantity}`}</span>
-              <span dir="ltr">{formatMoney(item.line_total) ?? "—"}</span>
-            </li>
-          ))}
-        </ul>
-        <p className="shop-total">
-          {t("Total", "الإجمالي")}:{" "}
-          <span dir="ltr">{formatMoney(placed.grand_total) ?? "—"}</span>
-        </p>
-
-        {placed.payment_method === "online" ? (
-          <section aria-label={t("Paying by transfer", "الدفع بالتحويل")}>
-            <h2 className="shop-rail-title">
-              {t("Send the transfer", "أرسل التحويل")}
-            </h2>
-            {chosen?.destination != null && (
-              <p>
-                {t("Send to", "أرسل إلى")}:{" "}
-                <span dir="ltr" data-testid="transfer-destination">
-                  {chosen.destination}
-                </span>
-              </p>
-            )}
-            {chosen?.instructions != null && chosen.instructions !== "" && (
-              <p className="shop-product-hint">{chosen.instructions}</p>
-            )}
-            <p className="shop-product-hint">
-              {t(
-                "The order is confirmed once the shop sees the transfer.",
-                "يُؤكد الطلب بعد أن يرى المتجر التحويل.",
-              )}
-            </p>
-            {proof === null ? (
-              <>
-                <label className="shop-field">
-                  <span>{t("Transfer screenshot", "صورة التحويل")}</span>
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    onChange={(event) =>
-                      setFile(event.target.files?.[0] ?? null)
-                    }
-                  />
-                </label>
-                <button
-                  type="button"
-                  className="button-primary"
-                  disabled={file === null || busy === "proof"}
-                  onClick={() => void upload()}
-                >
-                  {t("Send the screenshot", "إرسال الصورة")}
-                </button>
-              </>
-            ) : (
-              <p role="status" data-testid="proof-sent">
-                {t(
-                  "Screenshot received. The shop will confirm the transfer.",
-                  "تم استلام الصورة. سيؤكد المتجر التحويل.",
-                )}
-              </p>
-            )}
-          </section>
-        ) : (
-          <p className="shop-product-hint" role="status">
-            {t(
-              "Pay the courier in cash when the order arrives.",
-              "ادفع للمندوب نقدًا عند وصول الطلب.",
-            )}
-          </p>
-        )}
-
-        {error !== null && (
-          <p className="shop-product-hint" role="alert">
-            {error}
-          </p>
-        )}
-
-        <Link className="button-secondary" to="/">
-          {t("Keep shopping", "متابعة التسوق")}
-        </Link>
+        <Confirmation
+          placed={placed}
+          ar={ar}
+          paymentLabel={
+            chosen === undefined ? null : ar ? chosen.name_ar : chosen.name_en
+          }
+          destination={chosen?.destination ?? null}
+          instructions={chosen?.instructions ?? null}
+          proofSent={proof !== null}
+          file={file}
+          busy={busy}
+          onFile={setFile}
+          onUpload={() => void upload()}
+          error={error}
+        />
       </StorefrontChrome>
     );
   }
