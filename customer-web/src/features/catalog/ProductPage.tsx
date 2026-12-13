@@ -8,6 +8,7 @@ import {
   axesOf,
   cartAction,
   formatMoney,
+  packLabel,
   priceRange,
   valueAvailable,
   variantFor,
@@ -148,7 +149,6 @@ export function ProductPage({
         {product.images.length > 0 && (
           <div className="shop-product-media">
             <img
-              className="shop-product-image"
               src={product.images[0]}
               alt={ar ? product.name_ar : product.name_en}
             />
@@ -227,7 +227,10 @@ export function ProductPage({
           <dl className="shop-spec">
             <dt>{t("Pack", "العبوة")}</dt>
             <dd>
-              {selected?.pack_variant ?? product.variants[0]?.pack_variant}
+              {packLabel(
+                selected?.pack_variant ?? product.variants[0]?.pack_variant,
+                ar,
+              ) ?? t("Not listed", "غير محدد")}
             </dd>
             <dt>{t("Code", "الرمز")}</dt>
             <dd>{selected?.sku_code ?? t("Choose an option", "اختر خيارًا")}</dd>

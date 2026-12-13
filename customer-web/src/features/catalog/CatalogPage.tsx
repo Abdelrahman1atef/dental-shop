@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { ApiError } from "@/core/api/client";
@@ -8,11 +8,14 @@ import { availability, cartAction, priceRange } from "./presentation";
 import { ShopShell } from "@/core/ui/ShopShell";
 
 /**
- * The catalogue grid (F02-API-027), the first thing a visitor sees.
+ * The catalogue (F02-API-027), the first thing a visitor sees.
  *
- * Every answer on a card is one the API derived: the price range over the
- * purchasable variants, the stock state and the eligibility. Nothing here adds
- * the variants up again, so a card and the product page can never disagree.
+ * The order of the page follows the reference sites rather than a generic shop: a
+ * hero band that says what this is, then the specialities a dental buyer shops by,
+ * then the brands he recognises, then the grid with its filters in a rail beside it.
+ * Every answer on a card is one the API derived: the price range over the purchasable
+ * variants, the stock state and the eligibility. Nothing here adds the variants up
+ * again, so a card and the product page can never disagree.
  */
 export function CatalogPage() {
   const { i18n } = useTranslation();
@@ -37,9 +40,9 @@ export function CatalogPage() {
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(12);
 
-  // The rail is the whole tree, not the first hundred: the endpoint pages at
-  // 100, so the pages are followed until the last one. The bound is there so a
-  // broken answer cannot spin: past it the rail says what it is showing.
+  // The speciality strip is the whole tree, not the first hundred: the endpoint pages
+  // at 100, so the pages are followed until the last one. The bound is there so a
+  // broken answer cannot spin: past it the strip says what it is showing.
   useEffect(() => {
     const controller = new AbortController();
     void (async () => {
@@ -99,123 +102,169 @@ export function CatalogPage() {
     setPage(1);
   };
 
+  /**
+   * The brands on this page, in the order the rows carry them.
+   *
+   * There is no brand filter on the endpoint, only `search`, so a brand chip asks the
+   * search for the brand by name. That is a real filter rather than a chip that only
+   * looks pressable.
+   *
+   * What it lists is the brands of the results in view, not everything the shop
+   * carries: the catalogue has no endpoint that answers "which brands exist", and
+   * inventing one from a single page would be a different lie. When that endpoint
+   * lands, this reads it instead.
+   */
+  const brands = useMemo(() => {
+    const seen = new Set<string>();
+    for (const row of products ?? []) {
+      if (row.brand !== null && row.brand.trim() !== "") seen.add(row.brand);
+    }
+    return [...seen];
+  }, [products]);
+
   return (
     <ShopShell>
       <section className="shop-hero">
-        <p className="page-eyebrow">
-          {t("Dental supplies", "مستلزمات طب الأسنان")}
-        </p>
-        <h1 className="page-title">
-          {t(
-            "Everything the clinic uses, in one catalogue",
-            "كل ما تحتاجه العيادة في متجر واحد",
-          )}
-        </h1>
-        <p className="page-description">
-          {t(
-            "Browse without an account. Prices are per pack, in Egyptian pounds.",
-            "تصفّح بدون حساب. الأسعار للعبوة الواحدة بالجنيه المصري.",
-          )}
-        </p>
+        <div className="shop-hero-copy">
+          <p className="page-eyebrow">
+            {t("Dental supplies", "مستلزمات طب الأسنان")}
+          </p>
+          <h1 className="page-title">
+            {t(
+              "Everything the clinic uses, in one catalogue",
+              "كل ما تحتاجه العيادة في متجر واحد",
+            )}
+          </h1>
+          <p className="page-description">
+            {t(
+              "Browse without an account. Prices are per pack, in Egyptian pounds.",
+              "تصفّح بدون حساب. الأسعار للعبوة الواحدة بالجنيه المصري.",
+            )}
+          </p>
+          <a className="button-primary shop-hero-action" href="#catalogue">
+            {t("Browse the catalogue", "تصفّح المتجر")}
+          </a>
+        </div>
       </section>
 
-      <div className="shop-layout">
-        <aside className="shop-rail" aria-label={t("Categories", "الفئات")}>
-          <h2 className="shop-rail-title">{t("Categories", "الفئات")}</h2>
-          <ul className="shop-rail-list">
-            <li>
+      <section
+        className="shop-strip"
+        aria-label={t("Specialities", "التخصصات")}
+      >
+        <ul className="shop-strip-list">
+          <li>
+            <button
+              type="button"
+              className="shop-strip-item"
+              aria-pressed={category === ""}
+              onClick={() => change(() => setCategory(""))}
+            >
+              {t("All products", "كل المنتجات")}
+            </button>
+          </li>
+          {categories.map((row) => (
+            <li key={row.id}>
               <button
                 type="button"
-                className="shop-rail-item"
-                aria-pressed={category === ""}
-                onClick={() => change(() => setCategory(""))}
+                className="shop-strip-item"
+                aria-pressed={category === row.id}
+                onClick={() => change(() => setCategory(row.id))}
               >
-                {t("All products", "كل المنتجات")}
+                {ar ? row.name_ar : row.name_en}
               </button>
             </li>
-            {categories.map((row) => (
-              <li key={row.id}>
+          ))}
+        </ul>
+        {railTruncated && (
+          <p className="shop-strip-note">
+            {t("The first 500 specialities are shown.", "تظهر أول 500 فئة.")}
+          </p>
+        )}
+      </section>
+
+      {brands.length > 0 && (
+        <section
+          className="shop-strip"
+          aria-label={t("Brands in these results", "الماركات في هذه النتائج")}
+        >
+          <h2 className="shop-strip-title">
+            {t("Brands in these results", "الماركات في هذه النتائج")}
+          </h2>
+          <ul className="shop-strip-list">
+            {brands.map((brand) => (
+              <li key={brand}>
                 <button
                   type="button"
-                  className="shop-rail-item"
-                  aria-pressed={category === row.id}
-                  onClick={() => change(() => setCategory(row.id))}
+                  className="shop-strip-item"
+                  aria-pressed={search === brand}
+                  onClick={() => change(() => setSearch(brand))}
                 >
-                  {ar ? row.name_ar : row.name_en}
+                  {brand}
                 </button>
               </li>
             ))}
           </ul>
-          {railTruncated && (
-            <p className="shop-rail-note">
-              {t("The first 500 categories are shown.", "تظهر أول 500 فئة.")}
-            </p>
-          )}
+        </section>
+      )}
+
+      <div className="shop-layout" id="catalogue">
+        <aside className="shop-rail" aria-label={t("Filters", "عوامل التصفية")}>
+          <h2 className="shop-rail-title">{t("Filters", "عوامل التصفية")}</h2>
+          <label className="shop-field">
+            <span>{t("Search", "بحث")}</span>
+            <input
+              type="search"
+              className="field-control"
+              value={search}
+              placeholder={t("Product, brand or code", "منتج أو ماركة أو رمز")}
+              onChange={(event) => change(() => setSearch(event.target.value))}
+            />
+          </label>
+          <label className="shop-field">
+            <span>{t("Sort", "ترتيب")}</span>
+            <select
+              className="field-control"
+              value={sort}
+              onChange={(event) =>
+                change(() => setSort(event.target.value as typeof sort))
+              }
+            >
+              <option value="name_en">{t("Name (A–Z)", "الاسم (أ–ي)")}</option>
+              <option value="name_ar">
+                {t("Name (Arabic)", "الاسم بالعربية")}
+              </option>
+              <option value="price_from">
+                {t("Price (low to high)", "السعر (الأقل أولًا)")}
+              </option>
+            </select>
+          </label>
+          <label className="shop-field">
+            <span>{t("Page size", "حجم الصفحة")}</span>
+            <select
+              className="field-control"
+              value={perPage}
+              onChange={(event) =>
+                change(() => setPerPage(Number(event.target.value)))
+              }
+            >
+              <option value={12}>12</option>
+              <option value={24}>24</option>
+              <option value={48}>48</option>
+            </select>
+          </label>
+          <label className="shop-toggle">
+            <input
+              type="checkbox"
+              checked={inStock}
+              onChange={(event) =>
+                change(() => setInStock(event.target.checked))
+              }
+            />
+            {t("In stock only", "المتوفر فقط")}
+          </label>
         </aside>
 
         <div className="shop-results">
-          <div className="shop-controls">
-            <label className="shop-field shop-field-search">
-              <span>{t("Search", "بحث")}</span>
-              <input
-                type="search"
-                className="field-control"
-                value={search}
-                placeholder={t(
-                  "Product, brand or code",
-                  "منتج أو ماركة أو رمز",
-                )}
-                onChange={(event) =>
-                  change(() => setSearch(event.target.value))
-                }
-              />
-            </label>
-            <label className="shop-field">
-              <span>{t("Sort", "ترتيب")}</span>
-              <select
-                className="field-control"
-                value={sort}
-                onChange={(event) =>
-                  change(() => setSort(event.target.value as typeof sort))
-                }
-              >
-                <option value="name_en">
-                  {t("Name (A–Z)", "الاسم (أ–ي)")}
-                </option>
-                <option value="name_ar">
-                  {t("Name (Arabic)", "الاسم بالعربية")}
-                </option>
-                <option value="price_from">
-                  {t("Price (low to high)", "السعر (الأقل أولًا)")}
-                </option>
-              </select>
-            </label>
-            <label className="shop-field">
-              <span>{t("Page size", "حجم الصفحة")}</span>
-              <select
-                className="field-control"
-                value={perPage}
-                onChange={(event) =>
-                  change(() => setPerPage(Number(event.target.value)))
-                }
-              >
-                <option value={12}>12</option>
-                <option value={24}>24</option>
-                <option value={48}>48</option>
-              </select>
-            </label>
-            <label className="shop-toggle">
-              <input
-                type="checkbox"
-                checked={inStock}
-                onChange={(event) =>
-                  change(() => setInStock(event.target.checked))
-                }
-              />
-              {t("In stock only", "المتوفر فقط")}
-            </label>
-          </div>
-
           {error !== null && (
             <p role="alert" className="notice">
               {error}
@@ -263,14 +312,6 @@ export function CatalogPage() {
                       {ar ? row.name_ar : row.name_en}
                     </Link>
                   </h3>
-                  <p className="shop-card-meta">
-                    {row.variant_count === 1
-                      ? t("1 option", "خيار واحد")
-                      : t(
-                          `${row.variant_count} options`,
-                          `${row.variant_count} خيارات`,
-                        )}
-                  </p>
                   <p className="shop-card-price">
                     <span dir="ltr">
                       {price ?? t("Price on request", "السعر عند الطلب")}
@@ -303,21 +344,21 @@ export function CatalogPage() {
                 type="button"
                 className="button-secondary"
                 disabled={pagination.current_page <= 1}
-                onClick={() => setPage(pagination.current_page - 1)}
+                onClick={() => goToPage(pagination.current_page - 1)}
               >
                 {t("Previous", "السابق")}
               </button>
-              <span className="shop-paging-status">
+              <p className="shop-paging-status">
                 {t(
                   `Page ${pagination.current_page} of ${pagination.last_page} · ${pagination.total} products`,
                   `صفحة ${pagination.current_page} من ${pagination.last_page} · ${pagination.total} منتج`,
                 )}
-              </span>
+              </p>
               <button
                 type="button"
                 className="button-secondary"
                 disabled={!pagination.has_more}
-                onClick={() => setPage(pagination.current_page + 1)}
+                onClick={() => goToPage(pagination.current_page + 1)}
               >
                 {t("Next", "التالي")}
               </button>
@@ -327,4 +368,8 @@ export function CatalogPage() {
       </div>
     </ShopShell>
   );
+
+  function goToPage(next: number) {
+    setPage(Math.max(1, next));
+  }
 }

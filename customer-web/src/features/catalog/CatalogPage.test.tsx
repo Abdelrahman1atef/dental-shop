@@ -6,6 +6,8 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import { localization } from "@/core/localization";
@@ -295,4 +297,143 @@ it("shows no image at all on a card whose product carries none", async () => {
   await screen.findByText("Nitrile gloves");
   // Nothing, not a placeholder tile: an empty array is a product with no picture.
   expect(document.querySelectorAll("img")).toHaveLength(0);
+});
+
+it("leads with one action into the grid rather than a headline in space", async () => {
+  await english();
+  vi.spyOn(catalogApi, "products").mockImplementation(
+    endpoint([gloves]) as never,
+  );
+
+  renderPage();
+
+  const action = await screen.findByRole("link", {
+    name: "Browse the catalogue",
+  });
+  // It goes to the grid on this page, which exists, rather than to a route that does not.
+  expect(action.getAttribute("href")).toBe("#catalogue");
+  expect(document.querySelector("#catalogue")).not.toBeNull();
+});
+
+it("filters by the speciality the strip names", async () => {
+  await english();
+  const calls: ProductQuery[] = [];
+  vi.spyOn(catalogApi, "categories").mockResolvedValue(
+    envelope([
+      {
+        id: "4",
+        parent_id: null,
+        name_ar: "حشو",
+        name_en: "Restorative",
+        regulatory_class: null,
+        active: true,
+        version: 1,
+      },
+    ] as never) as never,
+  );
+  vi.spyOn(catalogApi, "products").mockImplementation(((
+    query: ProductQuery = {},
+  ) => {
+    calls.push(query);
+    return Promise.resolve(envelope([gloves]) as never);
+  }) as never);
+
+  render(
+    <MemoryRouter>
+      <CatalogPage />
+    </MemoryRouter>,
+  );
+
+  fireEvent.click(await screen.findByRole("button", { name: "Restorative" }));
+
+  // The strip is the speciality entry point, so it has to reach the endpoint as one.
+  expect(calls.at(-1)?.category_id).toBe("4");
+});
+
+it("filters by a brand through the search the endpoint actually has", async () => {
+  await english();
+  const calls: ProductQuery[] = [];
+  vi.spyOn(catalogApi, "products").mockImplementation(((
+    query: ProductQuery = {},
+  ) => {
+    calls.push(query);
+    return Promise.resolve(envelope([gloves, masks]) as never);
+  }) as never);
+
+  renderPage();
+
+  fireEvent.click(await screen.findByRole("button", { name: "SafeTouch" }));
+
+  // There is no brand parameter on the endpoint; a chip that did nothing would be
+  // worse than no chip, so it goes through `search`.
+  expect(calls.at(-1)?.search).toBe("SafeTouch");
+});
+
+it("keeps the options count off the card", async () => {
+  await english();
+  vi.spyOn(catalogApi, "products").mockImplementation(
+    endpoint([gloves]) as never,
+  );
+
+  renderPage();
+
+  await screen.findByText("Nitrile gloves");
+  // The count is a fact about our data model, not about the product; the card
+  // leads with the brand and the price instead.
+  expect(screen.queryByText(/3 options/)).toBeNull();
+});
+
+it("keeps the filters in the rail beside the grid, not across the top of it", async () => {
+  await english();
+  vi.spyOn(catalogApi, "products").mockImplementation(
+    endpoint([gloves]) as never,
+  );
+
+  renderPage();
+
+  const rail = await screen.findByRole("complementary", { name: "Filters" });
+  expect(within(rail).getByLabelText("Search")).toBeTruthy();
+  expect(within(rail).getByLabelText("Sort")).toBeTruthy();
+});
+
+/**
+ * The stylesheet is the other half of every class name in the markup. A class with
+ * no rule is a page that renders and looks like nothing was designed: the paging
+ * row shipped as `shop-pagination` against a `.shop-paging` rule and nobody saw it.
+ * The fixture has more rows than a page holds so the paging row is on screen too.
+ */
+it("wears only class names the stylesheet has a rule for", async () => {
+  await english();
+  const many = Array.from({ length: 13 }, (_, index) =>
+    product({
+      id: String(100 + index),
+      name_en: `Item ${index}`,
+      images: ["/media/a.png"],
+    }),
+  );
+  vi.spyOn(catalogApi, "products").mockResolvedValue(
+    envelope(many, 13) as never,
+  );
+
+  renderPage();
+  await screen.findByText("Item 0");
+
+  const css = readFileSync(
+    resolve(process.cwd(), "src/core/theme/index.css"),
+    "utf8",
+  );
+  const defined = new Set(
+    [...css.matchAll(/\.([a-zA-Z][a-zA-Z0-9_-]*)/g)].map((match) => match[1]),
+  );
+  const used = new Set(
+    [...document.querySelectorAll("[class]")].flatMap((element) => [
+      ...element.classList,
+    ]),
+  );
+  const unruled = [...used].filter(
+    (name) => name.startsWith("shop-") && !defined.has(name),
+  );
+
+  expect([...used]).toContain("shop-paging");
+  expect(unruled).toEqual([]);
 });
