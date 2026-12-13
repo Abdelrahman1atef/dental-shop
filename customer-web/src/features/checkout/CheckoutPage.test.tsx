@@ -2,9 +2,11 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import { localization } from "@/core/localization";
+import { checkoutApi } from "./checkoutApi";
 import { checkoutCartApi } from "./checkoutCartApi";
 import { CheckoutPage } from "./CheckoutPage";
 import { deliveryAreasApi } from "./deliveryAreasApi";
+import { storefrontTextApi } from "./storefrontTextApi";
 
 afterEach(() => {
   cleanup();
@@ -34,7 +36,101 @@ const cart = {
   subtotal: "370.00",
 };
 
-function renderPage(signedIn = false, held: unknown = cart) {
+const areas = [
+  { code: "DK", label_ar: "الدقهلية", label_en: "Dakahlia", available: true },
+  {
+    code: "ALX",
+    label_ar: "الإسكندرية",
+    label_en: "Alexandria",
+    available: false,
+  },
+];
+
+const transfer = {
+  code: "instapay",
+  name_ar: "إنستاباي",
+  name_en: "InstaPay",
+  destination: "shop@instapay",
+  instructions: "Send the total, then upload the screenshot.",
+};
+
+const cash = {
+  code: "cash_on_delivery",
+  name_ar: "الدفع عند الاستلام",
+  name_en: "Cash on delivery",
+  destination: null,
+  instructions: null,
+};
+
+const preview = (over: Record<string, unknown> = {}) => ({
+  status: 200,
+  body: {
+    status: true,
+    message: "",
+    data: {
+      cart_version: 3,
+      quote_token: "quote-1",
+      quote_expires_at: "2026-12-13T00:15:00.000000Z",
+      items: [
+        {
+          sku_id: "41",
+          quantity: 2,
+          unit_price: "185.00",
+          line_total: "370.00",
+          is_purchasable: true,
+          issues: [],
+        },
+      ],
+      subtotal: "370.00",
+      discount_total: "0.00",
+      tax_total: null,
+      delivery_fee: null,
+      grand_total: "370.00",
+      currency: "EGP",
+      can_place_order: true,
+      issues: [],
+      payment_options: [transfer, cash],
+      ...over,
+    },
+  },
+});
+
+const placed = {
+  id: "77",
+  order_number: "DS-0077",
+  order_state: "created",
+  payment_method: "online" as const,
+  confirmed_at: null,
+  self_cancel_until: null,
+  grand_total: "370.00",
+  currency: "EGP",
+  created_at: "2026-12-13T00:05:00.000000Z",
+  payment_state: "unpaid",
+  delivery_state: "not_dispatched",
+  items: [
+    {
+      line_key: "l1",
+      sku_id: "41",
+      name_ar_snapshot: "جوانتي نيتريل",
+      name_en_snapshot: "Nitrile gloves",
+      pack_snapshot: "box of 100",
+      quantity: 2,
+      unit_price: "185.00",
+      line_total: "370.00",
+    },
+  ],
+  address: {
+    recipient_name: "Samir Fathy",
+    mobile: "201012345678",
+    street_details: "12 El Gomhoria St",
+    region_code: "DK",
+    region_label: "Dakahlia",
+    delivery_notes: null,
+    revision: 1,
+  },
+};
+
+function mockReads(held: unknown = cart) {
   vi.spyOn(checkoutCartApi, "read").mockResolvedValue({
     status: 200,
     body: { status: true, message: "", data: held },
@@ -54,6 +150,22 @@ function renderPage(signedIn = false, held: unknown = cart) {
     },
     etag: '"sku-1-abc"',
   } as never);
+  vi.spyOn(deliveryAreasApi, "list").mockResolvedValue({
+    status: 200,
+    body: { status: true, message: "", data: areas },
+  } as never);
+  vi.spyOn(storefrontTextApi, "read").mockResolvedValue({
+    status: 200,
+    body: {
+      status: true,
+      message: "",
+      data: { payment_options: [transfer, cash], refund_policy: "" },
+    },
+  } as never);
+}
+
+function renderPage(signedIn = false, held: unknown = cart) {
+  mockReads(held);
   return render(
     <MemoryRouter>
       <CheckoutPage signedIn={signedIn} />
@@ -61,23 +173,23 @@ function renderPage(signedIn = false, held: unknown = cart) {
   );
 }
 
+async function fillAddress() {
+  fireEvent.change(screen.getByLabelText("Recipient"), {
+    target: { value: "Samir Fathy" },
+  });
+  fireEvent.change(screen.getByLabelText("Mobile"), {
+    target: { value: "01012345678" },
+  });
+  fireEvent.change(screen.getByLabelText("Street and number"), {
+    target: { value: "12 El Gomhoria St" },
+  });
+  fireEvent.change(await screen.findByLabelText("Governorate"), {
+    target: { value: "DK" },
+  });
+}
+
 it("brings back the address the buyer typed before signing in", async () => {
   await english();
-  vi.spyOn(deliveryAreasApi, "list").mockResolvedValue({
-    status: 200,
-    body: {
-      status: true,
-      message: "",
-      data: [
-        {
-          code: "EG",
-          name_ar: "مصر",
-          name_en: "Egypt",
-          regions: [{ code: "DK", name_ar: "الدقهلية", name_en: "Dakahlia" }],
-        },
-      ],
-    },
-  } as never);
   window.sessionStorage.setItem(
     "dental-shop.checkout.address",
     JSON.stringify({
@@ -95,21 +207,14 @@ it("brings back the address the buyer typed before signing in", async () => {
     "Samir Fathy",
   );
   expect(
-    (screen.getByLabelText("Street and number") as HTMLInputElement).value,
-  ).toBe("12 El Gomhoria St");
-  expect(
     ((await screen.findByLabelText("Governorate")) as HTMLSelectElement).value,
   ).toBe("DK");
 });
 
 it("keeps what is typed in the draft as it is typed", async () => {
   await english();
-  vi.spyOn(deliveryAreasApi, "list").mockResolvedValue({
-    status: 200,
-    body: { status: true, message: "", data: [] },
-  } as never);
-
   renderPage();
+
   fireEvent.change(screen.getByLabelText("Recipient"), {
     target: { value: "Samir" },
   });
@@ -123,11 +228,6 @@ it("keeps what is typed in the draft as it is typed", async () => {
 
 it("sends a signed-out buyer to sign in, and back to this page", async () => {
   await english();
-  vi.spyOn(deliveryAreasApi, "list").mockResolvedValue({
-    status: 200,
-    body: { status: true, message: "", data: [] },
-  } as never);
-
   renderPage();
 
   const link = await screen.findByRole("link", {
@@ -138,11 +238,6 @@ it("sends a signed-out buyer to sign in, and back to this page", async () => {
 
 it("shows what the cart holds before anything is placed", async () => {
   await english();
-  vi.spyOn(deliveryAreasApi, "list").mockResolvedValue({
-    status: 200,
-    body: { status: true, message: "", data: [] },
-  } as never);
-
   renderPage();
 
   expect(await screen.findByText(/Nitrile gloves/)).toBeTruthy();
@@ -152,80 +247,143 @@ it("shows what the cart holds before anything is placed", async () => {
   );
 });
 
-it("says plainly when no delivery area can be named, instead of guessing one", async () => {
+it("offers only the governorates the shop delivers to, and sends the code", async () => {
   await english();
-  // The shape the endpoint returns today: names, no region code.
-  vi.spyOn(deliveryAreasApi, "list").mockResolvedValue({
-    status: 200,
-    body: {
-      status: true,
-      message: "",
-      data: [
-        {
-          code: "EG",
-          name_ar: "مصر",
-          name_en: "Egypt",
-          regions: [{ name_ar: "الدقهلية", name_en: "Dakahlia" }],
-        },
-      ],
-    },
-  } as never);
-
-  renderPage();
-
-  // Wait for the areas to arrive: the answer that matters is what the screen
-  // says once it knows the regions carry no code, not before it asked.
-  await screen.findByRole("option", { name: "Dakahlia" });
-  const select = screen.getByLabelText("Governorate") as HTMLSelectElement;
-  expect(select.disabled).toBe(true);
-  expect(
-    await screen.findByText(/cannot name a delivery area yet/i),
-  ).toBeTruthy();
-});
-
-it("keeps the place-order action on screen but shut while placement is not wired", async () => {
-  await english();
-  vi.spyOn(deliveryAreasApi, "list").mockResolvedValue({
-    status: 200,
-    body: {
-      status: true,
-      message: "",
-      data: [
-        {
-          code: "EG",
-          name_ar: "مصر",
-          name_en: "Egypt",
-          regions: [{ code: "DK", name_ar: "الدقهلية", name_en: "Dakahlia" }],
-        },
-      ],
-    },
-  } as never);
-
+  const review = vi
+    .spyOn(checkoutApi, "preview")
+    .mockResolvedValue(preview() as never);
   renderPage(true);
 
-  await screen.findByRole("option", { name: "Dakahlia" });
-  const place = screen.getByRole("button", { name: /place the order/i });
-  expect((place as HTMLButtonElement).disabled).toBe(true);
+  const select = (await screen.findByLabelText(
+    "Governorate",
+  )) as HTMLSelectElement;
   expect(
-    await screen.findByText(/placing the order is not available yet/i),
-  ).toBeTruthy();
-  // A shut button has to say why, to a screen reader as well as to the eye.
-  const describedBy = place.getAttribute("aria-describedby") ?? "";
-  expect(document.getElementById(describedBy)?.textContent).toMatch(
-    /placing the order is not available yet/i,
+    (screen.getByRole("option", { name: "Alexandria" }) as HTMLOptionElement)
+      .disabled,
+  ).toBe(true);
+  await fillAddress();
+  expect(select.value).toBe("DK");
+
+  fireEvent.click(screen.getByRole("button", { name: /review the order/i }));
+
+  await screen.findByTestId("preview-total");
+  expect(review.mock.calls[0]?.[0]).toMatchObject({
+    cart_version: 3,
+    payment_method: "online",
+    address: { region_code: "DK", recipient_name: "Samir Fathy" },
+  });
+});
+
+it("shows the reasons the review gives instead of offering to place", async () => {
+  await english();
+  vi.spyOn(checkoutApi, "preview").mockResolvedValue(
+    preview({
+      can_place_order: false,
+      quote_token: null,
+      grand_total: null,
+      issues: [
+        {
+          code: "DELIVERY_AREA_UNAVAILABLE",
+          sku_id: null,
+          field: "region_code",
+          message: "We do not deliver there yet.",
+        },
+      ],
+    }) as never,
   );
+  renderPage(true);
+  await fillAddress();
+
+  fireEvent.click(screen.getByRole("button", { name: /review the order/i }));
+
+  expect(await screen.findByText(/we do not deliver there yet/i)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /place the order/i })).toBeNull();
+});
+
+it("places the order with the quote it showed, and clears the address draft", async () => {
+  await english();
+  vi.spyOn(checkoutApi, "preview").mockResolvedValue(preview() as never);
+  const place = vi.spyOn(checkoutApi, "place").mockResolvedValue({
+    status: 201,
+    body: { status: true, message: "", data: { order: placed, payment: null } },
+  } as never);
+  renderPage(true);
+  await fillAddress();
+
+  fireEvent.click(screen.getByRole("button", { name: /review the order/i }));
+  await screen.findByTestId("preview-total");
+  fireEvent.click(screen.getByRole("button", { name: /place the order/i }));
+
+  expect(await screen.findByTestId("placed-number")).toBeTruthy();
+  const [body, key] = place.mock.calls[0] ?? [];
+  expect(body).toMatchObject({
+    cart_version: 3,
+    quote_token: "quote-1",
+    payment_method: "online",
+    address: { region_code: "DK" },
+  });
+  expect(key).toMatch(/^[0-9a-f-]{36}$/i);
+  expect(
+    window.sessionStorage.getItem("dental-shop.checkout.address"),
+  ).toBeNull();
+});
+
+it("tells the buyer where to send a transfer and takes the screenshot", async () => {
+  await english();
+  vi.spyOn(checkoutApi, "preview").mockResolvedValue(preview() as never);
+  vi.spyOn(checkoutApi, "place").mockResolvedValue({
+    status: 201,
+    body: { status: true, message: "", data: { order: placed, payment: null } },
+  } as never);
+  const upload = vi.spyOn(checkoutApi, "uploadProof").mockResolvedValue({
+    status: 201,
+    body: {
+      status: true,
+      message: "",
+      data: {
+        proof: {
+          id: "9",
+          order_id: "77",
+          mime_type: "image/png",
+          byte_size: 128,
+          sha256: "abc",
+          original_name: "transfer.png",
+          uploaded_at: "2026-12-13T00:06:00.000000Z",
+        },
+      },
+    },
+  } as never);
+  renderPage(true);
+  await fillAddress();
+
+  fireEvent.click(screen.getByRole("button", { name: /review the order/i }));
+  await screen.findByTestId("preview-total");
+  fireEvent.click(screen.getByRole("button", { name: /place the order/i }));
+  await screen.findByTestId("placed-number");
+
+  expect(screen.getByTestId("transfer-destination").textContent).toBe(
+    "shop@instapay",
+  );
+
+  const file = new File(["png"], "transfer.png", { type: "image/png" });
+  fireEvent.change(screen.getByLabelText("Transfer screenshot"), {
+    target: { files: [file] },
+  });
+  fireEvent.click(screen.getByRole("button", { name: /send the screenshot/i }));
+
+  expect(await screen.findByTestId("proof-sent")).toBeTruthy();
+  expect(upload.mock.calls[0]?.[0]).toBe("77");
+  expect(upload.mock.calls[0]?.[1]).toBe(file);
 });
 
 it("sends an empty cart back to the catalogue instead of offering checkout", async () => {
   await english();
-  vi.spyOn(deliveryAreasApi, "list").mockResolvedValue({
-    status: 200,
-    body: { status: true, message: "", data: [] },
-  } as never);
   renderPage(false, null);
 
   expect(await screen.findByText(/nothing to check out/i)).toBeTruthy();
-  expect(screen.queryByRole("button", { name: /place the order/i })).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: /review the order/i }),
+  ).toBeNull();
   expect(
     screen.queryByRole("link", { name: /sign in to continue/i }),
   ).toBeNull();

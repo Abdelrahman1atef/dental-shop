@@ -1,32 +1,43 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
+import { ApiError } from "@/core/api/client";
 import { ShopShell } from "@/core/ui/ShopShell";
 import { formatMoney } from "@/core/utils";
+import {
+  readAddressDraft,
+  saveAddressDraft,
+  clearAddressDraft,
+  type AddressDraft,
+} from "./addressDraft";
+import { deliveryAreasApi, type DeliveryArea } from "./deliveryAreasApi";
+import { storefrontTextApi, type PaymentOption } from "./storefrontTextApi";
 import {
   checkoutCartApi,
   type CheckoutCart,
   type CheckoutSku,
 } from "./checkoutCartApi";
 import {
-  readAddressDraft,
-  saveAddressDraft,
-  type AddressDraft,
-} from "./addressDraft";
-import { deliveryAreasApi, type DeliveryArea } from "./deliveryAreasApi";
+  checkoutApi,
+  type CheckoutAddress,
+  type CheckoutPreview,
+  type PaymentProof,
+  type PlacedOrder,
+} from "./checkoutApi";
 
 /**
  * Checkout: the address first, the sign-in at the moment of buying, then the
  * order.
  *
  * The address is typed before there is an account and kept in sessionStorage so
- * it survives the sign-in round trip; the cart needs none of that, because the
- * server already carries it across the merge.
+ * it survives the sign-in round trip; it is cleared once the order is placed.
+ * The review is F03-API-007 and the placement is F03-API-008: the quote token
+ * the review returns is the only thing that makes the placement lawful, so the
+ * buyer sees the total the server will charge before anything is created.
  *
- * The preview and the placement are not wired yet: the customer delivery-areas
- * read does not return the region code the address has to carry, so there is
- * nothing valid to send. The form and the summary are here, and the region
- * selector says plainly when the shop has no area it can name a code for.
+ * An online order is not paid by placing it. The buyer is shown where to send
+ * the transfer, from the owner's own words, and uploads the screenshot
+ * (F03-API-009); the owner confirms the money.
  */
 export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
   const { i18n } = useTranslation();
@@ -37,6 +48,14 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
   const [areas, setAreas] = useState<DeliveryArea[] | null>(null);
   const [cart, setCart] = useState<CheckoutCart | null | undefined>(undefined);
   const [names, setNames] = useState<Record<string, CheckoutSku>>({});
+  const [options, setOptions] = useState<PaymentOption[] | null>(null);
+  const [optionCode, setOptionCode] = useState("");
+  const [preview, setPreview] = useState<CheckoutPreview | null>(null);
+  const [placed, setPlaced] = useState<PlacedOrder | null>(null);
+  const [proof, setProof] = useState<PaymentProof | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState<"review" | "place" | "proof" | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -47,6 +66,18 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
       })
       .catch(() => {
         if (!controller.signal.aborted) setAreas([]);
+      });
+    storefrontTextApi
+      .read(controller.signal)
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        setOptions(result.body.data.payment_options);
+        const first = result.body.data.payment_options[0];
+        if (first !== undefined)
+          setOptionCode((current) => current || first.code);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setOptions([]);
       });
     return () => controller.abort();
   }, []);
@@ -90,10 +121,214 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
     });
   };
 
-  const regions = (areas ?? []).flatMap((area) =>
-    area.regions.map((region) => ({ ...region, area: area.code })),
-  );
-  const hasCodes = regions.some((region) => region.code !== undefined);
+  const chosen = (options ?? []).find((option) => option.code === optionCode);
+  const method: "cod" | "online" =
+    chosen?.code === "cash_on_delivery" ? "cod" : "online";
+  const complete =
+    address.recipient_name.trim() !== "" &&
+    address.mobile.trim() !== "" &&
+    address.street_details.trim() !== "" &&
+    address.region_code !== "" &&
+    chosen !== undefined;
+
+  const payload = (): CheckoutAddress => ({
+    recipient_name: address.recipient_name.trim(),
+    mobile: address.mobile.trim(),
+    street_details: address.street_details.trim(),
+    region_code: address.region_code,
+    delivery_notes:
+      address.delivery_notes.trim() === ""
+        ? null
+        : address.delivery_notes.trim(),
+  });
+
+  const failure = (cause: unknown) => {
+    if (cause instanceof ApiError && cause.code === "CART_VERSION_CONFLICT") {
+      setError(
+        t(
+          "The cart changed in another tab. Reload before trying again.",
+          "تغيرت السلة في نافذة أخرى. أعد التحميل قبل المحاولة مرة أخرى.",
+        ),
+      );
+      return;
+    }
+    if (cause instanceof ApiError && cause.status === 422) {
+      setError(
+        t(
+          "The shop did not accept the address. Check it and try again.",
+          "لم يقبل المتجر العنوان. راجعه وحاول مرة أخرى.",
+        ),
+      );
+      return;
+    }
+    setError(t("The order could not be completed.", "تعذر إتمام الطلب."));
+  };
+
+  const review = async () => {
+    if (cart === null || cart === undefined) return;
+    setBusy("review");
+    setError(null);
+    setPreview(null);
+    try {
+      const result = await checkoutApi.preview({
+        cart_version: cart.version,
+        payment_method: method,
+        address: payload(),
+      });
+      setPreview(result.body.data);
+    } catch (cause) {
+      failure(cause);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const place = async () => {
+    if (preview === null || preview.quote_token === null) return;
+    setBusy("place");
+    setError(null);
+    try {
+      const result = await checkoutApi.place(
+        {
+          cart_version: preview.cart_version,
+          quote_token: preview.quote_token,
+          payment_method: method,
+          address: payload(),
+        },
+        crypto.randomUUID(),
+      );
+      clearAddressDraft();
+      setPlaced(result.body.data.order);
+    } catch (cause) {
+      failure(cause);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const upload = async () => {
+    if (placed === null || file === null) return;
+    setBusy("proof");
+    setError(null);
+    try {
+      const result = await checkoutApi.uploadProof(
+        placed.id,
+        file,
+        crypto.randomUUID(),
+      );
+      setProof(result.body.data.proof);
+    } catch {
+      setError(
+        t(
+          "The screenshot could not be sent. It has to be a JPEG, PNG or WebP image under 5 MB.",
+          "تعذر إرسال الصورة. يجب أن تكون صورة JPEG أو PNG أو WebP أقل من 5 ميجابايت.",
+        ),
+      );
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const name = (item: {
+    name_ar_snapshot: string;
+    name_en_snapshot: string;
+  }) => (ar ? item.name_ar_snapshot : item.name_en_snapshot);
+
+  if (placed !== null) {
+    return (
+      <ShopShell>
+        <h1 className="page-title">{t("Order placed", "تم إنشاء الطلب")}</h1>
+        <p className="shop-total" data-testid="placed-number">
+          {t("Order number", "رقم الطلب")}:{" "}
+          <span dir="ltr">{placed.order_number}</span>
+        </p>
+        <ul className="shop-summary">
+          {placed.items.map((item) => (
+            <li key={item.line_key}>
+              <span>{name(item)}</span>
+              <span>{`× ${item.quantity}`}</span>
+              <span dir="ltr">{formatMoney(item.line_total) ?? "—"}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="shop-total">
+          {t("Total", "الإجمالي")}:{" "}
+          <span dir="ltr">{formatMoney(placed.grand_total) ?? "—"}</span>
+        </p>
+
+        {placed.payment_method === "online" ? (
+          <section aria-label={t("Paying by transfer", "الدفع بالتحويل")}>
+            <h2 className="shop-rail-title">
+              {t("Send the transfer", "أرسل التحويل")}
+            </h2>
+            {chosen?.destination != null && (
+              <p>
+                {t("Send to", "أرسل إلى")}:{" "}
+                <span dir="ltr" data-testid="transfer-destination">
+                  {chosen.destination}
+                </span>
+              </p>
+            )}
+            {chosen?.instructions != null && chosen.instructions !== "" && (
+              <p className="shop-product-hint">{chosen.instructions}</p>
+            )}
+            <p className="shop-product-hint">
+              {t(
+                "The order is confirmed once the shop sees the transfer.",
+                "يُؤكد الطلب بعد أن يرى المتجر التحويل.",
+              )}
+            </p>
+            {proof === null ? (
+              <>
+                <label className="shop-field">
+                  <span>{t("Transfer screenshot", "صورة التحويل")}</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(event) =>
+                      setFile(event.target.files?.[0] ?? null)
+                    }
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="button-primary"
+                  disabled={file === null || busy === "proof"}
+                  onClick={() => void upload()}
+                >
+                  {t("Send the screenshot", "إرسال الصورة")}
+                </button>
+              </>
+            ) : (
+              <p role="status" data-testid="proof-sent">
+                {t(
+                  "Screenshot received. The shop will confirm the transfer.",
+                  "تم استلام الصورة. سيؤكد المتجر التحويل.",
+                )}
+              </p>
+            )}
+          </section>
+        ) : (
+          <p className="shop-product-hint" role="status">
+            {t(
+              "Pay the courier in cash when the order arrives.",
+              "ادفع للمندوب نقدًا عند وصول الطلب.",
+            )}
+          </p>
+        )}
+
+        {error !== null && (
+          <p className="shop-product-hint" role="alert">
+            {error}
+          </p>
+        )}
+
+        <Link className="button-secondary" to="/">
+          {t("Keep shopping", "متابعة التسوق")}
+        </Link>
+      </ShopShell>
+    );
+  }
 
   return (
     <ShopShell>
@@ -134,17 +369,16 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
             <select
               className="field-control"
               value={address.region_code}
-              disabled={!hasCodes}
               onChange={(event) => change("region_code", event.target.value)}
             >
               <option value="">{t("Choose one", "اختر")}</option>
-              {regions.map((region) => (
+              {(areas ?? []).map((area) => (
                 <option
-                  key={`${region.area}-${region.name_en}`}
-                  value={region.code ?? ""}
-                  disabled={region.code === undefined}
+                  key={area.code}
+                  value={area.code}
+                  disabled={!area.available}
                 >
-                  {ar ? region.name_ar : region.name_en}
+                  {ar ? area.label_ar : area.label_en}
                 </option>
               ))}
             </select>
@@ -158,18 +392,46 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
             />
           </label>
         </div>
-        {!hasCodes && areas !== null && (
-          <p
-            className="shop-product-hint"
-            role="status"
-            id="checkout-delivery-blocked"
-          >
+        {areas !== null && areas.length === 0 && (
+          <p className="shop-product-hint" role="status">
             {t(
-              "The shop cannot name a delivery area yet, so this step cannot be completed.",
-              "لا يمكن للمتجر تحديد منطقة توصيل بعد، لذلك لا يمكن إكمال هذه الخطوة.",
+              "The shop has not opened a delivery area yet.",
+              "لم يفتح المتجر منطقة توصيل بعد.",
             )}
           </p>
         )}
+      </section>
+
+      <section aria-label={t("Payment method", "طريقة الدفع")}>
+        <h2 className="shop-rail-title">
+          {t("How will you pay?", "كيف ستدفع؟")}
+        </h2>
+        {options === null && <p>{t("Loading…", "جارٍ التحميل…")}</p>}
+        {options !== null && options.length === 0 && (
+          <p className="shop-product-hint" role="status">
+            {t(
+              "The shop has not opened a payment method yet.",
+              "لم يفتح المتجر طريقة دفع بعد.",
+            )}
+          </p>
+        )}
+        {(options ?? []).map((option) => (
+          <label className="shop-field" key={option.code}>
+            <input
+              type="radio"
+              name="payment-option"
+              value={option.code}
+              checked={optionCode === option.code}
+              onChange={() => setOptionCode(option.code)}
+            />
+            <span>{ar ? option.name_ar : option.name_en}</span>
+            {option.destination != null && (
+              <span dir="ltr" className="shop-product-hint">
+                {option.destination}
+              </span>
+            )}
+          </label>
+        ))}
       </section>
 
       <section aria-label={t("Order summary", "ملخص الطلب")}>
@@ -207,6 +469,43 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
         )}
       </section>
 
+      {preview !== null && (
+        <section aria-label={t("Review", "المراجعة")}>
+          <h2 className="shop-rail-title">
+            {t("What the shop will charge", "ما سيدفعه المتجر")}
+          </h2>
+          <p className="shop-total" data-testid="preview-total">
+            {t("Total", "الإجمالي")}:{" "}
+            <span dir="ltr">{formatMoney(preview.grand_total) ?? "—"}</span>
+          </p>
+          {preview.issues.length > 0 && (
+            <ul className="shop-summary" role="status">
+              {preview.issues.map((entry, index) => (
+                <li key={`${entry.code}-${index}`}>
+                  <span>{entry.message}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {preview.can_place_order && preview.quote_token !== null && (
+            <button
+              type="button"
+              className="button-primary"
+              disabled={busy === "place"}
+              onClick={() => void place()}
+            >
+              {t("Place the order", "تأكيد الطلب")}
+            </button>
+          )}
+        </section>
+      )}
+
+      {error !== null && (
+        <p className="shop-product-hint" role="alert">
+          {error}
+        </p>
+      )}
+
       {cart === null && (
         <>
           <Link className="button-primary" to="/">
@@ -220,33 +519,24 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
 
       {cart !== null && cart !== undefined && signedIn && (
         <>
-          {/* Placement is not wired: the address needs a region code the
-              delivery-areas read does not return yet. The action stays on
-              screen, disabled, and the reason is the one already stated above
-              the form. */}
-          {/* The reason is what a screen reader has to reach too, so the shut
-              button names the element that holds it. */}
           <button
             type="button"
             className="button-primary"
-            disabled
-            aria-describedby={
-              hasCodes
-                ? "checkout-placement-blocked"
-                : "checkout-delivery-blocked"
-            }
+            disabled={!complete || busy !== null || preview !== null}
+            aria-describedby={complete ? undefined : "checkout-incomplete"}
+            onClick={() => void review()}
           >
-            {t("Place the order", "تأكيد الطلب")}
+            {t("Review the order", "مراجعة الطلب")}
           </button>
-          {hasCodes && (
+          {!complete && (
             <p
               className="shop-product-hint"
+              id="checkout-incomplete"
               role="status"
-              id="checkout-placement-blocked"
             >
               {t(
-                "Placing the order is not available yet.",
-                "تأكيد الطلب غير متاح بعد.",
+                "Fill in the address and choose how you will pay.",
+                "اكتب العنوان واختر طريقة الدفع.",
               )}
             </p>
           )}
