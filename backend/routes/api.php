@@ -192,6 +192,7 @@ if (config('admin_identity.enabled')) {
     });
     Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(ReceivingReadController::class)->group(function (): void {
         Route::get('inventory/lots', 'lots')->name('F06-API-001');
+        Route::get('stock-movements', 'movements')->name('F06-API-003');
         Route::get('inventory/lots/{id}', 'lot')->whereNumber('id')->name('F06-API-002');
         Route::get('receipts', 'receipts')->name('F06-API-004');
         Route::get('receipts/{id}', 'receipt')->whereNumber('id')->name('F06-API-005');

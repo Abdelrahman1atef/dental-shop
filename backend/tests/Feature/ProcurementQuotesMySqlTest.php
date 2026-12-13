@@ -761,7 +761,9 @@ final class ProcurementQuotesMySqlTest extends TestCase
         $this->assertSame(['F06-API-006'], $projection->json('data.purchasing_access.receiving_access.write_operations'));
         $this->assertSame([], $projection->json('data.purchasing_access.receiving_access.evidence_read_types'));
         $this->assertContains('receipt_source_document', $projection->json('data.purchasing_access.procurement_evidence_types.F14-API-034'));
-        $this->exchange('GET', self::BASE.'/stock-movements')->assertNotFound();
+        // F06-API-003 routes now, and this role does not hold it: a refusal by the gate, not a missing
+        // path. F06-API-009 still has no route at all, so that one stays a 404.
+        $this->exchange('GET', self::BASE.'/stock-movements')->assertForbidden();
         $this->exchange('POST', self::BASE.'/inventory/lots/1/unblock', [])->assertNotFound();
         $staged = $this->multipart('POST', self::BASE.'/procurement-evidence/staging', ['document_type' => 'receipt_source_document'],
             UploadedFile::fake()->createWithContent('expired-source.pdf', self::validPdf()),
@@ -821,13 +823,19 @@ final class ProcurementQuotesMySqlTest extends TestCase
         $this->assertSame(2, (int) $balance->quarantine_qty);
         $this->assertSame(0, (int) $balance->released_qty);
 
-        // Even if the code is present via a role edit, the grant-derived owner boundary excludes lot reads.
+        // The owner reads the lots and the ledger: bootstrap() merges AdminIdentity::OWNER_INVENTORY_READ into
+        // his role, and PurchasingAuthorization's F06 owner boundary carries the same constant. Reads only -
+        // the receipt write above still needed PERM-08, and F06-API-009 stays outside the boundary.
+        $this->exchange('GET', self::BASE.'/inventory/lots')->assertOk();
+        $this->exchange('GET', self::BASE.'/stock-movements')->assertOk();
+        // The constant widens the boundary; it does not replace the code the role row holds, so removing the
+        // codes refuses the read again and the rest of the owner's F06 boundary is untouched.
         DB::table('admin_roles')->where('id', $role->id)->update([
-            'permission_codes' => json_encode([...$codes, 'F06-API-001', 'F06-API-002'], JSON_THROW_ON_ERROR),
+            'permission_codes' => json_encode(array_values(array_diff($codes, AdminIdentity::OWNER_INVENTORY_READ)),
+                JSON_THROW_ON_ERROR),
         ]);
         try {
             $this->exchange('GET', self::BASE.'/inventory/lots')->assertForbidden();
-            $this->exchange('GET', self::BASE.'/inventory/lots/1')->assertForbidden();
         } finally {
             DB::table('admin_roles')->where('id', $role->id)->update(['permission_codes' => $role->permission_codes]);
         }

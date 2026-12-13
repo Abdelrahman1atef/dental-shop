@@ -977,3 +977,133 @@ it.each([
     ).toBe(true);
   },
 );
+
+const ledgerLot = {
+  id: "31",
+  sku_id: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+  internal_code: "LOT-SYNTHETIC-31",
+  manufacturer_lot: null,
+  expiry_date: "2027-06-30",
+  manufactured_date: null,
+  blocked: false,
+  block_reason: null,
+  version: 1,
+  stock: {
+    id: "77",
+    lot_id: "31",
+    released_qty: 8,
+    quarantine_qty: 0,
+    blocked_qty: 1,
+    reserved_qty: 0,
+    version: 2,
+    physical_qty: 9,
+    available_qty: 8,
+  },
+};
+
+function ledgerPage(rows: unknown[]) {
+  return {
+    status: true,
+    message: "",
+    data: rows,
+    pagination: {
+      current_page: 1,
+      per_page: 20,
+      last_page: 1,
+      total: rows.length,
+      has_more: false,
+    },
+  };
+}
+
+it("shows the ledger to a session that holds its code, and asks for the lot he picked", async () => {
+  await english();
+  const asked: string[] = [];
+  server.use(
+    http.get("*/api/v1/admin/inventory/lots", () =>
+      HttpResponse.json(ledgerPage([ledgerLot])),
+    ),
+    http.get("*/api/v1/admin/stock-movements", ({ request }) => {
+      asked.push(request.url);
+      return HttpResponse.json(
+        ledgerPage([
+          {
+            id: "902",
+            lot_id: "31",
+            sku_id: "41",
+            movement_type: "block",
+            released_delta: "-1",
+            quarantine_delta: "0",
+            blocked_delta: "1",
+            source_type: "lot_hold_event",
+            source_id: "5",
+            occurred_at: "2026-12-03T10:00:00.000000Z",
+            reason: "Damaged in the aisle.",
+          },
+          {
+            id: "901",
+            lot_id: "31",
+            sku_id: "41",
+            movement_type: "receipt",
+            released_delta: "0",
+            quarantine_delta: "9",
+            blocked_delta: "0",
+            source_type: "goods_receipt",
+            source_id: "6",
+            occurred_at: "2026-12-01T10:00:00.000000Z",
+            reason: null,
+          },
+        ]),
+      );
+    }),
+  );
+  render(
+    <ReceivingPanel
+      scope="owner:session"
+      access={{
+        read_operations: ["F06-API-001", "F06-API-002", "F06-API-003"],
+        write_operations: [],
+      }}
+    />,
+  );
+
+  fireEvent.click(await screen.findByRole("button", { name: "Ledger" }));
+
+  // The button asks for the lot it belongs to, not for the whole shop.
+  await waitFor(() => expect(asked).toHaveLength(1));
+  expect(asked[0]).toContain("lot_id=31");
+  // The deltas are the server's signed strings, and a bucket that did not move is not printed.
+  expect(await screen.findByText(/released -1, blocked \+1/)).toBeTruthy();
+  expect(screen.getByText(/quarantine \+9/)).toBeTruthy();
+  expect(screen.getByText(/Damaged in the aisle/)).toBeTruthy();
+  expect(screen.getByText(/Showing 2 of 2 movements/)).toBeTruthy();
+});
+
+it("offers no ledger to a session without its code", async () => {
+  await english();
+  const asked: string[] = [];
+  server.use(
+    http.get("*/api/v1/admin/inventory/lots", () =>
+      HttpResponse.json(ledgerPage([ledgerLot])),
+    ),
+    http.get("*/api/v1/admin/stock-movements", ({ request }) => {
+      asked.push(request.url);
+      return HttpResponse.json(ledgerPage([]));
+    }),
+  );
+  render(
+    <ReceivingPanel
+      scope="staff:session"
+      access={{
+        read_operations: ["F06-API-001", "F06-API-002"],
+        write_operations: [],
+      }}
+    />,
+  );
+
+  // The lots list is there, so this is not a blank panel; the ledger is simply not offered.
+  expect(await screen.findByText(/LOT-SYNTHETIC-31/)).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "Movement ledger" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Ledger" })).toBeNull();
+  expect(asked).toEqual([]);
+});

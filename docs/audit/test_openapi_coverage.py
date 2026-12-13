@@ -37,7 +37,7 @@ class ContractTests(unittest.TestCase):
         self.assertTrue(defined["F01-API-005"])
         self.assertTrue(defined["F14-API-003"])
         self.assertIn("F01-API-001", defined)
-        self.assertEqual(len(defined), 96)
+        self.assertEqual(len(defined), 97)
         self.assertEqual({"F07-API-001", "F07-API-002", "F07-API-003", "F07-API-004"} & set(defined),
                          {"F07-API-001", "F07-API-002", "F07-API-003", "F07-API-004"})
         self.assertTrue({
@@ -51,7 +51,10 @@ class ContractTests(unittest.TestCase):
                          "F14-API-016", "F14-API-017"} <= set(defined))
         self.assertTrue({"F06-API-001", "F06-API-002", "F06-API-004", "F06-API-005",
                          "F06-API-006", "F06-API-007", "F06-API-008", "F06-API-023"} <= set(defined))
-        self.assertFalse({"F06-API-003", "F06-API-009"} & set(defined))
+        self.assertTrue("F06-API-003" in defined)
+        # F06-API-009 stays out: lifting a held lot is a policy question the owner has not answered,
+        # not a path this draft is missing.
+        self.assertFalse("F06-API-009" in defined)
         # The twelve identifiers the payment sequence owed index rows and paths for.
         self.assertTrue({
             "F03-API-009", "F04-API-020", "F04-API-021", "F04-API-022", "F04-API-023",

@@ -203,6 +203,17 @@ final class AdminIdentity
     public const OWNER_QC_RELEASE = ['PERM-09', 'F06-API-007', 'PERM-F06-OWNER-RELEASE'];
 
     /**
+     * The inventory reads the owner holds: the lots list and a lot, which carry the balances, and the
+     * movement ledger that says why a balance changed.
+     *
+     * Reads only - nothing here lets him write inventory. The reviewer's call under the owner's policy: he
+     * asked to see why a quantity changed, the lots reads are the other half of that question, and a
+     * movement list whose lots list answers 403 would be a screen with a hole in it. F06-API-003 has no
+     * route until this slice; the other two exist and `PurchasingAuthorization` refused them to him.
+     */
+    public const OWNER_INVENTORY_READ = ['F06-API-001', 'F06-API-002', 'F06-API-003'];
+
+    /**
      * The cost records the reports are built from: shipment costs and operating expenses.
      *
      * `PERM-19` is the code the four operation rows name. The four report reads (`F11-API-001` to `004`) are deliberately
@@ -237,7 +248,7 @@ final class AdminIdentity
      * The purchasing operations the projection reports as reads. Everything else in
      * PURCHASING_SOURCE_PERMISSIONS is a write, except the one held fail-closed below.
      */
-    private const PURCHASING_READ = ['F06-API-001', 'F06-API-002', 'F06-API-004', 'F06-API-005',
+    private const PURCHASING_READ = ['F06-API-001', 'F06-API-002', 'F06-API-003', 'F06-API-004', 'F06-API-005',
         'F06-API-023', 'F06-API-010', 'F06-API-011', 'F06-API-016', 'F06-API-017',
         'F07-API-001', 'F07-API-002', 'F07-API-006', 'F07-API-007', 'F07-API-009',
         'F07-API-010', 'F07-API-011', 'F07-API-018', 'F10-API-008', 'F10-API-009',
@@ -249,6 +260,7 @@ final class AdminIdentity
     private const PURCHASING_SOURCE_PERMISSIONS = [
         'F06-API-001' => ['PERM-08'],
         'F06-API-002' => ['PERM-08'],
+        'F06-API-003' => ['PERM-08'],
         'F06-API-004' => ['PERM-08'],
         'F06-API-005' => ['PERM-08'],
         'F06-API-006' => ['PERM-08'],
@@ -605,7 +617,7 @@ final class AdminIdentity
             }
         }
 
-        $receivingRead = array_values(array_intersect($read, ['F06-API-001', 'F06-API-002', 'F06-API-004', 'F06-API-005', 'F06-API-023']));
+        $receivingRead = array_values(array_intersect($read, ['F06-API-001', 'F06-API-002', 'F06-API-003', 'F06-API-004', 'F06-API-005', 'F06-API-023']));
         $receivingWrite = array_values(array_intersect($write, ['F06-API-006', 'F06-API-007']));
 
         $countOperations = ['F06-API-010', 'F06-API-011', 'F06-API-012', 'F06-API-013', 'F06-API-014',
@@ -716,6 +728,7 @@ final class AdminIdentity
                     self::ADMIN_IDENTITY,
                     self::OWNER_ADMIN_DIRECTORY,
                     self::OWNER_ROLE_CODES,
+                    self::OWNER_INVENTORY_READ,
                     Schema::hasTable('security_reviews') ? self::OWNER_SECURITY_REVIEW : [],
                     Schema::hasTable('cod_collections') ? self::COD : [],
                     Schema::hasTable('shipment_costs') ? self::REPORTING : [],

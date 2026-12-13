@@ -1356,6 +1356,52 @@ final class AdminIdentityMySqlTest extends TestCase
         self::assertSame(1, DB::table('audit_events')->where('event_type', 'identity.role_code_grants_removed')->count());
     }
 
+    public function test_the_owner_inventory_reads_are_granted_revocable_and_read_only(): void
+    {
+        $this->owner();
+        self::assertSame([], array_values(array_diff(AdminIdentity::OWNER_INVENTORY_READ, $this->ownerCodes())),
+            'bootstrap() must grant the owner the inventory reads.');
+        // The reads he now holds.
+        $this->exchange('GET', self::BASE.'/inventory/lots')->assertOk();
+        $this->exchange('GET', self::BASE.'/stock-movements')->assertOk();
+        // The block operation is outside the boundary even when the owner holds everything it would take to
+        // reach it. F06-API-008 routes, so the request arrives and the boundary answers first; if the boundary
+        // stopped excluding it, the codes below would carry him through the grant and the deferral would answer
+        // 409 POLICY_NOT_APPROVED instead of this 403. A 404 here would prove only that no route exists.
+        $original = $this->ownerCodes();
+        $this->restoreOwnerCodes(array_values(array_unique(
+            [...$original, 'F06-API-008', 'PERM-09', 'PERM-F06-LOT-BLOCK'])));
+        self::assertSame([], array_values(array_diff(['F06-API-008', 'PERM-09'], $this->ownerCodes())),
+            'The setup did not actually grant the block operation, so this refusal would prove nothing.');
+        $refused = $this->exchange('POST', self::BASE.'/inventory/lots/1/block',
+            ['source_qc_record_id' => '1', 'reason' => 'Synthetic hold.'],
+            ['HTTP_IF_MATCH' => '"v1-s1-lot-1-inventory-v1"', 'HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])
+            ->assertForbidden();
+        self::assertSame('FORBIDDEN', $refused->json('code'),
+            'The refusal must be the F06 owner boundary, not a missing code, MFA or CSRF.');
+        $this->restoreOwnerCodes($original);
+        $this->restoreOwnerCodes(array_values(array_diff($original, AdminIdentity::OWNER_INVENTORY_READ)));
+        self::assertSame([], array_values(array_intersect($this->ownerCodes(), AdminIdentity::OWNER_INVENTORY_READ)),
+            'The setup did not actually remove the codes.');
+        $refusal = $this->exchange('GET', self::BASE.'/inventory/lots')->assertForbidden();
+        self::assertSame('FORBIDDEN', $refusal->json('code'),
+            'The refusal must be the grant, not MFA or CSRF.');
+        $this->restoreOwnerCodes($original);
+        // The migration applies the same constant to an owner that predates the reads, is safe to re-run, and
+        // removes only what it added. It revokes his sessions, so the request checks above come first.
+        $this->restoreOwnerCodes(array_values(array_diff($this->ownerCodes(), AdminIdentity::OWNER_INVENTORY_READ)));
+        $migration = require database_path('migrations/2026_12_13_000033_grant_owner_inventory_reads.php');
+        $migration->up();
+        $migration->up();
+        self::assertSame([], array_values(array_diff(AdminIdentity::OWNER_INVENTORY_READ, $this->ownerCodes())));
+        self::assertSame(1, DB::table('audit_events')
+            ->where('event_type', 'identity.inventory_read_grants_seeded')->count());
+        $migration->down();
+        self::assertSame([], array_values(array_intersect(AdminIdentity::OWNER_INVENTORY_READ, $this->ownerCodes())));
+        self::assertSame(1, DB::table('audit_events')
+            ->where('event_type', 'identity.inventory_read_grants_removed')->count());
+    }
+
     public function test_staff_emergency_recovery_does_not_gain_owner_access(): void
     {
         $this->owner();

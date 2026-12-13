@@ -6,6 +6,7 @@ import { knownEvidenceTypes } from "@/core/api/evidenceTypes";
 import {
   receivingApi,
   type EvidenceType,
+  type Movement,
   type QCInput,
   type ReceiptInput,
 } from "./receivingApi";
@@ -74,6 +75,7 @@ export function ReceivingPanel({
   const canReceiptDetail = access.read_operations.includes("F06-API-005");
   const canLotDetail = access.read_operations.includes("F06-API-002");
   const canPO = access.read_operations.includes("F06-API-023");
+  const canLedger = access.read_operations.includes("F06-API-003");
   const accessKey = JSON.stringify({
     read: [...access.read_operations].sort(),
     write: [...access.write_operations].sort(),
@@ -128,6 +130,15 @@ export function ReceivingPanel({
       received_at: string;
     }>
   >([]);
+  const [ledger, setLedger] = useState<Movement[]>([]);
+  const [ledgerLot, setLedgerLot] = useState("");
+  const [ledgerFrom, setLedgerFrom] = useState("");
+  const [ledgerTo, setLedgerTo] = useState("");
+  const [ledgerShown, setLedgerShown] = useState({
+    page: 0,
+    total: 0,
+    more: false,
+  });
   const [poId, setPoId] = useState("");
   const [po, setPO] = useState<Awaited<
     ReturnType<typeof receivingApi.purchaseOrder>
@@ -446,6 +457,63 @@ export function ReceivingPanel({
         showError(error);
     }
   }
+  /**
+   * The movement ledger, newest first.
+   *
+   * A balance says how much is there; the ledger says why it changed, and it is what a dispute is settled
+   * with. It reads only, so a late response is dropped the same way the lot read drops one.
+   */
+  async function loadLedger(page = 1, lotId?: string) {
+    if (!accessRef.current.read_operations.includes("F06-API-003")) {
+      setLedger([]);
+      return;
+    }
+    const lot = lotId ?? ledgerLot.trim();
+    if (lotId !== undefined) setLedgerLot(lotId);
+    const owner = generation.current;
+    const startScope = scope;
+    const startAccessKey = accessKey;
+    try {
+      const result = await receivingApi.movements({
+        page,
+        per_page: 20,
+        ...(lot === "" ? {} : { lot_id: lot }),
+        ...(ledgerFrom === "" ? {} : { from: ledgerFrom }),
+        ...(ledgerTo === "" ? {} : { to: ledgerTo }),
+      });
+      if (
+        owner === generation.current &&
+        scopeRef.current === startScope &&
+        accessKeyRef.current === startAccessKey &&
+        accessRef.current.read_operations.includes("F06-API-003")
+      ) {
+        setLedger((current) =>
+          page === 1
+            ? result.body.data
+            : // Paged by offset, so a movement written between two reads repeats a row; the id cannot.
+              [
+                ...current,
+                ...result.body.data.filter(
+                  (row) => !current.some((seen) => seen.id === row.id),
+                ),
+              ],
+        );
+        setLedgerShown({
+          page: result.body.pagination.current_page,
+          total: result.body.pagination.total,
+          more: result.body.pagination.has_more,
+        });
+      }
+    } catch (error) {
+      if (
+        owner === generation.current &&
+        scopeRef.current === startScope &&
+        accessKeyRef.current === startAccessKey
+      )
+        showError(error);
+    }
+  }
+
   async function loadLot(id: string) {
     if (!accessRef.current.read_operations.includes("F06-API-002")) {
       setLot(null);
@@ -755,6 +823,17 @@ export function ReceivingPanel({
                     {item.blocked
                       ? ` · ${item.block_reason ?? t("Protected", "محمي")}`
                       : ""}
+                    {canLedger && (
+                      <>
+                        {" "}
+                        <button
+                          type="button"
+                          onClick={() => void loadLedger(1, item.id)}
+                        >
+                          {t("Ledger", "السجل")}
+                        </button>
+                      </>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -787,6 +866,77 @@ export function ReceivingPanel({
             </section>
           )}
         </div>
+      )}
+      {canLedger && (
+        <section aria-label={t("Movement ledger", "سجل الحركة")}>
+          <h3>{t("Movement ledger", "سجل الحركة")}</h3>
+          <p>
+            {t(
+              "Every change to a balance, with what caused it. A balance says how much is there; this says why it changed.",
+              "كل تغيير في الرصيد ومسببه. الرصيد يقول كم الموجود، وهذا يقول لماذا تغيّر.",
+            )}
+          </p>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void loadLedger();
+            }}
+          >
+            <label>
+              {t("Lot ID", "معرّف الدفعة")}
+              <input
+                inputMode="numeric"
+                value={ledgerLot}
+                onChange={(event) => setLedgerLot(event.target.value)}
+              />
+            </label>
+            <label>
+              {t("From", "من")}
+              <input
+                type="date"
+                value={ledgerFrom}
+                onChange={(event) => setLedgerFrom(event.target.value)}
+              />
+            </label>
+            <label>
+              {t("To", "إلى")}
+              <input
+                type="date"
+                value={ledgerTo}
+                onChange={(event) => setLedgerTo(event.target.value)}
+              />
+            </label>
+            <button type="submit">{t("Load the ledger", "حمّل السجل")}</button>
+          </form>
+          {ledger.length > 0 && (
+            <p>
+              {t(
+                `Showing ${ledger.length} of ${ledgerShown.total} movements`,
+                `يظهر ${ledger.length} من ${ledgerShown.total} حركة`,
+              )}
+            </p>
+          )}
+          <ul>
+            {ledger.map((row) => (
+              <li key={row.id}>
+                <span dir="ltr">{row.occurred_at}</span> · {row.movement_type}
+                {" · "}
+                <span dir="ltr">{deltas(row)}</span>
+                {" · "}
+                {row.source_type} <span dir="ltr">{row.source_id}</span>
+                {row.reason === null ? "" : ` · ${row.reason}`}
+              </li>
+            ))}
+          </ul>
+          {ledgerShown.more && (
+            <button
+              type="button"
+              onClick={() => void loadLedger(ledgerShown.page + 1)}
+            >
+              {t("Show the rest", "اعرض الباقي")}
+            </button>
+          )}
+        </section>
       )}
       {canPO && (
         <section>
@@ -1187,4 +1337,26 @@ export function ReceivingPanel({
       )}
     </section>
   );
+}
+
+/**
+ * The buckets a movement touched, as the signed strings the server sends.
+ *
+ * Zero buckets are left out: a receipt moves quarantine only, and printing two zeros beside it would bury the
+ * one number that changed.
+ */
+function deltas(row: Movement): string {
+  const named: Array<[string, string]> = [
+    ["released", row.released_delta],
+    ["quarantine", row.quarantine_delta],
+    ["blocked", row.blocked_delta],
+  ];
+
+  return named
+    .filter(([, value]) => value !== "0")
+    .map(
+      ([bucket, value]) =>
+        `${bucket} ${value.startsWith("-") ? value : `+${value}`}`,
+    )
+    .join(", ");
 }

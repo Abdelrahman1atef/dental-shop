@@ -51,6 +51,42 @@ final class ReceivingReadController
         }, 3);
     }
 
+    /**
+     * F06-API-003: the movement ledger, newest first.
+     *
+     * The rows are append-only and already written by receiving, QC, counts, adjustments and picking, so this
+     * is a read of what happened rather than a projection that recomputes it. `sku_id` and `lot_id` are the
+     * decimal ids S02's row names, and the dates bound `occurred_at` inclusively.
+     */
+    public function movements(Request $request): Response
+    {
+        $this->identity()->ensureReachable();
+        $this->readBoundary($request);
+        $input = $this->movementFilters($request);
+
+        return DB::transaction(function () use ($request, $input): Response {
+            $this->authorization->authorize($request, 'F06-API-003');
+            $query = DB::table('stock_movements');
+            foreach (['sku_id', 'lot_id'] as $column) {
+                if (isset($input[$column])) {
+                    $query->where($column, $input[$column]);
+                }
+            }
+            if (isset($input['from'])) {
+                $query->where('occurred_at', '>=', $input['from'].' 00:00:00.000000');
+            }
+            if (isset($input['to'])) {
+                $query->where('occurred_at', '<=', $input['to'].' 23:59:59.999999');
+            }
+            $sort = $input['sort_by'] ?? 'id';
+            $query->orderBy($sort, 'desc')->orderBy('id', 'desc');
+            $page = $query->paginate($input['per_page'], ['*'], 'page', $input['page']);
+
+            return $this->successList(array_map(fn (object $row): array => $this->projection->movement($row),
+                $page->items()), $page);
+        }, 3);
+    }
+
     public function lot(Request $request, string $id): Response
     {
         $this->identity()->ensureReachable();
@@ -193,6 +229,33 @@ final class ReceivingReadController
         }
         if (isset($input['sort_direction'])) {
             abort_unless(in_array($input['sort_direction'], ['asc', 'desc'], true), 422);
+        }
+        $input['page'] = $this->positiveInt($input['page'] ?? '1', 2147483647);
+        $input['per_page'] = $this->positiveInt($input['per_page'] ?? '20', 100);
+
+        return $input;
+    }
+
+    /** The movement list's own filters: decimal ids and two dates, as S02's row states them. */
+    private function movementFilters(Request $request): array
+    {
+        $input = $request->query->all();
+        abort_if(array_diff(array_keys($input), ['sku_id', 'lot_id', 'from', 'to', 'sort_by', 'page', 'per_page']) !== [], 400);
+        foreach (['sku_id', 'lot_id'] as $column) {
+            if (isset($input[$column])) {
+                abort_unless(is_string($input[$column]) && preg_match('/\A[1-9][0-9]{0,19}\z/', $input[$column])
+                    && (strlen($input[$column]) < 20 || strcmp($input[$column], '18446744073709551615') <= 0), 422);
+            }
+        }
+        foreach (['from', 'to'] as $column) {
+            if (isset($input[$column])) {
+                abort_unless(is_string($input[$column]) && preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $input[$column])
+                    && checkdate((int) substr($input[$column], 5, 2), (int) substr($input[$column], 8, 2),
+                        (int) substr($input[$column], 0, 4)), 422);
+            }
+        }
+        if (isset($input['sort_by'])) {
+            abort_unless(in_array($input['sort_by'], ['id', 'occurred_at'], true), 422);
         }
         $input['page'] = $this->positiveInt($input['page'] ?? '1', 2147483647);
         $input['per_page'] = $this->positiveInt($input['per_page'] ?? '20', 100);
