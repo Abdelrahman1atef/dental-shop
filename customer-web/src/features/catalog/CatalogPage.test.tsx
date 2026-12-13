@@ -129,6 +129,27 @@ it("shows the price range the product row carries", async () => {
   expect(await screen.findByText("175.00 EGP – 195.00 EGP")).toBeTruthy();
 });
 
+it("shows a supplied comparison and sale badge only on the applicable card", async () => {
+  await english();
+  vi.spyOn(catalogApi, "products").mockImplementation(
+    endpoint([
+      {
+        ...gloves,
+        price_to: "175.00",
+        variant_count: 1,
+        compare_at_price: "210.00",
+      },
+      { ...masks, compare_at_price: null },
+    ]) as never,
+  );
+  renderPage();
+  expect(await screen.findByText("Sale")).toBeTruthy();
+  expect(screen.getByLabelText("Before discount: 210.00 EGP").tagName).toBe(
+    "S",
+  );
+  expect(screen.getAllByText("Sale")).toHaveLength(1);
+});
+
 it("asks for the category the rail was switched to", async () => {
   await english();
   const list = vi

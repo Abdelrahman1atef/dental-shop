@@ -313,6 +313,23 @@ final class F02PublicCatalogMySqlTest extends TestCase
         self::assertSame('sign_in_required', PublicCatalogProjection::sku($row, false)['eligibility_status']);
     }
 
+    public function test_compare_at_is_display_only_and_not_a_group_wide_claim(): void
+    {
+        $category = $this->category('Synthetic discounts', true);
+        $product = $this->product($category, 'Synthetic single SKU');
+        $id = $this->sku($category, ['product_group_id' => $product, 'current_price' => '100.00', 'compare_at_price' => '120.00']);
+        $this->getJson(self::BASE.'/products/'.$product)->assertOk()->assertJsonPath('data.price_from', '100.00')
+            ->assertJsonPath('data.compare_at_price', '120.00')->assertJsonPath('data.variants.0.compare_at_price', '120.00');
+        foreach (['100.00', '99.00', null] as $notDiscount) {
+            DB::table('skus')->where('id', $id)->update(['compare_at_price' => $notDiscount]);
+            $this->getJson(self::BASE.'/skus/'.$id)->assertOk()->assertJsonPath('data.compare_at_price', null);
+        }
+        DB::table('skus')->where('id', $id)->update(['compare_at_price' => '120.00']);
+        $this->sku($category, ['product_group_id' => $product, 'current_price' => '125.00']);
+        $this->getJson(self::BASE.'/products/'.$product)->assertOk()->assertJsonPath('data.compare_at_price', null)
+            ->assertJsonPath('data.variants.0.compare_at_price', '120.00');
+    }
+
     public function test_per_page_follows_the_contract_ceiling(): void
     {
         $category = $this->category('Paged ceiling', true);

@@ -4,6 +4,7 @@ namespace App\Pricing;
 
 use App\Inventory\LotShelfLife;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 final class ReceiptCostBasis
@@ -59,7 +60,7 @@ final class ReceiptCostBasis
         return AdvisoryUnitCost::fromApprovedRows($approved);
     }
 
-    private static function currentCost(): \Illuminate\Database\Query\Builder
+    private static function currentCost(): Builder
     {
         return DB::table('receipt_pricing_costs as cost')->whereColumn('cost.receipt_line_id', 'line.id')
             ->orderByDesc('cost.version')->limit(1)->select('cost.unit_cost');
