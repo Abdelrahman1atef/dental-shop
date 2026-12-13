@@ -310,26 +310,24 @@ export function CartPage() {
             <Link className="button-secondary" to="/">
               {t("Keep shopping", "متابعة التسوق")}
             </Link>
-            {/* The way forward is always on screen: a buyer whose cart cannot be
-                bought yet still sees where the flow goes, and why it is shut. */}
-            {cart.subtotal === null ? (
-              <button type="button" className="button-primary" disabled>
-                {t("Checkout", "إتمام الشراء")}
-              </button>
-            ) : (
-              <Link className="button-primary" to="/checkout">
-                {t("Checkout", "إتمام الشراء")}
-              </Link>
-            )}
+            {/* Checkout is the next stage and its route does not exist yet, so
+                the action is here, disabled, with the reason: a live link into
+                a page that is not there would be worse than no link. */}
+            <button type="button" className="button-primary" disabled>
+              {t("Checkout", "إتمام الشراء")}
+            </button>
           </div>
-          {cart.subtotal === null && cart.items.length > 0 && (
-            <p className="shop-product-hint">
-              {t(
-                "Checkout opens once every line can be bought.",
-                "يُفتح إتمام الشراء عندما يصبح كل سطر قابلًا للشراء.",
-              )}
-            </p>
-          )}
+          <p className="shop-product-hint">
+            {cart.subtotal === null && cart.items.length > 0
+              ? t(
+                  "Checkout opens once every line can be bought.",
+                  "يُفتح إتمام الشراء عندما يصبح كل سطر قابلًا للشراء.",
+                )
+              : t(
+                  "Checkout is the next stage.",
+                  "إتمام الشراء هو المرحلة القادمة.",
+                )}
+          </p>
         </>
       )}
     </ShopShell>
