@@ -1,6 +1,8 @@
 # Sale depletion — design, for review before code
 
-**Status:** proposed. No code, no route and no migration is authorized by this document.
+**Status:** proposed. No code, no route and no migration is authorized by this document alone. The decisions it records
+are in [`AGENT_DECISION_DR-F06-DEPLETION-001`](../governance/approvals/AGENT_DECISION_DR-F06-DEPLETION-001_2026-12-13.md),
+taken by this agent under the owner's standing instruction; that record, not this document, is what a build cites.
 
 ## The gap, in one sentence
 
@@ -143,27 +145,24 @@ under the owner's standing instruction to settle product questions and record th
    to it exactly as to a tracked one, with no lot to pick and no expiry to honour. This is the case that matters first:
    it is the whole current catalogue, so the untracked path is what stops the shop overselling today, and the tracked
    path adds lot selection and expiry on top of a mechanism that already works.
-3. **The cancel right and the stock hold are two different clocks, and this first answer conflated them.** Corrected
-   the same day. The buyer's cancel right stays exactly as it is: while payment is unverified, which for a transfer
-   has no deadline and for cash is `self_cancel_until`. The stock hold is bounded: `self_cancel_until` for cash, and a
-   payment deadline of 24 hours from placement for a transfer, because an InstaPay or Vodafone Cash transfer is a
-   same-day act and a day is already generous. When the hold lapses the stock is released and the order is untouched:
-   still awaiting payment, still cancellable, and nothing is said to the buyer. If they pay later and the goods are
-   gone, the shop cancels with a refund owed, which is a mechanism that already exists.
-   `orders.payment_due_at` carries the transfer deadline and is never reused for the cash window: one column meaning
-   two things is how the next person gets this wrong.
-4. **`STOCK_INSUFFICIENT` refuses the whole placement.** A partial reservation is worse than a refusal: it leaves the
-   buyer with an order the shop cannot fill and no way to tell which line caused it.
+3. **The hold window is the approved one, not a new one.** DR-GAP14-COD-001 (2026-11-22) decides it: the online
+   payment reservation is fifteen minutes with the payment status verified before release, and cash on delivery
+   reserves stock at order confirmation with no hold-expiry timer. Its narrow-interpretation clause forbids inventing a
+   substitute deadline, so an earlier draft of this document that proposed a 24-hour transfer deadline is withdrawn:
+   there is no approved window for a transfer, and this design does not ship one.
+4. **`INSUFFICIENT_STOCK` refuses the whole placement.** S02 line 33 approves that name and `CountCommandService`
+   already emits it, so a second name for one conflict is not allowed. A partial reservation is worse than a refusal:
+   it leaves the buyer with an order the shop cannot fill and no way to tell which line caused it.
 
-### What the two clocks mean in practice
+### What the windows mean in practice
 
-| Order | Buyer may cancel until | Stock is held until | When the hold lapses |
-|---|---|---|---|
-| Cash on delivery | `self_cancel_until` (30 minutes) | `self_cancel_until` | stock released, order still `confirmed` and unpaid, buyer told nothing |
-| Transfer | payment is verified, with no deadline | `payment_due_at` (24 hours from placement) | stock released, order still `created` and awaiting payment, buyer told nothing, and still free to cancel |
+| Order | Stock is held | Hold lapses |
+|---|---|---|
+| Cash on delivery | from confirmation, which placement writes | never on a timer; released by a valid cancel, a delivery failure or a return |
+| Transfer (the `online` settlement class, InstaPay or Vodafone Cash) | from placement | after fifteen minutes unless the payment is verified first |
 
-So a transfer order can sit open for a week and hold nothing after its first day. That is the point of separating the
-two: the shop keeps the buyer's right to cancel, and stops paying for it in stock.
+The buyer's right to cancel is a separate question and unchanged by this: F04-API-004 already decides it, and a cancel
+releases the hold whatever the window.
 
 ## The physical delta this needs, and why it is not an edit to S01
 
@@ -178,7 +177,7 @@ controlled delta here rather than by editing the baseline:
 | `stock_balances` new CHECK | `(lot_id IS NULL) = (sku_id IS NOT NULL)` is not needed; instead `C(lot_id IS NULL OR sku_id = (SELECT sku_id FROM lots WHERE id = lot_id))` is not expressible in MySQL, so the rule is enforced in code and by the unique key | the pair is written by one service |
 | `reservations.lot_id` | becomes `NULL`-able, plus `sku_id BIGINT UNSIGNED NOT NULL` and `U(operation_key)` unchanged | a hold on an untracked SKU names the SKU and no lot |
 | `reservations` new index | `I(sku_id,status)` | the in-stock answer and the release both read by SKU |
-| `orders.payment_due_at` | `DATETIME(6) NULL`, written at placement for online orders as placement plus 24 hours | the transfer hold's deadline, kept separate from `self_cancel_until` so one column does not mean two things |
+| `reservations.expires_at` | already in S01, and now written: placement plus fifteen minutes for an online order, `NULL` for cash | the approved window lives on the hold itself, so no order column has to carry a second meaning |
 
 Both nullable-lot columns are a declared schema delta and need their own acceptance, like the `s40` narrowing and the
 `skus.seed_batch` column before them.
