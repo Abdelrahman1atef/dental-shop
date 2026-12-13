@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
+import { ApiError } from "@/core/api/client";
 import { localization } from "@/core/localization";
 import { order } from "./fixtures";
 import { OrdersPage } from "./OrdersPage";
@@ -109,4 +110,30 @@ it("says plainly when there is nothing to show", async () => {
   );
 
   expect(await screen.findByText(/have not ordered yet/i)).toBeTruthy();
+});
+
+it("says a failed read failed, and offers a way on", async () => {
+  await english();
+  const list = vi
+    .spyOn(ordersApi, "list")
+    .mockRejectedValueOnce(new ApiError("network", "GET"))
+    .mockResolvedValue(page([order({ order_number: "DS-0077" })]) as never);
+
+  render(
+    <MemoryRouter>
+      <OrdersPage signedIn />
+    </MemoryRouter>,
+  );
+
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toMatch(/could not be loaded/i);
+  // The failure is not left looking like a slow load.
+  expect(screen.queryByText(/loading/i)).toBeNull();
+  expect(screen.getByRole("link", { name: /back to the shop/i })).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: /try again/i }));
+
+  expect(await screen.findByText("DS-0077")).toBeTruthy();
+  expect(list).toHaveBeenCalledTimes(2);
+  expect(screen.queryByRole("alert")).toBeNull();
 });

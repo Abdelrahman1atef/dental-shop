@@ -60,7 +60,9 @@ export const customerOrder = z.object({
   refund_state: z.string().min(1),
   allowed_actions: z.array(z.string()),
   items: z.array(line),
-  address,
+  // Typed nullable by the server: an order row can exist before its address
+  // row does, and the detail has to survive that rather than dereference it.
+  address: address.nullable(),
 });
 export type CustomerOrder = z.infer<typeof customerOrder>;
 

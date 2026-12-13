@@ -20,26 +20,36 @@ export function OrderPage({ signedIn }: { signedIn: boolean }) {
   const t = (en: string, arabic: string) => (ar ? arabic : en);
   const { orderId } = useParams();
 
-  const [order, setOrder] = useState<CustomerOrder | null | undefined>(
-    undefined,
-  );
+  const [order, setOrder] = useState<CustomerOrder | null>(null);
+  // A failed read is its own state, not the same as still reading: a buyer left
+  // on "Loading…" cannot tell a slow shop from a broken one, and has no way on.
+  const [state, setState] = useState<
+    "loading" | "ready" | "missing" | "failed"
+  >("loading");
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!signedIn || orderId === undefined) return;
     const controller = new AbortController();
+    setState("loading");
+    setOrder(null);
     ordersApi
       .show(orderId, controller.signal)
       .then((result) => {
-        if (!controller.signal.aborted) setOrder(result.body.data);
+        if (controller.signal.aborted) return;
+        setOrder(result.body.data);
+        setState("ready");
       })
       .catch((cause) => {
         if (controller.signal.aborted) return;
-        setOrder(
-          cause instanceof ApiError && cause.status === 404 ? null : undefined,
+        setState(
+          cause instanceof ApiError && cause.status === 404
+            ? "missing"
+            : "failed",
         );
       });
     return () => controller.abort();
-  }, [orderId, signedIn]);
+  }, [orderId, signedIn, attempt]);
 
   const name = (item: {
     name_ar_snapshot: string;
@@ -49,10 +59,12 @@ export function OrderPage({ signedIn }: { signedIn: boolean }) {
   return (
     <ShopShell>
       <h1 className="page-title">
-        {order === null
+        {state === "missing"
           ? t("This order is not here", "هذا الطلب غير موجود")
           : t("Order", "الطلب")}{" "}
-        {order != null && <span dir="ltr">{order.order_number}</span>}
+        {state === "ready" && order !== null && (
+          <span dir="ltr">{order.order_number}</span>
+        )}
       </h1>
 
       {!signedIn && (
@@ -69,11 +81,32 @@ export function OrderPage({ signedIn }: { signedIn: boolean }) {
         </>
       )}
 
-      {signedIn && order === undefined && (
+      {signedIn && state === "loading" && (
         <p>{t("Loading…", "جارٍ التحميل…")}</p>
       )}
 
-      {signedIn && order === null && (
+      {signedIn && state === "failed" && (
+        <>
+          <p className="shop-product-hint" role="alert">
+            {t(
+              "This order could not be loaded. Nothing was lost: try again.",
+              "تعذر تحميل هذا الطلب. لم يضع شيء: حاول مرة أخرى.",
+            )}
+          </p>
+          <button
+            type="button"
+            className="button-secondary"
+            onClick={() => setAttempt((current) => current + 1)}
+          >
+            {t("Try again", "حاول مرة أخرى")}
+          </button>
+          <Link className="button-quiet" to="/orders">
+            {t("All my orders", "كل طلباتي")}
+          </Link>
+        </>
+      )}
+
+      {signedIn && state === "missing" && (
         <>
           <p className="shop-product-hint">
             {t(
@@ -87,7 +120,7 @@ export function OrderPage({ signedIn }: { signedIn: boolean }) {
         </>
       )}
 
-      {order != null && (
+      {state === "ready" && order !== null && (
         <>
           <p className="shop-product-hint">
             {stateLabel(order.order_state, ar)} ·{" "}
@@ -140,16 +173,27 @@ export function OrderPage({ signedIn }: { signedIn: boolean }) {
             <h2 className="shop-rail-title">
               {t("Where it is going", "إلى أين سيذهب")}
             </h2>
-            <p>{order.address.recipient_name}</p>
-            <p dir="ltr">{order.address.mobile}</p>
-            <p>{order.address.street_details}</p>
-            <p>{order.address.region_label ?? order.address.region_code}</p>
-            {order.address.delivery_notes !== null &&
-              order.address.delivery_notes !== "" && (
-                <p className="shop-product-hint">
-                  {order.address.delivery_notes}
-                </p>
-              )}
+            {order.address === null ? (
+              <p className="shop-product-hint">
+                {t(
+                  "The shop has no address recorded on this order.",
+                  "لا يوجد عنوان مسجل على هذا الطلب.",
+                )}
+              </p>
+            ) : (
+              <>
+                <p>{order.address.recipient_name}</p>
+                <p dir="ltr">{order.address.mobile}</p>
+                <p>{order.address.street_details}</p>
+                <p>{order.address.region_label ?? order.address.region_code}</p>
+                {order.address.delivery_notes !== null &&
+                  order.address.delivery_notes !== "" && (
+                    <p className="shop-product-hint">
+                      {order.address.delivery_notes}
+                    </p>
+                  )}
+              </>
+            )}
           </section>
 
           <Link className="button-secondary" to="/orders">

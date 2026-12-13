@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import { ApiError } from "@/core/api/client";
@@ -73,4 +73,45 @@ it("asks a signed-out visitor to sign in instead of reading an order", async () 
   });
   expect(link.getAttribute("href")).toBe("/account?next=%2Forders");
   expect(show).not.toHaveBeenCalled();
+});
+
+it("says a failed read failed instead of loading for ever", async () => {
+  await english();
+  const show = vi
+    .spyOn(ordersApi, "show")
+    .mockRejectedValueOnce(new ApiError("http", "GET", 500))
+    .mockResolvedValue({
+      status: 200,
+      body: { status: true, message: "", data: order() },
+      etag: '"o-77-v2"',
+    } as never);
+
+  renderPage();
+
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toMatch(/could not be loaded/i);
+  expect(screen.queryByText(/loading/i)).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: /try again/i }));
+
+  expect(await screen.findByText("Nitrile gloves")).toBeTruthy();
+  expect(show).toHaveBeenCalledTimes(2);
+});
+
+it("still shows an order that has no address row", async () => {
+  await english();
+  vi.spyOn(ordersApi, "show").mockResolvedValue({
+    status: 200,
+    body: {
+      status: true,
+      message: "",
+      data: order({ address: null }),
+    },
+    etag: '"o-77-v2"',
+  } as never);
+
+  renderPage();
+
+  expect(await screen.findByText("Nitrile gloves")).toBeTruthy();
+  expect(screen.getByText(/no address recorded on this order/i)).toBeTruthy();
 });
