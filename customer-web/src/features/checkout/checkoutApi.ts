@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { api, success } from "@/core/api/client";
+import { api, readCustomerCsrfCookie, success } from "@/core/api/client";
 
 /**
  * F03-API-007 to 009: the preview, the placement, and the transfer screenshot.
@@ -113,8 +113,25 @@ export const paymentProof = z.object({
 });
 export type PaymentProof = z.infer<typeof paymentProof>;
 
+/**
+ * The CSRF proof every unsafe customer call has to carry.
+ *
+ * The customer guard refuses an unsafe request with `X-Customer-CSRF` missing,
+ * so a preview or a placement without it is a 403 rather than an order. The
+ * cookie is the proof; if the browser has not been given one yet, the CSRF
+ * endpoint sets it and the header carries it.
+ */
+async function csrfProof(): Promise<string | undefined> {
+  let proof = readCustomerCsrfCookie();
+  if (proof === undefined) {
+    await api.bootstrapCsrf();
+    proof = readCustomerCsrfCookie();
+  }
+  return proof;
+}
+
 export const checkoutApi = {
-  preview: (
+  preview: async (
     body: {
       cart_version: number;
       payment_method: "cod" | "online";
@@ -125,8 +142,9 @@ export const checkoutApi = {
     api.mutate("POST", "/checkout/preview", success(checkoutPreview), {
       body,
       signal,
+      customerCsrf: await csrfProof(),
     }),
-  place: (
+  place: async (
     body: {
       cart_version: number;
       quote_token: string;
@@ -143,16 +161,16 @@ export const checkoutApi = {
       "POST",
       "/orders",
       success(z.object({ order: placedOrder, payment: z.null() })),
-      { body, idempotencyKey: key },
+      { body, idempotencyKey: key, customerCsrf: await csrfProof() },
     ),
-  uploadProof: (orderId: string, file: File, key: string) => {
+  uploadProof: async (orderId: string, file: File, key: string) => {
     const body = new FormData();
     body.append("file", file);
     return api.mutate(
       "POST",
       `/orders/${id.parse(orderId)}/payment-proof`,
       success(z.object({ proof: paymentProof })),
-      { body, idempotencyKey: key },
+      { body, idempotencyKey: key, customerCsrf: await csrfProof() },
     );
   },
 };

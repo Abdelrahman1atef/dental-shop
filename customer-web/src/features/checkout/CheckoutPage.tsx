@@ -184,6 +184,20 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
     const code = cause instanceof ApiError ? cause.code : undefined;
     // Each refusal has its own cause, and the buyer is told the one that
     // happened: a stale review is not a bad address.
+    // The guard refused the proof of the session, not the order: the buyer can
+    // do something about that, and it is not to retype their address.
+    if (
+      code === "CSRF_FAILED" ||
+      (cause instanceof ApiError && cause.status === 403)
+    ) {
+      setError(
+        t(
+          "Your session could not be verified. Reload the page and try again.",
+          "تعذر التحقق من جلستك. أعد تحميل الصفحة وحاول مرة أخرى.",
+        ),
+      );
+      return;
+    }
     if (code === "CART_VERSION_CONFLICT") {
       setError(
         t(
@@ -301,7 +315,16 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
         keyForProof(placed.id, file),
       );
       setProof(result.body.data.proof);
-    } catch {
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 403) {
+        setError(
+          t(
+            "Your session could not be verified. Reload the page and try again.",
+            "تعذر التحقق من جلستك. أعد تحميل الصفحة وحاول مرة أخرى.",
+          ),
+        );
+        return;
+      }
       setError(
         t(
           "The screenshot could not be sent. It has to be a JPEG, PNG or WebP image under 5 MB.",

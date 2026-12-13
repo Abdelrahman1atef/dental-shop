@@ -1,0 +1,166 @@
+import { afterEach, expect, it } from "vitest";
+import { http, HttpResponse } from "msw";
+import { server } from "@/test/setup";
+import { checkoutApi } from "./checkoutApi";
+
+afterEach(() => {
+  document.cookie =
+    "__Host-dental-customer-csrf=; Path=/; Max-Age=0; Secure; SameSite=Lax";
+});
+
+const address = {
+  recipient_name: "Samir Fathy",
+  mobile: "201012345678",
+  street_details: "12 El Gomhoria St",
+  region_code: "DK",
+  delivery_notes: null,
+};
+
+const preview = {
+  cart_version: 3,
+  quote_token: "quote-1",
+  quote_expires_at: null,
+  items: [],
+  subtotal: "370.00",
+  discount_total: "0.00",
+  tax_total: null,
+  delivery_fee: null,
+  grand_total: "370.00",
+  currency: "EGP",
+  can_place_order: true,
+  issues: [],
+  payment_options: [],
+};
+
+function cookie(value: string) {
+  document.cookie = `__Host-dental-customer-csrf=${value}; Path=/; Secure; SameSite=Lax`;
+}
+
+/**
+ * Every unsafe customer call has to carry the CSRF proof, or the guard answers
+ * 403 and the buyer cannot preview, place or send a screenshot at all.
+ */
+it("sends the CSRF proof on the preview", async () => {
+  cookie("csrf-proof-1");
+  let seen: string | null = null;
+  server.use(
+    http.post("*/api/v1/checkout/preview", ({ request }) => {
+      seen = request.headers.get("X-Customer-CSRF");
+      return HttpResponse.json({ status: true, message: "", data: preview });
+    }),
+  );
+
+  await checkoutApi.preview({
+    cart_version: 3,
+    payment_method: "online",
+    address,
+  });
+
+  expect(seen).toBe("csrf-proof-1");
+});
+
+it("sends the CSRF proof on the placement", async () => {
+  cookie("csrf-proof-2");
+  let seen: string | null = null;
+  server.use(
+    http.post("*/api/v1/orders", ({ request }) => {
+      seen = request.headers.get("X-Customer-CSRF");
+      return HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: {
+            order: {
+              id: "77",
+              order_number: "DS-0077",
+              order_state: "created",
+              payment_method: "online",
+              confirmed_at: null,
+              self_cancel_until: null,
+              grand_total: "370.00",
+              currency: "EGP",
+              created_at: "2026-12-13T00:05:00.000000Z",
+              payment_state: "pending",
+              delivery_state: "not_dispatched",
+              items: [],
+              address: { ...address, region_label: "Dakahlia", revision: 1 },
+            },
+            payment: null,
+          },
+        },
+        { status: 201 },
+      );
+    }),
+  );
+
+  await checkoutApi.place(
+    {
+      cart_version: 3,
+      quote_token: "quote-1",
+      payment_method: "online",
+      payment_option: "instapay",
+      address,
+    },
+    crypto.randomUUID(),
+  );
+
+  expect(seen).toBe("csrf-proof-2");
+});
+
+it("fetches a proof and sends it when the browser has no CSRF cookie yet", async () => {
+  let seen: string | null = null;
+  server.use(
+    http.get("*/sanctum/customer/csrf-cookie", () => {
+      cookie("csrf-proof-3");
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.post("*/api/v1/checkout/preview", ({ request }) => {
+      seen = request.headers.get("X-Customer-CSRF");
+      return HttpResponse.json({ status: true, message: "", data: preview });
+    }),
+  );
+
+  await checkoutApi.preview({
+    cart_version: 3,
+    payment_method: "cod",
+    address,
+  });
+
+  expect(seen).toBe("csrf-proof-3");
+});
+
+it("sends the CSRF proof with the transfer screenshot", async () => {
+  cookie("csrf-proof-4");
+  let seen: string | null = null;
+  server.use(
+    http.post("*/api/v1/orders/77/payment-proof", ({ request }) => {
+      seen = request.headers.get("X-Customer-CSRF");
+      return HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: {
+            proof: {
+              id: "9",
+              order_id: "77",
+              mime_type: "image/png",
+              byte_size: 128,
+              sha256: "abc",
+              original_name: "transfer.png",
+              uploaded_at: "2026-12-13T00:06:00.000000Z",
+            },
+          },
+        },
+        { status: 201 },
+      );
+    }),
+  );
+
+  await checkoutApi.uploadProof(
+    "77",
+    new File(["png"], "transfer.png", { type: "image/png" }),
+    crypto.randomUUID(),
+  );
+
+  expect(seen).toBe("csrf-proof-4");
+});
