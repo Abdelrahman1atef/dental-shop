@@ -59,7 +59,13 @@ const newKey = () => crypto.randomUUID();
  * Narrow on purpose: the cart shows a name and a pack, and this feature does
  * not depend on the catalogue feature's full projection to get them.
  */
-const named = z.strictObject({
+/**
+ * The public SKU read returns the full published projection, not these four
+ * fields. Parsing with `z.object` reads the four and ignores the rest; a strict
+ * object would refuse the whole answer and leave every cart line showing its
+ * sku id.
+ */
+const named = z.object({
   id,
   name_ar: z.string().min(1).max(255),
   name_en: z.string().min(1).max(255),

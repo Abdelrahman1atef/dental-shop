@@ -48,6 +48,9 @@ export function CartPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // What to repeat when the buyer asks to try again: the last failed operation,
+  // so a retry is the same request and not a guess at what they meant.
+  const [retry, setRetry] = useState<null | (() => Promise<void>)>(null);
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -57,6 +60,7 @@ export function CartPage() {
         setCart(result.body.data);
         setEtag(result.etag ?? "");
         setError(null);
+        setRetry(null);
         const items = result.body.data?.items ?? [];
         const details = await Promise.all(
           items.map((item) =>
@@ -75,7 +79,11 @@ export function CartPage() {
       } catch (failure) {
         if (signal?.aborted) return;
         if (failure instanceof ApiError && failure.kind === "cancelled") return;
+        // The detail is for us, not for the buyer: the screen says what
+        // happened, the console keeps the code.
+        console.error("cart read failed", failure);
         setError(t("The cart could not be loaded.", "تعذر تحميل السلة."));
+        setRetry(() => () => load());
       }
     },
     [t],
@@ -95,12 +103,17 @@ export function CartPage() {
       setBusy(true);
       setError(null);
       setNotice(null);
+      setRetry(null);
       try {
         const result = await operation();
         setCart(result.body.data);
         setEtag(result.etag ?? "");
         setNotice(t(done[0], done[1]));
       } catch (failure) {
+        // The cart on screen stays what the buyer last saw: a refused write
+        // must not empty the screen or look like it worked.
+        console.error("cart write failed", failure);
+        setRetry(() => () => apply(operation, done));
         if (failure instanceof ApiError && failure.status === 412) {
           setError(
             t(
@@ -149,15 +162,33 @@ export function CartPage() {
       <h1 className="page-title">{t("Your cart", "سلتك")}</h1>
       {notice !== null && <p role="status">{notice}</p>}
       {error !== null && (
-        <p role="alert" className="notice">
-          {error}
-        </p>
+        <>
+          <p role="alert" className="notice">
+            {error}
+          </p>
+          {retry !== null && (
+            <button
+              type="button"
+              className="button-secondary"
+              disabled={busy}
+              onClick={() => {
+                const repeat = retry;
+                setRetry(null);
+                void repeat();
+              }}
+            >
+              {t("Try again", "حاول مرة أخرى")}
+            </button>
+          )}
+        </>
       )}
 
       {cart === undefined && error === null && (
         <p className="shop-empty">{t("Loading…", "جارٍ التحميل…")}</p>
       )}
 
+      {/* An empty cart is only empty when the shop said so. A failed read has
+          its own message and its own retry above, never this. */}
       {cart === null && (
         <>
           <p className="shop-empty">

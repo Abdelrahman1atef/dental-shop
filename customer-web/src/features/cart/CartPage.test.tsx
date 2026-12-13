@@ -7,6 +7,8 @@ import {
   within,
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
+import { http, HttpResponse } from "msw";
+import { server } from "@/test/setup";
 import { afterEach, expect, it, vi } from "vitest";
 import { ApiError } from "@/core/api/client";
 import { localization } from "@/core/localization";
@@ -257,4 +259,105 @@ it("says why there is no total when a line cannot be bought", async () => {
   await screen.findByText("Nitrile gloves");
   expect(screen.getByText(/cannot be bought as it stands/i)).toBeTruthy();
   expect(screen.getByTestId("cart-subtotal").textContent).toContain("—");
+});
+
+it("keeps the cart on screen and offers a retry when a write is refused", async () => {
+  await english();
+  vi.spyOn(cartApi, "read").mockResolvedValue(envelope(cart()) as never);
+  const setQuantity = vi
+    .spyOn(cartApi, "setQuantity")
+    .mockRejectedValueOnce(new ApiError("http", "PUT", 500))
+    .mockResolvedValue(envelope(cart({ version: 4 })) as never);
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+  renderPage();
+  await screen.findByText("Nitrile gloves");
+
+  fireEvent.click(screen.getByRole("button", { name: /more of/i }));
+
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toMatch(/could not be updated/i);
+  // Nothing says it worked, and the line is still there as it was.
+  expect(screen.queryByText(/quantity updated/i)).toBeNull();
+  expect(screen.getByText("Nitrile gloves")).toBeTruthy();
+  expect(screen.getByText("2")).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: /more of nitrile gloves/i }),
+  ).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: /try again/i }));
+
+  expect(await screen.findByText(/quantity updated/i)).toBeTruthy();
+  expect(setQuantity).toHaveBeenCalledTimes(2);
+  expect(setQuantity.mock.calls[0]?.[1]).toBe(setQuantity.mock.calls[1]?.[1]);
+});
+
+it("does not show a failed read as an empty cart", async () => {
+  await english();
+  vi.spyOn(cartApi, "read")
+    .mockRejectedValueOnce(new ApiError("network", "GET"))
+    .mockResolvedValue(envelope(cart()) as never);
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+  renderPage();
+
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toMatch(/could not be loaded/i);
+  expect(screen.queryByText(/your cart is empty/i)).toBeNull();
+  expect(screen.queryByText(/loading/i)).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: /try again/i }));
+
+  expect(await screen.findByText("Nitrile gloves")).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("names a line from a fuller SKU projection than the four fields it uses", async () => {
+  await english();
+  // The real transport and the real schema, not a mocked api call: the point is
+  // that the parse of a fuller projection has to succeed.
+  server.use(
+    http.get("*/api/v1/cart", () =>
+      HttpResponse.json(
+        { status: true, message: "", data: cart() },
+        { headers: { ETag: '"v3-cart"' } },
+      ),
+    ),
+    http.get("*/api/v1/catalog/skus/41", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: {
+          id: "41",
+          sku_code: "GLV-NIT-M",
+          category_id: "1",
+          name_ar: "جوانتي نيتريل",
+          name_en: "Nitrile gloves",
+          description_ar: null,
+          description_en: null,
+          brand: "SafeCare",
+          shade: null,
+          pack_variant: "box of 100",
+          pack_units: 100,
+          current_price: "185.00",
+          currency: "EGP",
+          in_stock: true,
+          is_purchasable: true,
+          eligibility_status: "eligible",
+          option_values: [],
+          images: [],
+        },
+      }),
+    ),
+  );
+
+  render(
+    <MemoryRouter>
+      <CartPage />
+    </MemoryRouter>,
+  );
+
+  expect(await screen.findByText("Nitrile gloves")).toBeTruthy();
+  // The sku id is the fallback, and it must not be what the buyer reads.
+  expect(screen.queryByText("41")).toBeNull();
 });
