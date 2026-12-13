@@ -8,8 +8,9 @@ use Illuminate\Support\Facades\DB;
 /**
  * The order as the buyer reads it back (the approved `Order` DTO).
  *
- * `refund_state` is `none` because no refund path is authorized in this
- * sequence, and `allowed_actions` is empty because the only transition the buyer
+ * `refund_state` is the debt the order carries: `owed` once the owner cancels an order whose money
+ * he had already verified, and `none` otherwise (DR-F04-CANCEL-001). `allowed_actions` is empty
+ * because the only transition the buyer
  * could be offered, cancelling, is gated by DG-02 and therefore not offered
  * rather than shown and refused.
  */
@@ -41,7 +42,9 @@ final class CheckoutProjection
             'created_at' => self::moment($order->created_at),
             'payment_state' => (string) $order->payment_state,
             'delivery_state' => (string) $order->delivery_state,
-            'refund_state' => 'none',
+            // The amount owed is the order's grand_total while the state is `owed`, so the DTO
+            // shape the contract approved does not change to carry a second number.
+            'refund_state' => (string) ($row->refund_state ?? 'none'),
             'allowed_actions' => [],
             'items' => $lines->map(static fn (object $line): array => [
                 'line_key' => (string) $line->line_key,

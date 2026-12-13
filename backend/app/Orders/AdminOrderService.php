@@ -57,6 +57,65 @@ final class AdminOrderService
             });
     }
 
+    /**
+     * F04-API-012, the cancel edge DR-F04-CANCEL-001 decides.
+     *
+     * Free while payment is unverified, owner-only once it is verified, and in that case the order
+     * records the refund it owes instead of moving money. Terminal: a cancelled order is never
+     * reopened. No order holds stock today, so nothing is released and the audit says so rather than
+     * implying a release that did not happen.
+     *
+     * @return array{body:array,status:int,etag:string,result_id:string}
+     */
+    public function cancel(string $orderId, string $adminId, string $key, string $requestId,
+        int $expectedVersion, string $reason, ?string $evidenceId = null): array
+    {
+        return $this->idempotency->run('admin:'.$adminId, 'F04-API-012', $key,
+            ['order_id' => $orderId, 'version' => $expectedVersion, 'reason' => $reason, 'evidence_id' => $evidenceId],
+            'order', function () use ($orderId, $adminId, $requestId, $expectedVersion, $reason, $evidenceId): array {
+                $row = DB::transaction(function () use ($orderId, $adminId, $requestId, $expectedVersion, $reason, $evidenceId): object {
+                    $order = DB::table('orders')->where('id', $orderId)->lockForUpdate()->first();
+                    abort_if($order === null, 404);
+                    if ((int) $order->version !== $expectedVersion) {
+                        self::refuse(412, 'VERSION_CONFLICT');
+                    }
+                    if (! in_array($order->order_state, ['created', 'confirmed'], true)) {
+                        self::refuse(409, 'INVALID_STATE_TRANSITION');
+                    }
+                    $now = now();
+                    // Verified means the money is in the shop's hands. For a transfer order the
+                    // owner's confirmation recorded that; for cash it is markCollected.
+                    $verified = $order->payment_state === 'paid';
+                    $refundState = $verified ? 'owed' : 'none';
+                    $refundAmount = $verified ? (string) $order->grand_total : null;
+                    DB::table('orders')->where('id', $order->id)->update([
+                        'order_state' => 'cancelled',
+                        'refund_state' => $refundState,
+                        'refund_owed_amount' => $refundAmount,
+                        'version' => (int) $order->version + 1,
+                        'updated_at' => $now,
+                    ]);
+                    self::audit('orders.cancelled', (string) $order->id, $adminId, $requestId, [
+                        'order_number' => (string) $order->order_number,
+                        'from' => (string) $order->order_state,
+                        'payment_method' => (string) $order->payment_method,
+                        'payment_state' => (string) $order->payment_state,
+                        'refund_state' => $refundState,
+                        'refund_owed_amount' => $refundAmount,
+                        // No order holds stock yet; the release joins this transaction when
+                        // reservation and depletion land, and the flag turns true with it.
+                        'stock_released' => false,
+                        'reason' => $reason,
+                        'evidence_id' => $evidenceId,
+                    ]);
+
+                    return DB::table('orders')->where('id', $order->id)->first();
+                }, 3);
+
+                return self::result($row);
+            });
+    }
+
     /** @return array{body:array,status:int,etag:string,result_id:string} */
     public function markCollected(string $orderId, string $adminId, string $key, string $requestId): array
     {
