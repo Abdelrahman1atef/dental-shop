@@ -86,6 +86,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Reject committed storefront conflict markers
+        run: bash scripts/architecture/check_conflict_markers.sh customer-web/src
+
       # Only a real verifier can issue a session the middleware accepts, so the job runs
       # the same emulator the launcher runs.
       - name: Start the Auth emulator
@@ -147,6 +150,12 @@ jobs:
       - name: Install the storefront
         working-directory: customer-web
         run: npm ci
+
+      - name: Verify storefront formatting and CSS
+        working-directory: customer-web
+        run: |
+          npm run format:check
+          npm run lint:css
 
       - name: Start the storefront
         working-directory: customer-web
