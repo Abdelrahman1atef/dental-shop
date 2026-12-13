@@ -58,9 +58,10 @@ return new class extends Migration
         // matched; a pattern that expects a bare quote finds nothing and the assertion below then refuses the migration.
         preg_match_all("/_?[a-z0-9]*'([a-z0-9_]+)'/i", $clause, $matches);
         $types = array_values(array_unique($matches[1]));
-        // The evidence pipeline this QR rides on needs its own types present, or the upload it stages would fail later
-        // with a constraint error that points nowhere near this migration.
-        abort_unless($clause !== '' && in_array('receipt_source_document', $types, true), 409);
+        // The clause has to be the document-type list this migration expects, or the rewrite would replace something
+        // else. The probe is a type that has been in the list since it was created, not one a later feature added:
+        // asserting on a newer type would make this migration fail whenever an earlier one changed the list.
+        abort_unless($clause !== '' && str_contains($clause, 'document_type') && in_array('quote_terms', $types, true), 409);
         abort_if(in_array(self::TYPE, $types, true) === $add, 409);
         $types = $add ? [...$types, self::TYPE] : array_values(array_diff($types, [self::TYPE]));
         sort($types);
