@@ -277,14 +277,10 @@ final class F03StorefrontTextMySqlTest extends TestCase
         app(CatalogPrivateStorage::class)->bindProfile();
         config(['catalog_evidence.synthetic_scanner_enabled' => true,
             'catalog_evidence.synthetic_scanner_outcome' => 'clean']);
-        // A PDF stands in for the picture here, and that is a limit of this environment rather than
-        // of the route: the staging pipeline decodes an image with GD before it stores it, and this
-        // CI image has no GD, so any image is refused with 503 before it reaches the evidence table.
-        // What this test is for is the chain: the type is accepted, the call is authorized as the
-        // settings write is, and the id it returns is the one F14-API-042 accepts. The image branch
-        // of that pipeline is covered where GD exists, not here.
+        // A real PNG, drawn by GD and then decoded by the pipeline's own image check: the QR is a
+        // picture, and a document standing in for it would prove the plumbing and not the feature.
         $staged = $this->multipart('POST', '/api/v1/admin/procurement-evidence/staging',
-            ['document_type' => 'payment_qr'], UploadedFile::fake()->createWithContent('qr.pdf', self::validPdf()),
+            ['document_type' => 'payment_qr'], UploadedFile::fake()->image('qr.png', 64, 64),
             // The route is idempotent, so it refuses a call with no key: a retry has to be the same
             // upload rather than a second copy of the same picture.
             ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()]);
