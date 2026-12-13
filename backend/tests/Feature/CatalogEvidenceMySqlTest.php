@@ -107,6 +107,36 @@ final class CatalogEvidenceMySqlTest extends TestCase
         parent::tearDown();
     }
 
+    public function test_the_preview_refuses_an_object_that_is_not_an_image(): void
+    {
+        // The public route and this preview now share CatalogPrivateStorage::openImage, so the refusal is
+        // one definition; this is the test that keeps the preview's own path to it alive.
+        $category = $this->exchange('POST', self::BASE.'/categories', ['name_ar' => 'فئة', 'name_en' => 'Broken media'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated()->json('data.id');
+        $this->categoryIds[] = (string) $category;
+        $sku = $this->exchange('POST', self::BASE.'/skus', $this->skuBody((string) $category),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated()->json('data.id');
+        $this->skuIds[] = (string) DB::table('skus')->where('public_id', $sku)->value('id');
+        $etag = (string) $this->exchange('GET', self::BASE.'/skus/'.$sku)->assertOk()->headers->get('ETag');
+
+        $image = imagecreatetruecolor(2, 2);
+        ob_start();
+        imagepng($image);
+        $png = ob_get_clean();
+        imagedestroy($image);
+        $this->assertIsString($png);
+        $mediaId = (string) $this->multipart('POST', self::BASE.'/skus/'.$sku.'/media',
+            ['alt_en' => 'Broken image', 'sort_order' => '0'],
+            UploadedFile::fake()->createWithContent('image.png', $png),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => $etag])->assertCreated()->json('data.id');
+        // The row and its key are legitimate; the bytes are not an image, which is what a corrupt or
+        // hostile object looks like once it is past the upload rules.
+        Storage::disk('catalog_private')->put(
+            (string) DB::table('sku_media')->where('id', $mediaId)->value('storage_key'), 'not an image at all');
+
+        $this->exchange('GET', self::BASE.'/skus/'.$sku.'/media/'.$mediaId.'/preview')->assertStatus(503);
+    }
+
     public function test_private_evidence_media_link_preview_unlink_and_replay_contract(): void
     {
         $category = $this->exchange('POST', self::BASE.'/categories', ['name_ar' => 'فئة الأدلة', 'name_en' => 'Evidence category'],
