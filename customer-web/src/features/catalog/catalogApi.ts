@@ -51,9 +51,21 @@ export const sku = z.strictObject({
   is_purchasable: z.boolean(),
   eligibility_status: eligibility,
   option_values: z.array(optionValue).max(20),
-  // Empty until the public media shape is decided: the projection sends no
-  // image URL, so the storefront shows no picture rather than inventing one.
-  images: z.array(z.string()).max(0),
+  images: z.array(media).max(20),
+});
+
+/**
+ * A public image: the identifier, the two alt lines and the site-rooted path the projection emits.
+ *
+ * The path is what the browser fetches; the alt lines are what a screen reader says. There is no
+ * primary flag, so the first entry of a list is the one a card shows.
+ */
+export const media = z.strictObject({
+  id,
+  alt_ar: z.string().max(255).nullable(),
+  alt_en: z.string().max(255).nullable(),
+  sort_order: z.int().min(0),
+  url: z.string().regex(/^\/api\/v1\/catalog\/skus\/[1-9][0-9]{0,19}\/images\/[1-9][0-9]{0,19}$/),
 });
 
 export const product = z.strictObject({
@@ -70,7 +82,10 @@ export const product = z.strictObject({
   price_from: money.nullable(),
   price_to: money.nullable(),
   variant_count: z.int().positive(),
-  images: z.array(z.string()).max(0),
+  // The pack lines of the published variants, in variant order: a buyer compares box-of-100 against
+  // box-of-50 before price, so the card leads with these.
+  pack_variants: z.array(z.string().min(1).max(180)).max(200).optional(),
+  images: z.array(media).max(20),
 });
 
 export const productDetail = product.extend({
