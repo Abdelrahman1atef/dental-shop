@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Checkout\CheckoutService;
 use App\Identity\AdminIdentity;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -50,11 +51,29 @@ final class F03DeliveryCoverageMySqlTest extends TestCase
     {
         $areas = $this->areas();
 
-        self::assertSame(['EG'], array_column($areas, 'code'));
-        self::assertSame(['Dakahlia', 'Cairo'], array_column($areas[0]['regions'], 'name_en'));
+        self::assertSame(['DK', 'C'], array_column($areas, 'code'),
+            'The approved DeliveryArea[] is flat and carries the region code the address sends.');
+        self::assertSame(['Dakahlia', 'Cairo'], array_column($areas, 'label_en'));
+        self::assertSame(['الدقهلية', 'القاهرة'], array_column($areas, 'label_ar'));
+        self::assertSame([true, true], array_column($areas, 'available'));
         $this->login(['PERM-F03-DELIVERY-READ', 'F14-API-039'], true);
         self::assertSame(['DK', 'C'], array_column($this->tree()['countries'][0]['regions'], 'code'),
             'A region carries a stable code, so a rename is not a new row.');
+    }
+
+    public function test_every_area_the_customer_is_offered_is_one_the_address_accepts(): void
+    {
+        // The blocker this covers: the buyer's address carries region_code and no
+        // country, so a code the screen shows but the checkout cannot resolve leaves
+        // the customer with a governorate they can read and cannot send.
+        $areas = $this->areas();
+        self::assertNotSame([], $areas);
+        foreach ($areas as $area) {
+            $region = CheckoutService::openRegion($area['code']);
+            self::assertNotNull($region, 'The offered code '.$area['code'].' must resolve to a deliverable region.');
+            self::assertSame($area['label_en'], $region['name_en']);
+            self::assertSame($area['label_ar'], $region['name_ar']);
+        }
     }
 
     public function test_a_closed_country_is_absent_not_disabled(): void
@@ -75,7 +94,7 @@ final class F03DeliveryCoverageMySqlTest extends TestCase
         $this->exchange('PUT', self::BASE.'/delivery-coverage', $tree, $this->ifMatch($tree))->assertOk();
 
         $areas = $this->areas();
-        self::assertSame(['Dakahlia'], array_column($areas[0]['regions'], 'name_en'));
+        self::assertSame(['Dakahlia'], array_column($areas, 'label_en'));
     }
 
     public function test_each_operation_needs_its_own_grant(): void
@@ -168,7 +187,9 @@ final class F03DeliveryCoverageMySqlTest extends TestCase
             'is_open' => true, 'sort_order' => 2, 'regions' => []];
         $this->exchange('PUT', self::BASE.'/delivery-coverage', $tree, $this->ifMatch($tree))->assertOk();
 
-        self::assertSame(['EG', 'SA'], array_column($this->areas(), 'code'));
+        // SA opens with no regions, so the customer list is unchanged: an area is a
+        // region, and a country with nothing switched on contributes none.
+        self::assertSame(['DK', 'C'], array_column($this->areas(), 'code'));
     }
 
     public function test_a_malformed_body_is_refused(): void
@@ -191,13 +212,14 @@ final class F03DeliveryCoverageMySqlTest extends TestCase
         $tree['countries'][] = ['code' => 'SA', 'name_ar' => 'السعودية', 'name_en' => 'Saudi Arabia',
             'is_open' => true, 'sort_order' => 2, 'regions' => []];
         $opened = $this->exchange('PUT', self::BASE.'/delivery-coverage', $tree, $this->ifMatch($tree))->assertOk();
-        self::assertSame(['EG', 'SA'], array_column($this->areas(), 'code'));
+        self::assertSame(['DK', 'C'], array_column($this->areas(), 'code'));
 
         $closed = $this->tree();
         $closed['countries'][1]['is_open'] = false;
         $this->exchange('PUT', self::BASE.'/delivery-coverage', $closed,
             ['HTTP_IF_MATCH' => (string) $opened->headers->get('ETag')])->assertOk();
-        self::assertSame(['EG'], array_column($this->areas(), 'code'), 'Closing it removes it from the customer.');
+        self::assertSame(['DK', 'C'], array_column($this->areas(), 'code'),
+            'Closing the second country leaves the first country\'s regions, and only those.');
     }
 
     /** @return list<array<string,mixed>> */

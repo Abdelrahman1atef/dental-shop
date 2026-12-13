@@ -43,19 +43,39 @@ final class DeliveryCoverageProjection
         })->all();
     }
 
-    /** The customer projection: open countries, and inside them their open regions only. */
+    /**
+     * The customer projection: the approved `DeliveryArea[]` of S02 line 81.
+     *
+     * The row's DTO is flat and is what the buyer's address carries: `AddressInput`
+     * has a `region_code` and no country, and `CheckoutService::openRegion()` matches
+     * that code against a region, so an area is a region and its `code` is the one
+     * the address sends. The country is the grouping the admin surface uses, not a
+     * field of this DTO.
+     *
+     * Only open countries and their open regions are returned, so `available` is
+     * true on every row: the owner's rule is that a place he has not opened does not
+     * appear for the customer at all. The flag is carried because the approved DTO
+     * carries it, and it is the one place to answer if that rule ever changes.
+     *
+     * @return list<array{code:string,label_ar:string,label_en:string,available:bool}>
+     */
     public static function customerAreas(): array
     {
-        return array_values(array_map(static function (array $country): array {
-            return [
-                'code' => $country['code'],
-                'name_ar' => $country['name_ar'],
-                'name_en' => $country['name_en'],
-                'regions' => array_values(array_map(
-                    static fn (array $region): array => ['name_ar' => $region['name_ar'], 'name_en' => $region['name_en']],
-                    array_filter($country['regions'], static fn (array $region): bool => $region['is_open']))),
-            ];
-        }, array_filter(self::tree(), static fn (array $country): bool => $country['is_open'])));
+        $areas = [];
+        foreach (self::tree() as $country) {
+            if (! $country['is_open']) {
+                continue;
+            }
+            foreach ($country['regions'] as $region) {
+                if (! $region['is_open']) {
+                    continue;
+                }
+                $areas[] = ['code' => $region['code'], 'label_ar' => $region['name_ar'],
+                    'label_en' => $region['name_en'], 'available' => true];
+            }
+        }
+
+        return $areas;
     }
 
     /** Deterministic across processes: the same tree always yields the same tag. */
