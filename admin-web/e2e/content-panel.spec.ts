@@ -9,22 +9,21 @@ import { capture } from "./capture";
  * things nothing else could. This signs in the way the launcher's one-click page does
  * and captures the panel at both widths.
  *
- * The sign-in posts from the app's own origin because the dev endpoint refuses an
- * origin it does not recognise, and it signs in the seeded owner, so the run needs
- * `identity:reset-owner --unattended` before it.
+ * The sign-in goes through the launcher's own one-click page, which signs in the seeded
+ * owner, so the run needs `identity:bootstrap-owner --unattended` before it.
  */
 test("the owner's content panel renders, at both widths", async ({
   page,
   baseURL,
 }) => {
-  const origin = new URL(baseURL ?? "http://127.0.0.1:5174").origin;
-  const response = await page.request.post("/api/v1/admin/auth/dev-login", {
-    headers: { Origin: origin, Accept: "application/json" },
-  });
-  expect(
-    response.status(),
-    "the admin dev sign-in must be available in this environment",
-  ).toBe(200);
+  // The one-click page, clicked, rather than a request: the session cookie is Secure,
+  // and a browser on 127.0.0.1 stores it while the request context drops it, which
+  // showed up here as a signed-out page and a panel that never appeared. The page is
+  // opened through the app's own origin so its fetch is same-origin, which is what the
+  // dev endpoint checks.
+  await page.goto("/api/v1/dev/login");
+  await page.getByRole("button", { name: "Sign in to the admin" }).click();
+  await page.waitForURL(/127\.0\.0\.1:5174/);
 
   await page.goto("/");
   // The panel is the proof: it only renders once the session is active and the
