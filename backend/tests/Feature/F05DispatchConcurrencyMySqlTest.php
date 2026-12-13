@@ -61,7 +61,9 @@ final class F05DispatchConcurrencyMySqlTest extends TestCase
         }
         $this->assertSame('mysql', DB::getDriverName());
         $this->assertSame('dental_shop_test', DB::getDatabaseName());
-        config(['app.key' => 'base64:'.base64_encode(str_repeat('d', 32)), 'cache.default' => 'array']);
+        // The worker process boots with the same key, and the session digest is keyed by it: a different key here makes
+        // every worker answer 401 before it ever reaches the order.
+        config(['app.key' => 'base64:'.base64_encode(str_repeat('r', 32)), 'cache.default' => 'array']);
 
         $now = now();
         $this->actorId = (string) DB::table('admin_users')->insertGetId(['username' => 'f05-race-'.Str::lower(Str::random(10)),
