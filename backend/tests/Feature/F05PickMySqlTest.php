@@ -9,6 +9,7 @@ use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Tests\TestCase;
 
 /**
@@ -86,7 +87,7 @@ final class F05PickMySqlTest extends TestCase
     {
         [$orderId, $reservationId, $orderVersion] = $this->order(3);
 
-        $this->refused($orderId, [['reservation_id' => $reservationId, 'quantity' => 3]], $orderVersion,
+        $this->refused($orderId, [['reservation_id' => $reservationId, 'quantity' => 4]], $orderVersion,
             'ALLOCATION_EXCEEDED');
         self::assertSame(0, DB::table('picks')->where('order_id', $orderId)->count());
         self::assertSame('confirmed', DB::table('orders')->where('id', $orderId)->value('order_state'));
@@ -138,10 +139,17 @@ final class F05PickMySqlTest extends TestCase
         try {
             $this->create($orderId, $items, $orderVersion);
             self::fail('The request was expected to be refused with '.($code ?? (string) $status).'.');
-        } catch (HttpResponseException $refusal) {
-            self::assertSame($status, $refusal->getResponse()->getStatusCode());
-            if ($code !== null) {
-                self::assertSame($code, $refusal->getResponse()->getData(true)['code'] ?? null);
+        } catch (HttpResponseException|HttpExceptionInterface $refusal) {
+            // A coded refusal answers with the S02 envelope; a plain 404 from `abort_unless` carries no code, which is
+            // why the code is only asserted where one was named.
+            if ($refusal instanceof HttpResponseException) {
+                self::assertSame($status, $refusal->getResponse()->getStatusCode());
+                if ($code !== null) {
+                    self::assertSame($code, $refusal->getResponse()->getData(true)['code'] ?? null);
+                }
+            } else {
+                self::assertSame($status, $refusal->getStatusCode());
+                self::assertNull($code, 'A plain HTTP exception carries no error code to assert.');
             }
         }
     }
