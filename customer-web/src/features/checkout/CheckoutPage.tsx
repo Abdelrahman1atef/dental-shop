@@ -316,7 +316,7 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
       );
       setProof(result.body.data.proof);
     } catch (cause) {
-      if (cause instanceof ApiError && cause.status === 403) {
+      if (cause instanceof ApiError && cause.code === "CSRF_FAILED") {
         setError(
           t(
             "Your session could not be verified. Reload the page and try again.",

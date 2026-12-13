@@ -18,6 +18,7 @@ import {
   ApiError,
   api,
   exchangeIdentity,
+  customerCsrfProof,
   readCustomerCsrfCookie,
   runCustomerCookieMutation,
   success,
@@ -190,7 +191,7 @@ export default function App() {
           epoch === authFlowEpoch.current &&
           firebaseAuth?.currentUser?.uid === user.uid,
         async () => {
-          await api.bootstrapCsrf();
+          const csrf = await customerCsrfProof();
           if (
             epoch !== authFlowEpoch.current ||
             firebaseAuth?.currentUser?.uid !== user.uid
@@ -201,9 +202,7 @@ export default function App() {
               "/auth/session",
               success(sessionSchema),
               token,
-              {
-                customerCsrf: readCustomerCsrfCookie(),
-              },
+              { customerCsrf: csrf },
             );
           } catch (error) {
             if (
@@ -232,9 +231,7 @@ export default function App() {
               "/auth/session",
               success(sessionSchema),
               token,
-              {
-                customerCsrf: readCustomerCsrfCookie(),
-              },
+              { customerCsrf: csrf },
             );
           }
           return true;

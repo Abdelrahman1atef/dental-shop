@@ -1,6 +1,7 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import { server } from "@/test/setup";
+import { api } from "@/core/api/client";
 import { checkoutApi } from "./checkoutApi";
 
 afterEach(() => {
@@ -131,36 +132,39 @@ it("fetches a proof and sends it when the browser has no CSRF cookie yet", async
 
 it("sends the CSRF proof with the transfer screenshot", async () => {
   cookie("csrf-proof-4");
-  let seen: string | null = null;
-  server.use(
-    http.post("*/api/v1/orders/77/payment-proof", ({ request }) => {
-      seen = request.headers.get("X-Customer-CSRF");
-      return HttpResponse.json(
-        {
-          status: true,
-          message: "",
-          data: {
-            proof: {
-              id: "9",
-              order_id: "77",
-              mime_type: "image/png",
-              byte_size: 128,
-              sha256: "abc",
-              original_name: "transfer.png",
-              uploaded_at: "2026-12-13T00:06:00.000000Z",
-            },
-          },
+  // The multipart call is pinned at the call site rather than through msw: the
+  // interceptor re-serialises a FormData that carries a File, which on the CI
+  // Node version never settles (the part arrives as "blob" and the request
+  // hangs), so a wire-level assertion here would test the interceptor's mood
+  // rather than our code. The other three calls prove the header on the wire.
+  const mutate = vi.spyOn(api, "mutate").mockResolvedValue({
+    status: 201,
+    body: {
+      status: true,
+      message: "",
+      data: {
+        proof: {
+          id: "9",
+          order_id: "77",
+          mime_type: "image/png",
+          byte_size: 128,
+          sha256: "abc",
+          original_name: "transfer.png",
+          uploaded_at: "2026-12-13T00:06:00.000000Z",
         },
-        { status: 201 },
-      );
-    }),
-  );
+      },
+    },
+  } as never);
 
   await checkoutApi.uploadProof(
     "77",
-    new File(["png"], "transfer.png", { type: "image/png" }),
+    new window.File(["png"], "transfer.png", { type: "image/png" }),
     crypto.randomUUID(),
   );
 
-  expect(seen).toBe("csrf-proof-4");
+  const [, path, , options] = mutate.mock.calls[0] ?? [];
+  expect(path).toBe("/orders/77/payment-proof");
+  expect(options).toMatchObject({ customerCsrf: "csrf-proof-4" });
+  const body = (options as { body: FormData }).body;
+  expect(body.get("file")).not.toBeNull();
 });
