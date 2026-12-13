@@ -11,6 +11,8 @@ import {
   type Sku,
 } from "./catalogApi";
 import { CatalogEvidencePanel } from "./CatalogEvidencePanel";
+import { SeedPricePanel } from "./SeedPricePanel";
+import { SkuAxesPanel } from "./SkuAxesPanel";
 
 type Access = { read_operations: string[]; write_operations: string[] };
 type Intent = {
@@ -1785,14 +1787,35 @@ export function DraftCatalog({
                 ),
               )}
               <p className="md:col-span-2">
-                {tr("Price", "السعر")}:{" "}
-                {selectedSku?.row.current_price ?? tr("Unset", "غير محدد")} EGP
-                ·{" "}
                 {tr(
                   "Draft only; no publication or stock controls.",
                   "مسودة فقط؛ لا توجد أدوات نشر أو مخزون.",
                 )}
               </p>
+              {selectedSku !== undefined && (
+                <SeedPricePanel
+                  key={`price-${selectedSku.row.id}-${selectedSku.etag}`}
+                  sku={selectedSku.row}
+                  etag={selectedSku.etag}
+                  onSaved={async () => {
+                    await queryClient.invalidateQueries({
+                      queryKey: ["catalog", scope],
+                    });
+                  }}
+                />
+              )}
+              {selectedSku !== undefined && (
+                <SkuAxesPanel
+                  key={`axes-${selectedSku.row.id}-${selectedSku.etag}`}
+                  sku={selectedSku.row}
+                  etag={selectedSku.etag}
+                  onSaved={async () => {
+                    await queryClient.invalidateQueries({
+                      queryKey: ["catalog", scope],
+                    });
+                  }}
+                />
+              )}
               <div className="flex gap-2">
                 {conflicted === "sku" && (
                   <button

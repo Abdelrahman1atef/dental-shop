@@ -37,10 +37,24 @@ const evidence = z.strictObject({
   original_name: z.string().nullable(),
   created_at: z.iso.datetime(),
 });
+const optionValue = z.strictObject({
+  option_code: z.string().min(1).max(40),
+  option_name_ar: z.string().min(1).max(80),
+  option_name_en: z.string().min(1).max(80),
+  value_ar: z.string().min(1).max(80),
+  value_en: z.string().min(1).max(80),
+  sort_order: z.int().nonnegative(),
+});
+export type OptionValue = z.infer<typeof optionValue>;
+
 const sku = z.strictObject({
   id: publicSkuId,
   sku_code: z.string().min(1).max(80),
   category_id: id,
+  // Projected by F02-API-011/012: the group a product belongs to and the axes
+  // that used to be baked into the name. Strict, so the screen reads them.
+  product_group_id: id.nullable(),
+  option_values: z.array(optionValue),
   name_ar: z.string().min(1).max(255),
   name_en: z.string().min(1).max(255),
   description_ar: z.string().max(4000).nullable(),
@@ -79,6 +93,9 @@ const categoryInput = z.strictObject({
 const skuInput = z.strictObject({
   sku_code: z.string().trim().min(1).max(80),
   category_id: id,
+  product_group_id: id.nullable().optional(),
+  // Absent keeps the stored rows; an explicit empty array clears them.
+  option_values: z.array(optionValue).optional(),
   name_ar: z.string().trim().min(1).max(255),
   name_en: z.string().trim().min(1).max(255),
   description_ar: z.string().max(4000).nullable().optional(),
@@ -111,6 +128,22 @@ const skuInput = z.strictObject({
     .nullable()
     .optional(),
 });
+
+const seedPriceInput = z.strictObject({
+  sku_id: publicSkuId,
+  // Exactly as the column stores it: DECIMAL(14,2).
+  price: z.string().regex(/^(?:0|[1-9][0-9]{0,11})\.[0-9]{2}$/),
+  reason: z.string().trim().min(1).max(200),
+});
+const seedPrice = z.strictObject({
+  id: publicSkuId,
+  sku_code: z.string().min(1).max(80),
+  price: z.string(),
+  previous_price: z.string().nullable(),
+  reason: z.string(),
+  version: z.int().min(1),
+});
+export type SeedPrice = z.infer<typeof seedPrice>;
 
 function normalizedQuery(query: Record<string, string | number | boolean>) {
   const result = { ...query };
@@ -182,6 +215,23 @@ export const catalogApi = {
         ifMatch: etag,
       },
     ),
+  updateSkuAxes: (idValue: string, optionValues: OptionValue[], etag: string) =>
+    api.mutate(
+      "PATCH",
+      `/admin/skus/${publicSkuId.parse(idValue)}`,
+      success(sku),
+      { body: { option_values: optionValues }, ifMatch: etag },
+    ),
+  updateSeedPrice: (
+    body: { sku_id: string; price: string; reason: string },
+    etag: string,
+    key: string,
+  ) =>
+    api.mutate("PATCH", "/admin/prices/seed", success(seedPrice), {
+      body: seedPriceInput.parse(body),
+      ifMatch: etag,
+      idempotencyKey: key,
+    }),
   uploadEvidence: (file: File, sourceLabel: string | null, key: string) => {
     const body = new FormData();
     body.append("file", file);

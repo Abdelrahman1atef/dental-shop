@@ -69,6 +69,8 @@ const catalogSku = {
   id: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
   sku_code: "IDENTITY-STAGE-B",
   category_id: "70",
+  product_group_id: null,
+  option_values: [],
   name_ar: "صنف",
   name_en: "Stage B SKU",
   description_ar: null,
