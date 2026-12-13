@@ -33,6 +33,7 @@ final class StorefrontTextProjection
             'refund_policy' => self::refund(),
             'content' => self::stored($locale),
             'defaults' => StorefrontContentDefaults::for($locale),
+            'popular' => self::popular(),
             'public_cache_seconds' => self::PUBLIC_CACHE_SECONDS,
         ];
     }
@@ -113,7 +114,48 @@ final class StorefrontTextProjection
     {
         return ['payment_options' => DB::table('payment_options')->orderBy('sort_order')->orderBy('id')->get()->all(),
             'refund_policy' => self::refund(),
-            'content' => ['ar' => self::stored('ar'), 'en' => self::stored('en')]];
+            'content' => ['ar' => self::stored('ar'), 'en' => self::stored('en')],
+            'popular' => self::popular()];
+    }
+
+    /**
+     * The "most ordered" row's source, with each picked SKU's current state beside it.
+     *
+     * A SKU that is no longer published, or has no stock, or has been deleted, keeps its place in the list and
+     * is reported with that state: the row he curated is his, and an entry that vanished from the screen would
+     * be a silent edit of his list. `state` is what the panel shows and what the public read will filter on.
+     *
+     * @return array{mode:string,skus:list<array{sku_public_id:?string,sku_code:string,name_ar:string,name_en:string,state:string}>}
+     */
+    public static function popular(): array
+    {
+        $mode = (string) (DB::table('storefront_popular')->where('id', 1)->value('mode') ?? 'auto');
+        $rows = DB::table('storefront_popular_skus')->orderBy('sort_order')
+            ->get(['sku_id', 'sku_code'])->all();
+        $ids = array_values(array_filter(array_map(static fn (object $row): ?int => $row->sku_id === null
+            ? null : (int) $row->sku_id, $rows)));
+        $skus = $ids === [] ? collect() : DB::table('skus')->whereIn('id', $ids)
+            ->get(['id', 'public_id', 'sku_code', 'name_ar', 'name_en', 'publication_status', 'current_price', 'in_stock'])
+            ->keyBy(static fn (object $row): string => (string) $row->id);
+
+        $items = [];
+        foreach ($rows as $row) {
+            $sku = $row->sku_id === null ? null : $skus->get((string) $row->sku_id);
+            $state = 'missing';
+            if ($sku !== null) {
+                $state = $sku->publication_status !== 'published' || $sku->current_price === null
+                    ? 'unpublished' : ($sku->in_stock ? 'available' : 'sold_out');
+            }
+            // The code is the snapshot taken when he picked it, so a deleted SKU still reads as the entry he
+            // made rather than as an empty row.
+            $items[] = ['sku_public_id' => $sku === null ? null : (string) $sku->public_id,
+                'sku_code' => $sku === null ? (string) $row->sku_code : (string) $sku->sku_code,
+                'name_ar' => $sku === null ? '' : (string) $sku->name_ar,
+                'name_en' => $sku === null ? '' : (string) $sku->name_en,
+                'state' => $state];
+        }
+
+        return ['mode' => $mode, 'skus' => $items];
     }
 
     private static function orNull(?string $value): ?string

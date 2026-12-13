@@ -104,6 +104,97 @@ final class F14OwnerSettingsGrantMySqlTest extends TestCase
         self::assertSame(1, DB::table('audit_events')->where('event_type', 'settings.grants_seeded')->count());
     }
 
+    public function test_the_popular_row_mode_and_order_round_trip_under_the_document_etag(): void
+    {
+        $this->owner();
+        $read = $this->exchange('GET', self::BASE.'/settings/storefront-text')->assertOk();
+        $etag = (string) $read->headers->get('ETag');
+        // A fresh shop ranks by sales, and it holds no curated list, so nothing claims popularity yet.
+        self::assertSame('auto', $read->json('data.popular.mode'));
+        self::assertSame([], $read->json('data.popular.skus'));
+
+        [$first, $second] = $this->twoPublishedSkus();
+
+        $saved = $this->savePopular($etag, 'manual', [$second, $first])->assertOk();
+        self::assertSame('manual', $saved->json('data.popular.mode'));
+        self::assertSame([$second['sku_public_id'], $first['sku_public_id']],
+            array_column($saved->json('data.popular.skus'), 'sku_public_id'),
+            'The order he saved is the order the read answers.');
+        self::assertSame('available', $saved->json('data.popular.skus.0.state'));
+
+        // A SKU that sells out keeps its place in his list and says so, rather than
+        // disappearing from a list he curated.
+        DB::table('skus')->where('public_id', $second['sku_public_id'])->update(['in_stock' => false]);
+        $after = $this->exchange('GET', self::BASE.'/settings/storefront-text')->assertOk();
+        self::assertSame($second['sku_public_id'], $after->json('data.popular.skus.0.sku_public_id'));
+        self::assertSame('sold_out', $after->json('data.popular.skus.0.state'));
+
+        // An unpublished SKU also keeps its place, with its own state.
+        DB::table('skus')->where('public_id', $second['sku_public_id'])
+            ->update(['in_stock' => true, 'publication_status' => 'draft']);
+        self::assertSame('unpublished', $this->exchange('GET', self::BASE.'/settings/storefront-text')
+            ->assertOk()->json('data.popular.skus.0.state'));
+
+        // A deleted SKU keeps its entry, with the code it had when he picked it: the
+        // foreign key nulls instead of cascading, so the row is not silently erased.
+        DB::table('skus')->where('public_id', $second['sku_public_id'])->delete();
+        $gone = $this->exchange('GET', self::BASE.'/settings/storefront-text')->assertOk();
+        self::assertSame($second['sku_code'], $gone->json('data.popular.skus.0.sku_code'));
+        self::assertNull($gone->json('data.popular.skus.0.sku_public_id'));
+        self::assertSame('missing', $gone->json('data.popular.skus.0.state'));
+        self::assertSame($first['sku_public_id'], $gone->json('data.popular.skus.1.sku_public_id'));
+
+        // Reordering the row keeps the deleted entry where he puts it instead of
+        // dropping it from a list he curated.
+        $reordered = $this->savePopular((string) $gone->headers->get('ETag'), 'manual', [$first, $second])->assertOk();
+        self::assertSame([$first['sku_public_id'], null],
+            array_column($reordered->json('data.popular.skus'), 'sku_public_id'));
+        self::assertSame($second['sku_code'], $reordered->json('data.popular.skus.1.sku_code'));
+
+        // The same write under the tag the first save invalidated is refused, and the
+        // refused write leaves the mode alone.
+        $this->exchange('PATCH', self::BASE.'/settings/storefront-text', ['popular' => ['mode' => 'auto']],
+            ['HTTP_IF_MATCH' => $etag])->assertStatus(412);
+        self::assertSame('manual', DB::table('storefront_popular')->where('id', 1)->value('mode'));
+
+        // A public id that is not a SKU is refused rather than stored as an empty slot.
+        $current = (string) $this->exchange('GET', self::BASE.'/settings/storefront-text')->assertOk()
+            ->headers->get('ETag');
+        $this->savePopular($current, 'manual', [$first, ['sku_public_id' => (string) Str::ulid(), 'sku_code' => 'X']])
+            ->assertStatus(422);
+        self::assertSame(2, DB::table('storefront_popular_skus')->count(), 'A refused write changes nothing.');
+    }
+
+    /** @param list<array{sku_public_id:string,sku_code:string}> $skus */
+    private function savePopular(string $etag, string $mode, array $skus): TestResponse
+    {
+        return $this->exchange('PATCH', self::BASE.'/settings/storefront-text',
+            ['popular' => ['mode' => $mode, 'skus' => $skus]], ['HTTP_IF_MATCH' => $etag]);
+    }
+
+    /** @return array{0:array{sku_public_id:string,sku_code:string},1:array{sku_public_id:string,sku_code:string}} */
+    private function twoPublishedSkus(): array
+    {
+        $category = (string) DB::table('categories')->insertGetId(['name_ar' => 'تصنيف', 'name_en' => 'Synthetic',
+            'parent_id' => null, 'active' => true, 'version' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $picked = [];
+        foreach ([1, 2] as $index) {
+            $publicId = (string) Str::ulid();
+            $code = 'POP-'.$index.'-'.strtoupper(bin2hex(random_bytes(3)));
+            DB::table('skus')->insert(['public_id' => $publicId, 'sku_code' => $code,
+                'category_id' => $category, 'name_ar' => 'صنف '.$index, 'name_en' => 'Synthetic '.$index,
+                'description_ar' => null, 'description_en' => null, 'brand' => null, 'shade' => null,
+                'pack_variant' => 'box', 'pack_units' => null, 'tracking_mode' => 'untracked',
+                'expiry_required' => false, 'min_remaining_days' => null, 'low_stock_threshold' => null,
+                'near_expiry_days' => null, 'publication_status' => 'published', 'current_price' => '185.00',
+                'currency' => 'EGP', 'in_stock' => true, 'version' => 1, 'seed_batch' => 'test-batch',
+                'created_at' => now(), 'updated_at' => now()]);
+            $picked[] = ['sku_public_id' => $publicId, 'sku_code' => $code];
+        }
+
+        return [$picked[0], $picked[1]];
+    }
+
     private function owner(): string
     {
         // No withheld codes here: this is the fresh install, and the point is

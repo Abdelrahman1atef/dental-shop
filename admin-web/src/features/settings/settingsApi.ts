@@ -139,10 +139,48 @@ export const storefrontContentBlock = z.object({
   footer: z.object({ note: z.string().nullable() }),
 });
 
+/**
+ * One entry of the "most ordered" row. `sku_public_id` is null only for a SKU that
+ * has since been deleted: the entry keeps its place and the code it had, so the list
+ * he curated never loses a row without saying so.
+ */
+export const popularSku = z.object({
+  sku_public_id: z.string().min(1).nullable(),
+  sku_code: z.string(),
+  name_ar: z.string(),
+  name_en: z.string(),
+  state: z.enum(["available", "sold_out", "unpublished", "missing"]),
+});
+
+export const popularSetting = z.object({
+  mode: z.enum(["auto", "manual"]),
+  skus: z.array(popularSku),
+});
+
 export const storefrontContentDocument = storefrontText.extend({
   content: storefrontContentBlock,
   defaults: storefrontContentBlock,
   public_cache_seconds: z.number().int(),
+  popular: popularSetting,
+});
+
+/**
+ * The popular variant of F14-API-042: shop-wide, no locale. Each entry is sent with
+ * the code it had, so an entry whose SKU is gone survives a reorder.
+ */
+export const popularPatch = z.strictObject({
+  popular: z.object({
+    mode: z.enum(["auto", "manual"]).optional(),
+    skus: z
+      .array(
+        z.object({
+          sku_public_id: z.string().min(1).nullable(),
+          sku_code: z.string().min(1).max(80),
+        }),
+      )
+      .max(12)
+      .optional(),
+  }),
 });
 
 /**
@@ -192,6 +230,17 @@ export const settingsApi = {
       "/admin/settings/storefront-text",
       success(storefrontText),
       { body: paymentOptionPatch.parse(body), idempotencyKey: key, ifMatch },
+    ),
+  updatePopular: (
+    body: z.input<typeof popularPatch>,
+    ifMatch: string,
+    key: string,
+  ) =>
+    api.mutate(
+      "PATCH",
+      "/admin/settings/storefront-text",
+      success(storefrontContentDocument),
+      { body: popularPatch.parse(body), idempotencyKey: key, ifMatch },
     ),
   storefrontContent: (locale: "ar" | "en", signal?: AbortSignal) =>
     // The locale is a parameter, not part of the path. The client refuses a path

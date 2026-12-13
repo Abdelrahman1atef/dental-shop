@@ -1,6 +1,9 @@
+import { catalogApi } from "../catalog/catalogApi";
 import { settingsApi, type PaymentOption } from "./settingsApi";
 import type {
   ContentRead,
+  PopularSetting,
+  PopularSku,
   ContentTransport,
   Locale,
   StorefrontContent,
@@ -32,6 +35,7 @@ export type ContentDocument = {
   public_cache_seconds: number;
   refund_policy: { body: string; version: number };
   payment_options: PaymentOption[];
+  popular: { mode: "auto" | "manual"; skus: PopularSku[] };
 };
 
 export type ContentScreen = {
@@ -53,6 +57,7 @@ const withText = (
   ...block,
   refundPolicy: document.refund_policy.body,
   paymentOptions: document.payment_options,
+  popular: document.popular,
 });
 
 const toEditable = (block: StoredBlock): StorefrontContent => ({
@@ -76,6 +81,7 @@ const toEditable = (block: StoredBlock): StorefrontContent => ({
   footer: { note: block.footer.note ?? "" },
   refundPolicy: "",
   paymentOptions: [],
+  popular: { mode: "auto", skus: [] },
 });
 
 export function readScreen(
@@ -150,6 +156,51 @@ export const storefrontContentTransport: ContentTransport = {
       document.content.trust === null ? screen.defaults : screen.content;
 
     return { data: withText(document, data), etag: screen.etag };
+  },
+  savePopular: async (popular: PopularSetting, etag) => {
+    const result = await settingsApi.updatePopular(
+      {
+        popular: {
+          mode: popular.mode,
+          skus: popular.skus.map((sku) => ({
+            sku_public_id: sku.sku_public_id,
+            sku_code: sku.sku_code,
+          })),
+        },
+      },
+      etag,
+      crypto.randomUUID(),
+    );
+    const document = result.body.data as ContentDocument;
+    const screen = readScreen(document, result.etag ?? "");
+    const data =
+      document.content.trust === null ? screen.defaults : screen.content;
+
+    return { data: withText(document, data), etag: screen.etag };
+  },
+  /**
+   * He picks items by the code printed on the box, so the lookup is the catalogue's
+   * own code search narrowed to an exact match: a search that returns "POP-1" for
+   * "POP-12" would otherwise add the wrong item to a row he curated.
+   */
+  findSku: async (code) => {
+    const result = await catalogApi.skus({ search: code, per_page: 10 });
+    const match = result.body.data.find(
+      (sku) => sku.sku_code.trim().toUpperCase() === code.trim().toUpperCase(),
+    );
+    if (match === undefined) return null;
+
+    return {
+      sku_public_id: match.id,
+      sku_code: match.sku_code,
+      name_ar: match.name_ar,
+      name_en: match.name_en,
+      // The save answers with the shop's own state; this only has to be sane until then.
+      state:
+        match.publication_status === "published" && match.current_price !== null
+          ? "available"
+          : "unpublished",
+    };
   },
 };
 

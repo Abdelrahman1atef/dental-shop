@@ -54,6 +54,7 @@ const content: StorefrontContent = {
       version: 1,
     },
   ],
+  popular: { mode: "auto", skus: [] },
 };
 
 function transport(over: Partial<ContentTransport> = {}): ContentTransport {
@@ -68,6 +69,8 @@ function transport(over: Partial<ContentTransport> = {}): ContentTransport {
       data: content,
       etag: '"content-4"',
     })),
+    savePopular: vi.fn(async () => ({ data: content, etag: '"content-5"' })),
+    findSku: vi.fn(async () => null),
     ...over,
   };
 }
@@ -389,4 +392,121 @@ it("carries the ETag forward, so a second save needs no re-read", async () => {
       '"content-3"',
     ),
   );
+});
+
+it("saves the picked mode and order under the tag it read, then under the tag it got back", async () => {
+  await english();
+  const picked = {
+    mode: "manual" as const,
+    skus: [
+      {
+        sku_public_id: "01JSKUA",
+        sku_code: "GLV-100",
+        name_ar: "جوانتي",
+        name_en: "Gloves",
+        state: "available" as const,
+      },
+    ],
+  };
+  const port = renderPanel({
+    load: vi.fn(async () => ({
+      data: { ...content, popular: picked },
+      etag: '"content-1"',
+    })),
+  });
+
+  await screen.findByText("GLV-100");
+  fireEvent.click(screen.getByLabelText("Automatic"));
+
+  await waitFor(() => expect(port.savePopular).toHaveBeenCalled());
+  const calls = (
+    port.savePopular as unknown as {
+      mock: { calls: [{ mode: string; skus: unknown[] }, string][] };
+    }
+  ).mock.calls;
+  // The write is the whole block, and it carries the tag the read answered.
+  expect(calls[0][0].mode).toBe("auto");
+  // The whole block goes, not only the mode: the list is the state he is saving.
+  expect(
+    calls[0][0].skus.map(
+      (sku) => (sku as { sku_public_id: string }).sku_public_id,
+    ),
+  ).toEqual(["01JSKUA"]);
+  expect(calls[0][1]).toBe('"content-1"');
+});
+
+it("shows a deleted SKU in the row it was picked for, and keeps it when the order changes", async () => {
+  await english();
+  const gone = {
+    mode: "manual" as const,
+    skus: [
+      {
+        sku_public_id: null,
+        sku_code: "OLD-42",
+        name_ar: "",
+        name_en: "",
+        state: "missing" as const,
+      },
+      {
+        sku_public_id: "01JLIVE",
+        sku_code: "GLV-100",
+        name_ar: "جوانتي",
+        name_en: "Gloves",
+        state: "available" as const,
+      },
+    ],
+  };
+  const port = renderPanel({
+    load: vi.fn(async () => ({
+      data: { ...content, popular: gone },
+      etag: '"content-1"',
+    })),
+  });
+
+  // The entry he made is still on the screen, with its code and its state, rather
+  // than vanishing because the SKU behind it was deleted.
+  expect(await screen.findByText("OLD-42")).toBeTruthy();
+  expect(screen.getByText("deleted")).toBeTruthy();
+
+  fireEvent.click(screen.getByLabelText("Move picked item 2 up"));
+  await waitFor(() => expect(port.savePopular).toHaveBeenCalled());
+  const [body] = (
+    port.savePopular as unknown as {
+      mock: {
+        calls: [{ mode: string; skus: { sku_code: string }[] }, string][];
+      };
+    }
+  ).mock.calls[0];
+  expect(body.skus.map((sku) => sku.sku_code)).toEqual(["GLV-100", "OLD-42"]);
+});
+
+it("adds an item by the code on the box, switching the row to the order he picks", async () => {
+  await english();
+  const port = renderPanel({
+    findSku: vi.fn(async () => ({
+      sku_public_id: "01JNEW",
+      sku_code: "MSK-50",
+      name_ar: "كمامة",
+      name_en: "Masks",
+      state: "available" as const,
+    })),
+  });
+
+  await screen.findAllByLabelText("Title");
+  fireEvent.change(screen.getByLabelText("Add by the code on the box"), {
+    target: { value: "msk-50" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Add to the row" }));
+
+  await waitFor(() => expect(port.savePopular).toHaveBeenCalled());
+  const [body] = (
+    port.savePopular as unknown as {
+      mock: {
+        calls: [{ mode: string; skus: { sku_code: string }[] }, string][];
+      };
+    }
+  ).mock.calls[0];
+  // Picking an item by hand is the manual mode; there is no other reading of it.
+  expect(body.mode).toBe("manual");
+  expect(body.skus.map((sku) => sku.sku_code)).toEqual(["MSK-50"]);
 });
