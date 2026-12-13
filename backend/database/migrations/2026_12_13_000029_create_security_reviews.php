@@ -4,7 +4,6 @@ use App\Identity\AdminIdentity;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use RuntimeException;
 
 /**
  * The daily security review (F14-API-018..021).
