@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { ApiError } from "@/core/api/client";
-import { ShopShell } from "@/core/ui/ShopShell";
+import { StorefrontChrome } from "@/core/ui/StorefrontChrome";
 import { formatMoney } from "@/core/utils";
 import { cartApi, type Cart, type CartIssue, type NamedSku } from "./cartApi";
 
@@ -161,7 +161,7 @@ export function CartPage() {
   };
 
   return (
-    <ShopShell>
+    <StorefrontChrome>
       <h1 className="page-title">{t("Your cart", "سلتك")}</h1>
       {notice !== null && <p role="status">{notice}</p>}
       {error !== null && (
@@ -352,6 +352,6 @@ export function CartPage() {
           </div>
         </>
       )}
-    </ShopShell>
+    </StorefrontChrome>
   );
 }

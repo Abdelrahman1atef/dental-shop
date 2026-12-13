@@ -179,13 +179,13 @@ export type StorefrontText = z.infer<typeof storefrontText>;
 
 export const catalogApi = {
   storefrontText: (locale: "ar" | "en", signal?: AbortSignal) =>
-    api.get(
-      `/checkout/storefront-text?locale=${locale}`,
-      success(storefrontText),
-      {
-        signal,
-      },
-    ),
+    // The locale is a parameter, not part of the path: the client refuses a path
+    // that carries a query string, and refuses it before a request is made, so a
+    // `?locale=` here is a call that can never reach the API.
+    api.get("/checkout/storefront-text", success(storefrontText), {
+      query: { locale },
+      signal,
+    }),
   categories: (page = 1, signal?: AbortSignal) =>
     api.list("/catalog/categories", paginated(category), {
       query: { per_page: 100, page, sort_by: "name_en" },

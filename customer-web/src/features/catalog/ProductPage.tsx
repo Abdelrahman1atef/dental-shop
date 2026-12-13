@@ -13,7 +13,7 @@ import {
   valueAvailable,
   variantFor,
 } from "./presentation";
-import { ShopShell } from "@/core/ui/ShopShell";
+import { StorefrontChrome } from "@/core/ui/StorefrontChrome";
 
 /**
  * The product page (F02-API-028): the product and its published variants in one
@@ -88,7 +88,7 @@ export function ProductPage({
 
   if (error !== null) {
     return (
-      <ShopShell>
+      <StorefrontChrome>
         <p className="notice" role="alert">
           {error === "missing"
             ? t(
@@ -100,15 +100,15 @@ export function ProductPage({
         <Link className="button-secondary" to="/catalogue">
           {t("Back to the catalogue", "العودة إلى المتجر")}
         </Link>
-      </ShopShell>
+      </StorefrontChrome>
     );
   }
 
   if (product === null) {
     return (
-      <ShopShell>
+      <StorefrontChrome>
         <p className="shop-empty">{t("Loading…", "جارٍ التحميل…")}</p>
-      </ShopShell>
+      </StorefrontChrome>
     );
   }
 
@@ -135,7 +135,7 @@ export function ProductPage({
   };
 
   return (
-    <ShopShell>
+    <StorefrontChrome>
       <nav
         className="shop-breadcrumb"
         aria-label={t("Breadcrumb", "مسار التنقل")}
@@ -296,6 +296,6 @@ export function ProductPage({
           )}
         </div>
       </div>
-    </ShopShell>
+    </StorefrontChrome>
   );
 }
