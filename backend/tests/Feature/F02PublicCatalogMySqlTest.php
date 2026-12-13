@@ -402,6 +402,7 @@ final class F02PublicCatalogMySqlTest extends TestCase
             'publication_status' => 'published', 'current_price' => '185.00', 'currency' => 'EGP',
             'version' => 1, 'seed_batch' => 'test-batch', 'created_at' => now(), 'updated_at' => now()]);
     }
+
     public function test_a_product_carries_the_pack_lines_of_its_published_variants(): void
     {
         $category = $this->category('Packs', true);
