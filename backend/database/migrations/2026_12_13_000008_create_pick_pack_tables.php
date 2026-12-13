@@ -134,6 +134,11 @@ return new class extends Migration
                 throw new LogicException('Pick, pack and shipment history prevents a destructive rollback.');
             }
         }
+        // The marker is the only thing that tells a seeded demo order from a real one. Dropping the column would turn
+        // every demo order into a sale in his list, which is not something a rollback may do quietly.
+        if (DB::table('orders')->whereNotNull('seed_batch')->exists()) {
+            throw new LogicException('A seeded demo order prevents dropping its marker.');
+        }
         DB::statement('ALTER TABLE orders DROP COLUMN seed_batch');
         DB::statement('DROP TABLE `shipments`');
         DB::statement('DROP TABLE `pick_reversals`');

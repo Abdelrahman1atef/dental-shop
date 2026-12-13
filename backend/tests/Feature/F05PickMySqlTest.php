@@ -123,6 +123,22 @@ final class F05PickMySqlTest extends TestCase
         self::assertSame(1, DB::table('picks')->where('order_id', $orderId)->count());
     }
 
+    public function test_a_second_request_with_the_same_key_while_one_is_running_is_not_a_state_conflict(): void
+    {
+        [$orderId, $reservationId, $orderVersion] = $this->order(3);
+        $key = (string) Str::uuid();
+        // The state a request that is still running leaves behind: the record exists and is not completed yet. The
+        // answer has to be "your other request is still running", not the state conflict a hand-rolled check gives,
+        // because the order is confirmed and the caller would be told the wrong thing about why it was refused.
+        DB::table('idempotency_records')->insert(['actor_scope' => 'admin:'.$this->ownerId, 'operation' => 'F05-API-003',
+            'request_key' => $key, 'request_hash' => hash('sha256', 'in-flight'), 'state' => 'processing',
+            'created_at' => now(), 'updated_at' => now()]);
+
+        $this->refused($orderId, [['reservation_id' => $reservationId, 'quantity' => 1]], $orderVersion,
+            'REQUEST_IN_PROGRESS', 409, $key);
+        self::assertSame(0, DB::table('picks')->where('order_id', $orderId)->count());
+    }
+
     /**
      * @param  list<array{reservation_id: string, quantity: int}>  $items
      * @return array{body: array, status: int, etag: string, location: string}
@@ -134,10 +150,11 @@ final class F05PickMySqlTest extends TestCase
     }
 
     /** @param list<array{reservation_id: string, quantity: int}> $items */
-    private function refused(string $orderId, array $items, int $orderVersion, ?string $code, int $status = 409): void
+    private function refused(string $orderId, array $items, int $orderVersion, ?string $code, int $status = 409,
+        ?string $key = null): void
     {
         try {
-            $this->create($orderId, $items, $orderVersion);
+            $this->create($orderId, $items, $orderVersion, $key);
             self::fail('The request was expected to be refused with '.($code ?? (string) $status).'.');
         } catch (HttpResponseException|HttpExceptionInterface $refusal) {
             // A coded refusal answers with the S02 envelope; a plain 404 from `abort_unless` carries no code, which is
