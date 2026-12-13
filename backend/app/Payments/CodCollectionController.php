@@ -87,8 +87,9 @@ final class CodCollectionController
             'cod_collection', fn (): array => $this->write($input, (string) $user->id,
                 (string) ($request->attributes->get('requestId') ?? '')));
 
-        return response()->json($result['body'], $result['status'])->header('ETag', $result['etag'])
-            ->header('Cache-Control', 'no-store');
+        // No ETag: a collection is immutable once recorded, so a version tag would be a header that can never change
+        // and a caller would be entitled to build a conditional request on nothing. The index row says the same.
+        return response()->json($result['body'], $result['status'])->header('Cache-Control', 'no-store');
     }
 
     /**
@@ -100,14 +101,22 @@ final class CodCollectionController
         $shipment = DB::table('shipments')->where('id', $input['shipment_id'])->lockForUpdate()->first();
         // Out of scope reads as absent, the same answer the rest of the admin surface gives.
         abort_unless($shipment !== null, 404);
+        // Cash on delivery only. A collection against an order paid by card would put two payments in the ledger for one
+        // order, which is the kind of error nobody notices until reconciliation.
+        $order = DB::table('orders')->where('id', $shipment->order_id)->first();
+        if ($order === null || (string) $order->payment_method !== 'cod') {
+            $this->error(409, 'INVALID_STATE_TRANSITION');
+        }
         // One handover collects once. A second collection for the same shipment is either a duplicate the idempotency
         // key should have caught, or a correction that needs its own operation, not a second row.
         if (DB::table('cod_collections')->where('shipment_id', $shipment->id)->exists()) {
             $this->error(409, 'INVALID_STATE_TRANSITION');
         }
         $evidence = DB::table('document_evidence')->where('id', $input['evidence_id'])->first();
-        // The receipt is what makes the figure a record rather than a claim, and it has to be this admin's own upload.
-        if ($evidence === null || (string) $evidence->provided_by_admin_id !== $actorId) {
+        // The receipt is what makes the figure a record rather than a claim: it has to be a COD receipt, and this
+        // admin's own upload. A product photo with an id would otherwise be attachable as proof that cash came back.
+        if ($evidence === null || (string) $evidence->document_type !== 'cod_collection_receipt'
+            || (string) $evidence->provided_by_admin_id !== $actorId) {
             $this->error(422, 'VALIDATION_ERROR');
         }
         DB::table('cod_collections')->insert(['created_at' => now(), 'updated_at' => now(),
@@ -123,9 +132,10 @@ final class CodCollectionController
             'occurred_at' => now()]);
         $row = DB::table('cod_collections')->where('id', $id)->first();
 
-        // The guard replays the answer a retry should see, so it needs the same three parts the first answer carried.
+        // The guard stores an `etag` with every result it replays; this record has no version, so the value is empty and
+        // the response carries no tag.
         return ['body' => ['status' => true, 'message' => '', 'data' => CodCollectionProjection::detail($row)],
-            'status' => 201, 'result_id' => $id, 'etag' => '"cod-'.$id.'-v1"'];
+            'status' => 201, 'result_id' => $id, 'etag' => ''];
     }
 
     /** @return array{shipment_id: string, gross_collected: string, collected_at: string, remittance_due_at: ?string, evidence_id: string} */

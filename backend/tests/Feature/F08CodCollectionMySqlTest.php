@@ -110,7 +110,7 @@ final class F08CodCollectionMySqlTest extends TestCase
             'created_at' => now(), 'updated_at' => now()]);
         $foreign = (string) DB::table('document_evidence')->insertGetId(['created_at' => now(),
             'storage_key' => 'procurement/cod/'.Str::uuid(), 'sha256' => hash('sha256', 'receipt'),
-            'mime_type' => 'image/png', 'byte_size' => 8, 'document_type' => 'catalog_product_evidence',
+            'mime_type' => 'image/png', 'byte_size' => 8, 'document_type' => 'cod_collection_receipt',
             'original_name' => 'receipt.png', 'provided_by_admin_id' => $other, 'provided_by_customer_id' => null,
             'source_label' => 'synthetic']);
 
@@ -128,6 +128,47 @@ final class F08CodCollectionMySqlTest extends TestCase
      * A hand-written session row looks simpler and is not: the identity layer binds the handle to the CSRF state and the
      * MFA proof, so a row that only looks like a session answers 401 to every request.
      */
+    public function test_a_collection_is_refused_for_an_order_that_is_not_cash_on_delivery(): void
+    {
+        // The same shipment, on an order paid by card. Two payments for one order is what this refuses: the ledger must
+        // not hold cash for an order the provider already settled.
+        DB::table('orders')->where('id', $this->orderId)->update(['payment_method' => 'online', 'payment_state' => 'paid']);
+
+        $this->exchange('POST', self::BASE.'/cod-collections', ['shipment_id' => $this->shipmentId,
+            'gross_collected' => '250.00', 'collected_at' => now()->subHour()->toIso8601String(),
+            'evidence_id' => $this->evidenceId], ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertStatus(409);
+        self::assertSame(0, DB::table('cod_collections')->count());
+    }
+
+    public function test_the_list_filters_by_shipment_status_sort_and_page(): void
+    {
+        $this->exchange('POST', self::BASE.'/cod-collections', ['shipment_id' => $this->shipmentId,
+            'gross_collected' => '250.00', 'collected_at' => now()->subHour()->toIso8601String(),
+            'evidence_id' => $this->evidenceId], ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+
+        $byShipment = $this->exchange('GET', self::BASE.'/cod-collections?shipment_id='.$this->shipmentId);
+        $byShipment->assertOk();
+        self::assertCount(1, $byShipment->json('data'));
+
+        // A filter that ignored the value would still return the row, so the empty answer is the assertion that counts.
+        $byOtherShipment = $this->exchange('GET', self::BASE.'/cod-collections?shipment_id='.((int) $this->shipmentId + 1));
+        $byOtherShipment->assertOk();
+        self::assertCount(0, $byOtherShipment->json('data'));
+
+        self::assertCount(1, $this->exchange('GET', self::BASE.'/cod-collections?status=collected')->json('data'));
+        self::assertCount(0, $this->exchange('GET', self::BASE.'/cod-collections?status=disputed')->json('data'));
+
+        $sorted = $this->exchange('GET', self::BASE.'/cod-collections?sort_by=collected_at&sort_direction=desc');
+        $sorted->assertOk();
+        self::assertCount(1, $sorted->json('data'));
+        // An axis the row does not name is refused rather than ignored.
+        $this->exchange('GET', self::BASE.'/cod-collections?sort_by=carrier_code')->assertStatus(422);
+
+        $paged = $this->exchange('GET', self::BASE.'/cod-collections?per_page=1&page=2');
+        $paged->assertOk();
+        self::assertCount(0, $paged->json('data'), 'Page two of one row is empty, which is what pagination means.');
+    }
+
     private function login(): void
     {
         $now = now();
@@ -193,7 +234,7 @@ final class F08CodCollectionMySqlTest extends TestCase
         $this->login();
         DB::table('document_evidence')->insert(['created_at' => $now, 'storage_key' => 'procurement/cod/'.Str::uuid(),
             'sha256' => hash('sha256', 'receipt'), 'mime_type' => 'image/png', 'byte_size' => 8,
-            'document_type' => 'catalog_product_evidence', 'original_name' => 'receipt.png',
+            'document_type' => 'cod_collection_receipt', 'original_name' => 'receipt.png',
             'provided_by_admin_id' => $this->adminId, 'provided_by_customer_id' => null, 'source_label' => 'synthetic']);
         $this->evidenceId = (string) DB::table('document_evidence')->where('provided_by_admin_id', $this->adminId)
             ->orderByDesc('id')->value('id');

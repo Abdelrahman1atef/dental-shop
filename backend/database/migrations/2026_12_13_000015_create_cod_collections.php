@@ -31,7 +31,7 @@ return new class extends Migration
               created_at DATETIME(6) NOT NULL,
               updated_at DATETIME(6) NOT NULL,
               shipment_id BIGINT UNSIGNED NOT NULL,
-              gross_collected DECIMAL(12,2) NOT NULL,
+              gross_collected DECIMAL(14,2) NOT NULL,
               collected_at DATETIME(6) NOT NULL,
               remittance_due_at DATETIME(6) NULL DEFAULT NULL,
               evidence_id BIGINT UNSIGNED NOT NULL,
