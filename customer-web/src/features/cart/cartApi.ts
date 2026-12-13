@@ -107,7 +107,7 @@ export const cartApi = {
  * what the line should hold. A cart that does not exist yet is opened first,
  * because the write needs a version to name in its If-Match.
  */
-export async function addToCart(skuId: string) {
+export async function addToCart(skuId: string, quantity = 1) {
   const current = await cartApi.read();
   const opened = current.body.data === null ? await cartApi.open() : undefined;
   const held = (opened?.body.data ?? current.body.data)?.items.find(
@@ -117,7 +117,7 @@ export async function addToCart(skuId: string) {
 
   return cartApi.setQuantity(
     skuId,
-    Math.min(999, (held?.quantity ?? 0) + 1),
+    Math.min(999, (held?.quantity ?? 0) + Math.max(1, Math.trunc(quantity))),
     false,
     etag ?? "",
   );

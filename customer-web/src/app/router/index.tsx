@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes } from "react-router";
 import { AuthContext } from "@/app/providers/AuthContext";
 import App from "@/App";
 import { CatalogPage } from "@/features/catalog/CatalogPage";
+import { HomePage } from "@/features/catalog/HomePage";
 import { NotFoundPage } from "@/features/catalog/NotFoundPage";
 import { CartPage } from "@/features/cart/CartPage";
 import { CheckoutPage } from "@/features/checkout/CheckoutPage";
@@ -33,7 +34,8 @@ export function AppRouter() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<CatalogPage />} />
+        <Route path="/" element={<HomePage onAddToCart={addToCart} />} />
+        <Route path="/catalogue" element={<CatalogPage />} />
         <Route
           path="/product/:id"
           element={<ProductPage onAddToCart={addToCart} />}

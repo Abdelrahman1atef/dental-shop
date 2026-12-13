@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { ApiError } from "@/core/api/client";
 import type { Pagination } from "@/core/api/client";
 import { catalogApi, type Category, type Product } from "./catalogApi";
@@ -36,7 +36,16 @@ export function CatalogPage() {
   const [pagination, setPagination] = useState<Pagination | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const [category, setCategory] = useState("");
+  // The category lives in the URL: a filtered view is something he can send to a
+  // colleague, and the speciality links on the home page are exactly that URL.
+  const [params, setParams] = useSearchParams();
+  const category = params.get("category_id") ?? "";
+  const setCategory = (next: string) => {
+    const updated = new URLSearchParams(params);
+    if (next === "") updated.delete("category_id");
+    else updated.set("category_id", next);
+    setParams(updated, { replace: true });
+  };
   const [search, setSearch] = useState("");
   const [inStock, setInStock] = useState(false);
   const [sort, setSort] = useState<"name_ar" | "name_en" | "price_from">(
