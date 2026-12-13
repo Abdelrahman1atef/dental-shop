@@ -51,10 +51,6 @@ final class DevLoginFirebaseAuth implements CustomerFirebaseAuth
         return self::SESSION_COOKIE;
     }
 
-    public function devSignInToken(string $email, string $password): string
-    {
-        return self::ID_TOKEN;
-    }
 
     private function principal(): FirebasePrincipal
     {

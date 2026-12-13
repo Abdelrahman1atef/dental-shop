@@ -30,15 +30,6 @@ final class FakeCustomerFirebaseAuth implements CustomerFirebaseAuth
         $this->unavailable = $unavailable;
     }
 
-    /**
-     * The local sign-in's token. This fake is not an emulator, so it issues one the
-     * way a verifier would and lets the normal exchange run.
-     */
-    public function devSignInToken(string $email, string $password): string
-    {
-        return $this->issue(new FirebasePrincipal('synthetic-dental-project', 'dev-customer-uid',
-            $email, $email, true, false, 'password', now()->timestamp, now()->timestamp));
-    }
 
     public function verifyIdToken(string $token): FirebasePrincipal
     {

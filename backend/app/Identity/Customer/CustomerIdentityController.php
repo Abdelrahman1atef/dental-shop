@@ -231,7 +231,8 @@ final class CustomerIdentityController
         // performs; writing a synthetic string here produced a session row and a cookie
         // and then every authenticated request answered 503, because the verifier could
         // not verify something that had never been a token.
-        $idToken = $this->firebase->devSignInToken('dev-customer@local.test', 'dev-customer-local-password');
+        abort_unless(app()->bound(DevSignIn::class), 404);
+        $idToken = app(DevSignIn::class)->token('dev-customer@local.test', 'dev-customer-local-password');
         $principal = $this->firebase->verifyIdToken($idToken);
         $sessionCookie = $this->firebase->createSessionCookie(
             $idToken, (int) config('customer_identity.session_lifetime_seconds'));
@@ -240,8 +241,19 @@ final class CustomerIdentityController
             // The row has to carry the identity the verifier will report, or the
             // middleware's own project/uid comparison refuses the session it just
             // minted: an emulator project and uid are not the ones a fixture guesses.
+            // The emulator mints a new uid whenever it is restarted with an empty
+            // database, and email is unique, so a row left by an earlier sign-in has to
+            // be adopted rather than inserted over: an insert answers 500 on the unique
+            // key, on the second click of a button that worked the first time.
             $existing = DB::table('customers')->where('firebase_project_id', $principal->projectId)
-                ->where('firebase_uid', $principal->uid)->first();
+                ->where('firebase_uid', $principal->uid)->first()
+                ?? DB::table('customers')->where('email', $principal->email)->first();
+            if ($existing !== null && ($existing->firebase_project_id !== $principal->projectId
+                || $existing->firebase_uid !== $principal->uid)) {
+                DB::table('customers')->where('id', $existing->id)->update([
+                    'firebase_project_id' => $principal->projectId, 'firebase_uid' => $principal->uid,
+                    'updated_at' => $now]);
+            }
             $id = $existing?->id ?? DB::table('customers')->insertGetId(['public_id' => (string) Str::ulid(),
                 'firebase_project_id' => $principal->projectId, 'firebase_uid' => $principal->uid,
                 'email' => $principal->email, 'mobile' => '201000000000', 'status' => 'active',

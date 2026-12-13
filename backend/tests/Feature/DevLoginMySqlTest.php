@@ -3,10 +3,13 @@
 namespace Tests\Feature;
 
 use App\Identity\Customer\CustomerFirebaseAuth;
+use App\Identity\Customer\DevSignIn;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\DevLoginFirebaseAuth;
+use Tests\Support\FakeDevSignIn;
 use Tests\TestCase;
 
 /**
@@ -29,6 +32,7 @@ final class DevLoginMySqlTest extends TestCase
         // Every success case here ends in a session the middleware has to verify, so the
         // boundary is faked for the whole class rather than per test.
         $this->app->instance(CustomerFirebaseAuth::class, new DevLoginFirebaseAuth);
+        $this->app->instance(DevSignIn::class, new FakeDevSignIn);
         DB::beginTransaction();
     }
 
@@ -90,6 +94,25 @@ final class DevLoginMySqlTest extends TestCase
         // row existing, which is why nobody noticed that every authenticated request
         // after the one-click sign-in answered 503: the column held a placeholder the
         // verifier could never accept. One real request is the whole assertion.
+        $this->getJson('/api/v1/me')->assertOk();
+    }
+
+    public function test_a_second_sign_in_adopts_the_row_an_earlier_one_left(): void
+    {
+        config(['customer_identity.dev_login' => true]);
+        // What an earlier click left behind after the emulator was restarted with a new
+        // uid. Email is unique, so an insert would answer 500 on the second click of a
+        // button that worked the first time.
+        DB::table('customers')->insert(['public_id' => (string) Str::ulid(),
+            'firebase_project_id' => 'an-earlier-project', 'firebase_uid' => 'an-earlier-uid',
+            'email' => 'dev-customer@local.test', 'mobile' => '201000000001', 'status' => 'active',
+            'version' => 1, 'auth_version' => 1, 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->postJson('/api/v1/auth/dev-login')->assertOk();
+
+        $rows = DB::table('customers')->where('email', 'dev-customer@local.test')->get();
+        self::assertCount(1, $rows, 'the sign-in adopts the row instead of inserting a second one');
+        self::assertSame(DevLoginFirebaseAuth::UID, $rows[0]->firebase_uid);
         $this->getJson('/api/v1/me')->assertOk();
     }
 
