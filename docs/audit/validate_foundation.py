@@ -66,6 +66,13 @@ for record in records:
                 assert "DR-F07-PO-001" in overlay
             else:
                 assert "DR-F07-PROC-001" in overlay
+# Every row's recorded sourceLine is resolved from the document that carries it, so
+# a row that moves without the index moving with it fails here instead of sending a
+# reader to a neighbouring row.
+from source_lines import stale  # noqa: E402
+
+drifted = stale(index)
+assert drifted == [], f"{len(drifted)} index row(s) point at the wrong source line: {drifted[:5]}"
 assert len(rows) == len({row[0] for row in rows}) == len({row[1:3] for row in rows}) == 277
 assert len(list((ROOT / ".agents/rules").rglob("*.md"))) == 18
 assert len(list((ROOT / ".agents/skills").rglob("SKILL.md"))) == 21

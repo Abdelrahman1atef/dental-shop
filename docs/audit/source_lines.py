@@ -1,0 +1,102 @@
+"""Where each operation-index row's source line actually is.
+
+The index records a `sourceLine` for every operation. A row that comes from the
+approved API document points at its row there; a row that comes from a controlled
+delta points at the line in that delta which declares it. Rows move whenever either
+document is edited, so the number is derived here rather than trusted, and both the
+sync script and the foundation gate read this one definition.
+"""
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+S02 = ROOT / "docs/02_API_Design_and_Rules_APPROVED.md"
+INDEX = ROOT / "docs/architecture/api-operation-index.json"
+ROW = re.compile(r"^\| (F\d\d-API-\d+) `")
+ANY = re.compile(r"\bF\d\d-API-\d+\b")
+
+
+def s02_lines() -> dict[str, int]:
+    """The line each operation's own table row sits on."""
+    lines: dict[str, int] = {}
+    for number, line in enumerate(S02.read_text(encoding="utf-8-sig").splitlines(), 1):
+        match = ROW.match(line)
+        if match:
+            lines.setdefault(match.group(1), number)
+
+    return lines
+
+
+def delta_lines(relative: str) -> dict[str, int]:
+    """The first line that names each operation, in a controlled delta document."""
+    lines: dict[str, int] = {}
+    path = ROOT / "docs" / relative
+    for number, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
+        for operation in ANY.findall(line):
+            lines.setdefault(operation, number)
+
+    return lines
+
+
+def path_lines(relative: str) -> dict[str, int]:
+    """The first line that declares each operation's path, for rows named by path.
+
+    Some controlled rows carry no operation id in their overlay: IDENTITY-02
+    declares the endpoint by method and path and the index row is the only place
+    the id exists, so the path is what locates it there.
+    """
+    lines: dict[str, int] = {}
+    path = ROOT / "docs" / relative
+    for number, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
+        for match in re.findall(r"`((?:GET|POST|PUT|PATCH|DELETE) (/\S+))`", line):
+            lines.setdefault(match[1], number)
+
+    return lines
+
+
+def resolve(record: dict) -> tuple[int | None, str]:
+    """The line a row sits on, and which document it was found in."""
+    operation = record["operationId"]
+    source = record.get("controlledSource")
+    # A controlled row usually still has its own row in the approved document; the
+    # overlay adds behaviour, it does not move the row. Only an operation that S02
+    # does not carry is located in its delta.
+    in_s02 = s02_lines().get(operation)
+    if in_s02 is not None:
+        return in_s02, S02.name
+    if source is None:
+        return None, S02.name
+    by_id = delta_lines(source)
+    if operation in by_id:
+        return by_id[operation], source
+    return path_lines(source).get(record["path"]), source
+
+
+def stale(index: dict) -> list[tuple[str, int, int, str]]:
+    """Every row whose recorded line is not the line it sits on.
+
+    Returns (operationId, recorded, actual, source) for each, so a caller can print
+    the whole story instead of a count.
+    """
+    found = []
+    for record in index["operations"]:
+        actual, label = resolve(record)
+        if actual is None:
+            raise SystemExit(f"{record['operationId']} is in the index and neither its id nor its path is in {label}")
+        recorded = record.get("sourceLine")
+        if recorded != actual:
+            found.append((record["operationId"], int(recorded or 0), actual, label))
+
+    return found
+
+
+def resolved(index: dict) -> dict[str, int]:
+    """The line each row should record, resolved once for a whole index."""
+    out: dict[str, int] = {}
+    for record in index["operations"]:
+        actual, label = resolve(record)
+        if actual is None:
+            raise SystemExit(f"{record['operationId']} is in the index and neither its id nor its path is in {label}")
+        out[record["operationId"]] = actual
+
+    return out
