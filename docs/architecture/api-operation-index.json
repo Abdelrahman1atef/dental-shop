@@ -3224,7 +3224,7 @@
       "guardsAndTraceability": "DR-F02-DRAFT-002 private same-origin JPEG/PNG preview; owner normal MFA, explicit catalog grant, SKU/media linkage, private no-store/nosniff.",
       "disposition": "controlled",
       "controlledSource": "development/F02_DRAFT_CATALOG_DESIGN_PROPOSED.md",
-      "sourceLine": 106
+      "sourceLine": 144
     },
     {
       "operationId": "F14-API-034",
