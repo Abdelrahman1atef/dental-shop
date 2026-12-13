@@ -1174,6 +1174,11 @@ final class AdminIdentityMySqlTest extends TestCase
         $this->owner();
         self::assertSame([], array_values(array_diff(AdminIdentity::OWNER_SECURITY_REVIEW, $this->ownerCodes())),
             'bootstrap() must grant every security review operation.');
+        // The panel is offered only when the session can actually make the call: the review sits with PERM-20
+        // and needs F14-API-018, so losing that grant has to take the panel away with it.
+        self::assertTrue($this->exchange('GET', self::BASE.'/me')->assertOk()
+            ->json('data.owner_security_access.security_review'),
+            'An owner holding the review grants must be offered the security review panel.');
         $path = self::BASE.'/security-reviews';
         $id = (string) $this->exchange('POST', $path, ['review_date' => '2026-12-10'],
             ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertCreated()->json('data.id');
@@ -1182,6 +1187,9 @@ final class AdminIdentityMySqlTest extends TestCase
         // Every one of the four operations refuses rather than half-working once the codes are gone. The helper
         // re-reads the role before each refusal, so an assertion cannot pass by running before the setup.
         $withheld = $this->withholdSecurityReviewCodes();
+        self::assertFalse($this->exchange('GET', self::BASE.'/me')->assertOk()
+            ->json('data.owner_security_access.security_review'),
+            'Without the review grants the panel must not be offered, or it shows a screen the server refuses.');
         $this->assertGrantRefusal('GET', $path, $withheld);
         $this->assertGrantRefusal('GET', $path.'/'.$id, $withheld);
         $this->assertGrantRefusal('POST', $path, $withheld, ['review_date' => '2026-12-09'],
