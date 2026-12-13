@@ -77,7 +77,9 @@ it("lists the reviews the server returned, and opens one by its id", async () =>
 
   expect((await screen.findAllByText(/2026-12-13/)).length).toBeGreaterThan(0);
   expect(screen.getAllByText(/escalated/).length).toBeGreaterThan(0);
-  expect(screen.getAllByRole("button", { name: "Open review" })).toHaveLength(2);
+  expect(screen.getAllByRole("button", { name: "Open review" })).toHaveLength(
+    2,
+  );
   fireEvent.click(screen.getAllByRole("button", { name: "Open review" })[1]!);
 
   // The detail is asked for by the id the list returned, and nothing else.
@@ -110,7 +112,9 @@ it("says an escalation is queued and not delivered, because nothing delivers it"
   ).toBeTruthy();
   expect(screen.getByText("queued")).toBeTruthy();
   // Nothing offers to complete a review the server already escalated.
-  expect(screen.queryByRole("button", { name: "Mark the review complete" })).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "Mark the review complete" }),
+  ).toBeNull();
 });
 
 it("records a review under one key, and names the review flow's own conflicts", async () => {
@@ -158,11 +162,15 @@ it("records a review under one key, and names the review flow's own conflicts", 
   expect(keys).toHaveLength(1);
   expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
 
-  fireEvent.click(screen.getByRole("button", { name: "Mark the review complete" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Mark the review complete" }),
+  );
 
   // The conflict is named from the code the flow returned, not described by analogy.
   expect(
-    await screen.findByText(/That key was already used for a different request/),
+    await screen.findByText(
+      /That key was already used for a different request/,
+    ),
   ).toBeTruthy();
 });
 
@@ -194,7 +202,9 @@ it("reopens a review that changed under it rather than retrying blindly", async 
   render(<SecurityReviewPanel />);
   fireEvent.click(screen.getByRole("button", { name: "Load the reviews" }));
   fireEvent.click(await screen.findByRole("button", { name: "Open review" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Mark the review complete" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Mark the review complete" }),
+  );
 
   expect(
     await screen.findByText(/This review changed while you were looking at it/),

@@ -228,7 +228,9 @@ export function SecurityReviewPanel({
   }
 
   return (
-    <section aria-label={t("Daily security review", "المراجعة الأمنية اليومية")}>
+    <section
+      aria-label={t("Daily security review", "المراجعة الأمنية اليومية")}
+    >
       <h3 className="admin-section-title">
         {t("Daily security review", "المراجعة الأمنية اليومية")}
       </h3>
@@ -316,10 +318,7 @@ export function SecurityReviewPanel({
           />
         </label>
         <label>
-          {t(
-            "Suspicious event id (optional)",
-            "معرّف الحدث المشتبه (اختياري)",
-          )}
+          {t("Suspicious event id (optional)", "معرّف الحدث المشتبه (اختياري)")}
           <input
             value={eventId}
             inputMode="numeric"
