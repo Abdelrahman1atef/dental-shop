@@ -14,6 +14,12 @@ use Illuminate\Support\Facades\DB;
  * Both are append-only: a correction is another row that names what it corrects, never an edit of a figure somebody
  * already reported. That is why neither carries a version column.
  *
+ * Each table has two keys with two jobs. `operation_key` records which request wrote the row, so it carries ids and the
+ * request's own idempotency key and never the text an admin typed: the column is ascii, and a cost type written in
+ * Arabic would fail the insert instead of recording the cost. The uniqueness of the fact itself is a separate unique
+ * index on the columns that identify it - (shipment_id, cost_type) and (expense_type, incurred_on) - which compares under
+ * the column's collation, so the same expense typed in another case is the same expense.
+ *
  * `F11-API-006` names a `delivery_attempt_id`, and there is no delivery-attempts table in this schema - `F05-API-013`
  * is not built. The column is deliberately absent rather than a nullable integer with no foreign key: a column that
  * points at nothing is a column somebody will fill with a number that means nothing.
@@ -35,6 +41,7 @@ return new class extends Migration
               recorded_by BIGINT UNSIGNED NOT NULL,
               operation_key VARCHAR(120) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
               UNIQUE KEY shipment_costs_operation_unique (operation_key),
+              UNIQUE KEY shipment_costs_shipment_type (shipment_id,cost_type),
               KEY shipment_costs_shipment (shipment_id,id),
               FOREIGN KEY (shipment_id) REFERENCES shipments(id) ON DELETE RESTRICT,
               FOREIGN KEY (evidence_id) REFERENCES document_evidence(id) ON DELETE RESTRICT,
@@ -57,6 +64,7 @@ return new class extends Migration
               recorded_by BIGINT UNSIGNED NOT NULL,
               operation_key VARCHAR(120) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
               UNIQUE KEY operating_expenses_operation_unique (operation_key),
+              UNIQUE KEY operating_expenses_type_day (expense_type,incurred_on),
               KEY operating_expenses_incurred (incurred_on,id),
               FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE RESTRICT,
               FOREIGN KEY (evidence_id) REFERENCES document_evidence(id) ON DELETE RESTRICT,

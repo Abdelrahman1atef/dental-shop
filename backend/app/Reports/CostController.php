@@ -7,6 +7,7 @@ use App\Identity\AdminIdentity;
 use App\Identity\IdentityInput;
 use App\Inventory\AdminReadBoundary;
 use App\Purchasing\PurchasingAuthorization;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -67,7 +68,7 @@ final class CostController
         $key = $this->key($request);
         [$user] = $this->authorization->authorize($request, 'F11-API-006', self::COST_WRITE);
         $result = app(IdempotencyGuard::class)->run('admin:'.$user->id, 'F11-API-006', $key, ['input' => $input],
-            'shipment_cost', fn (): array => $this->writeShipmentCost($input, (string) $user->id));
+            'shipment_cost', fn (): array => $this->writeShipmentCost($input, (string) $user->id, $key));
 
         return response()->json($result['body'], $result['status'])->header('Cache-Control', 'no-store');
     }
@@ -107,7 +108,7 @@ final class CostController
         $key = $this->key($request);
         [$user] = $this->authorization->authorize($request, 'F11-API-008', self::COST_WRITE);
         $result = app(IdempotencyGuard::class)->run('admin:'.$user->id, 'F11-API-008', $key, ['input' => $input],
-            'operating_expense', fn (): array => $this->writeExpense($input, (string) $user->id));
+            'operating_expense', fn (): array => $this->writeExpense($input, (string) $user->id, $key));
 
         return response()->json($result['body'], $result['status'])->header('Cache-Control', 'no-store');
     }
@@ -116,22 +117,33 @@ final class CostController
      * @param  array{shipment_id: string, cost_type: string, amount: ?string, evidence_id: ?string}  $input
      * @return array{body: array, status: int, result_id: string, etag: string}
      */
-    private function writeShipmentCost(array $input, string $actorId): array
+    private function writeShipmentCost(array $input, string $actorId, string $requestKey): array
     {
         $shipment = DB::table('shipments')->where('id', $input['shipment_id'])->lockForUpdate()->first();
         abort_unless($shipment !== null, 404);
-        if ($input['amount'] !== null) {
+        // The receipt is checked whenever one is named, not only when the amount is known: another admin's document is
+        // not this admin's to attach to anything, and an id that does not exist has to answer 422 here rather than
+        // reach the foreign key as a server error.
+        if ($input['amount'] !== null || $input['evidence_id'] !== null) {
             $this->assertEvidence($input['evidence_id'], $actorId);
         }
-        // One row per shipment, cost type and evidence-free retry: the key is deterministic so a duplicate cannot slip
-        // past the unique index, and a genuine second cost of the same type needs its own distinguishing evidence.
-        $operationKey = 'F11-006:'.$shipment->id.':'.mb_strtolower($input['cost_type']);
-        if (DB::table('shipment_costs')->where('operation_key', $operationKey)->exists()) {
+        // A cost type is the identity of the fact, so a second one for the same shipment is the same cost recorded
+        // twice. The read answers the ordinary case and the unique index on (shipment_id, cost_type) answers the race;
+        // the index compares under the column's collation, so a type typed in another case is the same type.
+        if (DB::table('shipment_costs')->where('shipment_id', $shipment->id)
+            ->where('cost_type', $input['cost_type'])->exists()) {
             $this->error(409, 'INVALID_STATE_TRANSITION');
         }
-        DB::table('shipment_costs')->insert(['created_at' => now(), 'shipment_id' => (string) $shipment->id,
-            'cost_type' => $input['cost_type'], 'amount' => $input['amount'], 'evidence_id' => $input['evidence_id'],
-            'recorded_by' => $actorId, 'operation_key' => $operationKey]);
+        // The key carries ids and the request's own idempotency key, never the text an admin typed: the column is
+        // ascii, so a cost type written in Arabic would fail the insert instead of recording the cost.
+        $operationKey = 'F11-006:'.$requestKey.':'.$shipment->id;
+        try {
+            DB::table('shipment_costs')->insert(['created_at' => now(), 'shipment_id' => (string) $shipment->id,
+                'cost_type' => $input['cost_type'], 'amount' => $input['amount'], 'evidence_id' => $input['evidence_id'],
+                'recorded_by' => $actorId, 'operation_key' => $operationKey]);
+        } catch (QueryException $exception) {
+            $this->duplicate($exception);
+        }
         $id = (string) DB::scalar('SELECT CAST(LAST_INSERT_ID() AS CHAR)');
         $this->audit($actorId, 'reporting.shipment_cost_recorded', $id, ['shipment_id' => (string) $shipment->id]);
         $row = DB::table('shipment_costs')->where('id', $id)->first();
@@ -144,27 +156,43 @@ final class CostController
      * @param  array{expense_type: string, classification: string, order_id: ?string, amount: string, incurred_on: string, evidence_id: string}  $input
      * @return array{body: array, status: int, result_id: string, etag: string}
      */
-    private function writeExpense(array $input, string $actorId): array
+    private function writeExpense(array $input, string $actorId, string $requestKey): array
     {
         if ($input['order_id'] !== null) {
             abort_unless(DB::table('orders')->where('id', $input['order_id'])->exists(), 404);
         }
         $this->assertEvidence($input['evidence_id'], $actorId);
-        // Deterministic again: one expense of a type on a day, so a retry with a fresh key cannot double the month.
-        $operationKey = 'F11-008:'.$input['expense_type'].':'.$input['incurred_on'];
-        if (DB::table('operating_expenses')->where('operation_key', $operationKey)->exists()) {
+        // The same two layers as a shipment cost: the read for the ordinary case, the unique index on
+        // (expense_type, incurred_on) for the race, and the collation deciding that "Rent" and "rent" are one expense.
+        if (DB::table('operating_expenses')->where('expense_type', $input['expense_type'])
+            ->where('incurred_on', $input['incurred_on'])->exists()) {
             $this->error(409, 'INVALID_STATE_TRANSITION');
         }
-        DB::table('operating_expenses')->insert(['created_at' => now(), 'expense_type' => $input['expense_type'],
-            'classification' => $input['classification'], 'order_id' => $input['order_id'], 'amount' => $input['amount'],
-            'incurred_on' => $input['incurred_on'], 'evidence_id' => $input['evidence_id'], 'recorded_by' => $actorId,
-            'operation_key' => $operationKey]);
+        $operationKey = 'F11-008:'.$requestKey.':'.$input['incurred_on'];
+        try {
+            DB::table('operating_expenses')->insert(['created_at' => now(), 'expense_type' => $input['expense_type'],
+                'classification' => $input['classification'], 'order_id' => $input['order_id'],
+                'amount' => $input['amount'], 'incurred_on' => $input['incurred_on'],
+                'evidence_id' => $input['evidence_id'], 'recorded_by' => $actorId, 'operation_key' => $operationKey]);
+        } catch (QueryException $exception) {
+            $this->duplicate($exception);
+        }
         $id = (string) DB::scalar('SELECT CAST(LAST_INSERT_ID() AS CHAR)');
         $this->audit($actorId, 'reporting.expense_recorded', $id, ['expense_type' => $input['expense_type']]);
         $row = DB::table('operating_expenses')->where('id', $id)->first();
 
         return ['body' => ['status' => true, 'message' => '', 'data' => CostProjection::expense($row)],
             'status' => 201, 'result_id' => $id, 'etag' => ''];
+    }
+
+    private function duplicate(QueryException $exception): void
+    {
+        // 1062 is the unique index saying this fact is already recorded. It reaches here only when two requests passed
+        // the read above together, and a 500 would blame the caller for a race the API handled.
+        if (($exception->errorInfo[1] ?? null) === 1062) {
+            $this->error(409, 'INVALID_STATE_TRANSITION');
+        }
+        throw $exception;
     }
 
     private function assertEvidence(?string $evidenceId, string $actorId): void
@@ -196,10 +224,14 @@ final class CostController
             abort_unless(is_string($amount) && preg_match('/\A(?:0|[1-9][0-9]{0,11})\.[0-9]{2}\z/', $amount) === 1, 422);
         }
         $evidence = $body['evidence_id'] ?? null;
+        if ($evidence !== null) {
+            // A receipt id that is not an id is a bad request, not a missing resource: the caller has to fix the body,
+            // and a 404 here would send them looking for a document they never named.
+            abort_unless(is_string($evidence) && preg_match('/\A[1-9]\d{0,19}\z/', $evidence) === 1, 422);
+        }
 
         return ['shipment_id' => $this->decimalId((string) ($body['shipment_id'] ?? '')),
-            'cost_type' => trim($type), 'amount' => $amount,
-            'evidence_id' => $evidence === null ? null : $this->decimalId((string) $evidence)];
+            'cost_type' => trim($type), 'amount' => $amount, 'evidence_id' => $evidence];
     }
 
     /** @return array{expense_type: string, classification: string, order_id: ?string, amount: string, incurred_on: string, evidence_id: string} */
@@ -215,12 +247,18 @@ final class CostController
         abort_unless(in_array($classification, ['fixed', 'variable', 'unclassified'], true), 422);
         abort_unless(is_string($amount) && preg_match('/\A[1-9][0-9]{0,11}\.[0-9]{2}\z/', $amount) === 1, 422);
         abort_unless(is_string($incurred) && preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $incurred) === 1, 422);
-        abort_if(new \DateTimeImmutable($incurred) > new \DateTimeImmutable('tomorrow'), 422);
+        // Today is the last day an expense can be dated. Compared against today and not tomorrow, because tomorrow is
+        // the first date the shop has not incurred yet, and a budget in this record reads as money already spent.
+        abort_if(new \DateTimeImmutable($incurred) > new \DateTimeImmutable('today'), 422);
         $orderId = $body['order_id'] ?? null;
+        $evidence = $body['evidence_id'] ?? null;
+        // An expense always has a receipt, so a missing or malformed one is a bad request through the body rather than
+        // a 404 through the id parser.
+        abort_unless(is_string($evidence) && preg_match('/\A[1-9]\d{0,19}\z/', $evidence) === 1, 422);
 
         return ['expense_type' => trim($type), 'classification' => $classification,
             'order_id' => $orderId === null ? null : $this->decimalId((string) $orderId), 'amount' => $amount,
-            'incurred_on' => $incurred, 'evidence_id' => $this->decimalId((string) ($body['evidence_id'] ?? ''))];
+            'incurred_on' => $incurred, 'evidence_id' => $evidence];
     }
 
     private function key(Request $request): string

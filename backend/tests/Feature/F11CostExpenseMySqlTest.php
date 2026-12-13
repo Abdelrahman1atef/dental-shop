@@ -94,8 +94,9 @@ final class F11CostExpenseMySqlTest extends TestCase
         $this->exchange('POST', self::BASE.'/shipment-costs', $body, ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])
             ->assertCreated();
 
-        // A fresh key and a different figure is a correction attempt, not a retry: the deterministic key refuses it, so
-        // a month's costs cannot be doubled by a client that retries with new keys.
+        // A fresh key and a different figure is a correction attempt, not a retry: the unique index on
+        // (shipment_id, cost_type) refuses it, so a month's costs cannot be doubled by a client that retries with new
+        // keys.
         $this->exchange('POST', self::BASE.'/shipment-costs', ['amount' => '90.00'] + $body,
             ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertStatus(409);
         self::assertSame(1, DB::table('shipment_costs')->count());
@@ -129,22 +130,67 @@ final class F11CostExpenseMySqlTest extends TestCase
 
     public function test_an_expense_needs_its_own_receipt(): void
     {
-        $other = (string) DB::table('admin_users')->insertGetId(['username' => 'other-'.Str::lower(Str::random(8)),
-            'display_name' => 'Another Admin', 'password_hash' => password_hash(self::PASSWORD, PASSWORD_ARGON2ID),
-            'status' => 'active', 'version' => 1, 'auth_version' => 1, 'mfa_initialized_at' => now(),
-            'created_at' => now(), 'updated_at' => now()]);
-        $foreign = (string) DB::table('document_evidence')->insertGetId(['created_at' => now(),
-            'storage_key' => 'procurement/expense/'.Str::uuid(), 'sha256' => hash('sha256', 'receipt'),
-            'mime_type' => 'image/png', 'byte_size' => 8, 'document_type' => 'expense_evidence',
-            'original_name' => 'receipt.png', 'provided_by_admin_id' => $other, 'provided_by_customer_id' => null,
-            'source_label' => 'synthetic']);
+        [$other, $foreign] = $this->foreignReceipt();
 
         $this->exchange('POST', self::BASE.'/operating-expenses', ['expense_type' => 'rent', 'classification' => 'fixed',
             'amount' => '3000.00', 'incurred_on' => now()->toDateString(), 'evidence_id' => $foreign],
             ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertStatus(422);
         self::assertSame(0, DB::table('operating_expenses')->count());
-        DB::table('document_evidence')->where('id', $foreign)->delete();
-        DB::table('admin_users')->where('id', $other)->delete();
+        $this->dropForeignReceipt($other, $foreign);
+    }
+
+    public function test_a_null_amount_cost_still_has_to_name_its_own_receipt(): void
+    {
+        [$other, $foreign] = $this->foreignReceipt();
+
+        // No amount, so nothing has to be proved - but a document is still named, and naming another admin's document is
+        // not something an unknown amount makes acceptable. The body check answers before the foreign key does.
+        $this->exchange('POST', self::BASE.'/shipment-costs', ['shipment_id' => $this->shipmentId,
+            'cost_type' => 'courier_fee', 'amount' => null, 'evidence_id' => $foreign],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertStatus(422);
+        // An id that does not exist is the caller's mistake too: 422, not a server error from the foreign key.
+        $this->exchange('POST', self::BASE.'/shipment-costs', ['shipment_id' => $this->shipmentId,
+            'cost_type' => 'courier_fee', 'amount' => null, 'evidence_id' => '999999999'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertStatus(422);
+        self::assertSame(0, DB::table('shipment_costs')->count());
+        $this->dropForeignReceipt($other, $foreign);
+    }
+
+    public function test_an_expense_without_a_receipt_is_a_bad_request_not_a_missing_one(): void
+    {
+        // The receipt is required, so its absence is a body the caller has to fix. Answering 404 would send them looking
+        // for a document they never named.
+        $this->exchange('POST', self::BASE.'/operating-expenses', ['expense_type' => 'rent', 'classification' => 'fixed',
+            'amount' => '3000.00', 'incurred_on' => now()->toDateString()],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertStatus(422);
+        $this->exchange('POST', self::BASE.'/operating-expenses', ['expense_type' => 'rent', 'classification' => 'fixed',
+            'amount' => '3000.00', 'incurred_on' => now()->toDateString(), 'evidence_id' => 'not-an-id'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertStatus(422);
+        self::assertSame(0, DB::table('operating_expenses')->count());
+    }
+
+    public function test_an_expense_dated_in_the_future_is_refused(): void
+    {
+        // Tomorrow is the boundary, and it is the date that used to pass: a cost the shop has not incurred yet is a
+        // budget, and a budget in this record would be counted as money already spent.
+        $this->exchange('POST', self::BASE.'/operating-expenses', ['expense_type' => 'rent', 'classification' => 'fixed',
+            'amount' => '3000.00', 'incurred_on' => now()->addDay()->toDateString(), 'evidence_id' => $this->evidenceId],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertStatus(422);
+        self::assertSame(0, DB::table('operating_expenses')->count());
+    }
+
+    public function test_one_expense_type_is_one_row_a_day_whatever_its_case(): void
+    {
+        $body = ['expense_type' => 'Rent', 'classification' => 'fixed', 'amount' => '3000.00',
+            'incurred_on' => now()->toDateString(), 'evidence_id' => $this->evidenceId];
+        $this->exchange('POST', self::BASE.'/operating-expenses', $body,
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+
+        // The comparison is the column's collation, not the bytes: the same expense typed in another case is the same
+        // expense, and the unique index on (expense_type, incurred_on) enforces what this read applies.
+        $this->exchange('POST', self::BASE.'/operating-expenses', ['expense_type' => 'rent'] + $body,
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertStatus(409);
+        self::assertSame(1, DB::table('operating_expenses')->count());
     }
 
     /**
@@ -194,6 +240,28 @@ final class F11CostExpenseMySqlTest extends TestCase
         }
 
         return $response;
+    }
+
+    /** @return array{0: string, 1: string} */
+    private function foreignReceipt(): array
+    {
+        $other = (string) DB::table('admin_users')->insertGetId(['username' => 'other-'.Str::lower(Str::random(8)),
+            'display_name' => 'Another Admin', 'password_hash' => password_hash(self::PASSWORD, PASSWORD_ARGON2ID),
+            'status' => 'active', 'version' => 1, 'auth_version' => 1, 'mfa_initialized_at' => now(),
+            'created_at' => now(), 'updated_at' => now()]);
+        $foreign = (string) DB::table('document_evidence')->insertGetId(['created_at' => now(),
+            'storage_key' => 'procurement/expense/'.Str::uuid(), 'sha256' => hash('sha256', 'receipt'),
+            'mime_type' => 'image/png', 'byte_size' => 8, 'document_type' => 'expense_evidence',
+            'original_name' => 'receipt.png', 'provided_by_admin_id' => $other, 'provided_by_customer_id' => null,
+            'source_label' => 'synthetic']);
+
+        return [$other, $foreign];
+    }
+
+    private function dropForeignReceipt(string $other, string $foreign): void
+    {
+        DB::table('document_evidence')->where('id', $foreign)->delete();
+        DB::table('admin_users')->where('id', $other)->delete();
     }
 
     private function fixture(): void
