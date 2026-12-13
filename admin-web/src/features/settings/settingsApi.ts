@@ -148,14 +148,18 @@ export const storefrontContentDocument = storefrontText.extend({
 /**
  * The content variant of F14-API-042: one locale, the blocks being written.
  *
- * `trust` may be absent, and that is not the same as null: absent keeps the rows the
- * server holds, null replaces them with the built-in strip. Sending the list on a
- * save that only touched the hero would turn our defaults into his rows.
+ * `trust` may be absent, and that is not the same as empty: absent keeps the rows the
+ * server holds, an empty list is how the strip is cleared. A null is refused, because
+ * the server's list has to be a list. Sending the list on a save that only touched the
+ * hero would turn our defaults into his rows.
  */
 export const contentPatch = z.strictObject({
   content: z.object({
     hero: storefrontContentBlock.shape.hero.optional(),
-    trust: storefrontContentBlock.shape.trust.optional(),
+    // Not nullable: the server requires a list when the key is present.
+    trust: z
+      .array(z.object({ title: z.string(), subtitle: z.string() }))
+      .optional(),
     topbar: storefrontContentBlock.shape.topbar.optional(),
     footer: storefrontContentBlock.shape.footer.optional(),
   }),

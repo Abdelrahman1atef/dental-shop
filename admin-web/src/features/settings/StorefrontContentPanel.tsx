@@ -27,7 +27,7 @@ export type StoredContent = {
     cta_label: string | null;
   };
   /** Absent when the list was not edited: the server keeps the rows it holds. */
-  trust?: { title: string; subtitle: string }[] | null;
+  trust?: { title: string; subtitle: string }[];
   topbar: { phone: string | null; hours: string | null; notice: string | null };
   footer: { note: string | null };
 };
