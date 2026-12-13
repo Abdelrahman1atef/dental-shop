@@ -124,14 +124,18 @@ final class F14OwnerSettingsGrantMySqlTest extends TestCase
 
         // A SKU that sells out keeps its place in his list and says so, rather than
         // disappearing from a list he curated.
-        DB::table('skus')->where('public_id', $second['sku_public_id'])->update(['in_stock' => false]);
+        // Stock is not a column on the SKU: the lot's released balance is what "in
+        // stock" means, so this empties the lot rather than flipping a field that does
+        // not exist.
+        DB::table('stock_balances')->where('sku_id', $second['id'])->update(['released_qty' => 0]);
         $after = $this->exchange('GET', self::BASE.'/settings/storefront-text')->assertOk();
         self::assertSame($second['sku_public_id'], $after->json('data.popular.skus.0.sku_public_id'));
         self::assertSame('sold_out', $after->json('data.popular.skus.0.state'));
 
         // An unpublished SKU also keeps its place, with its own state.
+        DB::table('stock_balances')->where('sku_id', $second['id'])->update(['released_qty' => 40]);
         DB::table('skus')->where('public_id', $second['sku_public_id'])
-            ->update(['in_stock' => true, 'publication_status' => 'draft']);
+            ->update(['publication_status' => 'draft']);
         self::assertSame('unpublished', $this->exchange('GET', self::BASE.'/settings/storefront-text')
             ->assertOk()->json('data.popular.skus.0.state'));
 
@@ -172,7 +176,7 @@ final class F14OwnerSettingsGrantMySqlTest extends TestCase
             ['popular' => ['mode' => $mode, 'skus' => $skus]], ['HTTP_IF_MATCH' => $etag]);
     }
 
-    /** @return array{0:array{sku_public_id:string,sku_code:string},1:array{sku_public_id:string,sku_code:string}} */
+    /** @return array{0:array{sku_public_id:string,sku_code:string,id:string},1:array{sku_public_id:string,sku_code:string,id:string}} */
     private function twoPublishedSkus(): array
     {
         $category = (string) DB::table('categories')->insertGetId(['name_ar' => 'تصنيف', 'name_en' => 'Synthetic',
@@ -184,12 +188,22 @@ final class F14OwnerSettingsGrantMySqlTest extends TestCase
             DB::table('skus')->insert(['public_id' => $publicId, 'sku_code' => $code,
                 'category_id' => $category, 'name_ar' => 'صنف '.$index, 'name_en' => 'Synthetic '.$index,
                 'description_ar' => null, 'description_en' => null, 'brand' => null, 'shade' => null,
-                'pack_variant' => 'box', 'pack_units' => null, 'tracking_mode' => 'untracked',
+                'pack_variant' => 'box', 'pack_units' => null, 'tracking_mode' => 'batch',
                 'expiry_required' => false, 'min_remaining_days' => null, 'low_stock_threshold' => null,
                 'near_expiry_days' => null, 'publication_status' => 'published', 'current_price' => '185.00',
-                'currency' => 'EGP', 'in_stock' => true, 'version' => 1, 'seed_batch' => 'test-batch',
+                'currency' => 'EGP', 'version' => 1, 'seed_batch' => 'test-batch',
                 'created_at' => now(), 'updated_at' => now()]);
-            $picked[] = ['sku_public_id' => $publicId, 'sku_code' => $code];
+            $id = (string) DB::table('skus')->where('public_id', $publicId)->value('id');
+            // Batch-tracked with a lot and a balance row: the shape the rest of the suite
+            // uses, and the only shape whose stock the catalogue can answer at all.
+            $lotId = (string) DB::table('lots')->insertGetId(['created_at' => now(), 'updated_at' => now(),
+                'sku_id' => $id, 'internal_code' => 'LOT-'.strtoupper(bin2hex(random_bytes(5))),
+                'manufacturer_lot' => 'M-'.strtoupper(bin2hex(random_bytes(3))), 'expiry_date' => null,
+                'manufactured_date' => null, 'blocked' => 0, 'block_reason' => null, 'version' => 1]);
+            DB::table('stock_balances')->insert(['created_at' => now(), 'updated_at' => now(),
+                'sku_id' => $id, 'lot_id' => $lotId, 'released_qty' => 40, 'quarantine_qty' => 0,
+                'blocked_qty' => 0, 'reserved_qty' => 0, 'version' => 1]);
+            $picked[] = ['sku_public_id' => $publicId, 'sku_code' => $code, 'id' => $id];
         }
 
         return [$picked[0], $picked[1]];

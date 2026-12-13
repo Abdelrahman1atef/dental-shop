@@ -135,7 +135,8 @@ final class StorefrontTextProjection
         $ids = array_values(array_filter(array_map(static fn (object $row): ?int => $row->sku_id === null
             ? null : (int) $row->sku_id, $rows)));
         $skus = $ids === [] ? collect() : DB::table('skus')->whereIn('id', $ids)
-            ->get(['id', 'public_id', 'sku_code', 'name_ar', 'name_en', 'publication_status', 'current_price', 'in_stock'])
+            ->get(['id', 'public_id', 'sku_code', 'name_ar', 'name_en', 'publication_status', 'current_price',
+                'tracking_mode'])
             ->keyBy(static fn (object $row): string => (string) $row->id);
 
         $items = [];
@@ -143,8 +144,10 @@ final class StorefrontTextProjection
             $sku = $row->sku_id === null ? null : $skus->get((string) $row->sku_id);
             $state = 'missing';
             if ($sku !== null) {
-                $state = $sku->publication_status !== 'published' || $sku->current_price === null
-                    ? 'unpublished' : ($sku->in_stock ? 'available' : 'sold_out');
+                // "In stock" is derived from the lots and their balances, never from a column on
+                // the SKU, so this asks the catalogue's own rule instead of re-deriving it.
+                $state = PublicCatalogProjection::purchasable($sku) === false
+                    ? 'unpublished' : (PublicCatalogProjection::inStockFor($sku) ? 'available' : 'sold_out');
             }
             // The code is the snapshot taken when he picked it, so a deleted SKU still reads as the entry he
             // made rather than as an empty row.

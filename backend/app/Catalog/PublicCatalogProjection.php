@@ -332,6 +332,17 @@ final class PublicCatalogProjection
             AND skus.publication_status = 'published' AND skus.current_price IS NOT NULL)";
     }
 
+    /**
+     * The same stock answer `sku()` publishes, for a caller that holds the SKU row and
+     * needs only this: a screen that shows whether a picked item can be sold must not
+     * re-derive "in stock" from columns, because there is no such column and a second
+     * derivation would drift from this one.
+     */
+    public static function inStockFor(object $row): bool
+    {
+        return self::inStock($row);
+    }
+
     private static function inStock(object $row): bool
     {
         if ($row->tracking_mode !== 'batch') {
