@@ -916,17 +916,70 @@ final class ProcurementQuotesMySqlTest extends TestCase
             'HTTP_IDEMPOTENCY_KEY' => $newKey])->assertOk()->assertJsonPath('data.version', 2);
         self::assertSame(2, DB::table('receipt_pricing_costs')->where('receipt_line_id', $line)->count());
         self::assertSame(2, DB::table('audit_events')->where('event_type', 'receipt_pricing_cost.recorded')->where('subject_id', $line)->count());
+        $po = $this->exchange('GET', self::BASE.'/receiving/purchase-orders/'.$poId)->assertOk();
+        $second = $this->exchange('POST', self::BASE.'/receipts', ['purchase_order_id' => $poId,
+            'source_document_id' => $stage('receipt_source_document'), 'received_at' => now('UTC')->subSecond()->format('Y-m-d\TH:i:s\Z'),
+            'items' => [['po_line_id' => $poLineId, 'received_qty' => 2]]],
+            ['HTTP_IF_MATCH' => $po->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $secondLine = (string) $second->json('data.items.0.id');
+        $this->exchange('PATCH', self::BASE.'/receipt-lines/'.$secondLine.'/pricing-cost', ['unit_cost' => '115.500000',
+            'evidence_id' => $stage('receipt_pricing_cost'), 'reason' => 'Synthetic second receipt'], [
+                'HTTP_IF_MATCH' => '"receipt-cost-'.$secondLine.'-v0"', 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(),
+            ])->assertOk();
+        // Current versions only: (3 * 140.50 + 2 * 115.50) / 5 = 130.50 EGP.
         $sku = DB::table('skus')->where('id', $skuId)->first();
         $pricePath = self::BASE.'/skus/'.$sku->public_id.'/price';
         $tag = '"sku-'.$sku->public_id.'-v'.$sku->version.'"';
-        $price = $this->exchange('PATCH', $pricePath, ['price' => '140.49', 'compare_at_price' => '150.00', 'reason' => 'Synthetic price'],
+        $price = $this->exchange('PATCH', $pricePath, ['price' => '130.49', 'compare_at_price' => '150.00', 'reason' => 'Synthetic price'],
             ['HTTP_IF_MATCH' => $tag, 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertOk()
-            ->assertJsonPath('data.cost_basis.method', 'cumulative_approved_receipts')->assertJsonPath('data.cost_basis.unit_cost', '140.500000')
+            ->assertJsonPath('data.cost_basis.method', 'cumulative_approved_receipts')->assertJsonPath('data.cost_basis.unit_cost', '130.500000')
             ->assertJsonPath('data.cost_basis.below_cost', true)->assertJsonPath('data.compare_at_price', '150.00');
-        $this->exchange('PATCH', $pricePath, ['price' => '140.50', 'compare_at_price' => null, 'reason' => 'Match synthetic cost'],
+        $this->exchange('PATCH', $pricePath, ['price' => '130.50', 'compare_at_price' => null, 'reason' => 'Match synthetic cost'],
             ['HTTP_IF_MATCH' => $price->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertOk()
             ->assertJsonPath('data.cost_basis.below_cost', false)->assertJsonPath('data.compare_at_price', null);
-        $this->assertSame('140.50', (string) DB::table('skus')->where('id', $skuId)->value('current_price'));
+        $this->assertSame('130.50', (string) DB::table('skus')->where('id', $skuId)->value('current_price'));
+    }
+
+    public function test_batch_advisory_cost_weights_remaining_eligible_units_and_refuses_to_invent_missing_cost(): void
+    {
+        [$poId, $poLineId, $publicId] = $this->committedReceivingOrder(10);
+        DB::table('skus')->where('public_id', $publicId)->update(['tracking_mode' => 'batch', 'expiry_required' => true, 'min_remaining_days' => 10]);
+        $stage = fn (string $type): string => (string) $this->multipart('POST', self::BASE.'/procurement-evidence/staging',
+            ['document_type' => $type], UploadedFile::fake()->createWithContent('batch-cost-proof.pdf', self::validPdf()),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated()->json('data.id');
+        $fixtures = [];
+        foreach ([[4, 1], [6, 2]] as [$quantity, $reserved]) {
+            $po = $this->exchange('GET', self::BASE.'/receiving/purchase-orders/'.$poId)->assertOk();
+            $receipt = $this->exchange('POST', self::BASE.'/receipts', ['purchase_order_id' => $poId,
+                'source_document_id' => $stage('receipt_source_document'), 'received_at' => now('UTC')->subSecond()->format('Y-m-d\TH:i:s\Z'),
+                'items' => [['po_line_id' => $poLineId, 'received_qty' => $quantity, 'manufacturer_lot' => 'PRICE-'.$quantity,
+                    'expiry_date' => now('UTC')->addDays(20)->toDateString()]]],
+                ['HTTP_IF_MATCH' => $po->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+            $line = (string) $receipt->json('data.items.0.id');
+            $lot = (string) $receipt->json('data.items.0.lot_id');
+            $this->exchange('POST', self::BASE.'/receipts/'.$receipt->json('data.id').'/qc',
+                ['items' => [['line_id' => $line, 'quantity' => $quantity, 'result' => 'release', 'evidence_id' => $stage('qc_inspection_record')]]],
+                ['HTTP_IF_MATCH' => $receipt->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertOk();
+            DB::table('stock_balances')->where('lot_id', $lot)->update(['reserved_qty' => $reserved]);
+            $fixtures[] = [$line, $lot];
+        }
+        $saveCost = function (string $line, string $cost) use ($stage): void {
+            $this->exchange('PATCH', self::BASE.'/receipt-lines/'.$line.'/pricing-cost',
+                ['unit_cost' => $cost, 'evidence_id' => $stage('receipt_pricing_cost'), 'reason' => 'Synthetic batch cost'],
+                ['HTTP_IF_MATCH' => '"receipt-cost-'.$line.'-v0"', 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertOk();
+        };
+        $detail = self::BASE.'/skus/'.$publicId;
+        $saveCost($fixtures[0][0], '10.000000');
+        $this->exchange('GET', $detail)->assertOk()->assertJsonPath('data.cost_basis.unit_cost', null);
+        $saveCost($fixtures[1][0], '17.000000');
+        // 3 remaining at 10, and 4 remaining at 17. Received quantities would give 14.20 instead.
+        $priced = $this->exchange('GET', $detail)->assertOk()->assertJsonPath('data.cost_basis.method', 'sellable_batch_weighted')
+            ->assertJsonPath('data.cost_basis.unit_cost', '14.000000');
+        $this->exchange('PATCH', $detail.'/price', ['price' => '13.99', 'compare_at_price' => null],
+            ['HTTP_IF_MATCH' => $priced->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertOk()
+            ->assertJsonPath('data.cost_basis.below_cost', true);
+        DB::table('lots')->where('id', $fixtures[1][1])->update(['expiry_date' => now('UTC')->addDays(9)->toDateString()]);
+        $this->exchange('GET', $detail)->assertOk()->assertJsonPath('data.cost_basis.unit_cost', '10.000000')->assertJsonPath('data.cost_basis.below_cost', false);
     }
 
     public function test_owner_cannot_release_held_or_short_dated_stock_and_partial_dispositions_conserve_it(): void
