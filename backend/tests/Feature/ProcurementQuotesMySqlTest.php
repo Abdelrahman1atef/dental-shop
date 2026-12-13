@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Identity\AdminIdentity;
 use App\Purchasing\PurchaseOrderRevisionService;
 use Carbon\Carbon;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -1806,10 +1807,9 @@ final class ProcurementQuotesMySqlTest extends TestCase
                 ->assertCreated();
             $proofIds[] = (string) $proof->json('data.id');
         }
-        $now = Carbon::parse(DB::selectOne('SELECT UTC_TIMESTAMP(6) AS current_utc')->current_utc, 'UTC');
-        $times = [$now->copy()->subMilliseconds(100)->format('Y-m-d\TH:i:s.u\Z'),
-            $now->copy()->subMilliseconds(50)->format('Y-m-d\TH:i:s.u\Z')];
-        $this->assertGreaterThan(Carbon::parse($approval->decided_at, 'UTC'), Carbon::parse($times[0], 'UTC'));
+        $decided = Carbon::parse($approval->decided_at, 'UTC');
+        $times = [$decided->copy()->addMicrosecond()->format('Y-m-d\TH:i:s.u\Z'),
+            $decided->copy()->addMicroseconds(2)->format('Y-m-d\TH:i:s.u\Z')];
         $requests = [];
         foreach ($proofIds as $index => $proofId) {
             $key = (string) Str::uuid();
@@ -2463,6 +2463,14 @@ final class ProcurementQuotesMySqlTest extends TestCase
             'HTTP_X_ADMIN_CSRF' => $this->cookies[AdminIdentity::CSRF] ?? '',
             'CONTENT_TYPE' => 'multipart/form-data; boundary=synthetic-test-boundary'];
         $response = $this->call($method, $path, $fields, $this->cookies, ['file' => $file], $server);
+        if ($response->exception instanceof QueryException) {
+            // Never echo query bindings or a connection string into CI.
+            $error = $response->exception;
+            $detail = (string) ($error->errorInfo[2] ?? '');
+            preg_match("/(?:constraint|column| key) ['`]?([A-Za-z0-9_]+)['`]?/i", $detail, $identifier);
+            self::fail('Synthetic evidence SQLSTATE '.($error->errorInfo[0] ?? 'unknown').'/'.($error->errorInfo[1] ?? 'unknown')
+                .' on '.($identifier[1] ?? 'unnamed constraint').' for '.($fields['document_type'] ?? 'unspecified type'));
+        }
         $this->captureCookies($response);
 
         return $response;
