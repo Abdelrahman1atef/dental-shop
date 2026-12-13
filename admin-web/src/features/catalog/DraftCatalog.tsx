@@ -1519,6 +1519,16 @@ export function DraftCatalog({
                   <span>
                     {row.sku_code} · {ar ? row.name_ar : row.name_en} ·{" "}
                     {statusText(row.publication_status)}
+                    {row.expiry_required && row.min_remaining_days === null && (
+                      <>
+                        {" "}
+                        ·{" "}
+                        {tr(
+                          "Not sellable: minimum shelf life is missing",
+                          "غير متاح للبيع: الحد الأدنى للصلاحية غير محدد",
+                        )}
+                      </>
+                    )}
                   </span>{" "}
                   {canReadSkuDetail && (
                     <button
@@ -1535,6 +1545,15 @@ export function DraftCatalog({
               ))}
             </ul>
           )}
+          {selectedSku?.row.expiry_required &&
+            selectedSku.row.min_remaining_days === null && (
+              <p role="status">
+                {tr(
+                  "Set the minimum shelf life before stock can be released for sale.",
+                  "حدد الحد الأدنى للصلاحية قبل إتاحة المخزون للبيع.",
+                )}
+              </p>
+            )}
           {selectedSku &&
             (!canEditSku || selectedSku.row.publication_status !== "draft") && (
               <dl className="rounded border p-3">

@@ -1107,7 +1107,7 @@
       "flags": "A; I,V,G",
       "request": "`QCInput (reject/block reason required)`",
       "response": "`Canonical Receipt + version-bound qc_summary` — 200",
-      "guardsAndTraceability": "QC role PERM-09; same-role typed evidence grant when supplied; reject and quantity-block only; cumulative ≤ received; block creates exact-receipt systemic consignment protection and reclassifies released quantities once per affected balance; live release fail-closed; FR-INV-001; D-F06-QC-XOR-01",
+      "guardsAndTraceability": "QC role PERM-09; same-role typed evidence grant when supplied; release also requires the designated owner, PERM-F06-OWNER-RELEASE and typed passing-inspection evidence, no active hold and applicable SKU shelf-life; cumulative ≤ received; reject and systemic block unchanged; FR-INV-001; D-F06-QC-XOR-01",
       "sourceLine": 380
     },
     {

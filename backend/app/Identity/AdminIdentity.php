@@ -103,6 +103,8 @@ final class AdminIdentity
     public const OWNER_RECEIPT_INTAKE = ['PERM-08', 'PERM-F06-RECEIVING-PO-READ', 'PERM-F06-EVIDENCE-STAGE',
         'F06-API-004', 'F06-API-005', 'F06-API-006', 'F06-API-023', 'F14-API-034'];
 
+    public const OWNER_QC_RELEASE = ['PERM-09', 'F06-API-007', 'PERM-F06-OWNER-RELEASE'];
+
     /**
      * The cost records the reports are built from: shipment costs and operating expenses.
      *
@@ -510,7 +512,9 @@ final class AdminIdentity
         return ['read_operations' => $read, 'write_operations' => $write,
             'procurement_evidence_types' => $this->procurementEvidenceProjection($user, $mfaValid),
             'receiving_access' => ['read_operations' => $receivingRead, 'write_operations' => $receivingWrite,
-                'evidence_read_types' => []],
+                'evidence_read_types' => [],
+                'can_release' => in_array('F06-API-007', $receivingWrite, true)
+                    && $this->ownerPermission($user, 'PERM-F06-OWNER-RELEASE')],
             'count_access' => [
                 'read_operations' => array_values(array_intersect($read, $countOperations)),
                 'write_operations' => array_values(array_intersect($write, $countOperations)),
@@ -639,7 +643,8 @@ final class AdminIdentity
                     Schema::hasTable('cod_collections') ? self::COD : [],
                     Schema::hasTable('shipment_costs') ? self::REPORTING : [],
                     Schema::hasTable('purchase_orders') ? self::OWNER_PO_APPROVAL : [],
-                    Schema::hasTable('goods_receipts') ? self::OWNER_RECEIPT_INTAKE : [])),
+                    Schema::hasTable('goods_receipts') ? self::OWNER_RECEIPT_INTAKE : [],
+                    Schema::hasTable('qc_records') ? self::OWNER_QC_RELEASE : [])),
             ]);
             DB::table('admin_role_assignments')->insert($timestamps + [
                 'admin_user_id' => $id, 'role_id' => $role, 'assigned_by' => $id, 'assigned_at' => now(),

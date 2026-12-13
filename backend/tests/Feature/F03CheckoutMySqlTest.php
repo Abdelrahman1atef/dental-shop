@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Identity\Customer\CustomerFirebaseAuth;
 use App\Identity\Customer\FirebasePrincipal;
+use App\Inventory\LotShelfLife;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
@@ -337,6 +339,27 @@ final class F03CheckoutMySqlTest extends TestCase
         self::assertSame(2, (int) $held->quantity);
         self::assertSame(2, (int) DB::table('stock_balances')->where('lot_id', $sooner)->value('reserved_qty'));
         self::assertSame(0, (int) DB::table('stock_balances')->where('lot_id', $later)->value('reserved_qty'));
+    }
+
+    public function test_listing_and_reservation_agree_on_the_required_shelf_life(): void
+    {
+        $sku = $this->cartWith(['quantity' => 2], tracking: 'batch');
+        DB::table('skus')->where('id', $sku)->update(['expiry_required' => true, 'min_remaining_days' => 10]);
+        $today = CarbonImmutable::now('UTC');
+        $inside = $today->addDays(10)->toDateString();
+        $outside = $today->addDays(9)->toDateString();
+        $eligibleLot = $this->lot($sku, $inside, 2);
+        $shortLot = $this->lot($sku, $outside, 10);
+        self::assertTrue(LotShelfLife::allows($inside, true, 10, $today));
+        self::assertFalse(LotShelfLife::allows($outside, true, 10, $today));
+        $code = DB::table('skus')->where('id', $sku)->value('sku_code');
+        $publicPath = '/api/v1/catalog/skus?code='.rawurlencode($code).'&in_stock=true';
+        $this->getJson($publicPath)->assertOk()->assertJsonPath('data.0.in_stock', true);
+        $this->place($this->quote())->assertCreated();
+        self::assertSame(2, (int) DB::table('stock_balances')->where('lot_id', $eligibleLot)->value('reserved_qty'));
+        self::assertSame(0, (int) DB::table('stock_balances')->where('lot_id', $shortLot)->value('reserved_qty'));
+        $this->getJson($publicPath)->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/v1/catalog/skus/'.$sku)->assertOk()->assertJsonPath('data.in_stock', false);
     }
 
     public function test_a_cancel_gives_the_hold_back_and_says_so(): void

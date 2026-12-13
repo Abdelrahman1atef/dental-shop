@@ -39,8 +39,9 @@ final class PurchasingAuthorization
         }
         $this->identity->csrf($request, $session);
         if (str_starts_with($operation, 'F06-API-') && $this->identity->owner($user)) {
-            $receivingOperations = array_filter(AdminIdentity::OWNER_RECEIPT_INTAKE,
-                static fn (string $code): bool => str_starts_with($code, 'F06-API-'));
+            $receivingOperations = array_values(array_filter(
+                [...AdminIdentity::OWNER_RECEIPT_INTAKE, ...AdminIdentity::OWNER_QC_RELEASE],
+                static fn (string $code): bool => str_starts_with($code, 'F06-API-')));
             abort_unless(in_array($operation, $receivingOperations, true), 403);
             $ownerOnly = true;
         }

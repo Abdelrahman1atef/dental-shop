@@ -58,6 +58,7 @@ final class ReceivingCommandController
         $key = $this->key($request);
         [$user] = $this->authorization->authorize($request, 'F06-API-007');
         $input = $this->qcInput($body);
+        $release = in_array('release', array_column($input['items'], 'result'), true);
         $etagValues = $request->headers->all('If-Match');
         if ($etagValues === []) {
             $this->error(428, 'PRECONDITION_REQUIRED');
@@ -67,8 +68,12 @@ final class ReceivingCommandController
             $this->error(400, 'BAD_REQUEST');
         }
 
-        $reauthorize = function (?string $evidenceType = null) use ($request): array {
+        $reauthorize = function (?string $evidenceType = null) use ($request, $release): array {
             $principal = $this->authorization->authorize($request, 'F06-API-007');
+            if ($release) {
+                abort_unless($this->identity()->currentPurchasingGrant($principal[0], 'F06-API-007',
+                    ['PERM-09', 'PERM-F06-OWNER-RELEASE'], [], true, true), 403);
+            }
             if ($evidenceType !== null) {
                 $typed = $this->typedEvidenceAuthorization($request, $evidenceType, 'F06-API-007');
                 abort_unless((string) $typed[0]->id === (string) $principal[0]->id
@@ -135,7 +140,6 @@ final class ReceivingCommandController
             && $date <= Carbon::now('UTC'), 422);
         abort_unless(is_array($input['items']) && array_is_list($input['items']) && $input['items'] !== [], 422);
         $seen = [];
-        $seenEvidence = [];
         $items = [];
         foreach ($input['items'] as $item) {
             abort_unless(is_array($item), 422);
@@ -171,6 +175,7 @@ final class ReceivingCommandController
         abort_unless(array_keys($input) === ['items'] && is_array($input['items']) && array_is_list($input['items'])
             && $input['items'] !== [], 422);
         $seen = [];
+        $seenEvidence = [];
         $items = [];
         foreach ($input['items'] as $item) {
             abort_unless(is_array($item), 422);
@@ -183,14 +188,12 @@ final class ReceivingCommandController
             $seen[$lineId] = true;
             abort_unless(is_int($item['quantity']) && $item['quantity'] >= 1 && $item['quantity'] <= 4294967295, 422);
             abort_unless(in_array($item['result'], ['release', 'reject', 'block'], true), 422);
-            if ($item['result'] === 'release') {
-                $this->error(409, 'POLICY_NOT_APPROVED');
-            }
             $reason = $item['reason'] ?? null;
             abort_unless($item['result'] === 'release'
                 ? ($reason === null || (is_string($reason) && trim($reason) !== '' && mb_strlen($reason) <= 500))
                 : (is_string($reason) && trim($reason) !== '' && mb_strlen($reason) <= 500), 422);
             $evidence = $item['evidence_id'] ?? null;
+            abort_if($item['result'] === 'release' && $evidence === null, 422);
             if ($evidence !== null) {
                 $evidence = $this->id($evidence);
                 abort_if(isset($seenEvidence[$evidence]), 422);

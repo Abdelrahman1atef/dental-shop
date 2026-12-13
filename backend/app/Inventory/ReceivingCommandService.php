@@ -3,6 +3,7 @@
 namespace App\Inventory;
 
 use App\Catalog\CatalogPrivateStorage;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -243,9 +244,9 @@ final class ReceivingCommandService
                 ->get(['id', 'sku_id'])->keyBy(fn ($line) => (string) $line->id);
             $skuIds = $poLines->pluck('sku_id')->map(fn ($id) => (string) $id)->unique()
                 ->sort(fn ($a, $b) => strlen($a) <=> strlen($b) ?: strcmp($a, $b))->values()->all();
-            $tracking = DB::table('skus')->whereIn('id', $skuIds)->orderBy('id')->lockForUpdate()
-                ->get(['id', 'tracking_mode'])
-                ->mapWithKeys(fn ($sku) => [(string) $sku->id => (string) $sku->tracking_mode])->all();
+            $skuRows = DB::table('skus')->whereIn('id', $skuIds)->orderBy('id')->lockForUpdate()
+                ->get(['id', 'tracking_mode', 'expiry_required', 'min_remaining_days'])->keyBy('id');
+            $tracking = $skuRows->mapWithKeys(fn ($sku) => [(string) $sku->id => (string) $sku->tracking_mode])->all();
             $lotIds = $receiptLines->pluck('lot_id')->filter()->map(fn ($id) => (string) $id)->values()->all();
             $lots = $lotIds === [] ? collect() : DB::table('lots')->whereIn('id', $lotIds)->orderBy('id')->lockForUpdate()->get()->keyBy(fn ($lot) => (string) $lot->id);
             $balances = $lotIds === [] ? collect() : DB::table('stock_balances')->whereIn('lot_id', $lotIds)->orderBy('lot_id')->lockForUpdate()->get()->keyBy(fn ($b) => (string) $b->lot_id);
@@ -303,7 +304,32 @@ final class ReceivingCommandService
                     DB::table('procurement_evidence_staging')->where('id', $stages[$item['line_id']]->id)->where('state', 'staged')
                         ->update(['state' => 'consumed', 'consumed_at' => now()]);
                 }
-                if ($item['result'] === 'reject') {
+                if ($item['result'] === 'release') {
+                    $sku = $skuRows->get($lineSku);
+                    abort_unless($sku && $balance && (string) $balance->sku_id === $lineSku
+                        && (int) $balance->quarantine_qty >= $qty, 409);
+                    $required = (bool) $sku->expiry_required;
+                    $minimum = $sku->min_remaining_days === null ? null : (int) $sku->min_remaining_days;
+                    $tracked = $sku->tracking_mode === 'batch';
+                    if ($tracked !== ($lot !== null)
+                        || ($lot !== null && ((string) $lot->sku_id !== $lineSku || (bool) $lot->blocked
+                            || DB::table('lot_active_holds')->where('lot_id', $lot->id)->exists()))
+                        || $receipt->status !== 'qc_pending'
+                        || ! LotShelfLife::allows($lot?->expiry_date, $required, $minimum, CarbonImmutable::now('UTC'))) {
+                        $this->error(409, 'QUALITY_HOLD');
+                    }
+                    $firstBalanceChange = ! isset($changedBalances[$balanceKey]);
+                    DB::table('stock_balances')->where('id', $balance->id)->update([
+                        'quarantine_qty' => DB::raw('quarantine_qty - '.$qty), 'released_qty' => DB::raw('released_qty + '.$qty),
+                        ...($firstBalanceChange ? ['version' => DB::raw('version + 1')] : []), 'updated_at' => now()]);
+                    $balance->quarantine_qty = (int) $balance->quarantine_qty - $qty;
+                    $balance->released_qty = (int) $balance->released_qty + $qty;
+                    $changedBalances[$balanceKey] = true;
+                    DB::table('stock_movements')->insert(['created_at' => now(), 'lot_id' => $line->lot_id, 'sku_id' => $lineSku,
+                        'movement_type' => 'qc_release', 'released_delta' => $qty, 'quarantine_delta' => -$qty, 'blocked_delta' => 0,
+                        'source_type' => 'qc_record', 'source_id' => $qcId, 'operation_key' => 'F06-007:release:'.$key.':'.$line->id,
+                        'actor_admin_id' => (string) $user->id, 'occurred_at' => now(), 'reason' => $item['reason']]);
+                } elseif ($item['result'] === 'reject') {
                     abort_if($balance === null, 409);
                     abort_if((int) $balance->quarantine_qty < $qty || (int) $balance->reserved_qty > 0, 409);
                     $firstBalanceChange = ! isset($changedBalances[$balanceKey]);

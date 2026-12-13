@@ -1220,6 +1220,8 @@ export function IdentityPanel() {
                     write_operations:
                       session.purchasing_access.receiving_access
                         .write_operations,
+                    can_release:
+                      session.purchasing_access.receiving_access.can_release,
                     procurement_evidence_types:
                       session.purchasing_access.procurement_evidence_types,
                   }}

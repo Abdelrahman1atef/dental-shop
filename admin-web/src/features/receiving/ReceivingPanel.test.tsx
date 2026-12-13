@@ -916,3 +916,64 @@ it("drops a QC response that lands after the principal changes", async () => {
     sessionStorage.getItem("dental.admin.receiving.pending.staff:qc"),
   ).toBeNull();
 });
+
+it.each([
+  ["en", "Record inspection pass and release quantity"],
+  ["ar", "تسجيل نجاح الفحص وإتاحة الكمية للبيع"],
+])(
+  "disables the owner release button before evidence in %s",
+  async (lang, name) => {
+    await localization.changeLanguage(lang);
+    const row = {
+      id: "101",
+      receipt_number: "GRN-101",
+      purchase_order_id: "42",
+      source_document_id: "97",
+      received_at: "2026-12-10T10:00:00Z",
+      status: "qc_pending",
+      version: 1,
+      items: [],
+    };
+    server.use(
+      http.get("*/api/v1/admin/receipts", () =>
+        HttpResponse.json({
+          status: true,
+          message: "",
+          data: [row],
+          pagination: {
+            current_page: 1,
+            per_page: 30,
+            last_page: 1,
+            total: 1,
+            has_more: false,
+          },
+        }),
+      ),
+      http.get("*/api/v1/admin/receipts/101", () =>
+        HttpResponse.json(
+          { status: true, message: "", data: row },
+          { headers: { ETag: '"v1-receipt-101-v1"' } },
+        ),
+      ),
+    );
+    render(
+      <ReceivingPanel
+        scope="owner:qc"
+        access={{
+          read_operations: ["F06-API-004", "F06-API-005"],
+          write_operations: ["F06-API-007"],
+          can_release: true,
+          procurement_evidence_types: {
+            "F14-API-034": ["qc_inspection_record"],
+          },
+        }}
+      />,
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "GRN-101 · qc_pending" }),
+    );
+    expect(
+      (await screen.findByRole("button", { name })).hasAttribute("disabled"),
+    ).toBe(true);
+  },
+);

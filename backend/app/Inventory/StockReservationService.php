@@ -76,9 +76,7 @@ final class StockReservationService
      * The balance rows a line may be held against, in the order they should be taken: a tracked SKU's eligible lots
      * earliest expiry first, an untracked SKU's single aggregate row.
      *
-     * A lot is eligible when it is not blocked and has not expired, which is the same predicate the listing's in-stock
-     * filter uses. Nothing else is applied here: a shelf-life rule that refused a lot at placement but still counted it
-     * in the listing would refuse a SKU the catalogue offers.
+     * A lot must be unblocked and meet the same SKU shelf-life rule the catalogue applies.
      *
      * @return list<object>
      */
@@ -87,10 +85,15 @@ final class StockReservationService
         $today = CarbonImmutable::now('UTC')->toDateString();
         $rows = DB::table('stock_balances')
             ->leftJoin('lots', 'lots.id', '=', 'stock_balances.lot_id')
+            ->join('skus', 'skus.id', '=', 'stock_balances.sku_id')
             ->where('stock_balances.sku_id', $skuId)
-            ->where(function ($query): void {
-                $query->whereNull('stock_balances.lot_id')->orWhere(function ($tracked): void {
-                    $tracked->where('lots.blocked', 0);
+            ->where(function ($query) use ($today): void {
+                $query->where(function ($untracked): void {
+                    $untracked->whereNull('stock_balances.lot_id')->where('skus.tracking_mode', 'untracked')
+                        ->where('skus.expiry_required', false)->whereNull('skus.min_remaining_days');
+                })->orWhere(function ($tracked) use ($today): void {
+                    $tracked->where('skus.tracking_mode', 'batch')->where('lots.blocked', 0)
+                        ->whereRaw(LotShelfLife::sql(), [$today]);
                 });
             })
             // First expired, first out, and every placement takes the same rows in the same order, so two placements
@@ -101,8 +104,7 @@ final class StockReservationService
             ->get(['stock_balances.id', 'stock_balances.lot_id', 'stock_balances.released_qty',
                 'stock_balances.reserved_qty', 'stock_balances.version', 'lots.expiry_date']);
 
-        return $rows->filter(static fn (object $row): bool => $row->lot_id === null
-            || $row->expiry_date === null || (string) $row->expiry_date >= $today)->values()->all();
+        return $rows->all();
     }
 
     /** @param array{order_line_id: string, sku_id: string, quantity: int} $line */
