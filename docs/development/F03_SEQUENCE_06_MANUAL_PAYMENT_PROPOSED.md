@@ -103,7 +103,7 @@ So `orders.payment_option_code VARCHAR(40) NULL` holds the `payment_options.code
 
 `PlaceOrder` gains `payment_option:s40`, and `Order` and `AdminOrder` gain `payment_option:s40|null`. Placement refuses an option the catalogue does not hold or has switched off (`PAYMENT_OPTION_UNAVAILABLE`) and an option whose settlement class is not the method sent (`PAYMENT_OPTION_MISMATCH`), and both refusals name the rail rather than saying the request is invalid, because the rail is what the owner reads later.
 
-**The debt this creates, stated so it is paid rather than inherited.** These nine, plus `F14-API-043` (accepted, DR-SEED-003), plus `F14-API-037` and `F14-API-038` from the tax work, make **twelve identifiers** that owe index rows in `docs/architecture/api-operation-index.json` and paths in `docs/architecture/openapi-draft.json`. `docs/audit/test_openapi_coverage.py` carries a hardcoded operation set, so all twelve need it extended rather than silently passing. That is a follow-up PR of its own, before stage 1 merges, not something to leave owed.
+**The debt this creates, stated so it is paid rather than inherited.** These nine, plus `F14-API-043` (accepted, DR-SEED-003), plus `F14-API-037` and `F14-API-038` from the tax work, make **twelve identifiers** that owe index rows in `docs/architecture/api-operation-index.json` and paths in `docs/architecture/openapi-draft.json`. `docs/audit/test_openapi_coverage.py` carries a hardcoded operation set, so all twelve need it extended rather than silently passing. **Paid:** all twelve now have index rows and paths in the draft, the coverage count moved from 77 to 85, and the test names all twelve, so a path that disappears fails instead of quietly reducing the count.
 
 ## 6. Data model
 
