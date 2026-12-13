@@ -1172,37 +1172,33 @@ final class AdminIdentityMySqlTest extends TestCase
     public function test_the_security_review_operations_are_granted_and_revocable(): void
     {
         $this->owner();
-        $codes = static fn (): array => json_decode(
-            (string) DB::table('admin_roles')->where('code', 'owner')->value('permission_codes'), true, flags: JSON_THROW_ON_ERROR);
-        self::assertSame([], array_values(array_diff(AdminIdentity::OWNER_SECURITY_REVIEW, $codes())),
+        self::assertSame([], array_values(array_diff(AdminIdentity::OWNER_SECURITY_REVIEW, $this->ownerCodes())),
             'bootstrap() must grant every security review operation.');
         $path = self::BASE.'/security-reviews';
         $id = (string) $this->exchange('POST', $path, ['review_date' => '2026-12-10'],
             ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertCreated()->json('data.id');
         $etag = $this->exchange('GET', $path.'/'.$id)->assertOk()->headers->get('ETag');
-        // The codes are withheld directly here: the grant migration also revokes the owner's sessions by
-        // design, which would turn a refusal into a 401 and prove nothing about the grant gate.
-        $withheld = array_values(array_diff($codes(), AdminIdentity::OWNER_SECURITY_REVIEW));
-        DB::table('admin_roles')->where('code', 'owner')->update(['permission_codes' => json_encode($withheld, JSON_THROW_ON_ERROR)]);
-        // Without the grants every one of the four operations refuses rather than half-working. A bare 403 is
-        // not enough on its own: mfaRequired() answers 403 too, so each refusal also has to say why.
-        $this->assertGrantRefusal('GET', $path);
-        $this->assertGrantRefusal('GET', $path.'/'.$id);
-        $this->assertGrantRefusal('POST', $path, ['review_date' => '2026-12-09'],
+        $original = $this->ownerCodes();
+        // Every one of the four operations refuses rather than half-working once the codes are gone. The helper
+        // re-reads the role before each refusal, so an assertion cannot pass by running before the setup.
+        $withheld = $this->withholdSecurityReviewCodes();
+        $this->assertGrantRefusal('GET', $path, $withheld);
+        $this->assertGrantRefusal('GET', $path.'/'.$id, $withheld);
+        $this->assertGrantRefusal('POST', $path, $withheld, ['review_date' => '2026-12-09'],
             ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()]);
-        $this->assertGrantRefusal('POST', $path.'/'.$id.'/complete', [],
+        $this->assertGrantRefusal('POST', $path.'/'.$id.'/complete', $withheld, [],
             ['HTTP_IF_MATCH' => $etag, 'HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()]);
-        DB::table('admin_roles')->where('code', 'owner')->update(['permission_codes' => json_encode($codes(), JSON_THROW_ON_ERROR)]);
+        $this->restoreOwnerCodes($original);
         // The migration applies the same constant to an owner that predates the operations, is safe to re-run,
         // and removes only what it added.
-        DB::table('admin_roles')->where('code', 'owner')->update(['permission_codes' => json_encode($withheld, JSON_THROW_ON_ERROR)]);
+        $this->withholdSecurityReviewCodes();
         $migration = require database_path('migrations/2026_12_13_000030_grant_owner_security_review_permissions.php');
         $migration->up();
         $migration->up();
-        self::assertSame([], array_values(array_diff(AdminIdentity::OWNER_SECURITY_REVIEW, $codes())));
+        self::assertSame([], array_values(array_diff(AdminIdentity::OWNER_SECURITY_REVIEW, $this->ownerCodes())));
         self::assertSame(1, DB::table('audit_events')->where('event_type', 'identity.security_review_grants_seeded')->count());
         $migration->down();
-        self::assertSame([], array_values(array_intersect(AdminIdentity::OWNER_SECURITY_REVIEW, $codes())));
+        self::assertSame([], array_values(array_intersect(AdminIdentity::OWNER_SECURITY_REVIEW, $this->ownerCodes())));
         self::assertSame(1, DB::table('audit_events')->where('event_type', 'identity.security_review_grants_removed')->count());
     }
 
@@ -1333,12 +1329,52 @@ final class AdminIdentityMySqlTest extends TestCase
         $this->assertDatabaseHas('audit_events', ['id' => $id]);
     }
 
-    /** A refusal that says it is the grant and not a stale MFA challenge. */
-    private function assertGrantRefusal(string $method, string $path, array $body = [], array $headers = []): void
+    /** @return list<string> */
+    private function ownerCodes(): array
     {
+        $codes = json_decode((string) DB::table('admin_roles')->where('code', 'owner')->value('permission_codes'),
+            true, flags: JSON_THROW_ON_ERROR);
+        self::assertIsArray($codes);
+
+        return array_values($codes);
+    }
+
+    /** @param list<string> $codes */
+    private function restoreOwnerCodes(array $codes): void
+    {
+        DB::table('admin_roles')->where('code', 'owner')
+            ->update(['permission_codes' => json_encode(array_values($codes), JSON_THROW_ON_ERROR)]);
+    }
+
+    /**
+     * Withholds the security review codes and returns what it took away.
+     *
+     * A refusal test that depends on a line above it having run is one reordering away from passing for the
+     * wrong reason, so the removal and the assertion that it happened are one call.
+     *
+     * @return list<string>
+     */
+    private function withholdSecurityReviewCodes(): array
+    {
+        $codes = $this->ownerCodes();
+        $withheld = array_values(array_intersect($codes, AdminIdentity::OWNER_SECURITY_REVIEW));
+        self::assertNotSame([], $withheld, 'The owner must hold the security review codes for this test to mean anything.');
+        $this->restoreOwnerCodes(array_values(array_diff($codes, AdminIdentity::OWNER_SECURITY_REVIEW)));
+        self::assertSame([], array_values(array_intersect($this->ownerCodes(), AdminIdentity::OWNER_SECURITY_REVIEW)),
+            'The setup did not actually remove the codes.');
+
+        return $withheld;
+    }
+
+    /** A refusal that says it is the grant and not a stale MFA challenge. */
+    private function assertGrantRefusal(string $method, string $path, array $withheld, array $body = [],
+        array $headers = []): void
+    {
+        self::assertSame([], array_values(array_intersect($this->ownerCodes(), $withheld)),
+            'The withheld codes are still granted, so this refusal would prove nothing: '.$method.' '.$path);
         $response = $this->exchange($method, $path, $body, $headers)->assertForbidden();
-        // The refusal has to be the grant. mfaRequired() answers 403 as well, so a bare status would pass even
-        // when the session's proof had lapsed, and this test would then prove nothing about the grant gate.
+        // mfaRequired() answers 403 as well, so a bare status would pass even when the session's proof had
+        // lapsed, and this test would then prove nothing about the grant gate.
         self::assertNotSame('MFA_REQUIRED', $response->json('code'),
             'A 403 must not be a stale-MFA refusal: '.$method.' '.$path);
     }
