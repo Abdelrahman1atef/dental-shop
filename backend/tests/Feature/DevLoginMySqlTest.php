@@ -2,9 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Identity\Customer\CustomerFirebaseAuth;
+use App\Identity\Customer\DevSignIn;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Tests\Support\DevLoginFirebaseAuth;
+use Tests\Support\FakeDevSignIn;
 use Tests\TestCase;
 
 /**
@@ -24,6 +29,10 @@ final class DevLoginMySqlTest extends TestCase
         }
         $this->assertSame('mysql', DB::getDriverName());
         config(['app.key' => 'base64:'.base64_encode(str_repeat('d', 32)), 'cache.default' => 'array']);
+        // Every success case here ends in a session the middleware has to verify, so the
+        // boundary is faked for the whole class rather than per test.
+        $this->app->instance(CustomerFirebaseAuth::class, new DevLoginFirebaseAuth);
+        $this->app->instance(DevSignIn::class, new FakeDevSignIn);
         DB::beginTransaction();
     }
 
@@ -77,11 +86,56 @@ final class DevLoginMySqlTest extends TestCase
     public function test_the_customer_button_signs_a_synthetic_customer_in_locally(): void
     {
         config(['customer_identity.dev_login' => true]);
-
-        $this->postJson('/api/v1/auth/dev-login')->assertOk();
+        $cookies = $this->signIn();
         $customer = DB::table('customers')->where('email', 'dev-customer@local.test')->first();
         self::assertNotNull($customer);
         self::assertSame(1, DB::table('customer_web_sessions')->where('customer_id', $customer->id)->count());
+        // A session that cannot be used is not a sign-in. This test used to stop at the
+        // row existing, which is why nobody noticed that every authenticated request
+        // after the one-click sign-in answered 503: the column held a placeholder the
+        // verifier could never accept. One real request, carrying the cookies the
+        // sign-in set, is the whole assertion.
+        $this->call('GET', '/api/v1/me', [], $cookies, [], ['HTTP_ACCEPT' => 'application/json'])->assertOk();
+    }
+
+    public function test_a_second_sign_in_adopts_the_row_an_earlier_one_left(): void
+    {
+        config(['customer_identity.dev_login' => true]);
+        // What an earlier click left behind after the emulator was restarted with a new
+        // uid. Email is unique, so an insert would answer 500 on the second click of a
+        // button that worked the first time.
+        DB::table('customers')->insert(['public_id' => (string) Str::ulid(),
+            'firebase_project_id' => 'an-earlier-project', 'firebase_uid' => 'an-earlier-uid',
+            'email' => 'dev-customer@local.test', 'mobile' => '201000000001', 'status' => 'active',
+            'version' => 1, 'auth_version' => 1, 'created_at' => now(), 'updated_at' => now()]);
+
+        $cookies = $this->signIn();
+
+        $rows = DB::table('customers')->where('email', 'dev-customer@local.test')->get();
+        self::assertCount(1, $rows, 'the sign-in adopts the row instead of inserting a second one');
+        self::assertSame(DevLoginFirebaseAuth::UID, $rows[0]->firebase_uid);
+        $this->call('GET', '/api/v1/me', [], $cookies, [], ['HTTP_ACCEPT' => 'application/json'])->assertOk();
+    }
+
+    /**
+     * The one-click sign-in, returning the cookies its response sets.
+     *
+     * `getJson` carries no cookies, so an authenticated request after the sign-in has to
+     * pass them explicitly. A harness that skips this asserts 401 for every possible
+     * implementation, which is not an assertion at all.
+     *
+     * @return array<string,string>
+     */
+    private function signIn(): array
+    {
+        $server = ['HTTP_ACCEPT' => 'application/json', 'CONTENT_TYPE' => 'application/json'];
+        $response = $this->call('POST', '/api/v1/auth/dev-login', [], [], [], $server, '{}')->assertOk();
+        $cookies = [];
+        foreach ([config('customer_identity.session_cookie'), config('customer_identity.csrf_cookie')] as $name) {
+            $cookies[(string) $name] = (string) $response->getCookie((string) $name, false)->getValue();
+        }
+
+        return $cookies;
     }
 
     public function test_the_sign_in_page_is_refused_in_production(): void

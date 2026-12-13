@@ -226,22 +226,12 @@ final class CustomerIdentityController
     {
         DevLogin::assertEnabled('customer_identity');
         DevLogin::assertSameOrigin($request, 'customer_identity');
-        $customer = DB::transaction(function (): object {
-            $now = now();
-            $existing = DB::table('customers')->where('email', 'dev-customer@local.test')->first();
-            $id = $existing?->id ?? DB::table('customers')->insertGetId(['public_id' => (string) Str::ulid(),
-                'firebase_project_id' => 'dev-local', 'firebase_uid' => 'dev-local-customer',
-                'email' => 'dev-customer@local.test', 'mobile' => '201000000000', 'status' => 'active',
-                'version' => 1, 'auth_version' => 1, 'created_at' => $now, 'updated_at' => $now]);
-            $handle = bin2hex(random_bytes(32));
-            $csrf = $this->secret();
-            DB::table('customer_web_sessions')->insert(['handle_hash' => hash('sha256', $handle),
-                'customer_id' => $id, 'firebase_session_cookie_ciphertext' => Crypt::encryptString('dev-local-session'),
-                'csrf_hash' => hash('sha256', $csrf), 'auth_version' => 1, 'created_at' => $now,
-                'expires_at' => $now->copy()->addSeconds((int) config('customer_identity.session_lifetime_seconds'))]);
-
-            return (object) ['handle' => $handle, 'csrf' => $csrf, 'id' => $id];
-        }, 3);
+        // The port is bound only while this sign-in is enabled, so a request that gets
+        // here without one is a request that should not exist rather than a server error.
+        abort_unless(app()->bound(DevSignIn::class), 404);
+        // One call, one place: the sequence is a command boundary of its own and the
+        // architecture rules are right to want it out of the controller.
+        $customer = app(DevLoginSession::class)->create();
 
         $expiresAt = now()->addSeconds((int) config('customer_identity.session_lifetime_seconds'));
 

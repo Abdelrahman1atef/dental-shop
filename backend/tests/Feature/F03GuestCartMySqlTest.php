@@ -4,12 +4,14 @@ namespace Tests\Feature;
 
 use App\Cart\GuestCartCookie;
 use App\Identity\Customer\CustomerFirebaseAuth;
+use App\Identity\Customer\DevSignIn;
 use App\Identity\Customer\FirebasePrincipal;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Mockery;
 use Symfony\Component\HttpFoundation\Cookie;
+use Tests\Support\FakeDevSignIn;
 use Tests\TestCase;
 
 /**
@@ -205,6 +207,7 @@ final class F03GuestCartMySqlTest extends TestCase
         $auth->shouldReceive('verifySessionCookie')->andReturn($principal);
         $auth->shouldReceive('createSessionCookie')->andReturn('synthetic-session-cookie');
         $this->app->instance(CustomerFirebaseAuth::class, $auth);
+        $this->app->instance(DevSignIn::class, new FakeDevSignIn);
     }
 
     private function seededSku(string $price = '100.00'): string
