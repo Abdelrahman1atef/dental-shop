@@ -606,7 +606,121 @@ textarea:focus-visible {
   max-width: 40ch;
   color: var(--ui-on-brand);
 }
-.shop-hero {
+/*
+ * The cart's lines: a picture, the name with its brand, pack and code, then the stepper and the
+ * money on one row. The table this replaces clipped its own last header at 390.
+ */
+.shop-cart-lines {
+  padding: 0 0.9rem;
+}
+.shop-cart-line {
+  display: flex;
+  gap: 0.7rem;
+  padding: 0.9rem 0;
+  border-bottom: 1px solid var(--ui-border);
+}
+.shop-cart-line:last-child {
+  border-bottom: 0;
+}
+.shop-cart-thumb {
+  flex: none;
+  width: 62px;
+  height: 62px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--radius-field);
+  background: var(--ui-brand-surface);
+  overflow: hidden;
+}
+.shop-cart-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.shop-cart-main {
+  flex: 1;
+  min-width: 0;
+}
+.shop-cart-name {
+  margin: 0;
+  font-weight: 700;
+  color: var(--ui-ink);
+}
+.shop-cart-meta {
+  margin: 0.15rem 0 0;
+  font-size: 0.78rem;
+  color: var(--ui-muted);
+}
+.shop-cart-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-top: 0.5rem;
+}
+.shop-cart-price {
+  font-weight: 800;
+  color: var(--ui-ink);
+}
+.shop-cart-remove {
+  align-self: flex-start;
+  border: 0;
+  background: none;
+  color: var(--ui-muted);
+  font-size: 0.95rem;
+  padding: 0.1rem 0.3rem;
+  cursor: pointer;
+}
+.shop-cart-assent {
+  margin-inline-start: 0.5rem;
+  min-height: 36px;
+  padding: 0 0.6rem;
+}
+/* The checkout is a stack of cards: the details, the method, the summary, and the review that
+   places it. They were four bare sections with headings, which read as one long form. */
+.shop-checkout {
+  display: grid;
+  gap: 0.9rem;
+}
+.shop-checkout-card {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.9rem;
+}
+.shop-checkout-card .shop-rail-title {
+  margin: 0;
+}
+.shop-cart-sum-total {
+  border-top: 1px solid var(--ui-border);
+  padding-top: 0.5rem;
+  font-weight: 800;
+  color: var(--ui-ink);
+}
+.shop-cart-sum {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 1rem;
+  padding: 0.9rem;
+}
+.shop-cart-sum-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.86rem;
+  color: var(--ui-secondary);
+}
+.shop-cart-checkout {
+  margin-top: 0.6rem;
+  text-align: center;
+  text-decoration: none;
+}
+.shop-cart-keep {
+  justify-self: center;
+  color: var(--ui-secondary);
+  font-size: 0.85rem;
+}
+>>>>>>>5dfde50
+  (feat(checkout): cards, the delivery and total the review gave, and where the screenshot goes)
+  .shop-hero {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1.5rem;
