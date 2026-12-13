@@ -114,3 +114,13 @@ it("draws the footer as the navy band, with the artwork's own surface under it",
   // #c9d3e6 on #0f2a59 measures 9.32:1, well over the 4.5:1 a body label needs.
   expect(declarations("--ui-on-brand-muted")).toEqual(["#c9d3e6"]);
 });
+
+it("keeps the footer's address legible on the band", () => {
+  // The address is a fact the shop typed, so it takes the brighter of the two on-brand colours.
+  // At --ui-secondary it measured 1.68:1 on the navy, which is invisible text that every other
+  // assertion in this file still passes.
+  const block = css.slice(css.indexOf(".shop-footer-address {"));
+  const rule = block.slice(0, block.indexOf("}"));
+
+  expect(rule).toContain("color: var(--ui-on-brand);");
+});

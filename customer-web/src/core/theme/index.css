@@ -542,24 +542,68 @@ textarea:focus-visible {
  * not the picture.
  */
 .shop-footer {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
-  padding: 1.25rem clamp(1rem, 4vw, 3.5rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  padding: 1.5rem clamp(1rem, 4vw, 3.5rem);
   border-top: 1px solid var(--ui-on-brand-rule);
   background: var(--ui-brand-navy);
   color: var(--ui-on-brand-muted);
   font-size: 0.82rem;
+}
+@media (min-width: 640px) {
+  .shop-footer {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+  .shop-footer-legal {
+    grid-column: 1 / -1;
+  }
+}
+/* The two columns are routes that exist, laid out side by side on a phone as the prototype has
+   them, and stacked inside each column so a long speciality name wraps rather than clips. */
+.shop-footer-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+.shop-footer-col {
+  display: grid;
+  gap: 0.35rem;
+  align-content: start;
+}
+.shop-footer-heading {
+  color: var(--ui-on-brand);
+  font-weight: 700;
+  font-size: 0.8rem;
+  margin-bottom: 0.15rem;
+}
+.shop-footer-col a {
+  color: var(--ui-on-brand-muted);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.shop-footer-col a:hover,
+.shop-footer-col a:focus-visible {
+  color: var(--ui-on-brand);
+  text-decoration: underline;
+}
+.shop-footer-legal {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--ui-on-brand-rule);
 }
 /*
  * The address sits beside the note as its own line, and the frame renders nothing at all when
  * the shop has not given one, so this never has to style an empty element.
  */
 .shop-footer-address {
-  flex-basis: 100%;
-  max-width: 60ch;
+  display: block;
+  margin-top: 0.5rem;
+  max-width: 40ch;
   color: var(--ui-on-brand);
 }
 .shop-hero {

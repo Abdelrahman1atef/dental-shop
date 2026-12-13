@@ -141,21 +141,56 @@ export function ShopShell({
       <footer className="shop-footer">
         <div className="shop-footer-brand">
           <BrandLogo src={BRAND.logoFullLight} variant="full-light" />
+          {/* The address is its own field, and an empty one is left out rather than shown as a
+              blank line: the shop has not given one yet, and a placeholder would be a fact we
+              invented. */}
+          {address !== undefined && address !== null && address !== "" && (
+            <span className="shop-footer-address" dir="auto">
+              {address}
+            </span>
+          )}
         </div>
-        {/* The address is its own field, and an empty one is left out rather than shown as a
-            blank line: the shop has not given one yet, and a placeholder would be a fact we
-            invented. */}
-        {address !== undefined && address !== null && address !== "" && (
-          <span className="shop-footer-address" dir="auto">
-            {address}
+        {/*
+         * Two columns of routes that already exist. Nothing here is a page we invented for the
+         * footer: the catalogue and a speciality are the grid's own URLs, orders is the account's,
+         * and contact is the shop's phone, which is the number in the bar above. The legal line the
+         * prototype shows is left out until the owner has policy text to put in it.
+         */}
+        <div className="shop-footer-cols">
+          <nav
+            className="shop-footer-col"
+            aria-label={ar ? "الكتالوج" : "Catalogue"}
+          >
+            <span className="shop-footer-heading">
+              {ar ? "الكتالوج" : "Catalogue"}
+            </span>
+            <Link to="/catalogue">{ar ? "كل المنتجات" : "All products"}</Link>
+            {categories.slice(0, 6).map((row) => (
+              <Link key={row.id} to={`/catalogue?category_id=${row.id}`}>
+                {ar ? row.name_ar : row.name_en}
+              </Link>
+            ))}
+          </nav>
+          <nav className="shop-footer-col" aria-label={ar ? "المساعدة" : "Help"}>
+            <span className="shop-footer-heading">
+              {ar ? "المساعدة" : "Help"}
+            </span>
+            <Link to="/orders">{ar ? "طلباتي" : "My orders"}</Link>
+            {/* A number, not a page: the shop has no contact screen, and a link to one that does
+                not exist is worse than no link. */}
+            {topbar !== undefined && topbar.phone !== "" && (
+              <a href={`tel:${topbar.phone}`}>{ar ? "اتصل بنا" : "Call us"}</a>
+            )}
+          </nav>
+        </div>
+        <div className="shop-footer-legal">
+          <span>
+            {footerNote !== undefined && footerNote !== ""
+              ? footerNote
+              : t("title")}
           </span>
-        )}
-        <span>
-          {footerNote !== undefined && footerNote !== ""
-            ? footerNote
-            : t("title")}
-        </span>
-        <span>{ar ? "الأسعار بالجنيه المصري" : "Prices in EGP"}</span>
+          <span>{ar ? "الأسعار بالجنيه المصري" : "Prices in EGP"}</span>
+        </div>
       </footer>
     </div>
   );
