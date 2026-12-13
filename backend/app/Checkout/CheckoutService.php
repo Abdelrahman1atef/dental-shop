@@ -38,17 +38,6 @@ final class CheckoutService
         private readonly IdempotencyGuard $idempotency,
     ) {}
 
-    /**
-     * The settlement class each storefront option settles as.
-     *
-     * The same fixed and total mapping the controlled delta carries: a rail is a
-     * row in `payment_options`, and what it settles as is this table. A fourth
-     * transfer option is a catalogue row plus a line here; a genuinely new
-     * settlement class is a contract change.
-     */
-    private const SETTLEMENT_CLASSES = ['instapay' => 'online', 'vodafone_cash' => 'online',
-        'cash_on_delivery' => 'cod'];
-
     /** @param array{cart_version:int,payment_method:string,address:array<string,mixed>} $input */
     public function preview(string $customerId, array $input): array
     {
@@ -361,10 +350,10 @@ final class CheckoutService
             abort(response()->json(['status' => false, 'message' => __('api.PAYMENT_OPTION_UNAVAILABLE', ['option' => $code]),
                 'code' => 'PAYMENT_OPTION_UNAVAILABLE', 'data' => null], 422)->header('Cache-Control', 'no-store'));
         }
-        $settles = self::SETTLEMENT_CLASSES[$option->code] ?? null;
+        $settles = (string) $option->settlement_class;
         if ($settles !== $method) {
             abort(response()->json(['status' => false, 'message' => __('api.PAYMENT_OPTION_MISMATCH',
-                ['option' => $option->code, 'class' => (string) $settles, 'method' => $method]),
+                ['option' => $option->code, 'class' => $settles, 'method' => $method]),
                 'code' => 'PAYMENT_OPTION_MISMATCH', 'data' => null], 422)->header('Cache-Control', 'no-store'));
         }
 

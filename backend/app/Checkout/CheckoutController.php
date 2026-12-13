@@ -110,7 +110,6 @@ final class CheckoutController
         return strtolower($key);
     }
 
-    /** @return array<string,string|null> */
     /**
      * A refusal the storefront can act on.
      *
@@ -125,6 +124,7 @@ final class CheckoutController
             'data' => $field === null ? null : ['field' => $field]], $status)->header('Cache-Control', 'no-store'));
     }
 
+    /** @return array<string,string|null> */
     private function address(mixed $value): array
     {
         is_array($value) || $this->refuse(422, 'VALIDATION_ERROR', 'address');

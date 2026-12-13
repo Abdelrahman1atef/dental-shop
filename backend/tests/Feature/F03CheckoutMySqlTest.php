@@ -57,14 +57,12 @@ final class F03CheckoutMySqlTest extends TestCase
         // whatever was wrong. A code and a field let it point at the input instead.
         $this->cartWith(['quantity' => 1]);
 
-        $address = $this->body();
-        unset($address['quote_token']);
+        $address = array_diff_key($this->body(), ['quote_token' => true, 'payment_option' => true]);
         $address['address']['mobile'] = '12345';
         $this->post('/api/v1/checkout/preview', $address, $this->headers())->assertStatus(422)
             ->assertJsonPath('code', 'VALIDATION_ERROR')->assertJsonPath('data.field', 'address.mobile');
 
-        $version = $this->body();
-        unset($version['quote_token']);
+        $version = array_diff_key($this->body(), ['quote_token' => true, 'payment_option' => true]);
         $version['cart_version'] = 0;
         $this->post('/api/v1/checkout/preview', $version, $this->headers())->assertStatus(422)
             ->assertJsonPath('code', 'VALIDATION_ERROR')->assertJsonPath('data.field', 'cart_version');
