@@ -113,3 +113,39 @@ def resolved(index: dict) -> dict[str, int]:
         out[record["operationId"]] = actual
 
     return out
+
+
+# Rows whose controlled delta declares the operation without stating its path: the
+# index path comes from the approved document's neighbouring row. Listed by name so
+# the exemption is visible rather than inferred.
+NO_PATH_IN_DELTA = {"F01-API-017"}
+
+
+def unreferenced(index: dict) -> list[tuple[str, str, str]]:
+    """Controlled rows whose delta does not state the method and path they carry.
+
+    This is the part of a controlled row's contract a document can be held to
+    without restructuring it: the operation's identity. Its request and response
+    text cannot be checked yet, because most deltas state them in prose that mixes
+    neighbouring operations (measured: 34 of 51 rows have no copy of their request
+    text anywhere in their delta), so that comparison would fail on prose rather
+    than on drift.
+    """
+    found = []
+    for record in index["operations"]:
+        source = record.get("controlledSource")
+        if source is None:
+            continue
+        line, label = resolve(record)
+        if label == S02.name:
+            # The row has its own place in the approved document; the delta adds
+            # behaviour rather than declaring the operation.
+            continue
+        text = (ROOT / "docs" / source).read_text(encoding="utf-8-sig")
+        operation = record["operationId"]
+        if operation in NO_PATH_IN_DELTA:
+            continue
+        if record["path"] not in text or record["method"] not in text:
+            found.append((operation, record["method"], record["path"]))
+
+    return found

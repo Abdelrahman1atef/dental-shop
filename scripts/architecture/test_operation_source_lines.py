@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "docs/audit"))
 
-from source_lines import INDEX, stale  # noqa: E402
+from source_lines import INDEX, stale, unreferenced  # noqa: E402
 
 
 class OperationSourceLineTests(unittest.TestCase):
@@ -18,6 +18,19 @@ class OperationSourceLineTests(unittest.TestCase):
         drifted = stale(index)
         self.assertEqual([], drifted, f"{len(drifted)} row(s) out of step; "
                          "run scripts/architecture/sync_operation_source_lines.py")
+
+
+    def test_a_controlled_row_its_delta_does_not_state_is_reported(self):
+        # The check has to fail on a row that drifts, or it proves nothing: this
+        # path is not in that delta, and the real one is.
+        delta = "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md"
+        wrong = {"operations": [{"operationId": "F14-API-043", "method": "PATCH",
+            "path": "/admin/prices/not-the-seeded-one", "controlledSource": delta}]}
+        self.assertEqual([("F14-API-043", "PATCH", "/admin/prices/not-the-seeded-one")], unreferenced(wrong))
+
+        right = {"operations": [{"operationId": "F14-API-043", "method": "PATCH",
+            "path": "/admin/prices/seed", "controlledSource": delta}]}
+        self.assertEqual([], unreferenced(right))
 
 
 if __name__ == "__main__":
