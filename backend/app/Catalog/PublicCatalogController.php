@@ -43,8 +43,14 @@ final class PublicCatalogController
 
     public function skus(Request $request): Response
     {
-        $query = $this->query($request, ['category_id', 'search', 'in_stock', 'sort_by', 'page', 'per_page']);
+        $query = $this->query($request, ['category_id', 'search', 'in_stock', 'sort_by', 'pack_variant',
+            'page', 'per_page']);
         $rows = DB::table('skus')->where('publication_status', 'published');
+        // The pack filter runs in SQL for the same reason the in-stock one does: filtering the page in
+        // hand would answer a different question from the one the buyer asked.
+        if ($query['pack_variant'] !== null) {
+            $rows->where('pack_variant', $query['pack_variant']);
+        }
         if ($query['category_id'] !== null) {
             $rows->where('category_id', $this->id($query['category_id']));
         }
@@ -105,6 +111,50 @@ final class PublicCatalogController
     }
 
     /** F02-API-027, the browsing grid: one row per product. */
+    /**
+     * F02-API-030: the counts a listing needs before it can describe itself.
+     *
+     * Two answers, one call, over one population: a row is counted when it is published and priced, which
+     * is the rule the catalogue already uses for `is_purchasable`. Counting everything in the table would
+     * promise products the shop cannot sell, and the buyer would find an empty shelf behind the number.
+     *
+     * `product_count` counts the product groups with at least one such SKU, because the storefront's grid
+     * is a grid of products; `sku_count` counts the codes. `packs` carries the pack lines with their code
+     * counts, which is the same set the `pack_variant` filter on the listing accepts, so a facet and a
+     * filter can never disagree about what exists.
+     */
+    public function facets(Request $request): Response
+    {
+        $this->query($request, []);
+        $counts = DB::table('skus')
+            ->where('publication_status', 'published')->whereNotNull('current_price')
+            ->groupBy('category_id')
+            ->selectRaw('category_id, count(*) as sku_count, count(distinct product_group_id) as product_count')
+            ->get()->keyBy(static fn (object $row): string => (string) $row->category_id);
+
+        $categories = DB::table('categories')->where('active', true)->orderBy('id')->get()
+            ->map(static function (object $row) use ($counts): array {
+                $count = $counts->get((string) $row->id);
+
+                return PublicCatalogProjection::category($row) + [
+                    'product_count' => $count === null ? 0 : (int) $count->product_count,
+                    'sku_count' => $count === null ? 0 : (int) $count->sku_count,
+                ];
+            })->all();
+
+        $packs = DB::table('skus')
+            ->where('publication_status', 'published')->whereNotNull('current_price')
+            ->groupBy('pack_variant')
+            ->selectRaw('pack_variant, count(*) as sku_count')
+            ->orderByDesc('sku_count')->orderBy('pack_variant')->get()
+            ->map(static fn (object $row): array => ['pack_variant' => (string) $row->pack_variant,
+                'sku_count' => (int) $row->sku_count])->all();
+
+        return response()->json(['status' => true, 'message' => '',
+            'data' => ['categories' => $categories, 'packs' => $packs]], 200)
+            ->header('Cache-Control', 'public, max-age=60');
+    }
+
     /**
      * F02-API-029: the photograph of a published SKU, for a visitor with no account.
      *
@@ -228,13 +278,16 @@ final class PublicCatalogController
         $all = $request->query->all();
         abort_unless(array_diff(array_keys($all), $allowed) === [], 400);
         $out = [];
-        foreach (['parent_id', 'category_id', 'search', 'sort_by', 'in_stock'] as $key) {
+        foreach (['parent_id', 'category_id', 'search', 'sort_by', 'in_stock', 'pack_variant'] as $key) {
             $value = $request->query($key);
             abort_if($value !== null && ! is_string($value), 400);
             $out[$key] = $value === null || $value === '' ? null : $value;
         }
         if ($out['search'] !== null) {
             abort_unless(mb_strlen($out['search']) <= 100, 422);
+        }
+        if ($out['pack_variant'] !== null) {
+            abort_unless(mb_strlen($out['pack_variant']) <= 180, 422);
         }
 
         return $out;

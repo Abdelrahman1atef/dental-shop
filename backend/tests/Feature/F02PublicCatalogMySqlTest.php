@@ -404,6 +404,53 @@ final class F02PublicCatalogMySqlTest extends TestCase
             'version' => 1, 'seed_batch' => 'test-batch', 'created_at' => now(), 'updated_at' => now()]);
     }
 
+    public function test_the_facets_count_only_what_the_shop_can_sell(): void
+    {
+        $category = $this->category('Consumables', true);
+        $empty = $this->category('Empty speciality', true);
+        $gloves = $this->product($category, 'Gloves');
+        // One published and priced, one published with no price, one draft: only the first two rules count.
+        $this->sku($category, ['name_en' => 'Gloves A', 'product_group_id' => $gloves,
+            'pack_variant' => 'علبة 100 / box of 100']);
+        $this->sku($category, ['name_en' => 'Gloves A2', 'product_group_id' => $gloves,
+            'pack_variant' => 'علبة 100 / box of 100']);
+        $this->sku($category, ['name_en' => 'Gloves B', 'product_group_id' => $gloves, 'current_price' => null]);
+        $this->sku($category, ['name_en' => 'Gloves C', 'product_group_id' => $gloves,
+            'publication_status' => 'draft']);
+        $masks = $this->product($category, 'Masks');
+        $this->sku($category, ['name_en' => 'Masks A', 'product_group_id' => $masks,
+            'pack_variant' => 'علبة 50 / box of 50']);
+
+        $data = $this->getJson(self::BASE.'/facets')->assertOk()->json('data');
+        $row = collect($data['categories'])->firstWhere('id', $category);
+        self::assertSame(3, $row['sku_count']);
+        self::assertSame(2, $row['product_count']);
+        // A speciality that exists and sells nothing says zero rather than disappearing.
+        self::assertSame(0, collect($data['categories'])->firstWhere('id', $empty)['sku_count']);
+        self::assertSame(0, collect($data['categories'])->firstWhere('id', $empty)['product_count']);
+        // The facet is the same set the filter accepts, ordered by how much of the shop is in it.
+        self::assertSame([
+            ['pack_variant' => 'علبة 100 / box of 100', 'sku_count' => 2],
+            ['pack_variant' => 'علبة 50 / box of 50', 'sku_count' => 1],
+        ], $data['packs']);
+    }
+
+    public function test_the_listing_filters_by_pack_before_the_page_is_cut(): void
+    {
+        $category = $this->category('Packs filter', true);
+        $this->sku($category, ['name_en' => 'Box of 100', 'pack_variant' => 'علبة 100 / box of 100']);
+        $this->sku($category, ['name_en' => 'Box of 50', 'pack_variant' => 'علبة 50 / box of 50']);
+
+        $rows = $this->getJson(self::BASE.'/skus?pack_variant='.rawurlencode('علبة 50 / box of 50'))->assertOk();
+        // The total describes the filtered set, which is what makes this a filter rather than a view of
+        // the page in hand.
+        self::assertSame(1, $rows->json('pagination.total'));
+        self::assertSame('Box of 50', $rows->json('data.0.name_en'));
+        self::assertSame(0, $this->getJson(self::BASE.'/skus?pack_variant=nobody-sells-this')
+            ->assertOk()->json('pagination.total'));
+        $this->getJson(self::BASE.'/skus?pack_variant='.str_repeat('a', 181))->assertStatus(422);
+    }
+
     public function test_a_product_carries_the_pack_lines_of_its_published_variants(): void
     {
         $category = $this->category('Packs', true);

@@ -1,0 +1,45 @@
+# Controlled delta — the counts a listing needs (F02-API-030, and a pack filter on F02-API-002)
+
+**Status:** proposed, implemented.
+**Decision:** DR-F02-CATALOG-001 (this delta, below).
+
+## Why it exists
+
+The storefront design puts a count beside every speciality ("٤ أصناف · ٢٢ كودًا") and filters the listing
+by pack size. Neither could be answered from the contract: the categories projection carries no counts, and
+the listing has no pack filter, so a client could only filter the page it was holding, which lies past one
+page.
+
+## The operation
+
+| Operation | Method | Path | Request | Response |
+|---|---|---|---|---|
+| `F02-API-030` | GET | /catalog/facets | `{}` | `Facets` — 200 |
+
+`Facets` is `{categories: [{id, parent_id, name_ar, name_en, active, version, product_count, sku_count}],
+packs: [{pack_variant, sku_count}]}`.
+
+**One population for both answers: a row counts when `publication_status = 'published'` and
+`current_price IS NOT NULL`.** That is the rule the catalogue already uses for `is_purchasable`, and it is
+the point of the whole thing: a count that includes an unpublished or unpriced row promises a product the
+shop cannot sell, and the buyer finds an empty shelf behind the number.
+
+`product_count` counts the **product groups** with at least one such SKU, because the storefront's grid is a
+grid of products (`F02-API-027` reads the products table); `sku_count` counts the codes, which is what a
+buyer actually chooses between. An active category with nothing to sell answers `0` rather than being
+omitted: a speciality that exists and is empty is a fact the shop may want to show.
+
+`packs` carries the pack lines and their code counts, and it is the same set the new `pack_variant` filter
+accepts, so a facet can never offer a value the filter refuses or hide one it accepts.
+
+## The change to an approved row
+
+`F02-API-002` (`GET /catalog/skus`) gains `pack_variant?:s180` in its request. It runs in SQL, before the
+page is cut, for the same reason the `in-stock` filter does: filtering the page in hand would answer a
+different question from the one the buyer asked, and `total` would describe a set the caller never sees.
+
+## What this does not decide
+
+Price-range or brand facets (the design does not ask for them yet, and each is a row here rather than a new
+endpoint), per-category counts of anything other than published and priced rows, and any cache lifetime
+beyond the sixty seconds this answers with.
