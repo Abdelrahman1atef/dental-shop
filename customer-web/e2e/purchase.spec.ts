@@ -14,7 +14,9 @@ import { expect, test, type Page } from "@playwright/test";
 // The seed writes both names; the app renders whichever locale is active, so the
 // spec matches by either rather than assuming one.
 const PRODUCT_NAME = /Nitrile gloves|جوانتي نيتريل/;
-const ORDER_NUMBER = /ORD-[0-9A-Z]{26}/;
+// The reference the owner asked for: ORD- and six characters from an alphabet without the
+// confusables, so no O, 0, I, 1, L or U can appear in it.
+const ORDER_NUMBER = /ORD-[2-9A-HJKMNP-TV-Z]{6}/;
 
 /**
  * What the screens look like, captured on the way through the flow.

@@ -68,9 +68,14 @@ final class AdminOrderController
                 $query->where('created_at', '<=', $input['to'].' 23:59:59.999999');
             }
             if (isset($input['search'])) {
-                $term = '%'.$input['search'].'%';
+                // The term is what the reader typed, not a pattern: % and _ in it are characters to find.
+                $term = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], (string) $input['search']).'%';
                 $query->where(static function ($inner) use ($term): void {
-                    $inner->where('order_number', 'like', $term);
+                    // The short reference, the value an older order used to show, and the ULID that stays
+                    // the internal key: a reader holding any of the three finds the same order.
+                    $inner->where('order_number', 'like', $term)
+                        ->orWhere('legacy_order_number', 'like', $term)
+                        ->orWhere('public_id', 'like', $term);
                 });
             }
             $direction = $input['sort_direction'];
