@@ -1047,6 +1047,16 @@ textarea:focus-visible {
 .shop-summary li:last-child {
   border-bottom: 0;
 }
+/* The money span was giving up its last word at 320 and "EGP" landed alone, the same break the
+   cart line had. The name takes the squeeze; the quantity and the money keep their own width. */
+.shop-summary li > :first-child {
+  min-width: 0;
+}
+.shop-summary li > :nth-child(2),
+.shop-summary li > :nth-child(3) {
+  flex: none;
+  white-space: nowrap;
+}
 /* One unbroken Latin token in an RTL line: it needs a break opportunity of its own, or it
    overflows the viewport at 320 and is clipped at the left edge. */
 .order-number {
@@ -1782,5 +1792,50 @@ textarea:focus-visible {
   }
   .home-card-price {
     font-size: 14px;
+  }
+}
+
+/* The checkout is a stack of cards: the details, the method, the summary, and the review that
+   places it. They were four bare sections with headings, which read as one long form. */
+.shop-checkout {
+  display: grid;
+  gap: 0.9rem;
+  max-width: 46rem;
+  /* The cap alone left the stack against the inline start with an empty band opposite it. */
+  margin-inline: auto;
+}
+/* The review button sits outside the card stack; with the stack capped and centred it has to
+   share the same column, or it detaches from the cards it acts on. */
+.shop-checkout-action {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  max-width: 46rem;
+  margin: 0.9rem auto 0;
+}
+.shop-checkout-card {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.9rem;
+}
+.shop-checkout-card .shop-rail-title {
+  margin: 0;
+}
+/* .shop-controls had a single rule and it sat inside a max-width query, so the container was
+   display: block at every width: five labels, each the full 1176px, one per row, and its
+   grid-template-columns was inert. */
+.shop-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.6rem 0.9rem;
+  align-items: start;
+}
+.shop-controls > :nth-child(3),
+.shop-controls > :nth-child(5) {
+  grid-column: 1 / -1;
+}
+@media (max-width: 560px) {
+  .shop-controls {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

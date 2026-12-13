@@ -267,12 +267,152 @@ it("offers only the governorates the shop delivers to, and sends the code", asyn
 
   fireEvent.click(screen.getByRole("button", { name: /review the order/i }));
 
-  await screen.findByTestId("preview-total");
+  await screen.findByTestId("checkout-delivery");
   expect(review.mock.calls[0]?.[0]).toMatchObject({
     cart_version: 3,
     payment_method: "online",
     address: { region_code: "DK", recipient_name: "Samir Fathy" },
   });
+});
+
+it("puts the delivery and the total the review gave in the summary", async () => {
+  await english();
+  const review = vi
+    .spyOn(checkoutApi, "preview")
+    .mockResolvedValue(
+      preview({ delivery_fee: "45.00", grand_total: "415.00" }) as never,
+    );
+  renderPage(true);
+  await fillAddress();
+
+  fireEvent.click(screen.getByRole("button", { name: /review the order/i }));
+
+  // The cart knows the subtotal and the review knows the delivery, so the summary shows both
+  // rather than a subtotal wearing the word total.
+  expect(
+    (await screen.findByTestId("checkout-delivery")).textContent,
+  ).toContain("45.00 EGP");
+  expect(screen.getByTestId("preview-total").textContent).toContain(
+    "415.00 EGP",
+  );
+  expect(review).toHaveBeenCalledTimes(1);
+});
+
+it("reads a zero delivery fee as free and still prints the total", async () => {
+  await english();
+  vi.spyOn(checkoutApi, "preview").mockResolvedValue(
+    preview({ delivery_fee: "0.00", grand_total: "370.00" }) as never,
+  );
+  renderPage(true);
+  await fillAddress();
+
+  fireEvent.click(screen.getByRole("button", { name: /review the order/i }));
+
+  // Free delivery is a price the shop set, so the buyer sees a total. Unknown delivery is not a
+  // price, and the two cases must not render the same.
+  expect(
+    (await screen.findByTestId("checkout-delivery-amount")).textContent,
+  ).toBe("Free");
+  expect(screen.getByTestId("preview-total").textContent).toContain(
+    "370.00 EGP",
+  );
+});
+
+it("clears the review when the address changes after it", async () => {
+  await english();
+  vi.spyOn(checkoutApi, "preview").mockResolvedValue(
+    preview({ delivery_fee: "45.00", grand_total: "415.00" }) as never,
+  );
+  renderPage(true);
+  await fillAddress();
+
+  fireEvent.click(screen.getByRole("button", { name: /review the order/i }));
+  await screen.findByTestId("preview-total");
+
+  fireEvent.change(screen.getByLabelText("Street and number"), {
+    target: { value: "9 El Nasr St" },
+  });
+
+  // The review quoted the old street. Leaving the card up would show a total for an address the
+  // buyer no longer has, and the server only refuses the stale quote after they press place.
+  expect(screen.queryByTestId("preview-total")).toBeNull();
+  expect(
+    screen.getByRole("button", { name: /review the order/i }),
+  ).toBeTruthy();
+});
+
+it("clears the review when the payment method changes after it", async () => {
+  await english();
+  vi.spyOn(checkoutApi, "preview").mockResolvedValue(
+    preview({ delivery_fee: "45.00", grand_total: "415.00" }) as never,
+  );
+  renderPage(true);
+  await fillAddress();
+
+  fireEvent.click(screen.getByRole("button", { name: /review the order/i }));
+  await screen.findByTestId("preview-total");
+
+  fireEvent.click(screen.getByLabelText(/cash on delivery/i));
+
+  expect(screen.queryByTestId("preview-total")).toBeNull();
+  expect(
+    screen.getByRole("button", { name: /review the order/i }),
+  ).toBeTruthy();
+});
+
+it("prints the total once, in the review card", async () => {
+  await english();
+  vi.spyOn(checkoutApi, "preview").mockResolvedValue(
+    preview({ delivery_fee: "45.00", grand_total: "415.00" }) as never,
+  );
+  renderPage(true);
+  await fillAddress();
+
+  fireEvent.click(screen.getByRole("button", { name: /review the order/i }));
+
+  await screen.findByTestId("preview-total");
+  // The summary row and the review card both printed it, so the same figure appeared twice on
+  // one screen and the buyer had to check whether they were the same number. It stays beside the
+  // button that charges it.
+  const shown =
+    (document.body.textContent ?? "").split("415.00 EGP").length - 1;
+  expect(shown).toBe(1);
+});
+
+it("prints the total and says delivery is not charged when the fee is unpriced", async () => {
+  await english();
+  vi.spyOn(checkoutApi, "preview").mockResolvedValue(
+    preview({ delivery_fee: null, grand_total: "415.00" }) as never,
+  );
+  renderPage(true);
+  await fillAddress();
+
+  fireEvent.click(screen.getByRole("button", { name: /review the order/i }));
+
+  // Shipping is unpriced, so an order placed now carries no delivery charge: the row says that,
+  // and the total is what the buyer pays. It must not read as a delivery charge still to come.
+  expect(
+    (await screen.findByTestId("checkout-delivery-amount")).textContent,
+  ).toBe("Not charged on this order");
+  expect(screen.getByTestId("preview-total").textContent).toContain(
+    "415.00 EGP",
+  );
+  expect(document.body.textContent).not.toContain("Set by the governorate");
+});
+
+it("says the transfer screenshot comes after the order has a number", async () => {
+  await english();
+  renderPage(true);
+  await fillAddress();
+
+  fireEvent.click(screen.getByLabelText(/instapay/i));
+
+  // The upload needs an order id, so the buyer is told here where the screenshot goes instead of
+  // hunting for it on the next screen.
+  expect(await screen.findByTestId("proof-after-placing")).toBeTruthy();
+  expect(screen.queryByTestId("proof-after-placing")?.textContent).toContain(
+    "next screen",
+  );
 });
 
 it("shows the reasons the review gives instead of offering to place", async () => {
@@ -312,7 +452,7 @@ it("places the order with the quote it showed, and clears the address draft", as
   await fillAddress();
 
   fireEvent.click(screen.getByRole("button", { name: /review the order/i }));
-  await screen.findByTestId("preview-total");
+  await screen.findByTestId("checkout-delivery");
   fireEvent.click(screen.getByRole("button", { name: /place the order/i }));
 
   expect(await screen.findByTestId("placed-number")).toBeTruthy();
@@ -359,7 +499,7 @@ it("tells the buyer where to send a transfer and takes the screenshot", async ()
   await fillAddress();
 
   fireEvent.click(screen.getByRole("button", { name: /review the order/i }));
-  await screen.findByTestId("preview-total");
+  await screen.findByTestId("checkout-delivery");
   fireEvent.click(screen.getByRole("button", { name: /place the order/i }));
   await screen.findByTestId("placed-number");
 
@@ -409,7 +549,7 @@ it("reuses the same idempotency key when the buyer tries the same placement agai
   await fillAddress();
 
   fireEvent.click(screen.getByRole("button", { name: /review the order/i }));
-  await screen.findByTestId("preview-total");
+  await screen.findByTestId("checkout-delivery");
   fireEvent.click(screen.getByRole("button", { name: /place the order/i }));
   await screen.findByRole("alert");
   fireEvent.click(screen.getByRole("button", { name: /place the order/i }));
@@ -453,7 +593,7 @@ it("reuses the same idempotency key when the screenshot is sent again", async ()
   await fillAddress();
 
   fireEvent.click(screen.getByRole("button", { name: /review the order/i }));
-  await screen.findByTestId("preview-total");
+  await screen.findByTestId("checkout-delivery");
   fireEvent.click(screen.getByRole("button", { name: /place the order/i }));
   await screen.findByTestId("placed-number");
 
@@ -480,7 +620,7 @@ it("says a stale review is stale instead of blaming the address", async () => {
   await fillAddress();
 
   fireEvent.click(screen.getByRole("button", { name: /review the order/i }));
-  await screen.findByTestId("preview-total");
+  await screen.findByTestId("checkout-delivery");
   fireEvent.click(screen.getByRole("button", { name: /place the order/i }));
 
   const alert = await screen.findByRole("alert");
@@ -501,7 +641,7 @@ it("tells the buyer to check the address when the shop refuses it without a code
   await fillAddress();
 
   fireEvent.click(screen.getByRole("button", { name: /review the order/i }));
-  await screen.findByTestId("preview-total");
+  await screen.findByTestId("checkout-delivery");
   fireEvent.click(screen.getByRole("button", { name: /place the order/i }));
 
   const alert = await screen.findByRole("alert");
@@ -520,7 +660,7 @@ it("sends the rail the buyer picked, not a fixed one", async () => {
 
   fireEvent.click(screen.getByRole("radio", { name: /cash on delivery/i }));
   fireEvent.click(screen.getByRole("button", { name: /review the order/i }));
-  await screen.findByTestId("preview-total");
+  await screen.findByTestId("checkout-delivery");
   fireEvent.click(screen.getByRole("button", { name: /place the order/i }));
   await screen.findByTestId("placed-number");
 
@@ -558,7 +698,7 @@ it("tells the buyer a refused session is theirs to fix, not a generic failure", 
   await fillAddress();
 
   fireEvent.click(screen.getByRole("button", { name: /review the order/i }));
-  await screen.findByTestId("preview-total");
+  await screen.findByTestId("checkout-delivery");
   fireEvent.click(screen.getByRole("button", { name: /place the order/i }));
 
   const alert = await screen.findByRole("alert");
@@ -577,7 +717,7 @@ it("does not tell a buyer to reload when a 403 is not about the session proof", 
   await fillAddress();
 
   fireEvent.click(screen.getByRole("button", { name: /review the order/i }));
-  await screen.findByTestId("preview-total");
+  await screen.findByTestId("checkout-delivery");
   fireEvent.click(screen.getByRole("button", { name: /place the order/i }));
 
   const alert = await screen.findByRole("alert");

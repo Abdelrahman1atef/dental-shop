@@ -251,6 +251,9 @@ test("a guest fills a cart, signs in, keeps the address, and places an order the
   await expect(total).toContainText("EGP");
   const reviewed = (await total.textContent())?.match(/[\d,]+\.\d{2}/)?.[0];
   expect(reviewed, "the review must show a total").toBeTruthy();
+  // The delivery row and the total only exist after the review, so this frame is the only
+  // evidence of what the buyer is shown before they place.
+  await capture(page, "checkout-review");
 
   await page
     .getByRole("button", { name: /تأكيد الطلب|Place the order/ })

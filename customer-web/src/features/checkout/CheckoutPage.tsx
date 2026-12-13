@@ -157,6 +157,10 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
       saveAddressDraft(next);
       return next;
     });
+    // The review quoted the address it was given. Editing the form makes it a review of an
+    // address the buyer no longer has, and the server would refuse the stale quote only after
+    // they pressed place, so the review goes back to being unreviewed.
+    setPreview(null);
   };
 
   const chosen = (options ?? []).find((option) => option.code === optionCode);
@@ -443,181 +447,253 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
     <StorefrontChrome>
       <h1 className="page-title">{t("Checkout", "إتمام الشراء")}</h1>
 
-      <section aria-label={t("Delivery details", "بيانات التوصيل")}>
-        <h2 className="shop-rail-title">
-          {t("Where should it go?", "إلى أين نوصل الطلب؟")}
-        </h2>
-        <div className="shop-controls">
-          <label className="shop-field">
-            <span>{t("Recipient", "المستلم")}</span>
-            <input
-              className="field-control"
-              value={address.recipient_name}
-              onChange={(event) => change("recipient_name", event.target.value)}
-            />
-          </label>
-          <label className="shop-field">
-            <span>{t("Mobile", "رقم الموبايل")}</span>
-            <input
-              className="field-control"
-              inputMode="tel"
-              value={address.mobile}
-              onChange={(event) => change("mobile", event.target.value)}
-            />
-          </label>
-          <label className="shop-field">
-            <span>{t("Street and number", "الشارع والرقم")}</span>
-            <input
-              className="field-control"
-              value={address.street_details}
-              onChange={(event) => change("street_details", event.target.value)}
-            />
-          </label>
-          <label className="shop-field">
-            <span>{t("Governorate", "المحافظة")}</span>
-            <select
-              className="field-control"
-              value={address.region_code}
-              onChange={(event) => change("region_code", event.target.value)}
-            >
-              <option value="">{t("Choose one", "اختر")}</option>
-              {(areas ?? []).map((area) => (
-                <option
-                  key={area.code}
-                  value={area.code}
-                  disabled={!area.available}
-                >
-                  {ar ? area.label_ar : area.label_en}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="shop-field">
-            <span>{t("Notes (optional)", "ملاحظات (اختياري)")}</span>
-            <input
-              className="field-control"
-              value={address.delivery_notes}
-              onChange={(event) => change("delivery_notes", event.target.value)}
-            />
-          </label>
-        </div>
-        {areas !== null && areas.length === 0 && (
-          <p className="shop-product-hint" role="status">
-            {t(
-              "The shop has not opened a delivery area yet.",
-              "لم يفتح المتجر منطقة توصيل بعد.",
-            )}
-          </p>
-        )}
-      </section>
-
-      <section aria-label={t("Payment method", "طريقة الدفع")}>
-        <h2 className="shop-rail-title">
-          {t("How will you pay?", "كيف ستدفع؟")}
-        </h2>
-        {options === null && <p>{t("Loading…", "جارٍ التحميل…")}</p>}
-        {options !== null && options.length === 0 && (
-          <p className="shop-product-hint" role="status">
-            {t(
-              "The shop has not opened a payment method yet.",
-              "لم يفتح المتجر طريقة دفع بعد.",
-            )}
-          </p>
-        )}
-        {(options ?? []).map((option) => (
-          <label className="shop-field" key={option.code}>
-            <input
-              type="radio"
-              name="payment-option"
-              value={option.code}
-              checked={optionCode === option.code}
-              onChange={() => setOptionCode(option.code)}
-            />
-            <span>{ar ? option.name_ar : option.name_en}</span>
-            {option.destination != null && (
-              <span dir="ltr" className="shop-product-hint">
-                {option.destination}
-              </span>
-            )}
-          </label>
-        ))}
-      </section>
-
-      <section aria-label={t("Order summary", "ملخص الطلب")}>
-        <h2 className="shop-rail-title">
-          {t("What you are buying", "ما تشتريه")}
-        </h2>
-        {cart === undefined && !cartFailed && (
-          <p>{t("Loading…", "جارٍ التحميل…")}</p>
-        )}
-        {cartFailed && (
-          <p className="shop-product-hint" role="alert">
-            {t(
-              "The cart could not be loaded, so this order cannot be reviewed yet.",
-              "تعذر تحميل السلة، لذلك لا يمكن مراجعة هذا الطلب بعد.",
-            )}
-          </p>
-        )}
-        {cart === null && !cartFailed && (
-          <p className="shop-empty">
-            {t("Your cart is empty.", "سلتك فارغة.")}
-          </p>
-        )}
-        {cart !== null && cart !== undefined && cart.items.length > 0 && (
-          <ul className="shop-summary">
-            {cart.items.map((item) => (
-              <li key={item.sku_id}>
-                <span>
-                  {names[item.sku_id] === undefined
-                    ? item.sku_id
-                    : ar
-                      ? names[item.sku_id]?.name_ar
-                      : names[item.sku_id]?.name_en}
-                </span>
-                <span>{`× ${item.quantity}`}</span>
-                <span dir="ltr">{formatMoney(item.line_total) ?? "—"}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {cart !== null && cart !== undefined && (
-          <p className="shop-total" data-testid="checkout-subtotal">
-            {t("Subtotal", "الإجمالي الفرعي")}:{" "}
-            <span dir="ltr">{formatMoney(cart.subtotal) ?? "—"}</span>
-          </p>
-        )}
-      </section>
-
-      {preview !== null && (
-        <section aria-label={t("Review", "المراجعة")}>
+      <div className="shop-checkout">
+        <section
+          className="shop-card shop-checkout-card"
+          aria-label={t("Delivery details", "بيانات التوصيل")}
+        >
           <h2 className="shop-rail-title">
-            {t("What the shop will charge", "ما سيدفعه المتجر")}
+            {t("Where should it go?", "إلى أين نوصل الطلب؟")}
           </h2>
-          <p className="shop-total" data-testid="preview-total">
-            {t("Total", "الإجمالي")}:{" "}
-            <span dir="ltr">{formatMoney(preview.grand_total) ?? "—"}</span>
-          </p>
-          {preview.issues.length > 0 && (
-            <ul className="shop-summary" role="status">
-              {preview.issues.map((entry, index) => (
-                <li key={`${entry.code}-${index}`}>
-                  <span>{entry.message}</span>
+          <div className="shop-controls">
+            <label className="shop-field">
+              <span>{t("Recipient", "المستلم")}</span>
+              <input
+                className="field-control"
+                value={address.recipient_name}
+                onChange={(event) =>
+                  change("recipient_name", event.target.value)
+                }
+              />
+            </label>
+            <label className="shop-field">
+              <span>{t("Mobile", "رقم الموبايل")}</span>
+              <input
+                className="field-control"
+                inputMode="tel"
+                value={address.mobile}
+                onChange={(event) => change("mobile", event.target.value)}
+              />
+            </label>
+            <label className="shop-field">
+              <span>{t("Street and number", "الشارع والرقم")}</span>
+              <input
+                className="field-control"
+                value={address.street_details}
+                onChange={(event) =>
+                  change("street_details", event.target.value)
+                }
+              />
+            </label>
+            <label className="shop-field">
+              <span>{t("Governorate", "المحافظة")}</span>
+              <select
+                className="field-control"
+                value={address.region_code}
+                onChange={(event) => change("region_code", event.target.value)}
+              >
+                <option value="">{t("Choose one", "اختر")}</option>
+                {(areas ?? []).map((area) => (
+                  <option
+                    key={area.code}
+                    value={area.code}
+                    disabled={!area.available}
+                  >
+                    {ar ? area.label_ar : area.label_en}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="shop-field">
+              <span>{t("Notes (optional)", "ملاحظات (اختياري)")}</span>
+              <input
+                className="field-control"
+                value={address.delivery_notes}
+                onChange={(event) =>
+                  change("delivery_notes", event.target.value)
+                }
+              />
+            </label>
+          </div>
+          {areas !== null && areas.length === 0 && (
+            <p className="shop-product-hint" role="status">
+              {t(
+                "The shop has not opened a delivery area yet.",
+                "لم يفتح المتجر منطقة توصيل بعد.",
+              )}
+            </p>
+          )}
+        </section>
+
+        <section
+          className="shop-card shop-checkout-card"
+          aria-label={t("Payment method", "طريقة الدفع")}
+        >
+          <h2 className="shop-rail-title">
+            {t("How will you pay?", "كيف ستدفع؟")}
+          </h2>
+          {options === null && <p>{t("Loading…", "جارٍ التحميل…")}</p>}
+          {options !== null && options.length === 0 && (
+            <p className="shop-product-hint" role="status">
+              {t(
+                "The shop has not opened a payment method yet.",
+                "لم يفتح المتجر طريقة دفع بعد.",
+              )}
+            </p>
+          )}
+          {(options ?? []).map((option) => (
+            <label className="shop-field" key={option.code}>
+              <input
+                type="radio"
+                name="payment-option"
+                value={option.code}
+                checked={optionCode === option.code}
+                onChange={() => {
+                  setOptionCode(option.code);
+                  setPreview(null);
+                }}
+              />
+              <span>{ar ? option.name_ar : option.name_en}</span>
+              {option.destination != null && (
+                <span dir="ltr" className="shop-product-hint">
+                  {option.destination}
+                </span>
+              )}
+            </label>
+          ))}
+          {/* Said here rather than discovered on the next screen: a transfer has to be paid first,
+            and the screenshot goes with the order the shop has just recorded. */}
+          {chosen !== undefined && chosen.destination !== null && (
+            <p className="shop-product-hint" data-testid="proof-after-placing">
+              {t(
+                "You will send the transfer screenshot on the next screen, once the order has a number.",
+                "سترسل صورة التحويل في الشاشة التالية، بعد أن يصبح للطلب رقم.",
+              )}
+            </p>
+          )}
+        </section>
+
+        <section
+          className="shop-card shop-checkout-card"
+          aria-label={t("Order summary", "ملخص الطلب")}
+        >
+          <h2 className="shop-rail-title">
+            {t("What you are buying", "ما تشتريه")}
+          </h2>
+          {cart === undefined && !cartFailed && (
+            <p>{t("Loading…", "جارٍ التحميل…")}</p>
+          )}
+          {cartFailed && (
+            <p className="shop-product-hint" role="alert">
+              {t(
+                "The cart could not be loaded, so this order cannot be reviewed yet.",
+                "تعذر تحميل السلة، لذلك لا يمكن مراجعة هذا الطلب بعد.",
+              )}
+            </p>
+          )}
+          {cart === null && !cartFailed && (
+            <p className="shop-empty">
+              {t("Your cart is empty.", "سلتك فارغة.")}
+            </p>
+          )}
+          {cart !== null && cart !== undefined && cart.items.length > 0 && (
+            <ul className="shop-summary">
+              {cart.items.map((item) => (
+                <li key={item.sku_id}>
+                  <span>
+                    {names[item.sku_id] === undefined
+                      ? item.sku_id
+                      : ar
+                        ? names[item.sku_id]?.name_ar
+                        : names[item.sku_id]?.name_en}
+                  </span>
+                  <span>{`× ${item.quantity}`}</span>
+                  <span dir="ltr">{formatMoney(item.line_total) ?? "—"}</span>
                 </li>
               ))}
             </ul>
           )}
-          {preview.can_place_order && preview.quote_token !== null && (
-            <button
-              type="button"
-              className="button-primary"
-              disabled={busy === "place"}
-              onClick={() => void place()}
-            >
-              {t("Place the order", "تأكيد الطلب")}
-            </button>
+          {cart !== null && cart !== undefined && (
+            <div className="shop-cart-sum-row" data-testid="checkout-subtotal">
+              <span>{t("Subtotal", "الإجمالي الفرعي")}</span>
+              <bdi>{formatMoney(cart.subtotal) ?? "—"}</bdi>
+            </div>
+          )}
+          {preview !== null && (
+            <>
+              <div
+                className="shop-cart-sum-row"
+                data-testid="checkout-delivery"
+              >
+                <span>{t("Delivery", "التوصيل")}</span>
+                <bdi data-testid="checkout-delivery-amount">
+                  {preview.delivery_fee === null ||
+                  preview.delivery_fee === undefined
+                    ? // Shipping is unpriced (DR-DLV-002): an order placed now carries no
+                      // delivery charge, so the row says that instead of promising one.
+                      t("Not charged on this order", "لا يُحتسب في هذا الطلب")
+                    : // An explicit zero is free delivery, which is a price; unknown is not a
+                      // price, and the two must never read the same. Forward-looking: the field
+                      // stays empty and never zero while shipping is unpriced (DR-DLV-002), so no
+                      // server response can reach this branch yet. It becomes live the day a
+                      // per-governorate rate opens at 0.00.
+                      Number(preview.delivery_fee) === 0
+                      ? t("Free", "مجاني")
+                      : formatMoney(preview.delivery_fee)}
+                </bdi>
+              </div>
+            </>
           )}
         </section>
-      )}
+
+        {preview !== null && (
+          <section
+            className="shop-card shop-checkout-card"
+            aria-label={t("Review", "المراجعة")}
+          >
+            <h2 className="shop-rail-title">
+              {t("What you will pay", "ما ستدفعه")}
+            </h2>
+            {preview.grand_total !== null &&
+            preview.grand_total !== undefined ? (
+              <p className="shop-total" data-testid="preview-total">
+                {t("Total", "الإجمالي")}:{" "}
+                <span dir="ltr">{formatMoney(preview.grand_total) ?? "—"}</span>
+              </p>
+            ) : (
+              // No grand total at all when the order cannot be placed: the issues below say why.
+              <p
+                className="shop-product-hint"
+                data-testid="checkout-total-pending"
+              >
+                {t(
+                  "The total is set once the order can be placed.",
+                  "الإجمالي يُحدد بعد إمكانية تأكيد الطلب.",
+                )}
+              </p>
+            )}
+            {preview.issues.length > 0 && (
+              <ul className="shop-summary" role="status">
+                {preview.issues.map((entry, index) => (
+                  <li key={`${entry.code}-${index}`}>
+                    <span>{entry.message}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {preview.can_place_order && preview.quote_token !== null && (
+              <button
+                type="button"
+                className="button-primary"
+                disabled={busy === "place"}
+                onClick={() => void place()}
+              >
+                {t("Place the order", "تأكيد الطلب")}
+              </button>
+            )}
+          </section>
+        )}
+      </div>
 
       {error !== null && (
         <p className="shop-product-hint" role="alert">
@@ -636,12 +712,12 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
         </>
       )}
 
-      {cart !== null && cart !== undefined && signedIn && (
-        <>
+      {cart !== null && cart !== undefined && signedIn && preview === null && (
+        <div className="shop-checkout-action">
           <button
             type="button"
             className="button-primary"
-            disabled={!complete || busy !== null || preview !== null}
+            disabled={!complete || busy !== null}
             aria-describedby={complete ? undefined : "checkout-incomplete"}
             onClick={() => void review()}
           >
@@ -659,7 +735,7 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
               )}
             </p>
           )}
-        </>
+        </div>
       )}
 
       {cart !== null && cart !== undefined && !signedIn && (
