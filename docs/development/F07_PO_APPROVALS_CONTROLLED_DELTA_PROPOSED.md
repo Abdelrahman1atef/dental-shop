@@ -153,7 +153,7 @@ The contract this package holds the index to, field by field:
 | --- | --- | --- | --- | --- |
 | `F07-API-010` | GET | /admin/purchase-orders | `{distributor_id?:id,status?:enum(draft,submitted,approved,committed,partially_received,received,cancelled),search?:s100,sort_by?:enum(id,created_at),sort_direction?:enum(asc,desc),page?:int,per_page?:int}` | `L(PO List)` — 200; list projection omits commitment_evidence_id |
 | `F14-API-016` | GET | /admin/approvals | `{subject_type?:s40,subject_id?:id,decision?:enum(approved,rejected),sort_by?:enum(id,decided_at),sort_direction?:enum(asc,desc),page?:int,per_page?:int}` | `L(Approval)` — 200 |
-| `F14-API-017` | GET | /admin/approvals/{id} | `{}` | `Approval` — 200 |
+| `F14-API-017` | GET | /admin/approvals/{id} | `{}` | `Approval` — 200; PO subjects add nullable `evidence_id`, non-PO 404 |
 
 Access class F and capability class are separate. Every F operation requires current applicable finance MFA. Exact operation capability and its source PERM must occur in the same active role. Paired PERM-06/07 means OR only for that operation; PERM-07 stays owner-only. No role assignment or seed is approved.
 
