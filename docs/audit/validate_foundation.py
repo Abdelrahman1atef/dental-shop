@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 from urllib.parse import unquote, urlsplit
 
+from source_lines import stale
 from validate_openapi_coverage import unique_keys, validate_coverage
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -69,10 +70,7 @@ for record in records:
 # Every row's recorded sourceLine is resolved from the document that carries it, so
 # a row that moves without the index moving with it fails here instead of sending a
 # reader to a neighbouring row.
-from source_lines import stale  # noqa: E402
-
-drifted = stale(index)
-assert drifted == [], f"{len(drifted)} index row(s) point at the wrong source line: {drifted[:5]}"
+assert stale(index) == [], "index rows point at the wrong source line"
 assert len(rows) == len({row[0] for row in rows}) == len({row[1:3] for row in rows}) == 277
 assert len(list((ROOT / ".agents/rules").rglob("*.md"))) == 18
 assert len(list((ROOT / ".agents/skills").rglob("SKILL.md"))) == 21

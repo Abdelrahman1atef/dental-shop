@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { ShopShell } from "./ShopShell";
+import { ShopShell } from "@/core/ui/ShopShell";
 
 /** Anything the shop does not have: said plainly, with a way back. */
 export function NotFoundPage() {

@@ -28,14 +28,27 @@ def s02_lines() -> dict[str, int]:
 
 
 def delta_lines(relative: str) -> dict[str, int]:
-    """The first line that names each operation, in a controlled delta document."""
-    lines: dict[str, int] = {}
+    """The line that declares each operation, in a controlled delta document.
+
+    A declaration is the row or sentence that carries the operation with its method
+    and path; a bare mention in prose is the fallback, so a row never resolves to a
+    paragraph that merely refers to it.
+    """
+    rows: dict[str, int] = {}
+    declared: dict[str, int] = {}
+    mentioned: dict[str, int] = {}
     path = ROOT / "docs" / relative
     for number, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
         for operation in ANY.findall(line):
-            lines.setdefault(operation, number)
+            mentioned.setdefault(operation, number)
+            # A row of a table is the strongest declaration: the operation is the
+            # subject of the line, not a reference inside another operation's row.
+            if re.match(r"^\|\s*`?" + re.escape(operation) + r"`?\s*[|`]", line):
+                rows.setdefault(operation, number)
+            elif re.search(re.escape(operation) + r"\W{1,4}`?(?:GET|POST|PUT|PATCH|DELETE)\b", line):
+                declared.setdefault(operation, number)
 
-    return lines
+    return {**mentioned, **declared, **rows}
 
 
 def path_lines(relative: str) -> dict[str, int]:

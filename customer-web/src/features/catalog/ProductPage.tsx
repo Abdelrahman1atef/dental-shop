@@ -6,13 +6,13 @@ import { catalogApi, type ProductDetail } from "./catalogApi";
 import {
   availability,
   axesOf,
-  buyState,
+  cartAction,
   formatMoney,
   priceRange,
   valueAvailable,
   variantFor,
 } from "./presentation";
-import { ShopShell } from "./ShopShell";
+import { ShopShell } from "@/core/ui/ShopShell";
 
 /**
  * The product page (F02-API-028): the product and its published variants in one
@@ -23,7 +23,11 @@ import { ShopShell } from "./ShopShell";
  * price and stock after that. Both come from the API: the range is
  * `price_from`/`price_to` and a variant's state is its own fields.
  */
-export function ProductPage() {
+export function ProductPage({
+  onAddToCart,
+}: {
+  onAddToCart: (skuId: string) => Promise<unknown>;
+}) {
   const { id } = useParams();
   const { i18n } = useTranslation();
   const ar = i18n.resolvedLanguage !== "en";
@@ -32,6 +36,8 @@ export function ProductPage() {
   const [product, setProduct] = useState<ProductDetail | null>(null);
   const [error, setError] = useState<"missing" | "failed" | null>(null);
   const [selection, setSelection] = useState<Record<string, string>>({});
+  const [adding, setAdding] = useState(false);
+  const [added, setAdded] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -108,7 +114,7 @@ export function ProductPage() {
   const axes = axesOf(product.variants);
   const selected = variantFor(product.variants, selection);
   const complete = axes.every((axis) => selection[axis.code] !== undefined);
-  const state = buyState(selected ?? product);
+  const action = cartAction(selected ?? product);
   const stock = availability(selected ?? product);
   const range = priceRange(product.price_from, product.price_to);
   const price =
@@ -222,27 +228,36 @@ export function ProductPage() {
             )}
           </dl>
 
-          {state.kind === "sign_in" ? (
-            <Link className="button-primary shop-buy" to="/account">
-              {t(state.label[0], state.label[1])}
-            </Link>
-          ) : (
-            <button
-              type="button"
-              className="button-primary shop-buy"
-              disabled={state.kind !== "available" || selected === undefined}
-            >
-              {t(state.label[0], state.label[1])}
-            </button>
-          )}
-          {state.kind === "available" && (
-            <p className="shop-product-hint">
-              {t(
-                "The cart opens in the next stage.",
-                "تُفتح السلة في المرحلة القادمة.",
-              )}
+          <button
+            type="button"
+            className="button-primary shop-buy"
+            disabled={action.kind !== "add" || selected === undefined || adding}
+            onClick={() => {
+              if (selected === undefined) return;
+              setAdding(true);
+              setAdded(false);
+              void onAddToCart(selected.id)
+                .then(() => setAdded(true))
+                .finally(() => setAdding(false));
+            }}
+          >
+            {t(action.label[0], action.label[1])}
+          </button>
+          {added && (
+            <p role="status">
+              {t("Added to the cart.", "تمت الإضافة إلى السلة.")}{" "}
+              <Link to="/cart">{t("Open the cart", "افتح السلة")}</Link>
             </p>
           )}
+          {selected !== undefined &&
+            selected.eligibility_status === "sign_in_required" && (
+              <p className="shop-product-hint">
+                {t(
+                  "You can add it now; you sign in when you check out.",
+                  "يمكنك إضافته الآن، وتسجّل الدخول عند إتمام الشراء.",
+                )}
+              </p>
+            )}
 
           {((ar ? product.description_ar : product.description_en) ?? "") !==
             "" && (

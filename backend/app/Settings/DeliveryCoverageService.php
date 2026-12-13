@@ -88,16 +88,6 @@ final class DeliveryCoverageService
      * @param  list<array{0:string,1:string,2:bool|null,3:bool}>  $changed
      * @return list<array{0:string,1:string,2:bool|null,3:bool}>
      */
-    /**
-     * Region codes are unique per country, not across countries.
-     *
-     * The customer's `AddressInput` carries a region code and no country, and
-     * `CheckoutService::openRegion()` returns the first open region that matches,
-     * so two open countries holding the same code would silently deliver to the
-     * first one's region. Egypt is the only open country today and this cannot
-     * happen yet; it becomes real the moment a second country opens, and the fix
-     * is a uniqueness rule on the codes of open regions here, not in the checkout.
-     */
     private function regions(array $regions, string $countryId, string $actorId, array $changed): array
     {
         $existing = DB::table('delivery_regions')->where('country_id', $countryId)->get()->keyBy('code');

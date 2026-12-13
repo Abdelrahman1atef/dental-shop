@@ -728,6 +728,9 @@ final class DraftCatalogController
             : collect($projectedDocuments);
         abort_if($images->count() > 20 || $documents->count() > 20, 503);
         $options = $projectedOptions === null ? $this->optionStore->stored($internalId) : $projectedOptions;
+        // The same bound the media rows carry, for the same reason: a SKU whose axes
+        // a direct write pushed past 20 is a data fault, and serving it quietly would
+        // hide it.
         abort_if(count($options) > 20, 503);
 
         return ['id' => (string) $row->public_id, 'sku_code' => $row->sku_code, 'category_id' => (string) $row->category_id,

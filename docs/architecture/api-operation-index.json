@@ -206,7 +206,7 @@
       "request": "`{}`",
       "response": "`Customer` — 200 with ETag",
       "guardsAndTraceability": "Fresh verified Firebase identity; resolve existing UID only; Web proof bound to current customer session where present; sync verified current email atomically; no customer creation, merge, UID reassignment, or permission grant; DR-CUSTOMER-AUTH-001; DEP-022 runtime gate",
-      "sourceLine": 35,
+      "sourceLine": 38,
       "disposition": "controlled",
       "controlledSource": "development/IDENTITY-03_DESIGN.md"
     },
@@ -538,9 +538,9 @@
       "method": "PUT",
       "path": "/cart/items/{sku_id}",
       "flags": "C&#124;G; I,V",
-      "request": "`{quantity:qty}`",
+      "request": "`{quantity:qty,assent?:bool}`",
       "response": "`Cart` — 200",
-      "guardsAndTraceability": "active own cart; absolute quantity not increment; eligibility/availability indicative; check V; FR-ORD-007; PERM-02",
+      "guardsAndTraceability": "active own cart; absolute quantity not increment; eligibility/availability indicative; check V; `assent` accepts the current price of a line whose price moved since it was added, and without it such a line comes back `requires_assent` and is not re-priced; FR-ORD-007; PERM-02",
       "sourceLine": 313
     },
     {
@@ -1246,7 +1246,7 @@
       "response": "`Count` — 200",
       "guardsAndTraceability": "current discrepant line in review only; one open dispute per line; no movement, no blocked_qty, no lot hold; FR-INV-003; PERM-10",
       "controlledSource": "development/F06_STAGE_03_PREREQUISITES_PROPOSED.md",
-      "sourceLine": 25
+      "sourceLine": 176
     },
     {
       "operationId": "F06-API-022",
@@ -3235,7 +3235,7 @@
       "request": "`multipart {file:binary,document_type:enum(distributor_terms,quote_terms,quote_quality,receipt_source_document,qc_inspection_record,lot_hold_reason)}` + `Idempotency-Key:uuid`",
       "response": "`StagingEvidenceReceipt` — 201",
       "guardsAndTraceability": "PERM-05 plus exact operation capability and current finance MFA; actor/session-bound private typed stage; corrected D-F14-PROC-01/02; DEP-017 open; F06 typed extension uses exact same-role F06 parent and evidence-stage grants, session binding and expiry",
-      "sourceLine": 3,
+      "sourceLine": 205,
       "controlledSource": "development/F07_STAGE_01_PREREQUISITES_PROPOSED.md"
     },
     {
@@ -3247,7 +3247,7 @@
       "request": "`{}`",
       "response": "`StagingEvidenceMetadata` — 200",
       "guardsAndTraceability": "PERM-05 plus exact operation capability and current finance MFA; same actor/session; expired/foreign handle 404; corrected D-F14-PROC-01/02; DEP-017 open; F06 types require PERM-F06-EVIDENCE-READ, same-role exact parent read, actor/session and unexpired handle; generic evidence access denied",
-      "sourceLine": 5,
+      "sourceLine": 206,
       "controlledSource": "development/F07_STAGE_01_PREREQUISITES_PROPOSED.md"
     },
     {
@@ -3259,7 +3259,7 @@
       "request": "`{}`",
       "response": "private binary evidence — 200",
       "guardsAndTraceability": "PERM-05 plus exact operation capability, current finance MFA and F07-002 or F07-007 bound-parent read; corrected D-F14-PROC-01/02; DEP-017 open; F06 types require PERM-F06-EVIDENCE-READ and exact same-role F06-005/F06-002 parent read; actor/session binding and expiry preserved; evidence ID alone grants no content access",
-      "sourceLine": 5,
+      "sourceLine": 207,
       "controlledSource": "development/F07_STAGE_01_PREREQUISITES_PROPOSED.md"
     },
     {
@@ -3273,7 +3273,7 @@
       "guardsAndTraceability": "read only; one setting, keyed tax; PERM-F14-TAX-SETTING-READ; DR-PRC-PAY-001",
       "disposition": "controlled",
       "controlledSource": "development/F14_TAX_SETTING_PROPOSED.md",
-      "sourceLine": 3
+      "sourceLine": 44
     },
     {
       "operationId": "F14-API-038",
@@ -3286,7 +3286,7 @@
       "guardsAndTraceability": "owner-only write; If-Match; Idempotency-Key; no computation; DR-PRC-PAY-001",
       "disposition": "controlled",
       "controlledSource": "development/F14_TAX_SETTING_PROPOSED.md",
-      "sourceLine": 3
+      "sourceLine": 45
     },
     {
       "operationId": "F14-API-039",
@@ -3346,12 +3346,12 @@
       "method": "PATCH",
       "path": "/admin/prices/seed",
       "flags": "A; I,V",
-      "request": "`{sku_id:decimal,price:money,reason:s200}`",
+      "request": "`{sku_id:id,price:money,reason:s200}`",
       "response": "`SeedPrice` — 200",
-      "guardsAndTraceability": "owner-only pilot edit of a seeded price; If-Match; Idempotency-Key; audited; touches no F10 record; DR-SEED-001/DR-SEED-003",
+      "guardsAndTraceability": "owner-only pilot edit of a seeded price; a SKU without seed_batch is 409 INVALID_STATE_TRANSITION; If-Match on the SKU's own ETag; Idempotency-Key with the replay payload; one audit row per accepted edit; touches no F10 record; DR-SEED-001/DR-SEED-003",
       "disposition": "controlled",
       "controlledSource": "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md",
-      "sourceLine": 48
+      "sourceLine": 63
     },
     {
       "operationId": "F03-API-009",
@@ -3403,7 +3403,7 @@
       "guardsAndTraceability": "owner-only; COD only; the only writer of payment_state on a COD order; Idempotency-Key; audited; DR-PAY-COD-001",
       "disposition": "controlled",
       "controlledSource": "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md",
-      "sourceLine": 15
+      "sourceLine": 64
     },
     {
       "operationId": "F04-API-023",
@@ -3442,7 +3442,7 @@
       "guardsAndTraceability": "public read; CustomerStorefrontText: payment_options as an array of {code,name_ar,name_en,destination,instructions} and refund_policy as a plain string; an option needing a destination with none is absent; his words unchanged; DR-REF-001, DR-CONTENT-001, DR-PAY-MANUAL-001",
       "disposition": "controlled",
       "controlledSource": "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md",
-      "sourceLine": 170
+      "sourceLine": 172
     }
   ]
 }
