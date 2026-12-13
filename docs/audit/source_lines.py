@@ -153,6 +153,16 @@ CELLS = 5
 PIPE = re.compile(r"(?<!\\)\|")
 
 
+def decode(cell: str) -> str:
+    """A cell's text with both spellings of a pipe turned into the character.
+
+    `\|` is how a table cell carries one, and `&#124;` is how the approved document does;
+    they are the same character, and comparing them as different would fail a row that
+    agrees with itself.
+    """
+    return cell.replace("\\|", "|").replace("&#124;", "|")
+
+
 def contract_rows_in(text: str, where: str) -> dict[str, dict[str, str]]:
     """The contract table in one document's text, or nothing if it has none.
 
@@ -172,7 +182,7 @@ def contract_rows_in(text: str, where: str) -> dict[str, dict[str, str]]:
             # cell whose last character is a pipe.
             if not stripped.endswith("|") or stripped.endswith("\\|"):
                 raise ValueError(f"{where}:{offset}: a contract row must end with a cell boundary, not {stripped[-12:]!r}")
-            cells = [cell.replace("\\|", "|").strip() for cell in PIPE.split(stripped[1:-1])]
+            cells = [decode(cell).strip() for cell in PIPE.split(stripped[1:-1])]
             if len(cells) != CELLS:
                 raise ValueError(
                     f"{where}:{offset}: this contract row has {len(cells)} cells, not {CELLS}, so the "
@@ -192,6 +202,11 @@ def contract_rows(relative: str) -> dict[str, dict[str, str]]:
     it is where the index is held to the document. A cell reading an em dash means
     the delta declares nothing for that field and the approved document's own text
     is the record.
+
+    A pipe inside a cell is written `\|`, and the approved document's `&#124;` entity means
+    the same character: both sides of every comparison are decoded before they are compared,
+    so a table can state a nullable field in one form while the index keeps the form the
+    approved document uses. One convention in the tables, no rewriting of the index.
 
     A retired operation is in the table too, and compared like any other: its contract
     is that no route answers, so a caller gets a 404 rather than an empty success, which is a
@@ -224,7 +239,7 @@ def contract_drift(index: dict) -> list[tuple[str, str, str, str]]:
             expected = stated[field]
             if expected == UNSTATED:
                 continue
-            if str(record[field]) != expected:
+            if decode(str(record[field])) != expected:
                 found.append((record["operationId"], field, str(record[field]), expected))
 
     return found
@@ -235,7 +250,6 @@ def contract_drift(index: dict) -> list[tuple[str, str, str, str]]:
 # shrink on purpose, and a new delta that arrives without a table fails instead of
 # joining it quietly.
 UNCHECKED_DELTAS = (
-    "development/F02_DRAFT_CATALOG_DESIGN_PROPOSED.md",
     "development/F07_PO_APPROVALS_CONTROLLED_DELTA_PROPOSED.md",
     "development/F07_STAGE_01_PREREQUISITES_PROPOSED.md",
 )
