@@ -136,3 +136,47 @@ it("reports a refusal that is not a missing event as a failed read, and asks the
     screen.queryByText("That event is not in the audit you can see."),
   ).toBeNull();
 });
+
+it("says how much of the audit is on screen and offers the rest of it", async () => {
+  await english();
+  const first = Array.from({ length: 20 }, (_, index) =>
+    event({ id: String(100 + index) }),
+  );
+  const second = Array.from({ length: 5 }, (_, index) =>
+    event({ id: String(200 + index) }),
+  );
+  const pages: number[] = [];
+  server.use(
+    http.get("*/api/v1/admin/audit-events", ({ request }) => {
+      const page = Number(new URL(request.url).searchParams.get("page") ?? 1);
+      pages.push(page);
+      const rows = page === 2 ? second : first;
+      return HttpResponse.json({
+        status: true,
+        message: "",
+        data: rows,
+        pagination: {
+          current_page: page,
+          per_page: 20,
+          last_page: 2,
+          total: 25,
+          has_more: page === 1,
+        },
+      });
+    }),
+  );
+
+  render(<AuditEventsPanel />);
+  fireEvent.click(screen.getByRole("button", { name: "View identity audit" }));
+
+  expect(await screen.findByText("Showing 20 of 25 events")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Show the rest" }));
+
+  expect(await screen.findByText("Showing 25 of 25 events")).toBeTruthy();
+  expect(pages).toEqual([1, 2]);
+  // The page it already read is kept, not replaced by the one it just fetched.
+  expect(screen.getAllByRole("button", { name: "Open event" })).toHaveLength(
+    25,
+  );
+  expect(screen.queryByRole("button", { name: "Show the rest" })).toBeNull();
+});

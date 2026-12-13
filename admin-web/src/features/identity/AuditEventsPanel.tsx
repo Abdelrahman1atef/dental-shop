@@ -25,6 +25,7 @@ export function AuditEventsPanel({
   );
 
   const [events, setEvents] = useState<AuditEvent[] | null>(null);
+  const [shown, setShown] = useState({ page: 0, total: 0, more: false });
   const [detail, setDetail] = useState<AuditEvent | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -40,12 +41,24 @@ export function AuditEventsPanel({
     [onAuthorizationFailure, t],
   );
 
-  async function load() {
+  /**
+   * The audit is paged by the server. The panel shows how many of the events this
+   * session may read are on screen and offers the rest, rather than showing one
+   * page and letting the owner believe that is the whole audit.
+   */
+  async function load(page = 1) {
     setBusy(true);
     setError(null);
     try {
-      const { body } = await identityApi.audit();
-      setEvents(body.data);
+      const { body } = await identityApi.audit(page);
+      setEvents((current) =>
+        page === 1 || current === null ? body.data : [...current, ...body.data],
+      );
+      setShown({
+        page: body.pagination.current_page,
+        total: body.pagination.total,
+        more: body.pagination.has_more,
+      });
     } catch (cause) {
       await failure(cause, [
         "The audit could not be loaded.",
@@ -89,6 +102,15 @@ export function AuditEventsPanel({
       </button>
 
       {events !== null && (
+        <p>
+          {t(
+            `Showing ${events.length} of ${shown.total} events`,
+            `يظهر ${events.length} من ${shown.total} حدثًا`,
+          )}
+        </p>
+      )}
+
+      {events !== null && (
         <ul>
           {events.map((event) => (
             <li key={event.id}>
@@ -103,6 +125,16 @@ export function AuditEventsPanel({
             </li>
           ))}
         </ul>
+      )}
+
+      {shown.more && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void load(shown.page + 1)}
+        >
+          {t("Show the rest", "اعرض الباقي")}
+        </button>
       )}
 
       {detail !== null && (
