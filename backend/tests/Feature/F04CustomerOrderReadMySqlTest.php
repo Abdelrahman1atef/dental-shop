@@ -98,6 +98,101 @@ final class F04CustomerOrderReadMySqlTest extends TestCase
         self::assertNotNull($second);
     }
 
+    public function test_a_buyer_cancels_their_own_order_while_the_payment_is_unverified(): void
+    {
+        $order = $this->order($this->customerId, 'ORD-CANCEL-1', [
+            'order_state' => 'created', 'payment_state' => 'pending', 'payment_method' => 'online',
+            'confirmed_at' => null]);
+
+        $response = $this->cancel($order, 1, ['reason' => 'ordered the wrong pack'])->assertOk();
+
+        self::assertSame('cancelled', $response->json('data.order_state'));
+        self::assertSame('none', $response->json('data.refund_state'));
+        self::assertSame(2, $response->json('data.version'));
+        self::assertSame('"order-'.$order.'-v2"', $response->headers->get('ETag'));
+        $audit = DB::table('audit_events')->where('event_type', 'orders.cancelled_by_customer')
+            ->where('subject_id', $order)->first();
+        self::assertNotNull($audit);
+        self::assertSame('customer', $audit->actor_type);
+        self::assertSame($this->customerId, (string) $audit->actor_customer_id);
+        $metadata = json_decode((string) $audit->safe_metadata, true);
+        // No order holds stock yet, and the audit row says what happened rather than what a later
+        // slice will do.
+        self::assertFalse($metadata['stock_released']);
+        self::assertSame('ordered the wrong pack', $metadata['reason']);
+        self::assertSame('none', $metadata['refund_state']);
+    }
+
+    public function test_a_verified_payment_is_the_owners_decision_not_the_buyers(): void
+    {
+        $order = $this->order($this->customerId, 'ORD-CANCEL-2', ['payment_state' => 'paid']);
+
+        $this->cancel($order, 1)->assertStatus(409)->assertJsonPath('code', 'PAYMENT_VERIFIED_OWNER_ONLY');
+        self::assertSame('confirmed', DB::table('orders')->where('id', $order)->value('order_state'));
+    }
+
+    public function test_a_cash_on_delivery_order_stops_being_cancellable_when_its_window_closes(): void
+    {
+        $inside = $this->order($this->customerId, 'ORD-CANCEL-3', [
+            'order_state' => 'created', 'self_cancel_until' => now()->addMinutes(5)]);
+        $this->cancel($inside, 1)->assertOk();
+
+        $closed = $this->order($this->customerId, 'ORD-CANCEL-4', [
+            'order_state' => 'created', 'self_cancel_until' => now()->subMinute()]);
+        $this->cancel($closed, 1)->assertStatus(409)->assertJsonPath('code', 'CANCEL_WINDOW_CLOSED');
+        self::assertSame('created', DB::table('orders')->where('id', $closed)->value('order_state'));
+    }
+
+    public function test_another_buyers_order_and_a_stale_tag_are_both_refused(): void
+    {
+        $theirs = $this->order($this->otherCustomer(), 'ORD-CANCEL-5', ['order_state' => 'created']);
+        $this->cancel($theirs, 1)->assertNotFound();
+
+        $mine = $this->order($this->customerId, 'ORD-CANCEL-6', ['order_state' => 'created']);
+        $this->cancel($mine, 2)->assertStatus(412)->assertJsonPath('code', 'VERSION_CONFLICT');
+        // A missing tag is a request the contract does not define, and it says so rather than
+        // guessing which version the buyer meant.
+        $this->call('POST', self::BASE.'/orders/'.$mine.'/cancel', [], $this->cookies(), [], $this->writeServer())
+            ->assertStatus(428)->assertJsonPath('code', 'PRECONDITION_REQUIRED');
+        self::assertSame('created', DB::table('orders')->where('id', $mine)->value('order_state'));
+    }
+
+    public function test_the_same_key_does_not_cancel_twice(): void
+    {
+        $order = $this->order($this->customerId, 'ORD-CANCEL-7', ['order_state' => 'created']);
+        $key = (string) Str::uuid();
+
+        $first = $this->cancel($order, 1, [], $key)->assertOk();
+        $replay = $this->cancel($order, 1, [], $key)->assertOk();
+        self::assertSame($first->json('data.version'), $replay->json('data.version'));
+        self::assertSame(1, DB::table('audit_events')->where('event_type', 'orders.cancelled_by_customer')
+            ->where('subject_id', $order)->count());
+    }
+
+    /** @param array<string,mixed> $body */
+    private function cancel(string $orderId, int $version, array $body = [], ?string $key = null): TestResponse
+    {
+        $server = $this->writeServer() + ['HTTP_IF_MATCH' => '"order-'.$orderId.'-v'.$version.'"'];
+
+        return $this->call('POST', self::BASE.'/orders/'.$orderId.'/cancel', [], $this->cookies(), [],
+            $server + ['HTTP_IDEMPOTENCY_KEY' => $key ?? (string) Str::uuid()],
+            $body === [] ? '' : json_encode($body, JSON_THROW_ON_ERROR));
+    }
+
+    /** @return array<string,string> */
+    private function cookies(): array
+    {
+        return [config('customer_identity.session_cookie') => $this->handle,
+            config('customer_identity.csrf_cookie') => $this->csrf];
+    }
+
+    /** @return array<string,string> */
+    private function writeServer(): array
+    {
+        return ['HTTP_ACCEPT' => 'application/json', 'HTTP_ORIGIN' => (string) config('customer_identity.web_origin'),
+            'HTTP_X_CUSTOMER_CSRF' => $this->csrf];
+    }
+
     private function read(string $uri): TestResponse
     {
         return $this->call('GET', $uri, [], [config('customer_identity.session_cookie') => $this->handle,

@@ -16,6 +16,8 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class CustomerOrderController
 {
+    public function __construct(private readonly CustomerOrderService $orders) {}
+
     private const ORDER_STATES = ['created', 'awaiting_payment', 'confirmed', 'picking', 'packed',
         'handed_to_carrier', 'delivered', 'cancelled', 'return_to_sender', 'return_in_progress', 'closed', 'exception'];
 
@@ -73,6 +75,57 @@ final class CustomerOrderController
 
         return response()->json(['status' => true, 'message' => '', 'data' => CustomerOrderProjection::order($row)])
             ->header('ETag', CustomerOrderProjection::etag($row))->header('Cache-Control', 'no-store');
+    }
+
+    /**
+     * F04-API-024, the buyer's own cancel.
+     *
+     * The body is empty and the intent headers are exact: a cancel carries no reason, because the buyer's
+     * reason is not the shop's record, and the idempotency key is the only header it may carry.
+     */
+    public function cancel(Request $request, string $orderId): Response
+    {
+        $customerId = $this->customerId($request);
+        abort_if($request->query->all() !== [], 400);
+        abort_if($request->headers->get('Sec-Fetch-Site') === 'cross-site', 403);
+        $key = $request->header('Idempotency-Key');
+        abort_unless(count($request->headers->all('Idempotency-Key')) === 1 && is_string($key)
+            && preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/i', $key) === 1, 400);
+        $etags = $request->headers->all('If-Match');
+        if ($etags === []) {
+            abort(response()->json(['status' => false, 'message' => __('api.PRECONDITION_REQUIRED'),
+                'code' => 'PRECONDITION_REQUIRED', 'data' => null], 428)->header('Cache-Control', 'no-store'));
+        }
+        abort_unless(count($etags) === 1 && is_string($etags[0])
+            && preg_match('/\A"order-[1-9][0-9]{0,19}-v([1-9][0-9]*)"\z/', $etags[0], $match) === 1, 400);
+        $reason = $this->cancelReason($request);
+
+        $result = $this->orders->cancel($customerId, $this->decimalId($orderId), strtolower($key),
+            (int) $match[1], $reason, (string) $request->attributes->get('requestId'));
+
+        return response()->json($result['body'], $result['status'])->header('ETag', $result['etag'])
+            ->header('Cache-Control', 'no-store');
+    }
+
+    /**
+     * The optional reason, and nothing else: an absent body is an empty one, an unknown key is a different
+     * request, and a reason over the approved 500 characters is refused rather than trimmed.
+     */
+    private function cancelReason(Request $request): ?string
+    {
+        $body = (string) $request->getContent();
+        if ($body === '') {
+            return null;
+        }
+        $decoded = json_decode($body, true);
+        abort_unless(is_array($decoded) && array_diff(array_keys($decoded), ['reason']) === [], 422);
+        if (! array_key_exists('reason', $decoded) || $decoded['reason'] === null) {
+            return null;
+        }
+        abort_unless(is_string($decoded['reason']) && trim($decoded['reason']) !== ''
+            && mb_strlen($decoded['reason']) <= 500, 422);
+
+        return trim($decoded['reason']);
     }
 
     private function customerId(Request $request): string
