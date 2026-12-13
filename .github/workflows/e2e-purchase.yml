@@ -67,9 +67,12 @@ jobs:
       ADMIN_IDENTITY_OWNER_PREVIEW: 'false'
       CUSTOMER_IDENTITY_ENABLED: 'true'
       CUSTOMER_IDENTITY_DEV_LOGIN: 'true'
-      # The browser reaches the app on 5175 over plain http, so a secure-only cookie
-      # would never be sent back.
-      CUSTOMER_IDENTITY_SECURE_COOKIES: 'false'
+      # The cart cookie is named `__Host-dental-cart`, and a browser rejects a `__Host-`
+      # cookie that is not Secure, so setting this false does not give the browser a
+      # plain cookie: it gives it an invalid one and the guest cart never keeps a
+      # token. Chrome treats 127.0.0.1 as a trustworthy origin, so a Secure cookie is
+      # accepted here over http, which is the same thing a real https deployment does.
+      CUSTOMER_IDENTITY_SECURE_COOKIES: 'true'
       CUSTOMER_WEB_ORIGIN: http://127.0.0.1:5175
       CATALOG_PRIVATE_ROOT: /tmp/catalog-private
       PROCUREMENT_TEST_PRIVATE_ROOT: /tmp/procurement-private
