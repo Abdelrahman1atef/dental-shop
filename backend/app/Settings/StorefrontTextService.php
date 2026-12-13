@@ -58,16 +58,6 @@ final class StorefrontTextService
     }
 
     /**
-     * F14-API-042, the storefront chrome he writes: hero, trust strip, top bar, footer, for one locale.
-     *
-     * Only the blocks the body carries are written, an explicit null clears one back to the built-in default,
-     * and the trust list is replaced wholesale because it is an ordered list bounded at six. Plain text only:
-     * a `<` or a `>` is refused with a message that names the two characters, because a content screen that
-     * answers "invalid" to a character he cannot see is the thing that stops him using it.
-     *
-     * @param  array<string,mixed>  $content
-     */
-    /**
      * The "most ordered" row's source: the mode, and the ordered SKUs he picks for manual.
      *
      * The order is the array order, written as sort_order, so the read reproduces exactly what he saved. A SKU
@@ -147,6 +137,16 @@ final class StorefrontTextService
         }, 3);
     }
 
+    /**
+     * F14-API-042, the storefront chrome he writes: hero, trust strip, top bar, footer, for one locale.
+     *
+     * Only the blocks the body carries are written, an explicit null clears one back to the built-in default,
+     * and the trust list is replaced wholesale because it is an ordered list bounded at six. Plain text only:
+     * a `<` or a `>` is refused with a message that names the two characters, because a content screen that
+     * answers "invalid" to a character he cannot see is the thing that stops him using it.
+     *
+     * @param  array<string,mixed>  $content
+     */
     public function updateContent(string $locale, array $content, string $etag, string $actorId, ?string $correlationId): void
     {
         DB::transaction(function () use ($locale, $content, $etag, $actorId, $correlationId): void {
@@ -157,7 +157,7 @@ final class StorefrontTextService
             $changes = [];
             foreach (['hero' => ['title' => 120, 'subtitle' => 300, 'cta_label' => 40],
                 'topbar' => ['phone' => 30, 'hours' => 80, 'notice' => 160],
-                'footer' => ['note' => 300]] as $block => $fields) {
+                'footer' => ['note' => 300, 'address' => 300]] as $block => $fields) {
                 if (! array_key_exists($block, $content)) {
                     continue;
                 }

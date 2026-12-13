@@ -33,7 +33,7 @@ export type StorefrontContent = {
   hero: { title: string; subtitle: string; cta_label: string };
   trust: TrustItem[];
   topbar: { phone: string; hours: string; notice: string };
-  footer: { note: string };
+  footer: { note: string; address: string };
   /** The words the customer reads before paying, and the ways they can pay. */
   refundPolicy: string;
   paymentOptions: PaymentOption[];
@@ -50,7 +50,7 @@ export type StoredContent = {
   /** Absent when the list was not edited: the server keeps the rows it holds. */
   trust?: { title: string; subtitle: string }[];
   topbar: { phone: string | null; hours: string | null; notice: string | null };
-  footer: { note: string | null };
+  footer: { note: string | null; address: string | null };
 };
 
 export type Locale = "ar" | "en";
@@ -88,6 +88,7 @@ export const LIMITS = {
   hours: 80,
   notice: 160,
   footerNote: 300,
+  footerAddress: 300,
   trustItems: 6,
   trustTitle: 120,
   trustSubtitle: 300,
@@ -98,7 +99,7 @@ export const emptyContent: StorefrontContent = {
   hero: { title: "", subtitle: "", cta_label: "" },
   trust: [],
   topbar: { phone: "", hours: "", notice: "" },
-  footer: { note: "" },
+  footer: { note: "", address: "" },
   refundPolicy: "",
   paymentOptions: [],
   popular: { mode: "auto", skus: [] },
@@ -203,6 +204,7 @@ export function contentProblems(
   check(content.topbar.phone, LIMITS.phone, "The phone line", "سطر الهاتف");
   check(content.topbar.hours, LIMITS.hours, "The working hours", "ساعات العمل");
   check(content.topbar.notice, LIMITS.notice, "The notice line", "سطر التنبيه");
+  check(content.footer.address, LIMITS.footerAddress, "The address", "العنوان");
   check(
     content.footer.note,
     LIMITS.footerNote,
@@ -274,7 +276,10 @@ export function toStored(
       hours: orNull(content.topbar.hours),
       notice: orNull(content.topbar.notice),
     },
-    footer: { note: orNull(content.footer.note) },
+    footer: {
+      note: orNull(content.footer.note),
+      address: orNull(content.footer.address),
+    },
   };
 }
 
@@ -675,8 +680,17 @@ export function StorefrontContentPanel({
 
       <fieldset className="admin-fieldset">
         <legend>{t("The footer", "التذييل")}</legend>
+        {field("Address", "العنوان", draft.footer.address, (next) =>
+          edit((current) => ({
+            ...current,
+            footer: { ...current.footer, address: next },
+          })),
+        )}
         {field("Note line", "سطر الملاحظة", draft.footer.note, (next) =>
-          edit((current) => ({ ...current, footer: { note: next } })),
+          edit((current) => ({
+            ...current,
+            footer: { ...current.footer, note: next },
+          })),
         )}
       </fieldset>
 

@@ -19,7 +19,7 @@ to store the same thing is what the instruction above argues against.
 
 - `F03-API-010 GET /checkout/storefront-text` takes `?locale=ar|en` (default `ar`) and its answer gains
   `content: {hero:{title,subtitle,cta_label}, trust:[{title,subtitle}], topbar:{phone,hours,notice},
-  footer:{note}}`, **resolved**: a stored value wins, an empty one falls back to the built-in default, because
+  footer:{note,address}}`, **resolved**: a stored value wins, an empty one falls back to the built-in default, because
   an empty hero is a state the shop cannot be in. Public and cacheable for 60 seconds with the document tag.
 - `F14-API-041 GET /admin/settings/storefront-text` takes the same `locale` and answers the **stored** values
   with `null` where nothing is stored, beside `defaults` and `public_cache_seconds`. An empty field never looks

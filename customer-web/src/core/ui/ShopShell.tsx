@@ -23,11 +23,13 @@ export function ShopShell({
   topbar,
   categories = [],
   footerNote,
+  address,
 }: {
   children: ReactNode;
   topbar?: ShellTopBar;
   categories?: ShellCategory[];
   footerNote?: string;
+  address?: string | null;
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage ?? "ar";
@@ -140,6 +142,14 @@ export function ShopShell({
         <div className="shop-footer-brand">
           <BrandLogo src={BRAND.logoFullLight} variant="full-light" />
         </div>
+        {/* The address is its own field, and an empty one is left out rather than shown as a
+            blank line: the shop has not given one yet, and a placeholder would be a fact we
+            invented. */}
+        {address !== undefined && address !== null && address !== "" && (
+          <span className="shop-footer-address" dir="auto">
+            {address}
+          </span>
+        )}
         <span>
           {footerNote !== undefined && footerNote !== ""
             ? footerNote

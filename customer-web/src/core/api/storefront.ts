@@ -16,7 +16,9 @@ const frame = z.object({
       hours: z.string(),
       notice: z.string(),
     }),
-    footer: z.object({ note: z.string() }),
+    // The address is its own field beside the note, and an empty one means the shop has
+    // not given one: the frame leaves it out rather than showing a blank line.
+    footer: z.object({ note: z.string(), address: z.string().nullable() }),
   }),
 });
 

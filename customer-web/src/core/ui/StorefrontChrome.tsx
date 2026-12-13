@@ -43,6 +43,7 @@ export function StorefrontChrome({ children }: { children: ReactNode }) {
     <ShopShell
       topbar={text?.topbar}
       footerNote={text?.footer.note}
+      address={text?.footer.address ?? null}
       categories={categories}
     >
       {children}

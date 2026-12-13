@@ -136,7 +136,10 @@ export const storefrontContentBlock = z.object({
     hours: z.string().nullable(),
     notice: z.string().nullable(),
   }),
-  footer: z.object({ note: z.string().nullable() }),
+  footer: z.object({
+    note: z.string().nullable(),
+    address: z.string().nullable(),
+  }),
 });
 
 /**

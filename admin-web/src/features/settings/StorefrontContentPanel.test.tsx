@@ -39,7 +39,7 @@ const content: StorefrontContent = {
     { id: "c", title: "Exchange", subtitle: "14 days, sealed packs" },
   ],
   topbar: { phone: "01070834448", hours: "10:00–19:00", notice: "" },
-  footer: { note: "Prices in Egyptian pounds" },
+  footer: { note: "Prices in Egyptian pounds", address: "" },
   refundPolicy: "Sealed packs within 14 days.",
   paymentOptions: [
     {
