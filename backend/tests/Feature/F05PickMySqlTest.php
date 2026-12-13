@@ -232,21 +232,22 @@ final class F05PickMySqlTest extends TestCase
         self::assertSame(1, DB::table('pick_exceptions')->where('pick_pack_line_id', $lineId)->count());
     }
 
-    public function test_an_unknown_evidence_id_reads_as_absent(): void
+    public function test_an_unknown_evidence_id_is_a_validation_refusal(): void
     {
         [$orderId, $reservationId, $orderVersion] = $this->order(3);
         $pick = $this->create($orderId, [['reservation_id' => $reservationId, 'quantity' => 2]], $orderVersion);
 
-        // A foreign key would answer this with a 500 for what is a missing input, the same mistake the catalogue's
-        // evidence controller answers with a 404.
+        // A foreign key would answer this with a 500 for what is a missing input. It is a validation refusal with the
+        // S02 envelope, which is what the design document's refusal table names for a missing or unstaged evidence id.
         try {
             app(PickCommandService::class)->recordException(['pick_id' => $pick['body']['data']['id'],
                 'reservation_id' => $reservationId, 'reason' => 'short lot', 'evidence_id' => '999999999'],
                 $pick['etag'], (string) Str::uuid(), $this->ownerId, '');
             self::fail('An unknown evidence id must not reach the foreign key.');
         } catch (HttpResponseException|HttpExceptionInterface $refusal) {
-            self::assertSame(404, $refusal instanceof HttpResponseException
-                ? $refusal->getResponse()->getStatusCode() : $refusal->getStatusCode());
+            self::assertInstanceOf(HttpResponseException::class, $refusal);
+            self::assertSame(422, $refusal->getResponse()->getStatusCode());
+            self::assertSame('VALIDATION_ERROR', $refusal->getResponse()->getData(true)['code'] ?? null);
         }
         self::assertSame(0, DB::table('pick_exceptions')->count());
     }

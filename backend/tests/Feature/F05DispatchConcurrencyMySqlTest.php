@@ -119,8 +119,9 @@ final class F05DispatchConcurrencyMySqlTest extends TestCase
     public function test_two_dispatches_of_one_order_take_the_units_off_the_shelf_once(): void
     {
         $tag = '"order-'.$this->orderId.'-v'.DB::table('orders')->where('id', $this->orderId)->value('version').'"';
+        // The wire format the controller accepts: an ISO 8601 instant, not the database's own shape.
         $body = ['carrier_code' => 'aramex', 'carrier_reference' => 'AWB-RACE',
-            'handover_at' => now()->subMinute()->format('Y-m-d H:i:s.u'), 'evidence_id' => $this->evidenceId];
+            'handover_at' => now()->subMinute()->toIso8601String(), 'evidence_id' => $this->evidenceId];
         $results = $this->race([
             $this->worker('/api/v1/admin/orders/'.$this->orderId.'/dispatch', $body, $tag),
             $this->worker('/api/v1/admin/orders/'.$this->orderId.'/dispatch', $body, $tag),
