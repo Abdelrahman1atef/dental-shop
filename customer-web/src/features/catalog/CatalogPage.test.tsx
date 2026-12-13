@@ -242,18 +242,12 @@ it("sends the buyer where the derived state allows", async () => {
   const card = (name: string) =>
     cards.find((row) => within(row).queryByText(name) !== null)!;
 
-  // A guest on a buyable product is told to sign in, and that goes to the
-  // account page rather than into a dead end.
-  const signIn = within(card("Nitrile gloves")).getByRole("link", {
-    name: /sign in to buy/i,
-  });
-  expect(signIn.getAttribute("href")).toBe("/account");
-
-  // A signed-in eligible buyer gets the product page, where the options are.
-  const choose = within(card("Adult mask")).getByRole("link", {
+  // Buyable and in stock: the product page is where a variant is chosen, for a
+  // guest as much as for a customer.
+  const choose = within(card("Nitrile gloves")).getByRole("link", {
     name: /choose options/i,
   });
-  expect(choose.getAttribute("href")).toBe("/product/21");
+  expect(choose.getAttribute("href")).toBe("/product/11");
 
   // Nothing in stock is not a link at all.
   const out = within(card("Alginate impression material")).getByRole("button", {

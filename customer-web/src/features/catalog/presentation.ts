@@ -1,5 +1,7 @@
 import type { Eligibility } from "./catalogApi";
 
+export { formatMoney, priceRange } from "@/core/utils";
+
 /** The fields every buyable row carries, whether it is a product or a variant. */
 export type Buyable = {
   is_purchasable: boolean;
@@ -36,6 +38,24 @@ export function availability(row: Buyable): BuyState {
   return { kind: "available", label: ["In stock", "متوفر"] };
 }
 
+/**
+ * What the buyer can do here, which since the guest cart is not the same as
+ * what checkout will ask for: a visitor may put a product in the cart with no
+ * account, and eligibility is the checkout's question, not the cart's.
+ */
+export function cartAction(row: Buyable): {
+  kind: "add" | "blocked";
+  label: [string, string];
+} {
+  if (!row.is_purchasable) {
+    return { kind: "blocked", label: ["Not available", "غير متاح"] };
+  }
+  if (!row.in_stock) {
+    return { kind: "blocked", label: ["Out of stock", "غير متوفر"] };
+  }
+  return { kind: "add", label: ["Add to cart", "أضف إلى السلة"] };
+}
+
 export function buyState(row: Buyable): BuyState {
   if (!row.is_purchasable) {
     return { kind: "unavailable", label: ["Not available", "غير متاح"] };
@@ -53,30 +73,6 @@ export function buyState(row: Buyable): BuyState {
     kind: "unavailable",
     label: ["Availability unknown", "التوفر غير معروف"],
   };
-}
-
-/**
- * A price, with Western digits in both languages: an Egyptian trade catalogue
- * prints `175.00 EGP`, and Arabic-Indic digits inside a right-to-left line put
- * the currency on the wrong side of the number.
- */
-export function formatMoney(value: string | null) {
-  if (value === null) return null;
-  const amount = Number(value);
-  if (!Number.isFinite(amount)) return `${value} EGP`;
-  return `${new Intl.NumberFormat("en-EG", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(amount)} EGP`;
-}
-
-/** The range over the purchasable variants, as the product row returns it. */
-export function priceRange(from: string | null, to: string | null) {
-  const low = formatMoney(from);
-  const high = formatMoney(to);
-  if (low === null && high === null) return null;
-  if (low === null || high === null || from === to) return low ?? high;
-  return `${low} – ${high}`;
 }
 
 export type Axis = {
