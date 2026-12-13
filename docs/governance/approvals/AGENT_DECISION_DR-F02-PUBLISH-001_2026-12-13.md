@@ -24,13 +24,18 @@ saying "buy it".
 | Approved price (`skus.current_price` not null) | Enforced | A product with no price cannot be sold, and the storefront would show a broken row. |
 | At least one image | Enforced | The storefront is a grid of pictures; a product without one is invisible in practice. |
 | Publishing authority (DG-01) | Owner | The decision to put something in front of a buyer is the owner's, and only the owner role holds the code. |
-| Legal and QC document approval | **Not assessed** | The operation that would record it, `F02-API-019`, has no route and no controller. Whether any item in the catalogue needs registration is an open question for the owner, not something this document settles. |
-| Restricted-product eligibility (DG-06) | **Not assessed** | `F02-API-024` and `F02-API-025` have no routes either. |
+| Legal and QC document approval | **Not assessed**, by his decision | The operation that would record it, `F02-API-019`, has no route and no controller. His position (voice note, 2026-12-13 09:11, `chatevent-01M9Q2ZPGZ0000000000000000`): sourcing and the documentation behind it are the shop owner's responsibility and outside what the system verifies; the system's job is to display products. So publishing proceeds and the gate is recorded as unanswered, not as passed. |
+| Restricted-product eligibility (DG-06) | **Not assessed**, by the same decision | `F02-API-024` and `F02-API-025` have no routes either, and the same reasoning applies. |
 
 The two unassessed gates are written into the audit row of every publish as `not_assessed`, next to the
 gates that are satisfied. They are not treated as passed, and they are not silently dropped: the record
-says which questions were asked and which could not be answered yet. A field that shows them at the moment
-of publishing belongs in the response DTO, which is a contract change and lands with the registry pass
+says which questions were asked and which could not be answered, and why. A reader a year from now should
+be able to tell that publishing happened before these gates, and on whose decision.
+
+**The gate fields stay.** They remain in the response map and in the audit row as `not_assessed` rather
+than being removed now that the answer is "the system does not verify this", so the day he wants them
+enforced they are a flag and a screen rather than a rebuild. A field that shows them at the moment of
+publishing belongs in the response DTO, which is a contract change and lands with the registry pass
 rather than being invented here.
 
 ## The last image
@@ -39,6 +44,12 @@ Publish requires an image, so the rule is held as an invariant rather than a one
 last image of a published product is refused, and the owner unpublishes first if he wants a product
 stripped. The alternative, letting the last image go and showing a pictureless product, produces a state
 that appears a month after launch and cannot be told apart from a mistake.
+
+## What the record must never say
+
+That the legal and eligibility gates were assessed and passed. They were not assessed. Publishing proceeds
+because the owner placed sourcing and its documentation outside the system, and that is the reason on
+record.
 
 ## What this does not decide
 
