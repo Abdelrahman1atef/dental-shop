@@ -5,6 +5,7 @@ namespace App\Orders;
 use App\Inventory\StockReservationService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * The sweep that lets a hold lapse, and the three conditions that decide whether it may.
@@ -32,25 +33,28 @@ final class ExpiredHoldRelease
         $released = 0;
         $held = 0;
         foreach ($orderIds as $orderId) {
-            $order = DB::table('orders')->where('id', (string) $orderId)->first();
-            if ($order === null) {
-                continue;
-            }
-            if (! $this->mayRelease((string) $order->id, (string) $order->payment_state)) {
-                $held++;
-
-                continue;
-            }
-            DB::transaction(function () use ($order, $moment): void {
+            // The decision is taken under the same lock the proof upload takes on the order row, because that row is
+            // the serialization point both paths share. Reading the payment state outside the transaction would let a
+            // proof commit between the read and the release, which is the one order the decision names as harmful: the
+            // sweep would give back stock the buyer has already paid for.
+            $outcome = DB::transaction(function () use ($orderId, $moment): string {
+                $order = DB::table('orders')->where('id', (string) $orderId)->lockForUpdate()->first();
+                if ($order === null) {
+                    return 'skipped';
+                }
+                if (! $this->mayRelease((string) $order->id, (string) $order->payment_state)) {
+                    return 'held';
+                }
                 $count = $this->reservations->release((string) $order->id);
                 if ($count === 0) {
-                    return;
+                    // A buyer cancel or another sweep got there first: nothing was released here, so nothing is counted.
+                    return 'skipped';
                 }
                 DB::table('audit_events')->insert([
                     'created_at' => $moment, 'actor_type' => 'system', 'actor_admin_id' => null,
                     'actor_customer_id' => null, 'event_type' => 'orders.hold_expired',
                     'subject_type' => 'order', 'subject_id' => (string) $order->id,
-                    'correlation_id' => (string) \Illuminate\Support\Str::uuid(),
+                    'correlation_id' => (string) Str::uuid(),
                     'safe_metadata' => json_encode([
                         'order_number' => (string) $order->order_number,
                         'code' => 'HOLD_EXPIRED',
@@ -60,8 +64,14 @@ final class ExpiredHoldRelease
                         'order_state' => (string) $order->order_state,
                     ], JSON_THROW_ON_ERROR),
                     'occurred_at' => $moment]);
+
+                return 'released';
             }, 3);
-            $released++;
+            if ($outcome === 'released') {
+                $released++;
+            } elseif ($outcome === 'held') {
+                $held++;
+            }
         }
 
         return ['released' => $released, 'held' => $held];

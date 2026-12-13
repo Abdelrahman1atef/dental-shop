@@ -3,6 +3,7 @@
 use App\Catalog\PreviewCatalog;
 use App\Identity\AdminIdentity;
 use App\Identity\IdentityRetention;
+use App\Orders\ExpiredHoldRelease;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 
@@ -136,7 +137,7 @@ Artisan::command('catalog:seed-preview', function (PreviewCatalog $catalog): int
     return 0;
 })->purpose('Seed the synthetic preview catalogue so a signed-in owner sees a shop');
 
-Artisan::command('orders:release-expired-holds', function (\App\Orders\ExpiredHoldRelease $release): int {
+Artisan::command('orders:release-expired-holds', function (ExpiredHoldRelease $release): int {
     // The three conditions are in ExpiredHoldRelease, and they are the reason this is not a clock: a claim waiting for
     // the owner's word holds the stock, and only a hold that actually released writes HOLD_EXPIRED.
     $result = $release->run();
@@ -152,4 +153,5 @@ Artisan::command('identity:purge-expired', function (IdentityRetention $retentio
 
 // The sweep is a minute's work every minute, and it is scheduled here rather than offered as an admin button: nobody
 // decides to release a hold, the clock and the payment state do.
-Schedule::command('orders:release-expired-holds')->everyMinute()->withoutOverlapping();
+// Five minutes, not the default 1440: a dead run should cost five minutes of holds, not a day of them.
+Schedule::command('orders:release-expired-holds')->everyMinute()->withoutOverlapping(5);

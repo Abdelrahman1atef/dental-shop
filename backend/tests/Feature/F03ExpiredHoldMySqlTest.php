@@ -114,9 +114,12 @@ final class F03ExpiredHoldMySqlTest extends TestCase
         DB::table('stock_balances')->insert(['created_at' => $now, 'updated_at' => $now, 'sku_id' => $this->sku,
             'lot_id' => null, 'released_qty' => 10, 'quarantine_qty' => 0, 'blocked_qty' => 0, 'reserved_qty' => 0,
             'version' => 1]);
+        $cartId = (string) DB::table('carts')->insertGetId(['created_at' => $now, 'updated_at' => $now,
+            'customer_id' => $this->customerId, 'state' => 'ordered', 'version' => 1]);
         $orderId = (string) DB::table('orders')->insertGetId(['created_at' => $now, 'updated_at' => $now,
             'order_number' => 'ORD-'.strtoupper((string) Str::ulid()), 'public_id' => (string) Str::ulid(),
-            'customer_id' => $this->customerId, 'payment_method' => 'online', 'order_state' => 'created',
+            'customer_id' => $this->customerId, 'cart_id' => $cartId, 'payment_method' => 'online',
+            'order_state' => 'created',
             'payment_state' => $paymentState, 'delivery_state' => 'not_dispatched', 'subtotal' => '200.00',
             'discount_total' => '0.00', 'grand_total' => '200.00', 'currency' => 'EGP',
             'price_assent_hash' => hash('sha256', 'synthetic'), 'price_assented_at' => $now,
