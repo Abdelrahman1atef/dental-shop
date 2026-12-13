@@ -180,3 +180,82 @@ it("says how much of the audit is on screen and offers the rest of it", async ()
   );
   expect(screen.queryByRole("button", { name: "Show the rest" })).toBeNull();
 });
+
+it("drops a row the second page repeats, because an event written between the two reads shifts the window", async () => {
+  await english();
+  const first = Array.from({ length: 20 }, (_, index) =>
+    event({ id: String(100 + index) }),
+  );
+  // Offset paging: one new event arrived, so page 2 starts on the row page 1 ended with.
+  const second = Array.from({ length: 5 }, (_, index) =>
+    event({ id: String(119 + index) }),
+  );
+  server.use(
+    http.get("*/api/v1/admin/audit-events", ({ request }) => {
+      const page = Number(new URL(request.url).searchParams.get("page") ?? 1);
+      return HttpResponse.json({
+        status: true,
+        message: "",
+        data: page === 2 ? second : first,
+        pagination: {
+          current_page: page,
+          per_page: 20,
+          last_page: 2,
+          total: 25,
+          has_more: page === 1,
+        },
+      });
+    }),
+  );
+
+  render(<AuditEventsPanel />);
+  fireEvent.click(screen.getByRole("button", { name: "View identity audit" }));
+  await screen.findByText("Showing 20 of 25 events");
+  fireEvent.click(screen.getByRole("button", { name: "Show the rest" }));
+
+  await screen.findByText("Showing 24 of 25 events");
+  expect(screen.getAllByRole("button", { name: "Open event" })).toHaveLength(
+    24,
+  );
+});
+
+it("starts again from the first page when the audit is read a second time", async () => {
+  await english();
+  const first = Array.from({ length: 20 }, (_, index) =>
+    event({ id: String(100 + index) }),
+  );
+  const second = Array.from({ length: 5 }, (_, index) =>
+    event({ id: String(200 + index) }),
+  );
+  server.use(
+    http.get("*/api/v1/admin/audit-events", ({ request }) => {
+      const page = Number(new URL(request.url).searchParams.get("page") ?? 1);
+      return HttpResponse.json({
+        status: true,
+        message: "",
+        data: page === 2 ? second : first,
+        pagination: {
+          current_page: page,
+          per_page: 20,
+          last_page: 2,
+          total: 25,
+          has_more: page === 1,
+        },
+      });
+    }),
+  );
+
+  render(<AuditEventsPanel />);
+  fireEvent.click(screen.getByRole("button", { name: "View identity audit" }));
+  await screen.findByText("Showing 20 of 25 events");
+  fireEvent.click(screen.getByRole("button", { name: "Show the rest" }));
+  await screen.findByText("Showing 25 of 25 events");
+
+  // Reading it again is a fresh read, not a third page appended to the two it has.
+  fireEvent.click(screen.getByRole("button", { name: "View identity audit" }));
+
+  expect(await screen.findByText("Showing 20 of 25 events")).toBeTruthy();
+  expect(screen.getAllByRole("button", { name: "Open event" })).toHaveLength(
+    20,
+  );
+});

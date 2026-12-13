@@ -111,6 +111,7 @@ export function OrdersPanel({
 
   const [detail, setDetail] = useState<{ row: AdminOrder; etag: string }>();
   const [proof, setProof] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
   const detailRequest = useRef<AbortController | undefined>(undefined);
   const proofRequest = useRef<AbortController | undefined>(undefined);
   const proofUrl = useRef<string | null>(null);
@@ -194,6 +195,7 @@ export function OrdersPanel({
       detailRequest.current = controller;
       setError(null);
       setNotice(null);
+      setReason("");
       try {
         const result = await ordersApi.order(idValue, controller.signal);
         if (controller.signal.aborted) return;
@@ -219,7 +221,7 @@ export function OrdersPanel({
    * the row he opened supplies the one the command result does not send.
    */
   const applyCommand = useCallback(
-    (result: Order, etag: string | undefined) => {
+    (result: Order | AdminOrder, etag: string | undefined) => {
       setDetail((current) =>
         current === undefined
           ? current
@@ -305,6 +307,63 @@ export function OrdersPanel({
     [applyCommand, detail, onAuthorizationFailure, refuse, t],
   );
 
+  /**
+   * The cancel the projection offered, decided against the version this panel
+   * read and recorded with the reason the operator typed. A 412 means someone
+   * else moved the order first, so the cancel did not happen and the panel says
+   * so rather than showing a state the server never wrote.
+   */
+  const cancel = useCallback(async () => {
+    if (detail === undefined) return;
+    const written = reason.trim();
+    if (written === "" || detail.etag === "") return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const edit = `${detail.etag}:${written}`;
+    try {
+      const result = await ordersApi.cancel(
+        detail.row.id,
+        cancelKeyFor(edit),
+        detail.etag,
+        written,
+      );
+      // The list row is the order too: a cancel that leaves it reading
+      // "confirmed" with a cancel offer is the screen contradicting the server.
+      applyCommand(result.body.data, result.etag);
+      cancelKey.current = null;
+      setReason("");
+      setNotice(t("Order cancelled.", "تم إلغاء الطلب."));
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.status === 403) {
+        await onAuthorizationFailure?.();
+        return;
+      }
+      if (failure instanceof ApiError && failure.status === 412) {
+        setError(
+          t(
+            "The order changed since you read it, so nothing was cancelled. Open it again and decide on what is there now.",
+            "تغيّر الطلب بعد قراءتك له، ولم يُلغَ شيء. أعد فتحه وقرر بناءً على حالته الآن.",
+          ),
+        );
+        return;
+      }
+      refuse(failure, t("Could not cancel the order.", "تعذر إلغاء الطلب."));
+    } finally {
+      setBusy(false);
+    }
+  }, [applyCommand, detail, onAuthorizationFailure, reason, refuse, t]);
+
+  // The key belongs to the decision it was minted for: a retry of the same
+  // version and the same reason is the same cancel, not a second one.
+  const cancelKey = useRef<{ edit: string; key: string } | null>(null);
+  const cancelKeyFor = (edit: string) => {
+    if (cancelKey.current === null || cancelKey.current.edit !== edit) {
+      cancelKey.current = { edit, key: newKey() };
+    }
+    return cancelKey.current.key;
+  };
+
   const showProof = useCallback(async () => {
     if (detail === undefined) return;
     releaseProof();
@@ -346,6 +405,15 @@ export function OrdersPanel({
   }, [detail, onAuthorizationFailure, releaseProof, t]);
 
   // The API sends UTC to the microsecond; he reads a local date and time.
+  // The cancel needs a version to be decided against and a reason to be
+  // recorded; without either the button would send a request the endpoint refuses.
+  const canCancel =
+    owner &&
+    detail !== undefined &&
+    detail.etag !== "" &&
+    reason.trim() !== "" &&
+    !busy;
+
   const moment = (value: string | null) =>
     value === null
       ? null
@@ -633,6 +701,19 @@ export function OrdersPanel({
             </dd>
             <dt>{t("Version", "الإصدار")}</dt>
             <dd>{detail.row.version}</dd>
+            {detail.row.refund_state !== "none" && (
+              <>
+                <dt>{t("Refund", "الاسترداد")}</dt>
+                <dd>
+                  {detail.row.refund_state === "owed"
+                    ? t("Owed, settled by hand", "مستحق، يُسدد يدويًا")
+                    : t("Settled", "تم تسديده")}
+                  {" · "}
+                  {t("order total", "إجمالي الطلب")} {detail.row.grand_total}{" "}
+                  {detail.row.currency}
+                </dd>
+              </>
+            )}
           </dl>
 
           <div className="admin-table-wrap">
@@ -774,12 +855,55 @@ export function OrdersPanel({
               {t("Close", "إغلاق")}
             </button>
           </div>
-          <p>
-            {t(
-              "Cancelling is not offered here: the cancellation and refund policy is not decided, so the endpoint refuses it and this screen does not pretend otherwise.",
-              "الإلغاء غير متاح هنا: سياسة الإلغاء والاسترداد لم تُحسم بعد، لذلك يرفضها الخادم ولا تدّعي الشاشة غير ذلك.",
-            )}
-          </p>
+          {owner && detail.row.allowed_actions.includes("cancel") && (
+            <div className="admin-card">
+              <h4>{t("Cancel this order", "إلغاء هذا الطلب")}</h4>
+              <p>
+                {detail.row.payment_state === "paid"
+                  ? t(
+                      "The payment for this order is verified, so cancelling records a refund you owe. The amount it owes is the order total:",
+                      "الدفع مؤكد، لذلك يسجل الإلغاء مبلغًا مستحقًا عليك. المبلغ المستحق هو إجمالي الطلب:",
+                    )
+                  : t(
+                      "The payment for this order is not verified, so cancelling is free and no refund is recorded.",
+                      "الدفع غير مؤكد، لذلك الإلغاء مجاني ولا يُسجل استرداد.",
+                    )}
+              </p>
+              {detail.row.payment_state === "paid" && (
+                <p>
+                  <strong>
+                    {detail.row.grand_total} {detail.row.currency}
+                  </strong>{" "}
+                  {t("order total", "إجمالي الطلب")}
+                </p>
+              )}
+              <label htmlFor="cancel-reason">
+                {t("Why this order is cancelled", "سبب إلغاء هذا الطلب")}
+              </label>
+              <textarea
+                id="cancel-reason"
+                maxLength={500}
+                required
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+              />
+              <button
+                type="button"
+                disabled={!canCancel}
+                onClick={() => void cancel()}
+              >
+                {t("Cancel this order", "إلغاء هذا الطلب")}
+              </button>
+              {detail.etag === "" && (
+                <p role="alert">
+                  {t(
+                    "This order was read without a version, so a cancel cannot be decided against it. Open the order again.",
+                    "قُرئ هذا الطلب بدون إصدار، لذلك لا يمكن حسم الإلغاء. أعد فتح الطلب.",
+                  )}
+                </p>
+              )}
+            </div>
+          )}
         </div>
       )}
     </section>

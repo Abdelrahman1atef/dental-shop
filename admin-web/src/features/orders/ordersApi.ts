@@ -93,10 +93,13 @@ const orderFields = {
   created_at: moment,
   payment_state: z.enum(paymentStates),
   delivery_state: z.enum(deliveryStates),
-  refund_state: z.literal("none"),
-  // Empty today, and empty on purpose: the one transition an order could offer
-  // here, cancelling, waits on the cancellation and refund policy.
-  allowed_actions: z.array(z.string()).max(0),
+  // The refund debt the order carries, as recorded: `owed` once a verified
+  // payment was cancelled. The amount it owes is the order's grand_total, which
+  // is why the DTO carries the state and no second number.
+  refund_state: z.enum(["none", "owed", "settled"]),
+  // The one transition the projection offers, and only while the order is in a
+  // state a cancel leaves: the same predicate the command enforces.
+  allowed_actions: z.array(z.literal("cancel")).max(1),
   items: z.array(line).max(200),
 };
 
@@ -158,6 +161,18 @@ export const ordersApi = {
       `/admin/orders/${id.parse(idValue)}/confirm`,
       success(order),
       { body: {}, idempotencyKey: key },
+    ),
+  /**
+   * F04-API-012, against the version the panel read. The reason is recorded with
+   * the order, so it is required here; the key is held against the decision, so a
+   * retry after a timeout is the same cancel rather than a second one.
+   */
+  cancel: (idValue: string, key: string, ifMatch: string, reason: string) =>
+    api.mutate(
+      "POST",
+      `/admin/orders/${id.parse(idValue)}/cancel`,
+      success(adminOrder),
+      { body: { reason }, idempotencyKey: key, ifMatch },
     ),
   markCollected: (idValue: string, key: string) =>
     api.mutate(
