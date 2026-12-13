@@ -279,7 +279,8 @@ final class PreviewCatalog
      * The stock row an untracked SKU needs before anything can be reserved against it.
      *
      * A tracked SKU's stock arrives through receiving, as lots; this only fills the untracked case, and only when the
-     * SKU has no balance row at all, so a level the owner changed by hand is never reset by a later seed run.
+     * SKU has no balance row at all, so a level the owner changed by hand is never reset by a later seed run. It is
+     * demo data, not a second stock path: once a real delivery arrives, receiving adds to the same row.
      *
      * @param  array{categories: int, products: int, skus: int, images: int, stock_rows: int, existing: int}  $created
      */

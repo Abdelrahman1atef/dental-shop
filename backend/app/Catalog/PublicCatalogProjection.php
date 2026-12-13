@@ -279,7 +279,10 @@ final class PublicCatalogProjection
     {
         // The sum, not "a lot exists with stock": the per-row answer below is a
         // sum, and the filter must never disagree with the row it returns.
-        $sql = "(skus.tracking_mode <> 'batch' AND skus.current_price IS NOT NULL)
+        $sql = "(skus.tracking_mode <> 'batch' AND skus.current_price IS NOT NULL
+                AND (SELECT COALESCE(SUM(stock_balances.released_qty - stock_balances.reserved_qty), 0)
+                    FROM stock_balances WHERE stock_balances.sku_id = skus.id
+                      AND stock_balances.lot_id IS NULL) > 0)
             OR (skus.tracking_mode = 'batch' AND (SELECT COALESCE(SUM(stock_balances.released_qty - stock_balances.reserved_qty), 0)
                 FROM lots INNER JOIN stock_balances ON stock_balances.lot_id = lots.id
                 WHERE lots.sku_id = skus.id AND lots.blocked = 0
@@ -303,10 +306,13 @@ final class PublicCatalogProjection
     {
         $sql = "EXISTS (SELECT 1 FROM skus WHERE skus.product_group_id = products.id
             AND skus.publication_status = 'published' AND skus.seed_batch IS NOT NULL AND skus.current_price IS NOT NULL
-            AND (skus.tracking_mode <> 'batch' OR (SELECT COALESCE(SUM(stock_balances.released_qty - stock_balances.reserved_qty), 0)
-                FROM lots INNER JOIN stock_balances ON stock_balances.lot_id = lots.id
-                WHERE lots.sku_id = skus.id AND lots.blocked = 0
-                  AND (lots.expiry_date IS NULL OR lots.expiry_date >= ?)) > 0))";
+            AND ((skus.tracking_mode <> 'batch' AND (SELECT COALESCE(SUM(stock_balances.released_qty - stock_balances.reserved_qty), 0)
+                    FROM stock_balances WHERE stock_balances.sku_id = skus.id
+                      AND stock_balances.lot_id IS NULL) > 0)
+                OR (skus.tracking_mode = 'batch' AND (SELECT COALESCE(SUM(stock_balances.released_qty - stock_balances.reserved_qty), 0)
+                    FROM lots INNER JOIN stock_balances ON stock_balances.lot_id = lots.id
+                    WHERE lots.sku_id = skus.id AND lots.blocked = 0
+                      AND (lots.expiry_date IS NULL OR lots.expiry_date >= ?)) > 0)))";
         $today = Carbon::now('UTC')->toDateString();
         if ($wanted) {
             $query->whereRaw($sql, [$today]);
@@ -329,7 +335,17 @@ final class PublicCatalogProjection
     private static function inStock(object $row): bool
     {
         if ($row->tracking_mode !== 'batch') {
-            return self::purchasable($row);
+            // An untracked SKU's stock is its one aggregate balance row, with no lot: the same row receiving fills and
+            // the reservation path reads. A price alone is not stock, and saying otherwise offers what the shop cannot
+            // hand over, which the placement then refuses.
+            if (! self::purchasable($row)) {
+                return false;
+            }
+            $available = DB::table('stock_balances')->where('sku_id', $row->id)->whereNull('lot_id')
+                ->selectRaw('COALESCE(SUM(stock_balances.released_qty - stock_balances.reserved_qty), 0) AS available')
+                ->value('available');
+
+            return (int) $available > 0;
         }
 
         $available = DB::table('lots')
