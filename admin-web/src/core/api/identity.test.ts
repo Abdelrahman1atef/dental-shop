@@ -1,5 +1,8 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { http, HttpResponse } from "msw";
 import { expect, it } from "vitest";
+import { knownEvidenceTypes } from "@/core/api/evidenceTypes";
 import { identityApi } from "@/features/identity/identityApi";
 import { server } from "@/test/setup";
 
@@ -60,6 +63,122 @@ it("accepts the real catalogue price grant on an active owner session", async ()
   };
   serve({ status: true, message: "", data });
   await expect(identityApi.me()).resolves.toMatchObject({ body: { data } });
+});
+
+// Generated from the server by `backend/tests/Support/export_session_inventory.php`, and held to it by
+// `AdminSessionInventoryTest`: an operation the API can put in a session is decoded here before an owner
+// ever meets it.
+const inventory = JSON.parse(
+  readFileSync(resolve("src/test/adminSessionInventory.json"), "utf8"),
+) as Record<string, string[]>;
+
+const sessionWith = (access: Record<string, Record<string, unknown>>) => ({
+  ...identity,
+  stage: "active",
+  mfa_verified: true,
+  catalog_draft_access: {
+    read_operations: [],
+    write_operations: [],
+    ...(access.catalog ?? {}),
+  },
+  purchasing_access: {
+    read_operations: [],
+    write_operations: [],
+    ...(access.purchasing ?? {}),
+  },
+});
+
+type SessionField = "read_operations" | "write_operations";
+const sessionOperationRows: Array<{
+  bucket: "catalog" | "purchasing";
+  field: SessionField;
+  id: string;
+}> = [
+  ...inventory.catalog_read_operations.map((id) => ({
+    bucket: "catalog" as const,
+    field: "read_operations" as const,
+    id,
+  })),
+  ...inventory.catalog_write_operations.map((id) => ({
+    bucket: "catalog" as const,
+    field: "write_operations" as const,
+    id,
+  })),
+  ...inventory.purchasing_read_operations.map((id) => ({
+    bucket: "purchasing" as const,
+    field: "read_operations" as const,
+    id,
+  })),
+  ...inventory.purchasing_write_operations.map((id) => ({
+    bucket: "purchasing" as const,
+    field: "write_operations" as const,
+    id,
+  })),
+];
+
+it.each(sessionOperationRows)(
+  "decodes the $bucket session operation $id the server can emit",
+  async ({ bucket, field, id }) => {
+    const catalog = {
+      read_operations: [] as string[],
+      write_operations: [] as string[],
+    };
+    const purchasing = {
+      read_operations: [] as string[],
+      write_operations: [] as string[],
+      procurement_evidence_types: { "F14-API-034": inventory.evidence_types },
+    };
+    (bucket === "catalog" ? catalog : purchasing)[field] = [id];
+    serve({
+      status: true,
+      message: "",
+      data: {
+        ...identity,
+        stage: "active",
+        mfa_verified: true,
+        catalog_draft_access: catalog,
+        purchasing_access: purchasing,
+      },
+    });
+    const result = await identityApi.me();
+    const decoded =
+      result.body.data[
+        bucket === "catalog" ? "catalog_draft_access" : "purchasing_access"
+      ];
+    expect(decoded[field]).toEqual([id]);
+    expect(
+      result.body.data.purchasing_access.procurement_evidence_types,
+    ).toEqual({ "F14-API-034": inventory.evidence_types });
+  },
+);
+
+it("keeps an operation it does not know and drops a malformed value", async () => {
+  const data = sessionWith({
+    catalog: { read_operations: ["F02-API-007", "F14-API-099", "F14-API-099"] },
+    purchasing: { write_operations: ["garbage", 7, null, "F07-API-012"] },
+  });
+  serve({ status: true, message: "", data });
+  const result = await identityApi.me();
+  expect(result.body.data.catalog_draft_access.read_operations).toEqual([
+    "F02-API-007",
+    "F14-API-099",
+  ]);
+  expect(result.body.data.purchasing_access.write_operations).toEqual([
+    "F07-API-012",
+  ]);
+});
+
+it("offers only the evidence types the picker knows", () => {
+  expect(
+    knownEvidenceTypes([
+      "receipt_source_document",
+      "future_evidence_type",
+      "lot_hold_reason",
+    ]),
+  ).toEqual(["receipt_source_document", "lot_hold_reason"]);
+  expect(knownEvidenceTypes(inventory.evidence_types)).toEqual(
+    inventory.evidence_types,
+  );
 });
 
 it("discards additive and unexpected sensitive response fields", async () => {

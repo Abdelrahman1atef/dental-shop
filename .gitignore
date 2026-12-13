@@ -10,8 +10,8 @@
 *.pfx
 
 # Dependencies and generated output
-node_modules/
-vendor/
+node_modules
+vendor
 dist/
 build/
 .dart_tool/

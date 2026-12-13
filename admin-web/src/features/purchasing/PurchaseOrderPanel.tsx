@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
+import { knownEvidenceTypes } from "@/core/api/evidenceTypes";
 import {
   purchaseOrderApi,
   type PurchaseOrder,
@@ -72,30 +73,25 @@ export function PurchaseOrderPanel({
   const canCommit = access.write_operations.includes("F07-API-017");
   const canApprovalList = access.read_operations.includes("F14-API-016");
   const canApprovalDetail = access.read_operations.includes("F14-API-017");
-  const canSourceProof = (
-    access.procurement_evidence_types?.["F14-API-034"] ?? []
-  ).includes("po_line_source");
-  const canOwnerProof = (
-    access.procurement_evidence_types?.["F14-API-034"] ?? []
-  ).includes("po_owner_decision");
-  const canCommitProof = (
-    access.procurement_evidence_types?.["F14-API-034"] ?? []
-  ).includes("po_commitment");
+  // A type this build cannot name is filtered here rather than allowed to cost the session at decode time.
+  const proofTypes = knownEvidenceTypes(
+    access.procurement_evidence_types?.["F14-API-034"] ?? [],
+  );
+  const canSourceProof = proofTypes.includes("po_line_source");
+  const canOwnerProof = proofTypes.includes("po_owner_decision");
+  const canCommitProof = proofTypes.includes("po_commitment");
+  const proofReadTypes = knownEvidenceTypes(
+    access.procurement_evidence_types?.["F14-API-036"] ?? [],
+  );
   const canSourceProofRead =
     access.read_operations.includes("F14-API-036") &&
-    (access.procurement_evidence_types?.["F14-API-036"] ?? []).includes(
-      "po_line_source",
-    );
+    proofReadTypes.includes("po_line_source");
   const canCommitProofRead =
     access.read_operations.includes("F14-API-036") &&
-    (access.procurement_evidence_types?.["F14-API-036"] ?? []).includes(
-      "po_commitment",
-    );
+    proofReadTypes.includes("po_commitment");
   const canOwnerProofRead =
     access.read_operations.includes("F14-API-036") &&
-    (access.procurement_evidence_types?.["F14-API-036"] ?? []).includes(
-      "po_owner_decision",
-    );
+    proofReadTypes.includes("po_owner_decision");
   const accessRef = useRef(access);
   accessRef.current = access;
   const accessKey = useMemo(

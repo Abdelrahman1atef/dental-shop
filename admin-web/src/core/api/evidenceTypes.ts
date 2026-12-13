@@ -1,0 +1,26 @@
+/**
+ * The procurement evidence types the pickers know how to name.
+ *
+ * The session may carry more than this: the API validates the shape of a type and the client filters at the
+ * picker, so a type added on the server costs an option rather than the whole session. It lives beside the
+ * API client because the identity session and every picker need it, and a feature may not import a feature.
+ */
+export const KNOWN_EVIDENCE_TYPES = [
+  "distributor_terms",
+  "quote_terms",
+  "quote_quality",
+  "po_line_source",
+  "po_owner_decision",
+  "po_commitment",
+  "receipt_source_document",
+  "qc_inspection_record",
+  "lot_hold_reason",
+  "landed_cost_document",
+  "receipt_pricing_cost",
+] as const;
+
+export function knownEvidenceTypes(values: readonly string[]): string[] {
+  return values.filter((value) =>
+    (KNOWN_EVIDENCE_TYPES as readonly string[]).includes(value),
+  );
+}

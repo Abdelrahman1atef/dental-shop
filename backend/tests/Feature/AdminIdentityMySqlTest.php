@@ -1042,6 +1042,28 @@ final class AdminIdentityMySqlTest extends TestCase
         $this->exchange('POST', self::BASE.'/auth/recovery', $base + ['password' => self::PASSWORD])->assertUnauthorized();
     }
 
+    public function test_the_session_projection_emits_only_inventoried_operations(): void
+    {
+        $this->owner();
+        $payload = $this->exchange('GET', self::BASE.'/me')->assertOk()->json('data');
+        $inventory = AdminIdentity::sessionInventory();
+        $emitted = static function (array $values): array {
+            return array_values(array_filter($values, static fn ($value): bool => is_string($value)));
+        };
+        $catalog = $payload['catalog_draft_access'];
+        self::assertSame([], array_values(array_diff($emitted($catalog['read_operations']), $inventory['catalog_read_operations'])),
+            'The owner session reported a catalogue read the client inventory does not name.');
+        self::assertSame([], array_values(array_diff($emitted($catalog['write_operations']), $inventory['catalog_write_operations'])));
+        $purchasing = $payload['purchasing_access'];
+        self::assertSame([], array_values(array_diff($emitted($purchasing['read_operations']), $inventory['purchasing_read_operations'])));
+        self::assertSame([], array_values(array_diff($emitted($purchasing['write_operations']), $inventory['purchasing_write_operations'])));
+        foreach ($purchasing['procurement_evidence_types'] ?? [] as $operation => $types) {
+            self::assertContains($operation, array_merge($inventory['purchasing_read_operations'], $inventory['purchasing_write_operations']));
+            self::assertSame([], array_values(array_diff($types, $inventory['evidence_types'])),
+                'The session offered evidence type the client does not know: '.$operation.'.');
+        }
+    }
+
     public function test_staff_emergency_recovery_does_not_gain_owner_access(): void
     {
         $this->owner();
