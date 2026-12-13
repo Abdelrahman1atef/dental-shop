@@ -251,6 +251,33 @@ final class F03StorefrontTextMySqlTest extends TestCase
         self::assertSame('', (string) DB::table('storefront_content')->where('locale', 'ar')->value('hero_title'));
     }
 
+    public function test_an_explicit_null_clears_a_field_back_to_the_default(): void
+    {
+        $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041',
+            'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
+        $this->writeText(['locale' => 'ar', 'content' => ['hero' => ['title' => 'عنوان مؤقت']]])->assertOk();
+        self::assertSame('عنوان مؤقت', $this->customer()['content']['hero']['title']);
+
+        // Clearing is a null, and it means nothing stored, which the read resolves back to the default.
+        $this->writeText(['locale' => 'ar', 'content' => ['hero' => ['title' => null]]])->assertOk();
+        $stored = (string) DB::table('storefront_content')->where('locale', 'ar')->value('hero_title');
+        self::assertSame('', $stored);
+        self::assertNotSame('عنوان مؤقت', $this->customer()['content']['hero']['title']);
+        self::assertNotSame('', $this->customer()['content']['hero']['title']);
+    }
+
+    public function test_a_trust_item_without_both_texts_is_refused_rather_than_written(): void
+    {
+        $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041',
+            'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
+        // The table refuses an empty title, so this has to be a 422 here rather than a 500 from the CHECK.
+        foreach ([['subtitle' => 'وصف'], ['title' => null, 'subtitle' => 'وصف'],
+            ['title' => '', 'subtitle' => 'وصف'], ['title' => 'عنوان']] as $item) {
+            $this->writeText(['locale' => 'ar', 'content' => ['trust' => [$item]]])->assertStatus(422);
+        }
+        self::assertSame(0, DB::table('storefront_content_trust_items')->where('locale', 'ar')->count());
+    }
+
     public function test_a_stale_tag_refuses_a_content_write_and_too_many_trust_items_are_refused(): void
     {
         $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041',

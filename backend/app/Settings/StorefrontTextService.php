@@ -113,11 +113,17 @@ final class StorefrontTextService
         });
     }
 
-    /** Plain text, trimmed, bounded, with no markup and no control characters. */
-    private function plainText(mixed $value, int $maximum): ?string
+    /**
+     * Plain text, trimmed, bounded, with no markup and no control characters.
+     *
+     * An explicit null clears the field, and clearing means the empty string, because that is what "nothing
+     * stored" is in this schema and the column is NOT NULL DEFAULT ''. A typed empty string is still refused:
+     * clearing is a decision the caller makes with null, not something a stray space does.
+     */
+    private function plainText(mixed $value, int $maximum): string
     {
         if ($value === null) {
-            return null;
+            return '';
         }
         abort_unless(is_string($value), 422);
         $text = trim($value);
@@ -147,8 +153,13 @@ final class StorefrontTextService
         $out = [];
         foreach ($value as $item) {
             abort_unless(is_array($item) && array_diff(array_keys($item), ['title', 'subtitle']) === [], 422);
-            $out[] = ['title' => (string) $this->plainText($item['title'] ?? null, 80),
-                'subtitle' => (string) $this->plainText($item['subtitle'] ?? null, 160)];
+            // Both texts are required and must be real text: an item with no title is not a strip item, and
+            // letting it through would hit the table's CHECK as a 500 instead of telling him what is wrong.
+            foreach (['title' => 80, 'subtitle' => 160] as $field => $maximum) {
+                abort_unless(is_string($item[$field] ?? null), 422);
+            }
+            $out[] = ['title' => $this->plainText($item['title'], 80),
+                'subtitle' => $this->plainText($item['subtitle'], 160)];
         }
 
         return $out;
