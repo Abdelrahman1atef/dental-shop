@@ -113,7 +113,14 @@ export function CartPage() {
         // The cart on screen stays what the buyer last saw: a refused write
         // must not empty the screen or look like it worked.
         console.error("cart write failed", failure);
-        setRetry(() => () => apply(operation, done));
+        // The retry has to be the action the message describes: a stale tag is
+        // only cured by reading the cart again, and repeating the write with it
+        // would fail the same way for ever.
+        if (failure instanceof ApiError && failure.status === 412) {
+          setRetry(() => () => load());
+        } else {
+          setRetry(() => () => apply(operation, done));
+        }
         if (failure instanceof ApiError && failure.status === 412) {
           setError(
             t(

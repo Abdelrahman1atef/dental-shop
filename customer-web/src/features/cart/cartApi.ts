@@ -54,12 +54,6 @@ export type CartIssue = (typeof cartIssues)[number];
 const newKey = () => crypto.randomUUID();
 
 /**
- * The four fields a cart line needs from the public SKU read (F02-API-003).
- *
- * Narrow on purpose: the cart shows a name and a pack, and this feature does
- * not depend on the catalogue feature's full projection to get them.
- */
-/**
  * The public SKU read returns the full published projection, not these four
  * fields. Parsing with `z.object` reads the four and ignores the rest; a strict
  * object would refuse the whole answer and leave every cart line showing its

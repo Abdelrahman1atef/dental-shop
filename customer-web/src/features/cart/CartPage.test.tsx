@@ -361,3 +361,37 @@ it("names a line from a fuller SKU projection than the four fields it uses", asy
   // The sku id is the fallback, and it must not be what the buyer reads.
   expect(screen.queryByText("41")).toBeNull();
 });
+
+it("offers a reload, not a doomed write, when the cart changed elsewhere", async () => {
+  await english();
+  const read = vi
+    .spyOn(cartApi, "read")
+    .mockResolvedValue(envelope(cart()) as never);
+  const setQuantity = vi
+    .spyOn(cartApi, "setQuantity")
+    .mockRejectedValue(
+      new ApiError(
+        "http",
+        "PUT",
+        412,
+        undefined,
+        undefined,
+        "VERSION_CONFLICT",
+      ),
+    );
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+  renderPage();
+  await screen.findByText("Nitrile gloves");
+  const readsBefore = read.mock.calls.length;
+
+  fireEvent.click(screen.getByRole("button", { name: /more of/i }));
+  expect(await screen.findByText(/reload before trying again/i)).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: /try again/i }));
+
+  // The message says reload, so the button reloads: the stale write is not
+  // repeated with the tag that just failed.
+  await waitFor(() => expect(read.mock.calls.length).toBe(readsBefore + 1));
+  expect(setQuantity).toHaveBeenCalledTimes(1);
+});
