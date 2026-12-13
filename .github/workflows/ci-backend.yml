@@ -53,28 +53,44 @@ jobs:
           restore-keys: composer-${{ runner.os }}-
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
-      # The lock records ext-gd and Composer verifies it against the platform on every
-      # install, so this asserts both halves: the requirement is in the lock, and the
-      # platform check names it as satisfied.
+      # The runner has GD, so nothing on it can show the refusal. Two ways of faking the
+      # absence were measured and both are useless: `composer install` under
+      # `config.platform.ext-gd = false` prints "Nothing to install" and exits 0, and
+      # `check-platform-reqs` under the same override still reports "ext-gd 8.3.37
+      # success", because it reads the real platform. `php -n` on this runner is no good
+      # either: phar comes from php.ini, so Composer refuses to start before it looks at
+      # any requirement.
       #
-      # What this cannot do is show the refusal, because the runner has GD. Two ways of
-      # faking its absence were measured here and both are useless: `composer install`
-      # under `config.platform.ext-gd = false` prints "Nothing to install" and exits 0,
-      # and `check-platform-reqs` under the same override still reports
-      # "ext-gd 8.3.37 success", because it reads the real platform. Running Composer
-      # under `php -n` does not work either: that build loads phar from php.ini, so
-      # Composer refuses to start before it ever looks at a requirement.
-      - name: The lock requires GD and Composer checks it
+      # So the refusal is measured in a container that genuinely has no GD. The
+      # assertion is on the reason, not the exit code: any failure exits non-zero, and
+      # only a message naming ext-gd says the requirement is what refused it.
+      - name: A PHP without GD is refused, and the message names ext-gd
         run: |
-          php -r '$j = json_decode(file_get_contents("composer.json"), true); if (! isset($j["require"]["ext-gd"])) { fwrite(STDERR, "composer.json does not require ext-gd"); exit(1); }' 
-          php -r '$l = json_decode(file_get_contents("composer.lock"), true); if (! isset($l["platform"]["ext-gd"])) { fwrite(STDERR, "composer.lock does not record ext-gd"); exit(1); }' 
-          output="$(composer check-platform-reqs --lock --no-interaction 2>&1)"
-          printf '%s\n' "$output"
-          if ! printf '%s' "$output" | grep -qE '^ext-gd +.*success'; then
-            echo "Composer did not report ext-gd as satisfied, so the requirement is not being checked."
+          COMPOSER_BIN="$(command -v composer)"
+          if [ "$(head -c 2 "$COMPOSER_BIN")" != "#!" ]; then
+            echo "The composer on PATH is not a phar this can hand to a container; this step needs updating."
             exit 1
           fi
-          echo "ext-gd is required, recorded in the lock, and checked by Composer."
+          set +e
+          output="$(docker run --rm -v "$COMPOSER_BIN:/tmp/composer:ro" -v "$PWD:/app" -w /app php:8.3-cli php /tmp/composer check-platform-reqs --lock --no-interaction 2>&1)"
+          status=$?
+          set -e
+          printf '%s\n' "$output"
+          if [ "$status" -eq 0 ]; then
+            echo "check-platform-reqs passed inside php:8.3-cli, which has no GD; the requirement is not enforced."
+            exit 1
+          fi
+          if ! printf '%s' "$output" | grep -qi 'ext-gd'; then
+            echo "the container refused, but the message does not name ext-gd, so this proves nothing about the requirement."
+            exit 1
+          fi
+          echo "a PHP without GD is refused, and the message names ext-gd."
+      # The requirement also has to be in the lock, or the container above would be
+      # proving something about composer.json that the install never sees.
+      - name: The lock records the GD requirement
+        run: |
+          php -r '$l = json_decode(file_get_contents("composer.lock"), true); if (! isset($l["platform"]["ext-gd"])) { fwrite(STDERR, "composer.lock does not record ext-gd in its platform block."); exit(1); }'
+          composer check-platform-reqs --lock --no-interaction | grep -E '^ext-gd +.*success'
       - name: Code style (Pint)
         run: vendor/bin/pint --test -v
 
