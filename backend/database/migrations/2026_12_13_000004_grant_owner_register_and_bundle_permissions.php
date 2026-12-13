@@ -21,13 +21,8 @@ use Illuminate\Support\Str;
  */
 return new class extends Migration
 {
-    private const GRANTS = [
-        // The distributor register: reading it and maintaining the terms.
-        'PERM-05', 'F07-API-001', 'F07-API-002', 'F07-API-003', 'F07-API-004',
-        // The bundle drafts: two reads and two writes, each with its own source permission.
-        'PERM-F10-BUNDLE-DRAFT-READ', 'F10-API-008', 'F10-API-009',
-        'PERM-F10-BUNDLE-DRAFT-WRITE', 'F10-API-010', 'F10-API-011',
-    ];
+    // The same constant bootstrap() merges, so a new install and an existing owner cannot drift.
+    private const GRANTS = AdminIdentity::REGISTER_AND_BUNDLE;
 
     public function up(): void
     {

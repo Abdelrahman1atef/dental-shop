@@ -60,6 +60,13 @@ def bootstrap_granted_codes(identity_text: str) -> set[str]:
     for prefix, first, last in re.findall(
             r"sprintf\('(F\d\d)-API-%03d'[\s\S]{0,160}?range\((\d+),\s*(\d+)\)", body):
         codes.update(f"{prefix}-API-{number:03d}" for number in range(int(first), int(last) + 1))
+    # bootstrap() merges named constants rather than spelling every code inline, so a grant declared
+    # in a constant counts exactly when bootstrap merges it. Anything else in the file, such as the
+    # operation-to-permission map, is not a grant.
+    for name in re.findall(r"self::([A-Z][A-Z0-9_]+)", body):
+        declared = re.search(rf"const {name} = \[(.*?)\];", identity_text, re.S)
+        if declared is not None:
+            codes.update(OPERATION_CODE.findall(strip_comments(declared.group(1))))
     return codes
 
 

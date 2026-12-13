@@ -34,6 +34,10 @@ final class F07F10OwnerGrantMySqlTest extends TestCase
 
     private string $username = '';
 
+    private string $skuOne = '';
+
+    private string $skuTwo = '';
+
     private string $secret = '';
 
     protected function setUp(): void
@@ -70,9 +74,31 @@ final class F07F10OwnerGrantMySqlTest extends TestCase
         self::assertSame(1, DB::table('audit_events')->where('event_type', 'owner_grants.seeded')->count());
     }
 
+    public function test_a_fresh_install_grants_the_codes_without_the_migration(): void
+    {
+        // The ordering every new deployment takes: migrations run before the owner exists, so the
+        // migration bails and bootstrap() is the only thing that can grant. A migration-only seed
+        // leaves a brand new shop refusing the owner on both surfaces.
+        $this->login([], true);
+        $this->fixture();
+
+        $codes = json_decode((string) DB::table('admin_roles')->where('code', 'owner')->value('permission_codes'),
+            true, flags: JSON_THROW_ON_ERROR);
+        // Literal codes, not the constant: a typo inside the constant has to fail here.
+        self::assertSame([], array_values(array_diff(self::GRANTED, $codes)),
+            'bootstrap() alone must grant every code, because migrations run before the owner exists.');
+
+        $this->exchange('GET', self::BASE.'/distributors')->assertOk();
+        $this->exchange('GET', self::BASE.'/bundles')->assertOk();
+        // The write half is proved by a real create, because a missing PERM-F10-BUNDLE-DRAFT-WRITE
+        // would leave writes at 403 while the read assertions stayed green.
+        $this->exchange('POST', self::BASE.'/bundles', $this->body(),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+    }
+
     public function test_a_granted_owner_reaches_the_register_and_the_bundle_list(): void
     {
-        $staffId = $this->login([], true, self::GRANTED);
+        $this->login([], true, self::GRANTED);
         $migration = require database_path('migrations/2026_12_13_000004_grant_owner_register_and_bundle_permissions.php');
         $migration->up();
         $this->signIn();
@@ -80,6 +106,27 @@ final class F07F10OwnerGrantMySqlTest extends TestCase
         // 200 rather than 403 is the assertion that matters: the authorization ran and passed.
         $this->exchange('GET', self::BASE.'/distributors')->assertOk();
         $this->exchange('GET', self::BASE.'/bundles')->assertOk();
+    }
+
+    private function fixture(): void
+    {
+        $now = now();
+        $categoryId = DB::table('categories')->insertGetId(['name_ar' => 'فئة', 'name_en' => 'Category',
+            'active' => 1, 'version' => 1, 'created_at' => $now, 'updated_at' => $now]);
+        foreach (['one', 'two'] as $suffix) {
+            $id = (string) DB::table('skus')->insertGetId(['sku_code' => 'SKU-'.Str::upper(Str::random(8)),
+                'public_id' => strtoupper(Str::random(26)), 'category_id' => $categoryId, 'name_ar' => 'منتج',
+                'name_en' => 'Product', 'pack_variant' => 'box', 'tracking_mode' => 'batch',
+                'expiry_required' => 1, 'created_at' => $now, 'updated_at' => $now]);
+            $suffix === 'one' ? $this->skuOne = $id : $this->skuTwo = $id;
+        }
+    }
+
+    private function body(array $overrides = []): array
+    {
+        return $overrides + ['code' => 'BND-1', 'name_ar' => 'حزمة', 'name_en' => 'Starter kit',
+            'items' => [['sku_id' => $this->skuOne, 'quantity' => 2],
+                ['sku_id' => $this->skuTwo, 'quantity' => 1]]];
     }
 
     public function test_an_owner_without_the_codes_is_refused(): void

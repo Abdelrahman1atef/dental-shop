@@ -36,6 +36,20 @@ final class AdminIdentity
     /** F14-API-043: the pilot price edit on a seeded SKU. */
     private const SEED_PRICE = ['PERM-F14-SEED-PRICE-WRITE', 'F14-API-043'];
 
+    /**
+     * The distributor register and the bundle drafts, the two admin surfaces a shipped screen calls.
+     *
+     * A freshly provisioned owner gets these from bootstrap(), and the grant migration names this same
+     * constant for an owner that already exists, so the install path and the upgrade path cannot drift
+     * apart. Both halves are needed: migrations run before the owner is provisioned on a new install,
+     * so a migration alone would leave a new shop refusing the owner on both surfaces.
+     */
+    public const REGISTER_AND_BUNDLE = [
+        'PERM-05', 'F07-API-001', 'F07-API-002', 'F07-API-003', 'F07-API-004',
+        'PERM-F10-BUNDLE-DRAFT-READ', 'F10-API-008', 'F10-API-009',
+        'PERM-F10-BUNDLE-DRAFT-WRITE', 'F10-API-010', 'F10-API-011',
+    ];
+
     /** F14-API-037/038: the tax rate he sets. */
     private const TAX_SETTING = ['PERM-F14-TAX-SETTING-READ', 'PERM-F14-TAX-SETTING-WRITE', 'F14-API-037', 'F14-API-038'];
 
@@ -480,7 +494,8 @@ final class AdminIdentity
                     Schema::hasTable('delivery_regions') ? self::DELIVERY_COVERAGE : [],
                     Schema::hasTable('storefront_texts') ? self::STOREFRONT_TEXT : [],
                     Schema::hasTable('admin_settings') ? self::TAX_SETTING : [],
-                    Schema::hasColumn('skus', 'seed_batch') ? self::SEED_PRICE : [])),
+                    Schema::hasColumn('skus', 'seed_batch') ? self::SEED_PRICE : [],
+                    Schema::hasTable('distributors') && Schema::hasTable('bundles') ? self::REGISTER_AND_BUNDLE : [])),
             ]);
             DB::table('admin_role_assignments')->insert($timestamps + [
                 'admin_user_id' => $id, 'role_id' => $role, 'assigned_by' => $id, 'assigned_at' => now(),
