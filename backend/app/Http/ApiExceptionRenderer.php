@@ -7,6 +7,7 @@ use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Exceptions\OriginMismatchException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
@@ -52,6 +53,19 @@ final class ApiExceptionRenderer
             503 => 'SERVICE_UNAVAILABLE',
             default => 'INTERNAL_ERROR',
         };
+
+        // The body is deliberately the same sentence for every failure, so the log is the
+        // only place a 500 is named. Without this line a missing import and a broken query
+        // read identically from the outside, and finding out costs a round trip per guess.
+        if ($status === 500) {
+            Log::error('api.unhandled_exception', [
+                'exception' => $exception::class,
+                'message' => $exception->getMessage(),
+                'at' => $exception->getFile().':'.$exception->getLine(),
+                'request_id' => $request->attributes->get('requestId'),
+                'path' => $request->path(),
+            ]);
+        }
 
         $body = [
             'status' => false,
