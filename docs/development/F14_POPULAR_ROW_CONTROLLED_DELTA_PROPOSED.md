@@ -48,10 +48,32 @@ live SKU is accepted only when this list already held that code. The list is rep
 transaction that also bumps the parent version, so the order is the database's rather than a promise the write
 path makes.
 
+## The public read
+
+`F03-API-010 GET /checkout/storefront-text` answers one more block, `popular`, so the home renders the row from
+the document it already reads rather than from a second call per card:
+
+`popular: {mode, skus: [{sku_public_id, sku_code, product_group_id, name_ar, name_en, brand, pack_variant,
+current_price, currency, image_url}]}`
+
+- `manual` answers his order. `auto` ranks by what sold, and with no sales yet it falls back to newest: a row
+  that dressed an arbitrary order as popularity would be the shop lying to its own customer.
+- A cancelled or returned order is not demand, so neither counts toward the ranking. The ranking is by
+  quantity, not by how many orders named the item: a clinic that buys ten boxes once is a stronger signal than
+  ten clinics that bought one. An order's lines are versioned, so only its current revision counts: summing every
+  revision would rank an item the buyer edited out.
+- Every card is a SKU the shop can actually sell: published, priced, in stock. The panel keeps an unsellable
+  entry in his list with its state, because that list is his; the storefront leaves it out, because a customer
+  cannot buy it.
+- `image_url` is the first picture the catalogue's own image projection would show, built by that projection
+  rather than a second query here, so the URL form the client accepts has one rule.
+- There is no compare-at price, because the catalogue has none. The card has no discount badge and no struck
+  price, and the slot for one is gated on a field that does not exist yet rather than filled from a price range.
+
 ## What this does not decide
 
-The public read that renders the row on the storefront (it lands with the home screen, which is what the row is
-for), how `auto` counts sales beyond the ranking rule already in F06, and any per-locale variant of the list.
+How `auto` counts sales beyond the ranking rule above, any per-locale variant of the list, and the compare-at
+price a discount badge would need.
 
 ## Tests
 

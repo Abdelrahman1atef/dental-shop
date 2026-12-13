@@ -50,6 +50,7 @@ final class StorefrontTextProjection
                 ->map(static fn (object $row): array => self::option($row, false))->values()->all(),
             'refund_policy' => self::refund()['body'],
             'content' => self::resolved($locale),
+            'popular' => self::popularRow(),
         ];
     }
 
@@ -130,6 +131,9 @@ final class StorefrontTextProjection
      *
      * @return array{mode:string,skus:list<array{sku_public_id:?string,sku_code:string,name_ar:string,name_en:string,state:string}>}
      */
+    /** The row holds twelve at most, the same bound the panel enforces. */
+    private const POPULAR_LIMIT = 12;
+
     public static function popular(): array
     {
         $mode = (string) (DB::table('storefront_popular')->where('id', 1)->value('mode') ?? 'auto');
@@ -164,6 +168,140 @@ final class StorefrontTextProjection
         }
 
         return ['mode' => $mode, 'skus' => $items];
+    }
+
+    /**
+     * The most-ordered row as the storefront renders it: the same source the panel sets, resolved
+     * to what the shop can actually sell.
+     *
+     * `auto` ranks by what sold, and with no sales yet it falls back to newest rather than dressing
+     * an arbitrary order as popularity. `manual` is the order he picked. Either way a SKU that is
+     * unpublished, unpriced or out of stock is left out of the row: the panel keeps it in his list
+     * with its state, but a customer cannot buy it and the row must not offer it.
+     *
+     * @return array{mode:string,skus:list<array<string,mixed>>}
+     */
+    public static function popularRow(): array
+    {
+        $setting = self::popular();
+        $picked = array_values(array_filter($setting['skus'],
+            static fn (array $entry): bool => $entry['state'] === 'available'));
+        $ordered = $setting['mode'] === 'manual'
+            ? array_map(static fn (array $entry): string => (string) $entry['sku_public_id'], $picked)
+            : self::rankedBySales();
+
+        return ['mode' => $setting['mode'], 'skus' => self::cards($ordered)];
+    }
+
+    /**
+     * The SKUs that sold most, then the newest ones to fill the row.
+     *
+     * A cancelled or returned order is not demand, so neither counts. The ranking is by quantity,
+     * not by how many orders named the item: a clinic that buys ten boxes once is a stronger signal
+     * than ten clinics that bought one.
+     *
+     * An order's lines are versioned, so only the current revision is what the buyer asked for; every
+     * revision of every line would count an edited order twice and rank the item he removed.
+     *
+     * @return list<string>
+     */
+    private static function rankedBySales(): array
+    {
+        $sold = DB::table('order_lines as line')
+            ->join('orders as order_row', 'order_row.id', '=', 'line.order_id')
+            ->whereColumn('line.revision', 'order_row.current_revision')
+            ->whereNotIn('order_row.order_state', ['cancelled', 'return_to_sender', 'return_in_progress'])
+            ->groupBy('line.sku_id')
+            ->orderByRaw('SUM(line.quantity) DESC')
+            ->orderBy('line.sku_id')
+            ->limit(self::POPULAR_LIMIT)
+            ->pluck('line.sku_id')->all();
+
+        $ordered = $sold === [] ? [] : DB::table('skus')->whereIn('id', $sold)
+            ->orderByDesc('id')->pluck('public_id', 'id')->all();
+        $ranked = [];
+        foreach ($sold as $id) {
+            if (isset($ordered[$id])) {
+                $ranked[] = (string) $ordered[$id];
+            }
+        }
+
+        // Nothing sold yet, or fewer sellers than the row holds: the newest live items fill it, and
+        // the row's own label is what says whether that is popularity or simply what is new.
+        foreach (self::newestAvailable($ranked) as $publicId) {
+            $ranked[] = $publicId;
+            if (count($ranked) >= self::POPULAR_LIMIT) {
+                break;
+            }
+        }
+
+        return array_slice($ranked, 0, self::POPULAR_LIMIT);
+    }
+
+    /**
+     * @param  list<string>  $exclude
+     * @return list<string>
+     */
+    private static function newestAvailable(array $exclude): array
+    {
+        $query = DB::table('skus')->where('publication_status', 'published')
+            ->whereNotNull('current_price')->orderByDesc('id')->limit(self::POPULAR_LIMIT * 2);
+        if ($exclude !== []) {
+            $query->whereNotIn('public_id', $exclude);
+        }
+
+        return $query->pluck('public_id')->map(static fn ($id): string => (string) $id)->all();
+    }
+
+    /**
+     * The card payload, in the order given, with only what the shop can sell.
+     *
+     * @param  list<string>  $publicIds
+     * @return list<array<string,mixed>>
+     */
+    private static function cards(array $publicIds): array
+    {
+        if ($publicIds === []) {
+            return [];
+        }
+        $rows = DB::table('skus')->whereIn('public_id', $publicIds)
+            ->get(['id', 'public_id', 'sku_code', 'name_ar', 'name_en', 'brand', 'pack_variant',
+                'product_group_id', 'publication_status', 'current_price', 'currency', 'tracking_mode'])
+            ->keyBy(static fn (object $row): string => (string) $row->public_id);
+
+        $cards = [];
+        foreach ($publicIds as $publicId) {
+            $row = $rows->get($publicId);
+            if ($row === null || PublicCatalogProjection::purchasable($row) === false
+                || PublicCatalogProjection::inStockFor($row) === false) {
+                continue;
+            }
+            $cards[] = ['sku_public_id' => (string) $row->public_id, 'sku_code' => (string) $row->sku_code,
+                'product_group_id' => $row->product_group_id === null ? null : (string) $row->product_group_id,
+                'name_ar' => (string) $row->name_ar, 'name_en' => (string) $row->name_en,
+                'brand' => $row->brand === null ? null : (string) $row->brand,
+                'pack_variant' => (string) $row->pack_variant,
+                'current_price' => (string) $row->current_price, 'currency' => (string) $row->currency,
+                // The slot for a "was" price is deliberately absent: the catalogue has no compare-at
+                // field, and inventing one from a range would be a discount the shop never offered.
+                'image_url' => self::firstImage((string) $row->id)];
+        }
+
+        return $cards;
+    }
+
+    /**
+     * The first picture the catalogue would show for this SKU.
+     *
+     * It comes from the catalogue's own image projection rather than a second query here: that one
+     * builds the URL form the client accepts, and a copy of the rule would eventually disagree with
+     * it and leave a card with no picture and no error.
+     */
+    private static function firstImage(string $skuId): ?string
+    {
+        $images = PublicCatalogProjection::imagesFor([$skuId])[$skuId] ?? [];
+
+        return $images === [] ? null : (string) ($images[0]['url'] ?? '');
     }
 
     private static function orNull(?string $value): ?string

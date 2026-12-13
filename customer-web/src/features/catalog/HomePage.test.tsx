@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
@@ -59,23 +60,46 @@ const skuRow = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-const productRow = (over: Record<string, unknown> = {}) => ({
-  id: "5",
-  category_id: "3",
-  name_ar: "كمامة طبية",
-  name_en: "Medical mask",
-  description_ar: null,
-  description_en: null,
-  brand: "Synthetic",
-  in_stock: true,
-  is_purchasable: true,
-  eligibility_status: "sign_in_required",
-  price_from: "90.00",
-  price_to: null,
-  variant_count: 1,
-  pack_variants: ["علبة 50 / box of 50"],
-  images: [],
+const card = (over: Record<string, unknown> = {}) => ({
+  sku_public_id: "01JSKU0000000000000000001",
+  sku_code: "GLV-NIT-M",
+  product_group_id: null,
+  name_ar: "جوانتي نيتريل",
+  name_en: "Nitrile gloves",
+  brand: "SAFETOUCH",
+  pack_variant: "box of 100",
+  current_price: "185.00",
+  currency: "EGP",
+  image_url: null,
   ...over,
+});
+
+const text = (over: Record<string, unknown> = {}) => ({
+  status: 200,
+  body: {
+    status: true,
+    message: "",
+    data: {
+      refund_policy: "",
+      content: {
+        hero: {
+          title: "Everything the clinic uses",
+          subtitle: "By the code and by the box.",
+          cta_label: "Browse the catalogue",
+        },
+        trust: [
+          { title: "Cash on delivery", subtitle: "Or a transfer" },
+          { title: "Delivery in 2–4 days", subtitle: "Every governorate" },
+          { title: "Exchange within 14 days", subtitle: "Sealed packs" },
+          { title: "No minimum order", subtitle: "One box is enough" },
+        ],
+        topbar: { phone: "", hours: "", notice: "" },
+        footer: { note: "", address: null },
+      },
+      popular: { mode: "auto", skus: [card()] },
+      ...over,
+    },
+  },
 });
 
 function renderPage(onAddToCart = vi.fn(async () => undefined)) {
@@ -89,26 +113,29 @@ function renderPage(onAddToCart = vi.fn(async () => undefined)) {
 
 function quietCatalogue() {
   vi.spyOn(catalogApi, "categories").mockResolvedValue(envelope([]) as never);
-  vi.spyOn(catalogApi, "products").mockResolvedValue(envelope([]) as never);
+  vi.spyOn(catalogApi, "facets").mockResolvedValue({
+    status: 200,
+    body: { status: true, message: "", data: { categories: [] } },
+  } as never);
+  vi.spyOn(catalogApi, "storefrontText").mockResolvedValue(text() as never);
 }
 
-it("asks the endpoint for the code he typed, and adds the row it answers", async () => {
+it("asks the endpoint for the code he typed, and adds it with the quantity on the stepper", async () => {
   await english();
   quietCatalogue();
-  // F02-API-002's `code` matches sku_code exactly in SQL, so the first row is the
-  // row he typed. Asking with `search` instead would also match names and brands.
+  // F02-API-002's `code` matches sku_code exactly in SQL, so the first row is the row he typed.
+  // Asking with `search` instead would also match names and brands.
   const skus = vi
     .spyOn(catalogApi, "skus")
-    .mockResolvedValue(
-      envelope([skuRow({ id: "11", sku_code: "GLV-NIT-M" })]) as never,
-    );
+    .mockResolvedValue(envelope([skuRow()]) as never);
   const onAddToCart = renderPage();
 
-  const code = screen.getAllByLabelText(/كود الصنف|Item code/)[0];
-  const quantity = screen.getAllByLabelText(/الكمية|Quantity/)[0];
+  const code = (await screen.findAllByLabelText("Item code"))[0];
   fireEvent.change(code, { target: { value: "glv-nit-m" } });
-  fireEvent.change(quantity, { target: { value: "3" } });
-  fireEvent.click(screen.getAllByRole("button", { name: /أضف|^Add$/ })[0]);
+  // One box is on the stepper already; two taps make three, which is what he asked to add.
+  fireEvent.click(screen.getByLabelText("More of row 1"));
+  fireEvent.click(screen.getByLabelText("More of row 1"));
+  fireEvent.click((await screen.findAllByRole("button", { name: "Add" }))[0]);
 
   await waitFor(() => expect(onAddToCart).toHaveBeenCalledWith("11", 3));
   expect(skus).toHaveBeenCalledWith({ code: "glv-nit-m" });
@@ -134,19 +161,18 @@ it("says a code matched nothing rather than adding the nearest row", async () =>
   } as never);
   const onAddToCart = renderPage();
 
-  const code = screen.getAllByLabelText(/كود الصنف|Item code/)[0];
-  fireEvent.change(code, { target: { value: "GLV-NIT-XL" } });
-  fireEvent.click(screen.getAllByRole("button", { name: /أضف|^Add$/ })[0]);
+  fireEvent.change((await screen.findAllByLabelText("Item code"))[0], {
+    target: { value: "GLV-NIT-XL" },
+  });
+  fireEvent.click((await screen.findAllByRole("button", { name: "Add" }))[0]);
 
-  expect((await screen.findByRole("alert")).textContent).toMatch(
-    /No item has that code|لا يوجد صنف بهذا الكود/,
-  );
+  expect(await screen.findByText("No item has that code.")).toBeTruthy();
   expect(onAddToCart).not.toHaveBeenCalled();
 });
 
-it("links each speciality into the catalogue, filtered by that category", async () => {
+it("links each speciality into the catalogue and shows the catalogue's own count", async () => {
   await english();
-  vi.spyOn(catalogApi, "products").mockResolvedValue(envelope([]) as never);
+  quietCatalogue();
   vi.spyOn(catalogApi, "categories").mockResolvedValue(
     envelope([
       {
@@ -157,87 +183,54 @@ it("links each speciality into the catalogue, filtered by that category", async 
         active: true,
         version: 1,
       },
-    ]) as never,
-  );
-  renderPage();
-
-  // The shell carries the same category in its row, so the list is asked for by
-  // the link that points at the filtered URL.
-  const links = await screen.findAllByRole("link", { name: /Consumables/ });
-  expect(
-    links.some(
-      (link) => link.getAttribute("href") === "/catalogue?category_id=4",
-    ),
-  ).toBe(true);
-});
-
-it("shows the catalogue on the front page, with the pack line and the price", async () => {
-  await english();
-  vi.spyOn(catalogApi, "categories").mockResolvedValue(envelope([]) as never);
-  vi.spyOn(catalogApi, "products").mockResolvedValue(
-    envelope([
       {
-        id: "11",
-        category_id: "3",
-        name_ar: "جوانتي نيتريل",
-        name_en: "Nitrile gloves",
-        description_ar: null,
-        description_en: null,
-        brand: "SafeTouch",
-        in_stock: true,
-        is_purchasable: true,
-        eligibility_status: "sign_in_required",
-        price_from: "175.00",
-        price_to: "195.00",
-        variant_count: 1,
-        pack_variants: ["علبة 100 / box of 100"],
-        images: [],
+        id: "9",
+        parent_id: null,
+        name_ar: "أجهزة",
+        name_en: "Equipment",
+        active: true,
+        version: 1,
       },
     ]) as never,
   );
+  vi.spyOn(catalogApi, "facets").mockResolvedValue({
+    status: 200,
+    body: {
+      status: true,
+      message: "",
+      data: {
+        categories: [
+          { id: "4", sku_count: 22 },
+          // A speciality with nothing published says zero rather than disappearing.
+          { id: "9", sku_count: 0 },
+        ],
+      },
+    },
+  } as never);
   renderPage();
 
-  expect(await screen.findByText("Nitrile gloves")).toBeTruthy();
-  // The pack is what a buyer compares, so the front page carries it too.
-  expect(screen.getByText("box of 100")).toBeTruthy();
-  // The card says a range in words; a dash between two numbers in an RTL line puts
-  // the currency in the middle of it.
+  const row = await screen.findByRole("link", { name: /Consumables/ });
+  expect(row.getAttribute("href")).toBe("/catalogue?category_id=4");
+  expect(within(row).getByText("22 items")).toBeTruthy();
   expect(
-    screen.getByText(/من 175.00 إلى 195.00|175.00 – 195.00 EGP/),
+    within(screen.getByRole("link", { name: /Equipment/ })).getByText(
+      "0 items",
+    ),
   ).toBeTruthy();
-});
-
-const shopText = (over: Record<string, unknown> = {}) => ({
-  status: 200,
-  body: {
-    status: true,
-    message: "",
-    data: {
-      refund_policy: "14 days, sealed packs",
-      content: {
-        hero: {
-          title: "The owner's own words",
-          subtitle: "Written in the admin",
-          cta_label: "Go shopping",
-        },
-        trust: [],
-        topbar: { phone: "010", hours: "9-5", notice: "" },
-        footer: { note: "" },
-      },
-      ...over,
-    },
-  },
 });
 
 it("reads the band's words from the shop's document, not from the component", async () => {
   await english();
   quietCatalogue();
-  vi.spyOn(catalogApi, "storefrontText").mockResolvedValue(shopText() as never);
   renderPage();
 
-  expect(await screen.findByText("The owner's own words")).toBeTruthy();
-  expect(screen.getByText("Written in the admin")).toBeTruthy();
-  expect(screen.getByRole("link", { name: "Go shopping" })).toBeTruthy();
+  expect(
+    await screen.findByRole("heading", { name: "Everything the clinic uses" }),
+  ).toBeTruthy();
+  expect(screen.getByText("By the code and by the box.")).toBeTruthy();
+  expect(
+    screen.getByRole("link", { name: "Browse the catalogue" }),
+  ).toBeTruthy();
 });
 
 it("keeps the built-in copy when the document cannot be read", async () => {
@@ -248,96 +241,46 @@ it("keeps the built-in copy when the document cannot be read", async () => {
   );
   renderPage();
 
-  // An empty hero is a state the shop cannot be in, so a failed read falls back
-  // rather than rendering nothing.
   expect(
-    await screen.findByText(/Everything the clinic uses|كل ما تحتاجه العيادة/),
+    await screen.findByRole("heading", {
+      name: "Everything the clinic uses, by the code and by the box",
+    }),
   ).toBeTruthy();
 });
 
-it("adds the only variant from the card, so the card's button is an add and not a detour", async () => {
+it("shows his promises in his own order, and the first three under the band", async () => {
   await english();
   quietCatalogue();
-  vi.spyOn(catalogApi, "products").mockResolvedValue(
-    envelope([productRow({ id: "5", variant_count: 1 })]) as never,
-  );
-  // The grid row carries no sku id, so the click reads the detail and adds the one
-  // variant it finds. A card that opened the product page instead would pass a test
-  // that only checked the label.
-  const detail = vi.spyOn(catalogApi, "product").mockResolvedValue({
-    status: 200,
-    body: {
-      status: true,
-      message: "",
-      data: { ...productRow({ id: "5" }), variants: [skuRow({ id: "57" })] },
-    },
-  } as never);
-  const onAddToCart = renderPage();
+  renderPage();
 
-  fireEvent.click(
-    await screen.findByRole("button", { name: /Add to cart|أضف إلى السلة/ }),
+  const strip = await screen.findByLabelText("What the shop promises");
+  const titles = [...strip.querySelectorAll("b")].map(
+    (element) => element.textContent,
   );
-
-  await waitFor(() => expect(onAddToCart).toHaveBeenCalledWith("57", 1));
-  expect(detail).toHaveBeenCalledWith("5");
+  // Four items, in the order he saved them, and the band repeats the first three rather than
+  // promising something he did not write.
+  expect(titles).toEqual([
+    "Cash on delivery",
+    "Delivery in 2–4 days",
+    "Exchange within 14 days",
+    "No minimum order",
+  ]);
+  const meta = document.querySelector(".home-hero-meta");
+  expect(meta?.textContent).toContain("Cash on delivery");
+  expect(meta?.textContent).toContain("Exchange within 14 days");
+  expect(meta?.textContent).not.toContain("No minimum order");
 });
 
-it("offers the choice instead of an add when the product has several variants", async () => {
+it("renders the most-ordered row from the shop's own source, with no invented discount", async () => {
   await english();
   quietCatalogue();
-  vi.spyOn(catalogApi, "products").mockResolvedValue(
-    envelope([productRow({ id: "5", variant_count: 3 })]) as never,
-  );
-  const detail = vi.spyOn(catalogApi, "product");
-  const onAddToCart = renderPage();
+  renderPage();
 
-  const choose = await screen.findByRole("link", {
-    name: /Choose the options|اختر المقاس أو اللون/,
-  });
-  expect(choose.getAttribute("href")).toBe("/product/5");
-  expect(
-    screen.queryByRole("button", { name: /Add to cart|أضف إلى السلة/ }),
-  ).toBeNull();
-  expect(detail).not.toHaveBeenCalled();
-  expect(onAddToCart).not.toHaveBeenCalled();
-});
-
-it("offers no add under a sold-out badge, and says so in the cart's own words", async () => {
-  await english();
-  quietCatalogue();
-  vi.spyOn(catalogApi, "products").mockResolvedValue(
-    envelope([
-      productRow({ id: "5", variant_count: 1, in_stock: false }),
-    ]) as never,
-  );
-  const detail = vi.spyOn(catalogApi, "product");
-  const onAddToCart = renderPage();
-
-  const blocked = await screen.findByRole("button", {
-    name: /Out of stock|غير متوفر/,
-  });
-  expect((blocked as HTMLButtonElement).disabled).toBe(true);
-  expect(
-    screen.queryByRole("button", { name: /Add to cart|أضف إلى السلة/ }),
-  ).toBeNull();
-  expect(detail).not.toHaveBeenCalled();
-  expect(onAddToCart).not.toHaveBeenCalled();
-});
-
-it("says a found code is sold out rather than that it could not be checked", async () => {
-  await english();
-  quietCatalogue();
-  vi.spyOn(catalogApi, "skus").mockResolvedValue(
-    envelope([skuRow({ id: "11", in_stock: false })]) as never,
-  );
-  const onAddToCart = renderPage();
-
-  fireEvent.change(screen.getAllByLabelText(/كود الصنف|Item code/)[0], {
-    target: { value: "GLV-NIT-M" },
-  });
-  fireEvent.click(screen.getAllByRole("button", { name: /أضف|^Add$/ })[0]);
-
-  expect(await screen.findByText(/out of stock|غير متوفر/)).toBeTruthy();
-  expect(screen.queryByText(/could not be checked|تعذر التحقق/)).toBeNull();
-  expect(onAddToCart).not.toHaveBeenCalled();
+  const row = await screen.findByLabelText("Most ordered");
+  expect(within(row).getByText("Nitrile gloves")).toBeTruthy();
+  expect(within(row).getByText("box of 100")).toBeTruthy();
+  expect(within(row).getByText("SAFETOUCH")).toBeTruthy();
+  // The catalogue has no compare-at price, so nothing here may read as a discount.
+  expect(within(row).queryByText(/discount|%|off/i)).toBeNull();
+  expect(document.querySelector(".home-card-media .home-pill")).toBeNull();
 });

@@ -95,8 +95,9 @@ it("asks for the shop's words on the path the client allows, with the locale as 
             },
             trust: [{ title: "Original", subtitle: "From suppliers" }],
             topbar: { phone: "", hours: "10 to 6", notice: "Cash on delivery" },
-            footer: { note: "Dental supplies store." },
+            footer: { note: "Dental supplies store.", address: null },
           },
+          popular: { mode: "auto", skus: [] },
         },
       });
     }),
