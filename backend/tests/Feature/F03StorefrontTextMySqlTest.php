@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Identity\AdminIdentity;
+use App\Settings\StorefrontTextProjection;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -57,7 +58,8 @@ final class F03StorefrontTextMySqlTest extends TestCase
 
     public function test_filling_in_a_destination_shows_the_option(): void
     {
-        $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041', 'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
+        $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041',
+            'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
         $this->writeText(['payment_option' => ['code' => 'instapay', 'destination' => 'atef@instapay',
             'instructions' => 'حوّل على الرقم ده وبعت صورة التحويل', 'is_enabled' => true, 'sort_order' => 1]])->assertOk();
 
@@ -69,7 +71,8 @@ final class F03StorefrontTextMySqlTest extends TestCase
 
     public function test_an_option_cannot_be_switched_on_without_its_destination(): void
     {
-        $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041', 'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
+        $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041',
+            'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
         $refused = $this->writeText(['payment_option' => ['code' => 'vodafone_cash', 'destination' => null,
             'instructions' => null, 'is_enabled' => true, 'sort_order' => 2]])->assertStatus(422);
         self::assertSame('VALIDATION_ERROR', $refused->json('code'),
@@ -94,7 +97,8 @@ final class F03StorefrontTextMySqlTest extends TestCase
 
     public function test_the_write_requires_the_current_etag(): void
     {
-        $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041', 'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
+        $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041',
+            'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
         $this->exchange('PATCH', self::BASE.'/settings/storefront-text', ['refund_policy' => 'x'])->assertStatus(428);
         $this->exchange('PATCH', self::BASE.'/settings/storefront-text', ['refund_policy' => 'x'],
             ['HTTP_IF_MATCH' => '"sf-0000000000000000"'])->assertStatus(412);
@@ -103,7 +107,8 @@ final class F03StorefrontTextMySqlTest extends TestCase
 
     public function test_one_patch_carries_one_block(): void
     {
-        $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041', 'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
+        $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041',
+            'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
         $this->exchange('PATCH', self::BASE.'/settings/storefront-text',
             ['refund_policy' => 'x', 'payment_option' => ['code' => 'instapay']], $this->ifMatch())->assertStatus(422);
         $this->exchange('PATCH', self::BASE.'/settings/storefront-text', [], $this->ifMatch())->assertStatus(422);
@@ -111,7 +116,8 @@ final class F03StorefrontTextMySqlTest extends TestCase
 
     public function test_the_refund_policy_is_audited(): void
     {
-        $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041', 'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
+        $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041',
+            'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
         $text = 'الاسترجاع خلال ١٤ يوم للمنتجات المقفولة';
         $this->writeText(['refund_policy' => $text])->assertOk();
 
@@ -124,7 +130,8 @@ final class F03StorefrontTextMySqlTest extends TestCase
 
     public function test_an_absent_key_keeps_the_stored_value(): void
     {
-        $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041', 'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
+        $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041',
+            'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
         $this->writeText(['payment_option' => ['code' => 'instapay', 'destination' => 'atef@instapay',
             'instructions' => 'حوّل وبعت صورة', 'is_enabled' => true, 'sort_order' => 1]])->assertOk();
 
@@ -140,7 +147,8 @@ final class F03StorefrontTextMySqlTest extends TestCase
 
     public function test_an_explicit_null_clears_the_field(): void
     {
-        $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041', 'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
+        $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041',
+            'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
         $this->writeText(['payment_option' => ['code' => 'instapay', 'destination' => 'atef@instapay',
             'instructions' => 'حوّل وبعت صورة', 'is_enabled' => true, 'sort_order' => 1]])->assertOk();
 
@@ -168,7 +176,8 @@ final class F03StorefrontTextMySqlTest extends TestCase
     #[Group('smoke')]
     public function test_storefront_text_smoke(): void
     {
-        $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041', 'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
+        $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041',
+            'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
         $this->writeText(['payment_option' => ['code' => 'vodafone_cash', 'destination' => '01022322742',
             'instructions' => 'حوّل على المحفظة', 'is_enabled' => true, 'sort_order' => 2]])->assertOk();
         $this->writeText(['refund_policy' => 'الاسترجاع خلال ١٤ يوم'])->assertOk();
@@ -180,6 +189,83 @@ final class F03StorefrontTextMySqlTest extends TestCase
     }
 
     /** @return array<string,mixed> */
+    public function test_the_customer_reads_a_default_hero_until_he_writes_one(): void
+    {
+        // An empty hero is a state the shop cannot be in, so the read resolves it rather than serving blanks.
+        $text = $this->customer();
+        self::assertNotSame('', $text['content']['hero']['title']);
+        self::assertNotSame('', $text['content']['hero']['cta_label']);
+        self::assertNotEmpty($text['content']['trust']);
+    }
+
+    public function test_the_public_read_is_cacheable_for_the_minute_the_admin_screen_names(): void
+    {
+        $response = $this->get('/api/v1/checkout/storefront-text')->assertOk();
+        $directives = array_map('trim', explode(',', (string) $response->headers->get('Cache-Control')));
+        self::assertContains('public', $directives);
+        self::assertContains('max-age='.StorefrontTextProjection::PUBLIC_CACHE_SECONDS, $directives);
+
+        $admin = $this->exchange('GET', self::BASE.'/settings/storefront-text')->assertOk();
+        self::assertSame(StorefrontTextProjection::PUBLIC_CACHE_SECONDS, $admin->json('data.public_cache_seconds'));
+        // The stored values come back with nulls, never resolved, so an empty field cannot look saved.
+        self::assertNull($admin->json('data.content.hero.title'));
+        self::assertNotSame('', $admin->json('data.defaults.hero.title'));
+    }
+
+    public function test_he_writes_the_hero_and_the_trust_strip_and_the_customer_reads_it_back(): void
+    {
+        $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041',
+            'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
+        $this->writeText(['locale' => 'ar', 'content' => [
+            'hero' => ['title' => 'عنوان من عنده', 'subtitle' => 'وصف قصير', 'cta_label' => 'اشترِ'],
+            'trust' => [['title' => 'أول', 'subtitle' => 'واحد'], ['title' => 'تاني', 'subtitle' => 'اتنين']],
+            'topbar' => ['phone' => '01000000000', 'hours' => 'من ١٠ لـ ٦', 'notice' => 'إشعار'],
+            'footer' => ['note' => 'ملاحظة'],
+        ]])->assertOk();
+
+        $text = $this->customer();
+        self::assertSame('عنوان من عنده', $text['content']['hero']['title']);
+        self::assertSame('اشترِ', $text['content']['hero']['cta_label']);
+        // The order is the order he sent, and it is the database's order, not the read's.
+        self::assertSame(['أول', 'تاني'], array_column($text['content']['trust'], 'title'));
+        self::assertSame('إشعار', $text['content']['topbar']['notice']);
+        self::assertSame('ملاحظة', $text['content']['footer']['note']);
+        // The English storefront is untouched by an Arabic write.
+        self::assertNotSame('عنوان من عنده',
+            $this->getJson('/api/v1/checkout/storefront-text?locale=en')->assertOk()->json('data.content.hero.title'));
+    }
+
+    public function test_markup_is_refused_with_a_message_that_names_the_characters(): void
+    {
+        $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041',
+            'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
+        $response = $this->writeText(['locale' => 'ar',
+            'content' => ['hero' => ['title' => '<script>x</script>']]])
+            ->assertStatus(422)->assertJsonPath('code', 'STOREFRONT_CONTENT_HTML_REJECTED');
+        // The message has to say which characters, in his words, or he cannot act on it.
+        self::assertStringContainsString('<', (string) $response->json('message'));
+        self::assertStringContainsString('>', (string) $response->json('message'));
+        self::assertNull(DB::table('storefront_content')->where('locale', 'ar')->value('hero_title'));
+    }
+
+    public function test_a_stale_tag_refuses_a_content_write_and_too_many_trust_items_are_refused(): void
+    {
+        $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041',
+            'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
+        $stale = $this->ifMatch();
+        $this->writeText(['locale' => 'ar', 'content' => ['footer' => ['note' => 'أول كتابة']]])
+            ->assertOk();
+        $this->exchange('PATCH', self::BASE.'/settings/storefront-text',
+            ['locale' => 'ar', 'content' => ['footer' => ['note' => 'كتابة قديمة']]], $stale)
+            ->assertStatus(412)->assertJsonPath('code', 'VERSION_CONFLICT');
+
+        $items = array_fill(0, 7, ['title' => 'عنوان', 'subtitle' => 'وصف']);
+        $this->writeText(['locale' => 'ar', 'content' => ['trust' => $items]])->assertStatus(422);
+        // One patch carries one variant, never two.
+        $this->writeText(['locale' => 'ar', 'refund_policy' => 'نص',
+            'content' => ['footer' => ['note' => 'x']]])->assertStatus(422);
+    }
+
     private function customer(): array
     {
         return $this->getJson('/api/v1/checkout/storefront-text')->assertOk()->json('data');
