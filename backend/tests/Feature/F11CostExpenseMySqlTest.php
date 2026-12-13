@@ -20,7 +20,7 @@ final class F11CostExpenseMySqlTest extends TestCase
 {
     private const BASE = '/api/v1/admin';
 
-    private const PASSWORD = 'Synthetic COD owner phrase 2026';
+    private const PASSWORD = 'Synthetic costs owner phrase 2026';
 
     private array $cookies = [];
 
@@ -31,10 +31,6 @@ final class F11CostExpenseMySqlTest extends TestCase
     private string $evidenceId = '';
 
     private string $adminId = '';
-
-    private string $roleId = '';
-
-    private bool $createdRole = false;
 
     protected function setUp(): void
     {
@@ -157,52 +153,11 @@ final class F11CostExpenseMySqlTest extends TestCase
      * A hand-written session row looks simpler and is not: the identity layer binds the handle to the CSRF state and the
      * MFA proof, so a row that only looks like a session answers 401 to every request.
      */
-    public function test_a_collection_is_refused_for_an_order_that_is_not_cash_on_delivery(): void
-    {
-        // The same shipment, on an order paid by card. Two payments for one order is what this refuses: the ledger must
-        // not hold cash for an order the provider already settled.
-        DB::table('orders')->where('id', $this->orderId)->update(['payment_method' => 'online', 'payment_state' => 'paid']);
-
-        $this->exchange('POST', self::BASE.'/cod-collections', ['shipment_id' => $this->shipmentId,
-            'gross_collected' => '250.00', 'collected_at' => now()->subHour()->toIso8601String(),
-            'evidence_id' => $this->evidenceId], ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertStatus(409);
-        self::assertSame(0, DB::table('cod_collections')->count());
-    }
-
-    public function test_the_list_filters_by_shipment_status_sort_and_page(): void
-    {
-        $this->exchange('POST', self::BASE.'/cod-collections', ['shipment_id' => $this->shipmentId,
-            'gross_collected' => '250.00', 'collected_at' => now()->subHour()->toIso8601String(),
-            'evidence_id' => $this->evidenceId], ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
-
-        $byShipment = $this->exchange('GET', self::BASE.'/cod-collections?shipment_id='.$this->shipmentId);
-        $byShipment->assertOk();
-        self::assertCount(1, $byShipment->json('data'));
-
-        // A filter that ignored the value would still return the row, so the empty answer is the assertion that counts.
-        $byOtherShipment = $this->exchange('GET', self::BASE.'/cod-collections?shipment_id='.((int) $this->shipmentId + 1));
-        $byOtherShipment->assertOk();
-        self::assertCount(0, $byOtherShipment->json('data'));
-
-        self::assertCount(1, $this->exchange('GET', self::BASE.'/cod-collections?status=collected')->json('data'));
-        self::assertCount(0, $this->exchange('GET', self::BASE.'/cod-collections?status=disputed')->json('data'));
-
-        $sorted = $this->exchange('GET', self::BASE.'/cod-collections?sort_by=collected_at&sort_direction=desc');
-        $sorted->assertOk();
-        self::assertCount(1, $sorted->json('data'));
-        // An axis the row does not name is refused rather than ignored.
-        $this->exchange('GET', self::BASE.'/cod-collections?sort_by=carrier_code')->assertStatus(422);
-
-        $paged = $this->exchange('GET', self::BASE.'/cod-collections?per_page=1&page=2');
-        $paged->assertOk();
-        self::assertCount(0, $paged->json('data'), 'Page two of one row is empty, which is what pagination means.');
-    }
-
     private function login(): void
     {
         $now = now();
-        $username = 'cod-'.Str::lower(Str::random(8));
-        app(AdminIdentity::class)->bootstrap($username, 'Synthetic COD Owner', self::PASSWORD);
+        $username = 'costs-'.Str::lower(Str::random(8));
+        app(AdminIdentity::class)->bootstrap($username, 'Synthetic Costs Owner', self::PASSWORD);
         $this->adminId = (string) DB::table('admin_users')->where('username', $username)->value('id');
         DB::table('admin_users')->where('id', $this->adminId)->update(['mfa_initialized_at' => $now, 'updated_at' => $now]);
         // The owner role exists from bootstrap(); give it exactly the codes this surface needs so the test fails for a
