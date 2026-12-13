@@ -227,13 +227,15 @@ final class F02PublishMySqlTest extends TestCase
 
         // A catalogue edit cannot carry a price at all, and on a published SKU it is refused before
         // the body is read, so the field has no way in from either side.
+        // No Idempotency-Key on either call: F02-API-014 is not an idempotent operation and refuses the
+        // header outright, which would answer 400 and hide the field refusal this test is about.
         $draft = $this->sku('draft', '50.00');
         $this->exchange('PATCH', self::BASE.'/skus/'.$draft, ['current_price' => null],
-            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => '"sku-'.$draft.'-v1"'])
+            ['HTTP_IF_MATCH' => '"sku-'.$draft.'-v1"'])
             ->assertStatus(422);
         self::assertSame('50.00', (string) DB::table('skus')->where('public_id', $draft)->value('current_price'));
         $this->exchange('PATCH', self::BASE.'/skus/'.$sku, ['current_price' => null],
-            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => '"sku-'.$sku.'-v2"'])
+            ['HTTP_IF_MATCH' => '"sku-'.$sku.'-v2"'])
             ->assertStatus(409)->assertJsonPath('code', 'INVALID_STATE_TRANSITION');
         self::assertSame('120.00', (string) DB::table('skus')->where('public_id', $sku)->value('current_price'));
     }
