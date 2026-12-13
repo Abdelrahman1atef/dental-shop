@@ -33,10 +33,12 @@ final class F14AdminSurfaceProductionTest extends TestCase
         self::assertNotSame(200, $probe['admin_status']['status'], 'An anonymous admin read must never be answered.');
         self::assertSame('api/v1/admin/auth/login', $probe['admin_login_status']['matched']['uri'] ?? null);
         // The status itself is 404 RESOURCE_NOT_FOUND, which is the identity layer's deliberate answer for a request with
-        // no session: a stranger cannot tell the panel from a wrong address. The 401 and 422 that the login path gives a
-        // real caller are covered by the identity feature tests, which have a seeded owner; this probe has no database,
-        // so it asserts the guard is in the path and refuses, and nothing about what the guard says with data behind it.
+        // no session or no seeded owner: a stranger cannot tell the panel from a wrong address.
         self::assertSame(404, $probe['admin_status']['status']);
+        // Login is the one operation that must be reachable before an owner exists: it answers the body it was given
+        // rather than a guard, which is why a malformed one is a 422 and not the 404 the authenticated paths give.
+        self::assertSame(422, $probe['admin_login_status']['status'],
+            'Login must not be blocked by a guard that needs an owner. Probe: '.json_encode($probe));
         self::assertSame(200, $probe['health_status']['status'], 'The application itself stays up.');
     }
 
