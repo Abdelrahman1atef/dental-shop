@@ -8,6 +8,7 @@ import {
   axesOf,
   cartAction,
   formatMoney,
+  packLabel,
   priceRange,
   valueAvailable,
   variantFor,
@@ -144,10 +145,35 @@ export function ProductPage({
         <span>{ar ? product.name_ar : product.name_en}</span>
       </nav>
 
-      <div className="shop-product">
-        <div className="shop-product-media" aria-hidden="true">
-          <span>{(product.brand ?? "DS").slice(0, 3).toUpperCase()}</span>
-        </div>
+      <div
+        className={
+          product.images.length > 0
+            ? "shop-product"
+            : "shop-product shop-product-no-media"
+        }
+      >
+        {product.images.length > 0 && (
+          <div className="shop-product-media">
+            <img
+              src={product.images[0].url}
+              alt={
+                (ar ? product.images[0].alt_ar : product.images[0].alt_en) ??
+                (ar ? product.name_ar : product.name_en)
+              }
+            />
+            {product.images.length > 1 && (
+              // The rest in the order the API sent them: no gallery, no zoom,
+              // no thumbnails. The design phase decides how they are shown.
+              <ul className="shop-product-images">
+                {product.images.slice(1).map((image) => (
+                  <li key={image.id}>
+                    <img src={image.url} alt="" loading="lazy" />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
 
         <div className="shop-product-body">
           <span className="shop-brand-chip">
@@ -210,7 +236,10 @@ export function ProductPage({
           <dl className="shop-spec">
             <dt>{t("Pack", "العبوة")}</dt>
             <dd>
-              {selected?.pack_variant ?? product.variants[0]?.pack_variant}
+              {packLabel(
+                selected?.pack_variant ?? product.variants[0]?.pack_variant,
+                ar,
+              ) ?? t("Not listed", "غير محدد")}
             </dd>
             <dt>{t("Code", "الرمز")}</dt>
             <dd>{selected?.sku_code ?? t("Choose an option", "اختر خيارًا")}</dd>

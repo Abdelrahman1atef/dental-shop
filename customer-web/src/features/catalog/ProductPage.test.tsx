@@ -5,6 +5,8 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import { ApiError } from "@/core/api/client";
@@ -78,6 +80,14 @@ const variants = [
     in_stock: false,
   }),
 ];
+
+const image = (url: string, altEn: string | null = null) => ({
+  id: `media-${url}`,
+  alt_ar: null,
+  alt_en: altEn,
+  sort_order: 0,
+  url,
+});
 
 const detail: ProductDetail = {
   id: "11",
@@ -309,7 +319,8 @@ it("will not add a combination that is not chosen or not in stock", async () => 
   const add = renderPage();
   await screen.findByTestId("product-price");
 
-  // Nothing chosen yet.
+  // Nothing chosen yet: the button keeps the name the end-to-end purchase
+  // reaches for and is refused until the combination is complete.
   expect(
     (screen.getByRole("button", { name: "Add to cart" }) as HTMLButtonElement)
       .disabled,
@@ -334,4 +345,244 @@ it("says a product it cannot find is not in the catalogue", async () => {
   renderPage("999");
 
   expect(await screen.findByText(/not in the catalogue/i)).toBeTruthy();
+});
+
+it("shows the primary image large and the rest in the order the API sent them", async () => {
+  await english();
+  vi.spyOn(catalogApi, "product").mockResolvedValue({
+    status: 200,
+    body: {
+      status: true,
+      message: "",
+      data: {
+        ...detail,
+        images: [
+          image("https://cdn.example.test/p/11-1.jpg"),
+          image("https://cdn.example.test/p/11-2.jpg"),
+          image("https://cdn.example.test/p/11-3.jpg"),
+        ],
+      },
+    },
+    etag: '"product-1-abc"',
+  } as never);
+
+  renderPage();
+
+  const primary = (await screen.findByAltText(
+    "Nitrile gloves",
+  )) as HTMLImageElement;
+  expect(primary.getAttribute("src")).toBe(
+    "https://cdn.example.test/p/11-1.jpg",
+  );
+
+  const rest = [...document.querySelectorAll(".shop-product-images img")].map(
+    (node) => node.getAttribute("src"),
+  );
+  // Order is the API's: the second image stays second.
+  expect(rest).toEqual([
+    "https://cdn.example.test/p/11-2.jpg",
+    "https://cdn.example.test/p/11-3.jpg",
+  ]);
+});
+
+it("shows no image block at all on a product that carries no image", async () => {
+  await english();
+  vi.spyOn(catalogApi, "product").mockResolvedValue({
+    status: 200,
+    body: { status: true, message: "", data: detail },
+    etag: '"product-1-abc"',
+  } as never);
+
+  renderPage();
+
+  await screen.findByTestId("product-price");
+  expect(document.querySelectorAll("img")).toHaveLength(0);
+  expect(document.querySelector(".shop-product-media")).toBeNull();
+});
+
+it("names the pack in the language the page is in, not both at once", async () => {
+  await english();
+  vi.spyOn(catalogApi, "product").mockResolvedValue({
+    status: 200,
+    body: {
+      status: true,
+      message: "",
+      data: {
+        ...detail,
+        variants: detail.variants.map((variant) => ({
+          ...variant,
+          pack_variant: "علبة 100 / box of 100",
+        })),
+      },
+    },
+    etag: '"product-1-abc"',
+  } as never);
+
+  renderPage();
+  await screen.findByTestId("product-price");
+
+  // The stored string is bilingual; printed whole inside an RTL paragraph the bidi
+  // algorithm reorders the Latin half and it reads as "علبة 100/100 box".
+  expect(screen.getByText("box of 100")).toBeTruthy();
+  expect(screen.queryByText(/علبة 100/)).toBeNull();
+});
+
+it("reads the half by its script, not by which one came first", async () => {
+  await english();
+  vi.spyOn(catalogApi, "product").mockResolvedValue({
+    status: 200,
+    body: {
+      status: true,
+      message: "",
+      data: {
+        ...detail,
+        variants: detail.variants.map((variant) => ({
+          ...variant,
+          // An admin may type the pair the other way round; the field is only a string.
+          pack_variant: "box of 100 / علبة 100",
+        })),
+      },
+    },
+    etag: '"product-1-abc"',
+  } as never);
+
+  renderPage();
+  await screen.findByTestId("product-price");
+
+  expect(screen.getByText("box of 100")).toBeTruthy();
+  expect(screen.queryByText(/علبة 100/)).toBeNull();
+});
+
+it("says a pack it cannot read in one language rather than half of two", async () => {
+  await english();
+  vi.spyOn(catalogApi, "product").mockResolvedValue({
+    status: 200,
+    body: {
+      status: true,
+      message: "",
+      data: {
+        ...detail,
+        variants: detail.variants.map((variant) => ({
+          ...variant,
+          pack_variant: "box of 100",
+        })),
+      },
+    },
+    etag: '"product-1-abc"',
+  } as never);
+
+  renderPage();
+  await screen.findByTestId("product-price");
+
+  // No separator, so no guessing which half is which.
+  expect(screen.getByText("box of 100")).toBeTruthy();
+});
+
+/** The product screen wears its own class names, so it gets the same check. */
+it("wears only class names the stylesheet has a rule for", async () => {
+  await english();
+  vi.spyOn(catalogApi, "product").mockResolvedValue({
+    status: 200,
+    body: {
+      status: true,
+      message: "",
+      data: {
+        ...detail,
+        images: [image("/media/a.png"), image("/media/b.png")],
+      },
+    },
+    etag: '"product-1-abc"',
+  } as never);
+
+  renderPage();
+  await screen.findByTestId("product-price");
+
+  const css = readFileSync(
+    resolve(process.cwd(), "src/core/theme/index.css"),
+    "utf8",
+  );
+  const defined = new Set(
+    [...css.matchAll(/\.([a-zA-Z][a-zA-Z0-9_-]*)/g)].map((match) => match[1]),
+  );
+  const used = new Set(
+    [...document.querySelectorAll("[class]")].flatMap((element) => [
+      ...element.classList,
+    ]),
+  );
+  const unruled = [...used].filter(
+    (name) => name.startsWith("shop-") && !defined.has(name),
+  );
+
+  expect(unruled).toEqual([]);
+});
+
+it("puts the product across the page when it has no picture to show", async () => {
+  await english();
+  vi.spyOn(catalogApi, "product").mockResolvedValue({
+    status: 200,
+    body: {
+      status: true,
+      message: "",
+      data: { ...detail, images: [] },
+    },
+    etag: '"product-1-abc"',
+  } as never);
+
+  renderPage();
+  await screen.findByTestId("product-price");
+
+  // An empty media column is a grey hole where a picture should be, which reads as
+  // broken rather than as a product that has no photograph yet.
+  const grid = document.querySelector(".shop-product");
+  expect(grid?.className).toContain("shop-product-no-media");
+  expect(document.querySelector(".shop-product-media")).toBeNull();
+});
+
+it("leaves the product in two columns once it has a picture", async () => {
+  await english();
+  vi.spyOn(catalogApi, "product").mockResolvedValue({
+    status: 200,
+    body: {
+      status: true,
+      message: "",
+      data: { ...detail, images: ["/media/a.png"] },
+    },
+    etag: '"product-1-abc"',
+  } as never);
+
+  renderPage();
+  await screen.findByTestId("product-price");
+
+  const grid = document.querySelector(".shop-product");
+  expect(grid?.className).not.toContain("shop-product-no-media");
+  expect(document.querySelector(".shop-product-media")).not.toBeNull();
+});
+
+it("uses the alt line the API sent, and the product name when it sent none", async () => {
+  await english();
+  vi.spyOn(catalogApi, "product").mockResolvedValue({
+    status: 200,
+    body: {
+      status: true,
+      message: "",
+      data: {
+        ...detail,
+        images: [
+          image("/media/a.png", "A box of nitrile gloves"),
+          image("/media/b.png"),
+        ],
+      },
+    },
+    etag: '"product-1-abc"',
+  } as never);
+
+  renderPage();
+
+  // The API's own description when it has one, because it knows what is in the
+  // picture better than the product's name does.
+  const primary = (await screen.findByAltText(
+    "A box of nitrile gloves",
+  )) as HTMLImageElement;
+  expect(primary.getAttribute("src")).toBe("/media/a.png");
+  expect(screen.queryByAltText("Nitrile gloves")).toBeNull();
 });

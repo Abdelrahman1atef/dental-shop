@@ -1,0 +1,116 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { expect, it } from "vitest";
+import { BUY_KINDS } from "@/features/catalog/presentation";
+
+/**
+ * Every `shop-` class the app puts on an element has to be a class the stylesheet
+ * defines. A name the stylesheet does not know is not a cosmetic slip: the element
+ * renders unstyled and nothing fails, which is how the catalogue shipped a
+ * `shop-pagination` row against a `.shop-paging` rule and how the orders tables
+ * shipped a `shop-table-scroll` wrapper that never scrolled.
+ *
+ * The check reads the source rather than a rendered page, so it covers screens no
+ * test happens to mount. It reads literals only: a class assembled by a helper is
+ * invisible here, and that is the one gap to keep in mind when adding one.
+ */
+const root = resolve(process.cwd(), "src");
+const stylesheet = readFileSync(
+  resolve(process.cwd(), "src/core/theme/index.css"),
+  "utf8",
+);
+
+const defined = new Set(
+  [...stylesheet.matchAll(/\.([a-zA-Z][a-zA-Z0-9_-]*)/g)].map(
+    (match) => match[1],
+  ),
+);
+
+function sourceFiles(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) return sourceFiles(path);
+    if (!/\.tsx?$/.test(entry.name)) return [];
+    if (/\.test\.tsx?$/.test(entry.name)) return [];
+    return [path];
+  });
+}
+
+/** `shop-badge-${tone}` is a prefix, not a class: the literal stops at the dash. */
+const used = new Set<string>();
+const prefixes = new Set<string>();
+
+/** The text between `className={` and its matching `}`, braces and all. */
+function classNameExpression(text: string, open: number): string {
+  let depth = 0;
+  for (let index = open; index < text.length; index += 1) {
+    if (text[index] === "{") depth += 1;
+    if (text[index] === "}") {
+      depth -= 1;
+      if (depth === 0) return text.slice(open + 1, index);
+    }
+  }
+  return text.slice(open + 1);
+}
+
+function collect(raw: string) {
+  for (const token of raw.split(/\s+/)) {
+    const name = token.replace(/\$\{[^}]*\}/g, "");
+    if (!name.startsWith("shop-")) continue;
+    if (name.endsWith("-")) {
+      prefixes.add(name);
+    } else if (/^shop-[a-z0-9-]+$/.test(name)) {
+      used.add(name);
+    }
+  }
+}
+
+for (const file of sourceFiles(root)) {
+  const text = readFileSync(file, "utf8");
+  // Every string literal anywhere in the attribute, so both branches of a ternary
+  // count. A gate that only sees `className="one"` misses the class a conditional
+  // picks, which is how shop-product-no-media could vanish from the stylesheet
+  // with this file still green.
+  for (const match of text.matchAll(/className=\{/g)) {
+    const expression = classNameExpression(text, match.index! + 10);
+    for (const literal of expression.matchAll(/[`"']([^`"']*)[`"']/g)) {
+      collect(literal[1]);
+    }
+  }
+  for (const match of text.matchAll(/className="([^"]*)"/g)) collect(match[1]);
+}
+
+it("finds the classes it is meant to be checking", () => {
+  // A scan that silently matches nothing would pass this file's other test.
+  expect(used.size).toBeGreaterThan(20);
+  expect([...used]).toContain("shop-paging");
+  expect([...used]).toContain("shop-table-scroll");
+});
+
+it("gives every shop- class a rule in the stylesheet", () => {
+  const unruled = [...used].filter((name) => !defined.has(name));
+
+  expect(unruled).toEqual([]);
+});
+
+it("gives every shop- class prefix at least one rule", () => {
+  const empty = [...prefixes].filter(
+    (prefix) => ![...defined].some((name) => name.startsWith(prefix)),
+  );
+
+  expect(empty).toEqual([]);
+});
+
+/**
+ * The badge's class is built from the state, so a state without a rule renders a
+ * bare chip. Checking every member by name closes what the prefix check above
+ * leaves open: a fifth state, or a rename, would satisfy "some rule starts with
+ * shop-badge-" and still look wrong on the page.
+ */
+it("gives every buy state its own badge rule", () => {
+  const unruled = BUY_KINDS.filter(
+    (kind) => !defined.has(`shop-badge-${kind}`),
+  );
+
+  expect(unruled).toEqual([]);
+});
