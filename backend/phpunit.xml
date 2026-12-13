@@ -22,6 +22,8 @@
             <file>tests/Feature/F14OwnerSettingsGrantMySqlTest.php</file>
             <file>tests/Feature/F05PickGrantMySqlTest.php</file>
             <file>tests/Feature/F14IdentityGrantMySqlTest.php</file>
+            <file>tests/Feature/F08CodCollectionMySqlTest.php</file>
+            <file>tests/Feature/F08CodGrantMySqlTest.php</file>
             <file>tests/Feature/F05PickMySqlTest.php</file>
             <file>tests/Feature/F05PackDispatchMySqlTest.php</file>
             <file>tests/Feature/F05DispatchConcurrencyMySqlTest.php</file>
