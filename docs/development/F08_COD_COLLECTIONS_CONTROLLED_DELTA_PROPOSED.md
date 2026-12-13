@@ -1,9 +1,11 @@
 # Controlled delta — cash-on-delivery collections (extends F08-API-004, 005 and 006)
 
 **Status:** proposed, implemented.
-**Owner's instruction:** `ingressevent-01M9N39JD1CE5RJDXXB5F93FK0` sets the shop's payment reality: Egypt first, InstaPay
-and Vodafone Cash, the buyer sends a transfer and a screenshot, and the data stays demo data for now. Cash on delivery is
-the third way an order gets paid, and the only one where the money arrives through a courier rather than a transfer.
+**Authority:** `F08-API-004`, `005` and `006` are the rows this slice implements, and **DR-GAP14-COD-001** is the decision
+behind cash on delivery: one successful checkout confirms a COD order, reserves its stock, locks its price and starts the
+30-minute self-cancellation. `DEP-007` keeps the settlement and reconciliation questions, which is why this slice records
+the collection and stops there. The InstaPay message (`ingressevent-01M9N39JD1CE5RJDXXB5F93FK0`) is cited in the F03
+sequence for the manual-transfer flow; it never mentions cash on delivery, so it is not the authority here.
 
 **Ownership note:** the three operation rows are owned by the F08 contract. This document records every difference
 between what those rows assume and what this slice actually stores, with the reason for each.

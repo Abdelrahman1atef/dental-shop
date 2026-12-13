@@ -28,8 +28,10 @@ return new class extends Migration
     public function down(): void
     {
         app(AdminIdentity::class)->ensureSynthetic();
-        // A receipt a collection rests on must not be taken out of the list while a collection points at it: the write
-        // would still accept the row and the type would no longer exist, which is the state this refuses.
+        // What keeps a live collection's receipt valid is the foreign key from `cod_collections.evidence_id`, which
+        // refuses to delete a document a collection points at. This guard is about the type list: taking the value out
+        // while a document of that type exists would leave a row the write can no longer accept, which is the state it
+        // refuses.
         if (DB::table('document_evidence')->where('document_type', self::TYPE)->exists()) {
             throw new LogicException('A COD receipt is attached to a collection, which a rollback would strand.');
         }
