@@ -23,6 +23,14 @@ async function english() {
   await localization.changeLanguage("en");
 }
 
+const image = (url: string, alt: string | null = null) => ({
+  id: `media-${url}`,
+  alt_ar: null,
+  alt_en: alt,
+  sort_order: 0,
+  url,
+});
+
 function product(over: Partial<Product> & { id: string }): Product {
   return {
     category_id: "3",
@@ -281,9 +289,9 @@ it("shows the primary image on the card and keeps the rest off it", async () => 
     id: "14",
     name_en: "Composite syringe",
     images: [
-      "https://cdn.example.test/p/14-1.jpg",
-      "https://cdn.example.test/p/14-2.jpg",
-      "https://cdn.example.test/p/14-3.jpg",
+      image("https://cdn.example.test/p/14-1.jpg"),
+      image("https://cdn.example.test/p/14-2.jpg"),
+      image("https://cdn.example.test/p/14-3.jpg"),
     ],
   });
   vi.spyOn(catalogApi, "products").mockImplementation(
@@ -443,7 +451,7 @@ it("wears only class names the stylesheet has a rule for", async () => {
     product({
       id: String(100 + index),
       name_en: `Item ${index}`,
-      images: ["/media/a.png"],
+      images: [image("/media/a.png")],
     }),
   );
   vi.spyOn(catalogApi, "products").mockResolvedValue(
@@ -588,4 +596,47 @@ it("gives the speciality strip tiles, not pills, once there are three", async ()
       .every((button) => button.className.includes("shop-strip-tile")),
   ).toBe(true);
   expect(within(strip).queryAllByRole("button", { name: /pill/i })).toEqual([]);
+});
+
+it("prints the pack a single SKU comes in, not the packs of a group", async () => {
+  await english();
+  const single = product({
+    id: "21",
+    name_en: "Composite syringe",
+    variant_count: 1,
+    pack_variants: ["علبة 100 / box of 100"],
+  });
+  vi.spyOn(catalogApi, "products").mockImplementation(
+    endpoint([single]) as never,
+  );
+
+  renderPage();
+  await screen.findByText("Composite syringe");
+
+  const card = screen.getByText("Composite syringe").closest("li");
+  expect(card?.querySelector(".shop-card-pack")?.textContent).toBe(
+    "box of 100",
+  );
+});
+
+it("prints every pack a group comes in rather than one variant's", async () => {
+  await english();
+  const group = product({
+    id: "22",
+    name_en: "Nitrile gloves",
+    variant_count: 3,
+    pack_variants: ["علبة 100 / box of 100", "علبة 200 / box of 200"],
+  });
+  vi.spyOn(catalogApi, "products").mockImplementation(
+    endpoint([group]) as never,
+  );
+
+  renderPage();
+  await screen.findByText("Nitrile gloves");
+
+  const card = screen.getByText("Nitrile gloves").closest("li");
+  // One variant's pack would speak for the whole group, which it does not.
+  expect(card?.querySelector(".shop-card-pack")?.textContent).toBe(
+    "box of 100 · box of 200",
+  );
 });

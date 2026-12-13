@@ -572,6 +572,11 @@ textarea:focus-visible {
   border-radius: var(--radius-card);
   background: var(--ui-surface);
 }
+.shop-card-pack {
+  margin: 0 0 0.35rem;
+  color: var(--ui-muted);
+  font: var(--text-meta) var(--font-stack);
+}
 .shop-card-top {
   display: flex;
   align-items: center;

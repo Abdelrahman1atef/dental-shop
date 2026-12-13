@@ -155,16 +155,19 @@ export function ProductPage({
         {product.images.length > 0 && (
           <div className="shop-product-media">
             <img
-              src={product.images[0]}
-              alt={ar ? product.name_ar : product.name_en}
+              src={product.images[0].url}
+              alt={
+                (ar ? product.images[0].alt_ar : product.images[0].alt_en) ??
+                (ar ? product.name_ar : product.name_en)
+              }
             />
             {product.images.length > 1 && (
               // The rest in the order the API sent them: no gallery, no zoom,
               // no thumbnails. The design phase decides how they are shown.
               <ul className="shop-product-images">
-                {product.images.slice(1).map((source) => (
-                  <li key={source}>
-                    <img src={source} alt="" loading="lazy" />
+                {product.images.slice(1).map((image) => (
+                  <li key={image.id}>
+                    <img src={image.url} alt="" loading="lazy" />
                   </li>
                 ))}
               </ul>

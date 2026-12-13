@@ -4,7 +4,12 @@ import { Link } from "react-router";
 import { ApiError } from "@/core/api/client";
 import type { Pagination } from "@/core/api/client";
 import { catalogApi, type Category, type Product } from "./catalogApi";
-import { availability, cartAction, priceRange } from "./presentation";
+import {
+  availability,
+  cartAction,
+  packLabel,
+  priceRange,
+} from "./presentation";
 import { ShopShell } from "@/core/ui/ShopShell";
 
 /**
@@ -295,6 +300,22 @@ export function CatalogPage() {
               const action = cartAction(row);
               const stock = availability(row);
               const price = priceRange(row.price_from, row.price_to);
+              // A buyer compares pack against pack before price. One SKU shows its
+              // own pack; a group shows the distinct packs it comes in, never one
+              // variant's pack as if it spoke for the group.
+              const packs = [
+                ...new Set(
+                  row.pack_variants
+                    .map((pack) => packLabel(pack, ar))
+                    .filter((label): label is string => label !== null),
+                ),
+              ];
+              const cardPack =
+                packs.length === 0
+                  ? null
+                  : row.variant_count === 1
+                    ? packs[0]
+                    : packs.join(" · ");
               return (
                 <li key={row.id} className="shop-card">
                   {row.images.length > 0 && (
@@ -302,10 +323,13 @@ export function CatalogPage() {
                     // the product page, where they are listed in order.
                     <img
                       className="shop-card-image"
-                      src={row.images[0]}
+                      src={row.images[0].url}
                       alt=""
                       loading="lazy"
                     />
+                  )}
+                  {cardPack !== null && (
+                    <p className="shop-card-pack">{cardPack}</p>
                   )}
                   <div className="shop-card-top">
                     <span className="shop-brand-chip">

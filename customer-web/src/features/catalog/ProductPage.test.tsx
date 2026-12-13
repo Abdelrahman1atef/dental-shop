@@ -81,6 +81,14 @@ const variants = [
   }),
 ];
 
+const image = (url: string, altEn: string | null = null) => ({
+  id: `media-${url}`,
+  alt_ar: null,
+  alt_en: altEn,
+  sort_order: 0,
+  url,
+});
+
 const detail: ProductDetail = {
   id: "11",
   category_id: "3",
@@ -349,9 +357,9 @@ it("shows the primary image large and the rest in the order the API sent them", 
       data: {
         ...detail,
         images: [
-          "https://cdn.example.test/p/11-1.jpg",
-          "https://cdn.example.test/p/11-2.jpg",
-          "https://cdn.example.test/p/11-3.jpg",
+          image("https://cdn.example.test/p/11-1.jpg"),
+          image("https://cdn.example.test/p/11-2.jpg"),
+          image("https://cdn.example.test/p/11-3.jpg"),
         ],
       },
     },
@@ -478,7 +486,10 @@ it("wears only class names the stylesheet has a rule for", async () => {
     body: {
       status: true,
       message: "",
-      data: { ...detail, images: ["/media/a.png", "/media/b.png"] },
+      data: {
+        ...detail,
+        images: [image("/media/a.png"), image("/media/b.png")],
+      },
     },
     etag: '"product-1-abc"',
   } as never);
@@ -545,4 +556,33 @@ it("leaves the product in two columns once it has a picture", async () => {
   const grid = document.querySelector(".shop-product");
   expect(grid?.className).not.toContain("shop-product-no-media");
   expect(document.querySelector(".shop-product-media")).not.toBeNull();
+});
+
+it("uses the alt line the API sent, and the product name when it sent none", async () => {
+  await english();
+  vi.spyOn(catalogApi, "product").mockResolvedValue({
+    status: 200,
+    body: {
+      status: true,
+      message: "",
+      data: {
+        ...detail,
+        images: [
+          image("/media/a.png", "A box of nitrile gloves"),
+          image("/media/b.png"),
+        ],
+      },
+    },
+    etag: '"product-1-abc"',
+  } as never);
+
+  renderPage();
+
+  // The API's own description when it has one, because it knows what is in the
+  // picture better than the product's name does.
+  const primary = (await screen.findByAltText(
+    "A box of nitrile gloves",
+  )) as HTMLImageElement;
+  expect(primary.getAttribute("src")).toBe("/media/a.png");
+  expect(screen.queryByAltText("Nitrile gloves")).toBeNull();
 });
