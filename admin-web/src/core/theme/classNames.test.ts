@@ -45,6 +45,18 @@ function sources(directory: string): string[] {
   });
 }
 
+/**
+ * Every literal class in a source file, from one place: two regexes here drifted once
+ * already, and the narrower one reported a class as stale while it was on a screen.
+ */
+function classesIn(text: string): string[] {
+  const literal = /className=(?:"([^"]+)"|\{`([^`]+)`\}|\{"([^"]+)"\})/g;
+  return Array.from(text.matchAll(literal), (match) => {
+    const raw = match[1] ?? match[2] ?? match[3] ?? "";
+    return raw.split(/\s+/);
+  }).flat();
+}
+
 it("names no admin- class the stylesheet does not style", () => {
   const css = readFileSync(join(root, "core/theme/index.css"), "utf8");
   const styled = new Set(
@@ -53,17 +65,12 @@ it("names no admin- class the stylesheet does not style", () => {
 
   const missing = new Map<string, string>();
   for (const path of sources(root)) {
-    const text = readFileSync(path, "utf8");
-    const literal = /className=(?:"([^"]+)"|\{`([^`]+)`\}|\{"([^"]+)"\})/g;
-    for (const match of text.matchAll(literal)) {
-      const raw = match[1] ?? match[2] ?? match[3] ?? "";
-      for (const name of raw.split(/\s+/)) {
-        // A template hole is a computed name; the static half is checked elsewhere.
-        if (name === "" || name.includes("$") || name.includes("{")) continue;
-        if (!name.startsWith("admin-")) continue;
-        if (styled.has(name) || KNOWN_UNSTYLED.has(name)) continue;
-        missing.set(name, path.slice(root.length));
-      }
+    for (const name of classesIn(readFileSync(path, "utf8"))) {
+      // A template hole is a computed name; the static half is checked elsewhere.
+      if (name === "" || name.includes("$") || name.includes("{")) continue;
+      if (!name.startsWith("admin-")) continue;
+      if (styled.has(name) || KNOWN_UNSTYLED.has(name)) continue;
+      missing.set(name, path.slice(root.length));
     }
   }
 
@@ -76,14 +83,7 @@ it("names no admin- class the stylesheet does not style", () => {
   // removed from the screens, must leave the list in the same change.
   const used = new Set<string>();
   for (const path of sources(root)) {
-    const text = readFileSync(path, "utf8");
-    for (const match of text.matchAll(
-      /className=(?:"([^"]+)"|\{`([^`]+)`\})/g,
-    )) {
-      for (const name of (match[1] ?? match[2] ?? "").split(/\s+/)) {
-        used.add(name);
-      }
-    }
+    for (const name of classesIn(readFileSync(path, "utf8"))) used.add(name);
   }
   expect(
     Array.from(KNOWN_UNSTYLED).filter((name) => !used.has(name)),
