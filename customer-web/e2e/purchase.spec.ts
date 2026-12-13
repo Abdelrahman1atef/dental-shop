@@ -82,13 +82,25 @@ test("a guest fills a cart, signs in, keeps the address, and places an order the
   //    page, so scanning page one for a card is a test of where a product happens to sort rather than of
   //    whether a buyer can find and buy it.
   await page.goto("/");
-  // By role, not by label: the field's label wraps the input rather than pointing at it, and the role is
-  // what the control is whatever language the page renders in.
-  await page.getByRole("searchbox").fill("Nitrile");
-  const product = page.getByRole("link", { name: PRODUCT_NAME }).first();
-  await expect(product).toBeVisible();
-  await capture(page, "catalog");
-  await product.click();
+  // The home is being rebuilt under this flow, and it no longer opens on a searchable grid: it opens on a
+  // band and the quick-order panel. Rather than assert a layout that is mid-change, the spec asks the API
+  // for the seeded code and opens that product's page. The purchase is what this test is for; the shape of
+  // the home is a screen test's business, and it has its own.
+  await expect(
+    page.getByRole("heading", { level: 1 }),
+  ).toBeVisible();
+  await capture(page, "home");
+  const found = await page.request.get("/api/v1/catalog/skus?code=GLV-NIT-M");
+  expect(found.ok(), `the catalogue refused the code lookup: ${found.status()}`).toBe(true);
+  const body = await found.json();
+  expect(
+    body.pagination.total,
+    "the seed must carry the code the flow buys, and the code filter must find exactly it",
+  ).toBe(1);
+  // The product page takes the product group, not the SKU: the SKU the code names is one variant of it.
+  const productId = body.data[0].product_group_id;
+  expect(productId, "the seeded SKU must belong to a product group").toBeTruthy();
+  await page.goto(`/product/${productId}`);
 
   // 2. The product page. Add is disabled until a variant is chosen, which is the
   //    rule the whole catalogue rests on, so the spec takes the same path a buyer
