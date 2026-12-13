@@ -61,7 +61,6 @@ final class F08CodCollectionMySqlTest extends TestCase
 
     public function test_a_collection_is_recorded_once_and_read_back(): void
     {
-        $this->withoutExceptionHandling();
         $body = ['shipment_id' => $this->shipmentId, 'gross_collected' => '250.00',
             'collected_at' => now()->subHour()->toIso8601String(), 'evidence_id' => $this->evidenceId];
         $key = (string) Str::uuid();
@@ -90,7 +89,6 @@ final class F08CodCollectionMySqlTest extends TestCase
 
     public function test_a_second_collection_for_one_shipment_is_refused(): void
     {
-        $this->withoutExceptionHandling();
         $body = ['shipment_id' => $this->shipmentId, 'gross_collected' => '250.00',
             'collected_at' => now()->subHour()->toIso8601String(), 'evidence_id' => $this->evidenceId];
         $this->exchange('POST', self::BASE.'/cod-collections', $body, ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])
