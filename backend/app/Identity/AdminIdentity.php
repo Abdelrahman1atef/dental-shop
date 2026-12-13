@@ -54,6 +54,36 @@ final class AdminIdentity
      * the operation it calls and the permission behind it, and a fresh install and an existing owner must get the
      * same list.
      */
+    /**
+     * The admin identity surface the owner carries: the panel's own login-adjacent operations.
+     *
+     * The three pre-authentication operations are not here and cannot be: `F14-API-001` login, `F14-API-028` activate
+     * and `F14-API-031` recovery run before there is an admin identity to grant anything to, so they are declared in
+     * `docs/architecture/ungranted-operations.json` with that reason instead. Everything else in the surface is the
+     * owner's own act, like publishing, and a freshly provisioned owner gets these from bootstrap() while the grant
+     * migration applies the same constant to an owner that already exists.
+     */
+    public const ADMIN_IDENTITY = [
+        'F14-API-002',
+        'F14-API-003',
+        'F14-API-004',
+        'F14-API-005',
+        'F14-API-006',
+        'F14-API-007',
+        'F14-API-008',
+        'F14-API-009',
+        'F14-API-011',
+        'F14-API-014',
+        'F14-API-015',
+        'F14-API-025',
+        'F14-API-026',
+        'F14-API-027',
+        'F14-API-029',
+        'F14-API-030',
+        'F14-API-032',
+        'F14-API-033',
+    ];
+
     public const PICKING = ['PERM-F05-PICK-READ', 'PERM-F05-PICK-WRITE',
         'F05-API-001', 'F05-API-002', 'F05-API-003', 'F05-API-004', 'F05-API-005', 'F05-API-006',
         'F05-API-007', 'F05-API-008', 'F05-API-009'];
@@ -519,7 +549,8 @@ final class AdminIdentity
                     Schema::hasColumn('skus', 'seed_batch') ? self::SEED_PRICE : [],
                     Schema::hasTable('distributors') && Schema::hasTable('bundles') ? self::REGISTER_AND_BUNDLE : [],
                     Schema::hasColumn('skus', 'publication_status') ? self::PUBLISHING : [],
-                    Schema::hasTable('picks') ? self::PICKING : [])),
+                    Schema::hasTable('picks') ? self::PICKING : [],
+                    self::ADMIN_IDENTITY)),
             ]);
             DB::table('admin_role_assignments')->insert($timestamps + [
                 'admin_user_id' => $id, 'role_id' => $role, 'assigned_by' => $id, 'assigned_at' => now(),
