@@ -408,8 +408,9 @@ final class F03CheckoutMySqlTest extends TestCase
     /** @param array<string,mixed> $overrides */
     private function preview(array $overrides = []): TestResponse
     {
-        // The preview input has no quote token; that is the placement's input.
-        $body = array_diff_key($overrides + $this->body(), ['quote_token' => true]);
+        // The preview input carries neither the quote token nor the rail: the token is
+        // the placement's, and the rail is chosen when the order is placed.
+        $body = array_diff_key($overrides + $this->body(), ['quote_token' => true, 'payment_option' => true]);
 
         return $this->post('/api/v1/checkout/preview', $body, $this->headers());
     }
