@@ -308,10 +308,10 @@ Paths relative to `/api/v1`. Operation IDs generated in source order, stable in 
 
 | Operation ID / method / path | Principal / control | Request | Response / success HTTP | Guard / failure and source |
 |---|---|---|---|---|
-| F03-API-001 `GET /cart` | C|G; - | `{}` | `Cart&#124;null` — 200 | read only; no cart create on GET; null if no active draft; FR-ORD-007/008; PERM-02 |
-| F03-API-002 `POST /cart` | C|G; I | `{}` | `Cart` — 201 (existing 200 if specified) | create/get sole active cart under customer lock; no reserve; FR-ORD-007; PERM-02 |
-| F03-API-003 `PUT /cart/items/{sku_id}` | C|G; I,V | `{quantity:qty}` | `Cart` — 200 | active own cart; absolute quantity not increment; eligibility/availability indicative; check V; FR-ORD-007; PERM-02 |
-| F03-API-004 `DELETE /cart/items/{sku_id}` | C|G; I,V | `{}` | `Cart` — 200 | own draft; remove only this line; FR-ORD-007; PERM-02 |
+| F03-API-001 `GET /cart` | C&#124;G; - | `{}` | `Cart&#124;null` — 200 | read only; no cart create on GET; null if no active draft; FR-ORD-007/008; PERM-02 |
+| F03-API-002 `POST /cart` | C&#124;G; I | `{}` | `Cart` — 201 (existing 200 if specified) | create/get sole active cart under customer lock; no reserve; FR-ORD-007; PERM-02 |
+| F03-API-003 `PUT /cart/items/{sku_id}` | C&#124;G; I,V | `{quantity:qty}` | `Cart` — 200 | active own cart; absolute quantity not increment; eligibility/availability indicative; check V; FR-ORD-007; PERM-02 |
+| F03-API-004 `DELETE /cart/items/{sku_id}` | C&#124;G; I,V | `{}` | `Cart` — 200 | own draft; remove only this line; FR-ORD-007; PERM-02 |
 | F03-API-005 `GET /checkout/delivery-areas` | C; - | `{}` | `DeliveryArea[]0` — 200 | configured lawful zones only; DG-03, empty not fake coverage; FR-ACC-002; DG-03 |
 | F03-API-006 `GET /operating-hours` | P; - | `{}` | `Hours[]0` — 200 | published effective hours; 24/7 order intake unaffected; omit internal version if public consumer separate projection; FR-ORD-005 |
 | F03-API-007 `POST /checkout/preview` | C; G | `CheckoutPreviewInput` | `CheckoutPreview` — 200 | read-only pricing computation via POST (address sensitive); no reservation; quote only complete; reject wrong cart version 409; no auto price assent; FR-ORD-007/008; PERM-02; DG-03/04/06/07 |
