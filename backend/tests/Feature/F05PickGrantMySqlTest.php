@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Identity\AdminIdentity;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /**
@@ -18,7 +20,11 @@ use Tests\TestCase;
  */
 final class F05PickGrantMySqlTest extends TestCase
 {
+    private const BASE = '/api/v1/admin';
+
     private const PASSWORD = 'Synthetic picking owner phrase 2026';
+
+    private array $cookies = [];
 
     protected function setUp(): void
     {
@@ -76,6 +82,28 @@ final class F05PickGrantMySqlTest extends TestCase
         self::assertSame(1, DB::table('audit_events')->where('event_type', 'picking.grants_removed')->count());
     }
 
+    public function test_a_staff_account_without_the_write_code_is_refused_by_the_endpoint(): void
+    {
+        // The read code and the read operation, and nothing that lets it create a pick: the endpoint carries the
+        // permission this PR exists for, so the refusal has to come from the endpoint and not only from the role list.
+        $this->login(['PERM-F05-PICK-READ', 'F05-API-001']);
+        $this->exchange('POST', self::BASE.'/picks', ['order_id' => '1',
+            'items' => [['reservation_id' => '1', 'quantity' => 1]]],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => '"order-1-v1"'])->assertStatus(403);
+        self::assertSame(0, DB::table('picks')->count());
+    }
+
+    public function test_the_owner_without_the_order_tag_gets_the_precondition_not_a_pick(): void
+    {
+        $this->login([], true);
+        $response = $this->exchange('POST', self::BASE.'/picks', ['order_id' => '1',
+            'items' => [['reservation_id' => '1', 'quantity' => 1]]],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()]);
+
+        $response->assertStatus(428)->assertJsonPath('code', 'PRECONDITION_REQUIRED');
+        self::assertSame(0, DB::table('picks')->count());
+    }
+
     private function owner(): void
     {
         app(AdminIdentity::class)->bootstrap('pick-'.Str::lower(Str::random(8)), 'Synthetic Picking Owner', self::PASSWORD);
@@ -96,5 +124,62 @@ final class F05PickGrantMySqlTest extends TestCase
     {
         DB::table('admin_roles')->where('code', 'owner')->update(['permission_codes' => json_encode(
             array_values(array_diff($this->codes(), $withheld)), JSON_THROW_ON_ERROR), 'updated_at' => now()]);
+    }
+
+    private function login(array $permissions, bool $owner = false, array $withheld = []): string
+    {
+        $now = now();
+        $username = 'settings-'.Str::lower(Str::random(8));
+        if ($owner) {
+            app(AdminIdentity::class)->bootstrap($username, 'Synthetic Settings Owner', self::PASSWORD);
+            $staffId = (string) DB::table('admin_users')->where('username', $username)->value('id');
+            if ($withheld !== []) {
+                $codes = json_decode((string) DB::table('admin_roles')->where('code', 'owner')->value('permission_codes'),
+                    true, flags: JSON_THROW_ON_ERROR);
+                DB::table('admin_roles')->where('code', 'owner')->update(['permission_codes' => json_encode(
+                    array_values(array_diff($codes, $withheld)), JSON_THROW_ON_ERROR), 'updated_at' => $now]);
+            }
+            DB::table('admin_users')->where('id', $staffId)->update(['mfa_initialized_at' => $now, 'updated_at' => $now]);
+        } else {
+            $staffId = (string) DB::table('admin_users')->insertGetId(['username' => $username,
+                'display_name' => 'Synthetic Settings Staff', 'password_hash' => password_hash(self::PASSWORD, PASSWORD_ARGON2ID),
+                'status' => 'active', 'version' => 1, 'auth_version' => 1, 'mfa_initialized_at' => $now,
+                'created_at' => $now, 'updated_at' => $now]);
+            $roleId = (string) DB::table('admin_roles')->insertGetId(['code' => 'fixture-settings-'.Str::lower(Str::random(6)),
+                'name' => 'Synthetic Settings Staff', 'permission_codes' => json_encode(array_values(array_unique($permissions)),
+                    JSON_THROW_ON_ERROR), 'version' => 1, 'created_at' => $now, 'updated_at' => $now]);
+            DB::table('admin_role_assignments')->insert(['admin_user_id' => $staffId, 'role_id' => $roleId,
+                'assigned_by' => $staffId, 'assigned_at' => $now, 'created_at' => $now, 'updated_at' => $now]);
+        }
+        $secret = random_bytes(20);
+        DB::table('auth_factors')->insert(['admin_user_id' => $staffId, 'factor_type' => 'totp', 'enrollment_state' => 'active',
+            'secret_ciphertext' => Crypt::encryptString(base64_encode($secret)),
+            'last_accepted_step' => intdiv($now->timestamp, 30) - 1, 'verified_at' => $now,
+            'created_at' => $now, 'updated_at' => $now]);
+        $this->cookies = [];
+        $this->exchange('GET', '/sanctum/admin/csrf-cookie')->assertNoContent();
+        $this->exchange('POST', self::BASE.'/auth/login', ['username' => $username, 'password' => self::PASSWORD])->assertOk();
+        $challenge = $this->exchange('POST', self::BASE.'/auth/mfa/challenges')->assertOk()->json('data.challenge_id');
+        $this->exchange('POST', self::BASE.'/auth/mfa/challenges/'.$challenge.'/verify',
+            ['proof' => AdminIdentity::totpForStep($secret, intdiv(now()->timestamp, 30))])->assertOk();
+
+        return $staffId;
+    }
+
+    private function exchange(string $method, string $path, array $body = [], array $extra = []): TestResponse
+    {
+        $server = $extra + ['HTTP_ORIGIN' => config('admin_identity.origin'), 'HTTP_ACCEPT' => 'application/json',
+            'HTTP_X_ADMIN_CSRF' => $this->cookies[AdminIdentity::CSRF] ?? '', 'CONTENT_TYPE' => 'application/json'];
+        $response = $this->call($method, $path, [], $this->cookies, [], $server,
+            in_array($method, ['GET', 'HEAD'], true) ? null : json_encode((object) $body, JSON_THROW_ON_ERROR));
+        foreach ($response->headers->getCookies() as $cookie) {
+            if ($cookie->getValue() === null || $cookie->getValue() === '') {
+                unset($this->cookies[$cookie->getName()]);
+            } else {
+                $this->cookies[$cookie->getName()] = $cookie->getValue();
+            }
+        }
+
+        return $response;
     }
 }
