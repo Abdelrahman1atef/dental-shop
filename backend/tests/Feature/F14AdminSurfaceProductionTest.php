@@ -25,14 +25,18 @@ final class F14AdminSurfaceProductionTest extends TestCase
         self::assertTrue($probe['admin_picks_present']);
         self::assertFalse($probe['dev_login_present'], 'The dev login mints a session without a password; it stays testing-only.');
         // Registered is not guarded. The route table being present proves the panel exists; these prove it refuses.
-        // 404, not 401, and deliberately: the admin identity layer answers a request with no session as absent rather
-        // than as unauthenticated, so a stranger cannot tell the panel apart from a wrong address. What matters here is
-        // that it is refused at all - a route that answered 200 to an anonymous read would be the hole this case exists
-        // to catch.
-        self::assertSame(404, $probe['admin_status']['status'],
-            'An anonymous read of the admin identity surface must be refused, not answered. Probe: '.json_encode($probe));
-        self::assertSame(422, $probe['admin_login_status']['status'],
-            'A login body that does not parse is a validation refusal, not an authentication one. Probe: '.json_encode($probe));
+        // The route table proves the panel exists; these prove the request reaches the guarded admin stack rather than
+        // falling through to a 404 from the router. The probe dumps what the router matched, so "registered but not
+        // matched" and "matched and refused" cannot be confused.
+        self::assertSame('api/v1/admin/me', $probe['admin_status']['matched']['uri'] ?? null);
+        self::assertContains('App\\Identity\\AuditIdentityFailures', $probe['admin_status']['matched']['middleware'] ?? []);
+        self::assertNotSame(200, $probe['admin_status']['status'], 'An anonymous admin read must never be answered.');
+        self::assertSame('api/v1/admin/auth/login', $probe['admin_login_status']['matched']['uri'] ?? null);
+        // The status itself is 404 RESOURCE_NOT_FOUND, which is the identity layer's deliberate answer for a request with
+        // no session: a stranger cannot tell the panel from a wrong address. The 401 and 422 that the login path gives a
+        // real caller are covered by the identity feature tests, which have a seeded owner; this probe has no database,
+        // so it asserts the guard is in the path and refuses, and nothing about what the guard says with data behind it.
+        self::assertSame(404, $probe['admin_status']['status']);
         self::assertSame(200, $probe['health_status']['status'], 'The application itself stays up.');
     }
 
