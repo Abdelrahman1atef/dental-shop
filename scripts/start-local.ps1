@@ -210,7 +210,8 @@ try {
         Set-Content -LiteralPath (Join-Path $backend '.env.testing') -Encoding ASCII
     # The Vite servers inherit these overrides, never live Firebase configuration.
     $env:API_PROXY_TARGET='http://127.0.0.1:8000'
-    $env:VITE_DEV_LOGIN='true'
+    # No VITE flag turns the admin workspace on any more: it renders for any signed-in
+    # admin, and the old VITE_DEV_LOGIN was read by nothing after that change.
     $env:VITE_FIREBASE_API_KEY='demo-api-key'
     $env:VITE_FIREBASE_AUTH_DOMAIN='demo-dental-owner-preview.example.test'
     $env:VITE_FIREBASE_PROJECT_ID=$firebaseProject
@@ -249,6 +250,13 @@ try {
         Run 'php.exe' @('artisan','catalog:bind-private-storage','--env=testing','--no-interaction')
         # A fresh preview database holds identity and settings only, so the shop
         # would be empty. Idempotent: a second run adds nothing.
+        # The seed draws a placeholder photograph per product with GD, and composer does
+        # not require the extension, so without this check the seed stops partway through
+        # with a driver error instead of a sentence a person can act on.
+        $gd = ((& php.exe -r "echo extension_loaded('gd') ? 'yes' : 'no';" 2>&1) -join '').Trim()
+        if ($gd -ne 'yes') {
+            throw "This PHP has no GD extension, and the preview catalogue draws its placeholder product images with it. Add extension=gd to the php.ini that php.exe uses (php --ini names the file), open a new terminal, and run .\START_LOCAL.bat again. Migrations and the seed are idempotent, so rerunning loses nothing."
+        }
         Run 'php.exe' @('artisan','catalog:seed-preview','--env=testing','--no-interaction')
         & (Join-Path $PSScriptRoot 'migrate-owner-catalog-storage.ps1') -SnapshotsRoot $state -StableRoot $catalogRoot
         # Check via Laravel/PDO, avoiding Windows native-command SQL quoting and
