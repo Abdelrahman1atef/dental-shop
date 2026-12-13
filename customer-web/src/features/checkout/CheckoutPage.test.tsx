@@ -298,6 +298,26 @@ it("puts the delivery and the total the review gave in the summary", async () =>
   expect(review).toHaveBeenCalledTimes(1);
 });
 
+it("reads a zero delivery fee as free and still prints the total", async () => {
+  await english();
+  vi.spyOn(checkoutApi, "preview").mockResolvedValue(
+    preview({ delivery_fee: "0.00", grand_total: "370.00" }) as never,
+  );
+  renderPage(true);
+  await fillAddress();
+
+  fireEvent.click(screen.getByRole("button", { name: /review the order/i }));
+
+  // Free delivery is a price the shop set, so the buyer sees a total. Unknown delivery is not a
+  // price, and the two cases must not render the same.
+  expect(
+    (await screen.findByTestId("checkout-delivery-amount")).textContent,
+  ).toBe("Free");
+  expect(screen.getByTestId("preview-total").textContent).toContain(
+    "370.00 EGP",
+  );
+});
+
 it("prints the total once, in the review card", async () => {
   await english();
   vi.spyOn(checkoutApi, "preview").mockResolvedValue(

@@ -619,9 +619,15 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
                 data-testid="checkout-delivery"
               >
                 <span>{t("Delivery", "التوصيل")}</span>
-                <bdi>
-                  {formatMoney(preview.delivery_fee) ??
-                    t("Set by the governorate", "يُحدد حسب المحافظة")}
+                <bdi data-testid="checkout-delivery-amount">
+                  {preview.delivery_fee === null ||
+                  preview.delivery_fee === undefined
+                    ? t("Set by the governorate", "يُحدد حسب المحافظة")
+                    : // An explicit zero is free delivery, which is a price. Unknown is not a
+                      // price, and the two must never read the same.
+                      Number(preview.delivery_fee) === 0
+                      ? t("Free", "مجاني")
+                      : formatMoney(preview.delivery_fee)}
                 </bdi>
               </div>
             </>
