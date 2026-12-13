@@ -48,11 +48,16 @@ final class GuestCartCookie
     }
 
     /**
-     * The __Host- prefix is only accepted with Secure, so a request that arrived
-     * over https needs the attribute whatever the configured flag says: a false
-     * flag there would have the browser drop the cookie and every guest cart
-     * would fail with nothing in the log to say why. A plain-http local run can
-     * still set the flag off, which is the only case the flag governs.
+     * A `__Host-` cookie must carry Secure or the browser throws it away, so this flag
+     * cannot turn the attribute off: false does not produce an unsecured cookie, it
+     * produces an invalid one. The browser drops the Set-Cookie, the next write arrives
+     * with no token, the cart is not found, and the buyer is told nothing at all.
+     *
+     * `request()->isSecure()` covers a deployment that terminates TLS, and the flag
+     * covers a plain-http run on a trustworthy origin, which browsers treat as secure
+     * for cookie purposes: localhost and 127.0.0.1 can hold a Secure cookie over http.
+     * Anywhere else over http there is no working configuration, which is why the flag
+     * defaults to true.
      */
     private static function secure(): bool
     {
