@@ -67,6 +67,12 @@ jobs:
       ADMIN_IDENTITY_OWNER_PREVIEW: 'false'
       CUSTOMER_IDENTITY_ENABLED: 'true'
       CUSTOMER_IDENTITY_DEV_LOGIN: 'true'
+      # The local sign-in mints its session from a token the Auth emulator issues, so the
+      # emulator is part of the stack rather than a mock. A `demo-` project needs no
+      # credentials.
+      FIREBASE_PROJECT_ID: demo-dental-e2e
+      FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
+      FIREBASE_CREDENTIALS: ''
       # The cart cookie is named `__Host-dental-cart`, and a browser rejects a `__Host-`
       # cookie that is not Secure, so setting this false does not give the browser a
       # plain cookie: it gives it an invalid one and the guest cart never keeps a
@@ -80,6 +86,24 @@ jobs:
       CACHE_STORE: array
     steps:
       - uses: actions/checkout@v4
+
+      # Only a real verifier can issue a session the middleware accepts, so the job runs
+      # the same emulator the launcher runs.
+      - name: Start the Auth emulator
+        run: |
+          npm install -g firebase-tools
+          mkdir -p /tmp/firebase
+          printf '%s' '{"emulators":{"auth":{"port":9099},"ui":{"enabled":false},"singleProjectMode":true}}' > /tmp/firebase/firebase.json
+          cd /tmp/firebase
+          nohup firebase emulators:start --only auth --project demo-dental-e2e > /tmp/firebase.log 2>&1 &
+          for attempt in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:9099/ > /dev/null; then
+              echo "Auth emulator ready after ${attempt}s"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "The emulator did not answer"; tail -50 /tmp/firebase.log; exit 1
 
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
@@ -160,6 +184,7 @@ jobs:
           if-no-files-found: ignore
           name: e2e-purchase-${{ github.run_id }}
           path: |
+            /tmp/firebase.log
             customer-web/playwright-report
             customer-web/test-results
             /tmp/api.log
