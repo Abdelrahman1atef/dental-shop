@@ -144,7 +144,7 @@ const skuInput = z.strictObject({
 const catalogPriceInput = z.strictObject({
   price: money,
   compare_at_price: money.nullable(),
-  reason: z.string().trim().min(1).max(200),
+  reason: z.string().trim().min(1).max(200).optional(),
 });
 const catalogPrice = z.strictObject({
   id: publicSkuId,
@@ -153,7 +153,7 @@ const catalogPrice = z.strictObject({
   previous_price: z.string().nullable(),
   compare_at_price: money.nullable(),
   cost_basis: costBasis,
-  reason: z.string(),
+  reason: z.string().nullable(),
   version: z.int().min(1),
 });
 export type CatalogPrice = z.infer<typeof catalogPrice>;
@@ -237,7 +237,7 @@ export const catalogApi = {
     ),
   updateCatalogPrice: (
     skuId: string,
-    body: { price: string; compare_at_price: string | null; reason: string },
+    body: { price: string; compare_at_price: string | null; reason?: string },
     etag: string,
     key: string,
   ) =>

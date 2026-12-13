@@ -8,7 +8,7 @@ use stdClass;
 final class CatalogPriceProjection
 {
     /** @return array<string,mixed> */
-    public static function row(stdClass $sku, ?string $previousPrice, string $reason): array
+    public static function row(stdClass $sku, ?string $previousPrice, ?string $reason): array
     {
         return ['id' => (string) $sku->public_id, 'sku_code' => (string) $sku->sku_code,
             'price' => (string) $sku->current_price, 'previous_price' => $previousPrice,

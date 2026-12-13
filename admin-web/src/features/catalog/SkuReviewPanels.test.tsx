@@ -110,7 +110,7 @@ it("sends a catalogue price under the product's own tag, with its reason", async
   fireEvent.change(screen.getByLabelText("New price"), {
     target: { value: "199.00" },
   });
-  fireEvent.change(screen.getByLabelText("Reason"), {
+  fireEvent.change(screen.getByLabelText("Reason (optional)"), {
     target: { value: "pilot price" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Save price" }));
@@ -125,18 +125,35 @@ it("sends a catalogue price under the product's own tag, with its reason", async
   expect(seen[0].ifMatch).toBe(`"sku-${id}-v2"`);
   expect(seen[0].key).toMatch(/^[0-9a-f-]{36}$/i);
   expect(screen.getByText(/below the advisory cost/)).toBeTruthy();
+  expect(screen.getByText("205.00 EGP")).toBeTruthy();
 });
 
-it("will not send a price with no reason", async () => {
+it("saves without a reason or known cost", async () => {
   await english();
-  let called = 0;
+  const bodies: unknown[] = [];
   server.use(
-    http.patch(`*/api/v1/admin/skus/${id}/price`, () => {
-      called += 1;
-      return HttpResponse.json({ status: true, message: "", data: null });
+    http.patch(`*/api/v1/admin/skus/${id}/price`, async ({ request }) => {
+      bodies.push(await request.json());
+      return HttpResponse.json({
+        status: true,
+        message: "",
+        data: {
+          id,
+          sku_code: "GLV-NIT-M",
+          price: "199.00",
+          previous_price: "185.00",
+          compare_at_price: null,
+          reason: null,
+          version: 3,
+          cost_basis: {
+            method: "sellable_batch_weighted",
+            unit_cost: null,
+            below_cost: false,
+          },
+        },
+      });
     }),
   );
-
   render(
     <CatalogPricePanel
       sku={sku()}
@@ -144,16 +161,13 @@ it("will not send a price with no reason", async () => {
       onSaved={() => undefined}
     />,
   );
-
   fireEvent.change(screen.getByLabelText("New price"), {
     target: { value: "199.00" },
   });
-
-  expect(
-    (screen.getByRole("button", { name: "Save price" }) as HTMLButtonElement)
-      .disabled,
-  ).toBe(true);
-  expect(called).toBe(0);
+  fireEvent.click(screen.getByRole("button", { name: "Save price" }));
+  await screen.findByText("Price saved.");
+  expect(bodies).toEqual([{ price: "199.00", compare_at_price: null }]);
+  expect(screen.getByText(/unavailable/i)).toBeTruthy();
 });
 
 it("keeps one key when the same price edit is retried", async () => {
@@ -208,7 +222,7 @@ it("keeps one key when the same price edit is retried", async () => {
   fireEvent.change(screen.getByLabelText("New price"), {
     target: { value: "199.00" },
   });
-  fireEvent.change(screen.getByLabelText("Reason"), {
+  fireEvent.change(screen.getByLabelText("Reason (optional)"), {
     target: { value: "pilot price" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Save price" }));

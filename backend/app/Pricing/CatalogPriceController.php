@@ -44,13 +44,14 @@ final class CatalogPriceController
             $this->error(400, 'BAD_REQUEST');
         }
 
-        abort_unless(array_diff(array_keys($body), self::KEYS) === [] && count($body) === count(self::KEYS), 422);
+        abort_unless(array_diff(array_keys($body), self::KEYS) === []
+            && array_key_exists('price', $body) && array_key_exists('compare_at_price', $body), 422);
         $price = $body['price'];
         $compareAt = $body['compare_at_price'];
         abort_unless(is_string($price) && self::money($price), 422);
         abort_unless($compareAt === null || (is_string($compareAt) && self::money($compareAt)), 422);
-        $reason = $body['reason'];
-        abort_unless(is_string($reason) && $reason !== '' && $reason === trim($reason) && mb_strlen($reason) <= 200, 422);
+        $reason = $body['reason'] ?? null;
+        abort_unless($reason === null || (is_string($reason) && $reason !== '' && $reason === trim($reason) && mb_strlen($reason) <= 200), 422);
 
         $result = DB::transaction(function () use ($request, $id, $price, $compareAt, $reason, $keys, $etags): array {
             [$user] = $this->authorization->authorize($request, CatalogPriceService::OPERATION, self::WRITE, [], true);

@@ -23,10 +23,13 @@ final class ReceiptCostBasis
     {
         $rows = DB::table('lots')->join('stock_balances', 'stock_balances.lot_id', '=', 'lots.id')
             ->leftJoin('receipt_lines as line', 'line.lot_id', '=', 'lots.id')
+            ->leftJoin('purchase_order_lines as po_line', function ($join): void {
+                $join->on('po_line.id', '=', 'line.po_line_id')->on('po_line.sku_id', '=', 'lots.sku_id');
+            })
             ->where('lots.sku_id', $sku->id)->where('stock_balances.sku_id', $sku->id)->where('lots.blocked', 0)
             ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('lot_active_holds')->whereColumn('lot_id', 'lots.id'))
             ->whereColumn('stock_balances.released_qty', '>', 'stock_balances.reserved_qty')
-            ->selectRaw('lots.expiry_date, stock_balances.released_qty - stock_balances.reserved_qty AS quantity')
+            ->selectRaw('lots.expiry_date, po_line.id AS matches_sku, stock_balances.released_qty - stock_balances.reserved_qty AS quantity')
             ->selectSub(self::currentCost(), 'unit_cost')->get();
         $approved = [];
         $today = CarbonImmutable::now('UTC');
@@ -35,7 +38,7 @@ final class ReceiptCostBasis
                 $sku->min_remaining_days === null ? null : (int) $sku->min_remaining_days, $today)) {
                 continue;
             }
-            if ($row->unit_cost === null) {
+            if ($row->matches_sku === null || $row->unit_cost === null) {
                 return null;
             }
             $approved[] = ['cost' => (string) $row->unit_cost, 'quantity' => (int) $row->quantity];

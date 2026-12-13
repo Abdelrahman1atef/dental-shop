@@ -10,7 +10,7 @@ This is a deliberate pilot change to the F10-API-003..007 pricing design and the
 
 ## Write contract
 
-Use a dedicated price-only PATCH on the SKU, linked from the catalogue rather than making the draft-only metadata mutation support published SKUs. Bind the request to the SKU ETag and an idempotency key; reauthorize the owner with the exact operation grant, current MFA and CSRF, and check the ETag under a row lock. Keep old/new price and compare-at, actor, reason, before/after version and request correlation in the audit record. An exact replay returns the same result without a second write. Persist EGP amounts as decimal strings, not floats. Storefront clients only receive a compare-at value when it is strictly above the selling price; admin can see and clear a stored comparison. The comparison field is display-only and never enters checkout, tax, order totals, or reporting arithmetic. Do not infer a previous price from a price range, wholesale cost or the old SKU value.
+Use a dedicated price-only PATCH on the SKU, linked from the catalogue rather than making the draft-only metadata mutation support published SKUs. Bind the request to the SKU ETag and an idempotency key; reauthorize the owner with the exact operation grant, current MFA and CSRF, and check the ETag under a row lock. Keep old/new price and compare-at, actor, optional reason, before/after version and request correlation in the audit record. An exact replay returns the same result without a second write. Persist EGP amounts as decimal strings, not floats. Storefront clients only receive a compare-at value when it is strictly above the selling price; admin can see and clear a stored comparison. The comparison field is display-only and never enters checkout, tax, order totals, or reporting arithmetic. Do not infer a previous price from a price range, wholesale cost or the old SKU value.
 
 ## Cost basis
 
@@ -26,7 +26,7 @@ Separate decisions: F06 receipt/QC access and the DEP-014 owner-authored PO exce
 
 | Operation | Method | Path | Request | Response |
 |---|---|---|---|---|
-| `F02-API-031` | PATCH | /admin/skus/{id}/price | `{price:money,compare_at_price:money_or_null,reason:s200}` | `CatalogPrice` — 200 |
+| `F02-API-031` | PATCH | /admin/skus/{id}/price | `{price:money,compare_at_price:money_or_null,reason?:s200_or_null}` | `CatalogPrice` — 200 |
 | `F02-API-032` | PATCH | /admin/receipt-lines/{id}/pricing-cost | `{unit_cost:cost6,evidence_id:id,reason:s200}` | `ReceiptPricingCost` — 200 |
 | `F14-API-043` | PATCH | /admin/prices/seed | `{sku_id:id,price:money,reason:s200}` | Retired; no route |
 

@@ -3,6 +3,13 @@ import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
 import { catalogApi, type Sku } from "./catalogApi";
 
+function displayAdvisoryCost(cost: string): string {
+  // The exact warning is calculated by the API. Round only the displayed number.
+  const millionths = BigInt(cost.replace(".", ""));
+  const pennies = ((millionths + 5000n) / 10000n).toString().padStart(3, "0");
+  return `${pennies.slice(0, -2)}.${pennies.slice(-2)}`;
+}
+
 export function CatalogPricePanel({
   sku,
   etag,
@@ -46,7 +53,7 @@ export function CatalogPricePanel({
   const money = /^(?:0|[1-9][0-9]{0,11})\.[0-9]{2}$/;
   const validPrice =
     money.test(price) && (compareAt === "" || money.test(compareAt));
-  const validReason = reason.trim() !== "" && reason.trim().length <= 200;
+  const validReason = reason.trim().length <= 200;
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -56,7 +63,11 @@ export function CatalogPricePanel({
     try {
       const result = await catalogApi.updateCatalogPrice(
         sku.id,
-        { price, compare_at_price: compareAt || null, reason: reason.trim() },
+        {
+          price,
+          compare_at_price: compareAt || null,
+          reason: reason.trim() || undefined,
+        },
         tag,
         keyFor(JSON.stringify([sku.id, tag, price, compareAt, reason.trim()])),
       );
@@ -110,7 +121,7 @@ export function CatalogPricePanel({
         {basis?.unit_cost === null || basis === undefined ? (
           t("Unavailable", "غير متاحة")
         ) : (
-          <span dir="ltr">{basis.unit_cost} EGP</span>
+          <span dir="ltr">{displayAdvisoryCost(basis.unit_cost)} EGP</span>
         )}
         {basis && (
           <>
@@ -172,7 +183,7 @@ export function CatalogPricePanel({
           />
         </label>
         <label className="grid gap-1 md:col-span-2">
-          <span>{t("Reason", "السبب")}</span>
+          <span>{t("Reason (optional)", "السبب (اختياري)")}</span>
           <input
             name="reason"
             value={reason}
@@ -183,8 +194,8 @@ export function CatalogPricePanel({
         </label>
         <p className="text-sm text-gray-700 md:col-span-2">
           {t(
-            "A price needs two decimals and a reason; both are recorded.",
-            "السعر يحتاج رقمين عشريين وسببًا؛ كلاهما يُسجل.",
+            "Enter prices to two decimal places. You can add a reason for the audit log.",
+            "أدخل الأسعار برقمين عشريين. يمكنك إضافة سبب لسجل التغييرات.",
           )}
         </p>
         <button

@@ -100,7 +100,9 @@ final class F02CatalogPriceMySqlTest extends TestCase
         $this->loginOwner();
         $publicId = $this->seededSku('185.00', seedBatch: null);
 
-        $this->edit($publicId, '199.50', 'not seeded', (string) Str::uuid())->assertOk()
+        $this->exchange('PATCH', self::BASE.'/skus/'.$publicId.'/price', ['compare_at_price' => null, 'price' => '199.50'],
+            ['HTTP_IF_MATCH' => $this->tag($publicId), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertOk()
+            ->assertJsonPath('data.reason', null)
             ->assertJsonPath('data.cost_basis.unit_cost', null)->assertJsonPath('data.cost_basis.below_cost', false);
         self::assertSame('199.50', (string) DB::table('skus')->where('public_id', $publicId)->value('current_price'));
     }

@@ -12,7 +12,7 @@ final class CatalogPriceService
     /**
      * @return array{body:array,status:int,etag:string}
      */
-    public function update(string $skuId, string $price, ?string $compareAt, string $reason, string $key, string $etag, string $actorId): array
+    public function update(string $skuId, string $price, ?string $compareAt, ?string $reason, string $key, string $etag, string $actorId): array
     {
         $scope = 'admin:'.$actorId;
         $hash = hash('sha256', json_encode([self::OPERATION, $skuId, $price, $compareAt, $reason, $etag], JSON_THROW_ON_ERROR));
@@ -23,6 +23,7 @@ final class CatalogPriceService
         // key was already there and the lock read below sees it.
         $idem = DB::table('idempotency_records')->where('actor_scope', $scope)->where('operation', self::OPERATION)
             ->where('request_key', $key)->lockForUpdate()->first();
+        abort_unless($idem, 500);
         if (! hash_equals((string) $idem->request_hash, $hash)) {
             $this->error(409, 'IDEMPOTENCY_CONFLICT');
         }
@@ -59,7 +60,7 @@ final class CatalogPriceService
         return ['body' => $body, 'status' => 200, 'etag' => $next];
     }
 
-    private function audit(string $skuId, string $actorId, array $from, array $to, string $reason): void
+    private function audit(string $skuId, string $actorId, array $from, array $to, ?string $reason): void
     {
         DB::table('audit_events')->insert(['created_at' => now(), 'actor_type' => 'admin',
             'actor_admin_id' => $actorId, 'event_type' => 'catalog_price.updated',

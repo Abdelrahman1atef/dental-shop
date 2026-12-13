@@ -3478,7 +3478,7 @@
       "method": "PATCH",
       "path": "/admin/skus/{id}/price",
       "flags": "A; I,V",
-      "request": "`{price:money,compare_at_price:money_or_null,reason:s200}`",
+      "request": "`{price:money,compare_at_price:money_or_null,reason?:s200_or_null}`",
       "response": "`CatalogPrice` — 200",
       "guardsAndTraceability": "Exact owner operation and current MFA/CSRF; SKU ETag and replay; receipt cost is advisory and never blocks an edit.",
       "disposition": "controlled",

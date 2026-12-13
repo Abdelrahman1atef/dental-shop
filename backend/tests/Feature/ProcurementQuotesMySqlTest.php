@@ -962,9 +962,9 @@ final class ProcurementQuotesMySqlTest extends TestCase
         DB::table('goods_receipts')->where('id', $receiptId)->update(['status' => 'received']);
         $this->exchange('POST', $path, $body, $headers)->assertStatus(409)->assertJsonPath('code', 'QUALITY_HOLD');
         DB::table('goods_receipts')->where('id', $receiptId)->update(['status' => 'qc_pending']);
-        DB::table('skus')->where('id', $sku)->update(['tracking_mode' => 'untracked']);
+        DB::table('skus')->where('id', $sku)->update(['tracking_mode' => 'untracked', 'expiry_required' => false, 'min_remaining_days' => null, 'near_expiry_days' => null]);
         $this->exchange('POST', $path, $body, $headers)->assertStatus(409)->assertJsonPath('code', 'QUALITY_HOLD');
-        DB::table('skus')->where('id', $sku)->update(['tracking_mode' => 'batch']);
+        DB::table('skus')->where('id', $sku)->update(['tracking_mode' => 'batch', 'expiry_required' => true, 'min_remaining_days' => 10]);
         $released = $this->exchange('POST', $path, $body, $headers)->assertOk();
         $rejected = $this->exchange('POST', $path, ['items' => [['line_id' => $line, 'quantity' => 1,
             'result' => 'reject', 'reason' => 'Synthetic damaged unit']]], ['HTTP_IF_MATCH' => $released->headers->get('ETag'),
