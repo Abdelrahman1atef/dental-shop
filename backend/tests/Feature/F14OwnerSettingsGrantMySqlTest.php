@@ -164,7 +164,9 @@ final class F14OwnerSettingsGrantMySqlTest extends TestCase
 
         // Reordering the row keeps the deleted entry where he puts it instead of
         // dropping it from a list he curated.
-        $reordered = $this->savePopular((string) $gone->headers->get('ETag'), 'manual', [$first, $second])->assertOk();
+        // The deleted entry travels as the panel sends it: no public id, the code it had.
+        $reordered = $this->savePopular((string) $gone->headers->get('ETag'), 'manual',
+            [$first, ['sku_public_id' => null, 'sku_code' => $second['sku_code']]])->assertOk();
         self::assertSame([$first['sku_public_id'], null],
             array_column($reordered->json('data.popular.skus'), 'sku_public_id'));
         self::assertSame($second['sku_code'], $reordered->json('data.popular.skus.1.sku_code'));
