@@ -210,7 +210,6 @@ try {
         Set-Content -LiteralPath (Join-Path $backend '.env.testing') -Encoding ASCII
     # The Vite servers inherit these overrides, never live Firebase configuration.
     $env:API_PROXY_TARGET='http://127.0.0.1:8000'
-    $env:VITE_ADMIN_IDENTITY_SYNTHETIC='true'
     $env:VITE_DEV_LOGIN='true'
     $env:VITE_FIREBASE_API_KEY='demo-api-key'
     $env:VITE_FIREBASE_AUTH_DOMAIN='demo-dental-owner-preview.example.test'

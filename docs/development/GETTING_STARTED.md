@@ -44,9 +44,10 @@ routes, commands and migration require `APP_ENV=testing`,
 `127.0.0.1:3308/dental_shop_test`. Use the synthetic database account from
 `compose.foundation.yml` and a local synthetic encryption key. Do not carry
 these settings into an operational environment. Keep the database URL unset
-when using the isolated test connection. In Admin Web, enable the isolated
-panel with `VITE_ADMIN_IDENTITY_SYNTHETIC=true`; the synthetic admin client
-uses its dedicated CSRF endpoint through the existing proxy.
+when using the isolated test connection. In Admin Web the workspace renders for
+any signed-in administrator and what it shows is decided by that session, so
+there is no build flag to set; the synthetic admin client uses its dedicated
+CSRF endpoint through the existing proxy.
 
 Run the isolated migration with the test environment set before Laravel boots,
 then run the Laravel suite with `DENTAL_MYSQL_TEST=1`. The admin MySQL tests

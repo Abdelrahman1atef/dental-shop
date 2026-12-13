@@ -33,70 +33,64 @@ export default function App() {
           </select>
         </div>
       </header>
-      {import.meta.env.VITE_ADMIN_IDENTITY_SYNTHETIC === "true" ? (
-        <div className="admin-layout">
-          <aside className="admin-sidebar">
-            <p className="admin-sidebar-heading">
-              {language === "ar" ? "مساحة العمل" : "Workspace"}
-            </p>
-            <nav
-              aria-label={
-                language === "ar" ? "التنقل الرئيسي" : "Primary navigation"
-              }
-              className="admin-nav"
-            >
-              <a
-                className="admin-nav-item"
-                aria-current="page"
-                href="#identity-workspace"
-              >
-                <span aria-hidden="true">◈</span>
-                {language === "ar" ? "الهوية والأمان" : "Identity & security"}
-              </a>
-              <a className="admin-nav-item" href="#catalog-drafts">
-                <span aria-hidden="true">▤</span>
-                {language === "ar" ? "المنتجات" : "Products"}
-              </a>
-              <a className="admin-nav-item" href="#orders">
-                <span aria-hidden="true">▦</span>
-                {language === "ar" ? "الطلبات" : "Orders"}
-              </a>
-              <a className="admin-nav-item" href="#storefront-text">
-                <span aria-hidden="true">✎</span>
-                {language === "ar" ? "نصوص المتجر" : "Storefront text"}
-              </a>
-              <a className="admin-nav-item" href="#delivery-coverage">
-                <span aria-hidden="true">⌖</span>
-                {language === "ar" ? "مناطق التوصيل" : "Delivery areas"}
-              </a>
-            </nav>
-          </aside>
-          <main className="admin-main">
-            <div className="admin-content">
-              <header className="admin-page-header">
-                <div>
-                  <h1 className="admin-page-title">{t("title")}</h1>
-                  <p className="admin-page-description">
-                    {language === "ar"
-                      ? "إدارة الجلسة والكتالوج بحسب الصلاحيات الحالية."
-                      : "Manage your session and catalog using current permissions."}
-                  </p>
-                </div>
-              </header>
-              <IdentityPanel />
-            </div>
-          </main>
-        </div>
-      ) : (
-        <main className="admin-main">
-          <h1 className="admin-page-title">{t("title")}</h1>
-          <p role="status">
-            {language === "ar"
-              ? "لوحة الهوية غير مفعلة في هذه البيئة."
-              : "The identity workspace is not enabled in this environment."}
+      {/* The workspace renders for whoever the identity panel has authenticated.
+          It used to render only when VITE_ADMIN_IDENTITY_SYNTHETIC was set, which
+          meant a production build showed "not enabled" and no screen at all; the
+          panels are gated by the session inside the identity panel, not by the
+          build. */}
+      <div className="admin-layout">
+        <aside className="admin-sidebar">
+          <p className="admin-sidebar-heading">
+            {language === "ar" ? "مساحة العمل" : "Workspace"}
           </p>
+          <nav
+            aria-label={
+              language === "ar" ? "التنقل الرئيسي" : "Primary navigation"
+            }
+            className="admin-nav"
+          >
+            <a
+              className="admin-nav-item"
+              aria-current="page"
+              href="#identity-workspace"
+            >
+              <span aria-hidden="true">◈</span>
+              {language === "ar" ? "الهوية والأمان" : "Identity & security"}
+            </a>
+            <a className="admin-nav-item" href="#catalog-drafts">
+              <span aria-hidden="true">▤</span>
+              {language === "ar" ? "المنتجات" : "Products"}
+            </a>
+            <a className="admin-nav-item" href="#orders">
+              <span aria-hidden="true">▦</span>
+              {language === "ar" ? "الطلبات" : "Orders"}
+            </a>
+            <a className="admin-nav-item" href="#storefront-text">
+              <span aria-hidden="true">✎</span>
+              {language === "ar" ? "نصوص المتجر" : "Storefront text"}
+            </a>
+            <a className="admin-nav-item" href="#delivery-coverage">
+              <span aria-hidden="true">⌖</span>
+              {language === "ar" ? "مناطق التوصيل" : "Delivery areas"}
+            </a>
+          </nav>
+        </aside>
+        <main className="admin-main">
+          <div className="admin-content">
+            <header className="admin-page-header">
+              <div>
+                <h1 className="admin-page-title">{t("title")}</h1>
+                <p className="admin-page-description">
+                  {language === "ar"
+                    ? "إدارة الجلسة والكتالوج بحسب الصلاحيات الحالية."
+                    : "Manage your session and catalog using current permissions."}
+                </p>
+              </div>
+            </header>
+            <IdentityPanel />
+          </div>
         </main>
-      )}
+      </div>
     </div>
   );
 }
