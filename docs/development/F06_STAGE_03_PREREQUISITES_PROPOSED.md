@@ -169,12 +169,20 @@ Keep S02 F06-010..020 methods, paths, canonical request DTO names and I/V/L flag
 | F06-019 | `POST /api/v1/admin/stock-adjustments/{id}/approve`; `A; I,V` | `DecisionInput` → `Adjustment` + `basis`, 200 | PERM-11 + F06-API-019 in same active checker role; actor differs from `requested_by`, `counted_by`, and any maker/author of the bound observation | Adjustment ETag from 017; key required; exact approval and posting atomic. |
 | F06-020 | `POST /api/v1/admin/stock-adjustments/{id}/reject`; `A; I,V` | `DecisionInput` → `Adjustment` + `basis`, 200 | PERM-11 + F06-API-020 in same checker role, same separation rule | Adjustment ETag; key required; no movement. |
 
-The following two IDs are **unregistered proposals only**, preserved from the integrated design; this package does not add them to the registry or OpenAPI:
+The following two IDs began as unregistered proposals from the integrated design and are **registered and implemented now**: `backend/routes/api.php` routes both under those names, `CountCommandService` carries them, and `F06CountMySqlTest` exercises them. The sentence that said otherwise was stale, and the index was right.
 
-| Proposed operation | Exact proposed contract if separately accepted | Proposed permission and version rule |
+| Operation | Contract | Permission and version rule |
 |---|---|---|
 | F06-API-021 | `POST /api/v1/admin/stock-counts/{id}/lines/{lineId}/dispute`; `A; I,V`; `{reason:s500}` → `Count`, 200. Only a current discrepant line in `review`. No movement and no stock effect; one open dispute per line. Evidence is not accepted yet: the typed count evidence delta is not built. | PERM-10 + `PERM-F06-COUNT-DISPUTE-RAISE` + exact F06-API-021 capability in the same active Inventory maker role. Count ETag from 011; `Idempotency-Key` required. |
 | F06-API-022 | `POST /api/v1/admin/stock-count-lines/{lineId}/dispute/resolve`; `A; I,V`; `{resolution:recount|accept_variance|dismiss,reason:s500}` → `Count`, 200. `recount` requires an observation taken after the dispute on the same line, which the server binds; `resolution_count_line_id` is written by the server, never supplied by the client. No physical effect. | PERM-11 + `PERM-F06-COUNT-DISPUTE-RESOLVE` + exact F06-API-022 capability in the same active checker role; the resolver differs from the disputing maker and from both count makers. If-Match binds the count ETag from 011; key required. |
+
+The same two operations as a table the audit can compare field by field. It restates the
+contract column above, which is the contract they run under.
+
+| Operation | Method | Path | Request | Response |
+|---|---|---|---|---|
+| `F06-API-021` | POST | /admin/stock-counts/{id}/lines/{lineId}/dispute | `{reason:s500}` | `Count` — 200 |
+| `F06-API-022` | POST | /admin/stock-count-lines/{lineId}/dispute/resolve | `{resolution:recount\|accept_variance\|dismiss,reason:s500}` | `Count` — 200 |
 
 Both dispute operations use 403/404/409/412/422/428 and other canonical S02 errors as applicable; exact replay first reauthorizes, then returns the original logical result and status with the current authorized Count representation/ETag (never a historical ETag presented as current); changed intent conflicts. A dispute is a count-level exception: it never writes a stock movement, never changes `blocked_qty` and never joins the lot hold union. If a lot must stop moving while the count is investigated, that is the existing quality hold's job, raised through its own QC path, and the dispute can neither raise nor clear it. Schema consequence: `stock_count_hold_events` and `stock_count_active_holds` are replaced by `stock_count_dispute_events` (append-only raise/resolve) and `stock_count_active_disputes` (one projection row per disputed line); `stock_count_line_outcomes` keeps only its close-time outcome and adjustment link; the dispute history stays in `stock_count_dispute_events`. Rationale and external comparison: see section 3.2.1.
 
