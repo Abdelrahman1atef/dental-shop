@@ -328,10 +328,15 @@ run php artisan catalog:bind-private-storage --env=testing --no-interaction
 # The seed draws a placeholder photograph per product with GD, and composer.json now
 # requires ext-gd, so composer install refuses first. This is the friendlier of the
 # two checks: it names the extension, the file to edit, and that a rerun is safe.
-GD_LOADED="$(php -r "echo extension_loaded('gd') ? 'yes' : 'no';" 2>/dev/null || echo no)"
-if [ "$GD_LOADED" != "yes" ]; then
-    die "This PHP has no GD extension, and the preview catalogue draws its placeholder product images with it. Install or enable the GD extension for this PHP, then run this script again. Migrations and the seed are idempotent, so rerunning loses nothing."
-fi
+# Only the last line is the answer: a startup warning on the same stream would
+# otherwise turn "yes" into "Warning: ...yes" and be read as a missing extension.
+GD_LOADED="$(php -r "echo extension_loaded('gd') ? 'yes' : 'no';" 2>&1 | tail -n 1)"
+case "$GD_LOADED" in
+    *yes*) : ;;
+    *)
+        die "This PHP has no GD extension, and the preview catalogue draws its placeholder product images with it. Install or enable the GD extension for this PHP, then run this script again. Migrations and the seed are idempotent, so rerunning loses nothing."
+        ;;
+esac
 run php artisan catalog:seed-preview --env=testing --no-interaction
 
 # Windows only, and only for previews that already hold catalogued files: it lifts the
