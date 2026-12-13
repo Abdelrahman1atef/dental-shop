@@ -47,17 +47,17 @@ final class PickCommandController
         return $response;
     }
 
-    public function exception(Request $request): Response
+    public function recordException(Request $request): Response
     {
         return $this->command($request, 'F05-API-004', 'exception', fn (array $body, string $pickId): array => $this->exceptionInput($body, $pickId));
     }
 
-    public function reverse(Request $request): Response
+    public function recordReversal(Request $request): Response
     {
         return $this->command($request, 'F05-API-005', 'reverse', fn (array $body, string $pickId): array => $this->reversalInput($body, $pickId));
     }
 
-    public function allocate(Request $request): Response
+    public function recordAllocation(Request $request): Response
     {
         return $this->command($request, 'F05-API-006', 'allocate', fn (array $body, string $pickId): array => $this->allocationInput($body, $pickId));
     }
