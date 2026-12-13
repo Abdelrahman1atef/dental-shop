@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 final class DraftCatalogConcurrencyMySqlTest extends TestCase
@@ -396,6 +397,32 @@ final class DraftCatalogConcurrencyMySqlTest extends TestCase
             }
             $this->releaseWorkers($workers);
         }
+    }
+
+    public function test_a_run_that_dies_between_the_bootstrap_and_the_id_leaves_nothing_for_the_next_one(): void
+    {
+        // The state a throw between `bootstrap()` and the id lookup leaves behind, which is what produced the 59
+        // failures: the owner exists in the database and the test knows nothing about it. Bootstrapping directly and
+        // leaving the field alone reproduces exactly that, and the next bootstrap answers 409 because the marker row
+        // is still there.
+        $identity = $this->app->make(AdminIdentity::class);
+        $identity->bootstrap(self::OWNER_USERNAME, 'Catalog Race Owner', self::PASSWORD);
+        $this->assertNull($this->ownerId, 'The leak under test is an owner the test never recorded.');
+        $this->assertSame(1, DB::table('admin_owner_bootstrap')->count());
+
+        try {
+            $identity->bootstrap(self::OWNER_USERNAME, 'Catalog Race Owner', self::PASSWORD);
+            $this->fail('A leftover owner must refuse the next bootstrap; that 409 is the failure this test reproduces.');
+        } catch (HttpException $exception) {
+            $this->assertSame(409, $exception->getStatusCode());
+        }
+
+        // The cleanup resolves the owner from the username this test alone bootstraps, so it reaches a row it was
+        // never told the id of, and the next bootstrap in the same process finds a clean identity schema.
+        $this->deleteOwnedRows($this->ownerIds());
+        $this->assertSame(0, DB::table('admin_owner_bootstrap')->count());
+        $identity->bootstrap(self::OWNER_USERNAME, 'Catalog Race Owner', self::PASSWORD);
+        $this->assertSame(1, DB::table('admin_owner_bootstrap')->count());
     }
 
     private function loginOwner(): void
