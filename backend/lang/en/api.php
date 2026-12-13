@@ -17,6 +17,7 @@ return [
     'RESOURCE_NOT_FOUND' => 'Resource not found.',
     'METHOD_NOT_ALLOWED' => 'Method not allowed.',
     'VERSION_CONFLICT' => 'The resource has changed. Refresh and try again.',
+    'STOREFRONT_CONTENT_HTML_REJECTED' => 'The characters < and > are not allowed in this text.',
     'FILE_TOO_LARGE' => 'The request exceeds the permitted size.',
     'UNSUPPORTED_MEDIA_TYPE' => 'Unsupported media type.',
     'VALIDATION_ERROR' => 'The submitted data is invalid.',

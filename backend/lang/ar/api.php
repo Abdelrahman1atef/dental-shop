@@ -17,6 +17,7 @@ return [
     'RESOURCE_NOT_FOUND' => 'المورد غير موجود.',
     'METHOD_NOT_ALLOWED' => 'طريقة الطلب غير مسموح بها.',
     'VERSION_CONFLICT' => 'تغير المورد. حدّث البيانات وحاول مجددًا.',
+    'STOREFRONT_CONTENT_HTML_REJECTED' => 'الرموز < و > غير مسموحة في النصوص.',
     'FILE_TOO_LARGE' => 'تجاوز الطلب الحجم المسموح.',
     'UNSUPPORTED_MEDIA_TYPE' => 'نوع الوسائط غير مدعوم.',
     'VALIDATION_ERROR' => 'البيانات المدخلة غير صالحة.',
