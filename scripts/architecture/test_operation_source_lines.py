@@ -75,7 +75,9 @@ class OperationSourceLineTests(unittest.TestCase):
         self.assertEqual(12, len(rows), "every row of the F03 contract table must be read")
         stated = (
             "`{payment_option:{code,destination?,instructions?,is_enabled?,sort_order?}}"
-            " | {refund_policy:s8000}` — exactly one of the two, never both"
+            " | {refund_policy:s8000}"
+            " | {content:{hero?,trust?,topbar?,footer?},locale:enum(ar,en)}`"
+            " — exactly one of the three, never more"
         )
         self.assertEqual(stated, rows["F14-API-042"]["request"])
 
