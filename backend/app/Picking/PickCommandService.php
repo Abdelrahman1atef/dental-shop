@@ -121,10 +121,21 @@ final class PickCommandService
         $line = DB::table('pick_pack_lines')->where('pick_id', $pick->id)
             ->where('reservation_id', $input['reservation_id'])->where('status', 'allocated')->lockForUpdate()->first();
         abort_unless($line, 404);
-        DB::table('pick_exceptions')->insert(['created_at' => now(), 'pick_id' => (string) $pick->id,
-            'pick_pack_line_id' => (string) $line->id, 'reservation_id' => (string) $line->reservation_id,
-            'reason' => $input['reason'], 'evidence_id' => $input['evidence_id'],
-            'recorded_by' => $actorId, 'operation_key' => 'F05-004:'.$pick->id.':'.$line->id.':'.(string) Str::uuid()]);
+        $this->assertEvidence($input['evidence_id']);
+        // The key is deterministic from the line, not a fresh UUID: a UUID can never collide, so the unique index that is
+        // meant to stop a second exception on one line could never fire and the guard was decoration. With the key
+        // fixed, the database refuses the duplicate and this answers it as a conflict rather than a 500.
+        if (DB::table('pick_exceptions')->where('operation_key', 'F05-004:'.$line->id)->exists()) {
+            $this->error(409, 'INVALID_STATE_TRANSITION');
+        }
+        try {
+            DB::table('pick_exceptions')->insert(['created_at' => now(), 'pick_id' => (string) $pick->id,
+                'pick_pack_line_id' => (string) $line->id, 'reservation_id' => (string) $line->reservation_id,
+                'reason' => $input['reason'], 'evidence_id' => $input['evidence_id'],
+                'recorded_by' => $actorId, 'operation_key' => 'F05-004:'.$line->id]);
+        } catch (\Illuminate\Database\QueryException $duplicate) {
+            $this->error(409, 'INVALID_STATE_TRANSITION');
+        }
         DB::table('picks')->where('id', $pick->id)->update(['status' => 'exception', 'version' => (int) $pick->version + 1,
             'updated_at' => now()]);
         $this->audit($actorId, 'picking.exception_recorded', (string) $pick->id, $requestId,
@@ -164,9 +175,16 @@ final class PickCommandService
         if ((string) $line->status !== 'allocated' || (string) $pick->status === 'validated') {
             $this->error(409, 'INVALID_STATE_TRANSITION');
         }
-        DB::table('pick_reversals')->insert(['created_at' => now(), 'pick_pack_line_id' => (string) $line->id,
-            'reason' => $input['reason'], 'evidence_id' => $input['evidence_id'], 'recorded_by' => $actorId,
-            'operation_key' => 'F05-005:'.$line->id.':'.(string) Str::uuid()]);
+        $this->assertEvidence($input['evidence_id']);
+        // One reversal per line, and the key says so: the status check above already refuses a second one, and the key
+        // makes the database agree with it instead of leaving the index unable to fire.
+        try {
+            DB::table('pick_reversals')->insert(['created_at' => now(), 'pick_pack_line_id' => (string) $line->id,
+                'reason' => $input['reason'], 'evidence_id' => $input['evidence_id'], 'recorded_by' => $actorId,
+                'operation_key' => 'F05-005:'.$line->id]);
+        } catch (\Illuminate\Database\QueryException $duplicate) {
+            $this->error(409, 'INVALID_STATE_TRANSITION');
+        }
         DB::table('pick_pack_lines')->where('id', $line->id)->update(['status' => 'reversed', 'reversed_at' => now(),
             'reversal_reason' => $input['reason'], 'updated_at' => now()]);
         $this->settlePick((string) $pick->id, (int) $pick->version);
@@ -213,14 +231,15 @@ final class PickCommandService
             if ((string) $reservation->status !== 'held') {
                 $this->error(409, 'HOLD_EXPIRED');
             }
-            // What this reservation already has in this pick, summed: a second allocation appends to the same hold, so
-            // the ceiling is the hold's quantity and the comparison has to be against everything already allocated.
-            $already = (int) DB::table('pick_pack_lines')->where('pick_id', $pick->id)
-                ->where('reservation_id', $reservation->id)->where('status', 'allocated')->sum('quantity');
-            if ($already + $item['quantity'] > (int) $reservation->quantity) {
+            // A second allocation replaces the first, because the generated effective key allows one allocated line per
+            // reservation: the ceiling is therefore the hold itself, not the hold plus what is already allocated. Adding
+            // the two would refuse a replacement that fits, which is the mistake this line used to make.
+            if ($item['quantity'] > (int) $reservation->quantity) {
                 $this->error(409, 'ALLOCATION_EXCEEDED');
             }
-            if ($already > 0) {
+            $already = DB::table('pick_pack_lines')->where('pick_id', $pick->id)
+                ->where('reservation_id', $reservation->id)->where('status', 'allocated')->exists();
+            if ($already) {
                 DB::table('pick_pack_lines')->where('pick_id', $pick->id)->where('reservation_id', $reservation->id)
                     ->where('status', 'allocated')->update(['status' => 'reversed', 'reversed_at' => now(),
                         'reversal_reason' => 'reallocated', 'updated_at' => now()]);
@@ -235,6 +254,21 @@ final class PickCommandService
             ['reservations' => array_map(static fn (array $item): string => $item['reservation_id'], $input['items'])]);
 
         return $this->answer((string) $pick->id);
+    }
+
+    /**
+     * Evidence the caller names has to exist before it is referenced.
+     *
+     * Without this the foreign key raises a QueryException and the caller gets a 500 for what is a missing input, which
+     * is the same mistake `CatalogEvidenceController` answers with a 404. The type is not checked: no document type is
+     * named for pick exceptions and reversals yet, and inventing one here would be a schema change, not a check.
+     */
+    private function assertEvidence(?string $evidenceId): void
+    {
+        if ($evidenceId === null) {
+            return;
+        }
+        abort_unless(DB::table('document_evidence')->where('id', $evidenceId)->exists(), 404);
     }
 
     /**

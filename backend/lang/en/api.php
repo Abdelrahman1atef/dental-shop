@@ -3,6 +3,8 @@
 return [
     'ADMIN_PASSWORD_POLICY' => 'Choose a different password of 15–128 characters.',
     'MFA_REQUIRED' => 'MFA verification required.',
+    'ALLOCATION_EXCEEDED' => 'The quantity is above the quantity this order holds.',
+    'HOLD_EXPIRED' => 'The hold this reservation named is no longer held.',
     'INVALID_STATE_TRANSITION' => 'The request conflicts with current state.',
     'PRICE_NOT_APPROVED' => 'An approved price is required before a product can be published.',
     'IMAGE_REQUIRED' => 'At least one image is required before a product can be published.',

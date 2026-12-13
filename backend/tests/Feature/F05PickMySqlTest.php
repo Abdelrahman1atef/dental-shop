@@ -172,42 +172,83 @@ final class F05PickMySqlTest extends TestCase
         self::assertSame(1, DB::table('audit_events')->where('event_type', 'picking.line_reversed')->count());
     }
 
-    public function test_a_second_allocation_is_measured_against_what_the_reservation_already_has(): void
+    public function test_a_second_allocation_replaces_the_first_and_is_measured_against_the_hold(): void
     {
         [$orderId, $reservationId, $orderVersion] = $this->order(3);
         $pick = $this->create($orderId, [['reservation_id' => $reservationId, 'quantity' => 1]], $orderVersion);
         $pickId = $pick['body']['data']['id'];
 
-        // One unit of the three is allocated. A second request for three would take four out of a hold of three, and the
-        // check has to see the first allocation: comparing against the reservation's quantity alone lets it through,
-        // because three is not above three.
+        // One unit of the three is allocated. A replacement for all three is a replacement, not an addition: the
+        // generated effective key allows one allocated line per reservation, so the ceiling is the hold itself. A check
+        // that added what was already allocated would refuse this, which is the mistake the reviewer retracted.
+        $replaced = app(PickCommandService::class)->allocate(['pick_id' => $pickId,
+            'items' => [['reservation_id' => $reservationId, 'quantity' => 3]]], $pick['etag'],
+            (string) Str::uuid(), $this->ownerId, '');
+
+        self::assertSame(200, $replaced['status']);
+        $effective = array_values(array_filter($replaced['body']['data']['lines'],
+            static fn (array $line): bool => $line['status'] === 'allocated'));
+        self::assertCount(1, $effective);
+        self::assertSame(3, $effective[0]['quantity']);
+        self::assertSame(1, DB::table('pick_pack_lines')->where('pick_id', $pickId)->where('status', 'allocated')->count());
+
+        // Above the hold it is refused, and the refusal names the quantity rather than a duplicate key.
         try {
             app(PickCommandService::class)->allocate(['pick_id' => $pickId,
-                'items' => [['reservation_id' => $reservationId, 'quantity' => 3]]], $pick['etag'],
+                'items' => [['reservation_id' => $reservationId, 'quantity' => 4]]], $replaced['etag'],
                 (string) Str::uuid(), $this->ownerId, '');
-            self::fail('An allocation that exceeds the hold by way of an earlier allocation must be refused.');
+            self::fail('An allocation above the hold must be refused.');
         } catch (HttpResponseException|HttpExceptionInterface $refusal) {
             self::assertInstanceOf(HttpResponseException::class, $refusal);
             self::assertSame(409, $refusal->getResponse()->getStatusCode());
             self::assertSame('ALLOCATION_EXCEEDED', $refusal->getResponse()->getData(true)['code'] ?? null);
         }
-        self::assertSame(1, DB::table('pick_pack_lines')->where('pick_id', $pickId)->where('status', 'allocated')->count());
+        self::assertSame(3, (int) DB::table('pick_pack_lines')->where('pick_id', $pickId)
+            ->where('status', 'allocated')->value('quantity'));
+    }
 
-        // What still fits replaces the first allocation rather than adding a second effective line for the same
-        // reservation, which the generated key would refuse anyway.
-        $reallocated = app(PickCommandService::class)->allocate(['pick_id' => $pickId,
-            'items' => [['reservation_id' => $reservationId, 'quantity' => 2]]], $pick['etag'],
+    public function test_a_second_exception_on_one_line_is_refused_by_the_key(): void
+    {
+        [$orderId, $reservationId, $orderVersion] = $this->order(3);
+        $pick = $this->create($orderId, [['reservation_id' => $reservationId, 'quantity' => 2]], $orderVersion);
+        $pickId = $pick['body']['data']['id'];
+        $lineId = $pick['body']['data']['lines'][0]['pick_pack_line_id'];
+        $first = app(PickCommandService::class)->recordException(['pick_id' => $pickId,
+            'reservation_id' => $reservationId, 'reason' => 'short lot', 'evidence_id' => null], $pick['etag'],
             (string) Str::uuid(), $this->ownerId, '');
 
-        self::assertSame(200, $reallocated['status']);
-        // The first line is still in the answer, reversed, so the assertion names the line that is effective rather than
-        // the first one in id order.
-        $effective = array_values(array_filter($reallocated['body']['data']['lines'],
-            static fn (array $line): bool => $line['status'] === 'allocated'));
-        self::assertCount(1, $effective);
-        self::assertSame(2, $effective[0]['quantity']);
-        self::assertSame(1, DB::table('pick_pack_lines')->where('pick_id', $pickId)->where('status', 'allocated')->count());
-        self::assertSame(2, DB::table('pick_pack_lines')->where('pick_id', $pickId)->count());
+        // The key is built from the line, so the second attempt collides instead of quietly inserting a second row. A
+        // random UUID would have made the unique index unfirable and this guard decoration.
+        try {
+            app(PickCommandService::class)->recordException(['pick_id' => $pickId,
+                'reservation_id' => $reservationId, 'reason' => 'short lot again', 'evidence_id' => null],
+                $first['etag'], (string) Str::uuid(), $this->ownerId, '');
+            self::fail('A second exception on the same line must be refused.');
+        } catch (HttpResponseException|HttpExceptionInterface $refusal) {
+            self::assertInstanceOf(HttpResponseException::class, $refusal);
+            self::assertSame(409, $refusal->getResponse()->getStatusCode());
+            self::assertSame('INVALID_STATE_TRANSITION', $refusal->getResponse()->getData(true)['code'] ?? null);
+        }
+        self::assertSame(1, DB::table('pick_exceptions')->where('pick_pack_line_id', $lineId)->count());
+    }
+
+    public function test_an_unknown_evidence_id_reads_as_absent(): void
+    {
+        [$orderId, $reservationId, $orderVersion] = $this->order(3);
+        $pick = $this->create($orderId, [['reservation_id' => $reservationId, 'quantity' => 2]], $orderVersion);
+
+        // A foreign key would answer this with a 500 for what is a missing input, the same mistake the catalogue's
+        // evidence controller answers with a 404.
+        try {
+            app(PickCommandService::class)->recordException(['pick_id' => $pick['body']['data']['id'],
+                'reservation_id' => $reservationId, 'reason' => 'short lot', 'evidence_id' => '999999999'],
+                $pick['etag'], (string) Str::uuid(), $this->ownerId, '');
+            self::fail('An unknown evidence id must not reach the foreign key.');
+        } catch (HttpResponseException|HttpExceptionInterface $refusal) {
+            self::assertSame(404, $refusal instanceof HttpResponseException
+                ? $refusal->getResponse()->getStatusCode() : $refusal->getStatusCode());
+        }
+        self::assertSame(0, DB::table('pick_exceptions')->count());
     }
 
     public function test_a_reversal_after_handover_is_refused(): void
