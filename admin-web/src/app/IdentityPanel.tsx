@@ -18,6 +18,8 @@ import { BundlesPanel } from "@/features/bundles/BundlesPanel";
 import { DeliveryCoveragePanel } from "@/features/settings/DeliveryCoveragePanel";
 import { AuditEventsPanel } from "@/features/identity/AuditEventsPanel";
 import { StorefrontTextPanel } from "@/features/settings/StorefrontTextPanel";
+import { StorefrontContentPanel } from "@/features/settings/StorefrontContentPanel";
+import { storefrontContentTransport } from "@/features/settings/storefrontContentTransport";
 import { TaxSettingPanel } from "@/features/settings/TaxSettingPanel";
 import { LandedCostsPanel } from "@/features/landedCosts/LandedCostsPanel";
 import { OrdersPanel } from "@/features/orders/OrdersPanel";
@@ -1279,6 +1281,10 @@ export function IdentityPanel() {
               )}
             {/* The owner's own settings: the words the customer reads, and the
                 places he delivers to. Both are reachable from the sidebar. */}
+            <StorefrontContentPanel
+              transport={storefrontContentTransport}
+              onAuthorizationFailure={refresh}
+            />
             <StorefrontTextPanel onAuthorizationFailure={refresh} />
             <DeliveryCoveragePanel onAuthorizationFailure={refresh} />
             <TaxSettingPanel onAuthorizationFailure={refresh} />

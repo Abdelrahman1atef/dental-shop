@@ -93,9 +93,9 @@ it("removes an item and will not add a seventh", async () => {
         ...content,
         trust: [
           ...content.trust,
-          { id: "d", title: "Fourth", subtitle: "" },
-          { id: "e", title: "Fifth", subtitle: "" },
-          { id: "f", title: "Sixth", subtitle: "" },
+          { id: "d", title: "Fourth", subtitle: "Four" },
+          { id: "e", title: "Fifth", subtitle: "Five" },
+          { id: "f", title: "Sixth", subtitle: "Six" },
         ],
       },
       etag: '"content-1"',
@@ -170,4 +170,32 @@ it("names the field it refuses instead of saying invalid", () => {
   expect(markup).toEqual([
     "The hero title contains < or >, which the shop refuses.",
   ]);
+});
+
+it("refuses a trust row the server would refuse before it writes anything", async () => {
+  await english();
+  const port = renderPanel({
+    load: vi.fn(async () => ({
+      data: {
+        ...content,
+        trust: [
+          { id: "a", title: "No minimum order", subtitle: "" },
+          ...content.trust.slice(1),
+        ],
+      },
+      etag: '"content-1"',
+    })),
+  });
+
+  await screen.findAllByLabelText("Title");
+  const save = screen.getByRole("button", {
+    name: "Save the content",
+  }) as HTMLButtonElement;
+  // A row missing its subtitle is a 422 at the server, so the panel stops it here
+  // and names the row rather than sending a write that can only be refused.
+  expect(save.disabled).toBe(true);
+  expect(screen.getByRole("alert").textContent).toContain(
+    "Trust item 1 needs a subtitle.",
+  );
+  expect(port.save).not.toHaveBeenCalled();
 });

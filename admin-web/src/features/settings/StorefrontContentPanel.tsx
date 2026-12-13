@@ -128,6 +128,24 @@ export function contentProblems(
     );
   }
   content.trust.forEach((item, index) => {
+    // The server refuses a row missing either half before it writes anything, so
+    // the panel refuses it here rather than letting a save come back 422.
+    if (item.title.trim() === "") {
+      problems.push(
+        say(
+          `Trust item ${index + 1} needs a title.`,
+          `العنصر ${index + 1} في شريط الثقة يحتاج عنوانًا.`,
+        ),
+      );
+    }
+    if (item.subtitle.trim() === "") {
+      problems.push(
+        say(
+          `Trust item ${index + 1} needs a subtitle.`,
+          `العنصر ${index + 1} في شريط الثقة يحتاج عنوانًا فرعيًا.`,
+        ),
+      );
+    }
     check(
       item.title,
       LIMITS.trustTitle,
