@@ -396,7 +396,7 @@ it("shows no image block at all on a product that carries no image", async () =>
   renderPage();
 
   await screen.findByTestId("product-price");
-  expect(document.querySelectorAll("img")).toHaveLength(0);
+  expect(document.querySelectorAll("main img")).toHaveLength(0);
   expect(document.querySelector(".shop-product-media")).toBeNull();
 });
 

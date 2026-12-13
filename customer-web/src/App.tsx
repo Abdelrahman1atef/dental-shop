@@ -29,6 +29,8 @@ import {
   firebaseConfigured,
 } from "@/features/identity/firebase";
 import { useContext } from "react";
+import { BRAND } from "@/core/brand";
+import { BrandLogo } from "@/core/ui/BrandLogo";
 import { AuthContext, type Customer } from "@/app/providers/AuthContext";
 import { setLogoutPending } from "@/app/providers/AppProviders";
 import { z } from "zod";
@@ -704,10 +706,9 @@ export default function App() {
     <div className="customer-shell">
       <header className="customer-header">
         <div className="brand-lockup">
-          <span className="brand-mark" aria-hidden="true">
-            DS
-          </span>
-          <span>{t("title")}</span>
+          {/* The same slot as the storefront's header, so the account pages carry the same mark
+              and fall back to the same wordmark when the file is not there. */}
+          <BrandLogo src={BRAND.logoFull} variant="full" />
         </div>
         <div className="shop-header-tools">
           <Link className="button-quiet" to="/">

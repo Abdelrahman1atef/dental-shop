@@ -13,10 +13,20 @@ export default function App() {
     <div className="admin-app">
       <header className="admin-topbar">
         <div className="admin-brand">
-          <span className="admin-brand-mark" aria-hidden="true">
-            DS
+          <img
+            className="admin-brand-mark"
+            src="/brand/kelancare-mark.svg"
+            alt=""
+            // The mark is the owner's file; if it is not there the name beside it carries the
+            // brand, which is why this never renders a broken image into the top bar.
+            onError={(event) => {
+              event.currentTarget.style.display = "none";
+            }}
+          />
+          <span className="admin-brand-name">
+            <strong>{t("title")}</strong>
+            <small>{t("tagline")}</small>
           </span>
-          <span>{t("title")}</span>
         </div>
         <div className="admin-topbar-controls">
           <label className="sr-only" htmlFor="admin-language">

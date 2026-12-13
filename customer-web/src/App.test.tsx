@@ -35,7 +35,7 @@ it("starts in Arabic and switches to English with LTR layout", async () => {
       </MemoryRouter>
     </AppProviders>,
   );
-  expect(screen.getByRole("heading").textContent).toBe("متجر مستلزمات الأسنان");
+  expect(screen.getByRole("heading").textContent).toBe("كيلان كير");
   expect(document.documentElement.dir).toBe("rtl");
   expect(screen.getByRole("button", { name: "متابعة" }).className).toContain(
     "button-primary",
@@ -45,5 +45,5 @@ it("starts in Arabic and switches to English with LTR layout", async () => {
   expect(document.activeElement).toBe(screen.getByRole("combobox"));
   fireEvent.change(screen.getByRole("combobox"), { target: { value: "en" } });
   await waitFor(() => expect(document.documentElement.dir).toBe("ltr"));
-  expect(screen.getByRole("heading").textContent).toBe("Dental Shop Egypt");
+  expect(screen.getByRole("heading").textContent).toBe("KelanCare");
 });

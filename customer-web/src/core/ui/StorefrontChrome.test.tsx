@@ -1,4 +1,10 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
@@ -187,4 +193,32 @@ it("reads the owner's words again when the language changes in place", async () 
 
   expect(await screen.findByText("الدفع عند الاستلام متاح")).toBeTruthy();
   expect(asked).toEqual(["en", "ar"]);
+});
+
+/**
+ * The logo slot, both ways.
+ *
+ * The artwork is the owner's and it is still changing, so what has to hold is the slot, not the
+ * file: the mark renders when the file is there, and the wordmark carries the brand when it is
+ * not. A broken file answers onError, which is what a 404 on the image does.
+ */
+it("draws the brand's file when it is there and the wordmark when it is not", async () => {
+  await localization.changeLanguage("en");
+  vi.spyOn(storefrontFrameApi, "text").mockResolvedValue(text() as never);
+  vi.spyOn(storefrontFrameApi, "categories").mockResolvedValue(
+    page([]) as never,
+  );
+
+  renderShell();
+
+  const logo = document.querySelector(".brand-logo-full");
+  expect(logo).not.toBeNull();
+  expect(logo?.getAttribute("src")).toBe("/brand/kelancare-lockup.svg");
+
+  fireEvent.error(logo as Element);
+
+  expect(document.querySelector(".brand-logo-full")).toBeNull();
+  expect(document.querySelector(".brand-fallback")?.textContent).toBe(
+    "KelanCare",
+  );
 });

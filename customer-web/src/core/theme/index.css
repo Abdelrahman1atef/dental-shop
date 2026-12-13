@@ -12,6 +12,17 @@
   --color-warning: #8f5b0c;
   --color-danger: #b3342c;
   --color-info: #2f5fa7;
+  /*
+   * KelanCare's palette, taken from the owner's brand-tokens.css rather than retyped from a
+   * screenshot. Navy is the structure, teal the accent, and the action fill is a darkened teal:
+   * white on the bright teal measures 2.5:1, which the platform flagged, so bright teal stays on
+   * borders, icons and the gradient while filled buttons use #0b7c73.
+   */
+  --color-brand-navy: #0f2a59;
+  --color-brand-teal: #12b6a6;
+  --color-brand-action: #0b7c73;
+  --color-brand-background: #f5f7fa;
+  --color-brand-surface: #e4eaf1;
 }
 
 :root {
@@ -20,8 +31,7 @@
    * Latin; the browser picks per glyph, so a mixed line reads as one family.
    */
   --font-stack:
-    "Plus Jakarta Sans Variable", "Cairo Variable", "Segoe UI", system-ui,
-    sans-serif;
+    "Inter Variable", "Cairo Variable", "Segoe UI", system-ui, sans-serif;
   font-family: var(--font-stack);
   color: #12262e;
   background: #f4f8f8;
@@ -34,11 +44,11 @@
   line-height: 1.6;
   font-weight: 400;
 
-  --ui-primary: #0e6e78;
-  --ui-primary-hover: #0a5961;
-  --ui-background: #f4f8f8;
+  --ui-primary: #0f2a59;
+  --ui-primary-hover: #0a1f44;
+  --ui-background: #f5f7fa;
   --ui-surface: #fff;
-  --ui-ink: #12262e;
+  --ui-ink: #0f2a59;
   --ui-secondary: #3d5159;
   /*
    * Two values deliberately differ from docs/design/UI-01_Design_System_and_Master_Plan_PROPOSED.md:
@@ -51,6 +61,11 @@
   --ui-border: #dde5e8;
   --ui-control-border: #75868e;
   --ui-focus: #75868e;
+  --ui-brand-navy: #0f2a59;
+  --ui-brand-teal: #12b6a6;
+  --ui-brand-action: #0b7c73;
+  --ui-brand-background: #f5f7fa;
+  --ui-brand-surface: #e4eaf1;
 
   /* Four radii and one shadow, as the direction settles them. */
   --radius-pill: 999px;
@@ -127,14 +142,53 @@ textarea:focus-visible {
   color: var(--ui-ink);
   font-weight: 700;
 }
-.brand-mark {
-  display: grid;
-  width: 40px;
+/*
+ * The logo slot. The artwork is the owner's and it is still changing, so the size lives here and
+ * the file comes from the brand module: a new pair lands without touching layout. When the file is
+ * missing the slot falls back to the wordmark, which is the brand in its own type.
+ */
+.brand-logo {
+  display: block;
+  max-width: 100%;
+  object-fit: contain;
+}
+.brand-logo-full {
+  display: block;
+  height: 38px;
+  width: 150px;
+}
+.brand-logo-mark {
+  display: block;
+  width: 38px;
+  height: 38px;
+}
+/* The footer's lockup is knocked out white: the navy name would vanish on the navy footer. */
+.brand-logo-full-light {
+  display: block;
   height: 40px;
-  place-items: center;
-  border-radius: var(--radius-media);
-  background: #e7f3f4;
-  color: var(--ui-primary);
+  width: auto;
+}
+.brand-fallback {
+  font-weight: 800;
+  letter-spacing: 0.2px;
+  color: var(--ui-brand-navy);
+  font-size: 1.05rem;
+}
+.shop-footer-brand .brand-fallback {
+  color: #fff;
+}
+.shop-footer-brand {
+  display: flex;
+  align-items: center;
+}
+@media (max-width: 360px) {
+  .brand-logo-full {
+    height: 32px;
+    width: 127px;
+  }
+  .brand-logo-full-light {
+    height: 34px;
+  }
 }
 .language-control {
   min-height: 48px;
