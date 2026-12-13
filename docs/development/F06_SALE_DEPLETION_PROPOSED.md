@@ -143,22 +143,27 @@ under the owner's standing instruction to settle product questions and record th
    to it exactly as to a tracked one, with no lot to pick and no expiry to honour. This is the case that matters first:
    it is the whole current catalogue, so the untracked path is what stops the shop overselling today, and the tracked
    path adds lot selection and expiry on top of a mechanism that already works.
-3. **One clock, not two.** The hold expires when the buyer's own cancel window closes: the unverified-payment window
-   for a transfer, `self_cancel_until` for cash. While the buyer may still cancel, the stock is held; when that window
-   closes unpaid, the hold lapses and the order stays awaiting payment. No separate fifteen minutes, and nothing
-   proactive is said to the customer, because nothing has changed for them: they have not paid and the order exists.
+3. **The cancel right and the stock hold are two different clocks, and this first answer conflated them.** Corrected
+   the same day. The buyer's cancel right stays exactly as it is: while payment is unverified, which for a transfer
+   has no deadline and for cash is `self_cancel_until`. The stock hold is bounded: `self_cancel_until` for cash, and a
+   payment deadline of 24 hours from placement for a transfer, because an InstaPay or Vodafone Cash transfer is a
+   same-day act and a day is already generous. When the hold lapses the stock is released and the order is untouched:
+   still awaiting payment, still cancellable, and nothing is said to the buyer. If they pay later and the goods are
+   gone, the shop cancels with a refund owed, which is a mechanism that already exists.
+   `orders.payment_due_at` carries the transfer deadline and is never reused for the cash window: one column meaning
+   two things is how the next person gets this wrong.
 4. **`STOCK_INSUFFICIENT` refuses the whole placement.** A partial reservation is worse than a refusal: it leaves the
    buyer with an order the shop cannot fill and no way to tell which line caused it.
 
-### What answer 3 means for a transfer, stated rather than discovered
+### What the two clocks mean in practice
 
-A transfer order carries no deadline today: `self_cancel_until` is written only for cash, and F04-API-004 lets the
-buyer cancel a transfer while `payment_state` is unverified, with no time limit. Under the single-clock rule the hold
-on a transfer therefore lasts until the buyer cancels or the owner confirms the payment. That is a real consequence:
-an abandoned transfer order holds its stock indefinitely, and a popular SKU can go dark in the shop because somebody
-else left a transfer order open. I am not inventing a deadline to fix it, since the rule says not to. If it should be
-bounded, the bound belongs on the unverified-payment window itself, which changes what a transfer order means rather
-than what a hold means.
+| Order | Buyer may cancel until | Stock is held until | When the hold lapses |
+|---|---|---|---|
+| Cash on delivery | `self_cancel_until` (30 minutes) | `self_cancel_until` | stock released, order still `confirmed` and unpaid, buyer told nothing |
+| Transfer | payment is verified, with no deadline | `payment_due_at` (24 hours from placement) | stock released, order still `created` and awaiting payment, buyer told nothing, and still free to cancel |
+
+So a transfer order can sit open for a week and hold nothing after its first day. That is the point of separating the
+two: the shop keeps the buyer's right to cancel, and stops paying for it in stock.
 
 ## The physical delta this needs, and why it is not an edit to S01
 
@@ -173,6 +178,7 @@ controlled delta here rather than by editing the baseline:
 | `stock_balances` new CHECK | `(lot_id IS NULL) = (sku_id IS NOT NULL)` is not needed; instead `C(lot_id IS NULL OR sku_id = (SELECT sku_id FROM lots WHERE id = lot_id))` is not expressible in MySQL, so the rule is enforced in code and by the unique key | the pair is written by one service |
 | `reservations.lot_id` | becomes `NULL`-able, plus `sku_id BIGINT UNSIGNED NOT NULL` and `U(operation_key)` unchanged | a hold on an untracked SKU names the SKU and no lot |
 | `reservations` new index | `I(sku_id,status)` | the in-stock answer and the release both read by SKU |
+| `orders.payment_due_at` | `DATETIME(6) NULL`, written at placement for online orders as placement plus 24 hours | the transfer hold's deadline, kept separate from `self_cancel_until` so one column does not mean two things |
 
 Both nullable-lot columns are a declared schema delta and need their own acceptance, like the `s40` narrowing and the
 `skus.seed_batch` column before them.
