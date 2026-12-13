@@ -169,6 +169,58 @@ final class F14OwnerSettingsGrantMySqlTest extends TestCase
         self::assertSame(2, DB::table('storefront_popular_skus')->count(), 'A refused write changes nothing.');
     }
 
+    public function test_an_untracked_sku_reads_its_stock_from_the_one_balance_row(): void
+    {
+        $this->owner();
+        // An untracked SKU carries no lot: its stock is the aggregate balance row with a
+        // null lot_id (#134). A row that read "available" from the price alone would offer
+        // what the shop cannot hand over, which is what this case holds.
+        $sku = $this->untrackedSku(0);
+        $etag = (string) $this->exchange('GET', self::BASE.'/settings/storefront-text')->assertOk()
+            ->headers->get('ETag');
+
+        $saved = $this->savePopular($etag, 'manual',
+            [['sku_public_id' => $sku['sku_public_id'], 'sku_code' => $sku['sku_code']]])->assertOk();
+        self::assertSame('sold_out', $saved->json('data.popular.skus.0.state'));
+
+        DB::table('stock_balances')->where('sku_id', $sku['id'])->whereNull('lot_id')
+            ->update(['released_qty' => 12]);
+        self::assertSame('available', $this->exchange('GET', self::BASE.'/settings/storefront-text')
+            ->assertOk()->json('data.popular.skus.0.state'));
+    }
+
+    /** @return array{sku_public_id:string,sku_code:string,id:string} */
+    private function untrackedSku(int $released): array
+    {
+        $publicId = (string) Str::ulid();
+        $code = 'UNT-'.strtoupper(bin2hex(random_bytes(3)));
+        DB::table('skus')->insert(['public_id' => $publicId, 'sku_code' => $code,
+            'category_id' => $this->category(), 'name_ar' => 'صنف', 'name_en' => 'Synthetic untracked',
+            'description_ar' => null, 'description_en' => null, 'brand' => null, 'shade' => null,
+            'pack_variant' => 'box', 'pack_units' => null, 'tracking_mode' => 'untracked',
+            'expiry_required' => false, 'min_remaining_days' => null, 'low_stock_threshold' => null,
+            'near_expiry_days' => null, 'publication_status' => 'published', 'current_price' => '90.00',
+            'currency' => 'EGP', 'version' => 1, 'seed_batch' => 'test-batch',
+            'created_at' => now(), 'updated_at' => now()]);
+        $id = (string) DB::table('skus')->where('public_id', $publicId)->value('id');
+        DB::table('stock_balances')->insert(['created_at' => now(), 'updated_at' => now(), 'sku_id' => $id,
+            'lot_id' => null, 'released_qty' => $released, 'quarantine_qty' => 0, 'blocked_qty' => 0,
+            'reserved_qty' => 0, 'version' => 1]);
+
+        return ['sku_public_id' => $publicId, 'sku_code' => $code, 'id' => $id];
+    }
+
+    private function category(): string
+    {
+        // Read back from the row: an explicit id above the signed range in another test
+        // leaves AUTO_INCREMENT saturated, and insertGetId's cast then answers a wrong id.
+        $name = 'Synthetic-'.strtoupper(bin2hex(random_bytes(4)));
+        DB::table('categories')->insert(['name_ar' => 'تصنيف', 'name_en' => $name, 'parent_id' => null,
+            'active' => true, 'version' => 1, 'created_at' => now(), 'updated_at' => now()]);
+
+        return (string) DB::table('categories')->where('name_en', $name)->value('id');
+    }
+
     /** @param list<array{sku_public_id:string,sku_code:string}> $skus */
     private function savePopular(string $etag, string $mode, array $skus): TestResponse
     {
@@ -182,10 +234,7 @@ final class F14OwnerSettingsGrantMySqlTest extends TestCase
         // Read the id back rather than trusting insertGetId's answer: AdminIdentityMySqlTest
         // inserts a category at an explicit id above the signed range, AUTO_INCREMENT is not
         // rolled back with its transaction, so the next generated id saturates in the cast.
-        $categoryName = 'Synthetic-'.strtoupper(bin2hex(random_bytes(4)));
-        DB::table('categories')->insert(['name_ar' => 'تصنيف', 'name_en' => $categoryName,
-            'parent_id' => null, 'active' => true, 'version' => 1, 'created_at' => now(), 'updated_at' => now()]);
-        $category = (string) DB::table('categories')->where('name_en', $categoryName)->value('id');
+        $category = $this->category();
         $picked = [];
         foreach ([1, 2] as $index) {
             $publicId = (string) Str::ulid();
