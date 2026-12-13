@@ -5,10 +5,11 @@ Date: 2026-12-13. Source: the owner's app chat with Instinct, message
 
 > اه تمام فى دول
 
-That message answers the two questions put to him at 21:32:43 EET in the same thread:
+That message answers the two questions put to him at 21:32:43 EET in the same thread
+(`chatevent-01M9RE99W70000000000000000`), quoted here exactly as stored:
 
 > 1. حسابات الموظفين تبدأ من غير أي صلاحيات، وندّي كل واحد صلاحيات شغله بس، وصلاحيات الإدارة الحساسة تفضل ليك لوحدك؟ أنا أرشح كدا.
-> 2. مين يراجع سجل الأمان كل يوم، ولو ظهر نشاط مريب يوصله إزاي وأول واحد يتبلّغ؟
+> 2. مين يراجع سجل الأمان كل يوم، ولو ظهر نشاط مريب مين يتبلّغ الأول وبإيه؟ أرشح تبقى أنت، في قناة خاصة تختارها.
 
 He accepted both recommendations. What that settles, and what it does not:
 
@@ -36,9 +37,12 @@ the main agent on 2026-12-13 21:35 EET. It is recorded here as the agent's decis
 
 ## 2. DEP-038 — the daily security review (F14-API-018..021)
 
-**Decided by the owner.** He is the daily reviewer of the security log and the first recipient of anything
-suspicious, delivered to his app chat with Instinct. No other recipients, and no escalation chain beyond
-him.
+**Decided by the owner.** He is the daily reviewer of the security log and the first person told about
+anything suspicious. No other recipients, and no escalation chain beyond him.
+
+**Filled by the agent.** The channel — his app chat with Instinct — is the agent's fill, not his words: the
+question he answered named "a private channel you choose", and the app chat is the private channel already
+in place. If he wants another one, it replaces this without changing the record's shape.
 
 **Consequence.** F14-API-018..021 can be built with the owner as the only reviewer, under the `PERM-20`
 scope he already holds. The escalation record fixes its target to the owner and carries a delivery state.

@@ -1373,10 +1373,10 @@ final class AdminIdentityMySqlTest extends TestCase
         self::assertSame([], array_values(array_intersect($this->ownerCodes(), $withheld)),
             'The withheld codes are still granted, so this refusal would prove nothing: '.$method.' '.$path);
         $response = $this->exchange($method, $path, $body, $headers)->assertForbidden();
-        // mfaRequired() answers 403 as well, so a bare status would pass even when the session's proof had
-        // lapsed, and this test would then prove nothing about the grant gate.
-        self::assertNotSame('MFA_REQUIRED', $response->json('code'),
-            'A 403 must not be a stale-MFA refusal: '.$method.' '.$path);
+        // ApiExceptionRenderer answers a plain 403 with FORBIDDEN and only a CSRF failure with CSRF_FAILED, so
+        // the positive code excludes both an MFA refusal and a request that never reached the gate.
+        self::assertSame('FORBIDDEN', $response->json('code'),
+            'The refusal must be the grant, not MFA or CSRF: '.$method.' '.$path);
     }
 
     private function owner(): array

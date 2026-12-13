@@ -35,7 +35,6 @@ DECLARED_DELTAS = {
     "development/F04_BUYER_CANCEL_CONTROLLED_DELTA_PROPOSED.md": "DR-F04-CANCEL-001",
     "development/F14_TAX_SETTING_PROPOSED.md": "DR-PRC-PAY-001",
     "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md": "DR-PAY-COD-001",
-    "development/F14_SECURITY_REVIEW_DELTA_PROPOSED.md": "ingressevent-01M9REBSKRTE9FGR1WZDY0WG8Y",
 }
 for record in records:
     if "controlledSource" in record:
