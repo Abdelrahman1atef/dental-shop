@@ -20,6 +20,8 @@
             <file>tests/Feature/DevLoginMySqlTest.php</file>
             <file>tests/Feature/DistributorConcurrencyMySqlTest.php</file>
             <file>tests/Feature/F14OwnerSettingsGrantMySqlTest.php</file>
+            <file>tests/Feature/F05PickGrantMySqlTest.php</file>
+            <file>tests/Feature/F05PickMySqlTest.php</file>
             <file>tests/Feature/F14TaxSettingMySqlTest.php</file>
         </testsuite>
         <testsuite name="MySqlCatalog">

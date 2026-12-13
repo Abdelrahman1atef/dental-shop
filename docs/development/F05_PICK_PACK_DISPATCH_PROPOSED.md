@@ -22,6 +22,12 @@ consumer, and its row says so in the words "consume reserved/physical atomically
 - No `picks`, `pick_lines` or `shipments` table, no `/admin/picks` route, and no `Pick` or `Shipment` projection.
 - The nine approved operation rows `F05-API-001` through `F05-API-009`, which are the contract this slice implements.
 
+The operation rows name their permission `PERM-13`, and that permission has no code in this codebase yet. The codes
+this slice adds are `PERM-F05-PICK-READ` and `PERM-F05-PICK-WRITE`, named the way every other feature's permissions are
+named, and `PERM-13` denotes them: one permission with one code, not two identifiers for the same thing. They are
+provisioned by a grant migration that applies `AdminIdentity::PICKING`, the same constant `bootstrap()` merges for a
+fresh install, so the install path and the upgrade path cannot drift.
+
 ## The state machine, and the one place the contract and the schema disagree
 
 The pick has `picking`, `packed`, `validated`, and `exception` as a side state that pauses it. `exception` is

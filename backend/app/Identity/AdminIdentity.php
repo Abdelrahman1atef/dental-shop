@@ -46,6 +46,18 @@ final class AdminIdentity
     public const PUBLISHING = ['F02-API-015', 'F02-API-016'];
 
     /**
+     * Picking, packing and dispatch: the physical side of a sale.
+     *
+     * The operation rows for F05 name `PERM-13`. This is the code that permission denotes in this codebase, named the
+     * way every other feature's permissions are, so the operation index and the code point at one permission rather
+     * than at two identifiers for the same thing. The operation ids are here as well because a role has to carry both
+     * the operation it calls and the permission behind it, and a fresh install and an existing owner must get the
+     * same list.
+     */
+    public const PICKING = ['PERM-F05-PICK-READ', 'PERM-F05-PICK-WRITE',
+        'F05-API-001', 'F05-API-002', 'F05-API-003'];
+
+    /**
      * The distributor register and the bundle drafts, the two admin surfaces a shipped screen calls.
      *
      * A freshly provisioned owner gets these from bootstrap(), and the grant migration names this same
@@ -505,7 +517,8 @@ final class AdminIdentity
                     Schema::hasTable('admin_settings') ? self::TAX_SETTING : [],
                     Schema::hasColumn('skus', 'seed_batch') ? self::SEED_PRICE : [],
                     Schema::hasTable('distributors') && Schema::hasTable('bundles') ? self::REGISTER_AND_BUNDLE : [],
-                    Schema::hasColumn('skus', 'publication_status') ? self::PUBLISHING : [])),
+                    Schema::hasColumn('skus', 'publication_status') ? self::PUBLISHING : [],
+                    Schema::hasTable('picks') ? self::PICKING : [])),
             ]);
             DB::table('admin_role_assignments')->insert($timestamps + [
                 'admin_user_id' => $id, 'role_id' => $role, 'assigned_by' => $id, 'assigned_at' => now(),
