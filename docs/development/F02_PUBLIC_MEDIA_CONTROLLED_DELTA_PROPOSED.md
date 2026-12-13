@@ -19,6 +19,12 @@ Public by flag, so it reads no customer session. It serves the same private obje
 (`F02-API-026`) serves, with the same sniffing and the same dimension bounds: a file that is not a JPEG
 or a PNG, or one whose dimensions no browser should decode, is refused as `503` rather than served.
 
+**Those objects are the re-encoded copy, not the original upload.** Every `media` upload goes through
+`CatalogUploadProcessor::reencodeImage`, which decodes the source and writes a fresh JPEG or PNG from the
+pixel buffer, so EXIF, ICC and every ancillary chunk are gone before the object is stored, and the scan runs
+before the store. What this route serves has therefore already been stripped and already passed a scanner.
+The decision record is DR-F02-MEDIA-001.
+
 **What a stranger may see is decided by one rule.** `publication_status = 'published'`. A draft, a SKU
 under review and a disabled SKU all answer `404`, not `403`, for the reason the detail route already
 answers that way: a visitor has no business learning that an unpublished product exists. A media row
@@ -47,7 +53,8 @@ a picture without a second call. Its detail answer still carries the variants, e
 
 ## The pack line the card leads with
 
-`Product` gains `pack_variants`: the distinct pack lines of its **published** variants, in variant order,
+`Product` gains `pack_variants` in its DTO at S02 line 99 as well as in the projection: the distinct pack
+lines of its **published** variants, in variant order,
 each one the bilingual string `skus.pack_variant` already stores (`علبة 100 / box of 100`). No second
 shape is invented for it and nothing is translated again.
 

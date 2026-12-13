@@ -451,6 +451,20 @@ final class F02PublicCatalogMySqlTest extends TestCase
             ->assertStatus(304);
     }
 
+    public function test_a_stored_object_that_is_not_an_image_is_not_served(): void
+    {
+        $category = $this->category('Not pictures', true);
+        $sku = $this->sku($category, ['name_en' => 'Broken photo']);
+        $media = $this->storedImage($sku, 0, 'broken');
+        // The key says .png and the row is a legitimate published image; the bytes are text, which is
+        // what a corrupt or hostile object looks like once it is past the upload rules.
+        Storage::disk('catalog_private')->put(
+            (string) DB::table('sku_media')->where('id', $media)->value('storage_key'),
+            'not an image at all');
+
+        $this->get(self::BASE.'/skus/'.$sku.'/images/'.$media)->assertStatus(503);
+    }
+
     public function test_the_image_of_an_unpublished_sku_is_a_404(): void
     {
         $category = $this->category('Hidden pictures', true);

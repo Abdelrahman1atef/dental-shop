@@ -162,9 +162,10 @@ final class PublicCatalogProjection
      * grid shows. There is no primary flag and no reorder: the order the owner set is the order, and
      * a second field saying "this one is first" would be a second thing to keep in step.
      *
-     * The URL is built here rather than stored. The client accepts an absolute http(s) URL or a path
-     * rooted at the site and drops anything else without failing the parse, so a storage key or a
-     * scheme-relative path would leave a product with no picture and no error to show for it.
+     * The URL is built here rather than stored. The client loads two forms, an absolute http(s) URL or a
+     * path rooted at the site, and drops a picture whose source is anything else rather than failing the
+     * page, so a storage key or a scheme-relative path would leave that product with no picture and no
+     * error to show for it. The form is asserted here and in the test so the drop stays a last resort.
      *
      * @param  list<string>  $skuIds
      * @return array<string,list<array<string,mixed>>>
