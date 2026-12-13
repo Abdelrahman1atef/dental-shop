@@ -855,7 +855,7 @@ export default function App() {
               <p className="page-title" role="heading" aria-level={1}>
                 {t("title")}
               </p>
-              <p className="auth-flow-title">
+              <p>
                 {mode === "complete"
                   ? text.complete
                   : mode === "register"
