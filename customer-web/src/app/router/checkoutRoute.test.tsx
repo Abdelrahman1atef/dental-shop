@@ -96,3 +96,58 @@ it("follows the cart's checkout action to the checkout screen", async () => {
   expect(screen.queryByText("This page is not here")).toBeNull();
   expect(window.location.pathname).toBe("/checkout");
 });
+
+/**
+ * The deep link, without the cart in front of it.
+ *
+ * A buyer who reloads on /checkout, or follows a shared link, arrives with no click behind them.
+ * If the route is removed, renamed or moved behind a guard, the heading is not there and this
+ * fails; the reviewer reported it landing on the catalogue, so this pins the route itself.
+ */
+it("opens the checkout screen from a cold deep link", async () => {
+  await localization.changeLanguage("en");
+  server.use(
+    http.get("*/api/v1/me", () =>
+      HttpResponse.json(
+        {
+          status: false,
+          message: "Unauthenticated",
+          code: "UNAUTHENTICATED",
+          data: null,
+        },
+        { status: 401 },
+      ),
+    ),
+  );
+  vi.spyOn(cartApi, "read").mockResolvedValue({
+    status: 200,
+    body: {
+      status: true,
+      message: "",
+      data: {
+        id: "5",
+        version: 3,
+        items: [],
+        subtotal: "0.00",
+      },
+    },
+    etag: '"v3-cart"',
+  } as never);
+  vi.spyOn(deliveryAreasApi, "list").mockResolvedValue({
+    status: 200,
+    body: { status: true, message: "", data: [] },
+  } as never);
+
+  window.history.pushState({}, "", "/checkout");
+  render(
+    <AppProviders>
+      <AppRouter />
+    </AppProviders>,
+  );
+
+  expect(
+    await screen.findByRole("heading", { name: "Checkout", level: 1 }),
+  ).toBeTruthy();
+  expect(screen.queryByText("This page is not here")).toBeNull();
+  expect(window.location.pathname).toBe("/checkout");
+});
