@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Catalog\CatalogPrivateStorage;
 use App\Identity\AdminIdentity;
 use App\Settings\StorefrontContentDefaults;
 use App\Settings\StorefrontTextProjection;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\Group;
@@ -211,6 +213,35 @@ final class F03StorefrontTextMySqlTest extends TestCase
             'is_enabled' => true, 'sort_order' => 1, 'qr_evidence_id' => $qrId]])->assertOk();
         self::assertArrayNotHasKey('qr', $this->option('instapay'));
     }
+
+    public function test_a_real_qr_comes_back_as_its_bytes_and_type(): void
+    {
+        $ownerId = $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041',
+            'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
+        // A real PNG on the same private disk the catalogue's images live on: the read decodes what is stored, so a
+        // document row pointing at nothing would pass a test that only checked the row.
+        config(['filesystems.disks.catalog_private.root' => storage_path('framework/testing/payment-qr-media')]);
+        Storage::forgetDisk('catalog_private');
+        app(CatalogPrivateStorage::class)->bindProfile();
+        $key = 'media/'.Str::random(48).'.png';
+        $png = base64_decode(self::PNG, true);
+        Storage::disk('catalog_private')->put($key, $png);
+        $qrId = (string) DB::table('document_evidence')->insertGetId(['created_at' => now(), 'storage_key' => $key,
+            'sha256' => hash('sha256', (string) $png), 'mime_type' => 'image/png', 'byte_size' => strlen((string) $png),
+            'document_type' => 'payment_qr', 'original_name' => 'qr.png', 'provided_by_admin_id' => $ownerId,
+            'provided_by_customer_id' => null, 'source_label' => 'synthetic']);
+        $this->writeText(['payment_option' => ['code' => 'instapay', 'destination' => 'atef@instapay',
+            'is_enabled' => true, 'sort_order' => 1, 'qr_evidence_id' => $qrId]])->assertOk();
+
+        $qr = $this->option('instapay')['qr'] ?? null;
+        self::assertIsArray($qr);
+        self::assertSame('image/png', $qr['mime_type']);
+        self::assertSame($png, base64_decode($qr['base64'], true),
+            'The storefront must render the stored image itself, not something that merely decodes.');
+    }
+
+    // The one-pixel PNG the catalogue's own media fixture stores, so this test exercises the same decode path.
+    private const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8AAAwAB/AF/1wAAAABJRU5ErkJggg==';
 
     /** @return array<string, mixed> the customer's view of one option */
     private function option(string $code): array
