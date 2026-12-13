@@ -361,7 +361,7 @@ export function CatalogPage() {
                       {price ?? t("Price on request", "السعر عند الطلب")}
                     </span>
                     {previous !== null && (
-                      <>
+                      <span className="shop-price-comparison">
                         {" "}
                         <s
                           dir="ltr"
@@ -372,8 +372,10 @@ export function CatalogPage() {
                         >
                           {previous}
                         </s>{" "}
-                        <span className="shop-badge">{t("Sale", "خصم")}</span>
-                      </>
+                        <span className="shop-badge shop-badge-sale">
+                          {t("Sale", "خصم")}
+                        </span>
+                      </span>
                     )}
                   </p>
                   {action.kind === "add" ? (

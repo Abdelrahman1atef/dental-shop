@@ -236,7 +236,7 @@ export function ProductPage({
               {price ?? t("Price on request", "السعر عند الطلب")}
             </span>
             {previous !== null && (
-              <>
+              <span className="shop-price-comparison">
                 {" "}
                 <s
                   dir="ltr"
@@ -247,8 +247,10 @@ export function ProductPage({
                 >
                   {previous}
                 </s>{" "}
-                <span className="shop-badge">{t("Sale", "خصم")}</span>
-              </>
+                <span className="shop-badge shop-badge-sale">
+                  {t("Sale", "خصم")}
+                </span>
+              </span>
             )}
           </p>
           {selected === undefined && axes.length > 0 && (
