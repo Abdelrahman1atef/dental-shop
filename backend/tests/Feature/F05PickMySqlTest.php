@@ -39,11 +39,12 @@ final class F05PickMySqlTest extends TestCase
         DB::beginTransaction();
         app(AdminIdentity::class)->bootstrap('pick-'.Str::lower(Str::random(8)), 'Synthetic Picking Owner', self::PASSWORD);
         $this->ownerId = (string) DB::table('admin_owner_bootstrap')->where('marker', 1)->value('owner_id');
-        $this->customerId = (string) DB::table('customers')->insertGetId(['public_id' => (string) Str::ulid(),
-            'firebase_project_id' => 'synthetic-project', 'firebase_uid' => 'uid-'.Str::random(12),
-            'email' => Str::lower(Str::random(10)).'@example.test', 'mobile' => '01022322742',
+        $uid = 'uid-'.Str::random(12);
+        DB::table('customers')->insert(['public_id' => (string) Str::ulid(), 'firebase_project_id' => 'synthetic-project',
+            'firebase_uid' => $uid, 'email' => Str::lower(Str::random(10)).'@example.test', 'mobile' => '01022322742',
             'status' => 'active', 'version' => 1, 'auth_version' => 1,
             'created_at' => now(), 'updated_at' => now()]);
+        $this->customerId = (string) DB::table('customers')->where('firebase_uid', $uid)->value('id');
     }
 
     protected function tearDown(): void
@@ -149,30 +150,40 @@ final class F05PickMySqlTest extends TestCase
     private function order(int $quantity): array
     {
         $now = Carbon::now();
-        $categoryId = (string) DB::table('categories')->insertGetId(['name_ar' => 'تصنيف', 'name_en' => 'Category',
+        // Ids are read back by a value this fixture just wrote rather than taken from `insertGetId`, because a nested
+        // transaction with a schema probe inside it can leave the connection's last-insert id unusable, and a fixture
+        // that depends on it fails in a way that looks like a product bug.
+        $categoryName = 'Category-'.Str::upper(Str::random(10));
+        DB::table('categories')->insert(['name_ar' => 'تصنيف', 'name_en' => $categoryName,
             'active' => true, 'version' => 1, 'created_at' => $now, 'updated_at' => $now]);
-        $sku = (string) DB::table('skus')->insertGetId(['category_id' => $categoryId,
-            'sku_code' => 'SKU-'.Str::upper(Str::random(8)), 'public_id' => (string) Str::ulid(),
-            'name_ar' => 'منتج', 'name_en' => 'Product', 'pack_variant' => 'box', 'tracking_mode' => 'untracked',
-            'expiry_required' => false, 'publication_status' => 'published', 'current_price' => '100.00',
-            'currency' => 'EGP', 'version' => 1, 'created_at' => $now, 'updated_at' => $now]);
+        $categoryId = (string) DB::table('categories')->where('name_en', $categoryName)->value('id');
+        $skuCode = 'SKU-'.Str::upper(Str::random(8));
+        DB::table('skus')->insert(['category_id' => $categoryId, 'sku_code' => $skuCode,
+            'public_id' => (string) Str::ulid(), 'name_ar' => 'منتج', 'name_en' => 'Product',
+            'pack_variant' => 'box', 'tracking_mode' => 'untracked', 'expiry_required' => false,
+            'publication_status' => 'published', 'current_price' => '100.00', 'currency' => 'EGP', 'version' => 1,
+            'created_at' => $now, 'updated_at' => $now]);
+        $sku = (string) DB::table('skus')->where('sku_code', $skuCode)->value('id');
         DB::table('stock_balances')->insert(['created_at' => $now, 'updated_at' => $now, 'sku_id' => $sku,
             'lot_id' => null, 'released_qty' => 10, 'quarantine_qty' => 0, 'blocked_qty' => 0, 'reserved_qty' => 0,
             'version' => 1]);
-        $cartId = (string) DB::table('carts')->insertGetId(['created_at' => $now, 'updated_at' => $now,
+        DB::table('carts')->insert(['created_at' => $now, 'updated_at' => $now,
             'customer_id' => $this->customerId, 'state' => 'ordered', 'version' => 1]);
-        $orderId = (string) DB::table('orders')->insertGetId(['created_at' => $now, 'updated_at' => $now,
-            'order_number' => 'ORD-'.strtoupper((string) Str::ulid()), 'public_id' => (string) Str::ulid(),
-            'customer_id' => $this->customerId, 'cart_id' => $cartId, 'payment_method' => 'online',
-            'order_state' => 'confirmed', 'payment_state' => 'paid', 'delivery_state' => 'not_dispatched',
-            'subtotal' => '200.00', 'discount_total' => '0.00', 'grand_total' => '200.00', 'currency' => 'EGP',
-            'price_assent_hash' => hash('sha256', 'synthetic'), 'price_assented_at' => $now,
-            'current_revision' => 1, 'version' => 1]);
-        $lineId = (string) DB::table('order_lines')->insertGetId(['created_at' => $now, 'order_id' => $orderId,
-            'sku_id' => $sku, 'line_key' => (string) Str::ulid(), 'revision' => 1,
-            'sku_code_snapshot' => 'SKU', 'name_ar_snapshot' => 'منتج', 'name_en_snapshot' => 'Product',
-            'pack_snapshot' => 'box', 'quantity' => $quantity, 'unit_price' => '100.00', 'discount_amount' => '0.00',
-            'line_total' => '200.00']);
+        $cartId = (string) DB::table('carts')->where('customer_id', $this->customerId)->orderByDesc('id')->value('id');
+        $orderNumber = 'ORD-'.strtoupper((string) Str::ulid());
+        DB::table('orders')->insert(['created_at' => $now, 'updated_at' => $now, 'order_number' => $orderNumber,
+            'public_id' => (string) Str::ulid(), 'customer_id' => $this->customerId, 'cart_id' => $cartId,
+            'payment_method' => 'online', 'order_state' => 'confirmed', 'payment_state' => 'paid',
+            'delivery_state' => 'not_dispatched', 'subtotal' => '200.00', 'discount_total' => '0.00',
+            'grand_total' => '200.00', 'currency' => 'EGP', 'price_assent_hash' => hash('sha256', 'synthetic'),
+            'price_assented_at' => $now, 'current_revision' => 1, 'version' => 1]);
+        $orderId = (string) DB::table('orders')->where('order_number', $orderNumber)->value('id');
+        $lineKey = (string) Str::ulid();
+        DB::table('order_lines')->insert(['created_at' => $now, 'order_id' => $orderId, 'sku_id' => $sku,
+            'line_key' => $lineKey, 'revision' => 1, 'sku_code_snapshot' => 'SKU', 'name_ar_snapshot' => 'منتج',
+            'name_en_snapshot' => 'Product', 'pack_snapshot' => 'box', 'quantity' => $quantity,
+            'unit_price' => '100.00', 'discount_amount' => '0.00', 'line_total' => '200.00']);
+        $lineId = (string) DB::table('order_lines')->where('line_key', $lineKey)->value('id');
         app(StockReservationService::class)->reserve($orderId, [
             ['order_line_id' => $lineId, 'sku_id' => $sku, 'quantity' => $quantity],
         ], $now->copy()->addMinutes(15)->toDateTimeString());
