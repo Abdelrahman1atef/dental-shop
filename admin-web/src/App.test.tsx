@@ -70,7 +70,9 @@ it("renders the workspace without the build-time flag, and only asks a visitor t
   expect(screen.getByRole("region", { name: /admin identity/i })).toBeTruthy();
   expect(screen.getByRole("option", { name: /sign in/i })).toBeTruthy();
 
-  // Nothing behind the session is shown to someone who has not signed in.
+  // Nothing behind the session is shown to someone who has not signed in. The
+  // draft catalog names its region, so that one is asked for by name; the orders
+  // panel does not, so it is asked for by the heading it renders. Both can fail.
   expect(screen.queryByRole("region", { name: /draft catalog/i })).toBeNull();
-  expect(screen.queryByRole("region", { name: /^orders$/i })).toBeNull();
+  expect(screen.queryByRole("heading", { name: /^orders$/i })).toBeNull();
 });
