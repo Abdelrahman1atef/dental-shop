@@ -273,8 +273,10 @@ it("offers the owner no way to cancel an order", async () => {
   );
 
   await screen.findByText(/Samir Fathy/);
+  // The projection offers no cancel on this order, so the panel shows none: the
+  // command would refuse a state the projection already called terminal.
   expect(screen.queryByRole("button", { name: /cancel/i })).toBeNull();
-  expect(screen.getByText(/cancelling is not offered here/i)).toBeTruthy();
+  expect(screen.queryByLabelText(/why this order is cancelled/i)).toBeNull();
 });
 
 it("keeps the owner's commands off a staff session", async () => {
@@ -434,5 +436,208 @@ it("says an order has no screenshot rather than showing a failure", async () => 
 
   expect(
     await screen.findByText(/no payment screenshot was uploaded/i),
+  ).toBeTruthy();
+});
+
+/** Answers the cancel the way the endpoint does: the AdminOrder after the change. */
+function cancelAnswers(after: AdminOrder) {
+  const seen: Array<{
+    id: string;
+    key: string;
+    ifMatch: string;
+    reason: string;
+  }> = [];
+  vi.spyOn(ordersApi, "cancel").mockImplementation(
+    async (idValue, key, ifMatch, reason) => {
+      seen.push({ id: idValue, key, ifMatch, reason });
+      return {
+        status: 200,
+        body: { status: true, message: "", data: after },
+        etag: `"order-${after.id}-v${after.version}"`,
+      } as never;
+    },
+  );
+
+  return seen;
+}
+
+it("cancels an unverified order for free, with the version it read and the reason it recorded", async () => {
+  await english();
+  vi.spyOn(ordersApi, "list").mockImplementation(endpoint(all) as never);
+  vi.spyOn(ordersApi, "order").mockResolvedValue({
+    status: 200,
+    body: {
+      status: true,
+      message: "",
+      data: order({
+        id: "7",
+        payment_state: "unpaid",
+        allowed_actions: ["cancel"],
+      }),
+    },
+    etag: '"order-7-v1"',
+  } as never);
+  const seen = cancelAnswers(
+    order({
+      id: "7",
+      order_state: "cancelled",
+      payment_state: "unpaid",
+      version: 2,
+      allowed_actions: [],
+    }),
+  );
+
+  render(<OrdersPanel owner />);
+  fireEvent.click(
+    (await screen.findAllByRole("button", { name: /open order/i }))[2]!,
+  );
+  await screen.findByText(/Samir Fathy/);
+
+  // Before he commits, the panel says which of the two cancels this is.
+  expect(
+    screen.getByText(/cancelling is free and no refund is recorded/i),
+  ).toBeTruthy();
+  expect(screen.queryByText(/records a refund you owe/i)).toBeNull();
+
+  const button = screen.getByRole("button", {
+    name: "Cancel this order",
+  }) as HTMLButtonElement;
+  expect(button.disabled).toBe(true);
+
+  fireEvent.change(screen.getByLabelText(/why this order is cancelled/i), {
+    target: { value: "  customer changed their mind  " },
+  });
+  expect(button.disabled).toBe(false);
+  fireEvent.click(button);
+
+  expect(await screen.findByText("Order cancelled.")).toBeTruthy();
+  expect(seen).toHaveLength(1);
+  expect(seen[0].id).toBe("7");
+  expect(seen[0].ifMatch).toBe('"order-7-v1"');
+  expect(seen[0].reason).toBe("customer changed their mind");
+  expect(seen[0].key).toMatch(
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+  );
+});
+
+it("says a verified payment leaves a refund owed, and names the order total as what is owed", async () => {
+  await english();
+  vi.spyOn(ordersApi, "list").mockImplementation(endpoint(all) as never);
+  vi.spyOn(ordersApi, "order").mockResolvedValue({
+    status: 200,
+    body: {
+      status: true,
+      message: "",
+      data: order({
+        id: "11",
+        payment_state: "paid",
+        order_state: "confirmed",
+        grand_total: "220.00",
+        allowed_actions: ["cancel"],
+      }),
+    },
+    etag: '"order-11-v1"',
+  } as never);
+  cancelAnswers(
+    order({
+      id: "11",
+      payment_state: "paid",
+      order_state: "cancelled",
+      refund_state: "owed",
+      grand_total: "220.00",
+      version: 2,
+      allowed_actions: [],
+    }),
+  );
+
+  render(<OrdersPanel owner />);
+  fireEvent.click(
+    (await screen.findAllByRole("button", { name: /open order/i }))[2]!,
+  );
+  await screen.findByText(/Samir Fathy/);
+
+  expect(screen.getByText(/cancelling records a refund you owe/i)).toBeTruthy();
+  expect(screen.queryByText(/cancelling is free/i)).toBeNull();
+  expect(screen.getAllByText(/order total/i).length).toBeGreaterThan(0);
+
+  fireEvent.change(screen.getByLabelText(/why this order is cancelled/i), {
+    target: { value: "paid twice" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Cancel this order" }));
+
+  expect(await screen.findByText("Order cancelled.")).toBeTruthy();
+  // The refund is a debt he settles by hand, so it stays on the order after it.
+  const refund = screen.getByText(/Owed, settled by hand/).closest("dd")!;
+  // The amount is the order total, named as the order total: the projection
+  // carries no separate refund number and the panel invents none.
+  expect(refund.textContent).toContain("order total");
+  expect(refund.textContent).toContain("220.00 EGP");
+});
+
+it("keeps the cancel shut when the order was read without a version", async () => {
+  await english();
+  vi.spyOn(ordersApi, "list").mockImplementation(endpoint(all) as never);
+  const cancelSpy = vi.spyOn(ordersApi, "cancel");
+  vi.spyOn(ordersApi, "order").mockResolvedValue({
+    status: 200,
+    body: {
+      status: true,
+      message: "",
+      data: order({ id: "7", allowed_actions: ["cancel"] }),
+    },
+  } as never);
+
+  render(<OrdersPanel owner />);
+  fireEvent.click(
+    (await screen.findAllByRole("button", { name: /open order/i }))[2]!,
+  );
+  await screen.findByText(/Samir Fathy/);
+
+  fireEvent.change(screen.getByLabelText(/why this order is cancelled/i), {
+    target: { value: "duplicate" },
+  });
+
+  const button = screen.getByRole("button", {
+    name: "Cancel this order",
+  }) as HTMLButtonElement;
+  expect(button.disabled).toBe(true);
+  expect(screen.getByRole("alert").textContent).toMatch(
+    /read without a version/i,
+  );
+  fireEvent.click(button);
+  expect(cancelSpy).not.toHaveBeenCalled();
+});
+
+it("says nothing was cancelled when the order moved since it was read", async () => {
+  await english();
+  vi.spyOn(ordersApi, "list").mockImplementation(endpoint(all) as never);
+  vi.spyOn(ordersApi, "order").mockResolvedValue({
+    status: 200,
+    body: {
+      status: true,
+      message: "",
+      data: order({ id: "7", allowed_actions: ["cancel"] }),
+    },
+    etag: '"order-7-v1"',
+  } as never);
+  vi.spyOn(ordersApi, "cancel").mockRejectedValue(
+    new ApiError("http", "POST", 412),
+  );
+
+  render(<OrdersPanel owner />);
+  fireEvent.click(
+    (await screen.findAllByRole("button", { name: /open order/i }))[2]!,
+  );
+  await screen.findByText(/Samir Fathy/);
+
+  fireEvent.change(screen.getByLabelText(/why this order is cancelled/i), {
+    target: { value: "duplicate" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Cancel this order" }));
+
+  expect(await screen.findByText(/nothing was cancelled/i)).toBeTruthy();
+  // The order still offers the cancel, because it was not cancelled.
+  expect(
+    screen.getByRole("button", { name: "Cancel this order" }),
   ).toBeTruthy();
 });
