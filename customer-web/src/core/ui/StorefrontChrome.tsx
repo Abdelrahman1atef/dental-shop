@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { ShopShell } from "./ShopShell";
 import {
   storefrontFrameApi,
@@ -15,13 +16,16 @@ import {
  * fetching it.
  */
 export function StorefrontChrome({ children }: { children: ReactNode }) {
+  const { i18n } = useTranslation();
   const [text, setText] = useState<ShellText | null>(null);
   const [categories, setCategories] = useState<ShellCategory[]>([]);
 
+  // The language is a dependency, not a value read once: switching it in place has to
+  // fetch the owner's words again, or the bar and the footer stay in the old one.
+  const locale = i18n.resolvedLanguage === "en" ? "en" : ("ar" as "ar" | "en");
+
   useEffect(() => {
     const controller = new AbortController();
-    const locale =
-      document.documentElement.lang === "en" ? "en" : ("ar" as "ar" | "en");
 
     storefrontFrameApi
       .text(locale, controller.signal)
@@ -33,7 +37,7 @@ export function StorefrontChrome({ children }: { children: ReactNode }) {
       .catch(() => setCategories([]));
 
     return () => controller.abort();
-  }, []);
+  }, [locale]);
 
   return (
     <ShopShell

@@ -154,3 +154,37 @@ it("reads the bar over the wire, with the locale as a parameter", async () => {
   expect(asked!.pathname).toBe("/api/v1/checkout/storefront-text");
   expect(asked!.searchParams.get("locale")).toBe("en");
 });
+
+it("reads the owner's words again when the language changes in place", async () => {
+  await localization.changeLanguage("en");
+  const asked: string[] = [];
+  const bar = (notice: string) => ({
+    status: true,
+    message: "",
+    data: {
+      refund_policy: "",
+      content: {
+        topbar: { phone: "", hours: "", notice },
+        footer: { note: "" },
+      },
+    },
+  });
+  server.use(
+    http.get("*/api/v1/checkout/storefront-text", ({ request }) => {
+      const locale = new URL(request.url).searchParams.get("locale") ?? "";
+      asked.push(locale);
+      return HttpResponse.json(
+        bar(locale === "en" ? "Cash on delivery" : "الدفع عند الاستلام متاح"),
+      );
+    }),
+    http.get("*/api/v1/catalog/categories", () => HttpResponse.json(page([]))),
+  );
+
+  renderShell();
+  expect(await screen.findByText("Cash on delivery")).toBeTruthy();
+
+  await localization.changeLanguage("ar");
+
+  expect(await screen.findByText("الدفع عند الاستلام متاح")).toBeTruthy();
+  expect(asked).toEqual(["en", "ar"]);
+});

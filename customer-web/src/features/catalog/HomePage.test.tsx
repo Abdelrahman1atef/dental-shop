@@ -301,3 +301,43 @@ it("offers the choice instead of an add when the product has several variants", 
   expect(detail).not.toHaveBeenCalled();
   expect(onAddToCart).not.toHaveBeenCalled();
 });
+
+it("offers no add under a sold-out badge, and says so in the cart's own words", async () => {
+  await english();
+  quietCatalogue();
+  vi.spyOn(catalogApi, "products").mockResolvedValue(
+    envelope([
+      productRow({ id: "5", variant_count: 1, in_stock: false }),
+    ]) as never,
+  );
+  const detail = vi.spyOn(catalogApi, "product");
+  const onAddToCart = renderPage();
+
+  const blocked = await screen.findByRole("button", {
+    name: /Out of stock|غير متوفر/,
+  });
+  expect((blocked as HTMLButtonElement).disabled).toBe(true);
+  expect(
+    screen.queryByRole("button", { name: /Add to cart|أضف إلى السلة/ }),
+  ).toBeNull();
+  expect(detail).not.toHaveBeenCalled();
+  expect(onAddToCart).not.toHaveBeenCalled();
+});
+
+it("says a found code is sold out rather than that it could not be checked", async () => {
+  await english();
+  quietCatalogue();
+  vi.spyOn(catalogApi, "skus").mockResolvedValue(
+    envelope([skuRow({ id: "11", in_stock: false })]) as never,
+  );
+  const onAddToCart = renderPage();
+
+  fireEvent.change(screen.getAllByLabelText(/كود الصنف|Item code/)[0], {
+    target: { value: "GLV-NIT-M" },
+  });
+  fireEvent.click(screen.getAllByRole("button", { name: /أضف|^Add$/ })[0]);
+
+  expect(await screen.findByText(/out of stock|غير متوفر/)).toBeTruthy();
+  expect(screen.queryByText(/could not be checked|تعذر التحقق/)).toBeNull();
+  expect(onAddToCart).not.toHaveBeenCalled();
+});

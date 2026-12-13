@@ -9,7 +9,12 @@ import {
   type ProductQuery,
   type StorefrontText,
 } from "./catalogApi";
-import { availability, packLabel, priceLabel } from "./presentation";
+import {
+  availability,
+  cartAction,
+  packLabel,
+  priceLabel,
+} from "./presentation";
 
 /**
  * The front page: what the shop is, the two ways in, and the catalogue itself.
@@ -24,7 +29,9 @@ const QUICK_ROWS = 3;
 
 type Row = { code: string; quantity: string };
 
-type RowState = { status: "idle" | "adding" | "added" | "missing" | "failed" };
+type RowState = {
+  status: "idle" | "adding" | "added" | "missing" | "unavailable" | "failed";
+};
 
 export function HomePage({
   onAddToCart,
@@ -110,6 +117,13 @@ export function HomePage({
         const match = result.body.data[0];
         if (match === undefined || result.body.pagination.total === 0) {
           mark(index, "missing");
+          return;
+        }
+        // The code was found, so "no such item" is the wrong sentence and so is
+        // "could not be checked". Whether it can go in the cart is the cart's own
+        // rule, and it says why in words this row reuses rather than re-invents.
+        if (cartAction(match).kind === "blocked") {
+          mark(index, "unavailable");
           return;
         }
         // The quantity he typed is the point of the row; dropping it would add one
@@ -229,6 +243,13 @@ export function HomePage({
                   {t("No item has that code.", "لا يوجد صنف بهذا الكود.")}
                 </p>
               )}
+              {rowState[index].status === "unavailable" && (
+                <p className="shop-quick-error" role="alert">
+                  {/* The catalogue only carries rows the shop can sell, so the one
+                      reachable reason a found code is blocked is that it is sold out. */}
+                  {t("That code is out of stock.", "هذا الكود غير متوفر.")}
+                </p>
+              )}
               {rowState[index].status === "failed" && (
                 <p className="shop-quick-error" role="alert">
                   {t(
@@ -292,6 +313,7 @@ export function HomePage({
           <ul className="shop-grid">
             {products.map((row) => {
               const stock = availability(row);
+              const action = cartAction(row);
               const packs = [
                 ...new Set(
                   row.pack_variants
@@ -334,7 +356,17 @@ export function HomePage({
                   <p className="shop-card-price">
                     {priceLabel(row.price_from, row.price_to, ar)}
                   </p>
-                  {row.variant_count === 1 ? (
+                  {row.variant_count === 1 && action.kind === "blocked" ? (
+                    <button
+                      className="button-secondary shop-card-action"
+                      type="button"
+                      disabled
+                    >
+                      {/* The badge above already says which kind of blocked this is,
+                          and the words are the cart's own, so the two cannot drift. */}
+                      {t(action.label[0], action.label[1])}
+                    </button>
+                  ) : row.variant_count === 1 ? (
                     <button
                       className="button-primary shop-card-action"
                       type="button"
@@ -347,7 +379,7 @@ export function HomePage({
                           ? t("Added", "تمت الإضافة")
                           : cardState[row.id] === "failed"
                             ? t("Try again", "تعذر، حاول ثانية")
-                            : t("Add to cart", "أضف إلى السلة")}
+                            : t(action.label[0], action.label[1])}
                     </button>
                   ) : (
                     <Link
