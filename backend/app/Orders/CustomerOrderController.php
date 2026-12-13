@@ -78,10 +78,12 @@ final class CustomerOrderController
     }
 
     /**
-     * F04-API-024, the buyer's own cancel.
+     * F04-API-004, the buyer's own cancel.
      *
-     * The body is empty and the intent headers are exact: a cancel carries no reason, because the buyer's
-     * reason is not the shop's record, and the idempotency key is the only header it may carry.
+     * The approved request is `{reason?:s500|null}`: the reason is optional and is recorded on the audit row,
+     * because what the buyer says when withdrawing is the only account of it there will ever be. `If-Match`
+     * carries the order's version so a cancel races a change instead of overwriting one, and
+     * `Idempotency-Key` is required so a retry cannot cancel twice.
      */
     public function cancel(Request $request, string $orderId): Response
     {

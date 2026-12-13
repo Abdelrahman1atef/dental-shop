@@ -20,8 +20,10 @@ Guards, stated here because the contract table has four cells and no room for th
 session authorizes it and the row is scoped to that customer, so somebody else's order answers the same 404
 as one that does not exist; `If-Match` carries the order's version, so a cancel races a change rather than
 overwriting it; the order must be at `created` or `confirmed`; `payment_state = 'paid'` refuses with
-`PAYMENT_VERIFIED_OWNER_ONLY`, because once the money is in the shop's hands the decision is the owner's;
-`Idempotency-Key` is required; the audit row records the customer as the actor, `refund_state: none` and
+`OWNER_APPROVAL_REQUIRED`, because once the money is in the shop's hands the decision is the owner's;
+`payment_state = 'review_required'` refuses with `INVALID_STATE_TRANSITION`, because someone is looking at a
+proof that did not add up and withdrawing the order would destroy the evidence of what the buyer submitted;
+`failed` and `unknown` are cancellable, since neither is a settled payment; `Idempotency-Key` is required; the audit row records the customer as the actor, `refund_state: none` and
 `stock_released: false`, which is what happened rather than what a later slice will do. FR-ORD-001; PERM-03.
 
 ## The one place this reads the approved row narrowly, and why
@@ -31,7 +33,9 @@ delivery order alone, and the decision record is the later, reasoned authority f
 transfer order the predicate is the unverified payment by itself, because the shop is holding nothing and
 the buyer should not be punished for the shop's delay by a wall clock. So the window is enforced for cash on
 delivery, where it is what stops a cancel after the parcel is packed, and a transfer order is bounded by
-`payment_state` instead. The refusal is `CANCEL_WINDOW_CLOSED`, the code the approved row names.
+`payment_state` instead. The refusal is `CANCEL_WINDOW_CLOSED`, the code the approved row names, and the
+window **fails closed**: a null `self_cancel_until` refuses rather than reading as open-ended, because
+placement always writes one and a missing one is not a record placement produced.
 
 ## What it does not decide
 

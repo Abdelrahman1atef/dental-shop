@@ -127,8 +127,57 @@ final class F04CustomerOrderReadMySqlTest extends TestCase
     {
         $order = $this->order($this->customerId, 'ORD-CANCEL-2', ['payment_state' => 'paid']);
 
-        $this->cancel($order, 1)->assertStatus(409)->assertJsonPath('code', 'PAYMENT_VERIFIED_OWNER_ONLY');
+        $this->cancel($order, 1)->assertStatus(409)->assertJsonPath('code', 'OWNER_APPROVAL_REQUIRED');
         self::assertSame('confirmed', DB::table('orders')->where('id', $order)->value('order_state'));
+    }
+
+    public function test_a_payment_under_review_cannot_be_withdrawn_by_the_buyer(): void
+    {
+        // The proof did not add up and someone is looking at it. Withdrawing the order here would destroy
+        // the evidence of what the buyer submitted, so the state refuses and the review finishes first.
+        $order = $this->order($this->customerId, 'ORD-CANCEL-8', [
+            'order_state' => 'created', 'payment_state' => 'review_required', 'payment_method' => 'online']);
+
+        $this->cancel($order, 1)->assertStatus(409)->assertJsonPath('code', 'INVALID_STATE_TRANSITION');
+        self::assertSame('created', DB::table('orders')->where('id', $order)->value('order_state'));
+    }
+
+    public function test_a_failed_or_unknown_payment_is_still_cancellable(): void
+    {
+        foreach (['failed', 'unknown'] as $state) {
+            $order = $this->order($this->customerId, 'ORD-CANCEL-'.$state, [
+                'order_state' => 'created', 'payment_state' => $state, 'payment_method' => 'online']);
+            $this->cancel($order, 1)->assertOk();
+        }
+    }
+
+    public function test_a_missing_cash_window_is_closed_rather_than_open_ended(): void
+    {
+        // Placement always writes self_cancel_until, so a null one is a record that is not what placement
+        // writes; reading it as open-ended is how a missing value becomes a cancel after the parcel is packed.
+        $order = $this->order($this->customerId, 'ORD-CANCEL-9', [
+            'order_state' => 'created', 'self_cancel_until' => null]);
+
+        $this->cancel($order, 1)->assertStatus(409)->assertJsonPath('code', 'CANCEL_WINDOW_CLOSED');
+    }
+
+    public function test_a_cancelled_order_cannot_be_cancelled_again_under_a_fresh_key(): void
+    {
+        $order = $this->order($this->customerId, 'ORD-CANCEL-10', ['order_state' => 'created']);
+        $this->cancel($order, 1)->assertOk();
+        // Cancellation is terminal, and a new key is a new request: it must not reopen or re-cancel.
+        $this->cancel($order, 2)->assertStatus(409)->assertJsonPath('code', 'INVALID_STATE_TRANSITION');
+        self::assertSame(1, DB::table('audit_events')->where('event_type', 'orders.cancelled_by_customer')
+            ->where('subject_id', $order)->count());
+    }
+
+    public function test_an_order_past_confirmed_refuses_the_buyers_cancel(): void
+    {
+        foreach (['picking', 'packed', 'handed_to_carrier', 'delivered'] as $state) {
+            $order = $this->order($this->customerId, 'ORD-CANCEL-'.$state, ['order_state' => $state]);
+            $this->cancel($order, 1)->assertStatus(409)->assertJsonPath('code', 'INVALID_STATE_TRANSITION');
+            self::assertSame($state, DB::table('orders')->where('id', $order)->value('order_state'));
+        }
     }
 
     public function test_a_cash_on_delivery_order_stops_being_cancellable_when_its_window_closes(): void

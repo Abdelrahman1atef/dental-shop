@@ -41,11 +41,25 @@ final class CustomerOrderService
                     if (! in_array($order->order_state, ['created', 'confirmed'], true)) {
                         self::refuse(409, 'INVALID_STATE_TRANSITION');
                     }
+                    // No money is settled and nothing is in dispute, so the buyer may withdraw. Two states
+                    // refuse, for two different reasons. `paid` means the shop holds the money, so giving it
+                    // back is the owner's decision, and the code says so. `review_required` means somebody is
+                    // looking at a proof that did not add up: letting the order be withdrawn at that moment
+                    // destroys the evidence of what the buyer submitted, so the state refuses and the review
+                    // finishes first. `failed` and `unknown` are cancellable like `unpaid`, because neither is
+                    // a settled payment.
                     if ($order->payment_state === 'paid') {
-                        self::refuse(409, 'PAYMENT_VERIFIED_OWNER_ONLY');
+                        self::refuse(409, 'OWNER_APPROVAL_REQUIRED');
                     }
-                    if ($order->payment_method === 'cod' && $order->self_cancel_until !== null
-                        && now()->greaterThan(Carbon::parse((string) $order->self_cancel_until))) {
+                    if ($order->payment_state === 'review_required') {
+                        self::refuse(409, 'INVALID_STATE_TRANSITION');
+                    }
+                    // The cash window fails closed. Placement always writes `self_cancel_until`, so a null one
+                    // is not "no window" but a record that is not what placement writes, and reading it as
+                    // open-ended is how a missing value turns into a cancel after the parcel is packed.
+                    if ($order->payment_method === 'cod'
+                        && ($order->self_cancel_until === null
+                            || now()->greaterThan(Carbon::parse((string) $order->self_cancel_until)))) {
                         self::refuse(409, 'CANCEL_WINDOW_CLOSED');
                     }
                     DB::table('orders')->where('id', $order->id)->update([
