@@ -151,6 +151,61 @@ final class F05PackDispatchMySqlTest extends TestCase
         self::assertSame(0, DB::table('stock_movements')->count());
     }
 
+    public function test_a_partial_handover_is_refused_and_changes_nothing(): void
+    {
+        [$orderId, $reservationId, $orderVersion] = $this->order(3);
+        [$pickId, $orderTag] = $this->packedAndValidated($orderId, $reservationId, $orderVersion);
+        // The box is short: the pick says two where the hold says three. Pack would have refused this, so the state is
+        // forced to reach the dispatch guard that exists for it - a handover that carries less than the order.
+        DB::table('pick_pack_lines')->where('pick_id', $pickId)->update(['quantity' => 2]);
+        $balanceBefore = (int) DB::table('stock_balances')->where('sku_id',
+            DB::table('reservations')->where('id', $reservationId)->value('sku_id'))->value('released_qty');
+
+        try {
+            app(PickCommandService::class)->dispatch(['order_id' => $orderId, 'carrier_code' => 'aramex',
+                'carrier_reference' => 'AWB-PART', 'handover_at' => now()->subMinute()->format('Y-m-d H:i:s.u'),
+                'evidence_id' => $this->evidence($this->ownerId)], $orderTag, (string) Str::uuid(), $this->ownerId, '');
+            self::fail('A handover that carries less than the order must be refused.');
+        } catch (HttpResponseException|HttpExceptionInterface $refusal) {
+            self::assertInstanceOf(HttpResponseException::class, $refusal);
+            self::assertSame('INVALID_STATE_TRANSITION', $refusal->getResponse()->getData(true)['code'] ?? null);
+        }
+        self::assertSame(0, DB::table('shipments')->count());
+        self::assertSame(0, DB::table('stock_movements')->count());
+        self::assertSame('held', DB::table('reservations')->where('id', $reservationId)->value('status'));
+        self::assertSame($balanceBefore, (int) DB::table('stock_balances')->where('sku_id',
+            DB::table('reservations')->where('id', $reservationId)->value('sku_id'))->value('released_qty'));
+    }
+
+    public function test_dispatch_without_handover_evidence_is_refused_before_any_write(): void
+    {
+        [$orderId, $reservationId, $orderVersion] = $this->order(3);
+        [, $orderTag] = $this->packedAndValidated($orderId, $reservationId, $orderVersion);
+        // A document that exists, is staged by this admin, and is not a handover: a product photo would otherwise be
+        // attachable as the record that a box left the shop.
+        $photo = (string) DB::table('document_evidence')->insertGetId(['created_at' => now(),
+            'storage_key' => 'catalog/photo/'.Str::uuid(), 'sha256' => hash('sha256', 'photo'),
+            'mime_type' => 'image/png', 'byte_size' => 8, 'document_type' => 'catalog_product_evidence',
+            'original_name' => 'photo.png', 'provided_by_admin_id' => $this->ownerId, 'provided_by_customer_id' => null,
+            'source_label' => 'synthetic']);
+
+        foreach ([$photo, '999999999'] as $bad) {
+            try {
+                app(PickCommandService::class)->dispatch(['order_id' => $orderId, 'carrier_code' => 'aramex',
+                    'carrier_reference' => 'AWB-NOEV', 'handover_at' => now()->subMinute()->format('Y-m-d H:i:s.u'),
+                    'evidence_id' => $bad], $orderTag, (string) Str::uuid(), $this->ownerId, '');
+                self::fail('Dispatch must not accept '.$bad.' as handover evidence.');
+            } catch (HttpResponseException|HttpExceptionInterface $refusal) {
+                self::assertInstanceOf(HttpResponseException::class, $refusal);
+                self::assertSame(422, $refusal->getResponse()->getStatusCode());
+                self::assertSame('VALIDATION_ERROR', $refusal->getResponse()->getData(true)['code'] ?? null);
+            }
+        }
+        self::assertSame(0, DB::table('shipments')->count());
+        self::assertSame(0, DB::table('stock_movements')->count());
+        self::assertSame('held', DB::table('reservations')->where('id', $reservationId)->value('status'));
+    }
+
     /** @return array{0: string, 1: string} the pick id and the order's current tag */
     private function packedAndValidated(string $orderId, string $reservationId, int $orderVersion): array
     {

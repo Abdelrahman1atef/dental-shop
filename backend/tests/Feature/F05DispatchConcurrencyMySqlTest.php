@@ -181,9 +181,11 @@ final class F05DispatchConcurrencyMySqlTest extends TestCase
         try {
             $this->waitForMarkers($barrierPath, count($requests));
         } catch (\Throwable $exception) {
+            // A barrier that never fires usually means a worker was refused before it touched the order, so the failure
+            // carries what the workers answered instead of only the timeout.
             file_put_contents($barrierPath.DIRECTORY_SEPARATOR.'release', 'release', LOCK_EX);
-            $this->collect($processes, $pipes, $input, $barrierPath);
-            throw $exception;
+            $answers = $this->collect($processes, $pipes, $input, $barrierPath);
+            $this->fail($exception->getMessage().' Worker answers: '.json_encode($answers, JSON_THROW_ON_ERROR));
         }
         // Both workers are inside their transaction and waiting on the order row before either is released.
         file_put_contents($barrierPath.DIRECTORY_SEPARATOR.'release', 'release', LOCK_EX);

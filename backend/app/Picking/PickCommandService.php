@@ -294,6 +294,14 @@ final class PickCommandService
         if ((string) $pick->status !== 'picking') {
             $this->error(409, 'INVALID_STATE_TRANSITION');
         }
+        // The order row is the serialization point this slice uses everywhere else, and pack is a write to the order:
+        // without the lock a cancel landing between the read and the update is overwritten by a pick that no longer has
+        // an order to pack.
+        $order = DB::table('orders')->where('id', $pick->order_id)->lockForUpdate()->first();
+        abort_unless($order !== null, 404);
+        if ((string) $order->order_state !== 'picking') {
+            $this->error(409, 'INVALID_STATE_TRANSITION');
+        }
         $this->assertComplete($pick);
         DB::table('picks')->where('id', $pick->id)->update(['status' => 'packed', 'packed_at' => now(),
             'version' => (int) $pick->version + 1, 'updated_at' => now()]);
@@ -351,11 +359,16 @@ final class PickCommandService
         if (DB::table('pick_exceptions')->where('pick_id', $pick->id)->whereIn('pick_pack_line_id', $allocatedIds)->exists()) {
             $this->error(409, 'INVALID_STATE_TRANSITION');
         }
-        $reservations = DB::table('reservations')->where('order_id', $pick->order_id)->where('status', 'held')
-            ->orderBy('id')->get();
+        // Every reservation the order has, not only the held ones: an order whose holds were half released would
+        // otherwise pack, and then never dispatch, because dispatch requires all of them to be held.
+        $reservations = DB::table('reservations')->where('order_id', $pick->order_id)->orderBy('id')->get();
         if ($reservations->isEmpty()) {
-            // Nothing is held any more: the sweep gave the stock back, and there is nothing left to pack.
             $this->error(409, 'HOLD_EXPIRED');
+        }
+        foreach ($reservations as $reservation) {
+            if ((string) $reservation->status !== 'held') {
+                $this->error(409, 'HOLD_EXPIRED');
+            }
         }
         foreach ($reservations as $reservation) {
             $allocated = (int) DB::table('pick_pack_lines')->where('pick_id', $pick->id)
@@ -404,7 +417,7 @@ final class PickCommandService
         if ($pick === null || (string) $pick->status !== 'validated') {
             $this->error(409, 'INVALID_STATE_TRANSITION');
         }
-        $this->assertEvidence($input['evidence_id']);
+        $this->assertHandoverEvidence($input['evidence_id'], $actorId);
 
         $reservations = DB::table('reservations')->where('order_id', $order->id)->orderBy('id')->lockForUpdate()->get();
         if ($reservations->isEmpty()) {
@@ -423,6 +436,12 @@ final class PickCommandService
             $this->error(409, 'INVALID_STATE_TRANSITION');
         }
 
+        // Every balance this handover will touch, locked before anything is written and in the order
+        // `eligibleBalances()` takes them. Locking one row at a time inside the loop would let two dispatches of
+        // different orders that share two lots take them in opposite orders, which is the deadlock the transaction
+        // section of the design exists to prevent; a retry makes that survivable, not correct.
+        $balances = $this->lockBalances($reservations->pluck('sku_id')->unique()->values()->all());
+
         DB::table('shipments')->insert(['created_at' => now(), 'order_id' => (string) $order->id,
             'carrier_code' => $input['carrier_code'], 'carrier_reference' => $input['carrier_reference'],
             'handover_at' => $input['handover_at'], 'evidence_id' => $input['evidence_id'],
@@ -430,7 +449,7 @@ final class PickCommandService
         $shipmentId = (string) DB::scalar('SELECT CAST(LAST_INSERT_ID() AS CHAR)');
 
         foreach ($reservations as $reservation) {
-            $this->consume($reservation, $shipmentId, $actorId);
+            $this->consume($reservation, $balances, $shipmentId, $actorId);
             DB::table('reservations')->where('id', $reservation->id)->update(['status' => 'consumed',
                 'consumed_at' => now(), 'updated_at' => now()]);
         }
@@ -452,12 +471,46 @@ final class PickCommandService
      * The balance row is locked in the order `eligibleBalances()` takes them, so a dispatch and a placement cannot hold
      * the same two lots in opposite orders.
      */
-    private function consume(object $reservation, string $shipmentId, string $actorId): void
+    /**
+     * The balance rows these SKUs can be taken from, locked in the order the placement path takes them.
+     *
+     * The `CASE` is not decoration: without it a lot with no expiry date sorts first instead of last, so a dispatch and
+     * a placement would take the same two lots in opposite orders.
+     *
+     * @param  list<string>  $skuIds
+     * @return array<string, object> keyed by "sku:lot"
+     */
+    private function lockBalances(array $skuIds): array
     {
-        $balance = DB::table('stock_balances')->where('sku_id', $reservation->sku_id)
-            ->where('lot_id', $reservation->lot_id)
-            ->orderBy('lot_id')->orderBy('id')->lockForUpdate()->first();
-        abort_unless($balance !== null, 409);
+        $ids = DB::table('stock_balances')
+            ->leftJoin('lots', 'lots.id', '=', 'stock_balances.lot_id')
+            ->whereIn('stock_balances.sku_id', $skuIds)
+            ->orderByRaw('CASE WHEN lots.expiry_date IS NULL THEN 1 ELSE 0 END')
+            ->orderBy('lots.expiry_date')->orderBy('stock_balances.lot_id')->orderBy('stock_balances.id')
+            ->pluck('stock_balances.id')->all();
+        $locked = [];
+        foreach ($ids as $id) {
+            $row = DB::table('stock_balances')->where('id', $id)->lockForUpdate()->first();
+            if ($row !== null) {
+                $locked[(string) $row->sku_id.':'.($row->lot_id === null ? '' : (string) $row->lot_id)] = $row;
+            }
+        }
+
+        return $locked;
+    }
+
+    /**
+     * @param  array<string, object>  $balances  the rows locked by lockBalances()
+     */
+    private function consume(object $reservation, array $balances, string $shipmentId, string $actorId): void
+    {
+        $key = (string) $reservation->sku_id.':'.($reservation->lot_id === null ? '' : (string) $reservation->lot_id);
+        $balance = $balances[$key] ?? null;
+        if ($balance === null) {
+            // A hold that names a balance row which is gone cannot be consumed, and this is a state problem rather than
+            // a bare 409: the refusal has to carry the S02 envelope like every other one.
+            $this->error(409, 'INVALID_STATE_TRANSITION');
+        }
         $quantity = (int) $reservation->quantity;
         if ((int) $balance->released_qty < $quantity || (int) $balance->reserved_qty < $quantity) {
             $this->error(409, 'ALLOCATION_EXCEEDED');
@@ -485,7 +538,25 @@ final class PickCommandService
         if ($evidenceId === null) {
             return;
         }
-        abort_unless(DB::table('document_evidence')->where('id', $evidenceId)->exists(), 404);
+        if (! DB::table('document_evidence')->where('id', $evidenceId)->exists()) {
+            $this->error(422, 'VALIDATION_ERROR');
+        }
+    }
+
+    /**
+     * The handover evidence, which is the only record that a box actually left with somebody.
+     *
+     * Three things have to hold, and existence is the least of them: the document must be a `dispatch_handover`, it must
+     * have been staged by this admin, and it must still be there. A product photo that happens to have an id would
+     * otherwise be attachable as proof of a handover that never happened.
+     */
+    private function assertHandoverEvidence(string $evidenceId, string $actorId): void
+    {
+        $evidence = DB::table('document_evidence')->where('id', $evidenceId)->first();
+        if ($evidence === null || (string) $evidence->document_type !== 'dispatch_handover'
+            || (string) $evidence->provided_by_admin_id !== $actorId) {
+            $this->error(422, 'VALIDATION_ERROR');
+        }
     }
 
     /**
