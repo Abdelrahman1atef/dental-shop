@@ -6,7 +6,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "docs/audit"))
 
-from source_lines import INDEX, stale, unreferenced  # noqa: E402
+from source_lines import (  # noqa: E402
+    INDEX,
+    UNCHECKED_DELTAS,
+    contract_drift,
+    contract_rows,
+    contract_rows_in,
+    deltas_without_contract_table,
+    stale,
+    unreferenced,
+)
 
 
 class OperationSourceLineTests(unittest.TestCase):
@@ -31,6 +40,72 @@ class OperationSourceLineTests(unittest.TestCase):
         right = {"operations": [{"operationId": "F14-API-043", "method": "PATCH",
             "path": "/admin/prices/seed", "controlledSource": delta}]}
         self.assertEqual([], unreferenced(right))
+
+
+    def test_an_index_row_that_contradicts_its_delta_table_is_reported(self):
+        # The check that would have caught a stale request text merging quietly: the
+        # delta states the contract, and the index has to agree with it.
+        delta = "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md"
+        agreed = {"operations": [{"operationId": "F14-API-043", "method": "PATCH", "path": "/admin/prices/seed",
+            "request": "`{sku_id:id,price:money,reason:s200}`", "response": "`SeedPrice` — 200",
+            "controlledSource": delta}]}
+        self.assertEqual([], contract_drift(agreed))
+
+        drifted = {"operations": [{"operationId": "F14-API-043", "method": "PATCH", "path": "/admin/prices/seed",
+            "request": "`{sku_id:decimal,price:money,reason:s200}`", "response": "`SeedPrice` — 200",
+            "controlledSource": delta}]}
+        self.assertEqual([("F14-API-043", "request", "`{sku_id:decimal,price:money,reason:s200}`",
+            "`{sku_id:id,price:money,reason:s200}`")], contract_drift(drifted))
+
+        wrong_path = {"operations": [{"operationId": "F14-API-043", "method": "PATCH", "path": "/admin/prices/seed-price",
+            "request": "`{sku_id:id,price:money,reason:s200}`", "response": "`SeedPrice` — 200",
+            "controlledSource": delta}]}
+        self.assertEqual([("F14-API-043", "path", "/admin/prices/seed-price", "/admin/prices/seed")],
+            contract_drift(wrong_path))
+
+
+    def test_a_pipe_inside_a_cell_stays_inside_it(self):
+        # The escaped pipe is the reason this parser exists in the shape it does. Read
+        # as a separator, F14-API-042's request cell became six cells and the row was
+        # dropped without a word, which is exactly how a drifting row passed.
+        delta = "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md"
+        rows = contract_rows(delta)
+        self.assertEqual(12, len(rows), "every row of the F03 contract table must be read")
+        stated = (
+            "`{payment_option:{code,destination?,instructions?,is_enabled?,sort_order?}}"
+            " | {refund_policy:s8000}` — exactly one of the two, never both"
+        )
+        self.assertEqual(stated, rows["F14-API-042"]["request"])
+
+    def test_a_contract_row_that_cannot_be_read_stops_the_run(self):
+        # A row the parser cannot read is a broken document, not a row to skip: skipping
+        # is how a table reports eleven rows out of twelve and calls itself green.
+        six_cells = (
+            "| Operation | Method | Path | Request | Response |\n"
+            "| --- | --- | --- | --- | --- |\n"
+            "| `F99-API-001` | POST | /x | `{a:b | c:d}` | `Thing` — 200 |\n"
+        )
+        with self.assertRaises(ValueError) as raised:
+            contract_rows_in(six_cells, "development/TEST.md")
+        self.assertIn("6 cells", str(raised.exception))
+        self.assertIn("development/TEST.md:3", str(raised.exception))
+
+        no_boundary = (
+            "| Operation | Method | Path | Request | Response |\n"
+            "| --- | --- | --- | --- | --- |\n"
+            "| `F99-API-001` | POST | /x | `{a:b}` | `Thing` — 200\n"
+        )
+        with self.assertRaises(ValueError) as raised:
+            contract_rows_in(no_boundary, "development/TEST.md")
+        self.assertIn("cell boundary", str(raised.exception))
+
+    def test_the_deltas_without_a_contract_table_are_pinned(self):
+        # The list is the seven deltas still stating their contract in prose. Pinned, a
+        # new delta without a table fails; a table added to one of the seven has to be
+        # removed from the list in the same commit, so the count can only fall.
+        index = json.loads(INDEX.read_text(encoding="utf-8"))
+        self.assertEqual(sorted(UNCHECKED_DELTAS), deltas_without_contract_table(index))
+        self.assertEqual(7, len(UNCHECKED_DELTAS))
 
 
 if __name__ == "__main__":

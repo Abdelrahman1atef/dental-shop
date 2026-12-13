@@ -141,3 +141,110 @@ def unreferenced(index: dict) -> list[tuple[str, str, str]]:
             found.append((operation, record["method"], record["path"]))
 
     return found
+
+
+# The header a controlled delta uses for its machine-readable contract table.
+CONTRACT_HEADER = "| Operation | Method | Path | Request | Response |"
+UNSTATED = "—"
+CELLS = 5
+# A cell cannot hold a bare pipe, so a cell that needs one writes `\|`. Splitting on
+# every pipe is what silently turned one row into six cells and let a drifting row
+# pass: the split has to respect the escape, and the cell has to be unescaped after.
+PIPE = re.compile(r"(?<!\\)\|")
+
+
+def contract_rows_in(text: str, where: str) -> dict[str, dict[str, str]]:
+    """The contract table in one document's text, or nothing if it has none.
+
+    `where` names the document in any error, because a row this cannot read is a
+    broken document and not a row to skip.
+    """
+    lines = text.splitlines()
+    rows: dict[str, dict[str, str]] = {}
+    for index, line in enumerate(lines):
+        if line.strip() != CONTRACT_HEADER:
+            continue
+        for offset, row in enumerate(lines[index + 2:], index + 3):
+            if not row.startswith("|"):
+                break
+            stripped = row.strip()
+            # A row ends in a pipe that is not itself escaped; a trailing `\|` is a
+            # cell whose last character is a pipe.
+            if not stripped.endswith("|") or stripped.endswith("\\|"):
+                raise ValueError(f"{where}:{offset}: a contract row must end with a cell boundary, not {stripped[-12:]!r}")
+            cells = [cell.replace("\\|", "|").strip() for cell in PIPE.split(stripped[1:-1])]
+            if len(cells) != CELLS:
+                raise ValueError(
+                    f"{where}:{offset}: this contract row has {len(cells)} cells, not {CELLS}, so the "
+                    "table it belongs to cannot be read. An unescaped pipe inside a cell ends that cell "
+                    "early; write it as \\| to keep it in the cell."
+                )
+            operation = cells[0].strip("`")
+            rows[operation] = {"method": cells[1], "path": cells[2], "request": cells[3], "response": cells[4]}
+
+    return rows
+
+
+def contract_rows(relative: str) -> dict[str, dict[str, str]]:
+    """The per-operation contract a delta states in its table, if it has one.
+
+    The table is the only part of a delta a machine can compare field by field, so
+    it is where the index is held to the document. A cell reading an em dash means
+    the delta declares nothing for that field and the approved document's own text
+    is the record.
+    """
+    return contract_rows_in((ROOT / "docs" / relative).read_text(encoding="utf-8-sig"), relative)
+
+
+def contract_drift(index: dict) -> list[tuple[str, str, str, str]]:
+    """Rows whose stated contract the index contradicts.
+
+    Returns (operationId, field, index value, the delta's value). Only fields the
+    delta actually states are compared; an unstated field is not a pass, it is
+    simply not this document's to check.
+    """
+    cache: dict[str, dict[str, dict[str, str]]] = {}
+    found = []
+    for record in index["operations"]:
+        source = record.get("controlledSource")
+        if source is None:
+            continue
+        if source not in cache:
+            cache[source] = contract_rows(source)
+        stated = cache[source].get(record["operationId"])
+        if stated is None:
+            continue
+        for field in ("method", "path", "request", "response"):
+            expected = stated[field]
+            if expected == UNSTATED:
+                continue
+            if str(record[field]) != expected:
+                found.append((record["operationId"], field, str(record[field]), expected))
+
+    return found
+
+
+# The deltas that still state their contract in prose, measured rather than assumed:
+# each one has a table waiting to be written. The list is pinned so it can only
+# shrink on purpose, and a new delta that arrives without a table fails instead of
+# joining it quietly.
+UNCHECKED_DELTAS = (
+    "development/F02_DRAFT_CATALOG_DESIGN_PROPOSED.md",
+    "development/F06_STAGE_03_PREREQUISITES_PROPOSED.md",
+    "development/F07_PO_APPROVALS_CONTROLLED_DELTA_PROPOSED.md",
+    "development/F07_STAGE_01_PREREQUISITES_PROPOSED.md",
+    "development/F14_TAX_SETTING_PROPOSED.md",
+    "development/IDENTITY-02_DESIGN.md",
+    "development/IDENTITY-03_DESIGN.md",
+)
+
+
+def deltas_without_contract_table(index: dict) -> list[str]:
+    """Controlled deltas that have no contract table yet, so their rows are unchecked."""
+    seen = []
+    for record in index["operations"]:
+        source = record.get("controlledSource")
+        if source is not None and source not in seen and not contract_rows(source):
+            seen.append(source)
+
+    return sorted(seen)

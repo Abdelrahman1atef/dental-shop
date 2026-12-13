@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 from urllib.parse import unquote, urlsplit
 
-from source_lines import stale, unreferenced
+from source_lines import UNCHECKED_DELTAS, contract_drift, deltas_without_contract_table, stale, unreferenced
 from validate_openapi_coverage import unique_keys, validate_coverage
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -74,6 +74,18 @@ assert stale(index) == [], "index rows point at the wrong source line"
 # A controlled row whose delta never states its method and path is a row whose
 # identity nothing in its own document supports.
 assert unreferenced(index) == [], "controlled rows missing from their delta"
+# Where a delta states an operation's method, path, request or response in its table,
+# the index has to agree with it. This is the check that was missing when a stale
+# request text could merge quietly.
+drift = contract_drift(index)
+assert drift == [], f"{len(drift)} index row(s) contradict their delta: {drift[:5]}"
+# A delta with no table is a delta whose rows nothing compares field by field. The
+# list is pinned, so it can only shrink on purpose: a new delta that arrives without
+# a table fails here rather than joining a set nobody counts.
+unchecked = deltas_without_contract_table(index)
+assert unchecked == sorted(UNCHECKED_DELTAS), (
+    f"the set of deltas without a contract table moved: {sorted(set(unchecked) ^ set(UNCHECKED_DELTAS))}"
+)
 assert len(rows) == len({row[0] for row in rows}) == len({row[1:3] for row in rows}) == 277
 assert len(list((ROOT / ".agents/rules").rglob("*.md"))) == 18
 assert len(list((ROOT / ".agents/skills").rglob("SKILL.md"))) == 21

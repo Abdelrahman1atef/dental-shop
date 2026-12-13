@@ -3442,7 +3442,7 @@
       "guardsAndTraceability": "public read; CustomerStorefrontText: payment_options as an array of {code,name_ar,name_en,destination,instructions} and refund_policy as a plain string; an option needing a destination with none is absent; his words unchanged; DR-REF-001, DR-CONTENT-001, DR-PAY-MANUAL-001",
       "disposition": "controlled",
       "controlledSource": "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md",
-      "sourceLine": 178
+      "sourceLine": 75
     }
   ]
 }
