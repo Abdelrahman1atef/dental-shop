@@ -64,8 +64,8 @@ final class AdminIdentity
         // Either source permission is sufficient within one active role;
         // currentPurchasingGrant keeps that OR from crossing role rows.
         'po_commitment' => [
-            ['F14-API-034', ['PERM-06', 'PERM-07'], ['F07-API-011']],
-            ['F14-API-035', ['PERM-06', 'PERM-07'], ['F07-API-011']],
+            ['F14-API-034', ['PERM-06', 'PERM-07'], []],
+            ['F14-API-035', ['PERM-06', 'PERM-07'], []],
             ['F14-API-036', ['PERM-06', 'PERM-07'], ['F07-API-011']],
         ],
         // Landed cost evidence is staged by whoever may capture a cost and read

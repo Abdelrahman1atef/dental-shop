@@ -41,6 +41,19 @@ final class AdminSessionInventoryTest extends TestCase
         }
     }
 
+    public function test_the_quote_commitment_rule_keeps_its_parent_only_on_the_completion_read(): void
+    {
+        $rules = (new \ReflectionClass(AdminIdentity::class))->getReflectionConstant('EVIDENCE_GRANT_RULES')->getValue();
+        // Either PERM-06 or PERM-07 carries po_commitment within one role, and only the completion read
+        // also requires the parent quote read. Adding that parent to 034 or 035 would narrow a live grant
+        // without changing what this table appears to say, which is how a refactor breaks access.
+        self::assertSame([
+            ['F14-API-034', ['PERM-06', 'PERM-07'], []],
+            ['F14-API-035', ['PERM-06', 'PERM-07'], []],
+            ['F14-API-036', ['PERM-06', 'PERM-07'], ['F07-API-011']],
+        ], $rules['po_commitment']);
+    }
+
     public function test_every_evidence_type_has_a_grant_rule_in_the_same_order(): void
     {
         $rules = (new \ReflectionClass(AdminIdentity::class))->getReflectionConstant('EVIDENCE_GRANT_RULES');

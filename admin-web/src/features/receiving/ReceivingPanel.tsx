@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ReceiptPricingCostPanel } from "./ReceiptPricingCostPanel";
 import { ApiError } from "@/core/api/client";
-import { knownEvidenceTypes } from "@/features/identity/identityApi";
+import { knownEvidenceTypes } from "@/core/api/evidenceTypes";
 import {
   receivingApi,
   type EvidenceType,

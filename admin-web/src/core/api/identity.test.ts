@@ -2,10 +2,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { http, HttpResponse } from "msw";
 import { expect, it } from "vitest";
-import {
-  identityApi,
-  knownEvidenceTypes,
-} from "@/features/identity/identityApi";
+import { knownEvidenceTypes } from "@/core/api/evidenceTypes";
+import { identityApi } from "@/features/identity/identityApi";
 import { server } from "@/test/setup";
 
 const path = "/admin/me";

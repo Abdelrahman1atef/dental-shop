@@ -1,5 +1,8 @@
 import { z } from "zod";
 import { api, paginated, success } from "@/core/api/client";
+import { KNOWN_EVIDENCE_TYPES } from "@/core/api/evidenceTypes";
+
+export type KnownEvidenceType = (typeof KNOWN_EVIDENCE_TYPES)[number];
 
 const identifier = z
   .string()
@@ -37,27 +40,6 @@ const operations = z
       )
       .filter((value, index, all) => all.indexOf(value) === index),
   );
-
-/** The evidence types the pickers know how to name. A session may carry more; the picker filters them out. */
-export const KNOWN_EVIDENCE_TYPES = [
-  "distributor_terms",
-  "quote_terms",
-  "quote_quality",
-  "po_line_source",
-  "po_owner_decision",
-  "po_commitment",
-  "receipt_source_document",
-  "qc_inspection_record",
-  "lot_hold_reason",
-  "landed_cost_document",
-  "receipt_pricing_cost",
-] as const;
-
-export function knownEvidenceTypes(values: readonly string[]): string[] {
-  return values.filter((value) =>
-    (KNOWN_EVIDENCE_TYPES as readonly string[]).includes(value),
-  );
-}
 
 const session = z.object({
   user,
