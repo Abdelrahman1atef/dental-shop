@@ -204,6 +204,7 @@ final class F03GuestCartMySqlTest extends TestCase
         $auth->shouldReceive('verifyIdToken')->andReturn($principal);
         $auth->shouldReceive('verifySessionCookie')->andReturn($principal);
         $auth->shouldReceive('createSessionCookie')->andReturn('synthetic-session-cookie');
+        $auth->shouldReceive('devSignInToken')->andReturn('synthetic-id-token');
         $this->app->instance(CustomerFirebaseAuth::class, $auth);
     }
 

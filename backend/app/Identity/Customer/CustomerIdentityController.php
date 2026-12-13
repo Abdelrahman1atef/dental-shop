@@ -226,17 +226,30 @@ final class CustomerIdentityController
     {
         DevLogin::assertEnabled('customer_identity');
         DevLogin::assertSameOrigin($request, 'customer_identity');
-        $customer = DB::transaction(function (): object {
+        // A session the middleware can verify, not a placeholder. The cookie is minted
+        // from a token the emulator issued, which is the same exchange a real sign-in
+        // performs; writing a synthetic string here produced a session row and a cookie
+        // and then every authenticated request answered 503, because the verifier could
+        // not verify something that had never been a token.
+        $idToken = $this->firebase->devSignInToken('dev-customer@local.test', 'dev-customer-local-password');
+        $principal = $this->firebase->verifyIdToken($idToken);
+        $sessionCookie = $this->firebase->createSessionCookie(
+            $idToken, (int) config('customer_identity.session_lifetime_seconds'));
+        $customer = DB::transaction(function () use ($principal, $sessionCookie): object {
             $now = now();
-            $existing = DB::table('customers')->where('email', 'dev-customer@local.test')->first();
+            // The row has to carry the identity the verifier will report, or the
+            // middleware's own project/uid comparison refuses the session it just
+            // minted: an emulator project and uid are not the ones a fixture guesses.
+            $existing = DB::table('customers')->where('firebase_project_id', $principal->projectId)
+                ->where('firebase_uid', $principal->uid)->first();
             $id = $existing?->id ?? DB::table('customers')->insertGetId(['public_id' => (string) Str::ulid(),
-                'firebase_project_id' => 'dev-local', 'firebase_uid' => 'dev-local-customer',
-                'email' => 'dev-customer@local.test', 'mobile' => '201000000000', 'status' => 'active',
+                'firebase_project_id' => $principal->projectId, 'firebase_uid' => $principal->uid,
+                'email' => $principal->email, 'mobile' => '201000000000', 'status' => 'active',
                 'version' => 1, 'auth_version' => 1, 'created_at' => $now, 'updated_at' => $now]);
             $handle = bin2hex(random_bytes(32));
             $csrf = $this->secret();
             DB::table('customer_web_sessions')->insert(['handle_hash' => hash('sha256', $handle),
-                'customer_id' => $id, 'firebase_session_cookie_ciphertext' => Crypt::encryptString('dev-local-session'),
+                'customer_id' => $id, 'firebase_session_cookie_ciphertext' => Crypt::encryptString($sessionCookie),
                 'csrf_hash' => hash('sha256', $csrf), 'auth_version' => 1, 'created_at' => $now,
                 'expires_at' => $now->copy()->addSeconds((int) config('customer_identity.session_lifetime_seconds'))]);
 

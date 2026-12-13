@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Identity\Customer\CustomerFirebaseAuth;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Tests\Support\DevLoginFirebaseAuth;
 use Tests\TestCase;
 
 /**
@@ -24,6 +26,9 @@ final class DevLoginMySqlTest extends TestCase
         }
         $this->assertSame('mysql', DB::getDriverName());
         config(['app.key' => 'base64:'.base64_encode(str_repeat('d', 32)), 'cache.default' => 'array']);
+        // Every success case here ends in a session the middleware has to verify, so the
+        // boundary is faked for the whole class rather than per test.
+        $this->app->instance(CustomerFirebaseAuth::class, new DevLoginFirebaseAuth());
         DB::beginTransaction();
     }
 
@@ -77,11 +82,15 @@ final class DevLoginMySqlTest extends TestCase
     public function test_the_customer_button_signs_a_synthetic_customer_in_locally(): void
     {
         config(['customer_identity.dev_login' => true]);
-
         $this->postJson('/api/v1/auth/dev-login')->assertOk();
         $customer = DB::table('customers')->where('email', 'dev-customer@local.test')->first();
         self::assertNotNull($customer);
         self::assertSame(1, DB::table('customer_web_sessions')->where('customer_id', $customer->id)->count());
+        // A session that cannot be used is not a sign-in. This test used to stop at the
+        // row existing, which is why nobody noticed that every authenticated request
+        // after the one-click sign-in answered 503: the column held a placeholder the
+        // verifier could never accept. One real request is the whole assertion.
+        $this->getJson('/api/v1/me')->assertOk();
     }
 
     public function test_the_sign_in_page_is_refused_in_production(): void

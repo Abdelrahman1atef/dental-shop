@@ -11,6 +11,7 @@ use Kreait\Firebase\Exception\Auth\RevokedIdToken;
 use Kreait\Firebase\Exception\Auth\UserDisabled;
 use Kreait\Firebase\Exception\Auth\UserNotFound;
 use Kreait\Firebase\Factory;
+use Illuminate\Support\Facades\Http;
 use Lcobucci\JWT\UnencryptedToken;
 use Throwable;
 
@@ -52,6 +53,29 @@ final class KreaitCustomerFirebaseAuth implements CustomerFirebaseAuth
         } catch (Throwable $exception) {
             $this->rethrowProviderFailure($exception);
         }
+    }
+
+    /**
+     * The local sign-in's token, straight from the Auth emulator.
+     *
+     * Sign-up first and sign-in second, because the emulator holds the account after
+     * the first call and refuses to create it twice. The API key is the emulator's
+     * placeholder: it checks none.
+     */
+    public function devSignInToken(string $email, string $password): string
+    {
+        $host = (string) config('customer_identity.auth_emulator_host');
+        abort_if($host === '', 503, 'The local sign-in needs FIREBASE_AUTH_EMULATOR_HOST.');
+
+        $base = 'http://'.$host.'/identitytoolkit.googleapis.com/v1/accounts:';
+        $body = ['email' => $email, 'password' => $password, 'returnSecureToken' => true];
+        $response = Http::acceptJson()->post($base.'signUp?key=emulator', $body);
+        if (! $response->successful()) {
+            $response = Http::acceptJson()->post($base.'signInWithPassword?key=emulator', $body);
+        }
+        abort_unless($response->successful() && is_string($response->json('idToken')), 503);
+
+        return (string) $response->json('idToken');
     }
 
     public function createSessionCookie(string $idToken, int $ttlSeconds): string
