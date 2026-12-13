@@ -1,56 +1,56 @@
 # F14 role permission codes: the specification addition
 
-Status: proposed. Authority: the owner decisions of 2026-12-13, recorded in
-`docs/governance/approvals/OWNER_DECISIONS_2026-12-13_IDENTITY_GRANTS_AND_SECURITY_REVIEW.md`, which lands
-with the security review slice (#167). Until that file is on main this record cites it by path.
+Status: proposed. Authority: decision `DR-F14-ROLE-CODES-001`, recorded in
+`docs/governance/approvals/AGENT_DECISION_DR-F14-ROLE-CODES-001_2026-12-13.md`, on the policy the owner
+settled on 2026-12-13 (`ingressevent-01M9REBSKRTE9FGR1WZDY0WG8Y`). That record decides the shape; the policy
+is his.
 
-DEP-018 settles the policy: a staff account starts with no permissions, each person is granted only what
-their job needs, and sensitive administrative permissions stay with the owner. The approved contract had no
-operation that gives anybody a permission — F14-API-013 assigns `role_ids`, and nothing creates or edits a
-role — so the policy had no write path. This document records the addition that closes it. The operation
-row, the route and the code land in the same commit as this record; until they do, F14-API-013 stays
-closed.
+The gap it closes: F14-API-013 assigns `role_ids`, and nothing in the approved contract creates or edits a
+role, so "grant this person what their job needs" had no write path.
 
-## The addition
+## Contract
 
-| Id | Method and path | Flags | Request | Response |
-| --- | --- | --- | --- | --- |
-| F14-API-044 | `PATCH /admin/roles/{id}` | A; I,V | `{permission_codes:string[]0, reason:s500}` | `Role` — 200 |
+| Operation | Method | Path | Request | Response |
+|---|---|---|---|---|
+| `F14-API-044` | PATCH | /admin/roles/{id} | `{permission_codes:string[]0, reason:s500}` | `Role` — 200 |
 
-`F14-API-044` is the next free id in the F14 range: `F14-API-043` is retired (the historical seeded-price
-writer), so the new row does not renumber anything.
+`F14-API-044` is the next free id in the F14 range: `F14-API-043` is the retired seeded-price writer, so
+nothing is renumbered.
 
 ## The personal role
 
-Staff creation (F14-API-009) also creates one role for that person, inside the same transaction:
+Staff creation (F14-API-009) also inserts one role for that person in the same transaction:
 
-- `code` is `staff-<username>`, `name` is the display name, and `permission_codes` starts empty. That is the
-  policy made structural: there is no preset catalogue, and a new account holds nothing.
-- The role is assigned to the person at creation, so the assignment exists before any permission does.
-- The owner role is untouched. A staff account can never be given the owner's codes by this path, because
-  the owner's own role is not the role being edited.
+- `code` is `staff-role-<admin user id>`, which is at most 31 characters against `admin_roles.code
+  VARCHAR(60)`; deriving it from the id rather than the username is what keeps a 120-character username from
+  overflowing the column or colliding on the unique key. `name` is the display name.
+- `permission_codes` starts empty. That is the policy made structural: there is no preset catalogue, and a
+  new account holds nothing.
+- The assignment row carries `assigned_by` = the owner, which S01 makes `NOT NULL`, and is written only when
+  S01's `U(admin_user_id, role_id, active_marker)` is not already satisfied.
+- The owner's own role is never touched by this path.
 
-Why a role per person rather than codes straight on the user: the role row is already the grant container,
-every existing grant check reads role codes, and one place per person is what the owner asked for. This
-choice is recorded as the agent's engineering decision under the owner's policy, not as his instruction.
+## Rules the operation keeps
 
-## Rules the operation must keep
-
-- Owner only, with the current `PERM-21` scope plus the operation's own code, and fresh MFA: it changes
+- Owner only: the current `PERM-21` scope plus the operation's own code, and fresh MFA, because it changes
   what somebody can do.
-- `reason` is required and is written to the audit row with the before and after codes, so a permission
-  change is always explainable.
-- `If-Match` on the role's version; a stale version is refused rather than overwriting a change the owner
-  has not seen.
-- A code that this build does not know is refused, not stored. The set of valid codes is the union the
-  grant checker already reads.
+- `reason` is required and is audited with the before and after codes, so a permission change is always
+  explainable.
+- `If-Match` on the role's `version`. Missing is `428`, stale is `412`.
+- Each code is validated by **shape** — `PERM-…` or `F<nn>-API-<nnn>` — and stored as given. A malformed
+  code is `422`. A well-formed code this build does not read is stored and inert: the session projection
+  honours only the codes it already reads, and this endpoint is deliberately not a second list of valid
+  codes that could drift from them.
 - The affected person's `auth_version` advances and their sessions are revoked, so a grant or a revocation
-  takes effect immediately rather than at the next login.
-- The owner's own role cannot be edited through this operation: self-escalation is out of scope, and the
-  owner's codes are managed by the grant migrations that name them.
-- Idempotent by `Idempotency-Key`, like every other admin command here.
+  takes effect immediately rather than at the next sign-in.
+- The owner's own role is refused with `409 OWNER_ROLE_IMMUTABLE`, its own code because `403` on this
+  surface already means "the caller lacks the grant" and the two are otherwise indistinguishable from
+  outside.
+- Idempotent by `Idempotency-Key`, like every other admin command here, with `409 IDEMPOTENCY_CONFLICT` when
+  the same key carries a different body.
 
 ## Not covered
 
-F14-API-013 still needs the assignment command itself; this addition only makes the thing it assigns
-possible. Nothing in this addition grants a permission to anybody by itself.
+F14-API-013 still needs the assignment command itself, and nothing here grants a permission to anybody. The
+route, the code and the tests land in the implementation pull request that follows this record; this
+document is the record alone and promises nothing about that commit.
