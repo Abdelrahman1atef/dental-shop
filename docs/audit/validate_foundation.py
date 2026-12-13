@@ -6,7 +6,7 @@ import re
 from urllib.parse import unquote, urlsplit
 
 from operation_grants import violations as grant_violations
-from source_lines import UNCHECKED_DELTAS, contract_drift, deltas_without_contract_table, stale, unreferenced
+from source_lines import UNCHECKED_DELTAS, rows_missing_from_delta, contract_drift, deltas_without_contract_table, stale, unreferenced
 from validate_openapi_coverage import unique_keys, validate_coverage
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -80,6 +80,11 @@ assert unreferenced(index) == [], "controlled rows missing from their delta"
 # request text could merge quietly.
 drift = contract_drift(index)
 assert drift == [], f"{len(drift)} index row(s) contradict their delta: {drift[:5]}"
+# A controlled row whose delta has a table but no row for it is compared by nothing, so it
+# reads as checked while nothing checks it.
+assert rows_missing_from_delta(index) == [], (
+    f"controlled rows their delta does not state: {rows_missing_from_delta(index)}"
+)
 # A delta with no table is a delta whose rows nothing compares field by field. The
 # list is pinned, so it can only shrink on purpose: a new delta that arrives without
 # a table fails here rather than joining a set nobody counts.
