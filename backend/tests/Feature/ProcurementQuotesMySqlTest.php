@@ -422,7 +422,7 @@ final class ProcurementQuotesMySqlTest extends TestCase
         $this->exchange('GET', self::BASE.'/purchase-orders/999999999999999999999')->assertUnprocessable();
     }
 
-    public function test_purchase_order_submission_rejection_resubmission_preserves_revisions_and_denies_owner_self_approval(): void
+    public function test_purchase_order_submission_rejection_resubmission_preserves_revisions_and_checks_owner_self_approval_grant(): void
     {
         $distributor = $this->distributor();
         DB::table('distributors')->where('id', $distributor)->update(['status' => 'approved']); // isolated approved source fixture
@@ -514,10 +514,29 @@ final class ProcurementQuotesMySqlTest extends TestCase
         $this->exchange('POST', self::BASE.'/purchase-orders/'.$id.'/approve', [], [
             'HTTP_IF_MATCH' => $resubmitted->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(),
         ])->assertUnprocessable();
+        $exception = 'PERM-F07-OWNER-AUTHORED-APPROVAL';
+        $this->assertContains($exception, $ownerCodes);
+        $ownerCookies = $this->cookies;
+        $this->loginStaff(AdminIdentity::OWNER_PO_APPROVAL);
+        $this->exchange('POST', self::BASE.'/purchase-orders/'.$id.'/approve', ['reason' => 'Synthetic staff decision'], [
+            'HTTP_IF_MATCH' => $resubmitted->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(),
+        ])->assertForbidden();
+        $this->cookies = $ownerCookies;
+        DB::table('admin_roles')->where('id', $ownerRole->id)->update([
+            'permission_codes' => json_encode(array_values(array_diff($ownerCodes, [$exception])), JSON_THROW_ON_ERROR),
+        ]);
         $this->exchange('POST', self::BASE.'/purchase-orders/'.$id.'/approve', ['reason' => 'Synthetic owner decision'], [
             'HTTP_IF_MATCH' => $resubmitted->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(),
-        ])->assertStatus(409); // owner-authored order remains DEP-014 blocked
+        ])->assertStatus(409);
         $this->assertSame('submitted', DB::table('purchase_orders')->where('id', $id)->value('status'));
+        DB::table('admin_roles')->where('id', $ownerRole->id)->update(['permission_codes' => json_encode($ownerCodes, JSON_THROW_ON_ERROR)]);
+        $this->exchange('POST', self::BASE.'/purchase-orders/'.$id.'/approve', ['reason' => 'Synthetic owner decision'], [
+            'HTTP_IF_MATCH' => $resubmitted->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(),
+        ])->assertOk()->assertJsonPath('data.status', 'approved');
+        $approval = DB::table('approvals')->where('id', DB::table('purchase_orders')->where('id', $id)->value('owner_approval_id'))->first();
+        $this->assertSame((string) $this->ownerId, (string) $approval->approver_id);
+        $this->assertSame((string) $this->ownerId, (string) $approval->requested_by);
+        $this->assertSame(2, (int) $approval->subject_version);
         $migration = require database_path('migrations/2026_12_09_000001_create_purchase_order_tables.php');
         try {
             $migration->down();
@@ -752,6 +771,49 @@ final class ProcurementQuotesMySqlTest extends TestCase
         $unique = DB::table('information_schema.STATISTICS')->where('TABLE_SCHEMA', DB::getDatabaseName())
             ->where('TABLE_NAME', 'lot_hold_events')->where('INDEX_NAME', 'lot_hold_events_target_key')->orderBy('SEQ_IN_INDEX')->pluck('COLUMN_NAME')->all();
         $this->assertSame(['id', 'action', 'lot_id', 'source_qc_record_id', 'goods_receipt_id', 'scope'], $unique);
+    }
+
+    public function test_owner_receipt_intake_records_the_actor_and_does_not_release_stock(): void
+    {
+        [$poId, $poLineId] = $this->committedReceivingOrder(5);
+        $po = $this->exchange('GET', self::BASE.'/receiving/purchase-orders/'.$poId)->assertOk();
+        $stage = $this->multipart('POST', self::BASE.'/procurement-evidence/staging',
+            ['document_type' => 'receipt_source_document'],
+            UploadedFile::fake()->createWithContent('owner-receipt.pdf', self::validPdf()),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $body = ['purchase_order_id' => $poId, 'source_document_id' => (string) $stage->json('data.id'),
+            'received_at' => now('UTC')->subSecond()->format(DATE_ATOM),
+            'items' => [['po_line_id' => $poLineId, 'received_qty' => 2]]];
+        $body['received_at'] = str_replace('+00:00', 'Z', $body['received_at']);
+        $headers = ['HTTP_IF_MATCH' => $po->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()];
+        $role = DB::table('admin_roles')->where('code', 'owner')->first();
+        $codes = json_decode($role->permission_codes, true, flags: JSON_THROW_ON_ERROR);
+        DB::table('admin_roles')->where('id', $role->id)->update([
+            'permission_codes' => json_encode(array_values(array_diff($codes, ['PERM-08'])), JSON_THROW_ON_ERROR),
+        ]);
+        $this->exchange('POST', self::BASE.'/receipts', $body, $headers)->assertForbidden();
+        DB::table('admin_roles')->where('id', $role->id)->update(['permission_codes' => $role->permission_codes]);
+        $receipt = $this->exchange('POST', self::BASE.'/receipts', $body, $headers)->assertCreated();
+        $id = (string) $receipt->json('data.id');
+        $this->assertSame($this->ownerId, (string) DB::table('goods_receipts')->where('id', $id)->value('received_by'));
+        $sku = DB::table('purchase_order_lines')->where('id', $poLineId)->value('sku_id');
+        $balance = DB::table('stock_balances')->where('sku_id', $sku)->whereNull('lot_id')->first();
+        $this->assertNotNull($balance);
+        $this->assertSame($this->ownerId, (string) DB::table('audit_events')
+            ->where('event_type', 'inventory.receipt_recorded')->where('subject_id', $id)->value('actor_admin_id'));
+        $this->assertSame(2, (int) $balance->quarantine_qty);
+        $this->assertSame(0, (int) $balance->released_qty);
+
+        // Even if the code is present via a role edit, the grant-derived owner boundary excludes lot reads.
+        DB::table('admin_roles')->where('id', $role->id)->update([
+            'permission_codes' => json_encode([...$codes, 'F06-API-001', 'F06-API-002'], JSON_THROW_ON_ERROR),
+        ]);
+        try {
+            $this->exchange('GET', self::BASE.'/inventory/lots')->assertForbidden();
+            $this->exchange('GET', self::BASE.'/inventory/lots/1')->assertForbidden();
+        } finally {
+            DB::table('admin_roles')->where('id', $role->id)->update(['permission_codes' => $role->permission_codes]);
+        }
     }
 
     public function test_f06_receipt_projection_preserves_opaque_sku_source_evidence_and_idempotency(): void

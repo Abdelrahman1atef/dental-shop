@@ -1,0 +1,7 @@
+# Owner-authored purchase order approval: controlled delta
+
+**Authority:** In the authenticated app chat on 2026-12-13 at 19:44:07 EET (`ingressevent-01M9R82EZ4TF70BZYP91A095VT`), the owner answered the question about writing and approving a purchase order and receiving its shipment himself: "دا لو حد عادى اما الادمن عادى يقدر يعمل الاتنين". This replaces only the owner-authored PO refusal in DR-F07-PO-001 / DEP-014 for this owner path. It does not grant the same exception to staff.
+
+The shop can give its owner `PERM-F07-OWNER-AUTHORED-APPROVAL`. F07-API-015 requires the owner identity, its existing exact operation and PERM-07, current MFA, and the new permission in the same active owner role when the order is owner-authored. The exception is checked before source-file preflight and again in the locked approval transaction. Removing the new permission restores the refusal without changing code or granting it to staff. Ordinary approval of a staff-authored PO remains unchanged.
+
+The existing binding to an exact revision, amounts, source evidence, ETag and idempotency stays. Approval records identify the approver and the submitting actor even when both are the owner. F07-API-017 still requires its separate existing permissions and exact approved revision, proof files, commitment evidence and valid timestamp; preflight no longer treats author identity alone as a reason to reject a valid recorded approval. No commitment permission is added and no supplier commitment is made by this change.

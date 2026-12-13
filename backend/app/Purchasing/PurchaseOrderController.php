@@ -602,9 +602,14 @@ final class PurchaseOrderController
     {
         $refs = DB::transaction(function () use ($request, $id, $operation, $expectedStatus): array {
             $ownerOnly = $operation === 'F07-API-015';
-            $this->authorization->authorize($request, $operation, null, [], $ownerOnly, true);
+            [$user] = $this->authorization->authorize($request, $operation, null, [], $ownerOnly, true);
             $po = DB::table('purchase_orders')->where('id', $id)->first();
-            abort_unless($po && $po->status === $expectedStatus && ! (bool) $po->owner_authored, 409);
+            abort_unless($po && $po->status === $expectedStatus, 409);
+            if ($ownerOnly && (bool) $po->owner_authored) {
+                $this->workflow->assertOwnerAuthoredApprovalGrant($user);
+            }
+            // Commitment still checks its original grant and exact approved revision and evidence under lock.
+            // The fact that the owner authored that revision is no longer a reason to refuse preflight.
             $lines = DB::table('purchase_order_lines')->where('purchase_order_id', $id)->orderBy('sku_id')->get()->all();
             $dist = DB::table('distributors')->where('id', $po->distributor_id)->first();
             abort_unless($dist && $dist->status === 'approved', 409);

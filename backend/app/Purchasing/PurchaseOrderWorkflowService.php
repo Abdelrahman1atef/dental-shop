@@ -2,6 +2,7 @@
 
 namespace App\Purchasing;
 
+use App\Identity\AdminIdentity;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -10,13 +11,22 @@ use stdClass;
 /** Owns approval, rejection and factual commitment effects under caller-held command locks. */
 final class PurchaseOrderWorkflowService
 {
-    public function __construct(private readonly PurchaseOrderRevisionService $revisions) {}
+    public function __construct(private readonly PurchaseOrderRevisionService $revisions,
+        private readonly AdminIdentity $identity) {}
+
+    public function assertOwnerAuthoredApprovalGrant(stdClass $user): void
+    {
+        abort_unless($this->identity->currentPurchasingGrant($user, 'F07-API-015',
+            ['PERM-07', 'PERM-F07-OWNER-AUTHORED-APPROVAL'], [], true, true), 409);
+    }
 
     public function approve(stdClass $user, stdClass $session, stdClass $po, array $lines,
         array $input, array $proofFingerprints): array
     {
         abort_unless($po->status === 'submitted', 409);
-        abort_if((bool) $po->owner_authored, 409); // DEP-014 independent review path is not accepted.
+        if ((bool) $po->owner_authored) {
+            $this->assertOwnerAuthoredApprovalGrant($user);
+        }
         $revision = $this->currentRevision($po);
         $this->reconstruct($po, $lines, $revision);
         $this->assertProofFingerprints($proofFingerprints, $po, $lines);

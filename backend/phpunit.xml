@@ -26,6 +26,7 @@
             <file>tests/Feature/F08CodGrantMySqlTest.php</file>
             <file>tests/Feature/F11CostExpenseMySqlTest.php</file>
             <file>tests/Feature/F11ReportingGrantMySqlTest.php</file>
+            <file>tests/Feature/OwnerProcurementGrantMySqlTest.php</file>
             <file>tests/Feature/F05PickMySqlTest.php</file>
             <file>tests/Feature/F05PackDispatchMySqlTest.php</file>
             <file>tests/Feature/F05DispatchConcurrencyMySqlTest.php</file>
