@@ -1,12 +1,16 @@
 # Controlled delta — a payment option's link and QR (extends F14-API-042 and F03-API-010)
 
 **Status:** proposed, implemented.
-**Owner's instruction:** `ingressevent-01M9N39JD1CE5RJDXXB5F93FK0` — Egypt first, shipping set aside for now, InstaPay and
-Vodafone Cash, the buyer chooses and is shown the number or account to send to, sends a screenshot of the transfer, and
-the instruction text has to be clear and simple; the data stays demo data for now.
-**And:** `ingressevent-01M9QAHXS5ZJ705H6KM8WMZN23`, 2026-12-13 11:08:16 EET — everything the storefront shows should be
+**Owner's instruction, and what it does not say:** `ingressevent-01M9N39JD1CE5RJDXXB5F93FK0` sets the manual payment
+flow: Egypt first, shipping set aside for now, InstaPay and Vodafone Cash, the buyer chooses and is shown the number or
+account to send to and sends a screenshot of the transfer, and the data stays demo data for now.
+`ingressevent-01M9QAHXS5ZJ705H6KM8WMZN23`, 2026-12-13 11:08:16 EET, asks that everything the storefront shows be
 changeable from the admin panel, with the web front and the mobile app both reading it dynamically.
-The sentences are his; this document records what the code does about them rather than restating them.
+
+Neither sentence names a link or a QR. This delta is the reading of them: an instruction the buyer has to follow is one
+of the things he changes without a deploy, and a payment instruction that shows where to send money is exactly the kind
+of text that carries a destination link and, in Egypt, a QR. The columns are therefore this agent's decision under the
+standing grant to settle business questions by research, recorded here as the agent's decision and not as his words.
 
 **Ownership note:** the two operation rows this extends are owned by `F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md`, and
 `F03_STOREFRONT_CONTENT_CONTROLLED_DELTA_PROPOSED.md` is the `controlledSource` of the `storefront-text` reads and

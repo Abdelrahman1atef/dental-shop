@@ -214,6 +214,26 @@ final class F03StorefrontTextMySqlTest extends TestCase
         self::assertArrayNotHasKey('qr', $this->option('instapay'));
     }
 
+    public function test_a_qr_staged_by_another_admin_is_refused(): void
+    {
+        $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041',
+            'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
+        // The type half of the check is proven above; this is the ownership half, which is what stops one admin binding
+        // another admin's document to the owner's payment option and having it served to buyers.
+        $otherAdmin = (string) DB::table('admin_users')->insertGetId(['username' => 'other-'.Str::lower(Str::random(8)),
+            'display_name' => 'Another Admin', 'password_hash' => password_hash(self::PASSWORD, PASSWORD_ARGON2ID),
+            'status' => 'active', 'version' => 1, 'auth_version' => 1, 'mfa_initialized_at' => now(),
+            'created_at' => now(), 'updated_at' => now()]);
+        $foreignQr = (string) DB::table('document_evidence')->insertGetId(['created_at' => now(),
+            'storage_key' => 'catalog/payment-qr/'.Str::uuid(), 'sha256' => hash('sha256', 'z'), 'mime_type' => 'image/png',
+            'byte_size' => 8, 'document_type' => 'payment_qr', 'original_name' => 'qr.png',
+            'provided_by_admin_id' => $otherAdmin, 'provided_by_customer_id' => null, 'source_label' => 'synthetic']);
+
+        $this->writeText(['payment_option' => ['code' => 'instapay', 'qr_evidence_id' => $foreignQr]])
+            ->assertUnprocessable();
+        self::assertNull(DB::table('payment_options')->where('code', 'instapay')->value('qr_evidence_id'));
+    }
+
     public function test_a_real_qr_comes_back_as_its_bytes_and_type(): void
     {
         $ownerId = $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041',

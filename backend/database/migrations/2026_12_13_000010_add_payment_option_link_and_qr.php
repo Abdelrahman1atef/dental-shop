@@ -71,7 +71,9 @@ return new class extends Migration
               AND cc.CONSTRAINT_NAME = tc.CONSTRAINT_NAME
             WHERE tc.TABLE_SCHEMA = DATABASE() AND tc.TABLE_NAME = ? AND tc.CONSTRAINT_TYPE = \'CHECK\'
               AND cc.CHECK_CLAUSE LIKE ?', [$table, '%'.$probe.'%']);
-        abort_unless($row !== null, 409, 'No document-type CHECK on '.$table.' mentions '.$probe.'.');
+        if ($row === null) {
+            throw new LogicException('No document-type CHECK on '.$table.' mentions '.$probe.'.');
+        }
         $constraint = (string) $row->name;
         $clause = (string) $row->clause;
         // The clause comes back as an expression, so its quotes can carry the escaping of one: unescape them before
@@ -82,17 +84,22 @@ return new class extends Migration
         // below, and a value that quietly fails to parse is a value the rewrite deletes from the CHECK.
         $quoted = preg_match_all("/'([^']*)'/", $readable);
         preg_match_all("/'([^']+)'/", $readable, $matches);
-        abort_unless(count($matches[1]) === $quoted, 409,
-            'The '.$constraint.' clause has '.$quoted.' quoted values but '.count($matches[1]).' parsed as types: '.$clause);
+        if (count($matches[1]) !== $quoted) {
+            throw new LogicException('The '.$constraint.' clause has '.$quoted.' quoted values but '
+                .count($matches[1]).' parsed as types: '.$clause);
+        }
         $types = array_values(array_unique($matches[1]));
         // The clause has to be the document-type list this migration expects, or the rewrite would replace something
         // else. The probe is a type that has been in the list since it was created, not one a later feature added:
         // asserting on a newer type would make this migration fail whenever an earlier one changed the list.
-        abort_unless($clause !== '' && in_array($probe, $types, true), 409,
-            'The '.$constraint.' clause is not the document-type list this migration expects. Found ['.implode(',', $types)
-            .'] in: '.$clause);
-        abort_if(in_array(self::TYPE, $types, true) === $add, 409,
-            'The '.$constraint.' clause already has the state this migration is trying to reach for '.self::TYPE.'.');
+        if ($clause === '' || ! in_array($probe, $types, true)) {
+            throw new LogicException('The '.$constraint.' clause is not the document-type list this migration expects. Found ['
+                .implode(',', $types).'] in: '.$clause);
+        }
+        if (in_array(self::TYPE, $types, true) === $add) {
+            throw new LogicException('The '.$constraint.' clause already has the state this migration is trying to reach for '
+                .self::TYPE.'.');
+        }
         $types = $add ? [...$types, self::TYPE] : array_values(array_diff($types, [self::TYPE]));
         sort($types);
         DB::statement('ALTER TABLE `'.$table.'` DROP CHECK `'.$constraint.'`');
