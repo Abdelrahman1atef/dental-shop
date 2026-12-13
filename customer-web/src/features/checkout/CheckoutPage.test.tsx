@@ -98,7 +98,9 @@ const preview = (over: Record<string, unknown> = {}) => ({
 
 const placed = {
   id: "77",
-  order_number: "DS-0077",
+  // The real shape: a prefix and a ULID. A seven-character fixture cannot show whether the
+  // number wraps or where it sits.
+  order_number: "ORD-01M9RKH7Q4THPZRPSEJYHXFSPP",
   order_state: "created",
   payment_method: "online" as const,
   confirmed_at: null,

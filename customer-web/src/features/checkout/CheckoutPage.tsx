@@ -342,7 +342,6 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
   if (placed !== null) {
     return (
       <StorefrontChrome>
-        <h1 className="page-title">{t("Order placed", "تم إنشاء الطلب")}</h1>
         <Confirmation
           placed={placed}
           ar={ar}

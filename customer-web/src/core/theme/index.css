@@ -1843,9 +1843,17 @@ textarea:focus-visible {
 /* The confirmation: what landed, what happens next, where it goes, how it is paid. The prototype
    had these as cards on the same stack as the checkout. */
 .shop-confirm-number {
+  display: grid;
+  justify-items: start;
+  gap: 0.15rem;
   margin: 0;
   font-weight: 700;
   color: var(--ui-ink);
+}
+/* The order number is the one thing the buyer copies off this screen. On its own line and a
+   shade smaller, it stays in one piece at 320 instead of breaking mid-number. */
+.shop-confirm-number .order-number {
+  font-size: 0.9rem;
 }
 .shop-confirm-actions {
   display: flex;
@@ -1893,6 +1901,15 @@ textarea:focus-visible {
   gap: 0.15rem;
   margin: 0;
   color: var(--ui-ink);
+}
+/* The mobile is an LTR token in an RTL card: stretched across the grid it drifted to the far
+   edge, away from the name and street it belongs with. */
+.shop-confirm-address > bdi {
+  justify-self: start;
+}
+.shop-checkout-card > .button-primary,
+.shop-checkout-card > .button-secondary {
+  justify-self: start;
 }
 .shop-confirm-link {
   justify-self: start;

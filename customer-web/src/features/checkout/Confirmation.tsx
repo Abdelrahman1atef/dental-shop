@@ -64,13 +64,10 @@ export function Confirmation({
 
   return (
     <div className="shop-checkout">
-      <section
-        className="shop-card shop-checkout-card"
-        aria-label={t("Order received", "تم استلام طلبك")}
-      >
-        <h2 className="shop-rail-title">
-          {t("Order received", "تم استلام طلبك")}
-        </h2>
+      {/* The heading belongs to the column the cards sit in; as a sibling of the stack it ran to
+          the page edge at 1440 while the cards stopped at the cap. */}
+      <h1 className="page-title">{t("Order placed", "تم إنشاء الطلب")}</h1>
+      <section className="shop-card shop-checkout-card">
         <p className="shop-confirm-number" data-testid="placed-number">
           {t("Order number", "رقم الطلب")}{" "}
           {/* One unbroken Latin token in an RTL line: without a break opportunity it
@@ -98,10 +95,7 @@ export function Confirmation({
         </div>
       </section>
 
-      <section
-        className="shop-card shop-checkout-card"
-        aria-label={t("What happens next", "الخطوات القادمة")}
-      >
+      <section className="shop-card shop-checkout-card">
         <h2 className="shop-rail-title">
           {t("What happens next", "الخطوات القادمة")}
         </h2>
@@ -120,10 +114,7 @@ export function Confirmation({
         </ol>
       </section>
 
-      <section
-        className="shop-card shop-checkout-card"
-        aria-label={t("Delivering to", "التوصيل إلى")}
-      >
+      <section className="shop-card shop-checkout-card">
         <h2 className="shop-rail-title">{t("Delivering to", "التوصيل إلى")}</h2>
         <p className="shop-confirm-address" data-testid="placed-address">
           <span>{address.recipient_name}</span>
@@ -143,10 +134,7 @@ export function Confirmation({
         </Link>
       </section>
 
-      <section
-        className="shop-card shop-checkout-card"
-        aria-label={t("How you pay", "طريقة الدفع")}
-      >
+      <section className="shop-card shop-checkout-card">
         <h2 className="shop-rail-title">{t("How you pay", "طريقة الدفع")}</h2>
         <p className="shop-confirm-method" data-testid="placed-method">
           {paymentLabel ?? t("Payment method", "طريقة الدفع")}
@@ -216,10 +204,7 @@ export function Confirmation({
         </p>
       )}
 
-      <section
-        className="shop-card shop-checkout-card"
-        aria-label={t("Need to change something?", "محتاج تعدل حاجة؟")}
-      >
+      <section className="shop-card shop-checkout-card">
         <h2 className="shop-rail-title">
           {t("Need to change something?", "محتاج تعدل حاجة؟")}
         </h2>
