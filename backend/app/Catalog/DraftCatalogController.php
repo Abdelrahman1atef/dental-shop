@@ -239,10 +239,11 @@ final class DraftCatalogController
      * review -> published, and because it keeps a half-finished draft one deliberate step away
      * from the storefront instead of one click.
      *
-     * S02 also makes review conditional on required source evidence and configured tracking. No
-     * operation records either, and the owner waived them on the same decision that waived publish's
-     * gates (DR-F02-PUBLISH-001 carries the waiver in his words), so review asks for a draft, an
-     * approved price and the owner's own authority and nothing else.
+     * S02 also makes review conditional on required source evidence and configured tracking. Tracking
+     * is structural rather than waived: tracking_mode is a required column, so every SKU carries one.
+     * Source evidence has no operation that records it, and the owner waived it on the same decision
+     * that waived publish's gates (DR-F02-PUBLISH-001 carries that waiver), so review asks for a
+     * draft, an approved price and the owner's own authority and nothing else.
      */
     public function submitReview(Request $request, string $id): Response
     {
