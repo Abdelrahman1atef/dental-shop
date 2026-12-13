@@ -92,9 +92,13 @@ final class F06StockMovementsReadMySqlTest extends TestCase
         self::assertSame([$this->movements['block'], $this->movements['release'], $this->movements['receipt']],
             array_map(fn (array $row): string => $row['id'], $byLot->json('data')));
 
-        // Both ends are inclusive: the release on the 2nd and the count on the 2nd are both inside.
+        // Both ends are inclusive: the count on the 2nd is inside a window that starts and ends that day, and
+        // the receipt the day before and the block the day after are not.
         $between = $this->exchange('GET', self::BASE.'/stock-movements?from=2026-12-02&to=2026-12-02')->assertOk();
-        self::assertSame([$this->movements['release']], array_map(fn (array $row): string => $row['id'], $between->json('data')));
+        self::assertSame([$this->movements['count']], array_map(fn (array $row): string => $row['id'], $between->json('data')));
+        $window = $this->exchange('GET', self::BASE.'/stock-movements?from=2026-12-01&to=2026-12-03')->assertOk();
+        self::assertSame([$this->movements['block'], $this->movements['count'], $this->movements['receipt']],
+            array_map(fn (array $row): string => $row['id'], $window->json('data')));
 
         // The occurred_at order is not the id order, so this proves the requested column is the one used.
         $sorted = $this->exchange('GET', self::BASE.'/stock-movements?sort_by=occurred_at')->assertOk();
