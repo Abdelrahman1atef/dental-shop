@@ -82,10 +82,9 @@ test("a guest fills a cart, signs in, keeps the address, and places an order the
   //    page, so scanning page one for a card is a test of where a product happens to sort rather than of
   //    whether a buyer can find and buy it.
   await page.goto("/");
-  await page
-    .getByLabel(/بحث|Search/)
-    .first()
-    .fill("Nitrile");
+  // By role, not by label: the field's label wraps the input rather than pointing at it, and the role is
+  // what the control is whatever language the page renders in.
+  await page.getByRole("searchbox").fill("Nitrile");
   const product = page.getByRole("link", { name: PRODUCT_NAME }).first();
   await expect(product).toBeVisible();
   await capture(page, "catalog");
