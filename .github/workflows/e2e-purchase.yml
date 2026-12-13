@@ -4,13 +4,13 @@ name: E2E purchase
 # Laravel API, the real storefront, and a browser buying something.
 on:
   workflow_dispatch:
-  # On every pull request that can move the flow, and on main after a merge, so the
-  # gate that matters most is not only a review aid.
+  # Every pull request, with no path filter, and on main only where the flow can move.
+  #
+  # The filter was here and it was wrong in the one place that matters: a PR whose only
+  # change is this file did not run the job, measured twice at two heads, even though the
+  # workflow lists its own path. The file that decides whether the gate runs is the one
+  # thing the filter cannot be trusted to catch, so a pull request runs it unconditionally.
   pull_request:
-    paths:
-      - 'backend/**'
-      - 'customer-web/**'
-      - '.github/workflows/e2e-purchase.yml'
   push:
     branches: [main]
     paths:
