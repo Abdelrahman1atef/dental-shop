@@ -4,6 +4,7 @@ namespace App\Picking;
 
 use App\Idempotency\IdempotencyGuard;
 use App\Orders\AdminOrderProjection;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -118,6 +119,11 @@ final class PickCommandService
     private function writeException(array $input, string $etag, string $actorId, string $requestId): array
     {
         $pick = $this->lockedPick($input['pick_id'] ?? null, $etag);
+        // A validated pick has left the shop. Pausing it would leave `validated_at` set on a pick that says `exception`,
+        // and settlePick could then carry it back to `picking`, which is a handed-over order being picked again.
+        if ((string) $pick->status === 'validated') {
+            $this->error(409, 'INVALID_STATE_TRANSITION');
+        }
         $line = DB::table('pick_pack_lines')->where('pick_id', $pick->id)
             ->where('reservation_id', $input['reservation_id'])->where('status', 'allocated')->lockForUpdate()->first();
         abort_unless($line, 404);
@@ -133,7 +139,7 @@ final class PickCommandService
                 'pick_pack_line_id' => (string) $line->id, 'reservation_id' => (string) $line->reservation_id,
                 'reason' => $input['reason'], 'evidence_id' => $input['evidence_id'],
                 'recorded_by' => $actorId, 'operation_key' => 'F05-004:'.$line->id]);
-        } catch (\Illuminate\Database\QueryException $duplicate) {
+        } catch (QueryException $duplicate) {
             $this->error(409, 'INVALID_STATE_TRANSITION');
         }
         DB::table('picks')->where('id', $pick->id)->update(['status' => 'exception', 'version' => (int) $pick->version + 1,
@@ -182,7 +188,7 @@ final class PickCommandService
             DB::table('pick_reversals')->insert(['created_at' => now(), 'pick_pack_line_id' => (string) $line->id,
                 'reason' => $input['reason'], 'evidence_id' => $input['evidence_id'], 'recorded_by' => $actorId,
                 'operation_key' => 'F05-005:'.$line->id]);
-        } catch (\Illuminate\Database\QueryException $duplicate) {
+        } catch (QueryException $duplicate) {
             $this->error(409, 'INVALID_STATE_TRANSITION');
         }
         DB::table('pick_pack_lines')->where('id', $line->id)->update(['status' => 'reversed', 'reversed_at' => now(),
@@ -225,7 +231,13 @@ final class PickCommandService
         if ((string) $pick->status === 'validated') {
             $this->error(409, 'INVALID_STATE_TRANSITION');
         }
-        foreach ($input['items'] as $item) {
+        // The order row first, then the reservations by id ascending, which is the lock order the design document
+        // states. Request order is the caller's, not a lock order: two requests naming the same two holds in opposite
+        // order deadlock, and IdempotencyGuard retrying makes that survivable rather than correct.
+        DB::table('orders')->where('id', $pick->order_id)->lockForUpdate()->first();
+        $items = $input['items'];
+        usort($items, static fn (array $a, array $b): int => (int) $a['reservation_id'] <=> (int) $b['reservation_id']);
+        foreach ($items as $item) {
             $reservation = DB::table('reservations')->where('id', $item['reservation_id'])->lockForUpdate()->first();
             abort_unless($reservation && (string) $reservation->order_id === (string) $pick->order_id, 404);
             if ((string) $reservation->status !== 'held') {

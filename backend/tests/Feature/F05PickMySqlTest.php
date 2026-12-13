@@ -251,6 +251,28 @@ final class F05PickMySqlTest extends TestCase
         self::assertSame(0, DB::table('pick_exceptions')->count());
     }
 
+    public function test_an_exception_on_a_handed_over_pick_is_refused(): void
+    {
+        [$orderId, $reservationId, $orderVersion] = $this->order(3);
+        $pick = $this->create($orderId, [['reservation_id' => $reservationId, 'quantity' => 2]], $orderVersion);
+        $pickId = $pick['body']['data']['id'];
+        DB::table('picks')->where('id', $pickId)->update(['status' => 'validated', 'validated_at' => now()]);
+        $etag = '"v'.DB::table('picks')->where('id', $pickId)->value('version').'-pick-'.$pickId.'-v1"';
+
+        // Without this guard the pick would say `exception` while still carrying `validated_at`, and a reversal would
+        // then carry it back to `picking`: a handed-over order being picked again.
+        try {
+            app(PickCommandService::class)->recordException(['pick_id' => $pickId, 'reservation_id' => $reservationId,
+                'reason' => 'found later', 'evidence_id' => null], $etag, (string) Str::uuid(), $this->ownerId, '');
+            self::fail('A handed-over pick must not be pausable.');
+        } catch (HttpResponseException|HttpExceptionInterface $refusal) {
+            self::assertInstanceOf(HttpResponseException::class, $refusal);
+            self::assertSame('INVALID_STATE_TRANSITION', $refusal->getResponse()->getData(true)['code'] ?? null);
+        }
+        self::assertSame(0, DB::table('pick_exceptions')->count());
+        self::assertSame('validated', DB::table('picks')->where('id', $pickId)->value('status'));
+    }
+
     public function test_a_reversal_after_handover_is_refused(): void
     {
         [$orderId, $reservationId, $orderVersion] = $this->order(3);
