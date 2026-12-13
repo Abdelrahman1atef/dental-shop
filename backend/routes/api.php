@@ -27,6 +27,7 @@ use App\Purchasing\DistributorController;
 use App\Purchasing\DistributorQuoteController;
 use App\Purchasing\ProcurementEvidenceController;
 use App\Purchasing\PurchaseOrderController;
+use App\Reports\CostController;
 use App\Settings\DeliveryCoverageController;
 use App\Settings\SeedPriceController;
 use App\Settings\StorefrontTextController;
@@ -188,6 +189,12 @@ if (config('admin_identity.enabled')) {
     Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(PickReadController::class)->group(function (): void {
         Route::get('picks', 'index')->name('F05-API-001');
         Route::get('picks/{id}', 'show')->whereNumber('id')->name('F05-API-002');
+    });
+    Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(CostController::class)->group(function (): void {
+        Route::get('shipment-costs', 'shipmentCostIndex')->name('F11-API-005');
+        Route::post('shipment-costs', 'shipmentCostStore')->name('F11-API-006');
+        Route::get('operating-expenses', 'expenseIndex')->name('F11-API-007');
+        Route::post('operating-expenses', 'expenseStore')->name('F11-API-008');
     });
     Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(CodCollectionController::class)->group(function (): void {
         Route::get('cod-collections', 'index')->name('F08-API-004');

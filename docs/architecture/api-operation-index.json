@@ -2619,7 +2619,7 @@
       "path": "/admin/shipment-costs",
       "flags": "F; I",
       "request": "`{shipment_id:id,delivery_attempt_id?:id&#124;null,cost_type:s40,amount:money&#124;null,evidence_id?:evidence&#124;null}`",
-      "response": "`ShipmentCost` — 201 (existing 200 if specified)",
+      "response": "`ShipmentCost` — 201 (existing 200 if specified); immutable, no version tag",
       "guardsAndTraceability": "actual evidence required if amount known; unknown null; source operation key, no double counting; FR-ANL-003; DG-05",
       "sourceLine": 540
     },
@@ -2641,7 +2641,7 @@
       "path": "/admin/operating-expenses",
       "flags": "F; I,G",
       "request": "`{expense_type:s40,classification:enum(fixed,variable,unclassified),order_id?:id&#124;null,amount:money,incurred_on:date,evidence_id:evidence}`",
-      "response": "`Expense` — 201 (existing 200 if specified)",
+      "response": "`Expense` — 201 (existing 200 if specified); immutable, no version tag",
       "guardsAndTraceability": "positive actual evidence; no duplicate shipment/landed cost; classification per approved definitions; FR-ANL-002; DG-05",
       "sourceLine": 542
     },

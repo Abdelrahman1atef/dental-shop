@@ -96,6 +96,16 @@ final class AdminIdentity
      */
     public const COD = ['PERM-15', 'PERM-16', 'F08-API-004', 'F08-API-005', 'F08-API-006'];
 
+    /**
+     * The cost records the reports are built from: shipment costs and operating expenses.
+     *
+     * `PERM-19` is the code the four operation rows name. The four report reads (`F11-API-001` to `004`) are deliberately
+     * absent: two of their inputs do not exist yet - there is no `payments` table because F08-API-001..003 wait on
+     * DEP-006, and no delivery attempts because F05-API-013 is not built - so nothing routes them and nothing grants
+     * them.
+     */
+    public const REPORTING = ['PERM-19', 'F11-API-005', 'F11-API-006', 'F11-API-007', 'F11-API-008'];
+
     public const PICKING = ['PERM-F05-PICK-READ', 'PERM-F05-PICK-WRITE',
         'F05-API-001', 'F05-API-002', 'F05-API-003', 'F05-API-004', 'F05-API-005', 'F05-API-006',
         'F05-API-007', 'F05-API-008', 'F05-API-009'];
@@ -619,7 +629,8 @@ final class AdminIdentity
                     Schema::hasColumn('skus', 'publication_status') ? self::PUBLISHING : [],
                     Schema::hasTable('picks') ? self::PICKING : [],
                     self::ADMIN_IDENTITY,
-                    Schema::hasTable('cod_collections') ? self::COD : [])),
+                    Schema::hasTable('cod_collections') ? self::COD : [],
+                    Schema::hasTable('shipment_costs') ? self::REPORTING : [])),
             ]);
             DB::table('admin_role_assignments')->insert($timestamps + [
                 'admin_user_id' => $id, 'role_id' => $role, 'assigned_by' => $id, 'assigned_at' => now(),
