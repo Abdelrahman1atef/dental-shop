@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  --color-background: #f5f8f9;
+  --color-background: #f4f8f8;
   --color-foreground: #12262e;
   --color-primary: #0e6e78;
   --color-primary-soft: #e7f3f4;
@@ -15,20 +15,27 @@
 }
 
 :root {
-  font-family: Inter, "Segoe UI", sans-serif;
+  /*
+   * One type pair, one ink, one accent. Cairo carries Arabic, Plus Jakarta Sans carries
+   * Latin; the browser picks per glyph, so a mixed line reads as one family.
+   */
+  font-family:
+    "Plus Jakarta Sans Variable", "Cairo Variable", "Segoe UI", system-ui,
+    sans-serif;
   color: #12262e;
-  background: #f5f8f9;
+  background: #f4f8f8;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   font-optical-sizing: auto;
   font-size: 16px;
-  line-height: 1.5;
+  line-height: 1.6;
   font-weight: 400;
+
   --ui-primary: #0e6e78;
   --ui-primary-hover: #0a5961;
-  --ui-background: #f5f8f9;
+  --ui-background: #f4f8f8;
   --ui-surface: #fff;
   --ui-ink: #12262e;
   --ui-secondary: #3d5159;
@@ -36,6 +43,23 @@
   --ui-border: #dde5e8;
   --ui-control-border: #75868e;
   --ui-focus: #75868e;
+
+  /* Four radii and one shadow, as the direction settles them. */
+  --radius-pill: 999px;
+  --radius-card: 22px;
+  --radius-media: 12px;
+  --radius-field: 10px;
+  --shadow-float: 0 12px 30px rgba(3, 26, 34, 0.1);
+
+  /* The type scale, in the order a page uses it. */
+  --text-display: 900 3rem / 1.1;
+  --text-page: 900 2.375rem / 1.15;
+  --text-section: 800 1.75rem / 1.2;
+  --text-card: 700 1.0625rem / 1.35;
+  --text-body: 400 1rem / 1.6;
+  --text-meta: 400 0.875rem / 1.45;
+  --text-label: 600 0.8125rem / 1.3;
+  --text-price: 800 1.25rem / 1.2;
 }
 
 * {
@@ -95,7 +119,7 @@ textarea:focus-visible {
   width: 40px;
   height: 40px;
   place-items: center;
-  border-radius: 12px;
+  border-radius: var(--radius-media);
   background: #e7f3f4;
   color: var(--ui-primary);
 }
@@ -103,7 +127,7 @@ textarea:focus-visible {
   min-height: 48px;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--ui-control-border);
-  border-radius: 10px;
+  border-radius: var(--radius-field);
   background: var(--ui-surface);
   color: var(--ui-ink);
 }
@@ -122,21 +146,19 @@ textarea:focus-visible {
   margin-inline: auto;
   padding: clamp(1.25rem, 4vw, 2.25rem);
   border: 1px solid var(--ui-border);
-  border-radius: 18px;
+  border-radius: var(--radius-card);
   background: var(--ui-surface);
-  box-shadow: 0 16px 44px rgb(18 38 46 / 7%);
 }
 .page-eyebrow {
   margin: 0 0 0.5rem;
   color: var(--ui-primary);
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font: var(--text-label);
+  letter-spacing: 0.04em;
 }
 .page-title {
   margin: 0;
   color: var(--ui-ink);
-  font-size: clamp(1.5rem, 3vw, 1.9rem);
+  font: var(--text-page);
   line-height: 1.3;
   font-weight: 700;
 }
@@ -152,15 +174,14 @@ textarea:focus-visible {
   display: grid;
   gap: 0.4rem;
   color: var(--ui-secondary);
-  font-size: 0.9rem;
-  font-weight: 600;
+  font: var(--text-label);
 }
 .field-control {
   width: 100%;
   min-height: 48px;
   padding: 0.75rem 0.9rem;
   border: 1px solid var(--ui-control-border);
-  border-radius: 10px;
+  border-radius: var(--radius-field);
   background: #fff;
   color: var(--ui-ink);
 }
@@ -177,7 +198,7 @@ textarea:focus-visible {
   gap: 0.5rem;
   padding: 0.75rem 1rem;
   border: 1px solid transparent;
-  border-radius: 10px;
+  border-radius: var(--radius-pill);
   font-weight: 650;
   text-decoration: none;
   transition:
@@ -219,13 +240,13 @@ textarea:focus-visible {
   gap: 0.3rem;
   margin: 1.5rem 0;
   padding: 0.3rem;
-  border-radius: 12px;
+  border-radius: var(--radius-field);
   background: #eef2f4;
 }
 .segmented-control button {
   min-height: 48px;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--radius-field);
   background: transparent;
   color: var(--ui-secondary);
   font-weight: 600;
@@ -233,13 +254,12 @@ textarea:focus-visible {
 .segmented-control button[aria-pressed="true"] {
   background: #fff;
   color: var(--ui-primary);
-  box-shadow: 0 1px 4px rgb(18 38 46 / 10%);
 }
 .notice {
   margin-top: 1rem;
   padding: 0.8rem 1rem;
   border: 1px solid #cfe7ea;
-  border-radius: 10px;
+  border-radius: var(--radius-media);
   background: #e7f3f4;
   color: #164c53;
 }
@@ -258,12 +278,12 @@ textarea:focus-visible {
   gap: 1rem;
   padding: 1.25rem;
   border: 1px solid var(--ui-border);
-  border-radius: 14px;
+  border-radius: var(--radius-card);
   background: #fff;
 }
 .account-section h2 {
   margin: 0;
-  font-size: 1.1rem;
+  font: var(--text-section);
 }
 .identity-value {
   overflow-wrap: anywhere;
@@ -293,8 +313,7 @@ textarea:focus-visible {
   }
   .auth-card,
   .account-card {
-    border-radius: 14px;
-    box-shadow: 0 8px 28px rgb(18 38 46 / 6%);
+    border-radius: var(--radius-card);
   }
   .button-row {
     display: grid;
@@ -373,7 +392,7 @@ textarea:focus-visible {
   margin-bottom: 1.5rem;
 }
 .shop-hero .page-title {
-  font-size: clamp(1.4rem, 2.6vw, 2rem);
+  font: var(--text-display);
 }
 .shop-hero .page-description {
   margin-bottom: 0;
@@ -389,7 +408,7 @@ textarea:focus-visible {
   top: 1rem;
   padding: 1rem;
   border: 1px solid var(--ui-border);
-  border-radius: 14px;
+  border-radius: var(--radius-card);
   background: var(--ui-surface);
 }
 .shop-rail-title {
@@ -411,7 +430,7 @@ textarea:focus-visible {
   width: 100%;
   padding: 0.5rem 0.6rem;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--radius-field);
   background: none;
   color: var(--ui-secondary);
   font-size: 0.92rem;
@@ -432,7 +451,7 @@ textarea:focus-visible {
   align-items: end;
   padding: 0.9rem 1rem;
   border: 1px solid var(--ui-border);
-  border-radius: 14px;
+  border-radius: var(--radius-card);
   background: var(--ui-surface);
 }
 .shop-field {
@@ -445,7 +464,7 @@ textarea:focus-visible {
 .shop-field .field-control {
   min-height: 42px;
   padding: 0.45rem 0.6rem;
-  border-radius: 9px;
+  border-radius: var(--radius-field);
 }
 .shop-toggle {
   display: inline-flex;
@@ -471,7 +490,7 @@ textarea:focus-visible {
   gap: 0.4rem;
   padding: 0.9rem;
   border: 1px solid var(--ui-border);
-  border-radius: 14px;
+  border-radius: var(--radius-card);
   background: var(--ui-surface);
 }
 .shop-card-top {
@@ -483,7 +502,7 @@ textarea:focus-visible {
 .shop-brand-chip {
   display: inline-block;
   padding: 0.2rem 0.5rem;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: #eef4f5;
   color: var(--ui-secondary);
   font-size: 0.7rem;
@@ -493,7 +512,7 @@ textarea:focus-visible {
 }
 .shop-badge {
   padding: 0.18rem 0.5rem;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   font-size: 0.72rem;
   font-weight: 700;
 }
@@ -512,8 +531,7 @@ textarea:focus-visible {
 }
 .shop-card-name {
   margin: 0;
-  font-size: 1rem;
-  line-height: 1.35;
+  font: var(--text-card);
 }
 .shop-card-name a {
   color: var(--ui-ink);
@@ -531,8 +549,7 @@ textarea:focus-visible {
 .shop-card-price {
   margin: 0.2rem 0 0.4rem;
   color: var(--ui-ink);
-  font-size: 1.05rem;
-  font-weight: 700;
+  font: var(--text-price);
 }
 .shop-card-action {
   width: 100%;
@@ -544,7 +561,7 @@ textarea:focus-visible {
 .shop-empty {
   padding: 2rem 1rem;
   border: 1px dashed var(--ui-border);
-  border-radius: 14px;
+  border-radius: var(--radius-card);
   color: var(--ui-muted);
   text-align: center;
 }
@@ -564,7 +581,7 @@ textarea:focus-visible {
   border-collapse: collapse;
   background: var(--ui-surface);
   border: 1px solid var(--ui-border);
-  border-radius: 12px;
+  border-radius: var(--radius-media);
 }
 .shop-table th,
 .shop-table td {
@@ -590,7 +607,7 @@ textarea:focus-visible {
   min-width: 34px;
   min-height: 34px;
   border: 1px solid var(--ui-control-border);
-  border-radius: 8px;
+  border-radius: var(--radius-field);
   background: var(--ui-surface);
 }
 .shop-issue {
@@ -603,7 +620,7 @@ textarea:focus-visible {
   padding: 0;
   list-style: none;
   border: 1px solid var(--ui-border);
-  border-radius: 12px;
+  border-radius: var(--radius-media);
   background: var(--ui-surface);
 }
 .shop-summary li {
@@ -643,7 +660,7 @@ textarea:focus-visible {
   min-height: 320px;
   place-items: center;
   border: 1px solid var(--ui-border);
-  border-radius: 18px;
+  border-radius: var(--radius-card);
   background:
     radial-gradient(circle at 30% 25%, #ffffff 0%, #eef4f5 65%),
     var(--ui-surface);
@@ -666,8 +683,7 @@ textarea:focus-visible {
 .shop-product-price {
   margin: 0.4rem 0 0;
   color: var(--ui-ink);
-  font-size: 1.6rem;
-  font-weight: 700;
+  font: var(--text-price);
 }
 .shop-product-hint {
   margin: 0;
@@ -695,7 +711,7 @@ textarea:focus-visible {
   min-height: 40px;
   padding: 0.4rem 0.85rem;
   border: 1px solid var(--ui-control-border);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--ui-surface);
   color: var(--ui-ink);
   font-size: 0.9rem;
@@ -718,7 +734,7 @@ textarea:focus-visible {
   margin: 1rem 0;
   padding: 0.9rem 1rem;
   border: 1px solid var(--ui-border);
-  border-radius: 12px;
+  border-radius: var(--radius-media);
   background: var(--ui-surface);
   font-size: 0.9rem;
 }

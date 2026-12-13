@@ -33,10 +33,23 @@ async function capture(page: Page, name: string): Promise<void> {
   await page.evaluate(async () => {
     for (let y = 0; y < document.body.scrollHeight; y += window.innerHeight) {
       window.scrollTo(0, y);
-      await new Promise((resolve) => setTimeout(resolve, 150));
+      await new Promise((resolve) => setTimeout(resolve, 50));
     }
     window.scrollTo(0, 0);
-    await new Promise((resolve) => setTimeout(resolve, 150));
+    // Wait on the images rather than on the clock: every image the page has asked for
+    // is either decoded or failed, which is what "loaded" means here. The timeout is
+    // tolerated rather than thrown, so a slow run captures what it has instead of
+    // failing the purchase it came to prove.
+    await Promise.race([
+      new Promise<void>((resolve) => {
+        const check = () =>
+          Array.from(document.images).every((image) => image.complete)
+            ? resolve()
+            : window.setTimeout(check, 50);
+        check();
+      }),
+      new Promise<void>((resolve) => window.setTimeout(resolve, 3000)),
+    ]);
   });
   await page.screenshot({
     path: `${SCREENSHOT_DIR}/${name}.png`,
