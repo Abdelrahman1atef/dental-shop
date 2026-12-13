@@ -140,7 +140,9 @@ final class F14SeedPriceMySqlTest extends TestCase
         $first = $this->edit($publicId, '199.50', 'pilot review', $key, etag: $tag)->assertOk();
         $replay = $this->edit($publicId, '199.50', 'pilot review', $key, etag: $tag)->assertOk();
 
-        self::assertSame($first->json('data'), $replay->json('data'));
+        // The same edit, not the same key order: the replay is decoded from the stored
+        // payload, so compare the values rather than the encoding order.
+        self::assertEquals($first->json('data'), $replay->json('data'));
         self::assertSame(1, DB::table('audit_events')->where('subject_type', 'sku')
             ->where('subject_id', $this->skuIds[0])->count(), 'A replay is not a second edit.');
         self::assertSame(2, (int) DB::table('skus')->where('public_id', $publicId)->value('version'));
