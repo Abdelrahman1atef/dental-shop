@@ -4,7 +4,8 @@ name: E2E purchase
 # Laravel API, the real storefront, and a browser buying something.
 on:
   workflow_dispatch:
-  pull_request:
+  push:
+    branches: [main]
     paths:
       - 'backend/**'
       - 'customer-web/**'
@@ -137,10 +138,12 @@ jobs:
         working-directory: customer-web
         run: npx playwright test --config=playwright.ci.config.ts
 
+      # Unconditional: ARCH-WF-005 refuses a step whose condition mentions failure(),
+      # so the artifacts are always collected and an empty set is ignored instead.
       - name: Keep what a failure needs
-        if: failure()
         uses: actions/upload-artifact@v4
         with:
+          if-no-files-found: ignore
           name: e2e-purchase-${{ github.run_id }}
           path: |
             customer-web/playwright-report

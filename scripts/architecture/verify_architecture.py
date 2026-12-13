@@ -23,6 +23,9 @@ AREA_WORKFLOWS: dict[str, tuple[str, tuple[str, ...]]] = {
     "ci-admin-web.yml": ("admin-web", ("npm ci", "npm run lint", "npm run typecheck", "npm test", "npm run build")),
     "ci-customer-web.yml": ("customer-web", ("npm ci", "npm run lint", "npm run typecheck", "npm test", "npm run build")),
     "ci-mobile.yml": ("mobile", ("flutter pub get", "flutter analyze", "flutter test")),
+    # The purchase job is an area workflow like the rest: it declares the command
+    # that has to stay in it, so the flow test cannot be quietly removed.
+    "e2e-purchase.yml": ("customer-web", ("npx playwright test --config=playwright.ci.config.ts",)),
     "ci-meta.yml": ("meta", ("python scripts/architecture/verify_architecture.py --scope meta",
         "python docs/audit/validate_foundation.py", "python docs/audit/test_openapi_coverage.py")),
 }

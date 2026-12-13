@@ -20,10 +20,15 @@ async function signInAsDevCustomer(page: Page): Promise<void> {
   const response = await page.request.post("/api/v1/auth/dev-login", {
     headers: { Origin: "http://127.0.0.1:5175", Accept: "application/json" },
   });
-  expect(response.status(), "the dev sign-in must be available in this environment").toBe(200);
+  expect(
+    response.status(),
+    "the dev sign-in must be available in this environment",
+  ).toBe(200);
 }
 
-test("a guest fills a cart, signs in, keeps the address, and places an order the history shows", async ({ page }) => {
+test("a guest fills a cart, signs in, keeps the address, and places an order the history shows", async ({
+  page,
+}) => {
   // 1. The shop, and the product the seed asserts by name rather than by id.
   await page.goto("/");
   const product = page.getByRole("link", { name: PRODUCT_NAME }).first();
@@ -33,22 +38,37 @@ test("a guest fills a cart, signs in, keeps the address, and places an order the
   // 2. The product page. Add is disabled until a variant is chosen, which is the
   //    rule the whole catalogue rests on, so the spec takes the same path a buyer
   //    does: pick a size, then add.
-  await expect(page.getByRole("heading", { level: 1 })).toContainText(PRODUCT_NAME);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    PRODUCT_NAME,
+  );
   const add = page.getByRole("button", { name: /أضف إلى السلة|Add to cart/ });
   await expect(add).toBeDisabled();
-  await page.getByRole("group", { name: /المقاس|Size/ }).getByRole("button").first().click();
+  await page
+    .getByRole("group", { name: /المقاس|Size/ })
+    .getByRole("button")
+    .first()
+    .click();
   await expect(add).toBeEnabled();
   // The click is only half the story: the line has to reach the API, and a refusal
   // here would otherwise show up three screens later as an empty cart.
   const [added] = await Promise.all([
-    page.waitForResponse((response) => response.request().method() === "POST" && response.url().includes("/cart")),
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" &&
+        response.url().includes("/cart"),
+    ),
     add.click(),
   ]);
-  expect(added.ok(), `the cart refused the line: ${added.status()} ${await added.text()}`).toBe(true);
+  expect(
+    added.ok(),
+    `the cart refused the line: ${added.status()} ${await added.text()}`,
+  ).toBe(true);
 
   // 3. The cart holds the line, as a guest with no account.
   await page.goto("/cart");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText(/سلتك|Your cart/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    /سلتك|Your cart/,
+  );
   await expect(page.getByText(PRODUCT_NAME).first()).toBeVisible();
 
   // 4. Checkout asks for the address before it asks for an account.
@@ -64,22 +84,33 @@ test("a guest fills a cart, signs in, keeps the address, and places an order the
   const governorate = page.getByLabel(/المحافظة|Governorate/);
   // The first governorate the shop actually delivers to, rather than a code the
   // spec would have to keep in step with the seed.
-  const covered = await governorate.locator("option:not([disabled])").nth(1).getAttribute("value");
+  const covered = await governorate
+    .locator("option:not([disabled])")
+    .nth(1)
+    .getAttribute("value");
   expect(covered, "the seed must open at least one governorate").toBeTruthy();
   await governorate.selectOption(covered as string);
   await page.getByRole("radio").first().check();
 
   // A guest cannot review or place: the rail offers the sign-in link instead.
-  await expect(page.getByRole("button", { name: /مراجعة الطلب|Review the order/ })).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: /مراجعة الطلب|Review the order/ }),
+  ).toHaveCount(0);
 
   // 5. Signing in, through the same endpoint the one-click page calls.
   await signInAsDevCustomer(page);
 
   // 6. Back on checkout with the address still there: the whole point of the flow.
   await page.goto("/checkout");
-  await expect(page.getByLabel(/المستلم|Recipient/)).toHaveValue(address.recipient);
-  await expect(page.getByLabel(/رقم الموبايل|Mobile/)).toHaveValue(address.mobile);
-  await expect(page.getByLabel(/الشارع والرقم|Street and number/)).toHaveValue(address.street);
+  await expect(page.getByLabel(/المستلم|Recipient/)).toHaveValue(
+    address.recipient,
+  );
+  await expect(page.getByLabel(/رقم الموبايل|Mobile/)).toHaveValue(
+    address.mobile,
+  );
+  await expect(page.getByLabel(/الشارع والرقم|Street and number/)).toHaveValue(
+    address.street,
+  );
   await expect(governorate).toHaveValue(covered as string);
 
   // 7. The cart line survived the sign-in merge.
@@ -87,20 +118,30 @@ test("a guest fills a cart, signs in, keeps the address, and places an order the
 
   // 8. Review, then place. The total the review shows is the one the order must
   //    charge, so the spec carries it across rather than accepting any number.
-  await page.getByRole("button", { name: /مراجعة الطلب|Review the order/ }).click();
+  await page
+    .getByRole("button", { name: /مراجعة الطلب|Review the order/ })
+    .click();
   const total = page.getByTestId("preview-total");
   await expect(total).toContainText("EGP");
   const reviewed = (await total.textContent())?.match(/[\d,]+\.\d{2}/)?.[0];
   expect(reviewed, "the review must show a total").toBeTruthy();
 
-  await page.getByRole("button", { name: /تأكيد الطلب|Place the order/ }).click();
-  await expect(page.getByRole("heading", { name: /تم إنشاء الطلب|Order placed/ })).toBeVisible();
-  const number = (await page.getByTestId("placed-number").textContent())?.match(ORDER_NUMBER)?.[0];
+  await page
+    .getByRole("button", { name: /تأكيد الطلب|Place the order/ })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: /تم إنشاء الطلب|Order placed/ }),
+  ).toBeVisible();
+  const number = (await page.getByTestId("placed-number").textContent())?.match(
+    ORDER_NUMBER,
+  )?.[0];
   expect(number, "the placed screen must show the order number").toBeTruthy();
   await expect(page.getByText(reviewed as string).first()).toBeVisible();
 
   // 9. The buyer's own history shows that order, found by number rather than position.
   await page.goto("/orders");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText(/طلباتي|My orders/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    /طلباتي|My orders/,
+  );
   await expect(page.getByText(number as string)).toBeVisible();
 });
