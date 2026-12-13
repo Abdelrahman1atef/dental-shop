@@ -1,0 +1,216 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Identity\AdminIdentity;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use Tests\TestCase;
+
+/**
+ * F02-API-015 and F02-API-016, the edge that puts a product in front of a buyer.
+ *
+ * S02 declares publish as review -> published, so the pair ships together: without 015 nothing can
+ * reach review and 016 would refuse every SKU in the tree. The gates S02 names are recorded rather
+ * than pretended: approved price and at least one image are enforced, the publishing authority is the
+ * owner, and legal/QC document approval and DG-06 eligibility are written into the audit row as not
+ * assessed because no operation exists to satisfy them yet.
+ */
+final class F02PublishMySqlTest extends TestCase
+{
+    private const BASE = '/api/v1/admin';
+
+    private const PASSWORD = 'Synthetic publish phrase 2026';
+
+    private array $cookies = [];
+
+    private string $categoryId = '';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        if (getenv('DENTAL_MYSQL_TEST') !== '1') {
+            $this->markTestSkipped('Set the explicitly verified isolated MySQL 8.4 test profile.');
+        }
+        $this->assertSame('mysql', DB::getDriverName());
+        $this->assertSame('dental_shop_test', DB::getDatabaseName());
+        config(['app.key' => 'base64:'.base64_encode(str_repeat('p', 32)), 'cache.default' => 'array']);
+        DB::beginTransaction();
+    }
+
+    protected function tearDown(): void
+    {
+        DB::rollBack();
+        parent::tearDown();
+    }
+
+    public function test_a_fresh_install_grants_the_publishing_codes_to_the_owner(): void
+    {
+        $this->owner();
+
+        $codes = json_decode((string) DB::table('admin_roles')->where('code', 'owner')->value('permission_codes'),
+            true, flags: JSON_THROW_ON_ERROR);
+        // Literal codes: a typo inside AdminIdentity::PUBLISHING has to fail here.
+        self::assertSame([], array_values(array_diff(['F02-API-015', 'F02-API-016'], $codes)));
+    }
+
+    public function test_the_migration_grants_publishing_to_an_owner_that_already_exists(): void
+    {
+        $staffId = $this->owner(['F02-API-015', 'F02-API-016']);
+
+        $migration = require database_path('migrations/2026_12_13_000005_grant_owner_publishing_permissions.php');
+        $migration->up();
+
+        $codes = json_decode((string) DB::table('admin_roles')->where('code', 'owner')->value('permission_codes'),
+            true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame([], array_values(array_diff(['F02-API-015', 'F02-API-016'], $codes)));
+        self::assertSame(2, (int) DB::table('admin_users')->where('id', $staffId)->value('auth_version'));
+        self::assertSame(1, DB::table('audit_events')->where('event_type', 'publishing.grants_seeded')->count());
+    }
+
+    public function test_a_draft_becomes_published_through_review(): void
+    {
+        $this->owner();
+        $sku = $this->sku('draft', '100.00');
+        $this->image($sku);
+
+        $review = $this->command($sku, 'submit-review', 1, [])->assertOk();
+        self::assertSame('review', $review->json('data.publication_status'));
+
+        $published = $this->command($sku, 'publish', 2, ['reason' => 'price and photo checked'])->assertOk();
+        self::assertSame('published', $published->json('data.publication_status'));
+        self::assertSame(3, $published->json('data.version'));
+
+        $metadata = json_decode((string) DB::table('audit_events')->where('event_type', 'catalog.sku_published')
+            ->where('subject_id', (string) DB::table('skus')->where('public_id', $sku)->value('id'))->value('safe_metadata'),
+            true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame('owner', $metadata['gates']['publication_authority']);
+        self::assertSame('satisfied', $metadata['gates']['approved_price']);
+        self::assertSame('satisfied', $metadata['gates']['image']);
+        // The two gates with no operation behind them are recorded as unanswered, not as passed.
+        self::assertSame('not_assessed', $metadata['gates']['legal_and_qc_document_approval']);
+        self::assertSame('not_assessed', $metadata['gates']['eligibility_dg06']);
+        self::assertSame('price and photo checked', $metadata['reason']);
+    }
+
+    public function test_publishing_a_draft_is_refused_because_review_comes_first(): void
+    {
+        $this->owner();
+        $sku = $this->sku('draft', '100.00');
+        $this->image($sku);
+
+        $this->command($sku, 'publish', 1, ['reason' => 'skipping review'])
+            ->assertStatus(409)->assertJsonPath('code', 'INVALID_STATE_TRANSITION');
+        self::assertSame('draft', DB::table('skus')->where('public_id', $sku)->value('publication_status'));
+    }
+
+    public function test_a_draft_without_a_price_cannot_reach_review(): void
+    {
+        $this->owner();
+        $sku = $this->sku('draft', null);
+
+        $this->command($sku, 'submit-review', 1, [])
+            ->assertStatus(409)->assertJsonPath('code', 'PRICE_NOT_APPROVED');
+        self::assertSame('draft', DB::table('skus')->where('public_id', $sku)->value('publication_status'));
+    }
+
+    public function test_a_reviewed_sku_without_an_image_cannot_publish(): void
+    {
+        $this->owner();
+        $sku = $this->sku('review', '100.00');
+
+        $this->command($sku, 'publish', 1, ['reason' => 'no photo yet'])
+            ->assertStatus(409)->assertJsonPath('code', 'IMAGE_REQUIRED');
+        self::assertSame('review', DB::table('skus')->where('public_id', $sku)->value('publication_status'));
+    }
+
+    public function test_publish_needs_the_version_tag_and_a_reason(): void
+    {
+        $this->owner();
+        $sku = $this->sku('review', '100.00');
+        $this->image($sku);
+
+        $this->exchange('POST', self::BASE.'/skus/'.$sku.'/publish', ['reason' => 'x'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertStatus(428);
+        $this->command($sku, 'publish', 1, [])->assertStatus(422);
+        self::assertSame('review', DB::table('skus')->where('public_id', $sku)->value('publication_status'));
+    }
+
+    /** A signed-in owner. $withheld removes codes so the upgrade path can be tested. */
+    private function owner(array $withheld = []): string
+    {
+        $now = now();
+        $username = 'publish-'.Str::lower(Str::random(8));
+        app(AdminIdentity::class)->bootstrap($username, 'Synthetic Publish Owner', self::PASSWORD);
+        $staffId = (string) DB::table('admin_users')->where('username', $username)->value('id');
+        if ($withheld !== []) {
+            $codes = json_decode((string) DB::table('admin_roles')->where('code', 'owner')->value('permission_codes'),
+                true, flags: JSON_THROW_ON_ERROR);
+            DB::table('admin_roles')->where('code', 'owner')->update(['permission_codes' => json_encode(
+                array_values(array_diff($codes, $withheld)), JSON_THROW_ON_ERROR), 'updated_at' => $now]);
+        }
+        DB::table('admin_users')->where('id', $staffId)->update(['mfa_initialized_at' => $now, 'updated_at' => $now]);
+        $secret = random_bytes(20);
+        DB::table('auth_factors')->insert(['admin_user_id' => $staffId, 'factor_type' => 'totp', 'enrollment_state' => 'active',
+            'secret_ciphertext' => Crypt::encryptString(base64_encode($secret)),
+            'last_accepted_step' => intdiv($now->timestamp, 30) - 1, 'verified_at' => $now,
+            'created_at' => $now, 'updated_at' => $now]);
+        $this->cookies = [];
+        $this->exchange('GET', '/sanctum/admin/csrf-cookie')->assertNoContent();
+        $this->exchange('POST', self::BASE.'/auth/login', ['username' => $username, 'password' => self::PASSWORD])->assertOk();
+        $challenge = $this->exchange('POST', self::BASE.'/auth/mfa/challenges')->assertOk()->json('data.challenge_id');
+        $this->exchange('POST', self::BASE.'/auth/mfa/challenges/'.$challenge.'/verify',
+            ['proof' => AdminIdentity::totpForStep($secret, intdiv(now()->timestamp, 30))])->assertOk();
+
+        return $staffId;
+    }
+
+    private function sku(string $state, ?string $price): string
+    {
+        $now = now();
+        $this->categoryId = (string) DB::table('categories')->insertGetId(['name_ar' => 'تصنيف', 'name_en' => 'Category',
+            'active' => 1, 'version' => 1, 'created_at' => $now, 'updated_at' => $now]);
+        $publicId = strtoupper(Str::random(26));
+
+        DB::table('skus')->insert(['sku_code' => 'SKU-'.Str::upper(Str::random(8)), 'public_id' => $publicId,
+            'category_id' => $this->categoryId, 'name_ar' => 'منتج', 'name_en' => 'Product', 'pack_variant' => 'box',
+            'tracking_mode' => 'untracked', 'expiry_required' => 0, 'publication_status' => $state,
+            'current_price' => $price, 'currency' => 'EGP', 'version' => 1, 'created_at' => $now, 'updated_at' => $now]);
+
+        return $publicId;
+    }
+
+    private function image(string $publicId): void
+    {
+        $now = now();
+        DB::table('sku_media')->insert(['sku_id' => (string) DB::table('skus')->where('public_id', $publicId)->value('id'),
+            'storage_key' => 'catalog-private/'.Str::uuid().'.jpg', 'alt_ar' => null, 'alt_en' => 'Product',
+            'sort_order' => 0, 'created_at' => $now, 'updated_at' => $now]);
+    }
+
+    private function command(string $publicId, string $action, int $version, array $body): TestResponse
+    {
+        return $this->exchange('POST', self::BASE.'/skus/'.$publicId.'/'.$action, $body,
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => '"sku-'.$publicId.'-v'.$version.'"']);
+    }
+
+    private function exchange(string $method, string $path, array $body = [], array $extra = []): TestResponse
+    {
+        $server = $extra + ['HTTP_ORIGIN' => config('admin_identity.origin'), 'HTTP_ACCEPT' => 'application/json',
+            'HTTP_X_ADMIN_CSRF' => $this->cookies[AdminIdentity::CSRF] ?? '', 'CONTENT_TYPE' => 'application/json'];
+        $response = $this->call($method, $path, [], $this->cookies, [], $server,
+            in_array($method, ['GET', 'HEAD'], true) ? null : json_encode((object) $body, JSON_THROW_ON_ERROR));
+        foreach ($response->headers->getCookies() as $cookie) {
+            $value = $cookie->getValue();
+            if ($value === null || $value === '') {
+                unset($this->cookies[$cookie->getName()]);
+            } else {
+                $this->cookies[$cookie->getName()] = $value;
+            }
+        }
+
+        return $response;
+    }
+}

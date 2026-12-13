@@ -44,6 +44,15 @@ final class AdminIdentity
      * apart. Both halves are needed: migrations run before the owner is provisioned on a new install,
      * so a migration alone would leave a new shop refusing the owner on both surfaces.
      */
+    /**
+     * Publishing a product, which is the owner's own act: the draft -> review -> published edge is the
+     * one that puts something in front of a buyer, and no other account may take it (DG-01).
+     *
+     * bootstrap() merges it and the grant migration names the same constant, so a fresh install and an
+     * owner that predates the operations get the same codes.
+     */
+    public const PUBLISHING = ['F02-API-015', 'F02-API-016'];
+
     public const REGISTER_AND_BUNDLE = [
         'PERM-05', 'F07-API-001', 'F07-API-002', 'F07-API-003', 'F07-API-004',
         'PERM-F10-BUNDLE-DRAFT-READ', 'F10-API-008', 'F10-API-009',
@@ -495,7 +504,8 @@ final class AdminIdentity
                     Schema::hasTable('storefront_texts') ? self::STOREFRONT_TEXT : [],
                     Schema::hasTable('admin_settings') ? self::TAX_SETTING : [],
                     Schema::hasColumn('skus', 'seed_batch') ? self::SEED_PRICE : [],
-                    Schema::hasTable('distributors') && Schema::hasTable('bundles') ? self::REGISTER_AND_BUNDLE : [])),
+                    Schema::hasTable('distributors') && Schema::hasTable('bundles') ? self::REGISTER_AND_BUNDLE : [],
+                    Schema::hasColumn('skus', 'publication_status') ? self::PUBLISHING : [])),
             ]);
             DB::table('admin_role_assignments')->insert($timestamps + [
                 'admin_user_id' => $id, 'role_id' => $role, 'assigned_by' => $id, 'assigned_at' => now(),

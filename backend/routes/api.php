@@ -113,6 +113,8 @@ if (app()->environment('testing') && config('admin_identity.enabled')) {
         Route::get('skus/{id}', 'skuDetail')->name('F02-API-012');
         Route::post('skus', 'createSku')->name('F02-API-013');
         Route::patch('skus/{id}', 'updateSku')->name('F02-API-014');
+        Route::post('skus/{id}/submit-review', 'submitReview')->name('F02-API-015');
+        Route::post('skus/{id}/publish', 'publish')->name('F02-API-016');
     });
     Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(CatalogEvidenceController::class)->group(function (): void {
         Route::post('documents', 'uploadEvidence')->name('F14-API-022');
