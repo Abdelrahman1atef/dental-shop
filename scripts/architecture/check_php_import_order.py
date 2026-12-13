@@ -6,8 +6,9 @@ import-order rule is the one that has cost review rounds twice: a block in the w
 red CI job whose only fix is moving a line. This checks that one rule with no PHP needed, so the
 class of failure is caught before the push rather than after it.
 
-It is not a Pint replacement: it checks what it can see, which is the order and the grouping of
-top-level imports.
+Pint is the authority, not this script: it re-implements one of Pint's rules and the two will
+disagree at the edges, so a file is not ready because this is quiet, it is ready when CI's
+`vendor/bin/pint --test` agrees.
 """
 from __future__ import annotations
 
@@ -43,20 +44,31 @@ def imports(text: str) -> list[str]:
     return block
 
 
+def out_of_order(text: str) -> list[str]:
+    """The imports that are not where Pint would put them, as human-readable lines."""
+    found = imports(text)
+    classes = [name for name in found if not name.startswith(("function ", "const "))]
+    expected = sorted(classes, key=str.lower)
+    if classes == expected:
+        return []
+
+    return [
+        f"import {actual!r} should be {wanted!r}"
+        for actual, wanted in zip(classes, expected)
+        if actual != wanted
+    ]
+
+
 def main() -> int:
     problems = []
     for path in php_files():
-        found = imports(path.read_text(encoding="utf-8"))
-        # Pint's laravel preset sorts imports alphabetically, case-insensitively, and keeps
-        # class imports above function and const imports.
-        classes = [name for name in found if not name.startswith(("function ", "const "))]
-        expected = sorted(classes, key=str.lower)
-        if classes != expected:
-            first = next(i for i, (a, b) in enumerate(zip(classes, expected)) if a != b)
-            problems.append(f"{path.relative_to(ROOT)}: import {classes[first]!r} should be {expected[first]!r}")
+        for problem in out_of_order(path.read_text(encoding="utf-8")):
+            problems.append(f"{path.relative_to(ROOT)}: {problem}")
 
     for problem in problems:
         print(problem)
+    if problems:
+        print("Pint is the authority: fix these, then let `vendor/bin/pint --test` agree.")
     print(f"{len(problems)} file(s) with an out-of-order import block")
     return 1 if problems else 0
 
