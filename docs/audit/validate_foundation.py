@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 from urllib.parse import unquote, urlsplit
 
-from source_lines import stale, unreferenced
+from source_lines import contract_drift, stale, unreferenced
 from validate_openapi_coverage import unique_keys, validate_coverage
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -74,6 +74,11 @@ assert stale(index) == [], "index rows point at the wrong source line"
 # A controlled row whose delta never states its method and path is a row whose
 # identity nothing in its own document supports.
 assert unreferenced(index) == [], "controlled rows missing from their delta"
+# Where a delta states an operation's method, path, request or response in its table,
+# the index has to agree with it. This is the check that was missing when a stale
+# request text could merge quietly.
+drift = contract_drift(index)
+assert drift == [], f"{len(drift)} index row(s) contradict their delta: {drift[:5]}"
 assert len(rows) == len({row[0] for row in rows}) == len({row[1:3] for row in rows}) == 277
 assert len(list((ROOT / ".agents/rules").rglob("*.md"))) == 18
 assert len(list((ROOT / ".agents/skills").rglob("SKILL.md"))) == 21

@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "docs/audit"))
 
-from source_lines import INDEX, stale, unreferenced  # noqa: E402
+from source_lines import INDEX, contract_drift, stale, unreferenced  # noqa: E402
 
 
 class OperationSourceLineTests(unittest.TestCase):
@@ -31,6 +31,28 @@ class OperationSourceLineTests(unittest.TestCase):
         right = {"operations": [{"operationId": "F14-API-043", "method": "PATCH",
             "path": "/admin/prices/seed", "controlledSource": delta}]}
         self.assertEqual([], unreferenced(right))
+
+
+    def test_an_index_row_that_contradicts_its_delta_table_is_reported(self):
+        # The check that would have caught a stale request text merging quietly: the
+        # delta states the contract, and the index has to agree with it.
+        delta = "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md"
+        agreed = {"operations": [{"operationId": "F14-API-043", "method": "PATCH", "path": "/admin/prices/seed",
+            "request": "`{sku_id:id,price:money,reason:s200}`", "response": "`SeedPrice` — 200",
+            "controlledSource": delta}]}
+        self.assertEqual([], contract_drift(agreed))
+
+        drifted = {"operations": [{"operationId": "F14-API-043", "method": "PATCH", "path": "/admin/prices/seed",
+            "request": "`{sku_id:decimal,price:money,reason:s200}`", "response": "`SeedPrice` — 200",
+            "controlledSource": delta}]}
+        self.assertEqual([("F14-API-043", "request", "`{sku_id:decimal,price:money,reason:s200}`",
+            "`{sku_id:id,price:money,reason:s200}`")], contract_drift(drifted))
+
+        wrong_path = {"operations": [{"operationId": "F14-API-043", "method": "PATCH", "path": "/admin/prices/seed-price",
+            "request": "`{sku_id:id,price:money,reason:s200}`", "response": "`SeedPrice` — 200",
+            "controlledSource": delta}]}
+        self.assertEqual([("F14-API-043", "path", "/admin/prices/seed-price", "/admin/prices/seed")],
+            contract_drift(wrong_path))
 
 
 if __name__ == "__main__":

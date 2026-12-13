@@ -141,3 +141,73 @@ def unreferenced(index: dict) -> list[tuple[str, str, str]]:
             found.append((operation, record["method"], record["path"]))
 
     return found
+
+
+# The header a controlled delta uses for its machine-readable contract table.
+CONTRACT_HEADER = "| Operation | Method | Path | Request | Response |"
+UNSTATED = "—"
+
+
+def contract_rows(relative: str) -> dict[str, dict[str, str]]:
+    """The per-operation contract a delta states in its table, if it has one.
+
+    The table is the only part of a delta a machine can compare field by field, so
+    it is where the index is held to the document. A cell reading an em dash means
+    the delta declares nothing for that field and the approved document's own text
+    is the record.
+    """
+    path = ROOT / "docs" / relative
+    lines = path.read_text(encoding="utf-8-sig").splitlines()
+    rows: dict[str, dict[str, str]] = {}
+    for index, line in enumerate(lines):
+        if line.strip() != CONTRACT_HEADER:
+            continue
+        for row in lines[index + 2:]:
+            if not row.startswith("|"):
+                break
+            cells = [cell.strip() for cell in row.strip().strip("|").split("|")]
+            if len(cells) != 5:
+                continue
+            operation = cells[0].strip("`")
+            rows[operation] = {"method": cells[1], "path": cells[2], "request": cells[3], "response": cells[4]}
+
+    return rows
+
+
+def contract_drift(index: dict) -> list[tuple[str, str, str, str]]:
+    """Rows whose stated contract the index contradicts.
+
+    Returns (operationId, field, index value, the delta's value). Only fields the
+    delta actually states are compared; an unstated field is not a pass, it is
+    simply not this document's to check.
+    """
+    cache: dict[str, dict[str, dict[str, str]]] = {}
+    found = []
+    for record in index["operations"]:
+        source = record.get("controlledSource")
+        if source is None:
+            continue
+        if source not in cache:
+            cache[source] = contract_rows(source)
+        stated = cache[source].get(record["operationId"])
+        if stated is None:
+            continue
+        for field in ("method", "path", "request", "response"):
+            expected = stated[field]
+            if expected == UNSTATED:
+                continue
+            if str(record[field]) != expected:
+                found.append((record["operationId"], field, str(record[field]), expected))
+
+    return found
+
+
+def deltas_without_contract_table(index: dict) -> list[str]:
+    """Controlled deltas that have no contract table yet, so their rows are unchecked."""
+    seen = []
+    for record in index["operations"]:
+        source = record.get("controlledSource")
+        if source is not None and source not in seen and not contract_rows(source):
+            seen.append(source)
+
+    return seen
