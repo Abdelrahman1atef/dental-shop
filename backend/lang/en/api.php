@@ -10,6 +10,7 @@ return [
     'IMAGE_REQUIRED' => 'At least one image is required before a product can be published.',
     'LAST_IMAGE_REQUIRED' => 'A published product must keep at least one image. Unpublish it first.',
     'IDEMPOTENCY_CONFLICT' => 'The idempotency key was used for a different request.',
+    'OWNER_ROLE_IMMUTABLE' => 'The owner role cannot be edited here; the owner codes are managed by the grant migrations.',
     'REQUEST_IN_PROGRESS' => 'A request with this idempotency key is still in progress.',
     'DUPLICATE_REFERENCE' => 'A record with this reference already exists.',
     'BAD_REQUEST' => 'Invalid request.',

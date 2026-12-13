@@ -1202,6 +1202,126 @@ final class AdminIdentityMySqlTest extends TestCase
         self::assertSame(1, DB::table('audit_events')->where('event_type', 'identity.security_review_grants_removed')->count());
     }
 
+    public function test_the_owner_grants_codes_to_a_personal_role_and_it_takes_effect_at_once(): void
+    {
+        $this->owner();
+        $created = $this->exchange('POST', self::BASE.'/users',
+            ['username' => 'role-fixture', 'display_name' => 'Role Fixture'],
+            ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertCreated();
+        $staffId = (string) $created->json('data.user.id');
+        // The account's own role is created with it and starts empty: DEP-018 gives nobody a permission.
+        $role = DB::table('admin_roles')->where('code', 'staff-role-'.$staffId)->first();
+        self::assertNotNull($role, 'Staff creation must give the account its own role.');
+        self::assertSame([], json_decode((string) $role->permission_codes, true, flags: JSON_THROW_ON_ERROR));
+        self::assertSame(1, (int) $role->version);
+        self::assertSame('Role Fixture', $role->name);
+        $ownerId = (string) DB::table('admin_owner_bootstrap')->where('marker', 1)->value('owner_id');
+        $assignment = DB::table('admin_role_assignments')->where('role_id', $role->id)->whereNull('revoked_at')->first();
+        self::assertNotNull($assignment);
+        self::assertSame($staffId, (string) $assignment->admin_user_id);
+        self::assertSame($ownerId, (string) $assignment->assigned_by);
+        self::assertSame(['staff-role-'.$staffId],
+            $this->exchange('GET', self::BASE.'/users/'.$staffId)->assertOk()->json('data.role_codes'));
+        // A session of the holder's own, so the revocation below is observable rather than assumed.
+        DB::table('admin_sessions')->insert(['handle_hash' => hash('sha256', 'role-fixture-session', true),
+            'admin_user_id' => $staffId, 'auth_version' => 1, 'stage' => 'active',
+            'issued_at' => now(), 'last_activity_at' => now(), 'absolute_expires_at' => now()->addHour(),
+            'mfa_verified_at' => now(), 'csrf_state' => 'synthetic']);
+
+        $path = self::BASE.'/roles/'.$role->id;
+        $tag = '"v1-staff-role-'.$staffId.'"';
+        $body = ['permission_codes' => ['PERM-08', 'F06-API-001'], 'reason' => 'The receiving desk needs the list.'];
+        $key = Str::uuid()->toString();
+        // Each refusal happens before anything is written, and each names its own reason.
+        $this->exchange('PATCH', $path, $body, ['HTTP_IDEMPOTENCY_KEY' => $key])->assertStatus(428);
+        $this->exchange('PATCH', $path, $body, ['HTTP_IF_MATCH' => $tag])->assertStatus(400);
+        $this->exchange('PATCH', $path, ['permission_codes' => ['not-a-code'], 'reason' => 'Fixture.'],
+            ['HTTP_IF_MATCH' => $tag, 'HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertUnprocessable();
+        $this->exchange('PATCH', $path, ['permission_codes' => [], 'reason' => '   '],
+            ['HTTP_IF_MATCH' => $tag, 'HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertUnprocessable();
+        $this->exchange('PATCH', self::BASE.'/roles/999999', $body,
+            ['HTTP_IF_MATCH' => '"v1-none"', 'HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertNotFound();
+        self::assertSame([], json_decode((string) DB::table('admin_roles')->where('id', $role->id)
+            ->value('permission_codes'), true, flags: JSON_THROW_ON_ERROR));
+
+        $granted = $this->exchange('PATCH', $path, $body, ['HTTP_IF_MATCH' => $tag, 'HTTP_IDEMPOTENCY_KEY' => $key])
+            ->assertOk()->assertJsonPath('data.permission_codes', ['PERM-08', 'F06-API-001'])
+            ->assertJsonPath('data.version', 2);
+        // The tag is the version and the code, which the role list states, so a client can always send it.
+        self::assertSame('"v2-staff-role-'.$staffId.'"', $granted->headers->get('ETag'));
+        // A grant is in force at once: the holder's auth_version moved and its sessions ended.
+        self::assertSame(2, (int) DB::table('admin_users')->where('id', $staffId)->value('auth_version'));
+        self::assertNotNull(DB::table('admin_sessions')->where('admin_user_id', $staffId)->value('revoked_at'));
+        // A replay answers with the recorded result; the same key with a different body is a conflict.
+        $this->exchange('PATCH', $path, $body, ['HTTP_IF_MATCH' => $tag, 'HTTP_IDEMPOTENCY_KEY' => $key])
+            ->assertOk()->assertJsonPath('data.version', 2)
+            ->assertJsonPath('data.permission_codes', ['PERM-08', 'F06-API-001']);
+        $this->exchange('PATCH', $path, ['permission_codes' => ['PERM-09'], 'reason' => 'A different request.'],
+            ['HTTP_IF_MATCH' => $tag, 'HTTP_IDEMPOTENCY_KEY' => $key])->assertStatus(409)
+            ->assertJsonPath('code', 'IDEMPOTENCY_CONFLICT');
+        // A stale tag is refused rather than overwriting a change the owner has not seen.
+        $this->exchange('PATCH', $path, ['permission_codes' => ['PERM-09'], 'reason' => 'Stale tag.'],
+            ['HTTP_IF_MATCH' => $tag, 'HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertStatus(412);
+        // A well-formed code this build does not read is stored and inert, not refused.
+        $this->exchange('PATCH', $path, ['permission_codes' => ['F99-API-999'], 'reason' => 'Unknown here.'],
+            ['HTTP_IF_MATCH' => '"v2-staff-role-'.$staffId.'"', 'HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])
+            ->assertOk()->assertJsonPath('data.permission_codes', ['F99-API-999'])
+            ->assertJsonPath('data.version', 3);
+        // The contract is `string[]0`: revoking every code is a write, not a missing field.
+        $this->exchange('PATCH', $path, ['permission_codes' => [], 'reason' => 'Nothing is needed now.'],
+            ['HTTP_IF_MATCH' => '"v3-staff-role-'.$staffId.'"', 'HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])
+            ->assertOk()->assertJsonPath('data.permission_codes', [])->assertJsonPath('data.version', 4);
+        // The owner's own role is refused with its own code, because 403 here already means a missing grant.
+        $ownerRole = DB::table('admin_roles')->where('code', 'owner')->first();
+        $this->exchange('PATCH', self::BASE.'/roles/'.$ownerRole->id, ['permission_codes' => [], 'reason' => 'No.'],
+            ['HTTP_IF_MATCH' => '"v'.(int) $ownerRole->version.'-owner"',
+                'HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])
+            ->assertStatus(409)->assertJsonPath('code', 'OWNER_ROLE_IMMUTABLE');
+        self::assertSame((string) $ownerRole->permission_codes,
+            (string) DB::table('admin_roles')->where('id', $ownerRole->id)->value('permission_codes'));
+        // The audit row is the record of the change: who, why, and the codes either side of it.
+        $audit = DB::table('audit_events')->where('event_type', 'identity.role_permission_codes_updated')
+            ->where('subject_type', 'admin_role')->where('subject_id', $role->id)->orderBy('id')->get();
+        self::assertSame(3, $audit->count());
+        $first = json_decode((string) $audit->first()->safe_metadata, true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame([], $first['before']);
+        self::assertSame(['PERM-08', 'F06-API-001'], $first['after']);
+        self::assertSame('The receiving desk needs the list.', $first['reason']);
+        self::assertSame($ownerId, (string) $audit->first()->actor_admin_id);
+    }
+
+    public function test_the_role_permission_writer_is_granted_and_revocable(): void
+    {
+        $this->owner();
+        self::assertSame([], array_values(array_diff(AdminIdentity::OWNER_ROLE_CODES, $this->ownerCodes())),
+            'bootstrap() must grant the role permission writer.');
+        $staffId = (string) $this->exchange('POST', self::BASE.'/users',
+            ['username' => 'revocable-staff', 'display_name' => 'Revocable Staff'],
+            ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertCreated()->json('data.user.id');
+        $roleId = (string) DB::table('admin_roles')->where('code', 'staff-role-'.$staffId)->value('id');
+        $original = $this->ownerCodes();
+        $withheld = array_values(array_intersect($original, AdminIdentity::OWNER_ROLE_CODES));
+        self::assertNotSame([], $withheld, 'The owner must hold the role codes for this test to mean anything.');
+        $this->restoreOwnerCodes(array_values(array_diff($original, AdminIdentity::OWNER_ROLE_CODES)));
+        self::assertSame([], array_values(array_intersect($this->ownerCodes(), AdminIdentity::OWNER_ROLE_CODES)),
+            'The setup did not actually remove the codes.');
+        $this->assertGrantRefusal('PATCH', self::BASE.'/roles/'.$roleId,
+            ['permission_codes' => ['PERM-08'], 'reason' => 'Fixture.'],
+            ['HTTP_IF_MATCH' => '"v1-staff-role-'.$staffId.'"', 'HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()]);
+        $this->restoreOwnerCodes($original);
+        // The migration applies the same constant to an owner that predates the operation, is safe to re-run,
+        // and removes only what it added.
+        $this->restoreOwnerCodes(array_values(array_diff($this->ownerCodes(), AdminIdentity::OWNER_ROLE_CODES)));
+        $migration = require database_path('migrations/2026_12_13_000031_grant_owner_role_permission_codes.php');
+        $migration->up();
+        $migration->up();
+        self::assertSame([], array_values(array_diff(AdminIdentity::OWNER_ROLE_CODES, $this->ownerCodes())));
+        self::assertSame(1, DB::table('audit_events')->where('event_type', 'identity.role_code_grants_seeded')->count());
+        $migration->down();
+        self::assertSame([], array_values(array_intersect(AdminIdentity::OWNER_ROLE_CODES, $this->ownerCodes())));
+        self::assertSame(1, DB::table('audit_events')->where('event_type', 'identity.role_code_grants_removed')->count());
+    }
+
     public function test_staff_emergency_recovery_does_not_gain_owner_access(): void
     {
         $this->owner();

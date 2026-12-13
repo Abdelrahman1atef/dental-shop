@@ -37,7 +37,9 @@ Staff creation (F14-API-009) also inserts one role for that person in the same t
   what somebody can do.
 - `reason` is required and is audited with the before and after codes, so a permission change is always
   explainable.
-- `If-Match` on the role's `version`. Missing is `428`, stale is `412`.
+- `If-Match` on the role's `version`. Missing is `428`, stale is `412`. The tag is `"v<version>-<code>"`, the
+  two fields `GET /admin/roles` already states, because that list is the only role read here and a
+  validator nobody can obtain would guard the write against everybody.
 - Each code is validated by **shape** — `PERM-…` or `F<nn>-API-<nnn>` — and stored as given. A malformed
   code is `422`. A well-formed code this build does not read is stored and inert: the session projection
   honours only the codes it already reads, and this endpoint is deliberately not a second list of valid
@@ -46,7 +48,7 @@ Staff creation (F14-API-009) also inserts one role for that person in the same t
   takes effect immediately rather than at the next sign-in.
 - The owner's own role is refused with `409 OWNER_ROLE_IMMUTABLE`, its own code because `403` on this
   surface already means "the caller lacks the grant" and the two are otherwise indistinguishable from
-  outside.
+  outside. S02 line 33 enumerates every approved `409` code, so that row gains this one with the operation.
 - Idempotent by `Idempotency-Key`, like every other admin command here, with `409 IDEMPOTENCY_CONFLICT` when
   the same key carries a different body.
 

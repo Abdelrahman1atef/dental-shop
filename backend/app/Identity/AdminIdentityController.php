@@ -286,6 +286,9 @@ final class AdminIdentityController
                 $id = (string) DB::table('admin_users')->insertGetId($data + [
                     'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
                 ]);
+                // The account's own role is created with it and starts empty: DEP-018 gives nobody a
+                // permission by default, and F14-API-044 is how the owner adds what the job needs.
+                $this->identity->createPersonalRole($this->staff($id, true), $owner);
                 $staff = $this->staff($id, true);
                 [$code, $expiry] = $this->identity->issue($staff, 'activation', config('admin_identity.activation'), $owner);
                 $this->identity->audit('staff_created', $owner, $id, $request);
@@ -368,11 +371,56 @@ final class AdminIdentityController
             $page = DB::table('admin_roles')->orderBy($data['sort_by'] ?? 'id')->orderBy('id')
                 ->paginate((int) ($data['per_page'] ?? 20), page: (int) ($data['page'] ?? 1));
 
-            return $this->paginated($page, static fn ($row): array => ['id' => (string) $row->id,
-                'code' => $row->code, 'name' => $row->name,
-                'permission_codes' => array_values(json_decode($row->permission_codes, true, flags: JSON_THROW_ON_ERROR)),
-                'version' => (int) $row->version]);
+            return $this->paginated($page, fn ($row): array => $this->roleProjection($row));
         }, 3);
+    }
+
+    /**
+     * The owner grants a role the permission codes it needs, and nothing else.
+     *
+     * F14-API-044. Codes are checked by shape and stored as given: a well-formed code this build does not
+     * read is inert, because the session projection honours only the codes it already reads and a second
+     * list of "valid" codes here would drift from it. The owner's own role is refused with its own 409,
+     * since 403 on this surface already means the caller lacks the grant.
+     */
+    public function updateRole(Request $request, string $id): Response
+    {
+        return $this->command($request, function ($session, $owner) use ($request, $id): Response {
+            $this->identity->requireOwner($owner, $session, true, 'PERM-21');
+            abort_unless($this->identity->currentOwnerPermission($owner, 'F14-API-044'), 403);
+            $data = $this->input($request, [
+                // `present`, not `required`: the contract is `string[]0`, and revoking every code is a
+                // legitimate write that Laravel's `required` would refuse as an empty value.
+                'permission_codes' => 'present|array',
+                'permission_codes.*' => ['string', 'regex:/\A(?:PERM-[A-Za-z0-9-]{1,60}|F[0-9]{2}-API-[0-9]{3})\z/'],
+                'reason' => 'required|string|max:500',
+            ]);
+            $data['reason'] = trim($data['reason']);
+            if ($data['reason'] === '') {
+                throw ValidationException::withMessages(['request' => [__('api.VALIDATION_ERROR')]]);
+            }
+            $role = $this->role($id, true);
+            if ($role->code === 'owner') {
+                $this->conflict('OWNER_ROLE_IMMUTABLE');
+            }
+            $this->rolePrecondition($request, $role);
+
+            return $this->roleReplay($request, $owner, 'F14-API-044:'.$role->id, $data,
+                function () use ($owner, $role, $data, $request, $id): array {
+                    $before = array_values(json_decode((string) $role->permission_codes, true, flags: JSON_THROW_ON_ERROR));
+                    $after = array_values($data['permission_codes']);
+                    if ($before !== $after) {
+                        DB::table('admin_roles')->where('id', $role->id)->update([
+                            'permission_codes' => json_encode($after, JSON_THROW_ON_ERROR),
+                            'version' => DB::raw('version + 1'), 'updated_at' => now()]);
+                        // A grant or a revocation takes effect now, not at the next sign-in.
+                        $this->revokeRoleHolders((string) $role->id);
+                    }
+                    $this->auditRoleUpdate($owner, (string) $role->id, $before, $after, $data['reason'], $request);
+
+                    return [$this->role($id), 200];
+                });
+        });
     }
 
     public function issueActivation(Request $request, string $id): Response
@@ -774,6 +822,114 @@ final class AdminIdentityController
             'safe_metadata' => json_encode(['outcome' => 'success'], JSON_THROW_ON_ERROR),
             'occurred_at' => now(), 'created_at' => now(),
             'correlation_id' => $request->attributes->get('requestId') ?? Str::uuid()->toString()]);
+    }
+
+    /**
+     * Replays a role write from its Idempotency-Key, the same way the other admin commands do.
+     *
+     * The operation is scoped to the role, so one key cannot answer for a write against another role. A
+     * replay answers with the recorded body and the tag that body carries, so a retry cannot grant a second
+     * time and cannot hand back a validator the recorded result does not match.
+     */
+    private function roleReplay(Request $request, stdClass $owner, string $operation, array $input,
+        callable $effect): Response
+    {
+        $key = $request->header('Idempotency-Key');
+        abort_unless(count($request->headers->all('Idempotency-Key')) === 1 && is_string($key)
+            && preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/i', $key), 400);
+        ksort($input);
+        $hash = hash('sha256', json_encode([$input, $request->header('If-Match')], JSON_THROW_ON_ERROR));
+        $scope = 'admin:'.$owner->id;
+        $stored = DB::table('idempotency_records')->where('actor_scope', $scope)->where('operation', $operation)
+            ->where('request_key', strtolower($key))->lockForUpdate()->first();
+        if ($stored) {
+            if (! hash_equals($stored->request_hash, $hash)) {
+                $this->conflict('IDEMPOTENCY_CONFLICT');
+            }
+            abort_unless($stored->state === 'completed', 409);
+            $recorded = json_decode((string) $stored->safe_result, true, flags: JSON_THROW_ON_ERROR);
+
+            return $this->ok($recorded, (int) $stored->response_status)->header('ETag', $this->roleTag($recorded));
+        }
+        [$role, $status] = $effect();
+        $projection = $this->roleProjection($role);
+        DB::table('idempotency_records')->insert(['actor_scope' => $scope, 'operation' => $operation,
+            'request_key' => strtolower($key), 'request_hash' => $hash, 'state' => 'completed',
+            'result_type' => 'admin_role', 'result_id' => (int) $role->id, 'response_status' => $status,
+            'safe_result' => json_encode($projection, JSON_THROW_ON_ERROR), 'created_at' => now(), 'updated_at' => now()]);
+
+        return $this->ok($projection, $status)->header('ETag', $this->roleTag($projection));
+    }
+
+    /**
+     * Revokes every account the role is assigned to, so the change is already in force.
+     *
+     * The owner role never reaches here, because it is refused above, so this can only advance a staff
+     * account's `auth_version` and end its sessions.
+     */
+    private function revokeRoleHolders(string $roleId): void
+    {
+        $holders = DB::table('admin_role_assignments')->where('role_id', $roleId)->whereNull('revoked_at')
+            ->pluck('admin_user_id');
+        foreach ($holders as $holderId) {
+            $holder = DB::table('admin_users')->where('id', $holderId)->lockForUpdate()->first();
+            if ($holder) {
+                $this->identity->revokeAccess($holder);
+            }
+        }
+    }
+
+    private function auditRoleUpdate(stdClass $actor, string $roleId, array $before, array $after, string $reason,
+        Request $request): void
+    {
+        DB::table('audit_events')->insert(['actor_type' => 'admin', 'actor_admin_id' => $actor->id,
+            'subject_type' => 'admin_role', 'subject_id' => $roleId,
+            'event_type' => 'identity.role_permission_codes_updated',
+            'safe_metadata' => json_encode(['outcome' => 'success', 'reason' => $reason,
+                'before' => $before, 'after' => $after], JSON_THROW_ON_ERROR),
+            'occurred_at' => now(), 'created_at' => now(),
+            'correlation_id' => $request->attributes->get('requestId') ?? Str::uuid()->toString()]);
+    }
+
+    private function role(string $id, bool $lock = false): stdClass
+    {
+        $role = DB::table('admin_roles')->where('id', $this->id($id))
+            ->when($lock, fn ($query) => $query->lockForUpdate())->first();
+        abort_unless($role, 404);
+
+        return $role;
+    }
+
+    private function roleProjection(stdClass $role): array
+    {
+        return ['id' => (string) $role->id, 'code' => $role->code, 'name' => $role->name,
+            'permission_codes' => array_values(json_decode((string) $role->permission_codes, true, flags: JSON_THROW_ON_ERROR)),
+            'version' => (int) $role->version];
+    }
+
+    /**
+     * The tag of a role: its version and its code, both of which `GET /admin/roles` already states.
+     *
+     * That list is the only role read this contract has, so a content hash would be a validator no client
+     * could obtain, and a write guarded by one could never be made. The version is what changes on every
+     * write, which is what the precondition is for.
+     */
+    private function roleTag(array $projection): string
+    {
+        return '"v'.$projection['version'].'-'.$projection['code'].'"';
+    }
+
+    private function roleEtag(stdClass $role): string
+    {
+        return $this->roleTag($this->roleProjection($role));
+    }
+
+    private function rolePrecondition(Request $request, stdClass $role): void
+    {
+        $header = $request->header('If-Match');
+        abort_unless(is_string($header), 428);
+        abort_unless(count($request->headers->all('If-Match')) === 1
+            && hash_equals($this->roleEtag($role), $header), 412);
     }
 
     private function staff(string $id, bool $lock = false): stdClass
