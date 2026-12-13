@@ -107,7 +107,7 @@ final class F02PublishMySqlTest extends TestCase
         $this->command($sku, 'submit-review', 1, [])->assertOk();
         $this->command($sku, 'publish', 2, ['reason' => 'ready to sell'])->assertOk();
 
-        $public = $this->getJson('/api/v1/skus')->assertOk();
+        $public = $this->getJson('/api/v1/catalog/skus')->assertOk();
         self::assertContains($sku, array_column($public->json('data'), 'id'),
             'A published product the owner created must be in the public catalogue.');
     }
