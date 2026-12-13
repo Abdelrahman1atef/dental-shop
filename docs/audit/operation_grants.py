@@ -140,14 +140,26 @@ def check(routed: Iterable[str], granted: Iterable[str],
     return violations
 
 
-def whole_file_findings() -> list[str]:
-    """Files that do not end where they should, which is what a scripted edit looks like when it goes wrong."""
+def whole_file_findings(route_text: str | None = None,
+                        lang_texts: Mapping[str, str] | None = None) -> list[str]:
+    """Files that do not end where they should, which is what a scripted edit looks like when it goes wrong.
+
+    It catches a lost tail, not a lost block in the middle: a file that lost its middle still ends
+    correctly and this says nothing about it. It exists because a scripted conflict resolution wrote only
+    part of both language files once and the suite stayed green until a request tried to render a message.
+
+    The texts are parameters so the check can be handed a broken file by its own test. A check whose test
+    can only run against the real tree cannot fail, which makes it decoration.
+    """
     findings = []
-    if ROUTES.read_text(encoding="utf-8").rstrip().splitlines()[-1].strip() != "}":
+    route_text = ROUTES.read_text(encoding="utf-8") if route_text is None else route_text
+    if route_text.rstrip().splitlines()[-1].strip() != "}":
         findings.append("GRANT-007 backend/routes/api.php does not end with its closing brace")
-    for path in LANG_FILES:
-        if path.read_text(encoding="utf-8").rstrip().splitlines()[-1].strip() != "];":
-            findings.append(f"GRANT-007 {path.relative_to(ROOT)} does not end with its closing array")
+    texts = {str(path.relative_to(ROOT)): path.read_text(encoding="utf-8") for path in LANG_FILES} \
+        if lang_texts is None else lang_texts
+    for name, text in texts.items():
+        if text.rstrip().splitlines()[-1].strip() != "];":
+            findings.append(f"GRANT-007 {name} does not end with its closing array")
     return findings
 
 

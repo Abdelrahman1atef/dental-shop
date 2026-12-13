@@ -137,14 +137,15 @@ class OperationGrantTests(unittest.TestCase):
             staff_granted_codes("final class AdminIdentity {}")
 
     def test_a_truncated_file_fails_rather_than_shrinking_quietly(self):
-        # The failure this guards against: a scripted edit wrote only part of a file, the guard counted
-        # fewer routes, and every check stayed green.
-        import tempfile
-        from pathlib import Path as _Path
-        with tempfile.TemporaryDirectory() as directory:
-            path = _Path(directory) / "api.php"
-            path.write_text("<?php\nreturn [\n    'A' => 'a',\n", encoding="utf-8")
-            self.assertNotEqual(path.read_text(encoding="utf-8").rstrip().splitlines()[-1].strip(), "];")
+        # The failure this guards against: a scripted edit wrote only part of both language files and the
+        # suite stayed green until a request tried to render a message. The broken file is handed to the
+        # check directly, because a test that only looks at the real tree cannot fail.
+        findings = whole_file_findings(route_text="<?php\nRoute::get('x');\n",
+            lang_texts={"backend/lang/en/api.php": "<?php\nreturn [\n    'A' => 'a',\n"})
+        self.assertEqual(len(findings), 2, findings)
+        self.assertTrue(all(f.startswith("GRANT-007") for f in findings), findings)
+
+    def test_whole_files_pass(self):
         self.assertEqual(whole_file_findings(), [], "the real files are whole")
 
     def test_the_route_count_is_pinned(self):
