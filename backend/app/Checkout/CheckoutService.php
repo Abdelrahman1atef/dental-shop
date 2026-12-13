@@ -8,6 +8,7 @@ use App\Cart\CartService;
 use App\Idempotency\IdempotencyGuard;
 use App\Inventory\StockReservationService;
 use App\Inventory\StockShortage;
+use App\Orders\OrderReference;
 use App\Settings\DeliveryCoverageProjection;
 use App\Settings\StorefrontTextProjection;
 use Illuminate\Http\UploadedFile;
@@ -202,7 +203,9 @@ final class CheckoutService
 
             $orderId = (int) DB::table('orders')->insertGetId([
                 'created_at' => $now, 'updated_at' => $now,
-                'order_number' => 'ORD-'.strtoupper((string) Str::ulid()),
+                // Short and sayable: ORD- and six characters without confusables, checked against the
+                // orders table before it is used. The ULID stays as the internal public_id below.
+                'order_number' => OrderReference::next(),
                 'public_id' => (string) Str::ulid(),
                 'customer_id' => $customerId, 'cart_id' => $cart->id,
                 'payment_method' => $input['payment_method'],

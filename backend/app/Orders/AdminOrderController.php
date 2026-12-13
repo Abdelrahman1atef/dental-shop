@@ -70,7 +70,11 @@ final class AdminOrderController
             if (isset($input['search'])) {
                 $term = '%'.$input['search'].'%';
                 $query->where(static function ($inner) use ($term): void {
-                    $inner->where('order_number', 'like', $term);
+                    // The short reference, the value an older order used to show, and the ULID that stays
+                    // the internal key: a reader holding any of the three finds the same order.
+                    $inner->where('order_number', 'like', $term)
+                        ->orWhere('legacy_order_number', 'like', $term)
+                        ->orWhere('public_id', 'like', $term);
                 });
             }
             $direction = $input['sort_direction'];
