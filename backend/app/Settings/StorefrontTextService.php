@@ -57,6 +57,114 @@ final class StorefrontTextService
         }, 3);
     }
 
+    /**
+     * F14-API-042, the storefront chrome he writes: hero, trust strip, top bar, footer, for one locale.
+     *
+     * Only the blocks the body carries are written, an explicit null clears one back to the built-in default,
+     * and the trust list is replaced wholesale because it is an ordered list bounded at six. Plain text only:
+     * a `<` or a `>` is refused with a message that names the two characters, because a content screen that
+     * answers "invalid" to a character he cannot see is the thing that stops him using it.
+     *
+     * @param  array<string,mixed>  $content
+     */
+    public function updateContent(string $locale, array $content, string $etag, string $actorId, ?string $correlationId): void
+    {
+        DB::transaction(function () use ($locale, $content, $etag, $actorId, $correlationId): void {
+            $row = DB::table('storefront_content')->where('locale', $locale)->lockForUpdate()->first();
+            abort_unless($row, 404);
+            $this->guard($etag);
+
+            $changes = [];
+            foreach (['hero' => ['title' => 120, 'subtitle' => 300, 'cta_label' => 40],
+                'topbar' => ['phone' => 30, 'hours' => 80, 'notice' => 160],
+                'footer' => ['note' => 300]] as $block => $fields) {
+                if (! array_key_exists($block, $content)) {
+                    continue;
+                }
+                abort_unless(is_array($content[$block]), 422);
+                abort_unless(array_diff(array_keys($content[$block]), array_keys($fields)) === [], 422);
+                foreach ($fields as $field => $maximum) {
+                    if (array_key_exists($field, $content[$block])) {
+                        $changes[$block.'_'.$field] = $this->plainText($content[$block][$field], $maximum);
+                    }
+                }
+            }
+            abort_unless($changes !== [] || array_key_exists('trust', $content), 422);
+
+            $items = null;
+            if (array_key_exists('trust', $content)) {
+                $items = $this->trustItems($content['trust']);
+            }
+
+            DB::table('storefront_content')->where('locale', $locale)->update($changes + [
+                'version' => (int) $row->version + 1, 'updated_by' => $actorId, 'updated_at' => now()]);
+            if ($items !== null) {
+                DB::table('storefront_content_trust_items')->where('locale', $locale)->delete();
+                foreach ($items as $order => $item) {
+                    DB::table('storefront_content_trust_items')->insert(['locale' => $locale,
+                        'sort_order' => $order, 'title' => $item['title'], 'subtitle' => $item['subtitle'],
+                        'created_at' => now(), 'updated_at' => now()]);
+                }
+            }
+            $this->audit('storefront_content', 'content', $actorId, $correlationId,
+                ['locale' => $locale, 'version' => (int) $row->version],
+                ['locale' => $locale, 'version' => (int) $row->version + 1, 'fields' => array_keys($changes),
+                    'trust_items' => $items === null ? null : count($items)]);
+        });
+    }
+
+    /**
+     * Plain text, trimmed, bounded, with no markup and no control characters.
+     *
+     * An explicit null clears the field, and clearing means the empty string, because that is what "nothing
+     * stored" is in this schema and the column is NOT NULL DEFAULT ''. A typed empty string is still refused:
+     * clearing is a decision the caller makes with null, not something a stray space does.
+     */
+    private function plainText(mixed $value, int $maximum): string
+    {
+        if ($value === null) {
+            return '';
+        }
+        abort_unless(is_string($value), 422);
+        $text = trim($value);
+        abort_if($text === '', 422);
+        if (str_contains($text, '<') || str_contains($text, '>')) {
+            // Named in his words rather than "invalid": a content screen that refuses a character he cannot
+            // see is the thing that makes him stop using it.
+            abort(response()->json(['status' => false, 'message' => __('api.STOREFRONT_CONTENT_HTML_REJECTED'),
+                'code' => 'STOREFRONT_CONTENT_HTML_REJECTED', 'data' => null], 422)
+                ->header('Cache-Control', 'no-store'));
+        }
+        abort_if(preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', $text) === 1, 422);
+        abort_unless(mb_strlen($text) <= $maximum, 422);
+
+        return $text;
+    }
+
+    /**
+     * The trust strip, in the order it was sent: at most six items, each with a title and a subtitle.
+     *
+     * @return list<array{title:string,subtitle:string}>
+     */
+    private function trustItems(mixed $value): array
+    {
+        abort_unless(is_array($value) && array_is_list($value), 422);
+        abort_unless(count($value) <= 6, 422);
+        $out = [];
+        foreach ($value as $item) {
+            abort_unless(is_array($item) && array_diff(array_keys($item), ['title', 'subtitle']) === [], 422);
+            // Both texts are required and must be real text: an item with no title is not a strip item, and
+            // letting it through would hit the table's CHECK as a 500 instead of telling him what is wrong.
+            foreach (['title' => 80, 'subtitle' => 160] as $field => $maximum) {
+                abort_unless(is_string($item[$field] ?? null), 422);
+            }
+            $out[] = ['title' => $this->plainText($item['title'], 80),
+                'subtitle' => $this->plainText($item['subtitle'], 160)];
+        }
+
+        return $out;
+    }
+
     private function guard(string $etag): void
     {
         // Lock first, compare second: the same rule the delivery coverage write
@@ -72,7 +180,9 @@ final class StorefrontTextService
     {
         DB::table('audit_events')->insert(['created_at' => now(), 'actor_type' => 'admin',
             'actor_admin_id' => $actorId, 'event_type' => 'storefront_text.updated',
-            'subject_type' => $subjectType, 'subject_id' => $subjectId === 'refund_policy' ? null : $subjectId,
+            // The subject of a content write is a locale, which is not an id: the audit row keeps the
+            // subject type and puts the locale in the metadata rather than writing a word into an id column.
+            'subject_type' => $subjectType, 'subject_id' => is_numeric($subjectId) ? $subjectId : null,
             'correlation_id' => $correlationId ?? (string) Str::uuid(),
             'safe_metadata' => json_encode(['from' => $from, 'to' => $to], JSON_THROW_ON_ERROR),
             'occurred_at' => now()]);

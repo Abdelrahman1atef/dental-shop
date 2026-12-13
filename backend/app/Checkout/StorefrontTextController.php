@@ -18,9 +18,16 @@ final class StorefrontTextController
 {
     public function show(Request $request): Response
     {
-        abort_unless($request->query->all() === [], 400);
+        $all = $request->query->all();
+        abort_unless(array_diff(array_keys($all), ['locale']) === [], 400);
+        $locale = $all['locale'] ?? 'ar';
+        abort_unless(is_string($locale) && in_array($locale, ['ar', 'en'], true), 422);
 
-        return response()->json(['status' => true, 'message' => '', 'data' => StorefrontTextProjection::customer()], 200)
-            ->header('Cache-Control', 'no-store');
+        // Cacheable for the same sixty seconds the admin read reports, so a change he makes appears within a
+        // minute and a first paint does not wait on this call every time.
+        return response()->json(['status' => true, 'message' => '',
+            'data' => StorefrontTextProjection::customer($locale)], 200)
+            ->header('ETag', StorefrontTextProjection::etag())
+            ->header('Cache-Control', 'public, max-age='.StorefrontTextProjection::PUBLIC_CACHE_SECONDS);
     }
 }

@@ -17,6 +17,7 @@ return [
     'RESOURCE_NOT_FOUND' => 'المورد غير موجود.',
     'METHOD_NOT_ALLOWED' => 'طريقة الطلب غير مسموح بها.',
     'VERSION_CONFLICT' => 'تغير المورد. حدّث البيانات وحاول مجددًا.',
+    'STOREFRONT_CONTENT_HTML_REJECTED' => 'الرموز < و > غير مسموحة في النصوص.',
     'OWNER_APPROVAL_REQUIRED' => 'تم التحقق من الدفع، فلا يمكن إلغاء الطلب إلا من المتجر.',
     'CANCEL_WINDOW_CLOSED' => 'انتهت مدة الإلغاء لهذا الطلب. تواصل مع المتجر إذا كنت ما زلت تريد إلغاءه.',
     'FILE_TOO_LARGE' => 'تجاوز الطلب الحجم المسموح.',
