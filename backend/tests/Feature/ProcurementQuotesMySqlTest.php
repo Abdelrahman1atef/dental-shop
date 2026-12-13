@@ -738,6 +738,19 @@ final class ProcurementQuotesMySqlTest extends TestCase
         $this->assertContains('po_commitment', $access->json('data.purchasing_access.procurement_evidence_types.F14-API-036'));
     }
 
+    public function test_po_commitment_is_staged_without_the_parent_quote_read(): void
+    {
+        // PERM-06 alone carries po_commitment, and only the completion projection (036) also requires the
+        // parent quote read. Demanding it on staging or reading would take the evidence away from a role
+        // that may produce it, which is how a grant-table refactor narrowed access once already.
+        $this->loginStaff(['PERM-06', 'F14-API-034', 'F14-API-035', 'F14-API-036']);
+
+        $access = $this->exchange('GET', self::BASE.'/me')->assertOk();
+        $this->assertContains('po_commitment', $access->json('data.purchasing_access.procurement_evidence_types.F14-API-034'));
+        $this->assertContains('po_commitment', $access->json('data.purchasing_access.procurement_evidence_types.F14-API-035'));
+        $this->assertNotContains('po_commitment', $access->json('data.purchasing_access.procurement_evidence_types.F14-API-036'));
+    }
+
     public function test_f06_projection_and_denials_are_exact_and_expired_evidence_handle_is_unreadable(): void
     {
         $this->loginStaff(['PERM-08', 'PERM-F06-RECEIVING-PO-READ', 'PERM-F06-EVIDENCE-STAGE',

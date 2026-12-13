@@ -147,6 +147,8 @@ final class AdminIdentity
      * These ids are bookkeeping for the grant checker, not the enforcement: what actually decides access is owner
      * identity plus `PERM-21` (or `PERM-20` for audit) in `AdminIdentityController`.
      */
+    public const OWNER_ADMIN_DIRECTORY = ['F14-API-010', 'F14-API-012'];
+
     public const ADMIN_IDENTITY = [
         'F14-API-002',
         'F14-API-003',
@@ -697,6 +699,7 @@ final class AdminIdentity
                     Schema::hasColumn('skus', 'publication_status') ? self::PUBLISHING : [],
                     Schema::hasTable('picks') ? self::PICKING : [],
                     self::ADMIN_IDENTITY,
+                    self::OWNER_ADMIN_DIRECTORY,
                     Schema::hasTable('cod_collections') ? self::COD : [],
                     Schema::hasTable('shipment_costs') ? self::REPORTING : [],
                     Schema::hasTable('purchase_orders') ? self::OWNER_PO_APPROVAL : [],
@@ -990,7 +993,10 @@ final class AdminIdentity
             'fresh_mfa_expires_at' => $session->mfa_verified_at
                 ? Carbon::parse($session->mfa_verified_at)->addSeconds(config('admin_identity.fresh'))->toISOString() : null,
             'owner_security_access' => ['staff_onboarding' => $permitted,
-                'staff_recovery' => $permitted, 'staff_security_management' => $permitted],
+                'staff_recovery' => $permitted, 'staff_security_management' => $permitted,
+                'staff_name_edit' => $permitted && in_array('F14-API-010', $catalogCodes, true),
+                'role_list' => $verified && $owner && in_array('PERM-21', $catalogCodes, true)
+                    && in_array('F14-API-012', $catalogCodes, true)],
             'catalog_draft_access' => ['read_operations' => $readOperations, 'write_operations' => $writeOperations],
             'purchasing_access' => $this->purchasingProjection($user, $session)];
     }

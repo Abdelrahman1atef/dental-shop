@@ -3,7 +3,11 @@ import type { FormEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { api, ApiError } from "@/core/api/client";
 import { identityApi } from "@/features/identity/identityApi";
-import type { AdminSession, Staff } from "@/features/identity/identityApi";
+import type {
+  AdminRole,
+  AdminSession,
+  Staff,
+} from "@/features/identity/identityApi";
 import {
   clearDraftCatalogIntents,
   DraftCatalog,
@@ -59,6 +63,7 @@ export function IdentityPanel() {
   const rotationIntent = useRef<{ key: string; principal: string } | null>(
     null,
   );
+  const [roles, setRoles] = useState<AdminRole[] | undefined>();
   const [rows, setRows] = useState<Staff[]>([]);
   const [staff, setStaff] = useState<{ row: Staff; etag: string }>();
   const epoch = useRef(0);
@@ -71,6 +76,7 @@ export function IdentityPanel() {
       setSaved(false);
       setSecrets([]);
     }
+    setRoles(undefined);
     setRows([]);
     setStaff(undefined);
   }, []);
@@ -161,6 +167,10 @@ export function IdentityPanel() {
           (previous.mfa_verified && !next.mfa_verified) ||
           (previous.owner_security_access.staff_security_management &&
             !next.owner_security_access.staff_security_management) ||
+          (previous.owner_security_access.role_list &&
+            !next.owner_security_access.role_list) ||
+          (previous.owner_security_access.staff_name_edit &&
+            !next.owner_security_access.staff_name_edit) ||
           (previous.catalog_draft_access.read_operations.length > 0 &&
             next.catalog_draft_access.read_operations.length === 0)
         ) {
@@ -1020,6 +1030,83 @@ export function IdentityPanel() {
                     ))}
                   </ul>
                 </>,
+              )}
+            {session.owner_security_access.role_list &&
+              panel(
+                <>
+                  <h3>{t("Roles", "الأدوار")}</h3>
+                  {action(
+                    t("List roles", "عرض الأدوار"),
+                    async () => {
+                      const response = await identityApi.roles();
+                      return () => setRoles(response.body.data);
+                    },
+                    false,
+                  )}
+                  {roles &&
+                    (roles.length === 0 ? (
+                      <p>{t("No roles found.", "لا توجد أدوار.")}</p>
+                    ) : (
+                      <ul>
+                        {roles.map((role) => (
+                          <li key={role.id}>
+                            <strong>{role.name}</strong> <bdi>{role.code}</bdi>
+                            <p>
+                              {t("Permissions", "الصلاحيات")}:{" "}
+                              {role.permission_codes.length === 0 ? (
+                                t("None", "لا توجد")
+                              ) : (
+                                <bdi>{role.permission_codes.join(", ")}</bdi>
+                              )}
+                            </p>
+                          </li>
+                        ))}
+                      </ul>
+                    ))}
+                </>,
+              )}
+            {staff &&
+              session.owner_security_access.staff_name_edit &&
+              panel(
+                <form
+                  key={`${staff.row.id}:${staff.etag}`}
+                  onSubmit={(event) =>
+                    form(event, async (data) => {
+                      const result = await identityApi.renameStaff(
+                        staff.row.id,
+                        data.display_name,
+                        staff.etag,
+                      );
+                      if (!result.etag) throw new Error("Missing ETag");
+                      const tag = result.etag;
+                      return () => {
+                        setStaff({
+                          row: { ...staff.row, ...result.body.data },
+                          etag: tag,
+                        });
+                        setRows((current) =>
+                          current.map((row) =>
+                            row.id === staff.row.id
+                              ? { ...row, ...result.body.data }
+                              : row,
+                          ),
+                        );
+                      };
+                    })
+                  }
+                >
+                  <label className="admin-field">
+                    {t("Display name", "الاسم الظاهر")}
+                    <input
+                      className="mt-1 block w-full rounded border px-3 py-2"
+                      name="display_name"
+                      defaultValue={staff.row.display_name}
+                      maxLength={150}
+                      required
+                    />
+                  </label>
+                  {submit(t("Save display name", "حفظ الاسم الظاهر"))}
+                </form>,
               )}
             {staff &&
               staff.row.status === "active" &&

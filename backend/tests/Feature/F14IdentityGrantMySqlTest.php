@@ -80,6 +80,23 @@ final class F14IdentityGrantMySqlTest extends TestCase
         self::assertSame(1, DB::table('audit_events')->where('event_type', 'identity.grants_removed')->count());
     }
 
+    public function test_directory_grants_match_on_bootstrap_and_upgrade(): void
+    {
+        $this->owner();
+        $original = $this->codes();
+        self::assertSame([], array_values(array_diff(AdminIdentity::OWNER_ADMIN_DIRECTORY, $original)));
+        self::assertNotContains('F14-API-013', $original);
+        $this->withhold(AdminIdentity::OWNER_ADMIN_DIRECTORY);
+        $previous = $this->codes();
+        $migration = require database_path('migrations/2026_12_13_000028_grant_owner_admin_directory_permissions.php');
+        $migration->up();
+        $migration->up();
+        self::assertEqualsCanonicalizing($original, $this->codes());
+        self::assertSame(1, DB::table('audit_events')->where('event_type', 'identity.directory_grants_seeded')->count());
+        $migration->down();
+        self::assertSame($previous, $this->codes());
+    }
+
     private function owner(): void
     {
         app(AdminIdentity::class)->bootstrap('pick-'.Str::lower(Str::random(8)), 'Synthetic Picking Owner', self::PASSWORD);

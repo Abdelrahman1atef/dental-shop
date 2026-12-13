@@ -1064,6 +1064,44 @@ final class AdminIdentityMySqlTest extends TestCase
         }
     }
 
+    public function test_owner_can_edit_only_the_display_name_and_read_roles_without_assigning_them(): void
+    {
+        $this->owner();
+        $id = (string) DB::table('admin_users')->insertGetId(['username' => 'directory-fixture', 'display_name' => 'Old name',
+            'status' => 'active', 'version' => 1, 'auth_version' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $path = self::BASE.'/users/'.$id;
+        $tag = $this->exchange('GET', $path)->assertOk()->headers->get('ETag');
+        $this->exchange('PATCH', $path, ['display_name' => 'New name'])->assertStatus(428);
+        $this->exchange('PATCH', $path, ['display_name' => 'New name', 'role_codes' => ['owner']], ['HTTP_IF_MATCH' => $tag])->assertUnprocessable();
+        $saved = $this->exchange('PATCH', $path, ['display_name' => 'New name'], ['HTTP_IF_MATCH' => $tag])->assertOk()
+            ->assertJsonPath('data.display_name', 'New name')->assertJsonPath('data.version', 2)->assertJsonPath('data.role_codes', []);
+        $this->exchange('PATCH', $path, ['display_name' => 'Stale'], ['HTTP_IF_MATCH' => $tag])->assertStatus(412);
+        $this->exchange('PATCH', $path, ['display_name' => 'New name'], ['HTTP_IF_MATCH' => $saved->headers->get('ETag')])->assertOk()
+            ->assertJsonPath('data.version', 2);
+        // audit() prefixes every identity event with 'identity.', so the stored row is the prefixed name.
+        self::assertSame(1, DB::table('audit_events')->where('event_type', 'identity.staff_display_name_updated')
+            ->where('subject_id', $id)->count());
+        self::assertSame(1, (int) DB::table('admin_users')->where('id', $id)->value('auth_version'));
+        // A blank name is refused at the endpoint even though the client would have trimmed it.
+        $this->exchange('PATCH', $path, ['display_name' => '   '], ['HTTP_IF_MATCH' => $saved->headers->get('ETag')])
+            ->assertUnprocessable();
+        self::assertSame('New name', DB::table('admin_users')->where('id', $id)->value('display_name'));
+        // This operation is not idempotency-wrapped, so a stray key is refused rather than half-honoured.
+        $this->exchange('PATCH', $path, ['display_name' => 'Newer name'], ['HTTP_IF_MATCH' => $saved->headers->get('ETag'),
+            'HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertBadRequest();
+        self::assertSame('New name', DB::table('admin_users')->where('id', $id)->value('display_name'));
+        $this->exchange('GET', self::BASE.'/roles?sort_by=code')->assertOk()->assertJsonPath('data.0.code', 'owner')
+            ->assertJsonStructure(['data' => [['id', 'code', 'name', 'permission_codes', 'version']]]);
+        $this->exchange('GET', self::BASE.'/roles?sort_by=name')->assertUnprocessable();
+        $this->exchange('PUT', $path.'/roles', ['role_ids' => []])->assertNotFound();
+        $role = DB::table('admin_roles')->where('code', 'owner')->first();
+        $codes = json_decode($role->permission_codes, true, flags: JSON_THROW_ON_ERROR);
+        DB::table('admin_roles')->where('id', $role->id)->update(['permission_codes' => json_encode(
+            array_values(array_diff($codes, AdminIdentity::OWNER_ADMIN_DIRECTORY)), JSON_THROW_ON_ERROR)]);
+        $this->exchange('GET', self::BASE.'/roles')->assertForbidden();
+        $this->exchange('PATCH', $path, ['display_name' => 'Revoked'], ['HTTP_IF_MATCH' => $saved->headers->get('ETag')])->assertForbidden();
+    }
+
     public function test_staff_emergency_recovery_does_not_gain_owner_access(): void
     {
         $this->owner();

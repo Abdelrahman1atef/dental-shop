@@ -41,6 +41,14 @@ const operations = z
       .filter((value, index, all) => all.indexOf(value) === index),
   );
 
+const role = z.strictObject({
+  id: identifier,
+  code: z.string().min(1).max(60),
+  name: z.string().min(1).max(120),
+  permission_codes: z.array(z.string()),
+  version: z.int().min(1),
+});
+export type AdminRole = z.infer<typeof role>;
 const session = z.object({
   user,
   mfa_required: z.boolean(),
@@ -59,6 +67,8 @@ const session = z.object({
     staff_onboarding: z.boolean(),
     staff_recovery: z.boolean(),
     staff_security_management: z.boolean(),
+    staff_name_edit: z.boolean().optional(),
+    role_list: z.boolean().optional(),
   }),
   catalog_draft_access: z.object({
     read_operations: operations,
@@ -240,6 +250,15 @@ export const identityApi = {
   list: () => api.list("/admin/users", paginated(staff)),
   detail: (id: string) =>
     api.get(`/admin/users/${identifier.parse(id)}`, success(staff)),
+  roles: () =>
+    api.list("/admin/roles", paginated(role), { query: { sort_by: "code" } }),
+  renameStaff: (id: string, display_name: string, ifMatch: string) =>
+    api.mutate("PATCH", `/admin/users/${identifier.parse(id)}`, success(user), {
+      ifMatch,
+      body: z
+        .strictObject({ display_name: z.string().trim().min(1).max(150) })
+        .parse({ display_name }),
+    }),
   create: (body: unknown, key: string, receiptOnly = false) =>
     api.mutate("POST", "/admin/users", success(issued.extend({ user })), {
       idempotencyKey: key,
