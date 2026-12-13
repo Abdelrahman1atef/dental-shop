@@ -982,7 +982,7 @@ textarea:focus-visible {
   align-items: stretch;
   margin-top: 1rem;
 }
-.shop-buyrow .shop-copy {
+.shop-copy {
   margin-inline-start: 0.5rem;
   padding: 0.1rem 0.5rem;
   border: 1px solid var(--ui-border);
@@ -993,7 +993,7 @@ textarea:focus-visible {
   font-weight: 700;
   cursor: pointer;
 }
-.shop-buy {
+.shop-buyrow .shop-buy {
   flex: 1;
   margin-top: 0;
 }

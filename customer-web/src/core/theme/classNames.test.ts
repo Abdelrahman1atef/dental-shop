@@ -93,6 +93,33 @@ it("gives every shop- class a rule in the stylesheet", () => {
   expect(unruled).toEqual([]);
 });
 
+/**
+ * A class mentioned only as a descendant is a class with no rule of its own.
+ *
+ * `.shop-buyrow .shop-copy` names `shop-copy` and styles nothing on it: the element the class is on
+ * is not the subject of the selector, so it renders as the browser's default. The check above counts
+ * that as "a rule", which is how the copy button shipped as a grey box. Here the class has to be the
+ * subject of at least one selector, which is what a rule that reaches it looks like.
+ */
+it("gives every shop- class a rule of its own, not only a mention as a descendant", () => {
+  // Comments are stripped first: a rule's selector follows the comment above it, and a chunk that
+  // begins with `/*` is a comment rather than a selector.
+  const bare = stylesheet.replace(/\/\*[\s\S]*?\*\//g, "");
+  const subjects = new Set<string>();
+  for (const match of bare.matchAll(/([^{}]+)\{/g)) {
+    for (const selector of match[1].split(",")) {
+      const first = selector.trim();
+      if (!first.startsWith(".")) continue;
+      const name = /^\.([a-zA-Z][a-zA-Z0-9_-]*)/.exec(first)?.[1];
+      if (name !== undefined) subjects.add(name);
+    }
+  }
+
+  const unruled = [...used].filter((name) => !subjects.has(name));
+
+  expect(unruled).toEqual([]);
+});
+
 it("gives every shop- class prefix at least one rule", () => {
   const empty = [...prefixes].filter(
     (prefix) => ![...defined].some((name) => name.startsWith(prefix)),
