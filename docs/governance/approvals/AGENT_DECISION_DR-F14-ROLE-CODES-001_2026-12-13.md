@@ -44,7 +44,8 @@ malformed one is a `422`. That keeps the endpoint from becoming a second, drifti
 **How the refusals read.** Missing `If-Match` is `428`; a stale one is `412`; an unknown field or a malformed
 code is `422`; and an attempt to edit the owner's own role is `409 OWNER_ROLE_IMMUTABLE`, with its own code
 because `403` on this surface already means "the caller lacks the grant" and nothing outside could tell the
-two apart.
+two apart. S02 line 33 enumerates every approved `409` code, so that row gains `OWNER_ROLE_IMMUTABLE`; it
+lands with the implementation or with this record, and until it does the code exists only in this document.
 
 ## What this does not decide
 

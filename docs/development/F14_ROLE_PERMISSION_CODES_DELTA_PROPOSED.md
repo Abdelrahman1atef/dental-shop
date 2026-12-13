@@ -12,7 +12,7 @@ role, so "grant this person what their job needs" had no write path.
 
 | Operation | Method | Path | Request | Response |
 |---|---|---|---|---|
-| `F14-API-044` | PATCH | /admin/roles/{id} | `{permission_codes:string[]0, reason:s500}` | `Role` — 200 |
+| `F14-API-044` | PATCH | /admin/roles/{id} | `{permission_codes:string[]0,reason:s500}` | `Role` — 200 |
 
 `F14-API-044` is the next free id in the F14 range: `F14-API-043` is the retired seeded-price writer, so
 nothing is renumbered.
@@ -26,8 +26,9 @@ Staff creation (F14-API-009) also inserts one role for that person in the same t
   overflowing the column or colliding on the unique key. `name` is the display name.
 - `permission_codes` starts empty. That is the policy made structural: there is no preset catalogue, and a
   new account holds nothing.
-- The assignment row carries `assigned_by` = the owner, which S01 makes `NOT NULL`, and is written only when
-  S01's `U(admin_user_id, role_id, active_marker)` is not already satisfied.
+- The assignment row carries `assigned_by` = the owner, which S01 makes `NOT NULL`. The
+  `U(admin_user_id, role_id, active_marker)` check is a re-run guard, not a create-time one: the role is new in
+  this transaction, so nothing can already hold it, and the check exists for a replayed create.
 - The owner's own role is never touched by this path.
 
 ## Rules the operation keeps
