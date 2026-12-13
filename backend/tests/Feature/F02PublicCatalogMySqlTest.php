@@ -67,14 +67,18 @@ final class F02PublicCatalogMySqlTest extends TestCase
         self::assertSame([], $row['images']);
     }
 
-    public function test_an_unpriced_sku_is_visible_but_not_buyable(): void
+    public function test_an_unpriced_sku_is_not_listed_at_all(): void
     {
+        // Flipped: this used to assert the row was visible and merely not buyable. The listing and the facets
+        // now agree by construction, so a published row with no price is not offered rather than offered and
+        // refused, and a buyer never opens a product they cannot buy.
         $category = $this->category('Bundles', true);
         $this->sku($category, ['name_en' => 'No price yet', 'current_price' => null]);
 
-        $row = $this->getJson(self::BASE.'/skus')->assertOk()->json('data.0');
-        self::assertFalse($row['is_purchasable']);
-        self::assertSame('ineligible', $row['eligibility_status']);
+        self::assertSame(0, $this->getJson(self::BASE.'/skus')->assertOk()->json('pagination.total'));
+        self::assertSame(0, $this->getJson(self::BASE.'/products')->assertOk()->json('pagination.total'));
+        $facets = $this->getJson(self::BASE.'/facets')->assertOk()->json('data');
+        self::assertSame(0, collect($facets['categories'])->firstWhere('id', $category)['sku_count']);
     }
 
     public function test_an_unpublished_sku_is_a_404_on_its_own_detail(): void
@@ -433,6 +437,20 @@ final class F02PublicCatalogMySqlTest extends TestCase
             ['pack_variant' => 'علبة 100 / box of 100', 'sku_count' => 2],
             ['pack_variant' => 'علبة 50 / box of 50', 'sku_count' => 1],
         ], $data['packs']);
+    }
+
+    public function test_a_sku_with_no_product_group_counts_as_its_own_product(): void
+    {
+        // count(distinct product_group_id) drops a NULL without saying so, which would count codes the grid
+        // cannot reach.
+        $category = $this->category('Loose codes', true);
+        $this->sku($category, ['name_en' => 'Loose A', 'product_group_id' => null]);
+        $this->sku($category, ['name_en' => 'Loose B', 'product_group_id' => null]);
+
+        $facets = $this->getJson(self::BASE.'/facets')->assertOk()->json('data');
+        $row = collect($facets['categories'])->firstWhere('id', $category);
+        self::assertSame(2, $row['sku_count']);
+        self::assertSame(2, $row['product_count']);
     }
 
     public function test_the_listing_filters_by_pack_before_the_page_is_cut(): void

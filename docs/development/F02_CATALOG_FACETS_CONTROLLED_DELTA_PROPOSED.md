@@ -26,11 +26,26 @@ shop cannot sell, and the buyer finds an empty shelf behind the number.
 
 `product_count` counts the **product groups** with at least one such SKU, because the storefront's grid is a
 grid of products (`F02-API-027` reads the products table); `sku_count` counts the codes, which is what a
-buyer actually chooses between. An active category with nothing to sell answers `0` rather than being
+buyer actually chooses between. **A SKU with no product group counts as its own product**: the grid has no
+other way to show it, and `count(distinct product_group_id)` drops a NULL without saying so, which would
+count codes the grid cannot reach. An active category with nothing to sell answers `0` rather than being
 omitted: a speciality that exists and is empty is a fact the shop may want to show.
 
 `packs` carries the pack lines and their code counts, and it is the same set the new `pack_variant` filter
 accepts, so a facet can never offer a value the filter refuses or hide one it accepts.
+
+## The listing now shows what the counts count
+
+DR-F02-CATALOG-001 settles it: `F02-API-002`, `F02-API-027`, `F02-API-028` and the facets share one population,
+published and priced. Before this, the listing showed every published row and marked the unpriced ones
+`is_purchasable: false`, so the buyer met the disagreement between the counts and the listing as a product
+page with no way to buy it. **The count and the destination now agree because the destination changed, not the
+number.** A published row with no price is not offered at all.
+
+**And the invariant is closed where it could break.** A published SKU cannot have its price cleared. No write
+path in the tree clears `current_price` — the SKU patch does not carry the field, and the pilot price write
+`F14-API-043` requires a money string — so it holds by construction today, and the decision record says that
+when a price-editing operation lands, refusing to clear a published SKU's price is part of that commit.
 
 ## The change to an approved row
 

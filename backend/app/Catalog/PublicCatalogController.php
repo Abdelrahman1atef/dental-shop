@@ -45,7 +45,10 @@ final class PublicCatalogController
     {
         $query = $this->query($request, ['category_id', 'search', 'in_stock', 'sort_by', 'pack_variant',
             'page', 'per_page']);
-        $rows = DB::table('skus')->where('publication_status', 'published');
+        // Published and priced, which is what the facets count and what a buyer can actually buy: a row with
+        // no price is one the shop has not decided to sell yet, and listing it opens a product the buyer
+        // cannot put in a cart.
+        $rows = DB::table('skus')->where('publication_status', 'published')->whereNotNull('current_price');
         // The pack filter runs in SQL for the same reason the in-stock one does: filtering the page in
         // hand would answer a different question from the one the buyer asked.
         if ($query['pack_variant'] !== null) {
@@ -129,7 +132,11 @@ final class PublicCatalogController
         $counts = DB::table('skus')
             ->where('publication_status', 'published')->whereNotNull('current_price')
             ->groupBy('category_id')
-            ->selectRaw('category_id, count(*) as sku_count, count(distinct product_group_id) as product_count')
+            // A SKU with no product group is its own product: the storefront has no other way to show it, and
+            // `count(distinct ...)` silently drops it, which would count codes the grid cannot reach.
+            ->selectRaw('category_id, count(*) as sku_count, '
+                .'count(distinct product_group_id) + sum(case when product_group_id is null then 1 else 0 end) '
+                .'as product_count')
             ->get()->keyBy(static fn (object $row): string => (string) $row->category_id);
 
         $categories = DB::table('categories')->where('active', true)->orderBy('id')->get()
@@ -207,7 +214,8 @@ final class PublicCatalogController
         $rows->whereExists(static function ($exists): void {
             $exists->select(DB::raw(1))->from('skus')
                 ->whereColumn('skus.product_group_id', 'products.id')
-                ->where('skus.publication_status', 'published');
+                ->where('skus.publication_status', 'published')
+                ->whereNotNull('skus.current_price');
         });
         if ($query['in_stock'] !== null) {
             PublicCatalogProjection::applyProductsInStock($rows, $this->flag($query['in_stock']));
@@ -263,7 +271,7 @@ final class PublicCatalogController
     private function variants(string $productId, bool $signedIn): array
     {
         $rows = DB::table('skus')->where('product_group_id', $productId)
-            ->where('publication_status', 'published')->orderBy('id')->get();
+            ->where('publication_status', 'published')->whereNotNull('current_price')->orderBy('id')->get();
         $ids = $rows->map(static fn (object $row): string => (string) $row->id)->all();
         $options = PublicCatalogProjection::optionValuesFor($ids);
         $images = PublicCatalogProjection::imagesFor($ids);
