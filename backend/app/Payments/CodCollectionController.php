@@ -87,13 +87,13 @@ final class CodCollectionController
             'cod_collection', fn (): array => $this->write($input, (string) $user->id,
                 (string) ($request->attributes->get('requestId') ?? '')));
 
-        return response()->json($result['body'], $result['status'])->header('ETag', '"cod-'.$result['result_id'].'-v1"')
+        return response()->json($result['body'], $result['status'])->header('ETag', $result['etag'])
             ->header('Cache-Control', 'no-store');
     }
 
     /**
      * @param  array{shipment_id: string, gross_collected: string, collected_at: string, remittance_due_at: ?string, evidence_id: string}  $input
-     * @return array{body: array, status: int, result_id: string}
+     * @return array{body: array, status: int, result_id: string, etag: string}
      */
     private function write(array $input, string $actorId, string $requestId): array
     {
@@ -123,8 +123,9 @@ final class CodCollectionController
             'occurred_at' => now()]);
         $row = DB::table('cod_collections')->where('id', $id)->first();
 
+        // The guard replays the answer a retry should see, so it needs the same three parts the first answer carried.
         return ['body' => ['status' => true, 'message' => '', 'data' => CodCollectionProjection::detail($row)],
-            'status' => 201, 'result_id' => $id];
+            'status' => 201, 'result_id' => $id, 'etag' => '"cod-'.$id.'-v1"'];
     }
 
     /** @return array{shipment_id: string, gross_collected: string, collected_at: string, remittance_due_at: ?string, evidence_id: string} */
