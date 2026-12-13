@@ -235,7 +235,21 @@ export function ProductPage({
             <span dir="ltr">
               {price ?? t("Price on request", "السعر عند الطلب")}
             </span>
-            {previous !== null && <> <s dir="ltr" aria-label={t(`Before discount: ${previous}`, `قبل الخصم: ${previous}`)}>{previous}</s> <span className="shop-badge">{t("Sale", "خصم")}</span></>}
+            {previous !== null && (
+              <>
+                {" "}
+                <s
+                  dir="ltr"
+                  aria-label={t(
+                    `Before discount: ${previous}`,
+                    `قبل الخصم: ${previous}`,
+                  )}
+                >
+                  {previous}
+                </s>{" "}
+                <span className="shop-badge">{t("Sale", "خصم")}</span>
+              </>
+            )}
           </p>
           {selected === undefined && axes.length > 0 && (
             <p className="shop-product-hint">
