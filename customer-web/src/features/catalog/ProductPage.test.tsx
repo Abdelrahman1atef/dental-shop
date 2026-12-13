@@ -5,6 +5,8 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import { ApiError } from "@/core/api/client";
@@ -308,7 +310,8 @@ it("will not add a combination that is not chosen or not in stock", async () => 
   const add = renderPage();
   await screen.findByTestId("product-price");
 
-  // Nothing chosen yet.
+  // Nothing chosen yet: the button keeps the name the end-to-end purchase
+  // reaches for and is refused until the combination is complete.
   expect(
     (screen.getByRole("button", { name: "Add to cart" }) as HTMLButtonElement)
       .disabled,
@@ -386,4 +389,117 @@ it("shows no image block at all on a product that carries no image", async () =>
   await screen.findByTestId("product-price");
   expect(document.querySelectorAll("img")).toHaveLength(0);
   expect(document.querySelector(".shop-product-media")).toBeNull();
+});
+
+it("names the pack in the language the page is in, not both at once", async () => {
+  await english();
+  vi.spyOn(catalogApi, "product").mockResolvedValue({
+    status: 200,
+    body: {
+      status: true,
+      message: "",
+      data: {
+        ...detail,
+        variants: detail.variants.map((variant) => ({
+          ...variant,
+          pack_variant: "علبة 100 / box of 100",
+        })),
+      },
+    },
+    etag: '"product-1-abc"',
+  } as never);
+
+  renderPage();
+  await screen.findByTestId("product-price");
+
+  // The stored string is bilingual; printed whole inside an RTL paragraph the bidi
+  // algorithm reorders the Latin half and it reads as "علبة 100/100 box".
+  expect(screen.getByText("box of 100")).toBeTruthy();
+  expect(screen.queryByText(/علبة 100/)).toBeNull();
+});
+
+it("reads the half by its script, not by which one came first", async () => {
+  await english();
+  vi.spyOn(catalogApi, "product").mockResolvedValue({
+    status: 200,
+    body: {
+      status: true,
+      message: "",
+      data: {
+        ...detail,
+        variants: detail.variants.map((variant) => ({
+          ...variant,
+          // An admin may type the pair the other way round; the field is only a string.
+          pack_variant: "box of 100 / علبة 100",
+        })),
+      },
+    },
+    etag: '"product-1-abc"',
+  } as never);
+
+  renderPage();
+  await screen.findByTestId("product-price");
+
+  expect(screen.getByText("box of 100")).toBeTruthy();
+  expect(screen.queryByText(/علبة 100/)).toBeNull();
+});
+
+it("says a pack it cannot read in one language rather than half of two", async () => {
+  await english();
+  vi.spyOn(catalogApi, "product").mockResolvedValue({
+    status: 200,
+    body: {
+      status: true,
+      message: "",
+      data: {
+        ...detail,
+        variants: detail.variants.map((variant) => ({
+          ...variant,
+          pack_variant: "box of 100",
+        })),
+      },
+    },
+    etag: '"product-1-abc"',
+  } as never);
+
+  renderPage();
+  await screen.findByTestId("product-price");
+
+  // No separator, so no guessing which half is which.
+  expect(screen.getByText("box of 100")).toBeTruthy();
+});
+
+/** The product screen wears its own class names, so it gets the same check. */
+it("wears only class names the stylesheet has a rule for", async () => {
+  await english();
+  vi.spyOn(catalogApi, "product").mockResolvedValue({
+    status: 200,
+    body: {
+      status: true,
+      message: "",
+      data: { ...detail, images: ["/media/a.png", "/media/b.png"] },
+    },
+    etag: '"product-1-abc"',
+  } as never);
+
+  renderPage();
+  await screen.findByTestId("product-price");
+
+  const css = readFileSync(
+    resolve(process.cwd(), "src/core/theme/index.css"),
+    "utf8",
+  );
+  const defined = new Set(
+    [...css.matchAll(/\.([a-zA-Z][a-zA-Z0-9_-]*)/g)].map((match) => match[1]),
+  );
+  const used = new Set(
+    [...document.querySelectorAll("[class]")].flatMap((element) => [
+      ...element.classList,
+    ]),
+  );
+  const unruled = [...used].filter(
+    (name) => name.startsWith("shop-") && !defined.has(name),
+  );
+
+  expect(unruled).toEqual([]);
 });

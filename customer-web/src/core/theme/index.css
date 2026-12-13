@@ -400,9 +400,36 @@ textarea:focus-visible {
   font-size: 0.82rem;
 }
 .shop-hero {
-  padding: 1.5rem 0 1.25rem;
-  border-bottom: 1px solid var(--ui-border);
-  margin-bottom: 1.5rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  margin-bottom: 1.25rem;
+  padding: clamp(1.75rem, 4vw, 3rem);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--radius-card);
+  background:
+    radial-gradient(
+      circle at 85% 15%,
+      var(--ui-primary-soft) 0%,
+      transparent 55%
+    ),
+    var(--ui-surface);
+}
+.shop-hero-copy {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+  max-width: 46ch;
+}
+.shop-hero-action {
+  margin-top: 0.5rem;
+  text-decoration: none;
+}
+@media (min-width: 900px) {
+  .shop-hero {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
+    align-items: center;
+  }
 }
 .shop-hero .page-title {
   font: var(--text-display) var(--font-stack);
@@ -417,6 +444,9 @@ textarea:focus-visible {
   align-items: start;
 }
 .shop-rail {
+  display: grid;
+  gap: 0.85rem;
+  align-content: start;
   position: sticky;
   top: 1rem;
   padding: 1rem;
@@ -457,16 +487,7 @@ textarea:focus-visible {
   color: var(--ui-primary);
   font-weight: 700;
 }
-.shop-controls {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 0.7fr) auto;
-  gap: 0.75rem;
-  align-items: end;
-  padding: 0.9rem 1rem;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--radius-card);
-  background: var(--ui-surface);
-}
+
 .shop-field {
   display: grid;
   gap: 0.3rem;
@@ -489,9 +510,55 @@ textarea:focus-visible {
   font-weight: 600;
   white-space: nowrap;
 }
+.shop-strip {
+  display: grid;
+  gap: 0.6rem;
+  margin-bottom: 1.25rem;
+}
+.shop-strip-title {
+  margin: 0;
+  color: var(--ui-muted);
+  font: var(--text-label) var(--font-stack);
+  letter-spacing: 0.04em;
+}
+.shop-strip-list {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0 0 0.25rem;
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.shop-strip-item {
+  white-space: nowrap;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--radius-pill);
+  background: var(--ui-surface);
+  color: var(--ui-secondary);
+  font: var(--text-meta) var(--font-stack);
+  cursor: pointer;
+}
+.shop-strip-item[aria-pressed="true"] {
+  border-color: var(--ui-primary);
+  background: var(--ui-primary-soft);
+  color: var(--ui-primary);
+  font-weight: 600;
+}
+.shop-strip-note {
+  margin: 0;
+  color: var(--ui-muted);
+  font: var(--text-meta) var(--font-stack);
+}
+.shop-results {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
 .shop-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 1rem;
   margin: 1rem 0 0;
   padding: 0;
@@ -588,6 +655,12 @@ textarea:focus-visible {
 .shop-paging-status {
   color: var(--ui-muted);
   font-size: 0.86rem;
+}
+.shop-table-scroll {
+  /* The orders tables are wider than a phone; without this the wrapper is a plain
+     div and the table pushes the page sideways instead of scrolling inside it. */
+  overflow-x: auto;
+  border-radius: var(--radius-media);
 }
 .shop-table {
   width: 100%;
