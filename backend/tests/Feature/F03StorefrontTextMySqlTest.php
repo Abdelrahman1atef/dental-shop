@@ -271,7 +271,10 @@ final class F03StorefrontTextMySqlTest extends TestCase
             'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
         $png = base64_decode(self::PNG, true);
         $staged = $this->multipart('POST', '/api/v1/admin/procurement-evidence/staging',
-            ['document_type' => 'payment_qr'], UploadedFile::fake()->createWithContent('qr.png', (string) $png));
+            ['document_type' => 'payment_qr'], UploadedFile::fake()->createWithContent('qr.png', (string) $png),
+            // The route is idempotent, so it refuses a call with no key: a retry has to be the same
+            // upload rather than a second copy of the same picture.
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()]);
         // The body, not just the code: this route answers six different refusals with codes that are
         // not all distinguishable from the status alone, and a bare 400 says nothing about which.
         self::assertSame(201, $staged->status(), 'Staging answered: '.$staged->getContent());
@@ -290,7 +293,8 @@ final class F03StorefrontTextMySqlTest extends TestCase
         $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041',
             'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
         $this->multipart('POST', '/api/v1/admin/procurement-evidence/staging',
-            ['document_type' => 'payment_qr_extra'], UploadedFile::fake()->createWithContent('qr.png', 'x'))
+            ['document_type' => 'payment_qr_extra'], UploadedFile::fake()->createWithContent('qr.png', 'x'),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])
             ->assertStatus(422);
     }
 
