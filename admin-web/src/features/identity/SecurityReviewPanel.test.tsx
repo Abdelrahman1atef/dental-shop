@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { afterEach, expect, it, vi } from "vitest";
 import { localization } from "@/core/localization";
@@ -174,9 +180,10 @@ it("records a review under one key, and names the review flow's own conflicts", 
   ).toBeTruthy();
 });
 
-it("reopens a review that changed under it rather than retrying blindly", async () => {
+it("reopens a review that changed under it, and completes it under the tag that reopen read", async () => {
   await english();
   let reads = 0;
+  const validators: string[] = [];
   server.use(
     http.get(listPath, () => HttpResponse.json(page([review()]))),
     http.get(detailPath, () => {
@@ -186,17 +193,26 @@ it("reopens a review that changed under it rather than retrying blindly", async 
         { headers: { ETag: `"v${reads}-31"` } },
       );
     }),
-    http.post(completePath, () =>
-      HttpResponse.json(
-        {
-          status: false,
-          message: "The version you sent is not the current one.",
-          code: "PRECONDITION_FAILED",
-          data: null,
-        },
-        { status: 412 },
-      ),
-    ),
+    http.post(completePath, ({ request }) => {
+      validators.push(request.headers.get("If-Match") ?? "");
+      // Only the tag from the second read is accepted: the first one is stale by definition.
+      if (validators.length === 1) {
+        return HttpResponse.json(
+          {
+            status: false,
+            message: "The version you sent is not the current one.",
+            code: "PRECONDITION_FAILED",
+            data: null,
+          },
+          { status: 412 },
+        );
+      }
+      return HttpResponse.json({
+        status: true,
+        message: "",
+        data: review({ version: 2, status: "completed" }),
+      });
+    }),
   );
 
   render(<SecurityReviewPanel />);
@@ -211,4 +227,168 @@ it("reopens a review that changed under it rather than retrying blindly", async 
   ).toBeTruthy();
   // Reopened with what is stored now, so the next attempt carries the current tag.
   expect(reads).toBe(2);
+  expect(validators).toEqual(['"v1-31"']);
+  fireEvent.click(
+    screen.getByRole("button", { name: "Mark the review complete" }),
+  );
+  // The retry carries the tag the reopen read, not the one that just failed: that is what stops the loop of
+  // 412s the reopen exists to end.
+  await waitFor(() => expect(validators).toEqual(['"v1-31"', '"v2-31"']));
+});
+
+it("keeps the closing notes he typed when a conflict reopens the review", async () => {
+  await english();
+  let completions = 0;
+  server.use(
+    http.get(listPath, () => HttpResponse.json(page([review()]))),
+    http.get(detailPath, () =>
+      HttpResponse.json(
+        { status: true, message: "", data: review({ version: 2 }) },
+        { headers: { ETag: '"v2-31"' } },
+      ),
+    ),
+    http.post(completePath, () => {
+      completions += 1;
+      if (completions === 1) {
+        return HttpResponse.json(
+          {
+            status: false,
+            message: "The version you sent is not the current one.",
+            code: "PRECONDITION_FAILED",
+            data: null,
+          },
+          { status: 412 },
+        );
+      }
+      return HttpResponse.json({
+        status: true,
+        message: "",
+        data: review({ version: 3, status: "completed" }),
+      });
+    }),
+  );
+
+  render(<SecurityReviewPanel />);
+  fireEvent.click(screen.getByRole("button", { name: "Load the reviews" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Open review" }));
+  fireEvent.change(await screen.findByLabelText("Closing notes"), {
+    target: { value: "Read every entry twice." },
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Mark the review complete" }),
+  );
+
+  // The reopen replaces the review, not his sentence: the box still holds what he typed, and the message says
+  // so, because replacing it silently would lose work he had already done.
+  expect(
+    await screen.findByText(/the closing notes you typed are still in the box/),
+  ).toBeTruthy();
+  expect(
+    (screen.getByLabelText("Closing notes") as HTMLTextAreaElement).value,
+  ).toBe("Read every entry twice.");
+});
+
+it("keeps the key across a failed attempt, and mints a new one only for a changed body", async () => {
+  await english();
+  const keys: string[] = [];
+  let attempts = 0;
+  server.use(
+    http.get(listPath, () => HttpResponse.json(page([review()]))),
+    http.get(detailPath, () =>
+      HttpResponse.json(
+        { status: true, message: "", data: review() },
+        { headers: { ETag: '"v1-31"' } },
+      ),
+    ),
+    http.post(listPath, ({ request }) => {
+      keys.push(request.headers.get("Idempotency-Key") ?? "");
+      attempts += 1;
+      // The first attempt is lost in transit, which is exactly the case the key has to survive.
+      if (attempts === 1) return HttpResponse.error();
+      return HttpResponse.json(
+        { status: true, message: "", data: review() },
+        { status: 201 },
+      );
+    }),
+  );
+
+  render(<SecurityReviewPanel />);
+  fireEvent.change(screen.getByLabelText("Review date"), {
+    target: { value: "2026-12-12" },
+  });
+  fireEvent.change(screen.getByLabelText("Notes"), {
+    target: { value: "Every entry read." },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Record the review" }));
+
+  // The panel says the same body is safe to resend, so the resend has to be the same body under the same key.
+  expect(
+    await screen.findByText(/Sending it again with the same key is safe/),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Record the review" }));
+  await screen.findByRole("region", { name: "Security review" });
+  expect(keys).toHaveLength(2);
+  expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
+  expect(keys[1]).toBe(keys[0]);
+
+  // A different body under that key would be a conflict by definition, so it gets a key of its own.
+  fireEvent.change(screen.getByLabelText("Notes"), {
+    target: { value: "Every entry read, and the late login explained." },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Record the review" }));
+  await waitFor(() => expect(keys).toHaveLength(3));
+  expect(keys[2]).not.toBe(keys[1]);
+});
+
+it("reports a refused field for a 422 instead of a general failure", async () => {
+  await english();
+  server.use(
+    http.get(listPath, () => HttpResponse.json(page([review()]))),
+    http.get(detailPath, () =>
+      HttpResponse.json(
+        { status: true, message: "", data: review() },
+        { headers: { ETag: '"v1-31"' } },
+      ),
+    ),
+    http.post(listPath, () =>
+      // The event id is not in the audit log, and the server says so with a bare 422: no field map, no
+      // message worth showing. The form still has to say which fields to check.
+      HttpResponse.json(
+        {
+          status: false,
+          message: "This action is unauthorized.",
+          code: "VALIDATION_ERROR",
+          data: null,
+        },
+        { status: 422 },
+      ),
+    ),
+  );
+
+  render(<SecurityReviewPanel />);
+  fireEvent.change(screen.getByLabelText("Suspicious event id (optional)"), {
+    target: { value: "999" },
+  });
+  fireEvent.change(screen.getByLabelText("Notes"), {
+    target: { value: "Something odd at 02:10." },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Record the review" }));
+
+  expect(
+    await screen.findByText(
+      /The server refused this review. Check the review date and the suspicious event id/,
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText(/The review could not be recorded/)).toBeNull();
+  // Nothing is lost: he corrects the field he got wrong rather than typing the review again.
+  expect((screen.getByLabelText("Notes") as HTMLTextAreaElement).value).toBe(
+    "Something odd at 02:10.",
+  );
+  expect(
+    (
+      screen.getByLabelText(
+        "Suspicious event id (optional)",
+      ) as HTMLInputElement
+    ).value,
+  ).toBe("999");
 });

@@ -127,13 +127,15 @@ export function SecurityReviewPanel({
     }
   }
 
-  async function open(id: string) {
+  async function open(id: string, options: { keepCompletion?: boolean } = {}) {
     setBusy(true);
     setError(null);
     try {
       const { body, etag } = await identityApi.securityReview(id);
       setDetail({ review: body.data, etag });
-      setCompletion(body.data.notes ?? "");
+      // A reopen after a conflict must not replace what he has typed: the box would go back to the stored
+      // notes and his own sentence would disappear without a word. His text stays, and the message says so.
+      if (options.keepCompletion !== true) setCompletion(body.data.notes ?? "");
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 404) {
         setError(
@@ -171,6 +173,19 @@ export function SecurityReviewPanel({
       await load();
       await open(saved.data.id);
     } catch (cause) {
+      // A 422 here is a refused field, not a general failure: the server refuses a date it cannot read and an
+      // event id that is not in the audit log, and the second of those arrives as a bare 422 with no field
+      // map. Naming the two fields this form sends is what makes the refusal something he can act on, and it
+      // is the same convention the storefront content form follows.
+      if (cause instanceof ApiError && cause.status === 422) {
+        setError(
+          t(
+            "The server refused this review. Check the review date and the suspicious event id, then try again.",
+            "رفض الخادم هذه المراجعة. راجع تاريخ المراجعة ومعرّف الحدث المشتبه ثم حاول مرة أخرى.",
+          ),
+        );
+        return;
+      }
       await failure(cause, [
         "The review could not be recorded.",
         "تعذر تسجيل المراجعة.",
@@ -209,11 +224,11 @@ export function SecurityReviewPanel({
         // The review moved under this screen. Reopen it with what is stored now, so the next attempt carries
         // the current tag rather than the one this attempt already lost, and say so after the reopen: the
         // reopen clears the message it would otherwise wipe.
-        await open(detail.review.id);
+        await open(detail.review.id, { keepCompletion: true });
         setError(
           t(
-            "This review changed while you were looking at it. It has been reopened with what is stored now; check it and try again.",
-            "تغيّرت هذه المراجعة أثناء عرضك لها. أُعيد فتحها بالبيانات المحفوظة الآن؛ راجعها وحاول مرة أخرى.",
+            "This review changed while you were looking at it. It has been reopened with what is stored now, and the closing notes you typed are still in the box; check it and try again.",
+            "تغيّرت هذه المراجعة أثناء عرضك لها. أُعيد فتحها بالبيانات المحفوظة الآن، وملاحظات الإغلاق التي كتبتها لا تزال في الحقل؛ راجعها وحاول مرة أخرى.",
           ),
         );
         return;
