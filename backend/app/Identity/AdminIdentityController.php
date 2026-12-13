@@ -403,9 +403,12 @@ final class AdminIdentityController
             if ($role->code === 'owner') {
                 $this->conflict('OWNER_ROLE_IMMUTABLE');
             }
-            $this->rolePrecondition($request, $role);
-
+            // The precondition is checked inside the replay, not before it: a retry of a write that already
+            // succeeded carries the tag that write replaced, and answering 412 would turn a safe retry into a
+            // failure. A key that has a recorded result answers from that record; only a new request is held
+            // to the tag.
             return $this->roleReplay($request, $owner, 'F14-API-044:'.$role->id, $data,
+                fn () => $this->rolePrecondition($request, $role),
                 function () use ($owner, $role, $data, $request, $id): array {
                     $before = array_values(json_decode((string) $role->permission_codes, true, flags: JSON_THROW_ON_ERROR));
                     $after = array_values($data['permission_codes']);
@@ -829,10 +832,11 @@ final class AdminIdentityController
      *
      * The operation is scoped to the role, so one key cannot answer for a write against another role. A
      * replay answers with the recorded body and the tag that body carries, so a retry cannot grant a second
-     * time and cannot hand back a validator the recorded result does not match.
+     * time and cannot hand back a validator the recorded result does not match. The caller's guard runs only
+     * when there is no record to replay, because a retry carries the tag its first attempt replaced.
      */
     private function roleReplay(Request $request, stdClass $owner, string $operation, array $input,
-        callable $effect): Response
+        callable $guard, callable $effect): Response
     {
         $key = $request->header('Idempotency-Key');
         abort_unless(count($request->headers->all('Idempotency-Key')) === 1 && is_string($key)
@@ -851,6 +855,7 @@ final class AdminIdentityController
 
             return $this->ok($recorded, (int) $stored->response_status)->header('ETag', $this->roleTag($recorded));
         }
+        $guard();
         [$role, $status] = $effect();
         $projection = $this->roleProjection($role);
         DB::table('idempotency_records')->insert(['actor_scope' => $scope, 'operation' => $operation,

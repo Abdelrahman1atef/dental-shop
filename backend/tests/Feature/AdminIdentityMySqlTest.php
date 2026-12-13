@@ -1305,7 +1305,7 @@ final class AdminIdentityMySqlTest extends TestCase
         $this->restoreOwnerCodes(array_values(array_diff($original, AdminIdentity::OWNER_ROLE_CODES)));
         self::assertSame([], array_values(array_intersect($this->ownerCodes(), AdminIdentity::OWNER_ROLE_CODES)),
             'The setup did not actually remove the codes.');
-        $this->assertGrantRefusal('PATCH', self::BASE.'/roles/'.$roleId,
+        $this->assertGrantRefusal('PATCH', self::BASE.'/roles/'.$roleId, $withheld,
             ['permission_codes' => ['PERM-08'], 'reason' => 'Fixture.'],
             ['HTTP_IF_MATCH' => '"v1-staff-role-'.$staffId.'"', 'HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()]);
         $this->restoreOwnerCodes($original);
