@@ -5,7 +5,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "docs/audit"))
 
-from operation_grants import check, granted_codes, routed_operations, violations  # noqa: E402
+from operation_grants import check, granted_codes, routed_operations, staff_granted_codes, violations  # noqa: E402
 
 ENTRY = {"reason": "no grant migration names it", "slice": "the slice that waits on it"}
 
@@ -49,9 +49,35 @@ class OperationGrantTests(unittest.TestCase):
         )
         self.assertEqual(routed_operations(routes), ["F02-API-012", "F02-API-013"])
 
-    def test_the_grant_reader_takes_codes_from_any_migration_text(self):
-        migration = "$role->permission_codes = ['F02-API-012', 'F14-API-036'];"
+    def test_the_grant_reader_takes_codes_from_code_and_not_from_a_mention(self):
+        # A docblock that names a code grants nothing. Reading it as a grant is how a
+        # route that refuses every caller passes a check built to catch that.
+        migration = (
+            "/** The order operations the owner's role needs (F04-API-010). */\n"
+            "$role->permission_codes = ['F02-API-012', 'F14-API-036']; // F07-API-009 is not granted here\n"
+            "# F06-API-001 also is not\n"
+        )
         self.assertEqual(granted_codes([migration]), {"F02-API-012", "F14-API-036"})
+
+    def test_a_code_a_staff_role_carries_is_not_a_route_without_a_grant(self):
+        self.assertEqual(check(["F99-API-001"], [], {}, ["F99-API-001"]), [])
+
+    def test_a_staff_granted_entry_has_to_name_the_role_that_holds_it(self):
+        entry = dict(ENTRY)
+        findings = check(["F99-API-001"], [], {"F99-API-001": entry}, ["F99-API-001"])
+        self.assertEqual(len(findings), 1)
+        self.assertTrue(findings[0].startswith("GRANT-005"), findings)
+        named = dict(ENTRY, granted_to="preview staff")
+        self.assertEqual(check(["F99-API-001"], [], {"F99-API-001": named}, ["F99-API-001"]), [])
+
+    def test_the_staff_reader_takes_the_codes_from_the_staff_roles(self):
+        identity = "public const PREVIEW_STAFF = ['a' => ['permissions' => ['PERM-10', 'F06-API-001']]];"
+        self.assertEqual(staff_granted_codes(identity), {"F06-API-001"})
+
+    def test_a_missing_staff_block_raises_instead_of_reporting_no_staff_grants(self):
+        # Silence here would report every staff-granted route as ungranted.
+        with self.assertRaises(ValueError):
+            staff_granted_codes("final class AdminIdentity {}")
 
     def test_this_repository_has_no_unresolved_grant_finding(self):
         self.assertEqual(violations(), [])

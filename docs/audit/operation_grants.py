@@ -16,10 +16,20 @@ from typing import Iterable, Mapping
 ROOT = Path(__file__).resolve().parents[2]
 ROUTES = ROOT / "backend/routes/api.php"
 MIGRATIONS = ROOT / "backend/database/migrations"
+IDENTITY = ROOT / "backend/app/Identity/AdminIdentity.php"
 UNGRANTED = ROOT / "docs/architecture/ungranted-operations.json"
 
-ROUTED_NAME = re.compile(r"->name\('((?:F\d\d|F14)-API-\d{3})'\)")
-OPERATION_CODE = re.compile(r"(?:F\d\d|F14)-API-\d{3}")
+ROUTED_NAME = re.compile(r"->name\('(F\d\d-API-\d{3})'\)")
+OPERATION_CODE = re.compile(r"F\d\d-API-\d{3}")
+# A grant is a declaration, not a mention: a code that appears only in a docblock or a
+# trailing comment grants nothing, and reading it as a grant is how a route that refuses
+# every caller passes a check meant to catch exactly that.
+COMMENT = re.compile(r"/\*.*?\*/|//[^\n]*|#(?!\[)[^\n]*", re.S)
+
+
+def strip_comments(text: str) -> str:
+    """PHP source with its comments removed, so only code is scanned."""
+    return COMMENT.sub("", text)
 
 
 def routed_operations(routes_text: str) -> list[str]:
@@ -31,8 +41,17 @@ def granted_codes(migration_texts: Iterable[str]) -> set[str]:
     """Every operation code any migration names, in a grant array or elsewhere."""
     codes: set[str] = set()
     for text in migration_texts:
-        codes.update(OPERATION_CODE.findall(text))
+        codes.update(OPERATION_CODE.findall(strip_comments(text)))
     return codes
+
+
+def staff_granted_codes(identity_text: str) -> set[str]:
+    """The codes the preview staff roles carry. They are grants outside any migration."""
+    start = identity_text.find("PREVIEW_STAFF = [")
+    if start < 0:
+        raise ValueError("AdminIdentity::PREVIEW_STAFF is missing; the staff grants cannot be read")
+    end = identity_text.find("];", start)
+    return set(OPERATION_CODE.findall(strip_comments(identity_text[start:end])))
 
 
 def load_ungranted(path: Path | None = None) -> dict[str, dict[str, str]]:
@@ -42,14 +61,17 @@ def load_ungranted(path: Path | None = None) -> dict[str, dict[str, str]]:
 
 
 def check(routed: Iterable[str], granted: Iterable[str],
-          listed: Mapping[str, Mapping[str, str]]) -> list[str]:
+          listed: Mapping[str, Mapping[str, str]], staff: Iterable[str] = ()) -> list[str]:
     """Every violation, as text that names the code and what is wrong with it."""
-    routed_set, granted_set = set(routed), set(granted)
+    routed_set, granted_set, staff_set = set(routed), set(granted), set(staff)
     violations: list[str] = []
-    for code in sorted(routed_set - granted_set - set(listed)):
-        violations.append(f"GRANT-001 {code} is routed but no grant migration names it and it is not in the ungranted list")
+    for code in sorted(routed_set - granted_set - staff_set - set(listed)):
+        violations.append(f"GRANT-001 {code} is routed but nothing grants it and it is not in the ungranted list")
     for code in sorted(set(listed) & granted_set):
         violations.append(f"GRANT-002 {code} is in the ungranted list but a migration now grants it; delete the entry")
+    for code in sorted(set(listed) & staff_set):
+        if not (listed[code].get("granted_to") or "").strip():
+            violations.append(f"GRANT-005 {code} is granted to a staff role, so its entry has to name that role in granted_to")
     for code in sorted(set(listed) - routed_set):
         violations.append(f"GRANT-003 {code} is in the ungranted list but the routes no longer declare it")
     for code, entry in sorted(listed.items()):
@@ -63,7 +85,8 @@ def violations() -> list[str]:
     """The check over this repository."""
     routed = routed_operations(ROUTES.read_text(encoding="utf-8"))
     granted = granted_codes(path.read_text(encoding="utf-8") for path in sorted(MIGRATIONS.glob("*.php")))
-    return check(routed, granted, load_ungranted())
+    staff = staff_granted_codes(IDENTITY.read_text(encoding="utf-8"))
+    return check(routed, granted, load_ungranted(), staff)
 
 
 if __name__ == "__main__":
