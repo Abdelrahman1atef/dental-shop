@@ -14,8 +14,13 @@
   /*
    * Tailwind's view of the palette, one dialect only: the --ui-* tokens below are what the app
    * actually reads, so these names carry the brand's values rather than a second set of copies.
+   *
+   * --color-primary is the darkened action fill, not the bright teal: the name someone reaches
+   * for when they want a filled button has to be the colour white text survives on. The bright
+   * teal is the accent, for borders, icons and the gradient, never under text.
    */
-  --color-primary: #12b6a6;
+  --color-primary: #0b7c73;
+  --color-accent: #12b6a6;
 }
 
 :root {
@@ -55,7 +60,9 @@
   --ui-control-border: #75868e;
   --ui-focus: #75868e;
   --ui-brand-navy: #0f2a59;
+  /* Decoration only: borders, icons, the gradient. White on it measures 2.5:1. */
   --ui-brand-teal: #12b6a6;
+  /* Filled surfaces and anything with white text on it: 4.62:1. */
   --ui-brand-action: #0b7c73;
   --ui-brand-background: #f5f7fa;
   --ui-brand-surface: #e4eaf1;
@@ -855,6 +862,11 @@ textarea:focus-visible {
 }
 .shop-summary li:last-child {
   border-bottom: 0;
+}
+/* One unbroken Latin token in an RTL line: it needs a break opportunity of its own, or it
+   overflows the viewport at 320 and is clipped at the left edge. */
+.order-number {
+  overflow-wrap: anywhere;
 }
 .shop-total {
   margin: 1rem 0 0.25rem;

@@ -345,7 +345,11 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
         <h1 className="page-title">{t("Order placed", "تم إنشاء الطلب")}</h1>
         <p className="shop-total" data-testid="placed-number">
           {t("Order number", "رقم الطلب")}:{" "}
-          <span dir="ltr">{placed.order_number}</span>
+          {/* The order number is one unbroken Latin token in an RTL line: without a break
+              opportunity it overflows the viewport at 320 and is clipped at the left edge. */}
+          <span className="order-number" dir="ltr">
+            {placed.order_number}
+          </span>
         </p>
         <ul className="shop-summary">
           {placed.items.map((item) => (
