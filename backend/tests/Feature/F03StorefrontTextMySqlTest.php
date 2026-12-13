@@ -269,11 +269,14 @@ final class F03StorefrontTextMySqlTest extends TestCase
         // purchasing grant or finance MFA, which is the point of the type being here at all.
         $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041',
             'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
-        // A picture the pipeline's own image check will accept, drawn by GD rather than hand-rolled:
-        // the staging path decodes what it stores, so a byte string that only looks like a PNG is
-        // refused before it ever reaches the evidence table.
+        // A PDF stands in for the picture here, and that is a limit of this environment rather than
+        // of the route: the staging pipeline decodes an image with GD before it stores it, and this
+        // CI image has no GD, so any image is refused with 503 before it reaches the evidence table.
+        // What this test is for is the chain: the type is accepted, the call is authorized as the
+        // settings write is, and the id it returns is the one F14-API-042 accepts. The image branch
+        // of that pipeline is covered where GD exists, not here.
         $staged = $this->multipart('POST', '/api/v1/admin/procurement-evidence/staging',
-            ['document_type' => 'payment_qr'], UploadedFile::fake()->image('qr.png', 64, 64),
+            ['document_type' => 'payment_qr'], UploadedFile::fake()->createWithContent('qr.pdf', self::validPdf()),
             // The route is idempotent, so it refuses a call with no key: a retry has to be the same
             // upload rather than a second copy of the same picture.
             ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()]);
@@ -298,6 +301,16 @@ final class F03StorefrontTextMySqlTest extends TestCase
             ['document_type' => 'payment_qr_extra'], UploadedFile::fake()->createWithContent('qr.png', 'x'),
             ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])
             ->assertStatus(422);
+    }
+
+    private static function validPdf(): string
+    {
+        $prefix = "%PDF-1.4\n% Synthetic fixture\n";
+        $body = $prefix."1 0 obj\n<< /Type /Catalog >>\nendobj\n";
+        $xref = strlen($body);
+        $body .= "xref\n0 2\n0000000000 65535 f \n".sprintf('%010d', strlen($prefix))." 00000 n \n";
+
+        return $body."trailer\n<< /Size 2 /Root 1 0 R >>\nstartxref\n".$xref."\n%%EOF\n";
     }
 
     private function multipart(string $method, string $path, array $fields, UploadedFile $file, array $extra = []): TestResponse
