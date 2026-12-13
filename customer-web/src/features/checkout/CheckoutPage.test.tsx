@@ -318,6 +318,48 @@ it("reads a zero delivery fee as free and still prints the total", async () => {
   );
 });
 
+it("clears the review when the address changes after it", async () => {
+  await english();
+  vi.spyOn(checkoutApi, "preview").mockResolvedValue(
+    preview({ delivery_fee: "45.00", grand_total: "415.00" }) as never,
+  );
+  renderPage(true);
+  await fillAddress();
+
+  fireEvent.click(screen.getByRole("button", { name: /review the order/i }));
+  await screen.findByTestId("preview-total");
+
+  fireEvent.change(screen.getByLabelText("Street and number"), {
+    target: { value: "9 El Nasr St" },
+  });
+
+  // The review quoted the old street. Leaving the card up would show a total for an address the
+  // buyer no longer has, and the server only refuses the stale quote after they press place.
+  expect(screen.queryByTestId("preview-total")).toBeNull();
+  expect(
+    screen.getByRole("button", { name: /review the order/i }),
+  ).toBeTruthy();
+});
+
+it("clears the review when the payment method changes after it", async () => {
+  await english();
+  vi.spyOn(checkoutApi, "preview").mockResolvedValue(
+    preview({ delivery_fee: "45.00", grand_total: "415.00" }) as never,
+  );
+  renderPage(true);
+  await fillAddress();
+
+  fireEvent.click(screen.getByRole("button", { name: /review the order/i }));
+  await screen.findByTestId("preview-total");
+
+  fireEvent.click(screen.getByLabelText(/cash on delivery/i));
+
+  expect(screen.queryByTestId("preview-total")).toBeNull();
+  expect(
+    screen.getByRole("button", { name: /review the order/i }),
+  ).toBeTruthy();
+});
+
 it("prints the total once, in the review card", async () => {
   await english();
   vi.spyOn(checkoutApi, "preview").mockResolvedValue(

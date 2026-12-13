@@ -157,6 +157,10 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
       saveAddressDraft(next);
       return next;
     });
+    // The review quoted the address it was given. Editing the form makes it a review of an
+    // address the buyer no longer has, and the server would refuse the stale quote only after
+    // they pressed place, so the review goes back to being unreviewed.
+    setPreview(null);
   };
 
   const chosen = (options ?? []).find((option) => option.code === optionCode);
@@ -544,7 +548,10 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
                 name="payment-option"
                 value={option.code}
                 checked={optionCode === option.code}
-                onChange={() => setOptionCode(option.code)}
+                onChange={() => {
+                  setOptionCode(option.code);
+                  setPreview(null);
+                }}
               />
               <span>{ar ? option.name_ar : option.name_en}</span>
               {option.destination != null && (
@@ -705,12 +712,12 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
         </>
       )}
 
-      {cart !== null && cart !== undefined && signedIn && (
+      {cart !== null && cart !== undefined && signedIn && preview === null && (
         <div className="shop-checkout-action">
           <button
             type="button"
             className="button-primary"
-            disabled={!complete || busy !== null || preview !== null}
+            disabled={!complete || busy !== null}
             aria-describedby={complete ? undefined : "checkout-incomplete"}
             onClick={() => void review()}
           >
