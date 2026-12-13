@@ -31,7 +31,7 @@ Two of those three hold already, at upload, before anything is stored:
   untouched.
 
 **The real departure is the third: separate storage.** There is one private store, `catalog_private`, and
-media objects live in it under a `media/` key (`CatalogPrivateStorage::store`, `backend/app/Catalog/CatalogPrivateStorage.php:21`),
+media objects live in it under a `media/` key (`CatalogPrivateStorage::store`, `backend/app/Catalog/CatalogPrivateStorage.php:18`),
 the same store evidence uses under `evidence/`. The separation that exists is by key prefix and by table,
 not by disk, and public delivery happens through this application route rather than through a web server
 pointed at a public directory.

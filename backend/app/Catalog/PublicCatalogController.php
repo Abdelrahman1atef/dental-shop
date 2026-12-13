@@ -119,7 +119,7 @@ final class PublicCatalogController
      */
     public function image(Request $request, string $id, string $media): Response
     {
-        abort_unless($request->query->all() === [], 400);
+        $this->query($request, []);
         abort_unless(preg_match('/\A[1-9][0-9]{0,19}\z/', $id) === 1, 404);
         abort_unless(preg_match('/\A[1-9][0-9]{0,19}\z/', $media) === 1, 404);
         $sku = DB::table('skus')->where('id', $id)->where('publication_status', 'published')->first();
@@ -136,29 +136,10 @@ final class PublicCatalogController
         if (in_array($etag, $request->getETags(), true)) {
             return response('', 304, $headers);
         }
-        [$bytes, $mime] = $this->publicImage((string) $row->storage_key);
+        [$bytes, $mime] = app(CatalogPrivateStorage::class)->openImage((string) $row->storage_key);
 
         return response($bytes, 200, $headers + ['Content-Type' => $mime,
             'Content-Length' => (string) strlen($bytes)]);
-    }
-
-    /**
-     * The stored bytes, sniffed and bounded exactly as the admin preview bounds them: a file that
-     * is not a JPEG or a PNG, or one whose dimensions no browser should decode, is not served as an
-     * image at all.
-     *
-     * @return array{0:string,1:string}
-     */
-    private function publicImage(string $key): array
-    {
-        [$bytes] = app(CatalogPrivateStorage::class)->openRead($key, 5 * 1024 * 1024);
-        $mime = is_string($bytes) ? (new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes) : false;
-        abort_unless(in_array($mime, ['image/jpeg', 'image/png'], true), 503);
-        $dimensions = @getimagesizefromstring($bytes);
-        abort_unless(is_array($dimensions) && $dimensions[0] <= 4096 && $dimensions[1] <= 4096
-            && $dimensions[0] * $dimensions[1] <= 12_000_000, 503);
-
-        return [$bytes, $mime];
     }
 
     public function products(Request $request): Response

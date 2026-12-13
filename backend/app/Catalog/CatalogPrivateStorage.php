@@ -39,6 +39,26 @@ final class CatalogPrivateStorage
         }
     }
 
+    /**
+     * The stored image, sniffed and bounded, for both the admin preview and the public route.
+     *
+     * One definition rather than two: a file that is not a JPEG or a PNG, or one whose dimensions no
+     * browser should decode, is refused as 503 instead of being served.
+     *
+     * @return array{0:string,1:string}
+     */
+    public function openImage(string $key): array
+    {
+        [$bytes] = $this->openRead($key, 5 * 1024 * 1024);
+        $mime = is_string($bytes) ? (new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes) : false;
+        abort_unless(in_array($mime, ['image/jpeg', 'image/png'], true), 503);
+        $dimensions = @getimagesizefromstring($bytes);
+        abort_unless(is_array($dimensions) && $dimensions[0] <= 4096 && $dimensions[1] <= 4096
+            && $dimensions[0] * $dimensions[1] <= 12_000_000, 503);
+
+        return [$bytes, $mime];
+    }
+
     public function openRead(string $key, int $maximumBytes): array
     {
         $this->assertOwnedKey($key);

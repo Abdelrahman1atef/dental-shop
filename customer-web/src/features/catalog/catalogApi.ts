@@ -62,7 +62,7 @@ export const media = z.strictObject({
   sort_order: z.int().min(0),
   // Any string here: the form is decided by imageSource, which drops a picture it cannot load instead of
   // failing the parse of the whole page.
-  url: z.string().min(1),
+  url: z.string().min(1).max(2048),
 });
 
 export const sku = z.strictObject({
