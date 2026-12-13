@@ -115,12 +115,6 @@ def resolved(index: dict) -> dict[str, int]:
     return out
 
 
-# Rows whose controlled delta declares the operation without stating its path: the
-# index path comes from the approved document's neighbouring row. Listed by name so
-# the exemption is visible rather than inferred.
-NO_PATH_IN_DELTA = {"F01-API-017"}
-
-
 def unreferenced(index: dict) -> list[tuple[str, str, str]]:
     """Controlled rows whose delta does not state the method and path they carry.
 
@@ -143,8 +137,6 @@ def unreferenced(index: dict) -> list[tuple[str, str, str]]:
             continue
         text = (ROOT / "docs" / source).read_text(encoding="utf-8-sig")
         operation = record["operationId"]
-        if operation in NO_PATH_IN_DELTA:
-            continue
         if record["path"] not in text or record["method"] not in text:
             found.append((operation, record["method"], record["path"]))
 

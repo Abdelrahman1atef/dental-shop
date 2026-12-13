@@ -114,9 +114,10 @@ final class CheckoutController
      * A refusal the storefront can act on.
      *
      * A bare 422 left the screen unable to tell an address problem from a bad cart
-     * version, so it fell back to "the order could not be completed". The code names
-     * the reason and `data.field` names the input, using the vocabulary the cart and
-     * order routes already answer with.
+     * version, so it fell back to "the order could not be completed". The codes are the
+     * ones the cart and order routes already answer with; `data.field` is new here, and
+     * it names the input because those routes report a line's fields inside `issues[]`
+     * and a request-level refusal has no line to hang one on.
      */
     private function refuse(int $status, string $code, ?string $field = null): never
     {
