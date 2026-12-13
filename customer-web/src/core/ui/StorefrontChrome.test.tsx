@@ -117,6 +117,72 @@ it("lists the specialities from the catalogue and links each to its filter", asy
   ).toBe("/catalogue?category_id=4");
 });
 
+it("puts the shop's own routes in the footer, and no route that does not exist", async () => {
+  await localization.changeLanguage("en");
+  vi.spyOn(storefrontFrameApi, "text").mockResolvedValue(text() as never);
+  vi.spyOn(storefrontFrameApi, "categories").mockResolvedValue(
+    page([
+      {
+        id: "4",
+        parent_id: null,
+        name_ar: "مستلزمات",
+        name_en: "Consumables",
+        active: true,
+        version: 1,
+      },
+    ]) as never,
+  );
+
+  renderShell();
+
+  const catalogue = await screen.findByRole("navigation", {
+    name: "Catalogue",
+  });
+  // Every href here is a route the app already answers: the grid, its own filter, and the
+  // account's orders. A footer link into a page that does not exist is worse than no link.
+  expect(
+    within(catalogue)
+      .getByRole("link", { name: "All products" })
+      .getAttribute("href"),
+  ).toBe("/catalogue");
+  expect(
+    within(catalogue)
+      .getByRole("link", { name: "Consumables" })
+      .getAttribute("href"),
+  ).toBe("/catalogue?category_id=4");
+
+  const help = screen.getByRole("navigation", { name: "Help" });
+  expect(
+    within(help).getByRole("link", { name: "My orders" }).getAttribute("href"),
+  ).toBe("/orders");
+  // Contact is the shop's number, which is the one fact the footer can act on: there is no
+  // contact screen, so a link to one would be the invented route this test exists to catch.
+  expect(
+    within(help).getByRole("link", { name: "Call us" }).getAttribute("href"),
+  ).toBe("tel:01070834448");
+});
+
+it("leaves the call link out when the shop has given no number", async () => {
+  await localization.changeLanguage("en");
+  vi.spyOn(storefrontFrameApi, "text").mockResolvedValue(
+    text({
+      content: {
+        topbar: { phone: "", hours: "", notice: "Delivery everywhere" },
+        footer: { note: "Prices in Egyptian pounds", address: null },
+      },
+    }) as never,
+  );
+  vi.spyOn(storefrontFrameApi, "categories").mockResolvedValue(
+    page([]) as never,
+  );
+
+  renderShell();
+
+  const help = await screen.findByRole("navigation", { name: "Help" });
+  expect(within(help).queryByRole("link", { name: "Call us" })).toBeNull();
+  expect(within(help).getByRole("link", { name: "My orders" })).toBeTruthy();
+});
+
 /**
  * The frame's own read, over the real client rather than a mocked one.
  *

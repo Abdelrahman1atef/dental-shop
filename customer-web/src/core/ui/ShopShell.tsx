@@ -13,10 +13,16 @@ export type ShellCategory = { id: string; name_ar: string; name_en: string };
  * The shop frame every storefront screen sits in: the utility bar, the header with
  * the search, the category row, and the footer.
  *
- * The words in the bar and the footer are the owner's, read from F03-API-010. The
- * categories in the row come from the catalogue, so a speciality he adds appears
- * here without a deploy. A failed read leaves the bar and the row out rather than
- * rendering empty boxes: the chrome is the frame, not the message.
+ * The words the shop says about itself are the owner's, read from F03-API-010: the
+ * bar's phone, hours and notice, the footer's note and address. The categories in the
+ * row and in the footer's first column come from the catalogue, so a speciality he adds
+ * appears here without a deploy.
+ *
+ * The footer's two column headings and its three link labels are navigation, not his
+ * words: "Catalogue", "Help", "All products", "My orders" and "Call us" name the app's
+ * own destinations and live in this file beside them, so a route and the label that
+ * points at it cannot drift apart. A failed read leaves the bar and the columns' rows
+ * out rather than rendering empty boxes: the chrome is the frame, not the message.
  */
 export function ShopShell({
   children,
@@ -141,21 +147,59 @@ export function ShopShell({
       <footer className="shop-footer">
         <div className="shop-footer-brand">
           <BrandLogo src={BRAND.logoFullLight} variant="full-light" />
+          {/* The address is its own field, and an empty one is left out rather than shown as a
+              blank line: the shop has not given one yet, and a placeholder would be a fact we
+              invented. */}
+          {address !== undefined && address !== null && address !== "" && (
+            <span className="shop-footer-address" dir="auto">
+              {address}
+            </span>
+          )}
         </div>
-        {/* The address is its own field, and an empty one is left out rather than shown as a
-            blank line: the shop has not given one yet, and a placeholder would be a fact we
-            invented. */}
-        {address !== undefined && address !== null && address !== "" && (
-          <span className="shop-footer-address" dir="auto">
-            {address}
+        {/*
+         * Two columns of routes that already exist. Nothing here is a page we invented for the
+         * footer: the catalogue and a speciality are the grid's own URLs, orders is the account's,
+         * and contact is the shop's phone, which is the number in the bar above. The legal line the
+         * prototype shows is left out until the owner has policy text to put in it.
+         */}
+        <div className="shop-footer-cols">
+          <nav
+            className="shop-footer-col"
+            aria-label={ar ? "الكتالوج" : "Catalogue"}
+          >
+            <span className="shop-footer-heading">
+              {ar ? "الكتالوج" : "Catalogue"}
+            </span>
+            <Link to="/catalogue">{ar ? "كل المنتجات" : "All products"}</Link>
+            {categories.slice(0, 6).map((row) => (
+              <Link key={row.id} to={`/catalogue?category_id=${row.id}`}>
+                {ar ? row.name_ar : row.name_en}
+              </Link>
+            ))}
+          </nav>
+          <nav
+            className="shop-footer-col"
+            aria-label={ar ? "المساعدة" : "Help"}
+          >
+            <span className="shop-footer-heading">
+              {ar ? "المساعدة" : "Help"}
+            </span>
+            <Link to="/orders">{ar ? "طلباتي" : "My orders"}</Link>
+            {/* A number, not a page: the shop has no contact screen, and a link to one that does
+                not exist is worse than no link. */}
+            {topbar !== undefined && topbar.phone !== "" && (
+              <a href={`tel:${topbar.phone}`}>{ar ? "اتصل بنا" : "Call us"}</a>
+            )}
+          </nav>
+        </div>
+        <div className="shop-footer-legal">
+          <span>
+            {footerNote !== undefined && footerNote !== ""
+              ? footerNote
+              : t("title")}
           </span>
-        )}
-        <span>
-          {footerNote !== undefined && footerNote !== ""
-            ? footerNote
-            : t("title")}
-        </span>
-        <span>{ar ? "الأسعار بالجنيه المصري" : "Prices in EGP"}</span>
+          <span>{ar ? "الأسعار بالجنيه المصري" : "Prices in EGP"}</span>
+        </div>
       </footer>
     </div>
   );
