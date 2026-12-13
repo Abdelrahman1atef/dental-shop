@@ -1784,3 +1784,37 @@ textarea:focus-visible {
     font-size: 14px;
   }
 }
+
+/* The checkout is a stack of cards: the details, the method, the summary, and the review that
+   places it. They were four bare sections with headings, which read as one long form. */
+.shop-checkout {
+  display: grid;
+  gap: 0.9rem;
+  max-width: 46rem;
+}
+.shop-checkout-card {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.9rem;
+}
+.shop-checkout-card .shop-rail-title {
+  margin: 0;
+}
+/* .shop-controls had a single rule and it sat inside a max-width query, so the container was
+   display: block at every width: five labels, each the full 1176px, one per row, and its
+   grid-template-columns was inert. */
+.shop-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.6rem 0.9rem;
+  align-items: start;
+}
+.shop-controls > :nth-child(3),
+.shop-controls > :nth-child(5) {
+  grid-column: 1 / -1;
+}
+@media (max-width: 560px) {
+  .shop-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
