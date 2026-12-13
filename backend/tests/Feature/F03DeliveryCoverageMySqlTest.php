@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Checkout\CheckoutService;
 use App\Identity\AdminIdentity;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -192,6 +193,19 @@ final class F03DeliveryCoverageMySqlTest extends TestCase
         self::assertSame(['DK', 'C'], array_column($this->areas(), 'code'));
     }
 
+    public function test_the_table_refuses_two_regions_with_the_same_code_in_one_country(): void
+    {
+        // The constraint is `UNIQUE KEY region_code (country_id, code)` in the
+        // migration that declares delivery_regions, so a duplicate is refused by the
+        // database rather than only by the write path. It is per country: two
+        // countries may each hold a code of their own.
+        $countryId = (string) DB::table('delivery_countries')->where('code', 'EG')->value('id');
+        $this->expectException(QueryException::class);
+        DB::table('delivery_regions')->insert(['country_id' => $countryId, 'code' => 'DK',
+            'name_ar' => 'مكرر', 'name_en' => 'Duplicate', 'is_open' => false, 'sort_order' => 9,
+            'version' => 1, 'updated_by' => null, 'created_at' => now(), 'updated_at' => now()]);
+    }
+
     public function test_a_malformed_body_is_refused(): void
     {
         $this->login(['PERM-F03-DELIVERY-READ', 'F14-API-039', 'PERM-F03-DELIVERY-WRITE', 'F14-API-040'], true);
@@ -209,17 +223,21 @@ final class F03DeliveryCoverageMySqlTest extends TestCase
     {
         $this->login(['PERM-F03-DELIVERY-READ', 'F14-API-039', 'PERM-F03-DELIVERY-WRITE', 'F14-API-040'], true);
         $tree = $this->tree();
+        // SA opens with one region, so closing it later removes something and the
+        // assertion at the end of this smoke proves the rule rather than restating
+        // that Egypt has two governorates.
         $tree['countries'][] = ['code' => 'SA', 'name_ar' => 'السعودية', 'name_en' => 'Saudi Arabia',
-            'is_open' => true, 'sort_order' => 2, 'regions' => []];
+            'is_open' => true, 'sort_order' => 2, 'regions' => [['code' => 'RUH', 'name_ar' => 'الرياض',
+                'name_en' => 'Riyadh', 'is_open' => true, 'sort_order' => 1]]];
         $opened = $this->exchange('PUT', self::BASE.'/delivery-coverage', $tree, $this->ifMatch($tree))->assertOk();
-        self::assertSame(['DK', 'C'], array_column($this->areas(), 'code'));
+        self::assertSame(['DK', 'C', 'RUH'], array_column($this->areas(), 'code'));
 
         $closed = $this->tree();
         $closed['countries'][1]['is_open'] = false;
         $this->exchange('PUT', self::BASE.'/delivery-coverage', $closed,
             ['HTTP_IF_MATCH' => (string) $opened->headers->get('ETag')])->assertOk();
         self::assertSame(['DK', 'C'], array_column($this->areas(), 'code'),
-            'Closing the second country leaves the first country\'s regions, and only those.');
+            'Closing SA removes Riyadh from the customer list, and Egypt keeps its two.');
     }
 
     /** @return list<array<string,mixed>> */
