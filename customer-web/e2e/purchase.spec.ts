@@ -65,6 +65,29 @@ async function capture(page: Page, name: string): Promise<void> {
     path: `${SCREENSHOT_DIR}/${name}-390.png`,
     fullPage: true,
   });
+  // A full-page screenshot is as wide as the page's scroll width, so a capture that
+  // comes back wider than 390 is a phone layout that scrolls sideways, which is what a
+  // buyer on a phone sees: the header and the grid clipped at the edge. This ran on
+  // every pull request for weeks and never failed, because nothing here looked at the
+  // width of what it was photographing.
+  const overflow = await page.evaluate(() => {
+    const viewport = document.documentElement.clientWidth;
+    const scrollWidth = document.documentElement.scrollWidth;
+    if (scrollWidth <= viewport) return null;
+    const widest = Array.from(document.querySelectorAll("body *"))
+      .map((element) => ({
+        name: `${element.tagName.toLowerCase()}.${String(element.className)}`,
+        width: Math.round(element.getBoundingClientRect().width),
+      }))
+      .sort((left, right) => right.width - left.width)[0];
+    return { viewport, scrollWidth, widest };
+  });
+  expect(
+    overflow,
+    overflow === null
+      ? ""
+      : `${name} scrolls sideways at 390: the page is ${overflow.scrollWidth}px wide in a ${overflow.viewport}px viewport, widest element ${overflow.widest.name} at ${overflow.widest.width}px`,
+  ).toBeNull();
   if (original !== null) await page.setViewportSize(original);
 }
 

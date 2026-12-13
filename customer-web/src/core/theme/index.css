@@ -412,12 +412,29 @@ textarea:focus-visible {
   font-weight: 600;
 }
 @media (max-width: 900px) {
+  /* minmax(0, 1fr), not auto: an auto column takes the tools row's max-content, and
+     at 390 that is 375px, so the whole header grew to 524 and the page scrolled
+     sideways. The first column has to be allowed to shrink. */
   .shop-header-inner {
-    grid-template-columns: auto auto;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
   .shop-search {
     grid-column: 1 / -1;
     order: 3;
+  }
+}
+@media (max-width: 560px) {
+  /* One column: brand, then the tools, then the search. The tools wrap rather than
+     pushing the page wider than the phone. */
+  .shop-header-inner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .shop-header-tools {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .shop-brand-line {
+    display: none;
   }
 }
 .shop-brand {
@@ -454,6 +471,7 @@ textarea:focus-visible {
 }
 .shop-footer {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 1rem;
   padding: 1rem clamp(1rem, 4vw, 3.5rem);
