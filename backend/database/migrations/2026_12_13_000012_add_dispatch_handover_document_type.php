@@ -21,13 +21,8 @@ return new class extends Migration
     public function up(): void
     {
         // The same first step the picking migrations take: a rollback or a forward run on a database whose synthetic
-        // admin identity is missing would otherwise fail in the middle, with the columns already added.
+        // admin identity is missing would otherwise fail in the middle, with the column already added.
         app(AdminIdentity::class)->ensureSynthetic();
-        DB::statement('ALTER TABLE payment_options ADD COLUMN link VARCHAR(500) NULL DEFAULT NULL AFTER instructions');
-        DB::statement('ALTER TABLE payment_options ADD COLUMN qr_evidence_id BIGINT UNSIGNED NULL DEFAULT NULL AFTER link');
-        DB::statement('ALTER TABLE payment_options ADD CONSTRAINT payment_options_qr_foreign '
-            .'FOREIGN KEY (qr_evidence_id) REFERENCES document_evidence(id) ON DELETE RESTRICT');
-
         DB::statement('ALTER TABLE reservations ADD COLUMN consumed_at DATETIME(6) NULL DEFAULT NULL AFTER released_at');
 
         $this->rewrite('procurement_evidence_staging', 'distributor_terms', true);
@@ -37,9 +32,8 @@ return new class extends Migration
     public function down(): void
     {
         app(AdminIdentity::class)->ensureSynthetic();
-        // Both columns are guarded, not just the one with the foreign key. A link an owner typed is his own words, and
-        // dropping the column would delete them with no record: the same refusal `2026_12_13_000007` makes for the
-        // address column, for the same reason.
+        // A consumed hold is the record of when stock left the shelf. Dropping the column would delete it with no
+        // record, the same refusal `2026_12_13_000007` makes for a column holding somebody's own words.
         if (DB::table('reservations')->whereNotNull('consumed_at')->exists()) {
             throw new LogicException('A hold has been consumed, and dropping the column would lose when.');
         }
