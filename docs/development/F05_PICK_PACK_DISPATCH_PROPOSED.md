@@ -172,6 +172,7 @@ own.
 | `orders.seed_batch` | `VARCHAR(60) NULL`, following `skus.seed_batch` | a seeded order has to be distinguishable from a real sale. `orders` has no column for it and the row is otherwise indistinguishable: same states, same totals, same customer shape |
 | `F04-API-010 GET /admin/orders` response | each `AdminOrder` gains the marker, null for a real order | the owner's orders list is where a demo order would otherwise read as a sale. A marker the list does not show is a column nobody reads |
 | `F04-API-011 GET /admin/orders/{id}` response | the same marker | the detail screen shows the same row as the list, and a marker that appears in one and not the other is worse than neither |
+| `reservations.consumed_at` | `DATETIME(6) NULL`, beside `committed_at` and `released_at` | `reservations.status` has carried `consumed` since the table was created and the table has nowhere to record when it happened, so a consumed hold would lose its moment. `F05-API-009` is the only writer, and it sets the column in the same transaction that moves the status. Acceptance: the column is nullable, so every existing row stays valid; `down()` refuses to drop it while any row holds a value, because the moment of a consumption is not reconstructable from anything else |
 
 Like the nullable-lot columns in `F06_SALE_DEPLETION_PROPOSED.md`, this is a declared schema and contract delta and
 needs its own acceptance before the code that writes it lands.
