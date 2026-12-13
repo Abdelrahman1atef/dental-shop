@@ -1,4 +1,12 @@
-﻿# Owner-only local synthetic preview. Never operates on the agent's working tree.
+﻿# The Windows twin of scripts/start-local.sh, which is the tested one: CI runs the .sh
+# on Linux and only passes when the API, the admin app and the storefront answer. Keep
+# this file in step with that script, step for step.
+#
+# One step has no Linux twin, and it is deliberate: the owner catalog storage migration
+# near the end of this file lifts catalogued files out of earlier preview snapshots, so
+# it only means anything on a machine that already has those snapshots. The .sh says
+# that it is skipping it rather than pretending to do it.
+#
 param([switch]$SkipMobile, [switch]$ResetDatabase, [switch]$ResetOwner)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -253,8 +261,10 @@ try {
         # The seed draws a placeholder photograph per product with GD, and composer does
         # not require the extension, so without this check the seed stops partway through
         # with a driver error instead of a sentence a person can act on.
-        $gd = ((& php.exe -r "echo extension_loaded('gd') ? 'yes' : 'no';" 2>&1) -join '').Trim()
-        if ($gd -ne 'yes') {
+        # Only the last line is the answer: 2>&1 also collects startup warnings, and a
+        # machine that has GD but prints one would otherwise be told it does not.
+        $gd = @(& php.exe -r "echo extension_loaded('gd') ? 'yes' : 'no';" 2>&1) | Where-Object { "$_".Trim() -ne '' } | Select-Object -Last 1
+        if ("$gd" -notmatch 'yes') {
             throw "This PHP has no GD extension, and the preview catalogue draws its placeholder product images with it. Add extension=gd to the php.ini that php.exe uses (php --ini names the file), open a new terminal, and run .\START_LOCAL.bat again. Migrations and the seed are idempotent, so rerunning loses nothing."
         }
         Run 'php.exe' @('artisan','catalog:seed-preview','--env=testing','--no-interaction')

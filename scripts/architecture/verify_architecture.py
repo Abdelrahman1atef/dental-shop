@@ -26,6 +26,10 @@ AREA_WORKFLOWS: dict[str, tuple[str, tuple[str, ...]]] = {
     # The purchase job is an area workflow like the rest: it declares the command
     # that has to stay in it, so the flow test cannot be quietly removed.
     "e2e-purchase.yml": ("customer-web", ("npx playwright test --config=playwright.ci.config.ts",)),
+    # The launcher job is an area workflow too: it declares the command that has to
+    # stay in it, so the only thing that proves the local start works cannot be
+    # removed without the gate noticing.
+    "local-start.yml": ("scripts", ("bash scripts/start-local.sh --ci",)),
     "ci-meta.yml": ("meta", ("python scripts/architecture/verify_architecture.py --scope meta",
         "python docs/audit/validate_foundation.py", "python docs/audit/test_openapi_coverage.py")),
 }
