@@ -129,7 +129,12 @@ final class F03CheckoutMySqlTest extends TestCase
 
     public function test_a_seeded_sku_that_is_not_published_blocks_the_quote(): void
     {
-        $this->cartWith(['quantity' => 1], published: false);
+        // The line is added while the product is on sale and withdrawn afterwards, which is the only way this state can
+        // still happen: an unpublished product cannot be added at all now (F03-API-003 refuses it at add time), but one
+        // that was published when the buyer put it in the cart and is withdrawn before checkout still has to block the
+        // quote. Building the state directly instead would test a cart the API cannot produce.
+        $sku = $this->cartWith(['quantity' => 1]);
+        DB::table('skus')->where('id', $sku)->update(['publication_status' => 'draft']);
 
         $preview = $this->preview()->assertOk()->json('data');
 
