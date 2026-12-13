@@ -2,6 +2,7 @@
 
 namespace App\Settings;
 
+use App\Catalog\PublicCatalogProjection;
 use Illuminate\Support\Facades\DB;
 
 /**
