@@ -227,9 +227,9 @@
       "method": "GET",
       "path": "/catalog/skus",
       "flags": "P; L",
-      "request": "`{category_id?:id,product_group_id?:id,search?:s100,in_stock?:bool,sort_by?:enum(id,name_ar,name_en,current_price)}`",
+      "request": "`{category_id?:id,product_group_id?:id,search?:s100,in_stock?:bool,pack_variant?:s180,sort_by?:enum(id,name_ar,name_en,current_price)}`",
       "response": "`L(Sku)` — 200",
-      "guardsAndTraceability": "authorized projection and filters only; every row carries `product_group_id` so a client can group without a second call; PERM-01; FR-CAT-001/003",
+      "guardsAndTraceability": "authorized projection and filters only; only rows that can be bought are listed: `publication_status = 'published'` and `current_price IS NOT NULL`, so an unpriced published row is absent rather than shown and refused; every row carries `product_group_id` so a client can group without a second call; PERM-01; FR-CAT-001/003",
       "sourceLine": 280
     },
     {
@@ -251,7 +251,7 @@
       "flags": "P; L",
       "request": "`{category_id?:id,search?:s100,in_stock?:bool,sort_by?:enum(id,name_ar,name_en,price_from)}`",
       "response": "`L(Product)` — 200",
-      "guardsAndTraceability": "the browsing grid: one row per product, `variants` omitted; `price_from`/`price_to` are the range over purchasable variants; a product with nothing purchasable has no `price_from` and sorts last under `price_from`; PERM-01; FR-CAT-001/003",
+      "guardsAndTraceability": "the browsing grid: one row per product, `variants` omitted; `price_from`/`price_to` are the range over purchasable variants; a product with nothing priced does not appear at all, so the grid and the facets count the same rows; PERM-01; FR-CAT-001/003",
       "sourceLine": 282
     },
     {
@@ -279,6 +279,19 @@
       "controlledSource": "development/F02_PUBLIC_MEDIA_CONTROLLED_DELTA_PROPOSED.md"
     },
     {
+      "operationId": "F02-API-030",
+      "feature": "F02",
+      "method": "GET",
+      "path": "/catalog/facets",
+      "flags": "P; -",
+      "request": "`{}`",
+      "response": "`Facets` — 200",
+      "guardsAndTraceability": "the counts a listing needs: per active category the product groups and codes that are published and priced, and the pack lines with their code counts; the same set the `pack_variant` filter accepts, so a facet and a filter cannot disagree; PERM-01; FR-CAT-001",
+      "sourceLine": 285,
+      "disposition": "controlled",
+      "controlledSource": "development/F02_CATALOG_FACETS_CONTROLLED_DELTA_PROPOSED.md"
+    },
+    {
       "operationId": "F02-API-004",
       "feature": "F02",
       "method": "POST",
@@ -287,7 +300,7 @@
       "request": "`{sku_id:id,consent_reference?:s255&#124;null}`",
       "response": "`Restock` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "nonbinding OOS interest; no purchase/hold/marketing; duplicate active intent same result; DEP-023; FR-CAT-002",
-      "sourceLine": 285
+      "sourceLine": 286
     },
     {
       "operationId": "F02-API-005",
@@ -298,7 +311,7 @@
       "request": "`{}`",
       "response": "`Restock` — 200",
       "guardsAndTraceability": "own interest only; no order effect; FR-CAT-002",
-      "sourceLine": 286
+      "sourceLine": 287
     },
     {
       "operationId": "F02-API-006",
@@ -309,7 +322,7 @@
       "request": "`{sku_id?:id,status?:enum(active,withdrawn,closed),sort_by?:enum(id,submitted_at)}`",
       "response": "`L(Restock)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-CAT-002",
-      "sourceLine": 287
+      "sourceLine": 288
     },
     {
       "operationId": "F02-API-007",
@@ -320,7 +333,7 @@
       "request": "`{parent_id?:id,active?:bool,search?:s100,sort_by?:enum(id,name_ar,name_en)}`",
       "response": "`L(Category)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-CAT-001",
-      "sourceLine": 288
+      "sourceLine": 289
     },
     {
       "operationId": "F02-API-008",
@@ -331,7 +344,7 @@
       "request": "`{}`",
       "response": "`Category` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-CAT-001",
-      "sourceLine": 289
+      "sourceLine": 290
     },
     {
       "operationId": "F02-API-009",
@@ -342,7 +355,7 @@
       "request": "`{parent_id?:id&#124;null,name_ar:s180,name_en:s180,regulatory_class?:s80&#124;null}`",
       "response": "`Category` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "create inactive; parent valid/no cycle; no legal authorization by category alone; FR-CAT-001",
-      "sourceLine": 290
+      "sourceLine": 291
     },
     {
       "operationId": "F02-API-010",
@@ -353,7 +366,7 @@
       "request": "`{parent_id?:id&#124;null,name_ar?:s180,name_en?:s180,regulatory_class?:s80&#124;null,active?:bool}`",
       "response": "`Category` — 200",
       "guardsAndTraceability": "no cycle, activation does not publish SKU; explicit grant; FR-CAT-001",
-      "sourceLine": 291
+      "sourceLine": 292
     },
     {
       "operationId": "F02-API-011",
@@ -364,7 +377,7 @@
       "request": "`{category_id?:id,publication_status?:enum(draft,review,published,disabled),search?:s100,sort_by?:enum(id,sku_code,name_ar)}`",
       "response": "`L(AdminSku)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-CAT-001/003",
-      "sourceLine": 292
+      "sourceLine": 293
     },
     {
       "operationId": "F02-API-012",
@@ -375,7 +388,7 @@
       "request": "`{}`",
       "response": "`AdminSku` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-CAT-001/003",
-      "sourceLine": 293
+      "sourceLine": 294
     },
     {
       "operationId": "F02-API-013",
@@ -386,7 +399,7 @@
       "request": "`{sku_code:s80,category_id:id,product_group_id?:id&#124;null,name_ar:s255,name_en:s255,description_ar?:text&#124;null,description_en?:text&#124;null,brand?:s120&#124;null,shade?:s80&#124;null,pack_variant:s180,pack_units?:qty&#124;null,tracking_mode:enum(batch,untracked),expiry_required:bool,min_remaining_days?:int&#124;null,low_stock_threshold?:int&#124;null,near_expiry_days?:int&#124;null,option_values?:{option_code:s40,option_name_ar:s80,option_name_en:s80,value_ar:s80,value_en:s80,sort_order?:int}[]}`",
       "response": "`AdminSku` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "draft only; sku_code unique; no direct price/publish; one row per option axis, a second row for the same axis is refused; FR-CAT-003; DG-01/06",
-      "sourceLine": 294
+      "sourceLine": 295
     },
     {
       "operationId": "F02-API-014",
@@ -397,7 +410,7 @@
       "request": "`{sku_code:s80,category_id:id,product_group_id?:id&#124;null,name_ar:s255,name_en:s255,description_ar?:text&#124;null,description_en?:text&#124;null,brand?:s120&#124;null,shade?:s80&#124;null,pack_variant:s180,pack_units?:qty&#124;null,tracking_mode:enum(batch,untracked),expiry_required:bool,min_remaining_days?:int&#124;null,low_stock_threshold?:int&#124;null,near_expiry_days?:int&#124;null,option_values?:{option_code:s40,option_name_ar:s80,option_name_en:s80,value_ar:s80,value_en:s80,sort_order?:int}[]}`",
       "response": "`AdminSku` — 200",
       "guardsAndTraceability": "PATCH keys optional; an absent `option_values` keeps the stored rows, an explicit empty array clears them; tracking/pack immutable if historical stock or order; re-review impacted publication; no price; FR-CAT-003",
-      "sourceLine": 295
+      "sourceLine": 296
     },
     {
       "operationId": "F02-API-015",
@@ -408,7 +421,7 @@
       "request": "`{}`",
       "response": "`AdminSku` — 200",
       "guardsAndTraceability": "draft→review; required source evidence and tracking configured; FR-CAT-003",
-      "sourceLine": 296
+      "sourceLine": 297
     },
     {
       "operationId": "F02-API-016",
@@ -419,7 +432,7 @@
       "request": "`DecisionInput`",
       "response": "`AdminSku` — 200",
       "guardsAndTraceability": "review→published only after legal, QC, approved price, DG-01 publication grant and DG-06; OOS already-lawful visible per GAP23; FR-CAT-003; DG-01/06",
-      "sourceLine": 297
+      "sourceLine": 298
     },
     {
       "operationId": "F02-API-017",
@@ -430,7 +443,7 @@
       "request": "`DecisionInput`",
       "response": "`AdminSku` — 200",
       "guardsAndTraceability": "disable; never delete history; current cart revalidation; FR-CAT-003",
-      "sourceLine": 298
+      "sourceLine": 299
     },
     {
       "operationId": "F02-API-018",
@@ -441,7 +454,7 @@
       "request": "`{document_id:evidence}`",
       "response": "`ProductDocument` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "Synthetic owner-only: attach existing catalog_product_evidence to draft SKU as pending; parent If-Match, unique link, atomic version/audit/receipt. Never approves evidence.",
-      "sourceLine": 299,
+      "sourceLine": 300,
       "controlledSource": "development/F02_DRAFT_CATALOG_DESIGN_PROPOSED.md"
     },
     {
@@ -453,7 +466,7 @@
       "request": "`{decision:enum(approved,rejected),reason:s500}`",
       "response": "`ProductDocument` — 200",
       "guardsAndTraceability": "document belongs to SKU; publication grant gated; no implied regulatory approval; FR-CAT-003; DG-01",
-      "sourceLine": 300
+      "sourceLine": 301
     },
     {
       "operationId": "F02-API-020",
@@ -464,7 +477,7 @@
       "request": "`multipart {file:binary,alt_ar?:s255&#124;null,alt_en?:s255&#124;null,sort_order?:int}`",
       "response": "`Media` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "Synthetic owner-only: private JPEG/PNG media upload, bounded decode/re-encode, fail-closed scanner, draft SKU If-Match; private preview is F02-API-026.",
-      "sourceLine": 301,
+      "sourceLine": 302,
       "controlledSource": "development/F02_DRAFT_CATALOG_DESIGN_PROPOSED.md"
     },
     {
@@ -476,7 +489,7 @@
       "request": "`{}`",
       "response": "`Deleted` — 200",
       "guardsAndTraceability": "Synthetic owner-only: draft SKU media unlink under If-Match; retain private bytes and history pending retention approval.",
-      "sourceLine": 302,
+      "sourceLine": 303,
       "controlledSource": "development/F02_DRAFT_CATALOG_DESIGN_PROPOSED.md"
     },
     {
@@ -488,7 +501,7 @@
       "request": "`{status?:enum(draft,active,retired),buyer_class?:s80,sort_by?:enum(id)}`",
       "response": "`L(EligibilityRule)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-CAT-003; DG-06",
-      "sourceLine": 303
+      "sourceLine": 304
     },
     {
       "operationId": "F02-API-023",
@@ -499,7 +512,7 @@
       "request": "`{buyer_class:s80,decision:enum(allow,deny),proof_required:bool,evidence_id:evidence,effective_from?:dt&#124;null,effective_to?:dt&#124;null}`",
       "response": "`EligibilityRule` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "draft; no overlap or activation before legal review; FR-CAT-003; DG-06",
-      "sourceLine": 304
+      "sourceLine": 305
     },
     {
       "operationId": "F02-API-024",
@@ -510,7 +523,7 @@
       "request": "`DecisionInput`",
       "response": "`EligibilityRule` — 200",
       "guardsAndTraceability": "approved legal matrix and explicit permission; reject overlapping active rule; FR-CAT-003; DG-06",
-      "sourceLine": 305
+      "sourceLine": 306
     },
     {
       "operationId": "F02-API-025",
@@ -521,7 +534,7 @@
       "request": "`DecisionInput`",
       "response": "`EligibilityRule` — 200",
       "guardsAndTraceability": "recheck affected purchase access; no historical changes; FR-CAT-003; DG-06",
-      "sourceLine": 306
+      "sourceLine": 307
     },
     {
       "operationId": "F03-API-001",
@@ -532,7 +545,7 @@
       "request": "`{}`",
       "response": "`Cart&#124;null` — 200",
       "guardsAndTraceability": "read only; no cart create on GET; null if no active draft; FR-ORD-007/008; PERM-02",
-      "sourceLine": 312
+      "sourceLine": 313
     },
     {
       "operationId": "F03-API-002",
@@ -543,7 +556,7 @@
       "request": "`{}`",
       "response": "`Cart` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "create/get sole active cart under customer lock; no reserve; FR-ORD-007; PERM-02",
-      "sourceLine": 313
+      "sourceLine": 314
     },
     {
       "operationId": "F03-API-003",
@@ -554,7 +567,7 @@
       "request": "`{quantity:qty,assent?:bool}`",
       "response": "`Cart` — 200",
       "guardsAndTraceability": "active own cart; absolute quantity not increment; eligibility/availability indicative; check V; `assent` accepts the current price of a line whose price moved since it was added, and without it such a line comes back `requires_assent` and is not re-priced; FR-ORD-007; PERM-02",
-      "sourceLine": 314
+      "sourceLine": 315
     },
     {
       "operationId": "F03-API-004",
@@ -565,7 +578,7 @@
       "request": "`{}`",
       "response": "`Cart` — 200",
       "guardsAndTraceability": "own draft; remove only this line; FR-ORD-007; PERM-02",
-      "sourceLine": 315
+      "sourceLine": 316
     },
     {
       "operationId": "F03-API-006",
@@ -576,7 +589,7 @@
       "request": "`{}`",
       "response": "`Hours[]0` — 200",
       "guardsAndTraceability": "published effective hours; 24/7 order intake unaffected; omit internal version if public consumer separate projection; FR-ORD-005",
-      "sourceLine": 317
+      "sourceLine": 318
     },
     {
       "operationId": "F03-API-007",
@@ -587,7 +600,7 @@
       "request": "`CheckoutPreviewInput`",
       "response": "`CheckoutPreview` — 200",
       "guardsAndTraceability": "read-only pricing computation via POST (address sensitive); no reservation; quote only complete; reject wrong cart version 409; no auto price assent; FR-ORD-007/008; PERM-02; DG-03/04/06/07",
-      "sourceLine": 318
+      "sourceLine": 319
     },
     {
       "operationId": "F03-API-008",
@@ -598,7 +611,7 @@
       "request": "`PlaceOrder`",
       "response": "`OrderResult` — 201 / 202",
       "guardsAndTraceability": "201 COD confirmed/online order durable; 202 if asynchronous initiation accepted; verify quote/cart under lock; stock+order+snapshot+cart atomic; unknown charge not retry new key; gate provider/coverage; `payment_option` is the catalogue rail he picked and must settle as the `payment_method` sent, or the placement is refused naming the rail; FR-ORD-005/006/007/008; PERM-02; DR-GAP14-COD-001; DR-PAY-MANUAL-001",
-      "sourceLine": 319
+      "sourceLine": 320
     },
     {
       "operationId": "F04-API-001",
@@ -609,7 +622,7 @@
       "request": "`{order_state?:OrderState,from?:date,to?:date,sort_by?:enum(id,created_at),sort_direction?:enum(asc,desc)}`",
       "response": "`L(Order)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-ORD-001/004; FR-OUT-002",
-      "sourceLine": 325
+      "sourceLine": 326
     },
     {
       "operationId": "F04-API-002",
@@ -620,7 +633,7 @@
       "request": "`{}`",
       "response": "`Order` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-ORD-001/004; FR-OUT-002",
-      "sourceLine": 326
+      "sourceLine": 327
     },
     {
       "operationId": "F04-API-003",
@@ -631,7 +644,7 @@
       "request": "`{}`",
       "response": "`Payment&#124;null` — 200",
       "guardsAndTraceability": "own order; COD null (COD state in Order), only current verified online attempt; no provider secret; FR-ORD-008; FR-PAY-001",
-      "sourceLine": 327
+      "sourceLine": 328
     },
     {
       "operationId": "F04-API-004",
@@ -642,7 +655,9 @@
       "request": "`{reason?:s500&#124;null}`",
       "response": "`Order` — 200",
       "guardsAndTraceability": "<=30m inclusive and state safe; no after handover; cancel releases safe stock, refund separate; otherwise CANCEL_WINDOW_CLOSED then support; FR-ORD-001; PERM-03",
-      "sourceLine": 328
+      "sourceLine": 329,
+      "disposition": "controlled",
+      "controlledSource": "development/F04_BUYER_CANCEL_CONTROLLED_DELTA_PROPOSED.md"
     },
     {
       "operationId": "F04-API-005",
@@ -653,7 +668,7 @@
       "request": "`{replace_cart:bool,cart_version?:int}`",
       "response": "`Cart` — 200",
       "guardsAndTraceability": "fresh cart/current eligibility and price; explicit replace consent + current cart version if existing; never silently delete active cart; no address reuse; FR-ORD-004",
-      "sourceLine": 329
+      "sourceLine": 330
     },
     {
       "operationId": "F04-API-006",
@@ -664,7 +679,7 @@
       "request": "`AmendInput`",
       "response": "`CustomerAmendment` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "pre-handover, own order current revision, no direct edit; FR-ORD-002; PERM-14",
-      "sourceLine": 330
+      "sourceLine": 331
     },
     {
       "operationId": "F04-API-007",
@@ -675,7 +690,7 @@
       "request": "`{sort_by?:enum(id)}`",
       "response": "`L(CustomerAmendment)` — 200",
       "guardsAndTraceability": "own order only; omit internal notes; FR-ORD-002",
-      "sourceLine": 331
+      "sourceLine": 332
     },
     {
       "operationId": "F04-API-008",
@@ -686,7 +701,7 @@
       "request": "`{}`",
       "response": "`CustomerAmendment` — 200",
       "guardsAndTraceability": "own scoped amendment version; no private assessment; FR-ORD-002",
-      "sourceLine": 332
+      "sourceLine": 333
     },
     {
       "operationId": "F04-API-009",
@@ -697,7 +712,7 @@
       "request": "`{proposal_hash:s64,accepted:bool}`",
       "response": "`CustomerAmendment` — 200",
       "guardsAndTraceability": "exact proposed version/hash; reject assent after handover/change; false rejects proposal; true records assent not direct apply; FR-ORD-002; PERM-14",
-      "sourceLine": 333
+      "sourceLine": 334
     },
     {
       "operationId": "F04-API-010",
@@ -708,7 +723,7 @@
       "request": "`{customer_id?:id,order_state?:OrderState,payment_state?:PaymentState,delivery_state?:DeliveryState,search?:s100,from?:date,to?:date,sort_by?:enum(id,created_at)}`",
       "response": "`L(AdminOrder)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-ORD-001/002/003; scoped ops read",
-      "sourceLine": 334
+      "sourceLine": 335
     },
     {
       "operationId": "F04-API-011",
@@ -719,7 +734,7 @@
       "request": "`{}`",
       "response": "`AdminOrder` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-ORD-001/002/003; scoped ops read",
-      "sourceLine": 335
+      "sourceLine": 336
     },
     {
       "operationId": "F04-API-012",
@@ -730,7 +745,7 @@
       "request": "`DecisionInput`",
       "response": "`AdminOrder` — 200",
       "guardsAndTraceability": "only authorized support/owner route under approved policy; no posthandover direct cancellation; DG-02 unresolved outcomes blocked; FR-ORD-001/002; DG-02; PERM-14",
-      "sourceLine": 336
+      "sourceLine": 337
     },
     {
       "operationId": "F04-API-013",
@@ -741,7 +756,7 @@
       "request": "`{order_id?:id,status?:enum(requested,review,awaiting_assent,approved,rejected,applied),sort_by?:enum(id)}`",
       "response": "`L(Amendment)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-ORD-002; PERM-14",
-      "sourceLine": 337
+      "sourceLine": 338
     },
     {
       "operationId": "F04-API-014",
@@ -752,7 +767,7 @@
       "request": "`{}`",
       "response": "`Amendment` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-ORD-002; PERM-14",
-      "sourceLine": 338
+      "sourceLine": 339
     },
     {
       "operationId": "F04-API-015",
@@ -763,7 +778,7 @@
       "request": "`AmendInput`",
       "response": "`Amendment` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "authorized support assisted request; record actual buyer request; no auto consent; FR-ORD-002; PERM-14",
-      "sourceLine": 339
+      "sourceLine": 340
     },
     {
       "operationId": "F04-API-016",
@@ -774,7 +789,7 @@
       "request": "`{assessment:text,changes:AmendInput,evidence_id?:evidence&#124;null}`",
       "response": "`Amendment` — 200",
       "guardsAndTraceability": "calculate authoritative after snapshot and feasibility; transition awaiting_assent; financial impact reviewed, no silent substitute; FR-ORD-002; PERM-14",
-      "sourceLine": 340
+      "sourceLine": 341
     },
     {
       "operationId": "F04-API-017",
@@ -785,7 +800,7 @@
       "request": "`DecisionInput`",
       "response": "`Amendment` — 200",
       "guardsAndTraceability": "owner when financial/approval policy requires; exact version and assent; no apply before consent; FR-ORD-002; PERM-14",
-      "sourceLine": 341
+      "sourceLine": 342
     },
     {
       "operationId": "F04-API-018",
@@ -796,7 +811,7 @@
       "request": "`DecisionInput`",
       "response": "`Amendment` — 200",
       "guardsAndTraceability": "preapply only; reason and event; no order change; FR-ORD-002; PERM-14",
-      "sourceLine": 342
+      "sourceLine": 343
     },
     {
       "operationId": "F04-API-019",
@@ -807,7 +822,7 @@
       "request": "`{}`",
       "response": "`AdminOrder` — 200",
       "guardsAndTraceability": "atomic revision/reservation/finance changes; required owner approval and financial actor where applicable; exact assent; no after handover; FR-ORD-002; PERM-14",
-      "sourceLine": 343
+      "sourceLine": 344
     },
     {
       "operationId": "F05-API-001",
@@ -818,7 +833,7 @@
       "request": "`{order_id?:id,status?:enum(picking,exception,packed,validated),sort_by?:enum(id)}`",
       "response": "`L(Pick)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-INV-002; FR-ORD-003; PERM-13",
-      "sourceLine": 349
+      "sourceLine": 350
     },
     {
       "operationId": "F05-API-002",
@@ -829,7 +844,7 @@
       "request": "`{}`",
       "response": "`Pick` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-INV-002; FR-ORD-003; PERM-13",
-      "sourceLine": 350
+      "sourceLine": 351
     },
     {
       "operationId": "F05-API-003",
@@ -840,7 +855,7 @@
       "request": "`{order_id:id,items:{reservation_id:id,quantity:qty}[]}`",
       "response": "`Pick` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "own admin grant; order confirmed, FEFO and actual lot; exact qty per reservation; parent order ETag, unique pick; FR-INV-002; PERM-13",
-      "sourceLine": 351
+      "sourceLine": 352
     },
     {
       "operationId": "F05-API-004",
@@ -851,7 +866,7 @@
       "request": "`{reservation_id:id,reason:s500,evidence_id?:evidence&#124;null}`",
       "response": "`Pick` — 200",
       "guardsAndTraceability": "short/damaged/invalid lot pause; no split or silent substitute; FR-ORD-003; DG-02; PERM-13",
-      "sourceLine": 352
+      "sourceLine": 353
     },
     {
       "operationId": "F05-API-005",
@@ -862,7 +877,7 @@
       "request": "`{pick_pack_line_id:id,reason:s500,evidence_id?:evidence&#124;null}`",
       "response": "`Pick` — 200",
       "guardsAndTraceability": "unused prehandover only; append reversal; protected reservation until resolved; FR-INV-002; S02-R07; PERM-13",
-      "sourceLine": 353
+      "sourceLine": 354
     },
     {
       "operationId": "F05-API-006",
@@ -873,7 +888,7 @@
       "request": "`{items:{reservation_id:id,quantity:qty}[]}`",
       "response": "`Pick` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "replacement/current reserved eligible lot; preserve history; no duplicate effective allocation; FR-INV-002; PERM-13",
-      "sourceLine": 354
+      "sourceLine": 355
     },
     {
       "operationId": "F05-API-007",
@@ -884,7 +899,7 @@
       "request": "`{}`",
       "response": "`Pick` — 200",
       "guardsAndTraceability": "complete order quantities only; no QC/expiry conflict; FR-ORD-003; PERM-13",
-      "sourceLine": 355
+      "sourceLine": 356
     },
     {
       "operationId": "F05-API-008",
@@ -895,7 +910,7 @@
       "request": "`DecisionInput`",
       "response": "`Pick` — 200",
       "guardsAndTraceability": "packed→validated; full current revision and actual lots; no handover yet; FR-ORD-003; PERM-13",
-      "sourceLine": 356
+      "sourceLine": 357
     },
     {
       "operationId": "F05-API-009",
@@ -906,7 +921,7 @@
       "request": "`{carrier_code:s60,carrier_reference:s150,handover_at:dt,evidence_id:evidence}`",
       "response": "`Shipment` — 200",
       "guardsAndTraceability": "one full validated shipment, evidence actual handover; consume reserved/physical atomically; booking outside tx, unknown booking not duplicate; FR-ORD-003; PERM-13; DEP-008",
-      "sourceLine": 357
+      "sourceLine": 358
     },
     {
       "operationId": "F05-API-010",
@@ -917,7 +932,7 @@
       "request": "`{order_id?:id,status?:enum(ready,handed_over,in_delivery,delivered,rts_pending,rts_received),search?:s100,sort_by?:enum(id,handover_at)}`",
       "response": "`L(Shipment)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-ORD-003; PERM-13",
-      "sourceLine": 358
+      "sourceLine": 359
     },
     {
       "operationId": "F05-API-011",
@@ -928,7 +943,7 @@
       "request": "`{}`",
       "response": "`Shipment` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-ORD-003; PERM-13",
-      "sourceLine": 359
+      "sourceLine": 360
     },
     {
       "operationId": "F05-API-012",
@@ -939,7 +954,7 @@
       "request": "`{channel:s30,sent_at:dt,evidence_id:evidence,provider_reference?:s150&#124;null}`",
       "response": "`Notification` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "actual prior contact proof same customer/shipment; provider/channel gate C-14; queue is not evidence; FR-NTF-002; PERM-13; C-14",
-      "sourceLine": 360
+      "sourceLine": 361
     },
     {
       "operationId": "F05-API-013",
@@ -950,7 +965,7 @@
       "request": "`{attempt_number:enum(1,2),attempted_at:dt,result:enum(delivered,failed,refused),reason?:s500&#124;null,pre_notice_event_id?:id&#124;null,evidence_id:evidence}`",
       "response": "`Shipment` — 200",
       "guardsAndTraceability": "chronological; attempt2 requires unsuccessful #1 and prior valid notice; delivered not cash; failure2 RTS; no third; FR-ORD-003; FR-NTF-002; PERM-15; DEP-008",
-      "sourceLine": 361
+      "sourceLine": 362
     },
     {
       "operationId": "F05-API-014",
@@ -961,7 +976,7 @@
       "request": "`{arrived_at:dt,evidence_id:evidence,items:{pick_pack_line_id:id,received_qty:qty}[]}`",
       "response": "`AdminReturn` — 200",
       "guardsAndTraceability": "RTS physical arrival only; create return intake rts quarantine, same sold lots; no auto refund; FR-RET-001; PERM-09; DEP-008",
-      "sourceLine": 362
+      "sourceLine": 363
     },
     {
       "operationId": "F05-API-015",
@@ -972,7 +987,7 @@
       "request": "`{customer_id?:id,status?:enum(open,review,closed),sort_by?:enum(id)}`",
       "response": "`L(CODReview)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-COD-001; DEP-020",
-      "sourceLine": 363
+      "sourceLine": 364
     },
     {
       "operationId": "F05-API-016",
@@ -983,7 +998,7 @@
       "request": "`{}`",
       "response": "`CODReview` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-COD-001; DEP-020",
-      "sourceLine": 364
+      "sourceLine": 365
     },
     {
       "operationId": "F05-API-017",
@@ -994,7 +1009,7 @@
       "request": "`{customer_id:id,incident_evidence_id:evidence,reason:s500}`",
       "response": "`CODReview` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "manual documented incident, no automatic restriction; FR-COD-001; DEP-020",
-      "sourceLine": 365
+      "sourceLine": 366
     },
     {
       "operationId": "F05-API-018",
@@ -1005,7 +1020,7 @@
       "request": "`DecisionInput`",
       "response": "`CODReview` — 200",
       "guardsAndTraceability": "owner-only manual reversible decision per approved criteria DEP-020; no automated ban; FR-COD-001; DEP-020",
-      "sourceLine": 366
+      "sourceLine": 367
     },
     {
       "operationId": "F05-API-019",
@@ -1016,7 +1031,7 @@
       "request": "`DecisionInput`",
       "response": "`CODReview` — 200",
       "guardsAndTraceability": "owner manual lift; preserve evidence/history; FR-COD-001; DEP-020",
-      "sourceLine": 367
+      "sourceLine": 368
     },
     {
       "operationId": "F06-API-001",
@@ -1027,7 +1042,7 @@
       "request": "`{sku_id?:opaque-sku-public-id,blocked?:bool,expiry_before?:date,search?:s100,sort_by?:enum(id,expiry_date),sort_direction?:enum(asc,desc),page?:uint,per_page?:1..100}`",
       "response": "`L(Lot)` — 200",
       "guardsAndTraceability": "opaque SKU public ID projection/filter; receiving-only PERM-08; no movement fields; FR-INV-001; D-F06-GRANT-01",
-      "sourceLine": 373
+      "sourceLine": 374
     },
     {
       "operationId": "F06-API-002",
@@ -1038,7 +1053,7 @@
       "request": "`{}`",
       "response": "`Lot` — 200",
       "guardsAndTraceability": "safe lot/stock detail with opaque SKU public ID, active hold identities and composite ETag `v{lots.version}-s{stock_balances.version}-lot-{lot_id}-inventory-v1`; PERM-08; FR-INV-001; D-F06-HOLD-01",
-      "sourceLine": 374
+      "sourceLine": 375
     },
     {
       "operationId": "F06-API-003",
@@ -1049,7 +1064,7 @@
       "request": "`{sku_id?:id,lot_id?:id,from?:date,to?:date,sort_by?:enum(id,occurred_at)}`",
       "response": "`L(Movement)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-INV-001/003; authorized inventory read",
-      "sourceLine": 375
+      "sourceLine": 376
     },
     {
       "operationId": "F06-API-004",
@@ -1060,7 +1075,7 @@
       "request": "`{purchase_order_id?:id,status?:enum(draft,received,qc_pending,completed,disputed),sort_by?:enum(id,received_at),sort_direction?:enum(asc,desc)}`",
       "response": "`L(Receipt)` — 200",
       "guardsAndTraceability": "receipt list projection; PERM-08; pagination; no private evidence content; FR-INV-001",
-      "sourceLine": 376
+      "sourceLine": 377
     },
     {
       "operationId": "F06-API-005",
@@ -1071,7 +1086,7 @@
       "request": "`{}`",
       "response": "`Canonical Receipt detail + version-bound qc_summary + detail-only qc_records` — 200",
       "guardsAndTraceability": "canonical Receipt detail retains source_document_id and adds QC summary/records; PERM-08; version ETag; evidence ID grants no metadata/content access; FR-INV-001",
-      "sourceLine": 377
+      "sourceLine": 378
     },
     {
       "operationId": "F06-API-006",
@@ -1082,7 +1097,7 @@
       "request": "`ReceiptInput`",
       "response": "`Canonical Receipt command projection + qc_summary` — 201",
       "guardsAndTraceability": "committed PO; typed source document; cumulative allocation guard; new lot per receipt line; actual quantity quarantined; immutable arrival movement; no cost fields; parent PO ETag; idempotency/audit/atomicity; FR-INV-001; PERM-08; D-F06-LOCK-01",
-      "sourceLine": 378
+      "sourceLine": 379
     },
     {
       "operationId": "F06-API-007",
@@ -1093,7 +1108,7 @@
       "request": "`QCInput (reject/block reason required)`",
       "response": "`Canonical Receipt + version-bound qc_summary` — 200",
       "guardsAndTraceability": "QC role PERM-09; same-role typed evidence grant when supplied; reject and quantity-block only; cumulative ≤ received; block creates exact-receipt systemic consignment protection and reclassifies released quantities once per affected balance; live release fail-closed; FR-INV-001; D-F06-QC-XOR-01",
-      "sourceLine": 379
+      "sourceLine": 380
     },
     {
       "operationId": "F06-API-008",
@@ -1104,7 +1119,7 @@
       "request": "`BlockLotInput={source_qc_record_id:id,reason:s500,evidence_id?:id}`",
       "response": "`POLICY_NOT_APPROVED` — 409, fail-closed; no success path",
       "guardsAndTraceability": "Owner decision 2026-12-11 defers success pending a distinct protective source and eligibility policy. Preserve identifier and requirement; no effect or evidence consumption. F06-007 systemic consignment protection remains required; F06-009 absent; D-F06-HOLD-01",
-      "sourceLine": 380
+      "sourceLine": 381
     },
     {
       "operationId": "F06-API-023",
@@ -1115,7 +1130,7 @@
       "request": "`{}`",
       "response": "`ReceivingPO` — 200",
       "guardsAndTraceability": "Committed nonfinancial PO lookup for Receiving only; exact PERM-F06-RECEIVING-PO-READ; variant ETag from existing PO version; no costs or commitment evidence access; FR-INV-001; D-F06-PO-READ-01",
-      "sourceLine": 381
+      "sourceLine": 382
     },
     {
       "operationId": "F06-API-009",
@@ -1126,7 +1141,7 @@
       "request": "`DecisionInput`",
       "response": "`Lot` — 200",
       "guardsAndTraceability": "QC evidence and legal shelf-life eligibility; cannot release blocked/quarantine stock merely by unblocking; FR-INV-002/005; PERM-09; DEP-012",
-      "sourceLine": 382
+      "sourceLine": 383
     },
     {
       "operationId": "F06-API-010",
@@ -1137,7 +1152,7 @@
       "request": "`{status?:enum(open,review,closed),from?:date,to?:date,sort_by?:enum(id,started_at)}`",
       "response": "`L(Count)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-INV-003; PERM-10/11",
-      "sourceLine": 383
+      "sourceLine": 384
     },
     {
       "operationId": "F06-API-011",
@@ -1148,7 +1163,7 @@
       "request": "`{}`",
       "response": "`Count` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-INV-003; PERM-10/11",
-      "sourceLine": 384
+      "sourceLine": 385
     },
     {
       "operationId": "F06-API-012",
@@ -1159,7 +1174,7 @@
       "request": "`CountInput`",
       "response": "`Count` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "actual count with current balance versions, server snapshot, weekly SOP; no direct stock effect; FR-INV-003; PERM-10",
-      "sourceLine": 385
+      "sourceLine": 386
     },
     {
       "operationId": "F06-API-013",
@@ -1170,7 +1185,7 @@
       "request": "`{items:{line_id:id,recount_qty:int,balance_version:int}[],reason:s500}`",
       "response": "`Count` — 200",
       "guardsAndTraceability": "nonnegative recount, current snapshot or reconcile intervening movements; preserve evidence; FR-INV-003; PERM-10/11",
-      "sourceLine": 386
+      "sourceLine": 387
     },
     {
       "operationId": "F06-API-014",
@@ -1181,7 +1196,7 @@
       "request": "`{}`",
       "response": "`Count` — 200",
       "guardsAndTraceability": "review only; require recount of discrepancies; FR-INV-003; PERM-10",
-      "sourceLine": 387
+      "sourceLine": 388
     },
     {
       "operationId": "F06-API-015",
@@ -1192,7 +1207,7 @@
       "request": "`DecisionInput`",
       "response": "`Count` — 200",
       "guardsAndTraceability": "all discrepancies resolved/posted/rejected documented; no silent adjustment; FR-INV-003; PERM-10/11",
-      "sourceLine": 388
+      "sourceLine": 389
     },
     {
       "operationId": "F06-API-016",
@@ -1203,7 +1218,7 @@
       "request": "`{status?:enum(pending,approved,rejected,posted,disputed),count_line_id?:id,sort_by?:enum(id)}`",
       "response": "`L(Adjustment)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-INV-003; PERM-10/11",
-      "sourceLine": 389
+      "sourceLine": 390
     },
     {
       "operationId": "F06-API-017",
@@ -1214,7 +1229,7 @@
       "request": "`{}`",
       "response": "`Adjustment` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-INV-003; PERM-10/11",
-      "sourceLine": 390
+      "sourceLine": 391
     },
     {
       "operationId": "F06-API-018",
@@ -1225,7 +1240,7 @@
       "request": "`{count_line_id:id,reason:s500}`",
       "response": "`Adjustment` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "derive signed delta from actual recount/current snapshot; not client arbitrary delta; count parent ETag; FR-INV-003; PERM-10",
-      "sourceLine": 391
+      "sourceLine": 392
     },
     {
       "operationId": "F06-API-019",
@@ -1236,7 +1251,7 @@
       "request": "`DecisionInput`",
       "response": "`Adjustment` — 200",
       "guardsAndTraceability": "independent other named checker; exact delta and balance version; approve and post movement atomically if still valid; disputed stale count no post; FR-INV-003; PERM-11",
-      "sourceLine": 392
+      "sourceLine": 393
     },
     {
       "operationId": "F06-API-020",
@@ -1247,7 +1262,7 @@
       "request": "`DecisionInput`",
       "response": "`Adjustment` — 200",
       "guardsAndTraceability": "independent checker; no post; FR-INV-003; PERM-11",
-      "sourceLine": 393
+      "sourceLine": 394
     },
     {
       "operationId": "F06-API-021",
@@ -1282,7 +1297,7 @@
       "request": "`{status?:enum(pending,approved,disabled),search?:s100,sort_by?:enum(id,legal_name)}`",
       "response": "`L(Distributor)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-PUR-001/002; PERM-05/06",
-      "sourceLine": 399
+      "sourceLine": 400
     },
     {
       "operationId": "F07-API-002",
@@ -1293,7 +1308,7 @@
       "request": "`{}`",
       "response": "`Distributor` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-PUR-001/002; PERM-05/06",
-      "sourceLine": 400
+      "sourceLine": 401
     },
     {
       "operationId": "F07-API-003",
@@ -1304,7 +1319,7 @@
       "request": "`{legal_name:s255,contact_details?:s255&#124;null,terms_document_id?:evidence&#124;null}`",
       "response": "`Distributor` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "pending; no supplier account; FR-PUR-002; PERM-05",
-      "sourceLine": 401
+      "sourceLine": 402
     },
     {
       "operationId": "F07-API-004",
@@ -1315,7 +1330,7 @@
       "request": "`{legal_name?:s255,contact_details?:s255&#124;null,terms_document_id?:evidence&#124;null}`",
       "response": "`Distributor` — 200",
       "guardsAndTraceability": "edit allowed facts, preserve source evidence; FR-PUR-002; PERM-05",
-      "sourceLine": 402
+      "sourceLine": 403
     },
     {
       "operationId": "F07-API-005",
@@ -1326,7 +1341,7 @@
       "request": "`{decision:enum(approved,disabled),reason:s500,evidence_id:evidence}`",
       "response": "`Distributor` — 200",
       "guardsAndTraceability": "explicit approval grant and provenance; no new role/policy; FR-PUR-002; DEP-004",
-      "sourceLine": 403
+      "sourceLine": 404
     },
     {
       "operationId": "F07-API-006",
@@ -1337,7 +1352,7 @@
       "request": "`{sku_id?:id,distributor_id?:id,from?:date,to?:date,sort_by?:enum(id,quote_date,unit_cost)}`",
       "response": "`L(Quote)` — 200",
       "guardsAndTraceability": "authorized financial projection and filters; PERM-05 plus exact F07-006 capability and current finance MFA; FR-PUR-002",
-      "sourceLine": 404,
+      "sourceLine": 405,
       "controlledSource": "development/F07_STAGE_01_PREREQUISITES_PROPOSED.md"
     },
     {
@@ -1349,7 +1364,7 @@
       "request": "`{}`",
       "response": "`Quote` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-PUR-002; PERM-05",
-      "sourceLine": 405
+      "sourceLine": 406
     },
     {
       "operationId": "F07-API-008",
@@ -1360,7 +1375,7 @@
       "request": "`{distributor_id:id,sku_id:id,unit_cost:cost,quote_date:date,valid_until?:date&#124;null,terms_document_id?:evidence&#124;null,quality_document_id?:evidence&#124;null,pack_basis:s180}`",
       "response": "`Quote` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "accept supplied distributor x SKU quote facts without changing distributor status; nullable typed staged proof only; append-only; no automatic selection; FR-PUR-002; PERM-05 plus exact F07-008 capability and current finance MFA",
-      "sourceLine": 406,
+      "sourceLine": 407,
       "controlledSource": "development/F07_STAGE_01_PREREQUISITES_PROPOSED.md"
     },
     {
@@ -1372,7 +1387,7 @@
       "request": "`{sku_id:id,sort_by?:enum(id,unit_cost,quote_date),sort_direction?:enum(asc,desc),page?:int,per_page?:int}`",
       "response": "`L(Quote + comparison_status + comparison_reason)` — 200",
       "guardsAndTraceability": "deterministic unknown / criteria_unapproved until DEP-033; no ranking or selection; FR-PUR-002; PERM-05",
-      "sourceLine": 407,
+      "sourceLine": 408,
       "controlledSource": "development/F07_STAGE_01_PREREQUISITES_PROPOSED.md"
     },
     {
@@ -1384,7 +1399,7 @@
       "request": "`{distributor_id?:id,status?:enum(draft,submitted,approved,committed,partially_received,received,cancelled),search?:s100,sort_by?:enum(id,created_at),sort_direction?:enum(asc,desc),page?:int,per_page?:int}`",
       "response": "`L(PO List)` — 200; list projection omits commitment_evidence_id",
       "guardsAndTraceability": "authorized projection and filters only; FR-PUR-001; PERM-06/07",
-      "sourceLine": 408,
+      "sourceLine": 409,
       "controlledSource": "development/F07_PO_APPROVALS_CONTROLLED_DELTA_PROPOSED.md"
     },
     {
@@ -1396,7 +1411,7 @@
       "request": "`{}`",
       "response": "`PO` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-PUR-001; PERM-06/07",
-      "sourceLine": 409
+      "sourceLine": 410
     },
     {
       "operationId": "F07-API-012",
@@ -1407,7 +1422,7 @@
       "request": "`POInput`",
       "response": "`PO` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "draft only; evidence source, unique SKU per PO, no supplier obligation; FR-PUR-001; PERM-06",
-      "sourceLine": 410
+      "sourceLine": 411
     },
     {
       "operationId": "F07-API-013",
@@ -1418,7 +1433,7 @@
       "request": "`POInput`",
       "response": "`PO` — 200",
       "guardsAndTraceability": "draft only; replace full items when provided; version/hash invalidates old approval; FR-PUR-001; PERM-06",
-      "sourceLine": 411
+      "sourceLine": 412
     },
     {
       "operationId": "F07-API-014",
@@ -1429,7 +1444,7 @@
       "request": "`{}`",
       "response": "`PO` — 200",
       "guardsAndTraceability": "draft→submitted; validated quotes/evidence and terms; exact approval content; FR-PUR-001; PERM-06",
-      "sourceLine": 412
+      "sourceLine": 413
     },
     {
       "operationId": "F07-API-015",
@@ -1440,7 +1455,7 @@
       "request": "`DecisionInput`",
       "response": "`PO` — 200",
       "guardsAndTraceability": "owner-only; AP-01; required review owner-authored PO; approved before commitment; FR-PUR-001; PERM-07; DEP-014",
-      "sourceLine": 413
+      "sourceLine": 414
     },
     {
       "operationId": "F07-API-016",
@@ -1451,7 +1466,7 @@
       "request": "`DecisionInput`",
       "response": "`PO` — 200",
       "guardsAndTraceability": "owner rejection recorded; return to draft under new version; no commitment; FR-PUR-001; PERM-07",
-      "sourceLine": 414
+      "sourceLine": 415
     },
     {
       "operationId": "F07-API-017",
@@ -1462,7 +1477,7 @@
       "request": "`{evidence_id:evidence,committed_at:dt}`",
       "response": "`PO` — 200",
       "guardsAndTraceability": "exact owner approval still valid; actual off-platform commitment evidence; approval before timestamp; FR-PUR-001; PERM-06/07",
-      "sourceLine": 415
+      "sourceLine": 416
     },
     {
       "operationId": "F07-API-018",
@@ -1473,7 +1488,7 @@
       "request": "`{receipt_line_id?:id,sort_by?:enum(id)}`",
       "response": "`L(LandedCost)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-PUR-004; DEP-013",
-      "sourceLine": 416
+      "sourceLine": 417
     },
     {
       "operationId": "F07-API-019",
@@ -1484,7 +1499,7 @@
       "request": "`{receipt_line_id:id,cost_type:s40,amount:signedCost,allocation_basis:s120,evidence_id:evidence,original_allocation_id?:id&#124;null}`",
       "response": "`LandedCost` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "approved formula/evidence; corrections original-linked; cumulative cost source reconciliation; no duplicate; FR-PUR-004; DG-05; DEP-013",
-      "sourceLine": 417
+      "sourceLine": 418
     },
     {
       "operationId": "F08-API-001",
@@ -1495,7 +1510,7 @@
       "request": "`{order_id?:id,status?:enum(initiated,pending,succeeded,failed,unknown),from?:date,to?:date,sort_by?:enum(id,initiated_at)}`",
       "response": "`L(AdminPayment)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-PAY-001/002; PERM-16",
-      "sourceLine": 423
+      "sourceLine": 424
     },
     {
       "operationId": "F08-API-002",
@@ -1506,7 +1521,7 @@
       "request": "`{}`",
       "response": "`AdminPayment` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-PAY-001/002; PERM-16",
-      "sourceLine": 424
+      "sourceLine": 425
     },
     {
       "operationId": "F08-API-003",
@@ -1517,7 +1532,7 @@
       "request": "`{}`",
       "response": "`AdminPayment` — 202 / 200 verified",
       "guardsAndTraceability": "verify provider authoritative query; durable 202 if pending; no user asserted success; FR-PAY-001/002; DEP-006",
-      "sourceLine": 425
+      "sourceLine": 426
     },
     {
       "operationId": "F08-API-004",
@@ -1528,7 +1543,7 @@
       "request": "`{shipment_id?:id,status?:enum(pending,collected,disputed),sort_by?:enum(id,collected_at)}`",
       "response": "`L(CODCollection)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-PAY-005/006; PERM-15/16",
-      "sourceLine": 426
+      "sourceLine": 427
     },
     {
       "operationId": "F08-API-005",
@@ -1539,7 +1554,7 @@
       "request": "`{}`",
       "response": "`CODCollection` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-PAY-005/006; PERM-15/16",
-      "sourceLine": 427
+      "sourceLine": 428
     },
     {
       "operationId": "F08-API-006",
@@ -1550,7 +1565,7 @@
       "request": "`{shipment_id:id,gross_collected:money,collected_at:dt,remittance_due_at?:dt&#124;null,evidence_id:evidence}`",
       "response": "`CODCollection` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "verified actual collected, unique shipment, no company cash inference; contract due date; FR-PAY-005; PERM-15; DEP-007",
-      "sourceLine": 428
+      "sourceLine": 429
     },
     {
       "operationId": "F08-API-007",
@@ -1561,7 +1576,7 @@
       "request": "`{provider_type?:enum(psp,courier),provider_code?:s60,status?:enum(open,verified,disputed),sort_by?:enum(id,due_at)}`",
       "response": "`L(Settlement)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-PAY-005/006; PERM-16",
-      "sourceLine": 429
+      "sourceLine": 430
     },
     {
       "operationId": "F08-API-008",
@@ -1572,7 +1587,7 @@
       "request": "`{}`",
       "response": "`Settlement` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-PAY-005/006; PERM-16",
-      "sourceLine": 430
+      "sourceLine": 431
     },
     {
       "operationId": "F08-API-009",
@@ -1583,7 +1598,7 @@
       "request": "`SettlementInput`",
       "response": "`Settlement` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "same provider/merchant scope; statement evidence; allocations capped under source locks; no actual receipt inferred; FR-PAY-005/006; PERM-16; DEP-007",
-      "sourceLine": 431
+      "sourceLine": 432
     },
     {
       "operationId": "F08-API-010",
@@ -1594,7 +1609,7 @@
       "request": "`{from?:date,to?:date,search?:s100,sort_by?:enum(id,received_at)}`",
       "response": "`L(CompanyReceipt)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-PAY-005/006; PERM-16",
-      "sourceLine": 432
+      "sourceLine": 433
     },
     {
       "operationId": "F08-API-011",
@@ -1605,7 +1620,7 @@
       "request": "`{}`",
       "response": "`CompanyReceipt` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-PAY-005/006; PERM-16",
-      "sourceLine": 433
+      "sourceLine": 434
     },
     {
       "operationId": "F08-API-012",
@@ -1616,7 +1631,7 @@
       "request": "`{reference:s120,received_at:dt,amount:money,receipt_method:s40,evidence_id:evidence}`",
       "response": "`CompanyReceipt` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "actual bank/cash evidence, positive amount, unique reference; residual suspense, not revenue by default; FR-PAY-005/006; PERM-16",
-      "sourceLine": 434
+      "sourceLine": 435
     },
     {
       "operationId": "F08-API-013",
@@ -1627,7 +1642,7 @@
       "request": "`{sort_by?:enum(id)}`",
       "response": "`L(Allocation)` — 200",
       "guardsAndTraceability": "scope actual receipt; append-only corrections; FR-PAY-005/006; PERM-16",
-      "sourceLine": 435
+      "sourceLine": 436
     },
     {
       "operationId": "F08-API-014",
@@ -1638,7 +1653,7 @@
       "request": "`{settlement_id:id,amount:money}`",
       "response": "`Allocation` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "lock receipt and settlement, compatible scope, positive and ≤ unallocated/eligible due; suspense residual updated atomically; FR-PAY-005/006; PERM-16",
-      "sourceLine": 436
+      "sourceLine": 437
     },
     {
       "operationId": "F08-API-015",
@@ -1649,7 +1664,7 @@
       "request": "`DecisionInput`",
       "response": "`Settlement` — 200",
       "guardsAndTraceability": "documented statement comparison, not company receipt or weekly approval; FR-PAY-005/006; PERM-16",
-      "sourceLine": 437
+      "sourceLine": 438
     },
     {
       "operationId": "F08-API-016",
@@ -1660,7 +1675,7 @@
       "request": "`{status?:enum(open,investigating,resolved),from?:date,to?:date,sort_by?:enum(id,received_at)}`",
       "response": "`L(Suspense)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-PAY-002/005; PERM-16",
-      "sourceLine": 438
+      "sourceLine": 439
     },
     {
       "operationId": "F08-API-017",
@@ -1671,7 +1686,7 @@
       "request": "`{}`",
       "response": "`Suspense` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-PAY-002/005; PERM-16",
-      "sourceLine": 439
+      "sourceLine": 440
     },
     {
       "operationId": "F08-API-018",
@@ -1682,7 +1697,7 @@
       "request": "`DecisionInput`",
       "response": "`Suspense` — 200",
       "guardsAndTraceability": "record evidence; no automatic order creation/refund; FR-PAY-002; PERM-16",
-      "sourceLine": 440
+      "sourceLine": 441
     },
     {
       "operationId": "F08-API-019",
@@ -1693,7 +1708,7 @@
       "request": "`{resolution:enum(allocated,refund_verified,other_approved),linked_action_id:id,reason:s500,evidence_id:evidence}`",
       "response": "`Suspense` — 200",
       "guardsAndTraceability": "actual existing domain action and owner approval as needed; no generic money mutation, shared liability cap; FR-PAY-002/005; PERM-16/18",
-      "sourceLine": 441
+      "sourceLine": 442
     },
     {
       "operationId": "F08-API-020",
@@ -1704,7 +1719,7 @@
       "request": "`{period_type?:enum(daily,weekly),status?:enum(draft,submitted,approved,reopened),from?:date,to?:date,sort_by?:enum(id,period_start)}`",
       "response": "`L(Reconciliation)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-PAY-005/006; PERM-16/17",
-      "sourceLine": 442
+      "sourceLine": 443
     },
     {
       "operationId": "F08-API-021",
@@ -1715,7 +1730,7 @@
       "request": "`{}`",
       "response": "`Reconciliation` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-PAY-005/006; PERM-16/17",
-      "sourceLine": 443
+      "sourceLine": 444
     },
     {
       "operationId": "F08-API-022",
@@ -1726,7 +1741,7 @@
       "request": "`ReconciliationInput`",
       "response": "`Reconciliation` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "server expected facts and variance; missing actual null; daily/weekly according approved calendar; revision; FR-PAY-005/006; PERM-16",
-      "sourceLine": 444
+      "sourceLine": 445
     },
     {
       "operationId": "F08-API-023",
@@ -1737,7 +1752,7 @@
       "request": "`{}`",
       "response": "`Reconciliation` — 200",
       "guardsAndTraceability": "staff complete evidence/match lines; do not hide open variance; FR-PAY-005/006; PERM-16",
-      "sourceLine": 445
+      "sourceLine": 446
     },
     {
       "operationId": "F08-API-024",
@@ -1748,7 +1763,7 @@
       "request": "`DecisionInput`",
       "response": "`Reconciliation` — 200",
       "guardsAndTraceability": "owner weekly approval exact revision; daily staff review recorded separately; no implicit writeoff; FR-PAY-006; PERM-17",
-      "sourceLine": 446
+      "sourceLine": 447
     },
     {
       "operationId": "F08-API-025",
@@ -1759,7 +1774,7 @@
       "request": "`DecisionInput`",
       "response": "`Reconciliation` — 200",
       "guardsAndTraceability": "authorized reopen, append new revision, preserve prior approval/evidence; FR-PAY-006; PERM-16/17",
-      "sourceLine": 447
+      "sourceLine": 448
     },
     {
       "operationId": "F08-API-026",
@@ -1770,7 +1785,7 @@
       "request": "`{status?:enum(open,investigating,escalated,resolved,closed),from?:date,to?:date,sort_by?:enum(id,discovered_at)}`",
       "response": "`L(Variance)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-PAY-006; PERM-16/18",
-      "sourceLine": 448
+      "sourceLine": 449
     },
     {
       "operationId": "F08-API-027",
@@ -1781,7 +1796,7 @@
       "request": "`{}`",
       "response": "`Variance` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-PAY-006; PERM-16/18",
-      "sourceLine": 449
+      "sourceLine": 450
     },
     {
       "operationId": "F08-API-028",
@@ -1792,7 +1807,7 @@
       "request": "`DecisionInput`",
       "response": "`Variance` — 200",
       "guardsAndTraceability": "record investigation; escalation worker 2 business days if unresolved; FR-PAY-006; PERM-16",
-      "sourceLine": 450
+      "sourceLine": 451
     },
     {
       "operationId": "F08-API-029",
@@ -1803,7 +1818,7 @@
       "request": "`{resolution_entry_id?:id&#124;null,evidence_id:evidence,reason:s500}`",
       "response": "`Variance` — 200",
       "guardsAndTraceability": "evidence actual matching or linked approved correction; never unapproved loss; FR-PAY-006; PERM-16/18",
-      "sourceLine": 451
+      "sourceLine": 452
     },
     {
       "operationId": "F08-API-030",
@@ -1814,7 +1829,7 @@
       "request": "`DecisionInput`",
       "response": "`Variance` — 200",
       "guardsAndTraceability": "owner-only AP-06; prior investigation; exact amount/evidence; append financial entry once; FR-PAY-006; PERM-18",
-      "sourceLine": 452
+      "sourceLine": 453
     },
     {
       "operationId": "F08-API-031",
@@ -1825,7 +1840,7 @@
       "request": "`{entry_type?:s40,source_type?:s40,from?:date,to?:date,sort_by?:enum(id,posted_at)}`",
       "response": "`L(FinanceEntry)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-PAY-007; PERM-16/20",
-      "sourceLine": 453
+      "sourceLine": 454
     },
     {
       "operationId": "F08-API-032",
@@ -1836,7 +1851,7 @@
       "request": "`{}`",
       "response": "`FinanceEntry` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-PAY-007; PERM-16/20",
-      "sourceLine": 454
+      "sourceLine": 455
     },
     {
       "operationId": "F08-API-033",
@@ -1847,7 +1862,7 @@
       "request": "`{status?:enum(draft,submitted,approved,rejected,posted),sort_by?:enum(id)}`",
       "response": "`L(FinanceAdjustment)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-PAY-007; PERM-18",
-      "sourceLine": 455
+      "sourceLine": 456
     },
     {
       "operationId": "F08-API-034",
@@ -1858,7 +1873,7 @@
       "request": "`{}`",
       "response": "`FinanceAdjustment` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-PAY-007; PERM-18",
-      "sourceLine": 456
+      "sourceLine": 457
     },
     {
       "operationId": "F08-API-035",
@@ -1869,7 +1884,7 @@
       "request": "`{original_entry_id:id,amount:money,direction:enum(increase,decrease),reason:s500,evidence_id:evidence}`",
       "response": "`FinanceAdjustment` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "draft only; no posting; positive exact correction under source lock; FR-PAY-007; PERM-18; S02-R11",
-      "sourceLine": 457
+      "sourceLine": 458
     },
     {
       "operationId": "F08-API-036",
@@ -1880,7 +1895,7 @@
       "request": "`{}`",
       "response": "`FinanceAdjustment` — 200",
       "guardsAndTraceability": "prepare exact content and evidence; FR-PAY-007; PERM-18",
-      "sourceLine": 458
+      "sourceLine": 459
     },
     {
       "operationId": "F08-API-037",
@@ -1891,7 +1906,7 @@
       "request": "`DecisionInput`",
       "response": "`FinanceAdjustment` — 200",
       "guardsAndTraceability": "owner-only approval exact content, append original-linked entry atomically once; gated financial correction type; FR-PAY-007; PERM-18; DG-07",
-      "sourceLine": 459
+      "sourceLine": 460
     },
     {
       "operationId": "F08-API-038",
@@ -1902,7 +1917,7 @@
       "request": "`DecisionInput`",
       "response": "`FinanceAdjustment` — 200",
       "guardsAndTraceability": "owner rejects, no effect; FR-PAY-007; PERM-18",
-      "sourceLine": 460
+      "sourceLine": 461
     },
     {
       "operationId": "F08-API-039",
@@ -1913,7 +1928,7 @@
       "request": "`{payment_attempt_id?:id,from?:date,to?:date,sort_by?:enum(id,opened_at)}`",
       "response": "`L(Chargeback)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-PAY-004; PERM-16/18",
-      "sourceLine": 461
+      "sourceLine": 462
     },
     {
       "operationId": "F08-API-040",
@@ -1924,7 +1939,7 @@
       "request": "`{}`",
       "response": "`Chargeback` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-PAY-004; PERM-16/18",
-      "sourceLine": 462
+      "sourceLine": 463
     },
     {
       "operationId": "F08-API-041",
@@ -1935,7 +1950,7 @@
       "request": "`{payment_attempt_id:id,provider_dispute_ref:s150,principal_amount:money,fee_amount?:money&#124;null,opened_at:dt,response_due_at?:dt&#124;null,evidence_id:evidence}`",
       "response": "`Chargeback` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "verified original PSP dispute; distinct principal/fee and liability cap; do not mark refund automatically; FR-PAY-004; DEP-006",
-      "sourceLine": 463
+      "sourceLine": 464
     },
     {
       "operationId": "F08-API-042",
@@ -1946,7 +1961,7 @@
       "request": "`{event:enum(evidence_submitted,provider_won,provider_lost),occurred_at:dt,evidence_id:evidence,reason?:s500&#124;null}`",
       "response": "`Chargeback` — 200",
       "guardsAndTraceability": "actual PSP evidence, owner-approved loss/writeoff when required; no free status; FR-PAY-004; PERM-18; DEP-006",
-      "sourceLine": 464
+      "sourceLine": 465
     },
     {
       "operationId": "F08-API-043",
@@ -1957,7 +1972,7 @@
       "request": "`provider raw bytes (adapter contract DEP-006)`",
       "response": "`provider-specific ACK` — provider ACK (after durable inbox)",
       "guardsAndTraceability": "verify signature/source/merchant/event; durable inbox and dedupe; normalize, verify amount/currency; no GenericResponse; FR-PAY-001/002; DEP-006",
-      "sourceLine": 465
+      "sourceLine": 466
     },
     {
       "operationId": "F08-API-044",
@@ -1968,7 +1983,7 @@
       "request": "`provider raw bytes (adapter contract DEP-008)`",
       "response": "`provider-specific ACK` — provider ACK (after durable inbox)",
       "guardsAndTraceability": "signature/source, same shipment and chronological evidence; no bypass attempt2 notice; manual path exists; FR-ORD-003; FR-NTF-002; DEP-008",
-      "sourceLine": 466
+      "sourceLine": 467
     },
     {
       "operationId": "F09-API-001",
@@ -1979,7 +1994,7 @@
       "request": "`{order_id?:id,status?:enum(requested,eligibility_review,approved,rejected,arrived_quarantine,qc_pending,qc_disposition,closed),sort_by?:enum(id,created_at)}`",
       "response": "`L(Return)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-RET-002; PERM-04",
-      "sourceLine": 472
+      "sourceLine": 473
     },
     {
       "operationId": "F09-API-002",
@@ -1990,7 +2005,7 @@
       "request": "`{}`",
       "response": "`Return` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-RET-002; PERM-04",
-      "sourceLine": 473
+      "sourceLine": 474
     },
     {
       "operationId": "F09-API-003",
@@ -2001,7 +2016,7 @@
       "request": "`ReturnInput`",
       "response": "`Return` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "own delivered order; active+received quantity cap; legal matrix required for approval; request intake no entitlement; map line_key→shipped pick rows; FR-RET-002; PERM-04; DEP-010",
-      "sourceLine": 474
+      "sourceLine": 475
     },
     {
       "operationId": "F09-API-004",
@@ -2012,7 +2027,7 @@
       "request": "`{order_id?:id,intake_kind?:enum(customer_return,rts),status?:s40,sort_by?:enum(id,arrived_at)}`",
       "response": "`L(AdminReturn)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-RET-001/002; PERM-04/09",
-      "sourceLine": 475
+      "sourceLine": 476
     },
     {
       "operationId": "F09-API-005",
@@ -2023,7 +2038,7 @@
       "request": "`{}`",
       "response": "`AdminReturn` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-RET-001/002; PERM-04/09",
-      "sourceLine": 476
+      "sourceLine": 477
     },
     {
       "operationId": "F09-API-006",
@@ -2034,7 +2049,7 @@
       "request": "`{decision:enum(approved,rejected),reason:s500,policy_id:id,evidence_id?:evidence&#124;null}`",
       "response": "`AdminReturn` — 200",
       "guardsAndTraceability": "authorized reviewer, legal policy exact, cumulative qty checked; no automatic refund; FR-RET-002; PERM-04; DEP-010",
-      "sourceLine": 477
+      "sourceLine": 478
     },
     {
       "operationId": "F09-API-007",
@@ -2045,7 +2060,7 @@
       "request": "`{arrived_at:dt,evidence_id:evidence,items:{line_id:id,received_qty:qty,manufacturer_lot?:s100&#124;null}[]}`",
       "response": "`AdminReturn` — 200",
       "guardsAndTraceability": "physical arrival, verify actual sold lot, isolate mismatches, quarantine only; partial receipt guard; FR-RET-001; PERM-09",
-      "sourceLine": 478
+      "sourceLine": 479
     },
     {
       "operationId": "F09-API-008",
@@ -2056,7 +2071,7 @@
       "request": "`QCInput`",
       "response": "`AdminReturn` — 200",
       "guardsAndTraceability": "QC within 3 business days; inspection quantity capped; release only traceable accepted goods; reject/block isolated; FR-RET-001; PERM-09; DEP-010",
-      "sourceLine": 479
+      "sourceLine": 480
     },
     {
       "operationId": "F09-API-009",
@@ -2067,7 +2082,7 @@
       "request": "`DecisionInput`",
       "response": "`AdminReturn` — 200",
       "guardsAndTraceability": "all physical disposition recorded and links to financial resolution if applicable; not refund completion; FR-RET-001/002; PERM-09; DEP-010",
-      "sourceLine": 480
+      "sourceLine": 481
     },
     {
       "operationId": "F09-API-010",
@@ -2078,7 +2093,7 @@
       "request": "`{status?:enum(draft,active,retired),category_id?:id,sort_by?:enum(id)}`",
       "response": "`L(ReturnPolicy)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-RET-002; DEP-010",
-      "sourceLine": 481
+      "sourceLine": 482
     },
     {
       "operationId": "F09-API-011",
@@ -2089,7 +2104,7 @@
       "request": "`{}`",
       "response": "`ReturnPolicy` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-RET-002; DEP-010",
-      "sourceLine": 482
+      "sourceLine": 483
     },
     {
       "operationId": "F09-API-012",
@@ -2100,7 +2115,7 @@
       "request": "`{buyer_class?:s80&#124;null,category_id?:id&#124;null,package_condition?:s60&#124;null,reason_code?:s60&#124;null,window_days?:int&#124;null,legal_evidence_id?:evidence&#124;null,effective_from?:date&#124;null,effective_to?:date&#124;null}`",
       "response": "`ReturnPolicy` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "draft only; never assume universal duration; FR-RET-002; DEP-010",
-      "sourceLine": 483
+      "sourceLine": 484
     },
     {
       "operationId": "F09-API-013",
@@ -2111,7 +2126,7 @@
       "request": "`DecisionInput`",
       "response": "`ReturnPolicy` — 200",
       "guardsAndTraceability": "only approved legal matrix and explicit grant; prevent ambiguous overlap; FR-RET-002; DEP-010",
-      "sourceLine": 484
+      "sourceLine": 485
     },
     {
       "operationId": "F09-API-014",
@@ -2122,7 +2137,7 @@
       "request": "`DecisionInput`",
       "response": "`ReturnPolicy` — 200",
       "guardsAndTraceability": "retain version referenced by past cases; FR-RET-002; DEP-010",
-      "sourceLine": 485
+      "sourceLine": 486
     },
     {
       "operationId": "F09-API-015",
@@ -2133,7 +2148,7 @@
       "request": "`{order_id?:id,return_case_id?:id,status?:s40,sort_by?:enum(id,created_at)}`",
       "response": "`L(Refund)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-PAY-003; PERM-18",
-      "sourceLine": 486
+      "sourceLine": 487
     },
     {
       "operationId": "F09-API-016",
@@ -2144,7 +2159,7 @@
       "request": "`{}`",
       "response": "`Refund` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-PAY-003; PERM-18",
-      "sourceLine": 487
+      "sourceLine": 488
     },
     {
       "operationId": "F09-API-017",
@@ -2155,7 +2170,7 @@
       "request": "`RefundInput`",
       "response": "`Refund` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "draft only; exactly one source and verified principal; support can request via case but no finance access without MFA; no auto refund; FR-PAY-003; PERM-18",
-      "sourceLine": 488
+      "sourceLine": 489
     },
     {
       "operationId": "F09-API-018",
@@ -2166,7 +2181,7 @@
       "request": "`DecisionInput`",
       "response": "`Refund` — 200",
       "guardsAndTraceability": "owner-only exact version/hash, source and cap under lock, route evidence; AP-05; FR-PAY-003; PERM-18; DEP-011",
-      "sourceLine": 489
+      "sourceLine": 490
     },
     {
       "operationId": "F09-API-019",
@@ -2177,7 +2192,7 @@
       "request": "`DecisionInput`",
       "response": "`Refund` — 200",
       "guardsAndTraceability": "owner rejection pre-submission only; release liability only if no external execution; FR-PAY-003; PERM-18",
-      "sourceLine": 490
+      "sourceLine": 491
     },
     {
       "operationId": "F09-API-020",
@@ -2188,7 +2203,7 @@
       "request": "`{}`",
       "response": "`Refund` — 202 / 200 verified",
       "guardsAndTraceability": "valid owner approval; durable attempt before external call, 202; no new attempt while unknown; original source cap shared; FR-PAY-003; PERM-18; DEP-006/011",
-      "sourceLine": 491
+      "sourceLine": 492
     },
     {
       "operationId": "F09-API-021",
@@ -2199,7 +2214,7 @@
       "request": "`{evidence_id?:evidence&#124;null}`",
       "response": "`Refund` — 200",
       "guardsAndTraceability": "PSP authoritative query or actual verified bank/COD payout evidence; never operator checkbox; confirmed_completed only proof; FR-PAY-003; PERM-18; DEP-006/011",
-      "sourceLine": 492
+      "sourceLine": 493
     },
     {
       "operationId": "F09-API-022",
@@ -2210,7 +2225,7 @@
       "request": "`{distributor_id?:id,purchase_order_id?:id,status?:s30,sort_by?:enum(id,submitted_at)}`",
       "response": "`L(Claim)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-PUR-003; FR-RET-003; AP-09",
-      "sourceLine": 493
+      "sourceLine": 494
     },
     {
       "operationId": "F09-API-023",
@@ -2221,7 +2236,7 @@
       "request": "`{}`",
       "response": "`Claim` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-PUR-003; FR-RET-003; AP-09",
-      "sourceLine": 494
+      "sourceLine": 495
     },
     {
       "operationId": "F09-API-024",
@@ -2232,7 +2247,7 @@
       "request": "`{distributor_id:id,purchase_order_id:id,return_case_id?:id&#124;null,evidence_id:evidence,items:{receipt_line_id:id,quantity:qty,requested_credit?:money&#124;null}[]}`",
       "response": "`Claim` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "draft linked source receipt; separate from customer refund; quantity and liability guarded; FR-PUR-003; FR-RET-003; AP-09",
-      "sourceLine": 495
+      "sourceLine": 496
     },
     {
       "operationId": "F09-API-025",
@@ -2243,7 +2258,7 @@
       "request": "`{event:enum(submit,acknowledge,dispute,record_return,close),evidence_id:evidence,occurred_at:dt,reason?:s500&#124;null,items?:{claim_line_id:id,returned_qty:qty}[]}`",
       "response": "`Claim` — 200",
       "guardsAndTraceability": "valid transition, actual evidence; supplier return stock movement if authorized, no inferred credit; FR-PUR-003; FR-RET-003; DEP-031",
-      "sourceLine": 496
+      "sourceLine": 497
     },
     {
       "operationId": "F09-API-026",
@@ -2254,7 +2269,7 @@
       "request": "`{claim_id?:id,sort_by?:enum(id,issued_at)}`",
       "response": "`L(Credit)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-PUR-003; AP-09",
-      "sourceLine": 497
+      "sourceLine": 498
     },
     {
       "operationId": "F09-API-027",
@@ -2265,7 +2280,7 @@
       "request": "`{}`",
       "response": "`Credit` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-PUR-003; AP-09",
-      "sourceLine": 498
+      "sourceLine": 499
     },
     {
       "operationId": "F09-API-028",
@@ -2276,7 +2291,7 @@
       "request": "`{claim_id:id,reference:s100,amount:money,issued_at:date,evidence_id:evidence}`",
       "response": "`Credit` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "record claim-specific external document, no verified credit until review; FR-PUR-003; AP-09",
-      "sourceLine": 499
+      "sourceLine": 500
     },
     {
       "operationId": "F09-API-029",
@@ -2287,7 +2302,7 @@
       "request": "`DecisionInput`",
       "response": "`Credit` — 200",
       "guardsAndTraceability": "authorized finance/owner as required; evidence and cumulative source cap; post once; no customer refund effect; FR-PUR-003; AP-09; DEP-031",
-      "sourceLine": 500
+      "sourceLine": 501
     },
     {
       "operationId": "F10-API-001",
@@ -2298,7 +2313,7 @@
       "request": "`{sku_id?:id,status?:enum(draft,submitted,approved,activated,rejected),sort_by?:enum(id,effective_at)}`",
       "response": "`L(Price)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-PRC-001/002; PERM-12",
-      "sourceLine": 506
+      "sourceLine": 507
     },
     {
       "operationId": "F10-API-002",
@@ -2309,7 +2324,7 @@
       "request": "`{}`",
       "response": "`Price` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-PRC-001/002; PERM-12",
-      "sourceLine": 507
+      "sourceLine": 508
     },
     {
       "operationId": "F10-API-003",
@@ -2320,7 +2335,7 @@
       "request": "`{sku_id:id,new_price:money,effective_at?:dt&#124;null,reason:s500}`",
       "response": "`Price` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "draft; server old price, actual cost proof, no price update directly; reason stored audit; FR-PRC-001; PERM-12",
-      "sourceLine": 508
+      "sourceLine": 509
     },
     {
       "operationId": "F10-API-004",
@@ -2331,7 +2346,7 @@
       "request": "`{}`",
       "response": "`Price` — 200",
       "guardsAndTraceability": "validate cost snapshot and price proposal; no guessed cost; FR-PRC-001; DG-05; PERM-12",
-      "sourceLine": 509
+      "sourceLine": 510
     },
     {
       "operationId": "F10-API-005",
@@ -2342,7 +2357,7 @@
       "request": "`DecisionInput`",
       "response": "`Price` — 200",
       "guardsAndTraceability": "owner exact amount/content, below-cost blocked unless approved numeric loss budget+specific signoff; no historical order rewrite; FR-PRC-001/002; PERM-12; DG-05",
-      "sourceLine": 510
+      "sourceLine": 511
     },
     {
       "operationId": "F10-API-006",
@@ -2353,7 +2368,7 @@
       "request": "`DecisionInput`",
       "response": "`Price` — 200",
       "guardsAndTraceability": "owner reject, no activation; FR-PRC-001; PERM-12",
-      "sourceLine": 511
+      "sourceLine": 512
     },
     {
       "operationId": "F10-API-007",
@@ -2364,7 +2379,7 @@
       "request": "`{}`",
       "response": "`Price` — 200",
       "guardsAndTraceability": "exact approved proposal, effective time reached, lock SKU/recheck cost; scheduled worker can apply same command once; FR-PRC-001/002; PERM-12; DG-05",
-      "sourceLine": 512
+      "sourceLine": 513
     },
     {
       "operationId": "F10-API-008",
@@ -2375,7 +2390,7 @@
       "request": "`{status?:enum(draft,submitted,approved,active,retired),search?:s100,sort_by?:enum(id)}`",
       "response": "`L(Bundle)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-PRC-003; DG-04",
-      "sourceLine": 513
+      "sourceLine": 514
     },
     {
       "operationId": "F10-API-009",
@@ -2386,7 +2401,7 @@
       "request": "`{}`",
       "response": "`Bundle` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-PRC-003; DG-04",
-      "sourceLine": 514
+      "sourceLine": 515
     },
     {
       "operationId": "F10-API-010",
@@ -2397,7 +2412,7 @@
       "request": "`{code:s60,name_ar:s180,name_en:s180,items:{sku_id:id,quantity:qty}[]}`",
       "response": "`Bundle` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "draft metadata only; no live pricing/targets/rule engine; FR-PRC-003; DG-04",
-      "sourceLine": 515
+      "sourceLine": 516
     },
     {
       "operationId": "F10-API-011",
@@ -2408,7 +2423,7 @@
       "request": "`{code:s60,name_ar:s180,name_en:s180,items:{sku_id:id,quantity:qty}[]}`",
       "response": "`Bundle` — 200",
       "guardsAndTraceability": "draft PATCH; no live price/discount; replace provided composition only; FR-PRC-003; DG-04",
-      "sourceLine": 516
+      "sourceLine": 517
     },
     {
       "operationId": "F10-API-012",
@@ -2419,7 +2434,7 @@
       "request": "`DecisionInput`",
       "response": "`Bundle` — 200",
       "guardsAndTraceability": "reserved / disabled for live use until DG-04 approved full terms/price/stack/availability/returns and owner approval; no fabricated schema or discount; FR-PRC-003; PERM-12; DG-04",
-      "sourceLine": 517
+      "sourceLine": 518
     },
     {
       "operationId": "F10-API-013",
@@ -2430,7 +2445,7 @@
       "request": "`DecisionInput`",
       "response": "`Bundle` — 200",
       "guardsAndTraceability": "reserved / disabled for live use until DG-04 approved full terms/price/stack/availability/returns and owner approval; no fabricated schema or discount; FR-PRC-003; PERM-12; DG-04",
-      "sourceLine": 518
+      "sourceLine": 519
     },
     {
       "operationId": "F10-API-014",
@@ -2441,7 +2456,7 @@
       "request": "`DecisionInput`",
       "response": "`Bundle` — 200",
       "guardsAndTraceability": "reserved / disabled for live use until DG-04 approved full terms/price/stack/availability/returns and owner approval; no fabricated schema or discount; FR-PRC-003; PERM-12; DG-04",
-      "sourceLine": 519
+      "sourceLine": 520
     },
     {
       "operationId": "F10-API-015",
@@ -2452,7 +2467,7 @@
       "request": "`DecisionInput`",
       "response": "`Bundle` — 200",
       "guardsAndTraceability": "reserved / disabled for live use until DG-04 approved full terms/price/stack/availability/returns and owner approval; no fabricated schema or discount; FR-PRC-003; PERM-12; DG-04",
-      "sourceLine": 520
+      "sourceLine": 521
     },
     {
       "operationId": "F10-API-016",
@@ -2463,7 +2478,7 @@
       "request": "`{status?:enum(draft,submitted,approved,active,retired),search?:s100,sort_by?:enum(id)}`",
       "response": "`L(Campaign)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-PRC-004; DG-04",
-      "sourceLine": 521
+      "sourceLine": 522
     },
     {
       "operationId": "F10-API-017",
@@ -2474,7 +2489,7 @@
       "request": "`{}`",
       "response": "`Campaign` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-PRC-004; DG-04",
-      "sourceLine": 522
+      "sourceLine": 523
     },
     {
       "operationId": "F10-API-018",
@@ -2485,7 +2500,7 @@
       "request": "`{code:s60,name_ar:s180,name_en:s180,starts_at?:dt&#124;null,ends_at?:dt&#124;null}`",
       "response": "`Campaign` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "draft metadata only; no live pricing/targets/rule engine; FR-PRC-004; DG-04",
-      "sourceLine": 523
+      "sourceLine": 524
     },
     {
       "operationId": "F10-API-019",
@@ -2496,7 +2511,7 @@
       "request": "`{code:s60,name_ar:s180,name_en:s180,starts_at?:dt&#124;null,ends_at?:dt&#124;null}`",
       "response": "`Campaign` — 200",
       "guardsAndTraceability": "draft PATCH; no live price/discount; replace provided composition only; FR-PRC-004; DG-04",
-      "sourceLine": 524
+      "sourceLine": 525
     },
     {
       "operationId": "F10-API-020",
@@ -2507,7 +2522,7 @@
       "request": "`DecisionInput`",
       "response": "`Campaign` — 200",
       "guardsAndTraceability": "reserved / disabled for live use until DG-04 approved full terms/price/stack/availability/returns and owner approval; no fabricated schema or discount; FR-PRC-004; PERM-12; DG-04",
-      "sourceLine": 525
+      "sourceLine": 526
     },
     {
       "operationId": "F10-API-021",
@@ -2518,7 +2533,7 @@
       "request": "`DecisionInput`",
       "response": "`Campaign` — 200",
       "guardsAndTraceability": "reserved / disabled for live use until DG-04 approved full terms/price/stack/availability/returns and owner approval; no fabricated schema or discount; FR-PRC-004; PERM-12; DG-04",
-      "sourceLine": 526
+      "sourceLine": 527
     },
     {
       "operationId": "F10-API-022",
@@ -2529,7 +2544,7 @@
       "request": "`DecisionInput`",
       "response": "`Campaign` — 200",
       "guardsAndTraceability": "reserved / disabled for live use until DG-04 approved full terms/price/stack/availability/returns and owner approval; no fabricated schema or discount; FR-PRC-004; PERM-12; DG-04",
-      "sourceLine": 527
+      "sourceLine": 528
     },
     {
       "operationId": "F10-API-023",
@@ -2540,7 +2555,7 @@
       "request": "`DecisionInput`",
       "response": "`Campaign` — 200",
       "guardsAndTraceability": "reserved / disabled for live use until DG-04 approved full terms/price/stack/availability/returns and owner approval; no fabricated schema or discount; FR-PRC-004; PERM-12; DG-04",
-      "sourceLine": 528
+      "sourceLine": 529
     },
     {
       "operationId": "F11-API-001",
@@ -2551,7 +2566,7 @@
       "request": "`{from:date,to:date}`",
       "response": "`PilotReport` — 200",
       "guardsAndTraceability": "DG-05 measurement rules; 20–40 SKU,10–20 buyers,20–30 delivered paid,6 weeks, positive contribution target; no customer personal analytics; FR-ANL-001/002; PERM-19",
-      "sourceLine": 534
+      "sourceLine": 535
     },
     {
       "operationId": "F11-API-002",
@@ -2562,7 +2577,7 @@
       "request": "`{from:date,to:date}`",
       "response": "`PilotReport` — 200",
       "guardsAndTraceability": "fixed separate, missing cost null and incomplete; verified payment and delivery facts; FR-ANL-002; DG-05; PERM-19",
-      "sourceLine": 535
+      "sourceLine": 536
     },
     {
       "operationId": "F11-API-003",
@@ -2573,7 +2588,7 @@
       "request": "`{from:date,to:date,region_code?:s80,sort_by?:enum(region_code)}`",
       "response": "`L(DeliveryReportRow)` — 200",
       "guardsAndTraceability": "approved period and definition, actual costs or null, no inference; FR-ANL-003; PERM-19; DG-05",
-      "sourceLine": 536
+      "sourceLine": 537
     },
     {
       "operationId": "F11-API-004",
@@ -2584,7 +2599,7 @@
       "request": "`{from:date,to:date,sku_id?:id,category_id?:id,sort_by?:enum(sku_id)}`",
       "response": "`L(MarginRow)` — 200",
       "guardsAndTraceability": "lot costs, no fabricated values, approved formulas DG-05; FR-ANL-004; PERM-19",
-      "sourceLine": 537
+      "sourceLine": 538
     },
     {
       "operationId": "F11-API-005",
@@ -2595,7 +2610,7 @@
       "request": "`{shipment_id?:id,cost_type?:s40,sort_by?:enum(id)}`",
       "response": "`L(ShipmentCost)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-ANL-003; DG-05",
-      "sourceLine": 538
+      "sourceLine": 539
     },
     {
       "operationId": "F11-API-006",
@@ -2606,7 +2621,7 @@
       "request": "`{shipment_id:id,delivery_attempt_id?:id&#124;null,cost_type:s40,amount:money&#124;null,evidence_id?:evidence&#124;null}`",
       "response": "`ShipmentCost` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "actual evidence required if amount known; unknown null; source operation key, no double counting; FR-ANL-003; DG-05",
-      "sourceLine": 539
+      "sourceLine": 540
     },
     {
       "operationId": "F11-API-007",
@@ -2617,7 +2632,7 @@
       "request": "`{from?:date,to?:date,classification?:enum(fixed,variable,unclassified),sort_by?:enum(id,incurred_on)}`",
       "response": "`L(Expense)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-ANL-002; DG-05",
-      "sourceLine": 540
+      "sourceLine": 541
     },
     {
       "operationId": "F11-API-008",
@@ -2628,7 +2643,7 @@
       "request": "`{expense_type:s40,classification:enum(fixed,variable,unclassified),order_id?:id&#124;null,amount:money,incurred_on:date,evidence_id:evidence}`",
       "response": "`Expense` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "positive actual evidence; no duplicate shipment/landed cost; classification per approved definitions; FR-ANL-002; DG-05",
-      "sourceLine": 541
+      "sourceLine": 542
     },
     {
       "operationId": "F12-API-001",
@@ -2639,7 +2654,7 @@
       "request": "`{order_id?:id,state?:CaseState,sort_by?:enum(id,submitted_at)}`",
       "response": "`L(Case)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-WEB-SS06; FR-MOB-SS03",
-      "sourceLine": 547
+      "sourceLine": 548
     },
     {
       "operationId": "F12-API-002",
@@ -2650,7 +2665,7 @@
       "request": "`{}`",
       "response": "`Case` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-WEB-SS06; FR-MOB-SS03",
-      "sourceLine": 548
+      "sourceLine": 549
     },
     {
       "operationId": "F12-API-003",
@@ -2661,7 +2676,7 @@
       "request": "`{order_id:id,case_type:enum(complaint,cancellation,return),description:text}`",
       "response": "`Case` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "own order; open reference/date; no automatic refund/cancellation; use F04/F09 execution; FR-WEB-SS06; FR-MOB-SS03",
-      "sourceLine": 549
+      "sourceLine": 550
     },
     {
       "operationId": "F12-API-004",
@@ -2672,7 +2687,7 @@
       "request": "`{sort_by?:enum(id,occurred_at)}`",
       "response": "`L(CaseEvent)` — 200",
       "guardsAndTraceability": "only public customer-visible messages, no private actor or note; FR-WEB-SS06; FR-MOB-SS03",
-      "sourceLine": 550
+      "sourceLine": 551
     },
     {
       "operationId": "F12-API-005",
@@ -2683,7 +2698,7 @@
       "request": "`{order_id?:id,state?:CaseState,assigned_admin_id?:id,search?:s100,sort_by?:enum(id,submitted_at)}`",
       "response": "`L(AdminCase)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-WEB-SS06; FR-MOB-SS03; CS-01",
-      "sourceLine": 551
+      "sourceLine": 552
     },
     {
       "operationId": "F12-API-006",
@@ -2694,7 +2709,7 @@
       "request": "`{}`",
       "response": "`AdminCase` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-WEB-SS06; FR-MOB-SS03; CS-01",
-      "sourceLine": 552
+      "sourceLine": 553
     },
     {
       "operationId": "F12-API-007",
@@ -2705,7 +2720,7 @@
       "request": "`{order_id:id,case_type:enum(complaint,cancellation,return),description:text}`",
       "response": "`AdminCase` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "authorized support intake on buyer behalf, derive customer from order; no side effects; FR-WEB-SS06; FR-MOB-SS03",
-      "sourceLine": 553
+      "sourceLine": 554
     },
     {
       "operationId": "F12-API-008",
@@ -2716,7 +2731,7 @@
       "request": "`{sort_by?:enum(id,occurred_at)}`",
       "response": "`L(AdminCaseEvent)` — 200",
       "guardsAndTraceability": "separate explicit staff event grant; restricted notes; FR-WEB-SS06; FR-MOB-SS03; CS-01",
-      "sourceLine": 554
+      "sourceLine": 555
     },
     {
       "operationId": "F12-API-009",
@@ -2727,7 +2742,7 @@
       "request": "`{event:enum(assign,review,await_customer,await_internal,contact,resolve,close,review_requested),assigned_admin_id?:id&#124;null,customer_message?:text&#124;null,internal_note?:text&#124;null,reason:s500,linked_action_type?:enum(order_cancellation,return_case,refund)&#124;null,linked_action_id?:id&#124;null,evidence_id?:evidence&#124;null}`",
       "response": "`AdminCase` — 200",
       "guardsAndTraceability": "CS-01 gate for assignment/closure/reopen/escalation; append events; linked action verified same order, no finance/stock operation; FR-WEB-SS06; FR-MOB-SS03; CS-01",
-      "sourceLine": 555
+      "sourceLine": 556
     },
     {
       "operationId": "F13-API-001",
@@ -2738,7 +2753,7 @@
       "request": "`{token:s4096,permission_state:enum(granted)}`",
       "response": "`Subscription` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "optional consent, secure token encrypted/fingerprint; rebind only verified device/owner, provider gate; FR-NTF-001; DEP-026",
-      "sourceLine": 561
+      "sourceLine": 562
     },
     {
       "operationId": "F13-API-002",
@@ -2749,7 +2764,7 @@
       "request": "`{}`",
       "response": "`Subscription` — 200",
       "guardsAndTraceability": "own subscription revoke; no notification requirement; never leak token; FR-NTF-001; DEP-026",
-      "sourceLine": 562
+      "sourceLine": 563
     },
     {
       "operationId": "F13-API-003",
@@ -2760,7 +2775,7 @@
       "request": "`{event_type?:s40,status?:enum(pending,processing,sent,failed,unknown),sort_by?:enum(id,sent_at)}`",
       "response": "`L(Notification)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-NTF-001/002/003; explicit operational grant",
-      "sourceLine": 563
+      "sourceLine": 564
     },
     {
       "operationId": "F13-API-004",
@@ -2771,7 +2786,7 @@
       "request": "`{sku_id?:id,alert_type?:s30,status?:enum(open,acknowledged,closed),sort_by?:enum(id,triggered_at)}`",
       "response": "`L(Alert)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-INV-004/005; DEP-027/030",
-      "sourceLine": 564
+      "sourceLine": 565
     },
     {
       "operationId": "F13-API-005",
@@ -2782,7 +2797,7 @@
       "request": "`{}`",
       "response": "`Alert` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-INV-004/005; DEP-027/030",
-      "sourceLine": 565
+      "sourceLine": 566
     },
     {
       "operationId": "F13-API-006",
@@ -2793,7 +2808,7 @@
       "request": "`{}`",
       "response": "`Alert` — 200",
       "guardsAndTraceability": "record actor/time only; no automatic PO/disposal or price changes; FR-INV-004/005",
-      "sourceLine": 566
+      "sourceLine": 567
     },
     {
       "operationId": "F13-API-007",
@@ -2804,7 +2819,7 @@
       "request": "`DecisionInput`",
       "response": "`Alert` — 200",
       "guardsAndTraceability": "verified condition resolved or approved manual dismissal with evidence; no inventory effects; FR-INV-004/005; DEP-027/030",
-      "sourceLine": 567
+      "sourceLine": 568
     },
     {
       "operationId": "F13-API-008",
@@ -2815,7 +2830,7 @@
       "request": "`{channel?:s40,sort_by?:enum(id,weekday)}`",
       "response": "`L(Hours)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-ORD-005",
-      "sourceLine": 568
+      "sourceLine": 569
     },
     {
       "operationId": "F13-API-009",
@@ -2826,7 +2841,7 @@
       "request": "`{}`",
       "response": "`Hours` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-ORD-005",
-      "sourceLine": 569
+      "sourceLine": 570
     },
     {
       "operationId": "F13-API-010",
@@ -2837,7 +2852,7 @@
       "request": "`{channel:s40,weekday:int,opens_at?:time&#124;null,closes_at?:time&#124;null,effective_from:date,effective_to?:date&#124;null,is_closed:bool}`",
       "response": "`Hours` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "weekday 1..7; check window/effective overlaps; publish hours only; does not block 24/7 checkout; FR-ORD-005",
-      "sourceLine": 570
+      "sourceLine": 571
     },
     {
       "operationId": "F13-API-011",
@@ -2848,7 +2863,7 @@
       "request": "`{channel?:s40,weekday?:int,opens_at?:time&#124;null,closes_at?:time&#124;null,effective_from?:date,effective_to?:date&#124;null,is_closed?:bool}`",
       "response": "`Hours` — 200",
       "guardsAndTraceability": "versioned schedule, no contradictory overlap; no checkout block; FR-ORD-005",
-      "sourceLine": 571
+      "sourceLine": 572
     },
     {
       "operationId": "F14-API-001",
@@ -2859,7 +2874,7 @@
       "request": "`{username:s120,password:s128}`",
       "response": "`AdminSession` — 200",
       "guardsAndTraceability": "named admin cookie guard only; regenerate; MFA finance not yet unlocked; no user enumeration; FR-AUD-001/004; PERM-21; DEP-018",
-      "sourceLine": 577
+      "sourceLine": 578
     },
     {
       "operationId": "F14-API-002",
@@ -2870,7 +2885,7 @@
       "request": "`{}`",
       "response": "`{revoked:bool}` — 200",
       "guardsAndTraceability": "revoke current admin session and MFA proof; FR-AUD-001",
-      "sourceLine": 578
+      "sourceLine": 579
     },
     {
       "operationId": "F14-API-003",
@@ -2881,7 +2896,7 @@
       "request": "`{}`",
       "response": "`AdminSession` — 200",
       "guardsAndTraceability": "current named admin only; effective grant checks server-side; no secrets; FR-AUD-001/004",
-      "sourceLine": 579
+      "sourceLine": 580
     },
     {
       "operationId": "F14-API-004",
@@ -2892,7 +2907,7 @@
       "request": "`{}`",
       "response": "`MfaChallenge` — 200",
       "guardsAndTraceability": "reserved until DEP-018; no finance until session verified; FR-AUD-001; DEP-018",
-      "sourceLine": 580
+      "sourceLine": 581
     },
     {
       "operationId": "F14-API-005",
@@ -2903,7 +2918,7 @@
       "request": "`{proof:s4096}`",
       "response": "`MfaProof` — 200",
       "guardsAndTraceability": "single-use challenge bound to actor+session, attempt cap, actual factor; gated format; FR-AUD-001; DEP-018",
-      "sourceLine": 581
+      "sourceLine": 582
     },
     {
       "operationId": "F14-API-006",
@@ -2914,7 +2929,7 @@
       "request": "`{proof:s4096}`",
       "response": "`MfaProof` — 200",
       "guardsAndTraceability": "reserved only; exact secret enrollment/recovery contract pending DEP-018, no generic fallback; FR-AUD-001; DEP-018",
-      "sourceLine": 582
+      "sourceLine": 583
     },
     {
       "operationId": "F14-API-007",
@@ -2925,7 +2940,7 @@
       "request": "`{status?:enum(active,disabled),search?:s100,sort_by?:enum(id,username)}`",
       "response": "`L(AdminUser)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-AUD-004; PERM-21",
-      "sourceLine": 583
+      "sourceLine": 584
     },
     {
       "operationId": "F14-API-008",
@@ -2936,7 +2951,7 @@
       "request": "`{}`",
       "response": "`AdminUser` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-AUD-004; PERM-21",
-      "sourceLine": 584
+      "sourceLine": 585
     },
     {
       "operationId": "F14-API-009",
@@ -2947,7 +2962,7 @@
       "request": "`{username:s120,display_name:s150,password:s128}`",
       "response": "`AdminUser` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "owner-controlled named user, no shared account, no default grants; secure initial credential workflow gated; FR-AUD-004; PERM-21; DEP-018",
-      "sourceLine": 585
+      "sourceLine": 586
     },
     {
       "operationId": "F14-API-010",
@@ -2958,7 +2973,7 @@
       "request": "`{display_name?:s150}`",
       "response": "`AdminUser` — 200",
       "guardsAndTraceability": "owner-controlled; no direct role/status/password change; FR-AUD-004; PERM-21",
-      "sourceLine": 586
+      "sourceLine": 587
     },
     {
       "operationId": "F14-API-011",
@@ -2969,7 +2984,7 @@
       "request": "`DecisionInput`",
       "response": "`AdminUser` — 200",
       "guardsAndTraceability": "owner-only, invalidate auth_version/sessions/tokens immediately; prevent lockout of last authorized owner; FR-AUD-004; PERM-21",
-      "sourceLine": 587
+      "sourceLine": 588
     },
     {
       "operationId": "F14-API-012",
@@ -2980,7 +2995,7 @@
       "request": "`{sort_by?:enum(id,code)}`",
       "response": "`L(Role)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-AUD-004; PERM-21",
-      "sourceLine": 588
+      "sourceLine": 589
     },
     {
       "operationId": "F14-API-013",
@@ -2991,7 +3006,7 @@
       "request": "`{role_ids:id[]0,reason:s500}`",
       "response": "`AdminUser` — 200",
       "guardsAndTraceability": "owner controlled approved role mapping; append grant/revoke, prevent last owner lockout, invalidate access immediately; no self privilege escalation; FR-AUD-004; PERM-21; DEP-018",
-      "sourceLine": 589
+      "sourceLine": 590
     },
     {
       "operationId": "F14-API-014",
@@ -3002,7 +3017,7 @@
       "request": "`{event_type?:s80,actor_admin_id?:id,subject_type?:s40,subject_id?:id,from?:date,to?:date,sort_by?:enum(id,occurred_at)}`",
       "response": "`L(Audit)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-AUD-002; PERM-20 (finance event requires F)",
-      "sourceLine": 590
+      "sourceLine": 591
     },
     {
       "operationId": "F14-API-015",
@@ -3013,7 +3028,7 @@
       "request": "`{}`",
       "response": "`Audit` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-AUD-002; PERM-20 (finance event requires F)",
-      "sourceLine": 591
+      "sourceLine": 592
     },
     {
       "operationId": "F14-API-016",
@@ -3024,7 +3039,7 @@
       "request": "`{subject_type?:s40,subject_id?:id,decision?:enum(approved,rejected),sort_by?:enum(id,decided_at),sort_direction?:enum(asc,desc),page?:int,per_page?:int}`",
       "response": "`L(Approval)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-AUD-004; scoped domain grant; finance subject F",
-      "sourceLine": 592,
+      "sourceLine": 593,
       "controlledSource": "development/F07_PO_APPROVALS_CONTROLLED_DELTA_PROPOSED.md"
     },
     {
@@ -3036,7 +3051,7 @@
       "request": "`{}`",
       "response": "`Approval` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-AUD-004; scoped domain grant; finance subject F",
-      "sourceLine": 593
+      "sourceLine": 594
     },
     {
       "operationId": "F14-API-018",
@@ -3047,7 +3062,7 @@
       "request": "`{from?:date,to?:date,status?:enum(open,completed,escalated),sort_by?:enum(id,review_date)}`",
       "response": "`L(SecurityReview)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; FR-AUD-002; PERM-20; DEP-038",
-      "sourceLine": 594
+      "sourceLine": 595
     },
     {
       "operationId": "F14-API-019",
@@ -3058,7 +3073,7 @@
       "request": "`{}`",
       "response": "`SecurityReview` — 200",
       "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-AUD-002; PERM-20; DEP-038",
-      "sourceLine": 595
+      "sourceLine": 596
     },
     {
       "operationId": "F14-API-020",
@@ -3069,7 +3084,7 @@
       "request": "`{review_date:date,notes?:text&#124;null,suspicious_event_id?:id&#124;null}`",
       "response": "`SecurityReview` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "daily review named reviewer; immediate escalation on suspicious event; no silent suppression; FR-AUD-002; PERM-20; DEP-038",
-      "sourceLine": 596
+      "sourceLine": 597
     },
     {
       "operationId": "F14-API-021",
@@ -3080,7 +3095,7 @@
       "request": "`{notes?:text&#124;null}`",
       "response": "`SecurityReview` — 200",
       "guardsAndTraceability": "actual review completion, unresolved suspicious event escalated; audit; FR-AUD-002; PERM-20; DEP-038",
-      "sourceLine": 597
+      "sourceLine": 598
     },
     {
       "operationId": "F14-API-022",
@@ -3091,7 +3106,7 @@
       "request": "`multipart {file:binary,document_type:s60,source_label?:s180&#124;null}`",
       "response": "`Evidence` — 201 (existing 200 if specified)",
       "guardsAndTraceability": "Scoped synthetic catalog_product_evidence upload only; explicit owner grant, private storage, allowlist and fail-closed scanner. Other evidence scopes remain under existing F gates and are unimplemented; no generic grant.",
-      "sourceLine": 598,
+      "sourceLine": 599,
       "controlledSource": "development/F02_DRAFT_CATALOG_DESIGN_PROPOSED.md"
     },
     {
@@ -3103,7 +3118,7 @@
       "request": "`{}`",
       "response": "`Evidence` — 200",
       "guardsAndTraceability": "Scoped synthetic catalog_product_evidence metadata read only; generic evidence access is not implemented.",
-      "sourceLine": 599,
+      "sourceLine": 600,
       "controlledSource": "development/F02_DRAFT_CATALOG_DESIGN_PROPOSED.md"
     },
     {
@@ -3115,7 +3130,7 @@
       "request": "`{}`",
       "response": "`binary` — 200",
       "guardsAndTraceability": "Scoped synthetic catalog_product_evidence private download only; per-request owner authorization and audit. Other evidence scopes retain existing financial/domain controls and remain unimplemented.",
-      "sourceLine": 600,
+      "sourceLine": 601,
       "controlledSource": "development/F02_DRAFT_CATALOG_DESIGN_PROPOSED.md"
     },
     {
@@ -3442,7 +3457,7 @@
       "guardsAndTraceability": "configured lawful zones only; DG-03, empty not fake coverage; FR-ACC-002; DG-03; public read by controlled delta, same method, path and response as the approved row",
       "disposition": "controlled",
       "controlledSource": "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md",
-      "sourceLine": 316
+      "sourceLine": 317
     },
     {
       "operationId": "F03-API-010",

@@ -23,7 +23,7 @@ INDEX = ROOT / "docs/architecture/api-operation-index.json"
 # Pinned so a file that loses or duplicates a route fails here instead of shrinking quietly. A
 # truncated routes file was the failure that produced this line: the guard counted fewer routes, the
 # ungranted list still matched, and every check stayed green.
-ROUTED_OPERATION_COUNT = 95
+ROUTED_OPERATION_COUNT = 97
 
 LANG_FILES = (ROOT / "backend/lang/en/api.php", ROOT / "backend/lang/ar/api.php")
 

@@ -197,6 +197,48 @@ final class F02PublishMySqlTest extends TestCase
         self::assertSame('draft', DB::table('skus')->where('public_id', $sku)->value('publication_status'));
     }
 
+    public function test_a_published_sku_cannot_have_its_price_cleared(): void
+    {
+        // The other half of the unpriced rule: a published SKU is on the shelf because it carries a
+        // price, so no admin write may take that price away, the way a published product cannot lose
+        // its last image (LAST_IMAGE_REQUIRED). No writer of `current_price` accepts a null today: the
+        // pilot price edit takes a money string, and a catalogue edit does not carry the field at all.
+        // This test is what holds that shape, so a writer added later that accepts a null fails here
+        // instead of quietly emptying a shelf price.
+        $this->owner();
+        $sku = $this->sku('published', '100.00');
+        // The pilot price edit reaches seeded rows only, so the row it edits carries the marker.
+        DB::table('skus')->where('public_id', $sku)->update(['seed_batch' => 'test-batch']);
+
+        foreach ([null, '', 'free'] as $price) {
+            $this->exchange('PATCH', self::BASE.'/prices/seed',
+                ['sku_id' => $sku, 'price' => $price, 'reason' => 'clearing the price'],
+                ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => '"sku-'.$sku.'-v1"'])
+                ->assertStatus(422);
+        }
+        self::assertSame('100.00', (string) DB::table('skus')->where('public_id', $sku)->value('current_price'));
+
+        // The same route accepts a real price on the same row, so the three refusals above are about
+        // the value and not about a route that cannot work at all.
+        $this->exchange('PATCH', self::BASE.'/prices/seed',
+            ['sku_id' => $sku, 'price' => '120.00', 'reason' => 'a price, not a clearing'],
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => '"sku-'.$sku.'-v1"'])->assertOk();
+        self::assertSame('120.00', (string) DB::table('skus')->where('public_id', $sku)->value('current_price'));
+
+        // A catalogue edit cannot carry a price at all: the field is not one of the operation's fields,
+        // so it is refused as a validation error on a draft and on a published SKU alike, before any
+        // state rule gets a say. Either way the price has no way out from this side.
+        // No Idempotency-Key on either call: F02-API-014 is not an idempotent operation and refuses the
+        // header outright, which would answer 400 and hide the field refusal this test is about.
+        foreach ([['draft', '50.00', 'v1'], ['published', '120.00', 'v2']] as [$state, $price, $version]) {
+            $row = $state === 'draft' ? $this->sku('draft', '50.00') : $sku;
+            $this->exchange('PATCH', self::BASE.'/skus/'.$row, ['current_price' => null],
+                ['HTTP_IF_MATCH' => '"sku-'.$row.'-'.$version.'"'])->assertStatus(422);
+            self::assertSame($price, (string) DB::table('skus')->where('public_id', $row)->value('current_price'),
+                'the '.$state.' row kept the price it had');
+        }
+    }
+
     public function test_a_draft_without_a_price_cannot_reach_review(): void
     {
         $this->owner();

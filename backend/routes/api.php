@@ -58,6 +58,8 @@ Route::middleware(AuthenticateCustomer::class)->group(function (): void {
     Route::get('orders/{orderId}', [CustomerOrderController::class, 'show'])->whereNumber('orderId')->name('F04-API-002');
     Route::post('orders/{orderId}/payment-proof', [CheckoutController::class, 'uploadProof'])
         ->whereNumber('orderId')->name('F03-API-009');
+    Route::post('orders/{orderId}/cancel', [CustomerOrderController::class, 'cancel'])
+        ->whereNumber('orderId')->name('F04-API-004');
 });
 
 // Local only: the page the launcher opens. It answers 404 outside local and testing.
@@ -78,6 +80,7 @@ Route::prefix('catalog')->controller(PublicCatalogController::class)->group(func
     Route::get('products/{id}', 'product')->whereNumber('id')->name('F02-API-028');
     Route::get('skus/{id}/images/{media}', 'image')->whereNumber('id')->whereNumber('media')
         ->name('F02-API-029');
+    Route::get('facets', 'facets')->name('F02-API-030');
 });
 
 if (app()->environment('testing') && config('admin_identity.enabled')) {

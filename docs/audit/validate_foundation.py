@@ -30,6 +30,8 @@ assert effective_source_rows == [tuple(row[column] for column in columns) for ro
                                  if "controlledSource" not in row]
 DECLARED_DELTAS = {
     "development/F02_PUBLIC_MEDIA_CONTROLLED_DELTA_PROPOSED.md": "DR-F02-MEDIA-001",
+    "development/F02_CATALOG_FACETS_CONTROLLED_DELTA_PROPOSED.md": "DR-F02-CATALOG-001",
+    "development/F04_BUYER_CANCEL_CONTROLLED_DELTA_PROPOSED.md": "DR-F04-CANCEL-001",
     "development/F14_TAX_SETTING_PROPOSED.md": "DR-PRC-PAY-001",
     "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md": "DR-PAY-COD-001",
 }
@@ -45,6 +47,8 @@ for record in records:
             "development/F14_TAX_SETTING_PROPOSED.md",
             "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md",
             "development/F02_PUBLIC_MEDIA_CONTROLLED_DELTA_PROPOSED.md",
+            "development/F02_CATALOG_FACETS_CONTROLLED_DELTA_PROPOSED.md",
+            "development/F04_BUYER_CANCEL_CONTROLLED_DELTA_PROPOSED.md",
         }
         overlay = (ROOT / "docs" / record["controlledSource"]).read_text(encoding="utf-8")
         if record["controlledSource"] == "development/IDENTITY-02_DESIGN.md":
@@ -94,7 +98,7 @@ unchecked = deltas_without_contract_table(index)
 assert unchecked == sorted(UNCHECKED_DELTAS), (
     f"the set of deltas without a contract table moved: {sorted(set(unchecked) ^ set(UNCHECKED_DELTAS))}"
 )
-assert len(rows) == len({row[0] for row in rows}) == len({row[1:3] for row in rows}) == 278
+assert len(rows) == len({row[0] for row in rows}) == len({row[1:3] for row in rows}) == 279
 assert len(list((ROOT / ".agents/rules").rglob("*.md"))) == 18
 assert len(list((ROOT / ".agents/skills").rglob("SKILL.md"))) == 21
 assert len(list((ROOT / ".agents/workflows").glob("*.md"))) == 15
@@ -137,4 +141,4 @@ print(f"OpenAPI design coverage: {len(defined)}/{len(records)} defined, {len(mis
 for operation_id, release_gates in sorted(defined.items()):
     if release_gates:
         print(f"BLOCKED release {operation_id}: {', '.join(release_gates)}")
-print("PASS: 278 source operations, 144 requirements and rules, 90 test references, agent catalog, foundation navigation, draft JSON")
+print("PASS: 279 source operations, 144 requirements and rules, 90 test references, agent catalog, foundation navigation, draft JSON")

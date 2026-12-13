@@ -35,6 +35,9 @@ export type BuyState = { kind: BuyKind; label: [string, string] };
  */
 /** What is on the shelf, which is not the same question as what he can do. */
 export function availability(row: Buyable): BuyState {
+  // Unreachable from the catalogue today: the listing and the grid only carry rows the shop can sell, so a
+  // `!is_purchasable` row cannot arrive from them. It is kept because it can fire the moment a price-on-request
+  // path exists, and because a cart line can still come back unpurchasable (SKU_UNPRICED, PRICE_CHANGED).
   if (!row.is_purchasable) {
     return { kind: "unavailable", label: ["Not available", "غير متاح"] };
   }
@@ -59,6 +62,9 @@ export function cartAction(row: Buyable): {
   kind: "add" | "blocked";
   label: [string, string];
 } {
+  // Unreachable from the catalogue today: the listing and the grid only carry rows the shop can sell, so a
+  // `!is_purchasable` row cannot arrive from them. It is kept because it can fire the moment a price-on-request
+  // path exists, and because a cart line can still come back unpurchasable (SKU_UNPRICED, PRICE_CHANGED).
   if (!row.is_purchasable) {
     return { kind: "blocked", label: ["Not available", "غير متاح"] };
   }
@@ -69,6 +75,9 @@ export function cartAction(row: Buyable): {
 }
 
 export function buyState(row: Buyable): BuyState {
+  // Unreachable from the catalogue today: the listing and the grid only carry rows the shop can sell, so a
+  // `!is_purchasable` row cannot arrive from them. It is kept because it can fire the moment a price-on-request
+  // path exists, and because a cart line can still come back unpurchasable (SKU_UNPRICED, PRICE_CHANGED).
   if (!row.is_purchasable) {
     return { kind: "unavailable", label: ["Not available", "غير متاح"] };
   }

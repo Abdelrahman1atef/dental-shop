@@ -250,6 +250,10 @@
     "F14-API-036": {
       "reason": "no grant migration names the code, and ProcurementEvidenceController::authorizeType refuses with 404",
       "slice": "F07 stage 01 procurement evidence: F07_STAGE_01_PREREQUISITES_PROPOSED.md"
+    },
+    "F04-API-004": {
+      "reason": "the route is authorized by the customer's own session, not by an admin role",
+      "slice": "none: not an admin operation, so no grant is owed"
     }
   }
 }
