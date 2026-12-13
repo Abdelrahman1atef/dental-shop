@@ -178,11 +178,15 @@ controlled delta here rather than by editing the baseline:
 | `reservations.lot_id` | becomes `NULL`-able, plus `sku_id BIGINT UNSIGNED NOT NULL` and `U(operation_key)` unchanged | a hold on an untracked SKU names the SKU and no lot |
 | `reservations` new index | `I(sku_id,status)` | the in-stock answer and the release both read by SKU |
 | `reservations.expires_at` | already in S01, and now written: placement plus fifteen minutes for an online order, `NULL` for cash | the approved window lives on the hold itself, so no order column has to carry a second meaning |
+| `receipt_lines.lot_id` | becomes `NULL`-able, unique key unchanged | a receipt for an untracked SKU has to record what arrived without naming a lot. MySQL reads a unique index as unconstrained for `NULL`s, so a tracked line is still one line per lot |
+| `stock_movements.lot_id` | becomes `NULL`-able | the arrival and QC movements for an untracked SKU name the SKU and no lot, the same shape as the hold they belong with |
 
 Both nullable-lot columns are a declared schema delta and need their own acceptance, like the `s40` narrowing and the
 `skus.seed_batch` column before them.
 
 The in-stock filter then answers in one shape for both kinds: `released_qty - reserved_qty`, summed over the SKU's
 balance rows, where an untracked SKU has exactly one and a tracked SKU has one per lot that is not blocked and not
-past its expiry. That is the predicate `PublicCatalogProjection` already uses, with the `lots` join becoming a left
-join and the blocked/expiry conditions applying only when `lot_id` is not null.
+past its expiry. That is the predicate `PublicCatalogProjection` already uses, with the blocked and expiry conditions
+applying only when `lot_id` is not null. As built, `applyInStock`, `applyProductsInStock` and the row projection answer
+it with a correlated subquery per SKU rather than a left join, because the filter runs before the page is cut and a
+join would multiply the rows it is counting.
