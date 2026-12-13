@@ -32,6 +32,24 @@ const optionValue = z.strictObject({
   sort_order: z.int(),
 });
 
+/**
+ * A public image: the identifier, the two alt lines and the site-rooted path the projection emits.
+ *
+ * The path is what the browser fetches; the alt lines are what a screen reader says. There is no
+ * primary flag, so the first entry of a list is the one a card shows.
+ */
+export const media = z.strictObject({
+  id,
+  alt_ar: z.string().max(255).nullable(),
+  alt_en: z.string().max(255).nullable(),
+  sort_order: z.int().min(0),
+  url: z
+    .string()
+    .regex(
+      /^\/api\/v1\/catalog\/skus\/[1-9][0-9]{0,19}\/images\/[1-9][0-9]{0,19}$/,
+    ),
+});
+
 export const sku = z.strictObject({
   id,
   sku_code: z.string().min(1).max(80),
@@ -52,24 +70,6 @@ export const sku = z.strictObject({
   eligibility_status: eligibility,
   option_values: z.array(optionValue).max(20),
   images: z.array(media).max(20),
-});
-
-/**
- * A public image: the identifier, the two alt lines and the site-rooted path the projection emits.
- *
- * The path is what the browser fetches; the alt lines are what a screen reader says. There is no
- * primary flag, so the first entry of a list is the one a card shows.
- */
-export const media = z.strictObject({
-  id,
-  alt_ar: z.string().max(255).nullable(),
-  alt_en: z.string().max(255).nullable(),
-  sort_order: z.int().min(0),
-  url: z
-    .string()
-    .regex(
-      /^\/api\/v1\/catalog\/skus\/[1-9][0-9]{0,19}\/images\/[1-9][0-9]{0,19}$/,
-    ),
 });
 
 export const product = z.strictObject({
