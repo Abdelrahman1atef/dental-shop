@@ -1,6 +1,7 @@
 import json
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -13,6 +14,7 @@ from source_lines import (  # noqa: E402
     contract_rows,
     contract_rows_in,
     deltas_without_contract_table,
+    rows_missing_from_delta,
     stale,
     unreferenced,
 )
@@ -98,6 +100,18 @@ class OperationSourceLineTests(unittest.TestCase):
         with self.assertRaises(ValueError) as raised:
             contract_rows_in(no_boundary, "development/TEST.md")
         self.assertIn("cell boundary", str(raised.exception))
+
+    def test_a_controlled_row_its_delta_forgets_fails(self):
+        # The delta has a table, so deltas_without_contract_table is satisfied, but the row
+        # this index entry points at is not in it and contract_drift skips it silently.
+        index = {"operations": [
+            {"operationId": "F99-API-001", "method": "GET", "path": "/x", "request": "`{}`",
+             "response": "`X` — 200", "controlledSource": "development/F99.md"},
+        ]}
+        with mock.patch("source_lines.contract_rows", return_value={}):
+            self.assertEqual(rows_missing_from_delta(index), ["F99-API-001"])
+        with mock.patch("source_lines.contract_rows", return_value={"F99-API-001": {"method": "GET"}}):
+            self.assertEqual(rows_missing_from_delta(index), [])
 
     def test_the_deltas_without_a_contract_table_are_pinned(self):
         # The list is the deltas still stating their contract in prose, and it is empty now

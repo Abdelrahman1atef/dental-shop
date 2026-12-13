@@ -217,6 +217,29 @@ def contract_rows(relative: str) -> dict[str, dict[str, str]]:
     return contract_rows_in((ROOT / "docs" / relative).read_text(encoding="utf-8-sig"), relative)
 
 
+def rows_missing_from_delta(index: dict) -> list[str]:
+    """Controlled rows whose delta has a table but no row for them.
+
+    `contract_drift` compares the rows a delta states and skips the rest, so a delta that
+    grows a table for one of its operations and forgets another reads as checked while
+    nothing compares the forgotten one. `deltas_without_contract_table` cannot see it
+    either: it only notices a delta with no table at all. This is the gap between
+    "checked" and "looks checked".
+    """
+    cache: dict[str, dict[str, dict[str, str]]] = {}
+    missing = []
+    for record in index["operations"]:
+        source = record.get("controlledSource")
+        if source is None:
+            continue
+        if source not in cache:
+            cache[source] = contract_rows(source)
+        if record["operationId"] not in cache[source]:
+            missing.append(record["operationId"])
+
+    return missing
+
+
 def contract_drift(index: dict) -> list[tuple[str, str, str, str]]:
     """Rows whose stated contract the index contradicts.
 
