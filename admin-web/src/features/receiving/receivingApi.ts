@@ -50,6 +50,27 @@ const lot = z
       .optional(),
   })
   .passthrough();
+/**
+ * One movement row, as S02's `Movement` states it.
+ *
+ * The deltas arrive as integer-strings, not numbers: they are signed BIGINTs and a JSON float cannot carry
+ * the whole range, so the client keeps them as strings and only formats them for display.
+ */
+const movement = z.object({
+  id,
+  lot_id: id,
+  sku_id: id,
+  movement_type: z.string(),
+  released_delta: z.string(),
+  quarantine_delta: z.string(),
+  blocked_delta: z.string(),
+  source_type: z.string(),
+  source_id: id,
+  occurred_at: z.iso.datetime(),
+  reason: z.string().nullable(),
+});
+export type Movement = z.infer<typeof movement>;
+
 const qcSummary = z.object({
   accepted_qty: z.number().int().nonnegative(),
   rejected_qty: z.number().int().nonnegative(),
@@ -182,6 +203,8 @@ export const receivingApi = {
       success(lot.passthrough()),
       { signal },
     ),
+  movements: (query: Record<string, string | number>, signal?: AbortSignal) =>
+    api.list("/admin/stock-movements", paginated(movement), { query, signal }),
   receipts: (query: Record<string, string | number>, signal?: AbortSignal) =>
     api.list("/admin/receipts", paginated(receipt), { query, signal }),
   receipt: (idValue: string, signal?: AbortSignal) =>

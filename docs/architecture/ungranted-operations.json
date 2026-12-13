@@ -77,15 +77,6 @@
       "reason": "the route is authorized by the customer's own session, not by an admin role",
       "slice": "none: not an admin operation, so no grant is owed"
     },
-    "F06-API-001": {
-      "reason": "the owner is refused on this F06 operation by PurchasingAuthorization, and the two preview staff roles carry this code instead; the operation is reachable, but not by the owner",
-      "slice": "no slice waits on it: the preview staff roles hold it today, and an owner-held F06 read is a role-model decision, not a missing seed",
-      "granted_to": "preview-inventory-maker, preview-stock-checker"
-    },
-    "F06-API-002": {
-      "reason": "no grant migration names the code, and PurchasingAuthorization refuses the owner on this F06 operation, so the operation answers 403 to the owner",
-      "slice": "F06 inventory and stock counts: F06_STAGE_02/03/04_PREREQUISITES_PROPOSED.md"
-    },
     "F06-API-008": {
       "reason": "no grant migration names the code, and PurchasingAuthorization refuses the owner on this F06 operation, so the operation answers 403 to the owner",
       "slice": "F06 inventory and stock counts: F06_STAGE_02/03/04_PREREQUISITES_PROPOSED.md"

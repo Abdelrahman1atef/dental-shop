@@ -66,6 +66,23 @@ final class InventoryProjection
                 'available_qty' => (bool) $row->blocked ? 0 : $released - (int) $row->reserved_qty]];
     }
 
+    /**
+     * One `stock_movements` row, as S02's `Movement` DTO states it.
+     *
+     * The deltas are integer-strings, not JSON numbers: they are signed BIGINTs whose range a JSON float
+     * cannot carry, and the DTO says so.
+     */
+    public function movement(object $row): array
+    {
+        return ['id' => (string) $row->id, 'lot_id' => (string) $row->lot_id, 'sku_id' => (string) $row->sku_id,
+            'movement_type' => (string) $row->movement_type,
+            'released_delta' => (string) $row->released_delta, 'quarantine_delta' => (string) $row->quarantine_delta,
+            'blocked_delta' => (string) $row->blocked_delta,
+            'source_type' => (string) $row->source_type, 'source_id' => (string) $row->source_id,
+            'occurred_at' => Carbon::parse($row->occurred_at, 'UTC')->format('Y-m-d\TH:i:s.u\Z'),
+            'reason' => $row->reason];
+    }
+
     public function lotRow(string $lotId): object
     {
         $row = DB::table('lots as l')->join('skus as s', 's.id', '=', 'l.sku_id')

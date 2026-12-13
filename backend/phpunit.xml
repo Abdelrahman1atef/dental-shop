@@ -48,6 +48,7 @@
             <file>tests/Feature/F03StorefrontTextMySqlTest.php</file>
             <file>tests/Feature/F04AdminOrderMySqlTest.php</file>
             <file>tests/Feature/F06CountMySqlTest.php</file>
+            <file>tests/Feature/F06StockMovementsReadMySqlTest.php</file>
             <file>tests/Feature/F07LandedCostMySqlTest.php</file>
             <file>tests/Feature/ProcurementQuotesMySqlTest.php</file>
             <file>tests/Feature/F10BundleMySqlTest.php</file>

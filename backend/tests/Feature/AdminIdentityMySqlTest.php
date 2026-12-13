@@ -1348,6 +1348,39 @@ final class AdminIdentityMySqlTest extends TestCase
         self::assertSame(1, DB::table('audit_events')->where('event_type', 'identity.role_code_grants_removed')->count());
     }
 
+    public function test_the_owner_inventory_reads_are_granted_revocable_and_read_only(): void
+    {
+        $this->owner();
+        self::assertSame([], array_values(array_diff(AdminIdentity::OWNER_INVENTORY_READ, $this->ownerCodes())),
+            'bootstrap() must grant the owner the inventory reads.');
+        // The reads he now holds, and one F06 operation he still does not: the boundary widened by exactly the
+        // three reads, so a lot cannot be unblocked through the same constant.
+        $this->exchange('GET', self::BASE.'/inventory/lots')->assertOk();
+        $this->exchange('GET', self::BASE.'/stock-movements')->assertOk();
+        $this->exchange('POST', self::BASE.'/inventory/lots/1/unblock', [])->assertNotFound();
+        $original = $this->ownerCodes();
+        $this->restoreOwnerCodes(array_values(array_diff($original, AdminIdentity::OWNER_INVENTORY_READ)));
+        self::assertSame([], array_values(array_intersect($this->ownerCodes(), AdminIdentity::OWNER_INVENTORY_READ)),
+            'The setup did not actually remove the codes.');
+        $refusal = $this->exchange('GET', self::BASE.'/inventory/lots')->assertForbidden();
+        self::assertSame('FORBIDDEN', $refusal->json('code'),
+            'The refusal must be the grant, not MFA or CSRF.');
+        $this->restoreOwnerCodes($original);
+        // The migration applies the same constant to an owner that predates the reads, is safe to re-run, and
+        // removes only what it added. It revokes his sessions, so the request checks above come first.
+        $this->restoreOwnerCodes(array_values(array_diff($this->ownerCodes(), AdminIdentity::OWNER_INVENTORY_READ)));
+        $migration = require database_path('migrations/2026_12_13_000033_grant_owner_inventory_reads.php');
+        $migration->up();
+        $migration->up();
+        self::assertSame([], array_values(array_diff(AdminIdentity::OWNER_INVENTORY_READ, $this->ownerCodes())));
+        self::assertSame(1, DB::table('audit_events')
+            ->where('event_type', 'identity.inventory_read_grants_seeded')->count());
+        $migration->down();
+        self::assertSame([], array_values(array_intersect(AdminIdentity::OWNER_INVENTORY_READ, $this->ownerCodes())));
+        self::assertSame(1, DB::table('audit_events')
+            ->where('event_type', 'identity.inventory_read_grants_removed')->count());
+    }
+
     public function test_staff_emergency_recovery_does_not_gain_owner_access(): void
     {
         $this->owner();
