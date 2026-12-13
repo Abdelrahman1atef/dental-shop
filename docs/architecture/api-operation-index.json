@@ -3467,7 +3467,7 @@
       "flags": "P; -",
       "request": "`{locale?:enum(ar,en)}`",
       "response": "`CustomerStorefrontText` — 200, `payment_options[].link` and `.qr` when set",
-      "guardsAndTraceability": "public read; CustomerStorefrontText: payment_options as an array of {code,name_ar,name_en,destination,instructions,link?,qr?} where qr is {mime_type,base64} and never a URL and refund_policy as a plain string; an option needing a destination with none is absent; his words unchanged; DR-REF-001, DR-CONTENT-001, DR-PAY-MANUAL-001",
+      "guardsAndTraceability": "public read; CustomerStorefrontText: payment_options as an array of {code,name_ar,name_en,destination,instructions,link?,qr?} where qr is {mime_type,base64} and never a URL and refund_policy as a plain string; an option needing a destination with none is absent; his words unchanged; content carries hero, trust, topbar and footer, with footer.address its own nullable field; popular carries mode plus the sellable cards, each with sku_public_id, sku_code, product_group_id, both names, brand, pack_variant, current_price, currency and image_url, filtered to published, priced and in stock and ordered by sales or by his pick; DR-REF-001, DR-CONTENT-001, DR-PAY-MANUAL-001",
       "disposition": "controlled",
       "controlledSource": "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md",
       "sourceLine": 75
