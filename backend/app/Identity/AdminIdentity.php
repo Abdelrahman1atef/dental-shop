@@ -55,7 +55,8 @@ final class AdminIdentity
      * same list.
      */
     public const PICKING = ['PERM-F05-PICK-READ', 'PERM-F05-PICK-WRITE',
-        'F05-API-001', 'F05-API-002', 'F05-API-003', 'F05-API-004', 'F05-API-005', 'F05-API-006'];
+        'F05-API-001', 'F05-API-002', 'F05-API-003', 'F05-API-004', 'F05-API-005', 'F05-API-006',
+        'F05-API-007', 'F05-API-008', 'F05-API-009'];
 
     /**
      * The distributor register and the bundle drafts, the two admin surfaces a shipped screen calls.

@@ -188,6 +188,9 @@ if (app()->environment('testing') && config('admin_identity.enabled')) {
         Route::post('picks/{id}/exceptions', 'recordException')->whereNumber('id')->name('F05-API-004');
         Route::post('picks/{id}/reversals', 'recordReversal')->whereNumber('id')->name('F05-API-005');
         Route::post('picks/{id}/allocations', 'recordAllocation')->whereNumber('id')->name('F05-API-006');
+        Route::post('picks/{id}/pack', 'recordPack')->whereNumber('id')->name('F05-API-007');
+        Route::post('picks/{id}/validate', 'recordValidate')->whereNumber('id')->name('F05-API-008');
+        Route::post('orders/{id}/dispatch', 'dispatch')->whereNumber('id')->name('F05-API-009');
     });
     Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(ReceivingCommandController::class)->group(function (): void {
         Route::post('receipts', 'receive')->name('F06-API-006');

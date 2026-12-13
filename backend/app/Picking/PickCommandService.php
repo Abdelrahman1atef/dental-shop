@@ -269,6 +269,211 @@ final class PickCommandService
     }
 
     /**
+     * F05-API-007: pack a pick whose every line is allocated and matches the hold it names.
+     *
+     * Packing is the claim that the box holds the order. It is refused while anything is unresolved, because a packed
+     * pick that is missing a line is a box the owner believes is complete.
+     *
+     * @param  array{pick_id: string}  $input
+     * @return array{body: array, status: int, etag: string, result_id: string}
+     */
+    public function pack(array $input, string $etag, string $key, string $actorId, string $requestId): array
+    {
+        return app(IdempotencyGuard::class)->run('admin:'.$actorId, 'F05-API-007', $key,
+            ['input' => $input, 'etag' => $etag], 'pick',
+            fn (): array => $this->writePack($input, $etag, $actorId, $requestId));
+    }
+
+    /**
+     * @param  array{pick_id: string}  $input
+     * @return array{body: array, status: int, etag: string, result_id: string}
+     */
+    private function writePack(array $input, string $etag, string $actorId, string $requestId): array
+    {
+        $pick = $this->lockedPick($input['pick_id'] ?? null, $etag);
+        if ((string) $pick->status !== 'picking') {
+            $this->error(409, 'INVALID_STATE_TRANSITION');
+        }
+        $this->assertComplete($pick);
+        DB::table('picks')->where('id', $pick->id)->update(['status' => 'packed', 'packed_at' => now(),
+            'version' => (int) $pick->version + 1, 'updated_at' => now()]);
+        // The order moves to `packed` here and stays there through validation: the approved order states have no
+        // `validated`, and inventing one would be a state no contract row mentions.
+        DB::table('orders')->where('id', $pick->order_id)->update(['order_state' => 'packed',
+            'version' => DB::raw('version + 1'), 'updated_at' => now()]);
+        $this->audit($actorId, 'picking.pick_packed', (string) $pick->id, $requestId, ['order_id' => (string) $pick->order_id]);
+
+        return $this->answer((string) $pick->id);
+    }
+
+    /**
+     * F05-API-008: validate a packed pick. The reason is the record of who said the box was right.
+     *
+     * @param  array{pick_id: string, reason: string, evidence_id: ?string}  $input
+     * @return array{body: array, status: int, etag: string, result_id: string}
+     */
+    public function validatePick(array $input, string $etag, string $key, string $actorId, string $requestId): array
+    {
+        return app(IdempotencyGuard::class)->run('admin:'.$actorId, 'F05-API-008', $key,
+            ['input' => $input, 'etag' => $etag], 'pick',
+            fn (): array => $this->writeValidation($input, $etag, $actorId, $requestId));
+    }
+
+    /**
+     * @param  array{pick_id: string, reason: string, evidence_id: ?string}  $input
+     * @return array{body: array, status: int, etag: string, result_id: string}
+     */
+    private function writeValidation(array $input, string $etag, string $actorId, string $requestId): array
+    {
+        $pick = $this->lockedPick($input['pick_id'] ?? null, $etag);
+        if ((string) $pick->status !== 'packed') {
+            $this->error(409, 'INVALID_STATE_TRANSITION');
+        }
+        $this->assertEvidence($input['evidence_id']);
+        DB::table('picks')->where('id', $pick->id)->update(['status' => 'validated', 'validated_at' => now(),
+            'version' => (int) $pick->version + 1, 'updated_at' => now()]);
+        $this->audit($actorId, 'picking.pick_validated', (string) $pick->id, $requestId,
+            ['reason' => $input['reason'], 'evidence_id' => $input['evidence_id']]);
+
+        return $this->answer((string) $pick->id);
+    }
+
+    /**
+     * Every line of the pick is allocated, matches its hold, and nothing is paused.
+     *
+     * A pick with an outstanding exception is not packed: the box would claim a completeness that the exception says it
+     * does not have. A hold whose allocated quantity differs from the reservation is the same problem seen from the
+     * other side.
+     */
+    private function assertComplete(object $pick): void
+    {
+        $allocatedIds = DB::table('pick_pack_lines')->where('pick_id', $pick->id)->where('status', 'allocated')->select('id');
+        if (DB::table('pick_exceptions')->where('pick_id', $pick->id)->whereIn('pick_pack_line_id', $allocatedIds)->exists()) {
+            $this->error(409, 'INVALID_STATE_TRANSITION');
+        }
+        $reservations = DB::table('reservations')->where('order_id', $pick->order_id)->where('status', 'held')
+            ->orderBy('id')->get();
+        if ($reservations->isEmpty()) {
+            // Nothing is held any more: the sweep gave the stock back, and there is nothing left to pack.
+            $this->error(409, 'HOLD_EXPIRED');
+        }
+        foreach ($reservations as $reservation) {
+            $allocated = (int) DB::table('pick_pack_lines')->where('pick_id', $pick->id)
+                ->where('reservation_id', $reservation->id)->where('status', 'allocated')->sum('quantity');
+            if ($allocated !== (int) $reservation->quantity) {
+                $this->error(409, 'INVALID_STATE_TRANSITION');
+            }
+        }
+    }
+
+    /**
+     * F05-API-009: hand the order over and take the units off the shelf.
+     *
+     * One transaction in the documented lock order: the order row, then the reservations by id ascending, then the
+     * balance rows in the order `eligibleBalances()` takes them. Every hold must still be `held`; `expires_at` is not
+     * read here, because a lapse is decided by the sweep and nowhere else, and an online order paid at minute three and
+     * handed over at minute twenty is the ordinary case.
+     *
+     * @param  array{order_id: string, carrier_code: string, carrier_reference: string, handover_at: string, evidence_id: string}  $input
+     * @return array{body: array, status: int, etag: string, result_id: string}
+     */
+    public function dispatch(array $input, string $etag, string $key, string $actorId, string $requestId): array
+    {
+        return app(IdempotencyGuard::class)->run('admin:'.$actorId, 'F05-API-009', $key,
+            ['input' => $input, 'etag' => $etag], 'shipment',
+            fn (): array => $this->writeDispatch($input, $etag, $actorId, $requestId));
+    }
+
+    /**
+     * @param  array{order_id: string, carrier_code: string, carrier_reference: string, handover_at: string, evidence_id: string}  $input
+     * @return array{body: array, status: int, etag: string, result_id: string}
+     */
+    private function writeDispatch(array $input, string $etag, string $actorId, string $requestId): array
+    {
+        $order = DB::table('orders')->where('id', $input['order_id'])->lockForUpdate()->first();
+        abort_unless($order, 404);
+        if (! hash_equals(AdminOrderProjection::etag($order), $etag)) {
+            $this->error(412, 'VERSION_CONFLICT');
+        }
+        if ((string) $order->order_state !== 'packed') {
+            $this->error(409, 'INVALID_STATE_TRANSITION');
+        }
+        $pick = DB::table('picks')->where('order_id', $order->id)->first();
+        // Dispatch requires a validated pick: packing alone is the claim that the box is right, validation is the
+        // record that somebody said so.
+        if ($pick === null || (string) $pick->status !== 'validated') {
+            $this->error(409, 'INVALID_STATE_TRANSITION');
+        }
+        $this->assertEvidence($input['evidence_id']);
+
+        $reservations = DB::table('reservations')->where('order_id', $order->id)->orderBy('id')->lockForUpdate()->get();
+        if ($reservations->isEmpty()) {
+            $this->error(409, 'HOLD_EXPIRED');
+        }
+        foreach ($reservations as $reservation) {
+            if ((string) $reservation->status !== 'held') {
+                $this->error(409, 'HOLD_EXPIRED');
+            }
+        }
+        // The handover is the whole order: a partial one leaves a reservation behind and a shipment that claims more
+        // than it carried.
+        $allocated = (int) DB::table('pick_pack_lines')->where('pick_id', $pick->id)->where('status', 'allocated')->sum('quantity');
+        $held = (int) $reservations->sum('quantity');
+        if ($allocated !== $held) {
+            $this->error(409, 'INVALID_STATE_TRANSITION');
+        }
+
+        DB::table('shipments')->insert(['created_at' => now(), 'order_id' => (string) $order->id,
+            'carrier_code' => $input['carrier_code'], 'carrier_reference' => $input['carrier_reference'],
+            'handover_at' => $input['handover_at'], 'evidence_id' => $input['evidence_id'],
+            'dispatched_by' => $actorId, 'operation_key' => 'F05-009:'.$order->id]);
+        $shipmentId = (string) DB::scalar('SELECT CAST(LAST_INSERT_ID() AS CHAR)');
+
+        foreach ($reservations as $reservation) {
+            $this->consume($reservation, $shipmentId, $actorId);
+            DB::table('reservations')->where('id', $reservation->id)->update(['status' => 'consumed',
+                'consumed_at' => now(), 'updated_at' => now()]);
+        }
+        DB::table('orders')->where('id', $order->id)->update(['order_state' => 'handed_to_carrier',
+            'delivery_state' => 'handed_over', 'version' => (int) $order->version + 1, 'updated_at' => now()]);
+        $this->audit($actorId, 'dispatch.handed_over', (string) $order->id, $requestId,
+            ['shipment_id' => $shipmentId, 'reservations' => count($reservations)]);
+
+        $shipment = DB::table('shipments')->where('id', $shipmentId)->first();
+        $fresh = DB::table('orders')->where('id', $order->id)->first();
+
+        return ['body' => ['status' => true, 'message' => '', 'data' => ShipmentProjection::detail($shipment)],
+            'status' => 200, 'etag' => AdminOrderProjection::etag($fresh), 'result_id' => $shipmentId];
+    }
+
+    /**
+     * Take one reservation's units off the shelf: the balance counters down, and one ledger row.
+     *
+     * The balance row is locked in the order `eligibleBalances()` takes them, so a dispatch and a placement cannot hold
+     * the same two lots in opposite orders.
+     */
+    private function consume(object $reservation, string $shipmentId, string $actorId): void
+    {
+        $balance = DB::table('stock_balances')->where('sku_id', $reservation->sku_id)
+            ->where('lot_id', $reservation->lot_id)
+            ->orderBy('lot_id')->orderBy('id')->lockForUpdate()->first();
+        abort_unless($balance !== null, 409);
+        $quantity = (int) $reservation->quantity;
+        if ((int) $balance->released_qty < $quantity || (int) $balance->reserved_qty < $quantity) {
+            $this->error(409, 'ALLOCATION_EXCEEDED');
+        }
+        DB::table('stock_balances')->where('id', $balance->id)->update([
+            'released_qty' => DB::raw('released_qty - '.$quantity),
+            'reserved_qty' => DB::raw('reserved_qty - '.$quantity),
+            'version' => DB::raw('version + 1'), 'updated_at' => now()]);
+        DB::table('stock_movements')->insert(['created_at' => now(), 'lot_id' => $reservation->lot_id,
+            'sku_id' => $reservation->sku_id, 'movement_type' => 'dispatch_handover', 'released_delta' => -$quantity,
+            'quarantine_delta' => 0, 'blocked_delta' => 0, 'source_type' => 'shipment', 'source_id' => $shipmentId,
+            'operation_key' => 'F05-009:'.$shipmentId.':'.$reservation->id, 'actor_admin_id' => $actorId,
+            'occurred_at' => now(), 'reason' => null]);
+    }
+
+    /**
      * Evidence the caller names has to exist before it is referenced.
      *
      * Without this the foreign key raises a QueryException and the caller gets a 500 for what is a missing input, which
