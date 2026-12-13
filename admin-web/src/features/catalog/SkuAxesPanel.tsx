@@ -3,14 +3,52 @@ import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
 import { catalogApi, type OptionValue, type Sku } from "./catalogApi";
 
-const emptyRow = (index: number): OptionValue => ({
+/**
+ * A row as it is being edited: the sort order is text until it is a number.
+ *
+ * Keeping the typed text means a typo stays in the field and blocks the save,
+ * instead of silently becoming 0 and reordering the axes behind the editor.
+ */
+type AxisRow = Omit<OptionValue, "sort_order"> & { sort_order: string };
+
+const TEXT_FIELDS = [
+  "option_code",
+  "option_name_ar",
+  "option_name_en",
+  "value_ar",
+  "value_en",
+] as const;
+
+const emptyRow = (index: number): AxisRow => ({
   option_code: "",
   option_name_ar: "",
   option_name_en: "",
   value_ar: "",
   value_en: "",
-  sort_order: index,
+  sort_order: String(index),
 });
+
+const asRow = (value: OptionValue): AxisRow => ({
+  ...value,
+  sort_order: String(value.sort_order),
+});
+
+/**
+ * Field by field in a fixed order, not by serialising: a row whose fields
+ * arrive in a different order is the same row, and serialising would call it an
+ * edit and offer a save that changes nothing.
+ */
+function sameAxes(rows: AxisRow[], stored: OptionValue[]): boolean {
+  if (rows.length !== stored.length) return false;
+  return rows.every((row, index) => {
+    const other = stored[index];
+    if (other === undefined) return false;
+    return (
+      row.sort_order === String(other.sort_order) &&
+      TEXT_FIELDS.every((field) => row[field] === other[field])
+    );
+  });
+}
 
 /**
  * The axes a product is sold on (F02-API-014's `option_values`).
@@ -34,35 +72,33 @@ export function SkuAxesPanel({
   // rather than through the translation catalogue, like the rest of the screen.
   const t = (en: string, arabic: string) =>
     i18n.resolvedLanguage === "ar" ? arabic : en;
-  const [rows, setRows] = useState<OptionValue[]>(sku.option_values);
+  const [rows, setRows] = useState<AxisRow[]>(() =>
+    sku.option_values.map(asRow),
+  );
   const [tag, setTag] = useState(etag);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
   const complete = rows.every(
     (row) =>
-      row.option_code.trim() !== "" &&
-      row.option_name_ar.trim() !== "" &&
-      row.option_name_en.trim() !== "" &&
-      row.value_ar.trim() !== "" &&
-      row.value_en.trim() !== "",
+      TEXT_FIELDS.every((field) => row[field].trim() !== "") &&
+      /^\d+$/.test(row.sort_order),
   );
   const unique =
     new Set(rows.map((row) => row.option_code.trim())).size === rows.length;
-  const changed = JSON.stringify(rows) !== JSON.stringify(sku.option_values);
+  const changed = !sameAxes(rows, sku.option_values);
 
-  const change = (index: number, field: keyof OptionValue, value: string) => {
+  const change = (index: number, field: keyof AxisRow, value: string) => {
     setRows((current) =>
       current.map((row, position) =>
-        position === index
-          ? {
-              ...row,
-              [field]: field === "sort_order" ? Number(value) || 0 : value,
-            }
-          : row,
+        position === index ? { ...row, [field]: value } : row,
       ),
     );
   };
+
+  // Only ever called for complete rows, so every order is a number here.
+  const asValues = (edited: AxisRow[]): OptionValue[] =>
+    edited.map((row) => ({ ...row, sort_order: Number(row.sort_order) }));
 
   const save = async (optionValues: OptionValue[]) => {
     if (busy) return;
@@ -71,7 +107,7 @@ export function SkuAxesPanel({
     try {
       const result = await catalogApi.updateSkuAxes(sku.id, optionValues, tag);
       setTag(result.etag ?? tag);
-      setRows(result.body.data.option_values);
+      setRows(result.body.data.option_values.map(asRow));
       await onSaved();
       setMessage(t("Axes saved.", "تم حفظ المحاور."));
     } catch (cause) {
@@ -125,16 +161,7 @@ export function SkuAxesPanel({
           <tbody>
             {rows.map((row, index) => (
               <tr key={`${row.option_code}-${index}`}>
-                {(
-                  [
-                    "option_code",
-                    "option_name_ar",
-                    "option_name_en",
-                    "value_ar",
-                    "value_en",
-                    "sort_order",
-                  ] as const
-                ).map((field) => (
+                {([...TEXT_FIELDS, "sort_order"] as const).map((field) => (
                   <td key={field}>
                     <label
                       className="sr-only"
@@ -185,7 +212,7 @@ export function SkuAxesPanel({
         <button
           type="button"
           disabled={busy || !changed || !complete || !unique}
-          onClick={() => void save(rows)}
+          onClick={() => void save(asValues(rows))}
           className="rounded bg-blue-700 px-3 py-2 text-white disabled:opacity-50"
         >
           {t("Save axes", "حفظ المحاور")}
@@ -196,6 +223,14 @@ export function SkuAxesPanel({
           </button>
         )}
       </div>
+      {rows.some((row) => !/^\d+$/.test(row.sort_order)) && (
+        <p role="status" className="text-sm">
+          {t(
+            "The order has to be a whole number.",
+            "الترتيب يجب أن يكون رقمًا صحيحًا.",
+          )}
+        </p>
+      )}
       {rows.length > 0 && !unique && (
         <p role="status" className="text-sm">
           {t(
