@@ -108,8 +108,26 @@ final class F04AdminOrderMySqlTest extends TestCase
         self::assertSame('confirmed', $confirmed->json('data.order_state'));
         self::assertNotNull($confirmed->json('data.confirmed_at'));
         self::assertSame(2, $confirmed->json('data.version'));
+        // Confirming a transfer order is the verification of the money, so the payment
+        // state has to say paid; otherwise it reads pending for the life of the order
+        // (DR-F04-CANCEL-001).
+        self::assertSame('paid', $confirmed->json('data.payment_state'));
+        self::assertSame('paid', DB::table('orders')->where('id', $orderId)->value('payment_state'));
         self::assertSame(1, DB::table('audit_events')->where('event_type', 'orders.confirmed')
             ->where('subject_id', $orderId)->count());
+    }
+
+    public function test_confirming_a_cash_order_leaves_the_payment_unpaid(): void
+    {
+        // The money arrives at the door, so confirming the order cannot claim it did.
+        $orderId = $this->order('created', 'unpaid', 'cod');
+        $this->login($this->ownerGrants(), true);
+
+        $confirmed = $this->command('/orders/'.$orderId.'/confirm', (string) Str::uuid())->assertOk();
+
+        self::assertSame('confirmed', $confirmed->json('data.order_state'));
+        self::assertSame('unpaid', $confirmed->json('data.payment_state'));
+        self::assertSame('unpaid', DB::table('orders')->where('id', $orderId)->value('payment_state'));
     }
 
     public function test_confirming_twice_with_a_new_key_is_refused(): void
