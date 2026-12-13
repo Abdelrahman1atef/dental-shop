@@ -30,9 +30,9 @@ final class F14AdminSurfaceProductionTest extends TestCase
         // that it is refused at all - a route that answered 200 to an anonymous read would be the hole this case exists
         // to catch.
         self::assertSame(404, $probe['admin_status']['status'],
-            'An anonymous read of the admin identity surface must be refused, not answered.');
+            'An anonymous read of the admin identity surface must be refused, not answered. Probe: '.json_encode($probe));
         self::assertSame(422, $probe['admin_login_status']['status'],
-            'A login body that does not parse is a validation refusal, not an authentication one.');
+            'A login body that does not parse is a validation refusal, not an authentication one. Probe: '.json_encode($probe));
         self::assertSame(200, $probe['health_status']['status'], 'The application itself stays up.');
     }
 
