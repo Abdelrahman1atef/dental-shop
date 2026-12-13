@@ -163,7 +163,8 @@ final class F04CustomerOrderReadMySqlTest extends TestCase
 
     public function test_a_cancelled_order_cannot_be_cancelled_again_under_a_fresh_key(): void
     {
-        $order = $this->order($this->customerId, 'ORD-CANCEL-10', ['order_state' => 'created']);
+        $order = $this->order($this->customerId, 'ORD-CANCEL-10', [
+            'order_state' => 'created', 'self_cancel_until' => now()->addMinutes(10)]);
         $this->cancel($order, 1)->assertOk();
         // Cancellation is terminal, and a new key is a new request: it must not reopen or re-cancel.
         $this->cancel($order, 2)->assertStatus(409)->assertJsonPath('code', 'INVALID_STATE_TRANSITION');
@@ -209,7 +210,8 @@ final class F04CustomerOrderReadMySqlTest extends TestCase
 
     public function test_the_same_key_does_not_cancel_twice(): void
     {
-        $order = $this->order($this->customerId, 'ORD-CANCEL-7', ['order_state' => 'created']);
+        $order = $this->order($this->customerId, 'ORD-CANCEL-7', [
+            'order_state' => 'created', 'self_cancel_until' => now()->addMinutes(10)]);
         $key = (string) Str::uuid();
 
         $first = $this->cancel($order, 1, [], $key)->assertOk();
