@@ -46,7 +46,7 @@ export function imageSource(value: string): string | null {
 }
 
 /** The images a page can actually show, in the order the server sent them. */
-const loadable = (rows: { url: string }[]) =>
+const loadable = <T extends { url: string }>(rows: T[]): T[] =>
   rows.filter((row) => imageSource(row.url) !== null);
 
 /**

@@ -93,7 +93,8 @@ const detail: ProductDetail = {
   price_from: "175.00",
   price_to: "185.00",
   variant_count: 3,
-  images: [],
+  pack_variants: ["علبة 100 / box of 100"],
+  images: [] as ProductDetail["images"],
   variants,
 };
 
