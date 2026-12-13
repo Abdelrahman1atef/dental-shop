@@ -131,6 +131,10 @@ export const checkoutApi = {
       cart_version: number;
       quote_token: string;
       payment_method: "cod" | "online";
+      // The rail the buyer picked (instapay, vodafone_cash, cash_on_delivery).
+      // `payment_method` says which pair it belongs to; this says which one, so
+      // the order can record what the money is meant to arrive through.
+      payment_option: string;
       address: CheckoutAddress;
     },
     key: string,

@@ -321,6 +321,7 @@ it("places the order with the quote it showed, and clears the address draft", as
     cart_version: 3,
     quote_token: "quote-1",
     payment_method: "online",
+    payment_option: "instapay",
     address: { region_code: "DK" },
   });
   expect(key).toMatch(/^[0-9a-f-]{36}$/i);
@@ -487,4 +488,44 @@ it("says a stale review is stale instead of blaming the address", async () => {
   expect(alert.textContent).not.toMatch(/address/i);
   // The stale review is dropped, so the buyer has to review again before placing.
   expect(screen.queryByRole("button", { name: /place the order/i })).toBeNull();
+});
+
+it("tells the buyer to check the address when the shop refuses it without a code", async () => {
+  await english();
+  vi.spyOn(checkoutApi, "preview").mockResolvedValue(preview() as never);
+  // The controller answers a bad address with a bare 422 and no code today.
+  vi.spyOn(checkoutApi, "place").mockRejectedValue(
+    new ApiError("http", "POST", 422),
+  );
+  renderPage(true);
+  await fillAddress();
+
+  fireEvent.click(screen.getByRole("button", { name: /review the order/i }));
+  await screen.findByTestId("preview-total");
+  fireEvent.click(screen.getByRole("button", { name: /place the order/i }));
+
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toMatch(/check it and try again/i);
+});
+
+it("sends the rail the buyer picked, not a fixed one", async () => {
+  await english();
+  vi.spyOn(checkoutApi, "preview").mockResolvedValue(preview() as never);
+  const place = vi.spyOn(checkoutApi, "place").mockResolvedValue({
+    status: 201,
+    body: { status: true, message: "", data: { order: placed, payment: null } },
+  } as never);
+  renderPage(true);
+  await fillAddress();
+
+  fireEvent.click(screen.getByRole("radio", { name: /cash on delivery/i }));
+  fireEvent.click(screen.getByRole("button", { name: /review the order/i }));
+  await screen.findByTestId("preview-total");
+  fireEvent.click(screen.getByRole("button", { name: /place the order/i }));
+  await screen.findByTestId("placed-number");
+
+  expect(place.mock.calls[0]?.[0]).toMatchObject({
+    payment_method: "cod",
+    payment_option: "cash_on_delivery",
+  });
 });
