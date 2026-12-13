@@ -18,6 +18,7 @@ use App\Inventory\LandedCostController;
 use App\Inventory\ReceivingCommandController;
 use App\Inventory\ReceivingReadController;
 use App\Orders\AdminOrderController;
+use App\Orders\CustomerOrderController;
 use App\Pricing\BundleController;
 use App\Purchasing\DistributorController;
 use App\Purchasing\DistributorQuoteController;
@@ -48,6 +49,8 @@ Route::middleware(AuthenticateCustomer::class)->group(function (): void {
     });
     Route::post('checkout/preview', [CheckoutController::class, 'preview'])->name('F03-API-007');
     Route::post('orders', [CheckoutController::class, 'place'])->name('F03-API-008');
+    Route::get('orders', [CustomerOrderController::class, 'index'])->name('F04-API-001');
+    Route::get('orders/{orderId}', [CustomerOrderController::class, 'show'])->whereNumber('orderId')->name('F04-API-002');
     Route::post('orders/{orderId}/payment-proof', [CheckoutController::class, 'uploadProof'])
         ->whereNumber('orderId')->name('F03-API-009');
 });
