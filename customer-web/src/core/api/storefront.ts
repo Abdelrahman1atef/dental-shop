@@ -26,6 +26,23 @@ const categoryRow = z.object({
   name_en: z.string(),
 });
 
+/**
+ * The four fields a code lookup needs to name an item: enough to add it to a list he
+ * curates, and nothing else. Narrow on purpose, like the frame's own schemas: the
+ * catalogue feature owns the full projection, and a core read that mirrored it would
+ * be a second copy to keep in step.
+ */
+const skuByCodeRow = z.object({
+  id: z.string(),
+  sku_code: z.string(),
+  name_ar: z.string(),
+  name_en: z.string(),
+  publication_status: z.string(),
+  current_price: z.string().nullable(),
+});
+
+export type ShellSku = z.infer<typeof skuByCodeRow>;
+
 export type ShellText = z.infer<typeof frame>["content"];
 export type ShellCategory = z.infer<typeof categoryRow>;
 
@@ -37,6 +54,16 @@ export const storefrontFrameApi = {
     // failing loudly. This was that bug, and the bar was missing from every screen.
     api.get("/checkout/storefront-text", success(frame), {
       query: { locale },
+      signal,
+    }),
+  /**
+   * One SKU by the code printed on the box. F02-API-002 matches `code` exactly and
+   * case-insensitively, so the caller still checks the code it got back: the endpoint
+   * would otherwise answer a near miss with the wrong item.
+   */
+  skuByCode: (code: string, signal?: AbortSignal) =>
+    api.list("/catalog/skus", paginated(skuByCodeRow), {
+      query: { code, per_page: 1, page: 1 },
       signal,
     }),
   categories: (signal?: AbortSignal) =>

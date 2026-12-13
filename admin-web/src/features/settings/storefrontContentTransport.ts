@@ -1,4 +1,4 @@
-import { catalogApi } from "../catalog/catalogApi";
+import { storefrontCatalogApi } from "@/core/api/storefront";
 import { settingsApi, type PaymentOption } from "./settingsApi";
 import type {
   ContentRead,
@@ -184,7 +184,10 @@ export const storefrontContentTransport: ContentTransport = {
    * "POP-12" would otherwise add the wrong item to a row he curated.
    */
   findSku: async (code) => {
-    const result = await catalogApi.skus({ search: code, per_page: 10 });
+    // A core read rather than the catalogue feature's: a settings screen may not
+    // import another feature (ARCH-WEB-003), and the lookup needs four fields, not the
+    // whole projection.
+    const result = await storefrontCatalogApi.skuByCode(code.trim());
     const match = result.body.data.find(
       (sku) => sku.sku_code.trim().toUpperCase() === code.trim().toUpperCase(),
     );
