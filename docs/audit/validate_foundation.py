@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 from urllib.parse import unquote, urlsplit
 
-from source_lines import stale
+from source_lines import stale, unreferenced
 from validate_openapi_coverage import unique_keys, validate_coverage
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -71,6 +71,9 @@ for record in records:
 # a row that moves without the index moving with it fails here instead of sending a
 # reader to a neighbouring row.
 assert stale(index) == [], "index rows point at the wrong source line"
+# A controlled row whose delta never states its method and path is a row whose
+# identity nothing in its own document supports.
+assert unreferenced(index) == [], "controlled rows missing from their delta"
 assert len(rows) == len({row[0] for row in rows}) == len({row[1:3] for row in rows}) == 277
 assert len(list((ROOT / ".agents/rules").rglob("*.md"))) == 18
 assert len(list((ROOT / ".agents/skills").rglob("SKILL.md"))) == 21
