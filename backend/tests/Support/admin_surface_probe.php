@@ -21,13 +21,22 @@ foreach ($app->make('router')->getRoutes()->getRoutes() as $route) {
     }
 }
 
-$probe = static function (string $path) use ($kernel): int {
-    $request = Request::create($path, 'GET', [], [], [], ['HTTP_ACCEPT' => 'application/json', 'REMOTE_ADDR' => '127.0.0.1']);
+/** @return array{status: int, code: ?string, cache_control: ?string} */
+$probe = static function (string $path, string $method = 'GET', ?array $body = null) use ($kernel): array {
+    $server = ['HTTP_ACCEPT' => 'application/json', 'REMOTE_ADDR' => '127.0.0.1'];
+    if ($body !== null) {
+        $server['CONTENT_TYPE'] = 'application/json';
+    }
+    $request = Request::create($path, $method, [], [], [], $server,
+        $body === null ? null : json_encode($body, JSON_THROW_ON_ERROR));
     $response = $kernel->handle($request);
-    $status = $response->getStatusCode();
+    $decoded = json_decode((string) $response->getContent(), true);
+    $result = ['status' => $response->getStatusCode(),
+        'code' => is_array($decoded) ? ($decoded['code'] ?? null) : null,
+        'cache_control' => $response->headers->get('Cache-Control')];
     $kernel->terminate($request, $response);
 
-    return $status;
+    return $result;
 };
 
 echo json_encode([
@@ -36,6 +45,10 @@ echo json_encode([
     'admin_route_count' => count($adminUris),
     'admin_picks_present' => in_array('api/v1/admin/picks', $adminUris, true),
     'dev_login_present' => in_array('api/v1/admin/auth/dev-login', $adminUris, true),
+    // The surface being registered is not the same as the surface being guarded, so the probe asks it: an anonymous
+    // read of the pick list has to be refused, and a login with a body that does not parse has to be a validation
+    // refusal rather than an unauthenticated one.
     'admin_status' => $probe('/api/v1/admin/picks'),
+    'admin_login_status' => $probe('/api/v1/admin/auth/login', 'POST', ['nonsense' => true]),
     'health_status' => $probe('/up'),
 ], JSON_THROW_ON_ERROR);

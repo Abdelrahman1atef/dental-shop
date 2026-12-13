@@ -20,6 +20,12 @@ return Application::configure(basePath: dirname(__DIR__))
             Route::get('/sanctum/customer/csrf-cookie', [CustomerIdentityController::class, 'csrfCookie']);
             if (config('admin_identity.enabled')) {
                 Route::get('/sanctum/admin/csrf-cookie', [AdminIdentityController::class, 'transport']);
+            } else {
+                // The panel's own transport route is part of the surface, so a closed surface answers the same 503 here
+                // rather than a 404 that reads like a wrong address.
+                Route::get('/sanctum/admin/csrf-cookie', static fn () => response()->json(['status' => false,
+                    'message' => 'The admin surface is not configured on this deployment.',
+                    'code' => 'ADMIN_SURFACE_CLOSED', 'data' => null], 503)->header('Cache-Control', 'no-store'));
             }
         },
     )

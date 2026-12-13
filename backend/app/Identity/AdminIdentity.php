@@ -58,10 +58,13 @@ final class AdminIdentity
      * The admin identity surface the owner carries: the panel's own login-adjacent operations.
      *
      * The three pre-authentication operations are not here and cannot be: `F14-API-001` login, `F14-API-028` activate
-     * and `F14-API-031` recovery run before there is an admin identity to grant anything to, so they are declared in
-     * `docs/architecture/ungranted-operations.json` with that reason instead. Everything else in the surface is the
-     * owner's own act, like publishing, and a freshly provisioned owner gets these from bootstrap() while the grant
-     * migration applies the same constant to an owner that already exists.
+     * and `F14-API-031` recovery run before there is an admin identity to grant anything to, and the contract flags them
+     * public, which is why they appear in neither this constant nor the ungranted list. Everything else in the surface
+     * is the owner's own act, like publishing, and a freshly provisioned owner gets these from bootstrap() while the
+     * grant migration applies the same constant to an owner that already exists.
+     *
+     * These ids are bookkeeping for the grant checker, not the enforcement: what actually decides access is owner
+     * identity plus `PERM-21` (or `PERM-20` for audit) in `AdminIdentityController`.
      */
     public const ADMIN_IDENTITY = [
         'F14-API-002',
@@ -767,7 +770,7 @@ final class AdminIdentity
             && Carbon::parse($session->mfa_verified_at)->addSeconds(config("admin_identity.$limit"))->gt(now());
     }
 
-    public function requireOwner(stdClass $user, stdClass $session, bool $fresh = true, string $permission = 'PERM-21'): void
+    public function requireOwner(stdClass $user, stdClass $session, bool $fresh, string $permission): void
     {
         abort_unless($this->ownerPermission($user, $permission), 403);
         if (! $this->proof($session, $fresh ? 'fresh' : 'mfa')) {

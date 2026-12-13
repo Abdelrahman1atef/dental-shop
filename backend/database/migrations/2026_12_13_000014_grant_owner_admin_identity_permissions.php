@@ -6,20 +6,19 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Picking commands, for an owner that was provisioned before they existed.
+ * The admin identity surface, for an owner provisioned before it was reachable.
  *
- * F05-API-004, 005 and 006: the exception, the reversal and the re-allocation. The read and create paths came with
- * 000009; these three arrived with the slice that implements them, so an owner who installed in between holds the
- * earlier ones and none of these, and the routes would answer 403 to the only person who may call them.
+ * These routes existed only inside the test runner until this slice, so an owner provisioned before it holds none of
+ * their operation ids, and once the surface is reachable the panel would answer 403 to the one person who may use it.
  *
- * The codes are the operation ids `AdminIdentity::PICKING` carries, which is what the operation rows' `PERM-13`
- * denotes in this codebase. `bootstrap()` merges the same constant for a fresh install, so the two paths cannot drift.
+ * The three pre-authentication operations - `F14-API-001` login, `F14-API-028` activate and `F14-API-031` recovery -
+ * are deliberately absent: they run before there is an admin identity to grant anything to, and the contract flags them
+ * public, so no grant is owed for them.
  */
 return new class extends Migration
 {
-    // Only what this slice added: an owner who already ran 000009 holds the first three, and a rollback of this
-    // migration must not take them away.
-    private const GRANTS = ['F05-API-004', 'F05-API-005', 'F05-API-006'];
+    // The same constant bootstrap() merges, so a new install and an existing owner cannot drift.
+    private const GRANTS = AdminIdentity::ADMIN_IDENTITY;
 
     public function up(): void
     {
@@ -66,9 +65,9 @@ return new class extends Migration
                 ->update(['revoked_at' => now()]);
             DB::table('audit_events')->insert(['actor_type' => 'system', 'actor_admin_id' => null,
                 'subject_type' => 'admin', 'subject_id' => (string) $bootstrap->owner_id,
-                'event_type' => $direction === 'add' ? 'picking.command_grants_seeded' : 'picking.command_grants_removed',
+                'event_type' => $direction === 'add' ? 'identity.grants_seeded' : 'identity.grants_removed',
                 'safe_metadata' => json_encode(['operations' => self::GRANTS], JSON_THROW_ON_ERROR),
                 'occurred_at' => now(), 'created_at' => now(), 'correlation_id' => (string) Str::uuid()]);
-        }, 3);
+        });
     }
 };

@@ -87,8 +87,8 @@ Route::prefix('catalog')->controller(PublicCatalogController::class)->group(func
 
 // The whole admin surface is registered in every environment. It used to sit behind the test runner, which meant no
 // admin route existed in production at all - not the login, and not one screen behind it - so a panel that had passed
-// every test could not be used by anybody. Each route enforces its own permission inside its controller, and the boot
-// check in bootstrap/app.php refuses to start outside testing unless admin identity is configured.
+// every test could not be used by anybody. Each route enforces its own permission inside its controller. With admin
+// identity unconfigured the group is not registered and the catch-all at the end of this file answers 503.
 if (config('admin_identity.enabled')) {
     Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(AdminIdentityController::class)->group(function (): void {
         Route::post('auth/login', 'login')->name('F14-API-001');

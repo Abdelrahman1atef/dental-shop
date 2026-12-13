@@ -24,7 +24,11 @@ final class F14AdminSurfaceProductionTest extends TestCase
             'The admin surface must exist outside the test runner, or the panel is unreachable in production.');
         self::assertTrue($probe['admin_picks_present']);
         self::assertFalse($probe['dev_login_present'], 'The dev login mints a session without a password; it stays testing-only.');
-        self::assertSame(200, $probe['health_status'], 'The application itself stays up.');
+        // Registered is not guarded. The route table being present proves the panel exists; these prove it refuses.
+        self::assertSame(401, $probe['admin_status']['status'], 'An anonymous read of the pick list must be refused.');
+        self::assertSame(422, $probe['admin_login_status']['status'],
+            'A login body that does not parse is a validation refusal, not an authentication one.');
+        self::assertSame(200, $probe['health_status']['status'], 'The application itself stays up.');
     }
 
     public function test_an_unconfigured_deployment_closes_the_admin_surface_and_keeps_the_shop_up(): void
@@ -34,8 +38,10 @@ final class F14AdminSurfaceProductionTest extends TestCase
         self::assertFalse($probe['admin_identity_enabled']);
         self::assertSame(0, $probe['admin_route_count'], 'Nothing admin is registered without admin identity.');
         // A 503 with a code, not a 404: an operator has to see a configuration problem, not a wrong address.
-        self::assertSame(503, $probe['admin_status']);
-        self::assertSame(200, $probe['health_status'], 'An unconfigured panel must never take the storefront down.');
+        self::assertSame(503, $probe['admin_status']['status']);
+        self::assertSame('ADMIN_SURFACE_CLOSED', $probe['admin_status']['code']);
+        self::assertSame('no-store', $probe['admin_status']['cache_control']);
+        self::assertSame(200, $probe['health_status']['status'], 'An unconfigured panel must never take the storefront down.');
     }
 
     /** @return array<string, mixed> */
