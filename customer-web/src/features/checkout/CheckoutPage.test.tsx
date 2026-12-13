@@ -337,7 +337,7 @@ it("prints the total once, in the review card", async () => {
   expect(shown).toBe(1);
 });
 
-it("prints no total when the review has no delivery fee", async () => {
+it("prints the total and says delivery is not charged when the fee is unpriced", async () => {
   await english();
   vi.spyOn(checkoutApi, "preview").mockResolvedValue(
     preview({ delivery_fee: null, grand_total: "415.00" }) as never,
@@ -347,11 +347,15 @@ it("prints no total when the review has no delivery fee", async () => {
 
   fireEvent.click(screen.getByRole("button", { name: /review the order/i }));
 
-  // The grand total here leaves the delivery out, so it is not what the buyer pays; the summary
-  // says the delivery is set by the governorate and stops there.
-  expect(await screen.findByTestId("checkout-total-pending")).toBeTruthy();
-  expect(screen.queryByTestId("preview-total")).toBeNull();
-  expect(document.body.textContent).not.toContain("415.00 EGP");
+  // Shipping is unpriced, so an order placed now carries no delivery charge: the row says that,
+  // and the total is what the buyer pays. It must not read as a delivery charge still to come.
+  expect(
+    (await screen.findByTestId("checkout-delivery-amount")).textContent,
+  ).toBe("Not charged on this order");
+  expect(screen.getByTestId("preview-total").textContent).toContain(
+    "415.00 EGP",
+  );
+  expect(document.body.textContent).not.toContain("Set by the governorate");
 });
 
 it("says the transfer screenshot comes after the order has a number", async () => {

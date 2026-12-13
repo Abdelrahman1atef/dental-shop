@@ -622,9 +622,14 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
                 <bdi data-testid="checkout-delivery-amount">
                   {preview.delivery_fee === null ||
                   preview.delivery_fee === undefined
-                    ? t("Set by the governorate", "يُحدد حسب المحافظة")
-                    : // An explicit zero is free delivery, which is a price. Unknown is not a
-                      // price, and the two must never read the same.
+                    ? // Shipping is unpriced (DR-DLV-002): an order placed now carries no
+                      // delivery charge, so the row says that instead of promising one.
+                      t("Not charged on this order", "لا يُحتسب في هذا الطلب")
+                    : // An explicit zero is free delivery, which is a price; unknown is not a
+                      // price, and the two must never read the same. Forward-looking: the field
+                      // stays empty and never zero while shipping is unpriced (DR-DLV-002), so no
+                      // server response can reach this branch yet. It becomes live the day a
+                      // per-governorate rate opens at 0.00.
                       Number(preview.delivery_fee) === 0
                       ? t("Free", "مجاني")
                       : formatMoney(preview.delivery_fee)}
@@ -642,22 +647,21 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
             <h2 className="shop-rail-title">
               {t("What the shop will charge", "ما سيدفعه المتجر")}
             </h2>
-            {preview.delivery_fee !== null &&
-            preview.delivery_fee !== undefined ? (
+            {preview.grand_total !== null &&
+            preview.grand_total !== undefined ? (
               <p className="shop-total" data-testid="preview-total">
                 {t("Total", "الإجمالي")}:{" "}
                 <span dir="ltr">{formatMoney(preview.grand_total) ?? "—"}</span>
               </p>
             ) : (
-              // The grand total leaves the delivery out when the fee is unknown, so naming it
-              // here would be a figure the buyer will not pay.
+              // No grand total at all when the order cannot be placed: the issues below say why.
               <p
                 className="shop-product-hint"
                 data-testid="checkout-total-pending"
               >
                 {t(
-                  "The total is set once the delivery is known.",
-                  "الإجمالي يُحدد بعد معرفة التوصيل.",
+                  "The total is set once the order can be placed.",
+                  "الإجمالي يُحدد بعد إمكانية تأكيد الطلب.",
                 )}
               </p>
             )}
