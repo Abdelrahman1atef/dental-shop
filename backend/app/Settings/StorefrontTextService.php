@@ -122,7 +122,9 @@ final class StorefrontTextService
                     abort_unless($sku !== null, 422);
                     abort_if(isset($seen['id:'.$sku->id]), 422, 'A SKU appears twice in the popular row.');
                     $seen['id:'.$sku->id] = true;
-                    $skus[] = ['id' => (int) $sku->id, 'sku_code' => (string) $sku->sku_code];
+                    // The id travels as it was read: sku_id is BIGINT UNSIGNED and the
+                    // repo keeps ids above the signed range rather than saturating them.
+                    $skus[] = ['id' => (string) $sku->id, 'sku_code' => (string) $sku->sku_code];
                 }
             }
 

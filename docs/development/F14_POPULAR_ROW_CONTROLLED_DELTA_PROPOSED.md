@@ -21,8 +21,9 @@ No new operation, and no new path. `F14-API-041 GET /admin/settings/storefront-t
 audit row per write.
 
 - `popular.mode` is `auto` or `manual`. `auto` ranks by what actually sold; with no sales it falls back to
-  newest, and the read answers `mode: "auto"` with an empty `skus` list, so a screen cannot present an
-  arbitrary order as popularity. The row's own label is the only thing that may promise it.
+  newest. The read answers `skus` in both modes, because the list is his either way: switching to `auto` and
+  back must not lose the order he picked, so `mode` alone decides which source the storefront renders and an
+  empty list means he has picked nothing yet.
 - `popular.skus` is the ordered list he picks in `manual`: at most 12 entries, each
   `{sku_public_id, sku_code, name_ar, name_en, state}` where `state` is `available`, `sold_out`,
   `unpublished` or `missing`.

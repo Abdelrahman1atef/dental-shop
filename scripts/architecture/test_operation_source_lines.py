@@ -73,13 +73,16 @@ class OperationSourceLineTests(unittest.TestCase):
         delta = "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md"
         rows = contract_rows(delta)
         self.assertEqual(12, len(rows), "every row of the F03 contract table must be read")
-        stated = (
-            "`{payment_option:{code,destination?,instructions?,is_enabled?,sort_order?}}"
-            " | {refund_policy:s8000}"
-            " | {content:{hero?,trust?,topbar?,footer?},locale:enum(ar,en)}`"
-            " — exactly one of the three, never more"
-        )
-        self.assertEqual(stated, rows["F14-API-042"]["request"])
+        # The property, not the sentence: the cell arrives whole and carries every
+        # alternative plus its one closing clause. Pinning the literal made every
+        # correct edit to this row (a fourth variant, say) redden a gate that is
+        # supposed to be about the parser, so the assertion stays on what the parser
+        # promises and leaves the row's wording to the row.
+        request = rows["F14-API-042"]["request"]
+        self.assertTrue(request.startswith("`{"), request)
+        for alternative in ("payment_option", "refund_policy", "content:", "popular:"):
+            self.assertIn(alternative, request)
+        self.assertRegex(request, r"never more$")
 
     def test_a_contract_row_that_cannot_be_read_stops_the_run(self):
         # A row the parser cannot read is a broken document, not a row to skip: skipping

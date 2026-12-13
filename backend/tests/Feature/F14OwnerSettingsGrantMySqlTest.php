@@ -179,8 +179,13 @@ final class F14OwnerSettingsGrantMySqlTest extends TestCase
     /** @return array{0:array{sku_public_id:string,sku_code:string,id:string},1:array{sku_public_id:string,sku_code:string,id:string}} */
     private function twoPublishedSkus(): array
     {
-        $category = (string) DB::table('categories')->insertGetId(['name_ar' => 'تصنيف', 'name_en' => 'Synthetic',
+        // Read the id back rather than trusting insertGetId's answer: AdminIdentityMySqlTest
+        // inserts a category at an explicit id above the signed range, AUTO_INCREMENT is not
+        // rolled back with its transaction, so the next generated id saturates in the cast.
+        $categoryName = 'Synthetic-'.strtoupper(bin2hex(random_bytes(4)));
+        DB::table('categories')->insert(['name_ar' => 'تصنيف', 'name_en' => $categoryName,
             'parent_id' => null, 'active' => true, 'version' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $category = (string) DB::table('categories')->where('name_en', $categoryName)->value('id');
         $picked = [];
         foreach ([1, 2] as $index) {
             $publicId = (string) Str::ulid();
