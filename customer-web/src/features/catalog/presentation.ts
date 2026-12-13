@@ -9,7 +9,19 @@ export type Buyable = {
   eligibility_status: Eligibility;
 };
 
-export type BuyKind = "available" | "sign_in" | "out_of_stock" | "unavailable";
+/**
+ * Every state the badge can be in, as a value and not only a type: the badge's class
+ * is built from the member, so a state added here without a rule in the stylesheet
+ * has to fail a test rather than render as a bare chip.
+ */
+export const BUY_KINDS = [
+  "available",
+  "sign_in",
+  "out_of_stock",
+  "unavailable",
+] as const;
+
+export type BuyKind = (typeof BUY_KINDS)[number];
 
 export type BuyState = { kind: BuyKind; label: [string, string] };
 

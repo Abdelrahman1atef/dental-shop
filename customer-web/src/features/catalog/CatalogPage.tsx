@@ -124,6 +124,9 @@ export function CatalogPage() {
 
   return (
     <ShopShell>
+      {/* One column, sized to its text: the band holds no photograph yet, and an
+          empty half reads as a broken image rather than as a page waiting for one.
+          The two-column layout comes back with the public image route. */}
       <section className="shop-hero">
         <div className="shop-hero-copy">
           <p className="page-eyebrow">
@@ -147,40 +150,45 @@ export function CatalogPage() {
         </div>
       </section>
 
-      <section
-        className="shop-strip"
-        aria-label={t("Specialities", "التخصصات")}
-      >
-        <ul className="shop-strip-list">
-          <li>
-            <button
-              type="button"
-              className="shop-strip-item"
-              aria-pressed={category === ""}
-              onClick={() => change(() => setCategory(""))}
-            >
-              {t("All products", "كل المنتجات")}
-            </button>
-          </li>
-          {categories.map((row) => (
-            <li key={row.id}>
+      {/* Two or more, because these tiles are the only category control on the page:
+          hiding them would leave a shop with two specialities no way to filter by
+          category at all. One speciality is nothing to choose between, so no strip. */}
+      {categories.length >= 2 && (
+        <section
+          className="shop-strip"
+          aria-label={t("Specialities", "التخصصات")}
+        >
+          <ul className="shop-strip-list">
+            <li>
               <button
                 type="button"
-                className="shop-strip-item"
-                aria-pressed={category === row.id}
-                onClick={() => change(() => setCategory(row.id))}
+                className="shop-strip-tile"
+                aria-pressed={category === ""}
+                onClick={() => change(() => setCategory(""))}
               >
-                {ar ? row.name_ar : row.name_en}
+                {t("All products", "كل المنتجات")}
               </button>
             </li>
-          ))}
-        </ul>
-        {railTruncated && (
-          <p className="shop-strip-note">
-            {t("The first 500 specialities are shown.", "تظهر أول 500 فئة.")}
-          </p>
-        )}
-      </section>
+            {categories.map((row) => (
+              <li key={row.id}>
+                <button
+                  type="button"
+                  className="shop-strip-tile"
+                  aria-pressed={category === row.id}
+                  onClick={() => change(() => setCategory(row.id))}
+                >
+                  {ar ? row.name_ar : row.name_en}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {railTruncated && (
+            <p className="shop-strip-note">
+              {t("The first 500 specialities are shown.", "تظهر أول 500 فئة.")}
+            </p>
+          )}
+        </section>
+      )}
 
       {brands.length > 0 && (
         <section
@@ -195,7 +203,7 @@ export function CatalogPage() {
               <li key={brand}>
                 <button
                   type="button"
-                  className="shop-strip-item"
+                  className="shop-strip-tile"
                   aria-pressed={search === brand}
                   onClick={() => change(() => setSearch(brand))}
                 >

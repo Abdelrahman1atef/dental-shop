@@ -503,3 +503,45 @@ it("wears only class names the stylesheet has a rule for", async () => {
 
   expect(unruled).toEqual([]);
 });
+
+it("puts the product across the page when it has no picture to show", async () => {
+  await english();
+  vi.spyOn(catalogApi, "product").mockResolvedValue({
+    status: 200,
+    body: {
+      status: true,
+      message: "",
+      data: { ...detail, images: [] },
+    },
+    etag: '"product-1-abc"',
+  } as never);
+
+  renderPage();
+  await screen.findByTestId("product-price");
+
+  // An empty media column is a grey hole where a picture should be, which reads as
+  // broken rather than as a product that has no photograph yet.
+  const grid = document.querySelector(".shop-product");
+  expect(grid?.className).toContain("shop-product-no-media");
+  expect(document.querySelector(".shop-product-media")).toBeNull();
+});
+
+it("leaves the product in two columns once it has a picture", async () => {
+  await english();
+  vi.spyOn(catalogApi, "product").mockResolvedValue({
+    status: 200,
+    body: {
+      status: true,
+      message: "",
+      data: { ...detail, images: ["/media/a.png"] },
+    },
+    etag: '"product-1-abc"',
+  } as never);
+
+  renderPage();
+  await screen.findByTestId("product-price");
+
+  const grid = document.querySelector(".shop-product");
+  expect(grid?.className).not.toContain("shop-product-no-media");
+  expect(document.querySelector(".shop-product-media")).not.toBeNull();
+});

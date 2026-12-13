@@ -139,6 +139,22 @@ it("asks for the category the rail was switched to", async () => {
           active: true,
           version: 1,
         },
+        {
+          id: "5",
+          parent_id: null,
+          name_ar: "تعقيم",
+          name_en: "Infection control",
+          active: true,
+          version: 1,
+        },
+        {
+          id: "6",
+          parent_id: null,
+          name_ar: "أدوات",
+          name_en: "Instruments",
+          active: true,
+          version: 1,
+        },
       ],
       pagination: {
         current_page: 1,
@@ -329,6 +345,24 @@ it("filters by the speciality the strip names", async () => {
         active: true,
         version: 1,
       },
+      {
+        id: "5",
+        parent_id: null,
+        name_ar: "تعقيم",
+        name_en: "Infection control",
+        regulatory_class: null,
+        active: true,
+        version: 1,
+      },
+      {
+        id: "6",
+        parent_id: null,
+        name_ar: "أدوات",
+        name_en: "Instruments",
+        regulatory_class: null,
+        active: true,
+        version: 1,
+      },
     ] as never) as never,
   );
   vi.spyOn(catalogApi, "products").mockImplementation(((
@@ -436,4 +470,121 @@ it("wears only class names the stylesheet has a rule for", async () => {
 
   expect([...used]).toContain("shop-paging");
   expect(unruled).toEqual([]);
+});
+
+it("keeps the speciality strip off the page when there is one speciality", async () => {
+  await english();
+  vi.spyOn(catalogApi, "products").mockImplementation(
+    endpoint([gloves]) as never,
+  );
+  // One speciality is nothing to choose between. Two is: the tiles are the only
+  // category control on the page, so a shop with two has to keep them.
+  vi.spyOn(catalogApi, "categories").mockResolvedValue(
+    envelope([
+      {
+        id: "4",
+        parent_id: null,
+        name_ar: "مستلزمات",
+        name_en: "Consumables",
+        active: true,
+        version: 1,
+      },
+    ] as never) as never,
+  );
+
+  render(
+    <MemoryRouter>
+      <CatalogPage />
+    </MemoryRouter>,
+  );
+  await screen.findByText("Nitrile gloves");
+
+  expect(screen.queryByRole("region", { name: "Specialities" })).toBeNull();
+});
+
+it("keeps the speciality strip for a shop with two, so a category can still be picked", async () => {
+  await english();
+  vi.spyOn(catalogApi, "products").mockImplementation(
+    endpoint([gloves]) as never,
+  );
+  vi.spyOn(catalogApi, "categories").mockResolvedValue(
+    envelope([
+      {
+        id: "4",
+        parent_id: null,
+        name_ar: "مستلزمات",
+        name_en: "Consumables",
+        active: true,
+        version: 1,
+      },
+      {
+        id: "5",
+        parent_id: null,
+        name_ar: "تعقيم",
+        name_en: "Infection control",
+        active: true,
+        version: 1,
+      },
+    ] as never) as never,
+  );
+
+  render(
+    <MemoryRouter>
+      <CatalogPage />
+    </MemoryRouter>,
+  );
+
+  const strip = await screen.findByRole("region", { name: "Specialities" });
+  expect(
+    within(strip).getByRole("button", { name: "Consumables" }),
+  ).toBeTruthy();
+});
+
+it("gives the speciality strip tiles, not pills, once there are three", async () => {
+  await english();
+  vi.spyOn(catalogApi, "products").mockImplementation(
+    endpoint([gloves]) as never,
+  );
+  vi.spyOn(catalogApi, "categories").mockResolvedValue(
+    envelope([
+      {
+        id: "4",
+        parent_id: null,
+        name_ar: "مستلزمات",
+        name_en: "Consumables",
+        active: true,
+        version: 1,
+      },
+      {
+        id: "5",
+        parent_id: null,
+        name_ar: "تعقيم",
+        name_en: "Infection control",
+        active: true,
+        version: 1,
+      },
+      {
+        id: "6",
+        parent_id: null,
+        name_ar: "أدوات",
+        name_en: "Instruments",
+        active: true,
+        version: 1,
+      },
+    ] as never) as never,
+  );
+
+  render(
+    <MemoryRouter>
+      <CatalogPage />
+    </MemoryRouter>,
+  );
+  const strip = await screen.findByRole("region", { name: "Specialities" });
+
+  expect(
+    within(strip)
+      .getAllByRole("button")
+      .every((button) => button.className.includes("shop-strip-tile")),
+  ).toBe(true);
+  expect(within(strip).queryAllByRole("button", { name: /pill/i })).toEqual([]);
 });
