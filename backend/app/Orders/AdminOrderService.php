@@ -112,7 +112,7 @@ final class AdminOrderService
                     return DB::table('orders')->where('id', $order->id)->first();
                 }, 3);
 
-                return self::result($row);
+                return self::adminResult($row);
             });
     }
 
@@ -163,6 +163,18 @@ final class AdminOrderService
     private static function result(object $row): array
     {
         return ['body' => ['status' => true, 'message' => '', 'data' => CheckoutProjection::order((int) $row->id)],
+            'status' => 200, 'etag' => AdminOrderProjection::etag($row), 'result_id' => (string) $row->id];
+    }
+
+    /**
+     * The AdminOrder shape the cancel contract declares (S02 line 335), which differs from the
+     * customer Order the other order commands answer: AdminOrder carries customer_id.
+     *
+     * @return array{body:array,status:int,etag:string,result_id:string}
+     */
+    private static function adminResult(object $row): array
+    {
+        return ['body' => ['status' => true, 'message' => '', 'data' => AdminOrderProjection::order($row)],
             'status' => 200, 'etag' => AdminOrderProjection::etag($row), 'result_id' => (string) $row->id];
     }
 

@@ -228,6 +228,9 @@ final class F04AdminOrderMySqlTest extends TestCase
         $cancelled = $this->cancel($orderId, 1, 'buyer changed their mind')->assertOk();
 
         self::assertSame('cancelled', $cancelled->json('data.order_state'));
+        // S02 line 335 declares AdminOrder for this operation, and AdminOrder carries customer_id
+        // where the customer Order does not, so the shape is asserted rather than assumed.
+        self::assertNotNull($cancelled->json('data.customer_id'));
         self::assertSame('none', $cancelled->json('data.refund_state'));
         self::assertNull(DB::table('orders')->where('id', $orderId)->value('refund_owed_amount'));
         self::assertSame(2, $cancelled->json('data.version'));
