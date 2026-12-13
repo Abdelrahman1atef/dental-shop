@@ -274,7 +274,7 @@ final class AdminIdentityController
     public function createStaff(Request $request): Response
     {
         return $this->command($request, function ($session, $owner) use ($request): Response {
-            $this->identity->requireOwner($owner, $session);
+            $this->identity->requireOwner($owner, $session, true, 'PERM-21');
             $data = $this->input($request, ['username' => 'required|string|max:120|regex:/\A[a-zA-Z0-9_.-]+\z/',
                 'display_name' => 'required|string|max:150']);
 
@@ -298,7 +298,7 @@ final class AdminIdentityController
     {
         $this->identity->ensureSynthetic();
         [$owner, $session] = $this->reader($request);
-        $this->identity->requireOwner($owner, $session, false);
+        $this->identity->requireOwner($owner, $session, false, 'PERM-21');
         $this->countInteractiveRead($session);
         $data = $this->input($request, [
             'page' => 'sometimes|integer|min:1', 'per_page' => 'sometimes|integer|min:1|max:100',
@@ -317,7 +317,7 @@ final class AdminIdentityController
     {
         $this->identity->ensureSynthetic();
         [$owner, $session] = $this->reader($request);
-        $this->identity->requireOwner($owner, $session, false);
+        $this->identity->requireOwner($owner, $session, false, 'PERM-21');
         $this->countInteractiveRead($session);
         $staff = $this->staff($id);
 
@@ -347,7 +347,7 @@ final class AdminIdentityController
     public function disable(Request $request, string $id): Response
     {
         return $this->command($request, function ($session, $owner) use ($request, $id): Response {
-            $this->identity->requireOwner($owner, $session);
+            $this->identity->requireOwner($owner, $session, true, 'PERM-21');
             $data = $this->input($request, ['reason' => 'required|string|max:500']);
 
             return $this->idempotent($request, $owner, 'disable:'.$id, $data, 200, function () use ($request, $owner, $id): array {
@@ -434,7 +434,7 @@ final class AdminIdentityController
     private function staffProof(Request $request, string $id, string $purpose, bool $issue): Response
     {
         return $this->command($request, function ($session, $owner) use ($request, $id, $purpose, $issue): Response {
-            $this->identity->requireOwner($owner, $session);
+            $this->identity->requireOwner($owner, $session, true, 'PERM-21');
             $data = $this->input($request, $issue && $purpose === 'staff_recovery'
                 ? ['reason_code' => 'required|in:PHONE_AND_CODE_LOST'] : []);
             $action = function () use ($request, $owner, $id, $purpose, $issue, $data): array {
