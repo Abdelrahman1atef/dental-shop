@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Identity\AdminIdentity;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -83,6 +84,42 @@ final class F04AdminOrderMySqlTest extends TestCase
 
         $this->exchange('GET', self::BASE.'/orders?order_state=collected')->assertStatus(422);
         $this->exchange('GET', self::BASE.'/orders?unknown=1')->assertStatus(400);
+    }
+
+    public function test_a_short_reference_is_generated_and_the_value_it_replaced_still_resolves(): void
+    {
+        $first = $this->order();
+        $legacy = (string) DB::table('orders')->where('id', $first)->value('order_number');
+        $public = (string) DB::table('orders')->where('id', $first)->value('public_id');
+        $second = $this->order();
+        self::assertTrue(Schema::hasColumn('orders', 'legacy_order_number'),
+            'The test database must be migrated with 2026_12_13_000032 before this case can prove the backfill.');
+
+        // The column exists once migrations have run, so this runs the backfill itself rather than DDL
+        // inside the case's transaction, which MySQL would commit under it.
+        $migration = require database_path('migrations/2026_12_13_000032_shorten_order_references.php');
+        $migration->up();
+
+        $row = DB::table('orders')->where('id', $first)->first();
+        self::assertMatchesRegularExpression('/\AORD-[2-9A-HJKMNP-TV-Z]{6}\z/', (string) $row->order_number);
+        self::assertSame($legacy, (string) $row->legacy_order_number);
+        $other = (string) DB::table('orders')->where('id', $second)->value('order_number');
+        self::assertMatchesRegularExpression('/\AORD-[2-9A-HJKMNP-TV-Z]{6}\z/', $other);
+        self::assertNotSame((string) $row->order_number, $other, 'Two orders must never share a reference.');
+        // The unique key is what makes the collision check a guarantee rather than a hope.
+        $nonUnique = collect(DB::select('SHOW INDEX FROM orders'))->where('Key_name', 'orders_order_number_unique')
+            ->pluck('Non_unique')->unique()->values()->all();
+        self::assertSame([0], $nonUnique);
+
+        $this->login(['PERM-F04-ORDER-READ', 'F04-API-010', 'F04-API-011'], true);
+        foreach (['the short reference' => (string) $row->order_number, 'the value it replaced' => $legacy,
+            'the ULID that stays the internal key' => $public] as $label => $term) {
+            $found = $this->exchange('GET', self::BASE.'/orders?search='.urlencode($term))->assertOk();
+            self::assertSame([$first], array_column($found->json('data'), 'id'), $label.' must find the order.');
+        }
+        // A term nothing holds finds nothing, rather than falling through to the whole list.
+        self::assertSame([], array_column($this->exchange('GET', self::BASE.'/orders?search=ORD-ZZZZZZ')
+            ->assertOk()->json('data'), 'id'));
     }
 
     public function test_an_unknown_order_is_a_404(): void
