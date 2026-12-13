@@ -17,6 +17,7 @@ Use the field definitions, cardinalities, indexes and lifecycle constraints in S
 | S02 R18, S05 R10/R11/R14 | Preserve allocations and revisions. Retain typed reversal evidence, actual-lot custody and loss-budget design as affected gates. |
 | F06 lotless receipt migration `2026_12_13_000007` | Supersedes the original S01 `receipt_lines.lot_id NOT NULL`: use `BIGINT UNSIGNED NULL REFERENCES lots(id) ON DELETE RESTRICT`. Batch-tracked receipt lines have a lot; untracked receipt lines have NULL. The existing unique key still prevents reuse of a non-null lot and permits multiple NULLs. |
 | [F02 pilot catalogue pricing](../development/F02_CATALOG_PRICE_EDITOR_CONTROLLED_DELTA_PROPOSED.md#physical-schema-effective-s01-overlay) | Adds nullable `skus.compare_at_price` and append-only `receipt_pricing_costs` with restricted receipt, evidence and actor references. See linked DDL and rules for both cost bases. |
+| [F14 security review delta](../development/F14_SECURITY_REVIEW_DELTA_PROPOSED.md) | Adds S01 `security_reviews` with `version` for the guarded completion, plus `escalation_target_admin_id` and `escalation_delivery_state` so an escalation records where it is going and that it is only queued until F13 exists. DEP-038 names the owner as the only recipient (owner decision `ingressevent-01M9REBSKRTE9FGR1WZDY0WG8Y`, 2026-12-13); see the linked delta for the DDL and rules. |
 
 ## Migration dependencies
 

@@ -119,6 +119,10 @@ if (config('admin_identity.enabled')) {
         Route::delete('users/{id}/recovery-authorizations/current', 'revokeRecovery')->name('F14-API-030');
         Route::get('audit-events', 'auditList')->name('F14-API-014');
         Route::get('audit-events/{id}', 'auditDetail')->name('F14-API-015');
+        Route::get('security-reviews', 'securityReviewList')->name('F14-API-018');
+        Route::get('security-reviews/{id}', 'securityReviewDetail')->name('F14-API-019');
+        Route::post('security-reviews', 'createSecurityReview')->name('F14-API-020');
+        Route::post('security-reviews/{id}/complete', 'completeSecurityReview')->name('F14-API-021');
         // F14-API-013 remains gated for unresolved grant mappings.
     });
     Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(DraftCatalogController::class)->group(function (): void {

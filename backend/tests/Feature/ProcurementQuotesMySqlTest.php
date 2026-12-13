@@ -2213,18 +2213,29 @@ final class ProcurementQuotesMySqlTest extends TestCase
         return [$firstResult, $secondResult];
     }
 
-    private function waitForWorkerMarker(array $workers, string $marker): void
+    /**
+     * Waits for the worker's marker to carry its content, not merely to exist.
+     *
+     * The worker writes the marker with `file_put_contents(..., LOCK_EX)`, which creates the file and then
+     * writes into it, so a reader that stops at the file's existence can read zero bytes and call a
+     * scheduling hiccup a failure. This waits for the value and, on a timeout, says what it waited for and
+     * for how long, which is what makes a stall distinguishable from a slow machine.
+     */
+    private function waitForWorkerMarker(array $workers, string $marker, string $expected = 'committed'): void
     {
-        $deadline = microtime(true) + 120;
+        $timeout = 120.0;
+        $deadline = microtime(true) + $timeout;
         $path = $workers['barrierPath'].DIRECTORY_SEPARATOR.$marker;
-        while (! is_file($path) && microtime(true) < $deadline) {
-            usleep(1000);
+        $content = '';
+        while (microtime(true) < $deadline) {
+            $content = is_file($path) ? (string) file_get_contents($path) : '';
+            if ($content === $expected) {
+                return;
+            }
+            usleep(2000);
         }
-        if (! is_file($path)) {
-            $this->releaseWorkers($workers);
-            $this->fail('Procurement worker missed the deterministic marker '.$marker.'.');
-        }
-        $this->assertSame('committed', file_get_contents($path), 'First receipt probe committed before the competitor ran.');
+        $this->releaseWorkers($workers);
+        $this->fail(sprintf('Waited %.0fs for %s to read "%s"; it read "%s".', $timeout, $path, $expected, $content));
     }
 
     private function withFileReadRevocation(callable $revoke, callable $request): void

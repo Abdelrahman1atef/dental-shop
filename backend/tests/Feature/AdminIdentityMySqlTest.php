@@ -1102,6 +1102,106 @@ final class AdminIdentityMySqlTest extends TestCase
         $this->exchange('PATCH', $path, ['display_name' => 'Revoked'], ['HTTP_IF_MATCH' => $saved->headers->get('ETag')])->assertForbidden();
     }
 
+    public function test_owner_records_and_completes_a_daily_security_review(): void
+    {
+        $this->owner();
+        $path = self::BASE.'/security-reviews';
+        $created = $this->exchange('POST', $path, ['review_date' => '2026-12-13', 'notes' => 'Quiet day.'],
+            ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertCreated()
+            ->assertJsonPath('data.status', 'open')->assertJsonPath('data.version', 1);
+        $id = (string) $created->json('data.id');
+        $key = Str::uuid()->toString();
+        // The same day is the same review, so a second create answers 200 with it rather than minting another,
+        // and a replay of one key answers with the recorded body.
+        $this->exchange('POST', $path, ['review_date' => '2026-12-13', 'notes' => 'Quiet day.'],
+            ['HTTP_IDEMPOTENCY_KEY' => $key])->assertOk()->assertJsonPath('data.id', $id);
+        $this->exchange('POST', $path, ['review_date' => '2026-12-13', 'notes' => 'Quiet day.'],
+            ['HTTP_IDEMPOTENCY_KEY' => $key])->assertOk()->assertJsonPath('data.id', $id);
+        $this->exchange('POST', $path, ['review_date' => '2026-12-13', 'notes' => 'A different record.'],
+            ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertStatus(409);
+        $this->exchange('POST', $path, ['review_date' => '2026-12-13', 'notes' => 'Quiet day.'])->assertStatus(400);
+        // Completion is versioned: the precondition is required, and a stale one is refused.
+        $etag = $this->exchange('GET', $path.'/'.$id)->assertOk()->headers->get('ETag');
+        $this->exchange('POST', $path.'/'.$id.'/complete', ['notes' => 'Every entry read.'],
+            ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertStatus(428);
+        $done = $this->exchange('POST', $path.'/'.$id.'/complete', ['notes' => 'Every entry read.'],
+            ['HTTP_IF_MATCH' => $etag, 'HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertOk()
+            ->assertJsonPath('data.status', 'completed')->assertJsonPath('data.version', 2)
+            ->assertJsonPath('data.escalation', null);
+        $this->exchange('POST', $path.'/'.$id.'/complete', ['notes' => 'Rewriting history.'],
+            ['HTTP_IF_MATCH' => $etag, 'HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertStatus(412);
+        $current = $this->exchange('GET', $path.'/'.$id)->assertOk()->headers->get('ETag');
+        $this->exchange('POST', $path.'/'.$id.'/complete', ['notes' => 'Every entry read.'],
+            ['HTTP_IF_MATCH' => $current, 'HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertOk()
+            ->assertJsonPath('data.status', 'completed');
+        $this->exchange('GET', $path.'?status=completed')->assertOk()->assertJsonPath('data.0.id', $id);
+        $this->exchange('GET', $path.'?status=open')->assertOk()->assertJsonPath('data', []);
+        self::assertSame(2, DB::table('audit_events')->where('subject_type', 'security_review')
+            ->where('subject_id', $id)->count());
+    }
+
+    public function test_a_suspicious_event_escalates_the_review_and_records_it_as_queued(): void
+    {
+        $this->owner();
+        $event = (string) DB::table('audit_events')->insertGetId(['actor_type' => 'system', 'actor_admin_id' => null,
+            'subject_type' => 'admin', 'subject_id' => null, 'event_type' => 'identity.login_failed',
+            'safe_metadata' => json_encode(['outcome' => 'denied'], JSON_THROW_ON_ERROR),
+            'occurred_at' => now(), 'created_at' => now(), 'correlation_id' => (string) Str::uuid()]);
+        $path = self::BASE.'/security-reviews';
+        $created = $this->exchange('POST', $path, ['review_date' => '2026-12-12', 'suspicious_event_id' => $event],
+            ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertCreated();
+        $id = (string) $created->json('data.id');
+        $etag = $this->exchange('GET', $path.'/'.$id)->assertOk()->headers->get('ETag');
+        $ownerId = (string) DB::table('admin_owner_bootstrap')->where('marker', 1)->value('owner_id');
+        // A review that carries a suspicious event is escalated, never closed as completed, and the escalation
+        // is recorded against the owner with delivery queued: F13 has no transport, so nothing was delivered.
+        $this->exchange('POST', $path.'/'.$id.'/complete', [],
+            ['HTTP_IF_MATCH' => $etag, 'HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertOk()
+            ->assertJsonPath('data.status', 'escalated')
+            ->assertJsonPath('data.escalation.target_admin_id', $ownerId)
+            ->assertJsonPath('data.escalation.delivery_state', 'queued');
+        self::assertNotNull(DB::table('security_reviews')->where('id', $id)->value('escalated_at'));
+        self::assertSame(1, DB::table('audit_events')->where('event_type', 'security.review_escalated')
+            ->where('subject_id', $id)->count());
+        // The record itself never claims delivery: the only state this code can write is queued.
+        self::assertSame(['queued'], DB::table('security_reviews')->distinct()->pluck('escalation_delivery_state')->all());
+        $this->exchange('POST', $path, ['review_date' => '2026-12-11', 'suspicious_event_id' => '999999'],
+            ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertStatus(422);
+    }
+
+    public function test_the_security_review_operations_are_granted_and_revocable(): void
+    {
+        $this->owner();
+        self::assertSame([], array_values(array_diff(AdminIdentity::OWNER_SECURITY_REVIEW, $this->ownerCodes())),
+            'bootstrap() must grant every security review operation.');
+        $path = self::BASE.'/security-reviews';
+        $id = (string) $this->exchange('POST', $path, ['review_date' => '2026-12-10'],
+            ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertCreated()->json('data.id');
+        $etag = $this->exchange('GET', $path.'/'.$id)->assertOk()->headers->get('ETag');
+        $original = $this->ownerCodes();
+        // Every one of the four operations refuses rather than half-working once the codes are gone. The helper
+        // re-reads the role before each refusal, so an assertion cannot pass by running before the setup.
+        $withheld = $this->withholdSecurityReviewCodes();
+        $this->assertGrantRefusal('GET', $path, $withheld);
+        $this->assertGrantRefusal('GET', $path.'/'.$id, $withheld);
+        $this->assertGrantRefusal('POST', $path, $withheld, ['review_date' => '2026-12-09'],
+            ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()]);
+        $this->assertGrantRefusal('POST', $path.'/'.$id.'/complete', $withheld, [],
+            ['HTTP_IF_MATCH' => $etag, 'HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()]);
+        $this->restoreOwnerCodes($original);
+        // The migration applies the same constant to an owner that predates the operations, is safe to re-run,
+        // and removes only what it added.
+        $this->withholdSecurityReviewCodes();
+        $migration = require database_path('migrations/2026_12_13_000030_grant_owner_security_review_permissions.php');
+        $migration->up();
+        $migration->up();
+        self::assertSame([], array_values(array_diff(AdminIdentity::OWNER_SECURITY_REVIEW, $this->ownerCodes())));
+        self::assertSame(1, DB::table('audit_events')->where('event_type', 'identity.security_review_grants_seeded')->count());
+        $migration->down();
+        self::assertSame([], array_values(array_intersect(AdminIdentity::OWNER_SECURITY_REVIEW, $this->ownerCodes())));
+        self::assertSame(1, DB::table('audit_events')->where('event_type', 'identity.security_review_grants_removed')->count());
+    }
+
     public function test_staff_emergency_recovery_does_not_gain_owner_access(): void
     {
         $this->owner();
@@ -1227,6 +1327,56 @@ final class AdminIdentityMySqlTest extends TestCase
             $this->assertSame('Synthetic hold store failure', $exception->getMessage());
         }
         $this->assertDatabaseHas('audit_events', ['id' => $id]);
+    }
+
+    /** @return list<string> */
+    private function ownerCodes(): array
+    {
+        $codes = json_decode((string) DB::table('admin_roles')->where('code', 'owner')->value('permission_codes'),
+            true, flags: JSON_THROW_ON_ERROR);
+        self::assertIsArray($codes);
+
+        return array_values($codes);
+    }
+
+    /** @param list<string> $codes */
+    private function restoreOwnerCodes(array $codes): void
+    {
+        DB::table('admin_roles')->where('code', 'owner')
+            ->update(['permission_codes' => json_encode(array_values($codes), JSON_THROW_ON_ERROR)]);
+    }
+
+    /**
+     * Withholds the security review codes and returns what it took away.
+     *
+     * A refusal test that depends on a line above it having run is one reordering away from passing for the
+     * wrong reason, so the removal and the assertion that it happened are one call.
+     *
+     * @return list<string>
+     */
+    private function withholdSecurityReviewCodes(): array
+    {
+        $codes = $this->ownerCodes();
+        $withheld = array_values(array_intersect($codes, AdminIdentity::OWNER_SECURITY_REVIEW));
+        self::assertNotSame([], $withheld, 'The owner must hold the security review codes for this test to mean anything.');
+        $this->restoreOwnerCodes(array_values(array_diff($codes, AdminIdentity::OWNER_SECURITY_REVIEW)));
+        self::assertSame([], array_values(array_intersect($this->ownerCodes(), AdminIdentity::OWNER_SECURITY_REVIEW)),
+            'The setup did not actually remove the codes.');
+
+        return $withheld;
+    }
+
+    /** A refusal that says it is the grant and not a stale MFA challenge. */
+    private function assertGrantRefusal(string $method, string $path, array $withheld, array $body = [],
+        array $headers = []): void
+    {
+        self::assertSame([], array_values(array_intersect($this->ownerCodes(), $withheld)),
+            'The withheld codes are still granted, so this refusal would prove nothing: '.$method.' '.$path);
+        $response = $this->exchange($method, $path, $body, $headers)->assertForbidden();
+        // ApiExceptionRenderer answers a plain 403 with FORBIDDEN and only a CSRF failure with CSRF_FAILED, so
+        // the positive code excludes both an MFA refusal and a request that never reached the gate.
+        self::assertSame('FORBIDDEN', $response->json('code'),
+            'The refusal must be the grant, not MFA or CSRF: '.$method.' '.$path);
     }
 
     private function owner(): array

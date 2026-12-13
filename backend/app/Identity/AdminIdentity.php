@@ -149,6 +149,12 @@ final class AdminIdentity
      */
     public const OWNER_ADMIN_DIRECTORY = ['F14-API-010', 'F14-API-012'];
 
+    /**
+     * The daily security review, which the owner performs himself: DEP-038 names him as the reviewer and the
+     * only escalation recipient. The operations sit with PERM-20, the audit scope he already holds.
+     */
+    public const OWNER_SECURITY_REVIEW = ['F14-API-018', 'F14-API-019', 'F14-API-020', 'F14-API-021'];
+
     public const ADMIN_IDENTITY = [
         'F14-API-002',
         'F14-API-003',
@@ -700,6 +706,7 @@ final class AdminIdentity
                     Schema::hasTable('picks') ? self::PICKING : [],
                     self::ADMIN_IDENTITY,
                     self::OWNER_ADMIN_DIRECTORY,
+                    Schema::hasTable('security_reviews') ? self::OWNER_SECURITY_REVIEW : [],
                     Schema::hasTable('cod_collections') ? self::COD : [],
                     Schema::hasTable('shipment_costs') ? self::REPORTING : [],
                     Schema::hasTable('purchase_orders') ? self::OWNER_PO_APPROVAL : [],
