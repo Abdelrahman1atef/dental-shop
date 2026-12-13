@@ -88,6 +88,14 @@ final class AdminIdentity
         'F14-API-033',
     ];
 
+    /**
+     * Cash on delivery: the collection record the panel writes and reads.
+     *
+     * `PERM-15` and `PERM-16` are the codes the operation rows name, and the owner carries them for the same reason he
+     * carries the picking codes: recording what a courier brought back is his own act, not a staff screen.
+     */
+    public const COD = ['PERM-15', 'PERM-16', 'F08-API-004', 'F08-API-005', 'F08-API-006'];
+
     public const PICKING = ['PERM-F05-PICK-READ', 'PERM-F05-PICK-WRITE',
         'F05-API-001', 'F05-API-002', 'F05-API-003', 'F05-API-004', 'F05-API-005', 'F05-API-006',
         'F05-API-007', 'F05-API-008', 'F05-API-009'];
@@ -610,7 +618,8 @@ final class AdminIdentity
                     Schema::hasTable('distributors') && Schema::hasTable('bundles') ? self::REGISTER_AND_BUNDLE : [],
                     Schema::hasColumn('skus', 'publication_status') ? self::PUBLISHING : [],
                     Schema::hasTable('picks') ? self::PICKING : [],
-                    self::ADMIN_IDENTITY)),
+                    self::ADMIN_IDENTITY,
+                    Schema::hasTable('cod_collections') ? self::COD : [])),
             ]);
             DB::table('admin_role_assignments')->insert($timestamps + [
                 'admin_user_id' => $id, 'role_id' => $role, 'assigned_by' => $id, 'assigned_at' => now(),
