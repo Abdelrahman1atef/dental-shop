@@ -19,6 +19,7 @@ use App\Inventory\ReceivingCommandController;
 use App\Inventory\ReceivingReadController;
 use App\Orders\AdminOrderController;
 use App\Orders\CustomerOrderController;
+use App\Picking\PickCommandController;
 use App\Picking\PickReadController;
 use App\Pricing\BundleController;
 use App\Purchasing\DistributorController;
@@ -181,6 +182,9 @@ if (app()->environment('testing') && config('admin_identity.enabled')) {
     Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(PickReadController::class)->group(function (): void {
         Route::get('picks', 'index')->name('F05-API-001');
         Route::get('picks/{id}', 'show')->whereNumber('id')->name('F05-API-002');
+    });
+    Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(PickCommandController::class)->group(function (): void {
+        Route::post('picks', 'store')->name('F05-API-003');
     });
     Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(ReceivingCommandController::class)->group(function (): void {
         Route::post('receipts', 'receive')->name('F06-API-006');
