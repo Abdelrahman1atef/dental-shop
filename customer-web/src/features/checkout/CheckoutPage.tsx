@@ -55,6 +55,9 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
   const [address, setAddress] = useState<AddressDraft>(readAddressDraft);
   const [areas, setAreas] = useState<DeliveryArea[] | null>(null);
   const [cart, setCart] = useState<CheckoutCart | null | undefined>(undefined);
+  // A failed read is not an empty cart: the buyer must not be told there is
+  // nothing to buy when the shop simply did not answer.
+  const [cartFailed, setCartFailed] = useState(false);
   const [names, setNames] = useState<Record<string, CheckoutSku>>({});
   const [options, setOptions] = useState<PaymentOption[] | null>(null);
   const [optionCode, setOptionCode] = useState("");
@@ -121,6 +124,7 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
         const result = await checkoutCartApi.read(controller.signal);
         if (controller.signal.aborted) return;
         setCart(result.body.data);
+        setCartFailed(false);
         const items = result.body.data?.items ?? [];
         const details = await Promise.all(
           items.map((item) =>
@@ -138,8 +142,10 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
               .map((sku) => [sku.id, sku]),
           ),
         );
-      } catch {
-        if (!controller.signal.aborted) setCart(null);
+      } catch (failure) {
+        if (controller.signal.aborted) return;
+        console.error("checkout cart read failed", failure);
+        setCartFailed(true);
       }
     })();
     return () => controller.abort();
@@ -516,8 +522,18 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
         <h2 className="shop-rail-title">
           {t("What you are buying", "ما تشتريه")}
         </h2>
-        {cart === undefined && <p>{t("Loading…", "جارٍ التحميل…")}</p>}
-        {cart === null && (
+        {cart === undefined && !cartFailed && (
+          <p>{t("Loading…", "جارٍ التحميل…")}</p>
+        )}
+        {cartFailed && (
+          <p className="shop-product-hint" role="alert">
+            {t(
+              "The cart could not be loaded, so this order cannot be reviewed yet.",
+              "تعذر تحميل السلة، لذلك لا يمكن مراجعة هذا الطلب بعد.",
+            )}
+          </p>
+        )}
+        {cart === null && !cartFailed && (
           <p className="shop-empty">
             {t("Your cart is empty.", "سلتك فارغة.")}
           </p>
@@ -584,7 +600,7 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
         </p>
       )}
 
-      {cart === null && (
+      {cart === null && !cartFailed && (
         <>
           <Link className="button-primary" to="/">
             {t("Browse the catalogue", "تصفح المتجر")}

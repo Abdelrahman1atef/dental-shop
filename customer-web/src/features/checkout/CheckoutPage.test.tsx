@@ -529,3 +529,21 @@ it("sends the rail the buyer picked, not a fixed one", async () => {
     payment_option: "cash_on_delivery",
   });
 });
+
+it("does not call a failed cart read an empty cart", async () => {
+  await english();
+  vi.spyOn(checkoutCartApi, "read").mockRejectedValue(
+    new ApiError("network", "GET"),
+  );
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+  render(
+    <MemoryRouter>
+      <CheckoutPage signedIn={false} />
+    </MemoryRouter>,
+  );
+
+  expect(await screen.findByText(/cart could not be loaded/i)).toBeTruthy();
+  expect(screen.queryByText(/nothing to check out/i)).toBeNull();
+  expect(screen.queryByText(/your cart is empty/i)).toBeNull();
+});
