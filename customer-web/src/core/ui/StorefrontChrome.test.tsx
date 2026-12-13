@@ -221,6 +221,9 @@ it("draws the brand's file when it is there and the wordmark when it is not", as
   expect(document.querySelector(".brand-fallback")?.textContent).toBe(
     "KelanCare",
   );
+});
+
+/**
  * The address is its own field, and the case that matters today is the empty one: the shop
  * has not given an address, so the footer says nothing about it rather than showing a blank
  * line or a placeholder.
