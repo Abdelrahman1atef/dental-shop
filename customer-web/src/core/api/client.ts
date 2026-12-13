@@ -273,6 +273,22 @@ export const api = {
   },
 };
 
+/**
+ * The CSRF proof a customer's unsafe call has to carry.
+ *
+ * Reads the cookie, and if the browser has not been given one, asks the CSRF
+ * endpoint to set it and reads again. One place, so a new unsafe call cannot
+ * invent its own sequence or forget it.
+ */
+export async function customerCsrfProof(): Promise<string | undefined> {
+  let proof = readCustomerCsrfCookie();
+  if (proof === undefined) {
+    await api.bootstrapCsrf();
+    proof = readCustomerCsrfCookie();
+  }
+  return proof;
+}
+
 export function readCustomerCsrfCookie() {
   const name = "__Host-dental-customer-csrf=";
   const item = document.cookie

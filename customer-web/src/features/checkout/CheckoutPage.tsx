@@ -184,6 +184,18 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
     const code = cause instanceof ApiError ? cause.code : undefined;
     // Each refusal has its own cause, and the buyer is told the one that
     // happened: a stale review is not a bad address.
+    // Only the proof refusal, not every 403: a disabled account, an unverified
+    // email or a required MFA are also 403s, and reloading cannot change any of
+    // them. Those keep the generic message.
+    if (code === "CSRF_FAILED") {
+      setError(
+        t(
+          "Your session could not be verified. Reload the page and try again.",
+          "تعذر التحقق من جلستك. أعد تحميل الصفحة وحاول مرة أخرى.",
+        ),
+      );
+      return;
+    }
     if (code === "CART_VERSION_CONFLICT") {
       setError(
         t(
@@ -301,7 +313,16 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
         keyForProof(placed.id, file),
       );
       setProof(result.body.data.proof);
-    } catch {
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.code === "CSRF_FAILED") {
+        setError(
+          t(
+            "Your session could not be verified. Reload the page and try again.",
+            "تعذر التحقق من جلستك. أعد تحميل الصفحة وحاول مرة أخرى.",
+          ),
+        );
+        return;
+      }
       setError(
         t(
           "The screenshot could not be sent. It has to be a JPEG, PNG or WebP image under 5 MB.",

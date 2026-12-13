@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { api, success } from "@/core/api/client";
+import { api, customerCsrfProof, success } from "@/core/api/client";
 
 /**
  * F03-API-007 to 009: the preview, the placement, and the transfer screenshot.
@@ -114,7 +114,7 @@ export const paymentProof = z.object({
 export type PaymentProof = z.infer<typeof paymentProof>;
 
 export const checkoutApi = {
-  preview: (
+  preview: async (
     body: {
       cart_version: number;
       payment_method: "cod" | "online";
@@ -125,8 +125,9 @@ export const checkoutApi = {
     api.mutate("POST", "/checkout/preview", success(checkoutPreview), {
       body,
       signal,
+      customerCsrf: await customerCsrfProof(),
     }),
-  place: (
+  place: async (
     body: {
       cart_version: number;
       quote_token: string;
@@ -143,16 +144,19 @@ export const checkoutApi = {
       "POST",
       "/orders",
       success(z.object({ order: placedOrder, payment: z.null() })),
-      { body, idempotencyKey: key },
+      { body, idempotencyKey: key, customerCsrf: await customerCsrfProof() },
     ),
-  uploadProof: (orderId: string, file: File, key: string) => {
+  uploadProof: async (orderId: string, file: File, key: string) => {
     const body = new FormData();
-    body.append("file", file);
+    // The filename goes on the part explicitly: a serializer that does not read
+    // it off the file sends the part as "blob", and the shop loses the name the
+    // buyer's screenshot had.
+    body.append("file", file, file.name);
     return api.mutate(
       "POST",
       `/orders/${id.parse(orderId)}/payment-proof`,
       success(z.object({ proof: paymentProof })),
-      { body, idempotencyKey: key },
+      { body, idempotencyKey: key, customerCsrf: await customerCsrfProof() },
     );
   },
 };

@@ -12,7 +12,7 @@ import {
   ApiError,
   api,
   getReadRetryDelay,
-  readCustomerCsrfCookie,
+  customerCsrfProof,
   runCustomerCookieMutation,
   shouldRetryRead,
   success,
@@ -113,12 +113,8 @@ export function AppProviders({ children }: PropsWithChildren) {
       const result = await runCustomerCookieMutation(
         () => logoutEpoch === currentEpoch.current,
         async () => {
-          let csrf = readCustomerCsrfCookie();
-          if (!csrf) {
-            await api.bootstrapCsrf();
-            if (logoutEpoch !== currentEpoch.current) return undefined;
-            csrf = readCustomerCsrfCookie();
-          }
+          const csrf = await customerCsrfProof();
+          if (logoutEpoch !== currentEpoch.current) return undefined;
           if (!csrf) return false;
           return api.mutate(
             "DELETE",
