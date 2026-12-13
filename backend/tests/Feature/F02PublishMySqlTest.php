@@ -172,7 +172,9 @@ final class F02PublishMySqlTest extends TestCase
         $now = now();
         $this->categoryId = (string) DB::table('categories')->insertGetId(['name_ar' => 'تصنيف', 'name_en' => 'Category',
             'active' => 1, 'version' => 1, 'created_at' => $now, 'updated_at' => $now]);
-        $publicId = strtoupper(Str::random(26));
+        // A Crockford base32 id: the route accepts that alphabet only, so a random
+        // string of letters 404s on a SKU that exists.
+        $publicId = (string) Str::ulid();
 
         DB::table('skus')->insert(['sku_code' => 'SKU-'.Str::upper(Str::random(8)), 'public_id' => $publicId,
             'category_id' => $this->categoryId, 'name_ar' => 'منتج', 'name_en' => 'Product', 'pack_variant' => 'box',
