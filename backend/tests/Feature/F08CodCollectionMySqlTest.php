@@ -61,7 +61,6 @@ final class F08CodCollectionMySqlTest extends TestCase
 
     public function test_a_collection_is_recorded_once_and_read_back(): void
     {
-        $this->login();
         $body = ['shipment_id' => $this->shipmentId, 'gross_collected' => '250.00',
             'collected_at' => now()->subHour()->toIso8601String(), 'evidence_id' => $this->evidenceId];
         $key = (string) Str::uuid();
@@ -90,7 +89,6 @@ final class F08CodCollectionMySqlTest extends TestCase
 
     public function test_a_second_collection_for_one_shipment_is_refused(): void
     {
-        $this->login();
         $body = ['shipment_id' => $this->shipmentId, 'gross_collected' => '250.00',
             'collected_at' => now()->subHour()->toIso8601String(), 'evidence_id' => $this->evidenceId];
         $this->exchange('POST', self::BASE.'/cod-collections', $body, ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])
@@ -106,7 +104,6 @@ final class F08CodCollectionMySqlTest extends TestCase
 
     public function test_a_receipt_staged_by_another_admin_is_refused(): void
     {
-        $this->login();
         $other = (string) DB::table('admin_users')->insertGetId(['username' => 'other-'.Str::lower(Str::random(8)),
             'display_name' => 'Another Admin', 'password_hash' => password_hash(self::PASSWORD, PASSWORD_ARGON2ID),
             'status' => 'active', 'version' => 1, 'auth_version' => 1, 'mfa_initialized_at' => now(),
@@ -125,38 +122,34 @@ final class F08CodCollectionMySqlTest extends TestCase
         DB::table('admin_users')->where('id', $other)->delete();
     }
 
+    /**
+     * Sign in the way the panel does: the CSRF cookie, the password, then the MFA step.
+     *
+     * A hand-written session row looks simpler and is not: the identity layer binds the handle to the CSRF state and the
+     * MFA proof, so a row that only looks like a session answers 401 to every request.
+     */
     private function login(): void
     {
         $now = now();
-        $this->adminId = (string) DB::table('admin_users')->insertGetId(['username' => 'cod-'.Str::lower(Str::random(8)),
-            'display_name' => 'Synthetic COD Owner', 'password_hash' => password_hash(self::PASSWORD, PASSWORD_ARGON2ID),
-            'status' => 'active', 'version' => 1, 'auth_version' => 1, 'mfa_initialized_at' => $now,
+        $username = 'cod-'.Str::lower(Str::random(8));
+        app(AdminIdentity::class)->bootstrap($username, 'Synthetic COD Owner', self::PASSWORD);
+        $this->adminId = (string) DB::table('admin_users')->where('username', $username)->value('id');
+        DB::table('admin_users')->where('id', $this->adminId)->update(['mfa_initialized_at' => $now, 'updated_at' => $now]);
+        // The owner role exists from bootstrap(); give it exactly the codes this surface needs so the test fails for a
+        // product reason rather than a missing grant.
+        DB::table('admin_roles')->where('code', 'owner')->update([
+            'permission_codes' => json_encode(AdminIdentity::COD, JSON_THROW_ON_ERROR), 'updated_at' => $now]);
+        $secret = random_bytes(20);
+        DB::table('auth_factors')->insert(['admin_user_id' => $this->adminId, 'factor_type' => 'totp',
+            'enrollment_state' => 'active', 'secret_ciphertext' => Crypt::encryptString(base64_encode($secret)),
+            'last_accepted_step' => intdiv($now->timestamp, 30) - 1, 'verified_at' => $now,
             'created_at' => $now, 'updated_at' => $now]);
-        // The owner role may already exist from the schema's own seeding; take it and give it the codes this fixture
-        // needs, rather than colliding with the unique code.
-        $existing = DB::table('admin_roles')->where('code', 'owner')->value('id');
-        if ($existing !== null) {
-            $this->roleId = (string) $existing;
-            DB::table('admin_roles')->where('id', $this->roleId)->update([
-                'permission_codes' => json_encode(AdminIdentity::COD, JSON_THROW_ON_ERROR), 'updated_at' => $now]);
-        } else {
-            $this->createdRole = true;
-            $this->roleId = (string) DB::table('admin_roles')->insertGetId(['code' => 'owner', 'name' => 'Owner',
-                'permission_codes' => json_encode(AdminIdentity::COD, JSON_THROW_ON_ERROR), 'version' => 1,
-                'created_at' => $now, 'updated_at' => $now]);
-        }
-        $role = $this->roleId;
-        DB::table('admin_role_assignments')->insert(['admin_user_id' => $this->adminId, 'role_id' => $role,
-            'assigned_by' => $this->adminId, 'assigned_at' => $now, 'created_at' => $now, 'updated_at' => $now]);
-        DB::table('admin_owner_bootstrap')->where('marker', 1)->delete();
-        DB::table('admin_owner_bootstrap')->insert(['marker' => 1, 'owner_id' => $this->adminId, 'created_at' => $now]);
-        $handle = app(AdminIdentity::class)->secret();
-        $csrf = app(AdminIdentity::class)->secret();
-        DB::table('admin_sessions')->insert(['handle_hash' => app(AdminIdentity::class)->digest('session', $handle),
-            'admin_user_id' => $this->adminId, 'auth_version' => 1, 'stage' => 'active', 'issued_at' => $now,
-            'last_activity_at' => $now, 'absolute_expires_at' => $now->copy()->addHours(8), 'mfa_verified_at' => $now,
-            'revoked_at' => null, 'csrf_state' => Crypt::encryptString($csrf)]);
-        $this->cookies = [AdminIdentity::COOKIE => $handle, AdminIdentity::CSRF => $csrf];
+        $this->cookies = [];
+        $this->exchange('GET', '/sanctum/admin/csrf-cookie')->assertNoContent();
+        $this->exchange('POST', self::BASE.'/auth/login', ['username' => $username, 'password' => self::PASSWORD])->assertOk();
+        $challenge = $this->exchange('POST', self::BASE.'/auth/mfa/challenges')->assertOk()->json('data.challenge_id');
+        $this->exchange('POST', self::BASE.'/auth/mfa/challenges/'.$challenge.'/verify',
+            ['proof' => AdminIdentity::totpForStep($secret, intdiv(now()->timestamp, 30))])->assertOk();
     }
 
     private function exchange(string $method, string $path, array $body = [], array $extra = []): TestResponse
