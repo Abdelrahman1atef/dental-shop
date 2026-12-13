@@ -310,7 +310,26 @@ export function CartPage() {
             <Link className="button-secondary" to="/">
               {t("Keep shopping", "متابعة التسوق")}
             </Link>
+            {/* The way forward is always on screen: a buyer whose cart cannot be
+                bought yet still sees where the flow goes, and why it is shut. */}
+            {cart.subtotal === null ? (
+              <button type="button" className="button-primary" disabled>
+                {t("Checkout", "إتمام الشراء")}
+              </button>
+            ) : (
+              <Link className="button-primary" to="/checkout">
+                {t("Checkout", "إتمام الشراء")}
+              </Link>
+            )}
           </div>
+          {cart.subtotal === null && cart.items.length > 0 && (
+            <p className="shop-product-hint">
+              {t(
+                "Checkout opens once every line can be bought.",
+                "يُفتح إتمام الشراء عندما يصبح كل سطر قابلًا للشراء.",
+              )}
+            </p>
+          )}
         </>
       )}
     </ShopShell>

@@ -202,6 +202,37 @@ it("keeps a changed price visible and needs assent before it counts", async () =
   expect(assent).toBe(true);
 });
 
+it("always shows the way to checkout, and shuts it only for a reason", async () => {
+  await english();
+  vi.spyOn(cartApi, "read").mockResolvedValue(envelope(cart()) as never);
+
+  const page = renderPage();
+  await screen.findByText("Nitrile gloves");
+  expect(
+    screen.getByRole("link", { name: "Checkout" }).getAttribute("href"),
+  ).toBe("/checkout");
+  page.unmount();
+
+  // A cart with a line that cannot be bought keeps the action, disabled, and
+  // says why: a screen that removed it would hide where the flow goes.
+  vi.spyOn(cartApi, "read").mockResolvedValue(
+    envelope(
+      cart({
+        items: [
+          line("41", 2, { is_purchasable: false, issues: ["SKU_UNPRICED"] }),
+        ],
+        subtotal: null,
+      }),
+    ) as never,
+  );
+  renderPage();
+  await screen.findByText("Nitrile gloves");
+  const checkout = screen.getByRole("button", { name: "Checkout" });
+  expect((checkout as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.queryByRole("link", { name: "Checkout" })).toBeNull();
+  expect(screen.getByText(/checkout opens once every line/i)).toBeTruthy();
+});
+
 it("tells the buyer to reload when the cart moved under them", async () => {
   await english();
   vi.spyOn(cartApi, "read").mockResolvedValue(envelope(cart()) as never);
