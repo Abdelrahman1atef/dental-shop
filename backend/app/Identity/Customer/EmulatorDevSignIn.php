@@ -2,6 +2,8 @@
 
 namespace App\Identity\Customer;
 
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -34,11 +36,11 @@ final class EmulatorDevSignIn implements DevSignIn
     }
 
     /** @param array<string,mixed> $body */
-    private function post(string $url, array $body): \Illuminate\Http\Client\Response
+    private function post(string $url, array $body): Response
     {
         try {
             return Http::acceptJson()->connectTimeout(2)->timeout(5)->post($url, $body);
-        } catch (\Illuminate\Http\Client\ConnectionException $exception) {
+        } catch (ConnectionException $exception) {
             Log::warning('The Auth emulator did not answer the local sign-in.', ['url' => $url]);
             abort(503, 'The Auth emulator did not answer.');
         }

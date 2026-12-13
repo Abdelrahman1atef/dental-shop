@@ -30,7 +30,6 @@ final class FakeCustomerFirebaseAuth implements CustomerFirebaseAuth
         $this->unavailable = $unavailable;
     }
 
-
     public function verifyIdToken(string $token): FirebasePrincipal
     {
         $this->assertAvailable();

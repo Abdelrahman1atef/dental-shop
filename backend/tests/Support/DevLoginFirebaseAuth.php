@@ -51,7 +51,6 @@ final class DevLoginFirebaseAuth implements CustomerFirebaseAuth
         return self::SESSION_COOKIE;
     }
 
-
     private function principal(): FirebasePrincipal
     {
         return new FirebasePrincipal(self::PROJECT_ID, self::UID, 'dev-customer@local.test',

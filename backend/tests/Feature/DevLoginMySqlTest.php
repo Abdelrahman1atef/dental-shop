@@ -86,15 +86,16 @@ final class DevLoginMySqlTest extends TestCase
     public function test_the_customer_button_signs_a_synthetic_customer_in_locally(): void
     {
         config(['customer_identity.dev_login' => true]);
-        $this->postJson('/api/v1/auth/dev-login')->assertOk();
+        $cookies = $this->signIn();
         $customer = DB::table('customers')->where('email', 'dev-customer@local.test')->first();
         self::assertNotNull($customer);
         self::assertSame(1, DB::table('customer_web_sessions')->where('customer_id', $customer->id)->count());
         // A session that cannot be used is not a sign-in. This test used to stop at the
         // row existing, which is why nobody noticed that every authenticated request
         // after the one-click sign-in answered 503: the column held a placeholder the
-        // verifier could never accept. One real request is the whole assertion.
-        $this->getJson('/api/v1/me')->assertOk();
+        // verifier could never accept. One real request, carrying the cookies the
+        // sign-in set, is the whole assertion.
+        $this->call('GET', '/api/v1/me', [], $cookies, [], ['HTTP_ACCEPT' => 'application/json'])->assertOk();
     }
 
     public function test_a_second_sign_in_adopts_the_row_an_earlier_one_left(): void
@@ -108,12 +109,33 @@ final class DevLoginMySqlTest extends TestCase
             'email' => 'dev-customer@local.test', 'mobile' => '201000000001', 'status' => 'active',
             'version' => 1, 'auth_version' => 1, 'created_at' => now(), 'updated_at' => now()]);
 
-        $this->postJson('/api/v1/auth/dev-login')->assertOk();
+        $cookies = $this->signIn();
 
         $rows = DB::table('customers')->where('email', 'dev-customer@local.test')->get();
         self::assertCount(1, $rows, 'the sign-in adopts the row instead of inserting a second one');
         self::assertSame(DevLoginFirebaseAuth::UID, $rows[0]->firebase_uid);
-        $this->getJson('/api/v1/me')->assertOk();
+        $this->call('GET', '/api/v1/me', [], $cookies, [], ['HTTP_ACCEPT' => 'application/json'])->assertOk();
+    }
+
+    /**
+     * The one-click sign-in, returning the cookies its response sets.
+     *
+     * `getJson` carries no cookies, so an authenticated request after the sign-in has to
+     * pass them explicitly. A harness that skips this asserts 401 for every possible
+     * implementation, which is not an assertion at all.
+     *
+     * @return array<string,string>
+     */
+    private function signIn(): array
+    {
+        $server = ['HTTP_ACCEPT' => 'application/json', 'CONTENT_TYPE' => 'application/json'];
+        $response = $this->call('POST', '/api/v1/auth/dev-login', [], [], [], $server, '{}')->assertOk();
+        $cookies = [];
+        foreach ([config('customer_identity.session_cookie'), config('customer_identity.csrf_cookie')] as $name) {
+            $cookies[(string) $name] = (string) $response->getCookie((string) $name, false)->getValue();
+        }
+
+        return $cookies;
     }
 
     public function test_the_sign_in_page_is_refused_in_production(): void

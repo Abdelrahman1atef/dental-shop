@@ -9,6 +9,4 @@ interface CustomerFirebaseAuth
     public function verifySessionCookie(string $cookie): FirebasePrincipal;
 
     public function createSessionCookie(string $idToken, int $ttlSeconds): string;
-
-
 }
