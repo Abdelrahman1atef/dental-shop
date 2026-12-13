@@ -882,6 +882,46 @@ final class ProcurementQuotesMySqlTest extends TestCase
         $this->assertSame(array_reverse($lotIdsDefault), $lotIdsAsc);
     }
 
+    public function test_owner_cannot_release_held_or_short_dated_stock_and_partial_dispositions_conserve_it(): void
+    {
+        [$poId, $poLineId] = $this->committedReceivingOrder(5);
+        $sku = DB::table('purchase_order_lines')->where('id', $poLineId)->value('sku_id');
+        DB::table('skus')->where('id', $sku)->update([
+            'tracking_mode' => 'batch', 'expiry_required' => true, 'min_remaining_days' => 10,
+        ]);
+        $po = $this->exchange('GET', self::BASE.'/receiving/purchase-orders/'.$poId)->assertOk();
+        $stage = fn (string $type): string => (string) $this->multipart('POST', self::BASE.'/procurement-evidence/staging',
+            ['document_type' => $type], UploadedFile::fake()->createWithContent('shelf-proof.pdf', self::validPdf()),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated()->json('data.id');
+        $receipt = $this->exchange('POST', self::BASE.'/receipts', ['purchase_order_id' => $poId,
+            'source_document_id' => $stage('receipt_source_document'), 'received_at' => now('UTC')->subSecond()->format('Y-m-d\\TH:i:s\\Z'),
+            'items' => [['po_line_id' => $poLineId, 'received_qty' => 5, 'manufacturer_lot' => 'QC-PILOT-1',
+                'expiry_date' => now('UTC')->addDays(9)->toDateString()]]],
+            ['HTTP_IF_MATCH' => $po->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $path = self::BASE.'/receipts/'.$receipt->json('data.id').'/qc';
+        $line = (string) $receipt->json('data.items.0.id');
+        $lot = (string) $receipt->json('data.items.0.lot_id');
+        $proof = $stage('qc_inspection_record');
+        $body = ['items' => [['line_id' => $line, 'quantity' => 2, 'result' => 'release', 'evidence_id' => $proof]]];
+        $headers = ['HTTP_IF_MATCH' => $receipt->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()];
+        $this->exchange('POST', $path, $body, $headers)->assertStatus(409)->assertJsonPath('code', 'QUALITY_HOLD');
+        DB::table('lots')->where('id', $lot)->update(['expiry_date' => now('UTC')->addDays(10)->toDateString(),
+            'blocked' => true, 'block_reason' => 'Synthetic lot hold']);
+        $this->exchange('POST', $path, $body, $headers)->assertStatus(409)->assertJsonPath('code', 'QUALITY_HOLD');
+        $this->assertSame(0, DB::table('qc_records')->where('receipt_line_id', $line)->count());
+        $this->assertSame('staged', DB::table('procurement_evidence_staging')->where('evidence_id', $proof)->value('state'));
+        DB::table('lots')->where('id', $lot)->update(['blocked' => false, 'block_reason' => null]);
+        $released = $this->exchange('POST', $path, $body, $headers)->assertOk();
+        $rejected = $this->exchange('POST', $path, ['items' => [['line_id' => $line, 'quantity' => 1,
+            'result' => 'reject', 'reason' => 'Synthetic damaged unit']]], ['HTTP_IF_MATCH' => $released->headers->get('ETag'),
+            'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertOk();
+        $rejected->assertJsonPath('data.items.0.qc_summary.accepted_qty', 2)
+            ->assertJsonPath('data.items.0.qc_summary.rejected_qty', 1)
+            ->assertJsonPath('data.items.0.qc_summary.uninspected_qty', 2);
+        $balance = DB::table('stock_balances')->where('lot_id', $lot)->first();
+        $this->assertSame([2, 2, 1], [(int) $balance->released_qty, (int) $balance->quarantine_qty, (int) $balance->blocked_qty]);
+    }
+
     public function test_owner_releases_an_inspected_quantity_once_with_typed_evidence(): void
     {
         [$poId, $poLineId] = $this->committedReceivingOrder(5);
