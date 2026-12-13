@@ -53,6 +53,9 @@ const sku = (id: string, name: string): NamedSku => ({
   name_ar: "جوانتي نيتريل",
   name_en: name,
   pack_variant: "box of 100",
+  sku_code: "GLV-NIT-M",
+  brand: "SafeTouch",
+  images: [{ url: "/api/v1/catalog/skus/41/images/7" }],
 });
 
 const envelope = (data: Cart | null, etag = '"v3-cart"') => ({
@@ -98,11 +101,44 @@ it("names each line from the catalogue, because the cart carries only the id", a
 
   expect(await screen.findByText("Nitrile gloves")).toBeTruthy();
   expect(screen.getByText("box of 100")).toBeTruthy();
-  const row = screen.getByRole("row", { name: /nitrile gloves/i });
+  // A line is an article now, not a table row: the table clipped its own header at 390.
+  const row = screen.getByRole("article", { name: /nitrile gloves/i });
   expect(within(row).getByText("370.00 EGP")).toBeTruthy();
   expect(screen.getByTestId("cart-subtotal").textContent).toContain(
     "370.00 EGP",
   );
+});
+
+it("shows the brand, the pack and the code on a line, from the SKU read", async () => {
+  await english();
+  vi.spyOn(cartApi, "read").mockResolvedValue(envelope(cart()) as never);
+
+  renderPage();
+
+  const row = await screen.findByRole("article", { name: /nitrile gloves/i });
+  // All three come from the public SKU read, which the cart's own schema used to drop on the
+  // floor: a line with a name and a price and nothing else is not enough to recognise the item.
+  expect(within(row).getByText("SafeTouch")).toBeTruthy();
+  expect(within(row).getByText("box of 100")).toBeTruthy();
+  expect(within(row).getByText("GLV-NIT-M")).toBeTruthy();
+  expect(row.querySelector(".shop-cart-thumb img")?.getAttribute("src")).toBe(
+    "/api/v1/catalog/skus/41/images/7",
+  );
+});
+
+it("says who decides the delivery instead of printing a total it does not know", async () => {
+  await english();
+  vi.spyOn(cartApi, "read").mockResolvedValue(envelope(cart()) as never);
+
+  renderPage();
+
+  const summary = (await screen.findByTestId("cart-subtotal")).closest(
+    "section",
+  ) as HTMLElement;
+  expect(within(summary).getByText("Set by the governorate")).toBeTruthy();
+  // The cart read carries no delivery fee, so there is no total row: a total here would be the
+  // subtotal under another word.
+  expect(within(summary).queryByText(/^Total$/)).toBeNull();
 });
 
 it("sets the quantity it shows, under the cart version it read", async () => {
