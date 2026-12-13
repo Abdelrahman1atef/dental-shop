@@ -145,9 +145,20 @@ export const storefrontContentDocument = storefrontText.extend({
   public_cache_seconds: z.number().int(),
 });
 
-/** The content variant of F14-API-042: one locale, the blocks being written. */
+/**
+ * The content variant of F14-API-042: one locale, the blocks being written.
+ *
+ * `trust` may be absent, and that is not the same as null: absent keeps the rows the
+ * server holds, null replaces them with the built-in strip. Sending the list on a
+ * save that only touched the hero would turn our defaults into his rows.
+ */
 export const contentPatch = z.strictObject({
-  content: storefrontContentBlock,
+  content: z.object({
+    hero: storefrontContentBlock.shape.hero.optional(),
+    trust: storefrontContentBlock.shape.trust.optional(),
+    topbar: storefrontContentBlock.shape.topbar.optional(),
+    footer: storefrontContentBlock.shape.footer.optional(),
+  }),
   locale: z.enum(["ar", "en"]),
 });
 

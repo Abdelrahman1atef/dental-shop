@@ -199,3 +199,44 @@ it("refuses a trust row the server would refuse before it writes anything", asyn
   );
   expect(port.save).not.toHaveBeenCalled();
 });
+
+it("saves the hero without writing our trust strip as his", async () => {
+  await english();
+  const port = renderPanel();
+
+  await screen.findAllByLabelText("Title");
+  const heroTitle = screen.getAllByLabelText("Title")[0];
+  fireEvent.change(heroTitle, { target: { value: "His own hero" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save the content" }));
+
+  await waitFor(() => expect(port.save).toHaveBeenCalled());
+  const [body] = (
+    port.save as unknown as { mock: { calls: [ContentWrite, string][] } }
+  ).mock.calls[0];
+  // Absent, not the three rows we showed him: sending them would turn the shop's
+  // built-in strip into stored content the first time he saves anything else.
+  expect("trust" in body.content).toBe(false);
+  expect(body.content.hero.title).toBe("His own hero");
+});
+
+it("sends the trust list once he edits it", async () => {
+  await english();
+  const port = renderPanel();
+
+  await screen.findAllByLabelText("Title");
+  fireEvent.change(screen.getAllByLabelText("Subtitle")[1], {
+    target: { value: "Next working day" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save the content" }));
+
+  await waitFor(() => expect(port.save).toHaveBeenCalled());
+  const [body] = (
+    port.save as unknown as { mock: { calls: [ContentWrite, string][] } }
+  ).mock.calls[0];
+  // The first Subtitle input is the hero's; the strip starts at the second.
+  expect(body.content.trust?.map((row) => row.subtitle)).toEqual([
+    "Next working day",
+    "2–4 working days",
+    "14 days, sealed packs",
+  ]);
+});

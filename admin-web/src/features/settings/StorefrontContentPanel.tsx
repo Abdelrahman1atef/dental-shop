@@ -26,7 +26,8 @@ export type StoredContent = {
     subtitle: string | null;
     cta_label: string | null;
   };
-  trust: { title: string; subtitle: string }[] | null;
+  /** Absent when the list was not edited: the server keeps the rows it holds. */
+  trust?: { title: string; subtitle: string }[] | null;
   topbar: { phone: string | null; hours: string | null; notice: string | null };
   footer: { note: string | null };
 };
@@ -176,17 +177,27 @@ export function contentProblems(
 /** A blank field is sent as null, which is how the contract clears back to the default. */
 const orNull = (value: string) => (value.trim() === "" ? null : value.trim());
 
-export function toStored(content: StorefrontContent): StoredContent {
+export function toStored(
+  content: StorefrontContent,
+  options: { trustTouched: boolean },
+): StoredContent {
   return {
     hero: {
       title: orNull(content.hero.title),
       subtitle: orNull(content.hero.subtitle),
       cta_label: orNull(content.hero.cta_label),
     },
-    trust: content.trust.map((item) => ({
-      title: item.title.trim(),
-      subtitle: item.subtitle.trim(),
-    })),
+    // Left out entirely when he never touched it. Sending it back would write the
+    // built-in rows as his own the first time he saves the hero, and the shop would
+    // stop reading the defaults from then on.
+    ...(options.trustTouched
+      ? {
+          trust: content.trust.map((item) => ({
+            title: item.title.trim(),
+            subtitle: item.subtitle.trim(),
+          })),
+        }
+      : {}),
     topbar: {
       phone: orNull(content.topbar.phone),
       hours: orNull(content.topbar.hours),
@@ -218,12 +229,16 @@ export function StorefrontContentPanel({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const ids = useRef<string[]>([]);
+  // Whether the strip was edited in this session: the difference between "his list"
+  // and "the defaults we showed him".
+  const trustTouched = useRef(false);
 
   const load = useCallback(async () => {
     setError(null);
     try {
       const result = await transport.load(locale);
       ids.current = result.data.trust.map(() => crypto.randomUUID());
+      trustTouched.current = false;
       setDraft(result.data);
       setEtag(result.etag);
     } catch (failure) {
@@ -253,6 +268,7 @@ export function StorefrontContentPanel({
   };
 
   const moveTrust = (index: number, by: number) => {
+    trustTouched.current = true;
     edit((current) => {
       const next = [...current.trust];
       const target = index + by;
@@ -272,12 +288,16 @@ export function StorefrontContentPanel({
     setStatus(null);
     try {
       const result = await transport.save(
-        { content: toStored(draft), locale },
+        {
+          content: toStored(draft, { trustTouched: trustTouched.current }),
+          locale,
+        },
         etag,
       );
       ids.current = result.data.trust.map(() => crypto.randomUUID());
       setDraft(result.data);
       setEtag(result.etag);
+      trustTouched.current = false;
       setStatus(t("Storefront content saved.", "تم حفظ محتوى المتجر."));
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 403) {
@@ -375,22 +395,24 @@ export function StorefrontContentPanel({
         <ol className="admin-list">
           {draft.trust.map((item, index) => (
             <li key={ids.current[index] ?? index} className="admin-list-row">
-              {field("Title", "العنوان", item.title, (next) =>
+              {field("Title", "العنوان", item.title, (next) => {
+                trustTouched.current = true;
                 edit((current) => ({
                   ...current,
                   trust: current.trust.map((row, at) =>
                     at === index ? { ...row, title: next } : row,
                   ),
-                })),
-              )}
-              {field("Subtitle", "العنوان الفرعي", item.subtitle, (next) =>
+                }));
+              })}
+              {field("Subtitle", "العنوان الفرعي", item.subtitle, (next) => {
+                trustTouched.current = true;
                 edit((current) => ({
                   ...current,
                   trust: current.trust.map((row, at) =>
                     at === index ? { ...row, subtitle: next } : row,
                   ),
-                })),
-              )}
+                }));
+              })}
               <div className="admin-list-actions">
                 <button
                   type="button"
@@ -423,12 +445,13 @@ export function StorefrontContentPanel({
                     `Remove item ${index + 1}`,
                     `احذف العنصر ${index + 1}`,
                   )}
-                  onClick={() =>
+                  onClick={() => {
+                    trustTouched.current = true;
                     edit((current) => ({
                       ...current,
                       trust: current.trust.filter((_, at) => at !== index),
-                    }))
-                  }
+                    }));
+                  }}
                 >
                   ✕
                 </button>
@@ -440,15 +463,16 @@ export function StorefrontContentPanel({
           type="button"
           className="button-secondary"
           disabled={draft.trust.length >= LIMITS.trustItems}
-          onClick={() =>
+          onClick={() => {
+            trustTouched.current = true;
             edit((current) => {
               ids.current = [...ids.current, crypto.randomUUID()];
               return {
                 ...current,
                 trust: [...current.trust, { id: "", title: "", subtitle: "" }],
               };
-            })
-          }
+            });
+          }}
         >
           {t("Add an item", "أضف عنصرًا")}
         </button>
