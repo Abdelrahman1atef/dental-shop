@@ -36,7 +36,8 @@ final class PublicCatalogProjection
      *                                                        caller already fetched them for a whole page
      * @return array<string,mixed>
      */
-    public static function sku(object $row, bool $signedIn, ?array $optionValues = null): array
+    public static function sku(object $row, bool $signedIn, ?array $optionValues = null,
+        ?array $images = null): array
     {
         return ['id' => (string) $row->id, 'sku_code' => $row->sku_code,
             'category_id' => (string) $row->category_id,
@@ -51,9 +52,7 @@ final class PublicCatalogProjection
             'is_purchasable' => self::purchasable($row),
             'eligibility_status' => self::eligibility($row, $signedIn),
             'option_values' => $optionValues ?? self::optionValues((string) $row->id),
-            // Media is served from the private disk under a synthetic profile, so
-            // a public caller gets no image URL until that shape is decided.
-            'images' => [],
+            'images' => $images ?? self::imagesFor([(string) $row->id])[(string) $row->id] ?? [],
         ];
     }
 
@@ -102,7 +101,8 @@ final class PublicCatalogProjection
      * @param  list<array<string,mixed>>  $variants  the projected SKUs of this product
      * @return array<string,mixed>
      */
-    public static function product(object $row, array $variants, bool $signedIn, bool $detail): array
+    public static function product(object $row, array $variants, bool $signedIn, bool $detail,
+        ?array $images = null): array
     {
         $purchasable = array_values(array_filter($variants, static fn (array $variant): bool => $variant['is_purchasable']));
         $prices = array_values(array_filter(array_map(static fn (array $variant): ?string => $variant['current_price'], $purchasable),
@@ -124,9 +124,76 @@ final class PublicCatalogProjection
             'price_from' => $prices === [] ? null : min($prices),
             'price_to' => $prices === [] ? null : max($prices),
             'variant_count' => count($variants),
-            'images' => []];
+            'images' => $images ?? self::productImagesFor([(string) $row->id])[(string) $row->id] ?? []];
         if ($detail) {
             $out['variants'] = $variants;
+        }
+
+        return $out;
+    }
+
+    /**
+     * The images of a set of SKUs, lowest sort_order first, so the first entry of a list is the one a
+     * grid shows. There is no primary flag and no reorder: the order the owner set is the order, and
+     * a second field saying "this one is first" would be a second thing to keep in step.
+     *
+     * The URL is built here rather than stored. The client accepts an absolute http(s) URL or a path
+     * rooted at the site and drops anything else without failing the parse, so a storage key or a
+     * scheme-relative path would leave a product with no picture and no error to show for it.
+     *
+     * @param  list<string>  $skuIds
+     * @return array<string,list<array<string,mixed>>>
+     */
+    public static function imagesFor(array $skuIds): array
+    {
+        $out = array_fill_keys($skuIds, []);
+        if ($skuIds === []) {
+            return $out;
+        }
+        $rows = DB::table('sku_media')->whereIn('sku_id', $skuIds)->whereNull('unlinked_at')
+            ->orderBy('sort_order')->orderBy('id')->get();
+
+        return self::group($rows, $out);
+    }
+
+    /**
+     * The images of every published variant of a set of products, in one query for the page.
+     *
+     * @param  list<string>  $productIds
+     * @return array<string,list<array<string,mixed>>>
+     */
+    public static function productImagesFor(array $productIds): array
+    {
+        $out = array_fill_keys($productIds, []);
+        if ($productIds === []) {
+            return $out;
+        }
+        $rows = DB::table('sku_media')
+            ->join('skus', 'skus.id', '=', 'sku_media.sku_id')
+            ->whereIn('skus.product_group_id', $productIds)
+            ->where('skus.publication_status', 'published')
+            ->whereNull('sku_media.unlinked_at')
+            ->orderBy('sku_media.sort_order')->orderBy('skus.id')->orderBy('sku_media.id')
+            ->get(['sku_media.*', 'skus.product_group_id as product_id']);
+
+        return self::group($rows, $out, 'product_id');
+    }
+
+    /**
+     * @param  iterable<object>  $rows
+     * @param  array<string,list<array<string,mixed>>>  $out
+     * @return array<string,list<array<string,mixed>>>
+     */
+    private static function group(iterable $rows, array $out, string $key = 'sku_id'): array
+    {
+        foreach ($rows as $row) {
+            $owner = (string) $row->{$key};
+            if (! array_key_exists($owner, $out)) {
+                continue;
+            }
+            $out[$owner][] = ['id' => (string) $row->id, 'alt_ar' => $row->alt_ar, 'alt_en' => $row->alt_en,
+                'sort_order' => (int) $row->sort_order,
+                'url' => '/api/v1/catalog/skus/'.(string) $row->sku_id.'/images/'.$row->id];
         }
 
         return $out;

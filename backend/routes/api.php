@@ -76,6 +76,8 @@ Route::prefix('catalog')->controller(PublicCatalogController::class)->group(func
     Route::get('skus/{id}', 'sku')->whereNumber('id')->name('F02-API-003');
     Route::get('products', 'products')->name('F02-API-027');
     Route::get('products/{id}', 'product')->whereNumber('id')->name('F02-API-028');
+    Route::get('skus/{id}/images/{media}', 'image')->whereNumber('id')->whereNumber('media')
+        ->name('F02-API-029');
 });
 
 if (app()->environment('testing') && config('admin_identity.enabled')) {
