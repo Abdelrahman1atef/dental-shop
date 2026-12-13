@@ -1,42 +1,37 @@
-name: CI Web
+name: CI Customer Web
 
 on:
   push:
     branches: ['**']
     paths:
-      - 'admin-web/**'
       - 'customer-web/**'
       - 'tools/architecture/**'
-      - '.github/workflows/ci-web.yml'
+      - '.github/workflows/ci-customer-web.yml'
   pull_request:
+    branches: ['**']
     paths:
-      - 'admin-web/**'
       - 'customer-web/**'
       - 'tools/architecture/**'
-      - '.github/workflows/ci-web.yml'
+      - '.github/workflows/ci-customer-web.yml'
   workflow_dispatch:
 
 concurrency:
-  group: ci-web-${{ github.ref }}
+  group: ci-customer-web-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
-  web:
-    name: React (${{ matrix.app }})
+  customer-web:
+    name: Customer Web
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
       TZ: Africa/Cairo
-    strategy:
-      fail-fast: false
-      matrix:
-        app: [admin-web, customer-web]
     defaults:
       run:
-        working-directory: ${{ matrix.app }}
+        working-directory: customer-web
     steps:
       - uses: actions/checkout@v4
 
@@ -45,7 +40,7 @@ jobs:
         with:
           node-version: '24.12.0'
           cache: npm
-          cache-dependency-path: ${{ matrix.app }}/package-lock.json
+          cache-dependency-path: customer-web/package-lock.json
 
       - name: Pin npm
         run: npm install --global npm@11.8.0

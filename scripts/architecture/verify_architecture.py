@@ -20,8 +20,11 @@ SCOPES = ("all", "backend", "admin-web", "customer-web", "customer-mobile", "con
 FOUNDATION_WORKFLOW = "foundation.yml"
 AREA_WORKFLOWS: dict[str, tuple[str, tuple[str, ...]]] = {
     "ci-backend.yml": ("backend", ("composer install", "vendor/bin/pint --test", "php artisan test")),
-    "ci-web.yml": ("web", ("npm ci", "npm run lint", "npm run typecheck", "npm test", "npm run build")),
+    "ci-admin-web.yml": ("admin-web", ("npm ci", "npm run lint", "npm run typecheck", "npm test", "npm run build")),
+    "ci-customer-web.yml": ("customer-web", ("npm ci", "npm run lint", "npm run typecheck", "npm test", "npm run build")),
     "ci-mobile.yml": ("mobile", ("flutter pub get", "flutter analyze", "flutter test")),
+    "ci-meta.yml": ("meta", ("python scripts/architecture/verify_architecture.py --scope meta",
+        "python docs/audit/validate_foundation.py", "python docs/audit/test_openapi_coverage.py")),
 }
 
 

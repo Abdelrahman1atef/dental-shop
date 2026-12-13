@@ -88,8 +88,10 @@ Every push and every pull request runs the checks for the areas it touches:
 
 | Workflow | Trigger paths | Runs |
 | --- | --- | --- |
-| `ci-backend.yml` | `backend/**` | Pint, `composer test` (unit, feature, architecture) on PHP 8.3 |
-| `ci-web.yml` | `admin-web/**`, `customer-web/**` | lint, format check, typecheck, vitest + architecture tests, build, on Node 24 |
+| `ci-backend.yml` | `backend/**` | five jobs on PHP 8.3: Pint; architecture suite and exception contract; unit and feature tests on SQLite; the MySQL 8.4 suite matrix; foundation contracts (`validate_foundation.py`, OpenAPI schema and coverage) |
+| `ci-admin-web.yml` | `admin-web/**` | lint, format check, typecheck, vitest + architecture tests, build, on Node 24 |
+| `ci-customer-web.yml` | `customer-web/**` | lint, format check, typecheck, vitest + architecture tests, build, on Node 24 |
+| `ci-meta.yml` | `docs/**`, `scripts/architecture/**`, the workflow files | architecture meta rules, foundation and OpenAPI contracts |
 | `ci-mobile.yml` | `customer-mobile/**` | `flutter analyze`, `flutter test` |
 | `foundation.yml` | manual only | the full gate: PHP 8.3 and 8.4 matrix, MySQL integration suite, npm audit, Playwright, OpenAPI contracts |
 

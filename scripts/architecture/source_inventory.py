@@ -82,7 +82,7 @@ def trace(path: str, heading: str, statement: str) -> tuple[str, str]:
     if any(token in text for token in ("laravel", "controller", "service", "php", "namespace", "eloquent", "transaction", "backend")):
         return "ARCH-BE-001..005", "Executable: `backend/tests/Architecture/ArchitectureRulesTest.php`; `php artisan test --testsuite=Architecture` (MySQL/security behavior remains runtime evidence)."
     if any(token in text for token in ("workflow", "github actions", "manual-only", "verification runner", "check command", "ci trigger")) or "/workflows/" in path:
-        return "ARCH-WF-001..006 / ARCH-RUN-001..006", "Executable: `scripts/architecture/test_runner.py`; `python -m unittest discover -s scripts/architecture -p 'test_*.py'`."
+        return "ARCH-WF-001..008 / ARCH-RUN-001..004", "Executable: `scripts/architecture/test_runner.py` and the workflow validator in `scripts/architecture/verify_architecture.py`: YAML structure, trigger/conditional/failure checks, declared area workflows and their required commands; `python -m unittest discover -s scripts/architecture -p 'test_*.py'`."
     if any(token in text for token in ("api", "contract", "dto", "openapi", "pagination", "decimal", "operation id")):
         return "ARCH-CONTRACT-001", "Executable: shared API error-envelope producer/consumer golden tests; other feature DTO semantics require named API integration tests and manual source conformance."
     if "/skills/" in path:
@@ -104,7 +104,7 @@ def render_matrix(root: Path) -> str:
         "| ARCH-WEB-001..007 | Both independent React apps | `tools/architecture/typescript_architecture.test.mjs`: complete tsconfig source discovery, semantic internal imports, aliases/re-exports/dynamic imports, Axios/fetch transports, cycles and boundary fixtures. |",
         "| ARCH-MOB-001..017 | Flutter | `customer-mobile/test/architecture/architecture_rules_test.dart`: Dart AST, View/Section/Widget, Cubit, repository/DataSource/ApiConsumer, router BlocProvider and GetIt boundaries. |",
         "| ARCH-CONTRACT-001 | Laravel + Admin + Customer + Flutter | Shared API error-envelope golden at `docs/architecture/golden/api-error-envelope-v1.json`, tested through actual server renderer, Zod schemas and Dio mapper. |",
-        "| ARCH-WF-001..006 / ARCH-RUN-001..006 | Workflows and runner | `scripts/architecture/test_runner.py`: YAML structure, trigger/conditional/failure checks, freshness, test count, source fingerprint and missing-tool behavior. |",
+        "| ARCH-WF-001..008 / ARCH-RUN-001..004 | Workflows and runner | `scripts/architecture/test_runner.py`: YAML structure, trigger/conditional/failure checks, freshness, test count, source fingerprint and missing-tool behavior. `verify_architecture.py` ARCH-WF-007/008: every workflow is the manual foundation gate or a declared area workflow, and each area workflow runs its required command. |",
         "| META-RULE-TRACE | Instruction corpus | `scripts/architecture/test_source_matrix.py`: every discovered stable instruction source and rule entry is represented exactly once. |", "",
         "## Effective technical authority", "",
         "| Source | Invariant | Evidence class |", "| --- | --- | --- |",
