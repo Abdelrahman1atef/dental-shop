@@ -106,7 +106,10 @@ final class ProcurementQuotesMySqlTest extends TestCase
                         DB::table('lot_hold_events')->whereIn('goods_receipt_id', $receiptIds)->delete();
                         DB::table('qc_records')->whereIn('receipt_line_id', $receiptLineIds)->delete();
                         DB::table('stock_movements')->whereIn('lot_id', $lotIds)->delete();
+                        DB::table('stock_movements')->whereIn('sku_id', $this->skuIds)->whereNull('lot_id')->delete();
+                        DB::table('stock_balances')->whereIn('sku_id', $this->skuIds)->whereNull('lot_id')->delete();
                         DB::table('stock_balances')->whereIn('lot_id', $lotIds)->delete();
+                        DB::table('receipt_pricing_costs')->whereIn('receipt_line_id', $receiptLineIds)->delete();
                         DB::table('receipt_lines')->whereIn('goods_receipt_id', $receiptIds)->delete();
                         DB::table('goods_receipts')->whereIn('id', $receiptIds)->delete();
                         DB::table('lots')->whereIn('id', $lotIds)->delete();
@@ -133,7 +136,7 @@ final class ProcurementQuotesMySqlTest extends TestCase
                 }
                 DB::table('idempotency_records')->where('actor_scope', 'admin:'.$this->ownerId)
                     ->whereIn('operation', ['F07-API-003', 'F07-API-008', 'F07-API-012', 'F07-API-013',
-                        'F07-API-014', 'F07-API-015', 'F07-API-016', 'F07-API-017', 'F14-API-034'])->delete();
+                        'F07-API-014', 'F07-API-015', 'F07-API-016', 'F07-API-017', 'F14-API-034', 'F02-API-031', 'F02-API-032'])->delete();
                 DB::table('audit_events')->where('actor_admin_id', $this->ownerId)->delete();
                 if ($this->staffIds !== []) {
                     DB::table('audit_events')->whereIn('actor_admin_id', $this->staffIds)->delete();
@@ -880,6 +883,50 @@ final class ProcurementQuotesMySqlTest extends TestCase
         $lotIdsAsc = array_column($this->exchange('GET', self::BASE.'/inventory/lots?sku_id='.$skuPublicId.'&sort_direction=asc')->assertOk()->json('data'), 'id');
         $this->assertSame([(string) $finalReceipt->json('data.items.0.lot_id'), (string) $received->json('data.items.0.lot_id')], $lotIdsDefault);
         $this->assertSame(array_reverse($lotIdsDefault), $lotIdsAsc);
+    }
+
+    public function test_owner_records_revisable_receipt_cost_and_below_cost_price_still_saves(): void
+    {
+        [$poId, $poLineId] = $this->committedReceivingOrder(5);
+        $skuId = DB::table('purchase_order_lines')->where('id', $poLineId)->value('sku_id');
+        DB::table('skus')->where('id', $skuId)->update(['tracking_mode' => 'untracked', 'expiry_required' => false, 'min_remaining_days' => null]);
+        $stage = fn (string $type): string => (string) $this->multipart('POST', self::BASE.'/procurement-evidence/staging',
+            ['document_type' => $type], UploadedFile::fake()->createWithContent('cost-proof.pdf', self::validPdf()),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated()->json('data.id');
+        $po = $this->exchange('GET', self::BASE.'/receiving/purchase-orders/'.$poId)->assertOk();
+        $source = $stage('receipt_source_document');
+        $receipt = $this->exchange('POST', self::BASE.'/receipts', ['purchase_order_id' => $poId,
+            'source_document_id' => $source, 'received_at' => now('UTC')->subSecond()->format('Y-m-d\TH:i:s\Z'),
+            'items' => [['po_line_id' => $poLineId, 'received_qty' => 3]]],
+            ['HTTP_IF_MATCH' => $po->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $line = (string) $receipt->json('data.items.0.id');
+        $empty = $this->exchange('GET', self::BASE.'/receipts/'.$receipt->json('data.id'))->assertOk()
+            ->assertJsonPath('data.items.0.pricing_cost.unit_cost', null)->json('data.items.0.pricing_cost.etag');
+        $path = self::BASE.'/receipt-lines/'.$line.'/pricing-cost';
+        $headers = ['HTTP_IF_MATCH' => $empty, 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()];
+        $this->exchange('PATCH', $path, ['unit_cost' => '200.000000', 'evidence_id' => $source, 'reason' => 'Wrong type'], $headers)->assertNotFound();
+        $proof = $stage('receipt_pricing_cost');
+        $payload = ['unit_cost' => '120.250000', 'evidence_id' => $proof, 'reason' => 'Synthetic cost reviewed'];
+        $result = $this->exchange('PATCH', $path, $payload, $headers)->assertOk()->assertJsonPath('data.version', 1);
+        $this->exchange('PATCH', $path, $payload, $headers)->assertOk()->assertExactJson($result->json());
+        $revision = ['unit_cost' => '140.500000', 'evidence_id' => $stage('receipt_pricing_cost'), 'reason' => 'Synthetic corrected cost'];
+        $newKey = (string) Str::uuid();
+        $this->exchange('PATCH', $path, $revision, ['HTTP_IF_MATCH' => $empty, 'HTTP_IDEMPOTENCY_KEY' => $newKey])->assertStatus(412);
+        $this->exchange('PATCH', $path, $revision, ['HTTP_IF_MATCH' => $result->headers->get('ETag'),
+            'HTTP_IDEMPOTENCY_KEY' => $newKey])->assertOk()->assertJsonPath('data.version', 2);
+        self::assertSame(2, DB::table('receipt_pricing_costs')->where('receipt_line_id', $line)->count());
+        self::assertSame(2, DB::table('audit_events')->where('event_type', 'receipt_pricing_cost.recorded')->where('subject_id', $line)->count());
+        $sku = DB::table('skus')->where('id', $skuId)->first();
+        $pricePath = self::BASE.'/skus/'.$sku->public_id.'/price';
+        $tag = '"sku-'.$sku->public_id.'-v'.$sku->version.'"';
+        $price = $this->exchange('PATCH', $pricePath, ['price' => '140.49', 'compare_at_price' => '150.00', 'reason' => 'Synthetic price'],
+            ['HTTP_IF_MATCH' => $tag, 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertOk()
+            ->assertJsonPath('data.cost_basis.method', 'cumulative_approved_receipts')->assertJsonPath('data.cost_basis.unit_cost', '140.500000')
+            ->assertJsonPath('data.cost_basis.below_cost', true)->assertJsonPath('data.compare_at_price', '150.00');
+        $this->exchange('PATCH', $pricePath, ['price' => '140.50', 'compare_at_price' => null, 'reason' => 'Match synthetic cost'],
+            ['HTTP_IF_MATCH' => $price->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertOk()
+            ->assertJsonPath('data.cost_basis.below_cost', false)->assertJsonPath('data.compare_at_price', null);
+        $this->assertSame('140.50', (string) DB::table('skus')->where('id', $skuId)->value('current_price'));
     }
 
     public function test_owner_cannot_release_held_or_short_dated_stock_and_partial_dispositions_conserve_it(): void

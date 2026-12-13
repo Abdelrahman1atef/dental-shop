@@ -1,46 +1,34 @@
 <?php
 
-namespace App\Settings;
+namespace App\Pricing;
 
 use App\Identity\AdminIdentity;
 use App\Identity\IdentityInput;
 use App\Inventory\AdminReadBoundary;
 use App\Purchasing\PurchasingAuthorization;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 
-/**
- * F14-API-043, the pilot price edit on a seeded SKU.
- *
- * Owner-only, audited, under the SKU's own ETag and an idempotency key. It is the
- * pilot answer to "every seeded price is editable from the admin" while the only
- * approved writer of `skus.current_price`, F10-API-007, still needs a cost proof
- * that does not exist. The contract row lives in
- * `docs/development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md`.
- */
-final class SeedPriceController
+final class CatalogPriceController
 {
     use AdminReadBoundary;
 
-    private const WRITE = ['PERM-F14-SEED-PRICE-WRITE'];
+    private const WRITE = ['PERM-F02-CATALOG-PRICE'];
 
-    private const KEYS = ['sku_id', 'price', 'reason'];
+    private const KEYS = ['price', 'compare_at_price', 'reason'];
 
     public function __construct(
         private readonly PurchasingAuthorization $authorization,
-        private readonly SeedPriceService $prices,
+        private readonly CatalogPriceService $prices,
     ) {}
 
-    public function update(Request $request): Response
+    public function update(Request $request, string $id): Response
     {
         $this->identity()->ensureReachable();
         $this->jsonBoundary($request);
         $this->noQuery($request);
         $body = IdentityInput::read($request, 8192);
-        // A pilot price is a customer-facing number, so the permission alone does not
-        // make a staff account the owner: authorize()'s ownerOnly flag refuses it.
-        [$user] = $this->authorization->authorize($request, 'F14-API-043', self::WRITE, [], true);
-
         $etags = $request->headers->all('If-Match');
         if ($etags === []) {
             $this->error(428, 'PRECONDITION_REQUIRED');
@@ -57,18 +45,26 @@ final class SeedPriceController
         }
 
         abort_unless(array_diff(array_keys($body), self::KEYS) === [] && count($body) === count(self::KEYS), 422);
-        $skuId = $body['sku_id'];
-        abort_unless(is_string($skuId) && preg_match('/\A[A-Za-z0-9]{1,64}\z/', $skuId), 422);
         $price = $body['price'];
-        // A money string, exactly as the column stores it: DECIMAL(14,2).
-        abort_unless(is_string($price) && preg_match('/\A(?:0|[1-9][0-9]{0,11})\.[0-9]{2}\z/', $price), 422);
+        $compareAt = $body['compare_at_price'];
+        abort_unless(is_string($price) && self::money($price), 422);
+        abort_unless($compareAt === null || (is_string($compareAt) && self::money($compareAt)), 422);
         $reason = $body['reason'];
         abort_unless(is_string($reason) && $reason !== '' && $reason === trim($reason) && mb_strlen($reason) <= 200, 422);
 
-        $result = $this->prices->update($skuId, $price, $reason, $keys[0], $etags[0], (string) $user->id);
+        $result = DB::transaction(function () use ($request, $id, $price, $compareAt, $reason, $keys, $etags): array {
+            [$user] = $this->authorization->authorize($request, CatalogPriceService::OPERATION, self::WRITE, [], true);
+
+            return $this->prices->update($id, $price, $compareAt, $reason, $keys[0], $etags[0], (string) $user->id);
+        }, 3);
 
         return response()->json($result['body'], $result['status'])->header('ETag', $result['etag'])
             ->header('Cache-Control', 'no-store');
+    }
+
+    private static function money(string $value): bool
+    {
+        return preg_match('/\A(?:0|[1-9][0-9]{0,11})\.[0-9]{2}\z/', $value) === 1;
     }
 
     private function identity(): AdminIdentity

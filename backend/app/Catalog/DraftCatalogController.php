@@ -4,6 +4,7 @@ namespace App\Catalog;
 
 use App\Identity\AdminIdentity;
 use App\Identity\IdentityInput;
+use App\Pricing\ReceiptCostBasis;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
@@ -138,7 +139,13 @@ final class DraftCatalogController
             $row = DB::table('skus')->where('public_id', $publicId)->lockForUpdate()->first();
             abort_unless($row, 404);
 
-            return $this->resource($this->sku($row, $includeMedia, $includeEvidence), $this->etag('sku', $row));
+            $data = $this->sku($row, $includeMedia, $includeEvidence);
+            if ($this->identity->currentOwnerPermission($user, 'PERM-F02-CATALOG-PRICE')
+                && $this->identity->currentOwnerPermission($user, 'F02-API-031')) {
+                $data['cost_basis'] = ReceiptCostBasis::forSku($row, $data['current_price']);
+            }
+
+            return $this->resource($data, $this->etag('sku', $row));
         });
     }
 
@@ -871,6 +878,7 @@ final class DraftCatalogController
             'low_stock_threshold' => $row->low_stock_threshold === null ? null : (int) $row->low_stock_threshold,
             'near_expiry_days' => $row->near_expiry_days === null ? null : (int) $row->near_expiry_days,
             'publication_status' => $row->publication_status, 'current_price' => $row->current_price === null ? null : (string) $row->current_price,
+            'compare_at_price' => $row->compare_at_price,
             'currency' => $row->currency, 'version' => (int) $row->version,
             'images' => $images->map(fn (stdClass $media): array => ['id' => (string) $media->id,
                 'alt_ar' => $media->alt_ar, 'alt_en' => $media->alt_en, 'sort_order' => (int) $media->sort_order,

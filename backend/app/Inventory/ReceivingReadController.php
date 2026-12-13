@@ -3,6 +3,7 @@
 namespace App\Inventory;
 
 use App\Identity\AdminIdentity;
+use App\Pricing\ReceiptPricingCostService;
 use App\Purchasing\PurchasingAuthorization;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -113,12 +114,20 @@ final class ReceivingReadController
         $id = $this->decimalId($id);
 
         return DB::transaction(function () use ($request, $id): Response {
-            $this->authorization->authorize($request, 'F06-API-005');
+            [$user] = $this->authorization->authorize($request, 'F06-API-005');
             $receipt = DB::table('goods_receipts')->where('id', $id)->first();
             abort_unless($receipt, 404);
 
-            return $this->success($this->projection->receipt($receipt, true))
-                ->header('ETag', $this->projection->receiptEtag($receipt));
+            $data = $this->projection->receipt($receipt, true);
+            if ($this->identity()->currentPurchasingGrant($user, ReceiptPricingCostService::OPERATION,
+                [ReceiptPricingCostService::PERMISSION], ['F06-API-005'], true)) {
+                foreach ($data['items'] as &$item) {
+                    $item['pricing_cost'] = ReceiptPricingCostService::summary($item['id'], ReceiptPricingCostService::current($item['id']));
+                }
+                unset($item);
+            }
+
+            return $this->success($data)->header('ETag', $this->projection->receiptEtag($receipt));
         }, 3);
     }
 

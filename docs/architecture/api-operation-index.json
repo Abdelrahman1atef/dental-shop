@@ -3375,11 +3375,11 @@
       "path": "/admin/prices/seed",
       "flags": "A; I,V",
       "request": "`{sku_id:id,price:money,reason:s200}`",
-      "response": "`SeedPrice` — 200",
-      "guardsAndTraceability": "owner-only pilot edit of a seeded price; a SKU without seed_batch is 409 INVALID_STATE_TRANSITION; If-Match on the SKU's own ETag; Idempotency-Key with the replay payload; one audit row per accepted edit; touches no F10 record; DR-SEED-001/DR-SEED-003",
-      "disposition": "controlled",
-      "controlledSource": "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md",
-      "sourceLine": 63
+      "response": "Retired; no route",
+      "guardsAndTraceability": "Historical F14 seeded-price writer; route retired by the catalogue price controlled delta; seeded SKUs use F02-API-031. Historical audit stays.",
+      "disposition": "retired",
+      "controlledSource": "development/F02_CATALOG_PRICE_EDITOR_CONTROLLED_DELTA_PROPOSED.md",
+      "sourceLine": 31
     },
     {
       "operationId": "F03-API-009",
@@ -3471,6 +3471,32 @@
       "disposition": "controlled",
       "controlledSource": "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md",
       "sourceLine": 75
+    },
+    {
+      "operationId": "F02-API-031",
+      "feature": "F02",
+      "method": "PATCH",
+      "path": "/admin/skus/{id}/price",
+      "flags": "A; I,V",
+      "request": "`{price:money,compare_at_price:money_or_null,reason:s200}`",
+      "response": "`CatalogPrice` — 200",
+      "guardsAndTraceability": "Exact owner operation and current MFA/CSRF; SKU ETag and replay; receipt cost is advisory and never blocks an edit.",
+      "disposition": "controlled",
+      "controlledSource": "development/F02_CATALOG_PRICE_EDITOR_CONTROLLED_DELTA_PROPOSED.md",
+      "sourceLine": 29
+    },
+    {
+      "operationId": "F02-API-032",
+      "feature": "F02",
+      "method": "PATCH",
+      "path": "/admin/receipt-lines/{id}/pricing-cost",
+      "flags": "A; I,V",
+      "request": "`{unit_cost:cost6,evidence_id:id,reason:s200}`",
+      "response": "`ReceiptPricingCost` — 200",
+      "guardsAndTraceability": "Exact owner operation plus F06-API-005 and current MFA/CSRF; typed private evidence, cost ETag, append-only version, replay and audit; no posting.",
+      "disposition": "controlled",
+      "controlledSource": "development/F02_CATALOG_PRICE_EDITOR_CONTROLLED_DELTA_PROPOSED.md",
+      "sourceLine": 30
     }
   ]
 }

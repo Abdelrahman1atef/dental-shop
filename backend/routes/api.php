@@ -23,13 +23,14 @@ use App\Payments\CodCollectionController;
 use App\Picking\PickCommandController;
 use App\Picking\PickReadController;
 use App\Pricing\BundleController;
+use App\Pricing\CatalogPriceController;
+use App\Pricing\ReceiptPricingCostController;
 use App\Purchasing\DistributorController;
 use App\Purchasing\DistributorQuoteController;
 use App\Purchasing\ProcurementEvidenceController;
 use App\Purchasing\PurchaseOrderController;
 use App\Reports\CostController;
 use App\Settings\DeliveryCoverageController;
-use App\Settings\SeedPriceController;
 use App\Settings\StorefrontTextController;
 use App\Settings\TaxSettingController;
 use App\Support\DevLoginPage;
@@ -155,8 +156,11 @@ if (config('admin_identity.enabled')) {
         Route::get('delivery-coverage', 'show')->name('F14-API-039');
         Route::put('delivery-coverage', 'update')->name('F14-API-040');
     });
-    Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(SeedPriceController::class)->group(function (): void {
-        Route::patch('prices/seed', 'update')->name('F14-API-043');
+    Route::prefix('admin')->middleware(AuditIdentityFailures::class)->group(function (): void {
+        Route::patch('skus/{id}/price', [CatalogPriceController::class, 'update'])
+            ->where('id', '[0-9A-HJKMNP-TV-Z]{26}')->name('F02-API-031');
+        Route::patch('receipt-lines/{id}/pricing-cost', [ReceiptPricingCostController::class, 'update'])
+            ->whereNumber('id')->name('F02-API-032');
     });
     Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(TaxSettingController::class)->group(function (): void {
         Route::get('settings/tax', 'show')->name('F14-API-037');

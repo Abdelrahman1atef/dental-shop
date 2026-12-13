@@ -1,17 +1,11 @@
 <?php
 
-namespace App\Settings;
+namespace App\Pricing;
 
 use stdClass;
 
-/**
- * F14-API-043, the pilot price a seeded SKU carries after an edit.
- *
- * The identifier is the SKU's public id, the same one the admin SKU screens read
- * and the same one their ETag is built from, so the screen that shows a price can
- * edit it without learning a second identifier.
- */
-final class SeedPriceProjection
+/** Pricing response uses the same public identifier and validator as the admin SKU. */
+final class CatalogPriceProjection
 {
     /** @return array<string,mixed> */
     public static function row(stdClass $sku, ?string $previousPrice, string $reason): array
