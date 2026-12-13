@@ -7,7 +7,7 @@ the code are corrected in the open rather than by silence.
 ## The authority
 
 One message from the owner, 2026-12-12 22:46:02,
-`wamid.HBgMMjAxMDIyMzIyNzQyFQIAEhgWM0VCMDgwMjZCNjYzNTE2OUMwQ0JENgA=`:
+`wamid.HBgMMjAxMDIyMzIyNzQyFQIAEhgWM0VCMDgwMjZCMjYzNTE2OUMwQ0JENgA=`:
 
 > خلى فكره ال login لما يجيى يشترى فعلا مش لازم اول ما يدخل
 
@@ -17,11 +17,15 @@ the intended reading rather than a workaround.
 
 ## What this delta changes
 
-**1. The actor class of four approved rows.** F03-API-001 `GET /cart`,
+**1. The actor class of four approved rows, and the rows themselves.** F03-API-001 `GET /cart`,
 F03-API-002 `POST /cart`, F03-API-003 `PUT /cart/items/{skuId}` and F03-API-004
 `DELETE /cart/items/{skuId}` are approved with principal `C` (an authenticated
 customer). They become `C|G`: a customer from the session, or a visitor holding
-the guest cart cookie. Nothing else in those rows changes: the absolute
+the guest cart cookie. `G` is added to the auth legend in S02 line 19 as "a
+visitor holding the guest cart cookie, own cart scope only", the four rows are
+edited in place, and the four entries in
+`docs/architecture/api-operation-index.json` move with them so the approved
+document and the index agree. Nothing else in those rows changes: the absolute
 quantity, the version tag on every write, the idempotency key and the price the
 buyer saw all stay as approved.
 
