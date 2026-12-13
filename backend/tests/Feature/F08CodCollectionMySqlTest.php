@@ -32,6 +32,10 @@ final class F08CodCollectionMySqlTest extends TestCase
 
     private string $adminId = '';
 
+    private string $roleId = '';
+
+    private bool $createdRole = false;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -46,6 +50,12 @@ final class F08CodCollectionMySqlTest extends TestCase
 
     protected function tearDown(): void
     {
+        if ($this->adminId === '') {
+            // setUp skipped before it wrote anything (no MySQL profile), and tearDown still runs.
+            parent::tearDown();
+
+            return;
+        }
         DB::transaction(function (): void {
             DB::table('cod_collections')->where('shipment_id', $this->shipmentId)->delete();
             DB::table('shipments')->where('id', $this->shipmentId)->delete();
@@ -57,7 +67,11 @@ final class F08CodCollectionMySqlTest extends TestCase
             DB::table('customers')->where('id', DB::table('orders')->where('id', $this->orderId)->value('customer_id'))->delete();
             DB::table('admin_sessions')->where('admin_user_id', $this->adminId)->delete();
             DB::table('admin_role_assignments')->where('admin_user_id', $this->adminId)->delete();
-            DB::table('admin_roles')->where('code', 'owner')->delete();
+            if ($this->createdRole) {
+                // Only the role this fixture created: an owner role from the schema's own seeding belongs to the next
+                // test as much as to this one.
+                DB::table('admin_roles')->where('id', $this->roleId)->delete();
+            }
             DB::table('admin_owner_bootstrap')->where('marker', 1)->delete();
             DB::table('admin_users')->where('id', $this->adminId)->delete();
         });
@@ -137,9 +151,20 @@ final class F08CodCollectionMySqlTest extends TestCase
             'display_name' => 'Synthetic COD Owner', 'password_hash' => password_hash(self::PASSWORD, PASSWORD_ARGON2ID),
             'status' => 'active', 'version' => 1, 'auth_version' => 1, 'mfa_initialized_at' => $now,
             'created_at' => $now, 'updated_at' => $now]);
-        $role = (string) DB::table('admin_roles')->insertGetId(['code' => 'owner', 'name' => 'Owner',
-            'permission_codes' => json_encode(AdminIdentity::COD, JSON_THROW_ON_ERROR), 'version' => 1,
-            'created_at' => $now, 'updated_at' => $now]);
+        // The owner role may already exist from the schema's own seeding; take it and give it the codes this fixture
+        // needs, rather than colliding with the unique code.
+        $existing = DB::table('admin_roles')->where('code', 'owner')->value('id');
+        if ($existing !== null) {
+            $this->roleId = (string) $existing;
+            DB::table('admin_roles')->where('id', $this->roleId)->update([
+                'permission_codes' => json_encode(AdminIdentity::COD, JSON_THROW_ON_ERROR), 'updated_at' => $now]);
+        } else {
+            $this->createdRole = true;
+            $this->roleId = (string) DB::table('admin_roles')->insertGetId(['code' => 'owner', 'name' => 'Owner',
+                'permission_codes' => json_encode(AdminIdentity::COD, JSON_THROW_ON_ERROR), 'version' => 1,
+                'created_at' => $now, 'updated_at' => $now]);
+        }
+        $role = $this->roleId;
         DB::table('admin_role_assignments')->insert(['admin_user_id' => $this->adminId, 'role_id' => $role,
             'assigned_by' => $this->adminId, 'assigned_at' => $now, 'created_at' => $now, 'updated_at' => $now]);
         DB::table('admin_owner_bootstrap')->where('marker', 1)->delete();

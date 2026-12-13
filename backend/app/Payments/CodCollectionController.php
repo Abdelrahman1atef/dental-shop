@@ -9,6 +9,7 @@ use App\Inventory\AdminReadBoundary;
 use App\Purchasing\PurchasingAuthorization;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -117,7 +118,7 @@ final class CodCollectionController
         $id = (string) DB::scalar('SELECT CAST(LAST_INSERT_ID() AS CHAR)');
         DB::table('audit_events')->insert(['created_at' => now(), 'actor_type' => 'admin', 'actor_admin_id' => $actorId,
             'event_type' => 'cod.collection_recorded', 'subject_type' => 'cod_collection', 'subject_id' => $id,
-            'correlation_id' => $requestId === '' ? (string) \Illuminate\Support\Str::uuid() : $requestId,
+            'correlation_id' => $requestId === '' ? (string) Str::uuid() : $requestId,
             'safe_metadata' => json_encode(['shipment_id' => (string) $shipment->id], JSON_THROW_ON_ERROR),
             'occurred_at' => now()]);
         $row = DB::table('cod_collections')->where('id', $id)->first();
