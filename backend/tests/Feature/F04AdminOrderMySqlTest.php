@@ -89,7 +89,10 @@ final class F04AdminOrderMySqlTest extends TestCase
     public function test_a_short_reference_is_generated_and_the_value_it_replaced_still_resolves(): void
     {
         $first = $this->order();
-        $legacy = (string) DB::table('orders')->where('id', $first)->value('order_number');
+        // The value a customer may be holding: ORD- and the full 26-character ULID, not a short fixture. A
+        // column narrowed below thirty characters, or a truncated copy, fails here.
+        $legacy = 'ORD-'.Str::ulid();
+        DB::table('orders')->where('id', $first)->update(['order_number' => $legacy]);
         $public = (string) DB::table('orders')->where('id', $first)->value('public_id');
         $second = $this->order();
         self::assertTrue(Schema::hasColumn('orders', 'legacy_order_number'),
@@ -102,7 +105,8 @@ final class F04AdminOrderMySqlTest extends TestCase
 
         $row = DB::table('orders')->where('id', $first)->first();
         self::assertMatchesRegularExpression('/\AORD-[2-9A-HJKMNP-TV-Z]{6}\z/', (string) $row->order_number);
-        self::assertSame($legacy, (string) $row->legacy_order_number);
+        self::assertSame($legacy, (string) $row->legacy_order_number, 'The value it replaced must come back whole.');
+        self::assertSame(30, strlen((string) $row->legacy_order_number));
         $other = (string) DB::table('orders')->where('id', $second)->value('order_number');
         self::assertMatchesRegularExpression('/\AORD-[2-9A-HJKMNP-TV-Z]{6}\z/', $other);
         self::assertNotSame((string) $row->order_number, $other, 'Two orders must never share a reference.');

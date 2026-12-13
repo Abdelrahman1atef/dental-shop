@@ -1847,14 +1847,6 @@ textarea:focus-visible {
   font-weight: 700;
   color: var(--ui-ink);
 }
-/* The number is the one thing the buyer reads down a phone, so it has to be whole. At 0.9rem the
-   ULID alone measures about 251px against a 242px content box at 320 with a scrollbar, so a font
-   fallback, a zoom step or a longer translation drops it either side of that margin; at 0.8rem it
-   is about 224px and keeps its slack. It renders as "ORD-" and then the whole ULID. The smaller
-   size is a legibility trade. */
-.shop-confirm-number .order-number {
-  font-size: 0.8rem;
-}
 .shop-confirm-actions {
   display: flex;
   flex-wrap: wrap;

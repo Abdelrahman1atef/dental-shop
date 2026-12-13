@@ -22,6 +22,9 @@ final class OrderReference
 
     public const PREFIX = 'ORD-';
 
+    /** The shape a reference has, for the readers that need to tell a reference from the value it replaced. */
+    public const PATTERN = '/\AORD-[2-9A-HJKMNP-TV-Z]{6}\z/';
+
     /** How many times a taken reference is replaced before the caller is told the pool is unusable. */
     private const ATTEMPTS = 8;
 
@@ -38,9 +41,11 @@ final class OrderReference
     /**
      * A reference `$taken` says nothing holds yet.
      *
-     * The question is asked rather than assumed, because the same generator serves the migration that
-     * backfills old orders and the checkout that creates new ones, and neither may hand out a value the
-     * other has already used.
+     * This is a check, not a guarantee: between the question and the insert another writer could take the
+     * same value, which is why `U(order_number)` is what actually prevents a duplicate and the caller has
+     * to be inside a transaction that would fail on it. The question is still worth asking, because the
+     * same generator serves the migration that backfills old orders and the checkout that creates new ones
+     * and neither may hand out a value the other has already used.
      */
     public static function unique(callable $taken): string
     {
