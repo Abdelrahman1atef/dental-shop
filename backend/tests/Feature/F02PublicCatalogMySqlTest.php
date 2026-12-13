@@ -328,18 +328,20 @@ final class F02PublicCatalogMySqlTest extends TestCase
         $middle = $this->product($category, 'Middle unpriced');
         $this->sku($category, ['name_en' => 'Zebra variant', 'current_price' => '20.00', 'product_group_id' => $zebra]);
         $this->sku($category, ['name_en' => 'Apple variant', 'current_price' => '300.00', 'product_group_id' => $apple]);
-        // Published, so it is on the grid, but nothing purchasable: it has no
-        // price_from and must sort last rather than first.
+        // Flipped: this product used to be on the grid and sorted last because it has no price_from. The grid
+        // now shares the facets' population, so a product with nothing priced is not offered at all, and the
+        // ordering assertions below are about the two that can be bought.
         $this->sku($category, ['name_en' => 'Middle variant', 'current_price' => null, 'product_group_id' => $middle]);
 
         $byPrice = $this->getJson(self::BASE.'/products?sort_by=price_from')->assertOk()->json('data');
-        self::assertSame(['Zebra cheap', 'Apple dear', 'Middle unpriced'], array_column($byPrice, 'name_en'));
+        self::assertSame(['Zebra cheap', 'Apple dear'], array_column($byPrice, 'name_en'));
 
         $byName = $this->getJson(self::BASE.'/products?sort_by=name_en')->assertOk()->json('data');
-        self::assertSame(['Apple dear', 'Middle unpriced', 'Zebra cheap'], array_column($byName, 'name_en'));
+        self::assertSame(['Apple dear', 'Zebra cheap'], array_column($byName, 'name_en'));
 
         $byId = $this->getJson(self::BASE.'/products')->assertOk()->json('data');
-        self::assertSame(['Apple dear', 'Zebra cheap', 'Middle unpriced'], array_column($byId, 'name_en'));
+        self::assertSame(['Apple dear', 'Zebra cheap'], array_column($byId, 'name_en'));
+        self::assertSame(2, $this->getJson(self::BASE.'/products')->assertOk()->json('pagination.total'));
 
         $this->getJson(self::BASE.'/products?sort_by=price_from_desc')->assertStatus(422);
     }
