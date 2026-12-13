@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ReceiptPricingCostPanel } from "./ReceiptPricingCostPanel";
 import { ApiError } from "@/core/api/client";
+import { knownEvidenceTypes } from "@/features/identity/identityApi";
 import {
   receivingApi,
   type EvidenceType,
@@ -95,8 +96,10 @@ export function ReceivingPanel({
   const canRelease = canQC && canStageQC && access.can_release === true;
   // F06-008 is held fail-closed pending owner disposition of its source semantics.
   const canHold = false;
-  const stageTypes = (
-    access.procurement_evidence_types?.["F14-API-034"] ?? []
+  // The session may carry an evidence type this panel cannot name; it is filtered here rather than
+  // allowed to cost the session at decode time.
+  const stageTypes = knownEvidenceTypes(
+    access.procurement_evidence_types?.["F14-API-034"] ?? [],
   ).filter(
     (type): type is EvidenceType =>
       type === "receipt_source_document" || type === "qc_inspection_record",

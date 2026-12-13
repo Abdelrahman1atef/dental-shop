@@ -19,6 +19,16 @@ final class AdminIdentity
 {
     private const CATALOG_STAGE_B_READ = ['F02-API-026', 'F14-API-023', 'F14-API-024'];
 
+    /** Every procurement evidence type the projection can offer, which is the closed set a client may pick from. */
+    public const PROCUREMENT_EVIDENCE_TYPES = ['distributor_terms', 'quote_terms', 'quote_quality',
+        'po_line_source', 'po_owner_decision', 'po_commitment', 'receipt_source_document',
+        'qc_inspection_record', 'lot_hold_reason', 'landed_cost_document', 'receipt_pricing_cost'];
+
+    /** The stage-A catalogue operations the session projection splits into reads and writes. */
+    private const CATALOG_STAGE_A_READ = ['F02-API-007', 'F02-API-008', 'F02-API-011', 'F02-API-012'];
+
+    private const CATALOG_STAGE_A_WRITE = ['F02-API-009', 'F02-API-010', 'F02-API-013', 'F02-API-014'];
+
     /** F04-API-010/011: the owner reads every order. */
     private const ORDER_READ = ['PERM-F04-ORDER-READ', 'F04-API-010', 'F04-API-011'];
 
@@ -134,6 +144,19 @@ final class AdminIdentity
 
     /** F14-API-037/038: the tax rate he sets. */
     private const TAX_SETTING = ['PERM-F14-TAX-SETTING-READ', 'PERM-F14-TAX-SETTING-WRITE', 'F14-API-037', 'F14-API-038'];
+
+    /**
+     * The purchasing operations the projection reports as reads. Everything else in
+     * PURCHASING_SOURCE_PERMISSIONS is a write, except the ones held fail-closed below.
+     */
+    private const PURCHASING_READ = ['F06-API-001', 'F06-API-002', 'F06-API-004', 'F06-API-005',
+        'F06-API-023', 'F06-API-010', 'F06-API-011', 'F06-API-016', 'F06-API-017',
+        'F07-API-001', 'F07-API-002', 'F07-API-006', 'F07-API-007', 'F07-API-009',
+        'F07-API-010', 'F07-API-011', 'F07-API-018', 'F10-API-008', 'F10-API-009',
+        'F14-API-016', 'F14-API-017', 'F14-API-035', 'F14-API-036', 'F14-API-037'];
+
+    /** Owner disposition 2026-12-11 defers F06-API-008, so it is granted but never projected. */
+    private const PURCHASING_SKIPPED = ['F06-API-008'];
 
     private const PURCHASING_SOURCE_PERMISSIONS = [
         'F06-API-001' => ['PERM-08'],
@@ -482,16 +505,9 @@ final class AdminIdentity
                         return false;
                     });
                 if ($granted) {
-                    if (in_array($operation, ['F07-API-001', 'F07-API-002', 'F07-API-006', 'F07-API-007',
-                        'F07-API-009', 'F07-API-010', 'F07-API-011', 'F07-API-018',
-                        'F10-API-008', 'F10-API-009', 'F14-API-016', 'F14-API-037',
-                        'F14-API-017', 'F14-API-035', 'F14-API-036'], true)) {
+                    if (in_array($operation, self::PURCHASING_READ, true)) {
                         $read[] = $operation;
-                    } elseif (in_array($operation, ['F06-API-001', 'F06-API-002', 'F06-API-004', 'F06-API-005', 'F06-API-023'], true)) {
-                        $read[] = $operation;
-                    } elseif (in_array($operation, ['F06-API-010', 'F06-API-011', 'F06-API-016', 'F06-API-017'], true)) {
-                        $read[] = $operation;
-                    } elseif ($operation === 'F06-API-008') {
+                    } elseif (in_array($operation, self::PURCHASING_SKIPPED, true)) {
                         // Owner disposition 2026-12-11 defers the success path;
                         // retain the route/permission registry but do not project it as usable.
                     } else {
@@ -902,7 +918,7 @@ final class AdminIdentity
         foreach (range(7, 14) as $operation) {
             $code = sprintf('F02-API-%03d', $operation);
             if (in_array($code, $catalogCodes, true)) {
-                if (in_array($operation, [7, 8, 11, 12], true)) {
+                if (in_array($code, self::CATALOG_STAGE_A_READ, true)) {
                     $readOperations[] = $code;
                 } elseif ($this->proof($session, 'fresh')) {
                     $writeOperations[] = $code;
@@ -919,6 +935,9 @@ final class AdminIdentity
                 $writeOperations[] = $operation;
             }
         }
+        // Deliberately outside CATALOG_STAGE_B_WRITE: that list is gated on fresh MFA in the loop above,
+        // while a price write needs a verified session, not a fresh one. Folding this into the list would
+        // silently demand fresh proof for prices; dropping the guard would hand out the code without MFA.
         if ($verified && $this->ownerPermission($user, 'PERM-F02-CATALOG-PRICE') && in_array('F02-API-031', $catalogCodes, true)) {
             $writeOperations[] = 'F02-API-031';
         }
@@ -937,6 +956,33 @@ final class AdminIdentity
                 'staff_recovery' => $permitted, 'staff_security_management' => $permitted],
             'catalog_draft_access' => ['read_operations' => $readOperations, 'write_operations' => $writeOperations],
             'purchasing_access' => $this->purchasingProjection($user, $session)];
+    }
+
+    /**
+     * Every operation id and evidence type the session projection above can emit, grouped as it emits them.
+     *
+     * The web client validates the shape of an operation id rather than a fixed membership list, so an
+     * additive id cannot cost an owner their session. This inventory is what proves that: a test feeds
+     * every id here through the client decoder, and a second test fails when the projection grows an id
+     * that this list does not name. `admin-web/src/test/adminSessionInventory.json` is generated from this
+     * method by `backend/tests/Support/export_session_inventory.php`.
+     *
+     * @return array<string, list<string>>
+     */
+    public static function sessionInventory(): array
+    {
+        $purchasingWrite = array_values(array_diff(array_keys(self::PURCHASING_SOURCE_PERMISSIONS),
+            self::PURCHASING_READ, self::PURCHASING_SKIPPED));
+
+        return [
+            'catalog_read_operations' => array_values(array_unique(array_merge(
+                self::CATALOG_STAGE_A_READ, self::CATALOG_STAGE_B_READ))),
+            'catalog_write_operations' => array_values(array_unique(array_merge(
+                self::CATALOG_STAGE_A_WRITE, self::CATALOG_STAGE_B_WRITE, ['F02-API-031']))),
+            'purchasing_read_operations' => array_values(array_unique(self::PURCHASING_READ)),
+            'purchasing_write_operations' => $purchasingWrite,
+            'evidence_types' => self::PROCUREMENT_EVIDENCE_TYPES,
+        ];
     }
 
     public function revokeAccess(stdClass $user): void

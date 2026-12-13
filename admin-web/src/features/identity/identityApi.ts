@@ -18,6 +18,47 @@ const staff = user.extend({
   activation_code_issued: z.boolean(),
   recovery_authorization_issued: z.boolean(),
 });
+/**
+ * An operation id, validated by shape rather than by membership.
+ *
+ * The lists this replaces had to be edited whenever the server added an operation, and until they were, one
+ * unrecognised value cost the owner their whole session. The grant is the server's decision; the panel only
+ * needs to know which ids it can act on, so an unrecognised operation is kept and simply not offered.
+ */
+const operationId = z.string().regex(/^F(0[2-9]|1[0-9])-API-[0-9]{3}$/);
+
+const operations = z
+  .array(z.unknown())
+  .transform((values) =>
+    values
+      .filter(
+        (value): value is string =>
+          typeof value === "string" && operationId.safeParse(value).success,
+      )
+      .filter((value, index, all) => all.indexOf(value) === index),
+  );
+
+/** The evidence types the pickers know how to name. A session may carry more; the picker filters them out. */
+export const KNOWN_EVIDENCE_TYPES = [
+  "distributor_terms",
+  "quote_terms",
+  "quote_quality",
+  "po_line_source",
+  "po_owner_decision",
+  "po_commitment",
+  "receipt_source_document",
+  "qc_inspection_record",
+  "lot_hold_reason",
+  "landed_cost_document",
+  "receipt_pricing_cost",
+] as const;
+
+export function knownEvidenceTypes(values: readonly string[]): string[] {
+  return values.filter((value) =>
+    (KNOWN_EVIDENCE_TYPES as readonly string[]).includes(value),
+  );
+}
+
 const session = z.object({
   user,
   mfa_required: z.boolean(),
@@ -38,109 +79,39 @@ const session = z.object({
     staff_security_management: z.boolean(),
   }),
   catalog_draft_access: z.object({
-    read_operations: z.array(
-      z.string().regex(/^(F02-API-0(0[78]|1[12]|26)|F14-API-02[34])$/),
-    ),
-    write_operations: z.array(
-      z.string().regex(/^(F02-API-0(0[9]|1[03]|14|18|20|21|31)|F14-API-022)$/),
-    ),
+    read_operations: operations,
+    write_operations: operations,
   }),
   purchasing_access: z.object({
-    read_operations: z.array(
-      z
-        .string()
-        .regex(
-          /^(F06-API-(00[1245]|023)|F07-API-(00[12679]|01[0189])|F10-API-00[89]|F14-API-(01[67]|03[56]))$/,
-        ),
-    ),
-    write_operations: z.array(
-      z
-        .string()
-        .regex(
-          /^(F06-API-(006|007|008)|F07-API-(00[348]|01[2-9])|F10-API-01[01]|F14-API-034)$/,
-        ),
-    ),
+    read_operations: operations,
+    write_operations: operations,
     procurement_evidence_types: z
-      .object({
-        "F14-API-034": z.array(
-          z.enum([
-            "distributor_terms",
-            "quote_terms",
-            "quote_quality",
-            "po_line_source",
-            "po_owner_decision",
-            "po_commitment",
-            "receipt_source_document",
-            "qc_inspection_record",
-            "lot_hold_reason",
-            "landed_cost_document",
-            "receipt_pricing_cost",
-          ]),
-        ),
-        "F14-API-035": z.array(
-          z.enum([
-            "distributor_terms",
-            "quote_terms",
-            "quote_quality",
-            "po_line_source",
-            "po_owner_decision",
-            "po_commitment",
-            "receipt_source_document",
-            "qc_inspection_record",
-            "lot_hold_reason",
-            "landed_cost_document",
-          ]),
-        ),
-        "F14-API-036": z.array(
-          z.enum([
-            "distributor_terms",
-            "quote_terms",
-            "quote_quality",
-            "po_line_source",
-            "po_owner_decision",
-            "po_commitment",
-            "receipt_source_document",
-            "qc_inspection_record",
-            "lot_hold_reason",
-            "landed_cost_document",
-          ]),
-        ),
-      })
+      .record(z.string(), z.array(z.string()))
       .optional(),
     receiving_access: z
       .object({
-        read_operations: z.array(z.string().regex(/^F06-API-(00[1245]|023)$/)),
-        write_operations: z.array(z.string().regex(/^F06-API-00[678]$/)),
+        read_operations: operations,
+        write_operations: operations,
         can_release: z.boolean().optional(),
-        evidence_read_types: z
-          .array(
-            z.enum([
-              "receipt_source_document",
-              "qc_inspection_record",
-              "lot_hold_reason",
-            ]),
-          )
-          .optional(),
+        evidence_read_types: z.array(z.string()).optional(),
       })
       .optional(),
     count_access: z
       .object({
-        read_operations: z.array(z.string().regex(/^F06-API-0(1[0167])$/)),
-        write_operations: z.array(
-          z.string().regex(/^F06-API-0(1[2-9]|2[012])$/),
-        ),
+        read_operations: operations,
+        write_operations: operations,
       })
       .optional(),
     landed_cost_access: z
       .object({
-        read_operations: z.array(z.string().regex(/^F07-API-018$/)),
-        write_operations: z.array(z.string().regex(/^F07-API-019$/)),
+        read_operations: operations,
+        write_operations: operations,
       })
       .optional(),
     bundle_access: z
       .object({
-        read_operations: z.array(z.string().regex(/^F10-API-00[89]$/)),
-        write_operations: z.array(z.string().regex(/^F10-API-01[01]$/)),
+        read_operations: operations,
+        write_operations: operations,
       })
       .optional(),
   }),
