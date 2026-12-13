@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Catalog\CatalogPrivateStorage;
 use App\Catalog\PublicCatalogProjection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -495,6 +496,9 @@ final class F02PublicCatalogMySqlTest extends TestCase
     {
         config(['filesystems.disks.catalog_private.root' => storage_path('framework/testing/catalog-public-media')]);
         Storage::forgetDisk('catalog_private');
+        // The profile marker is written into an empty root, so it has to be bound before the first
+        // object lands there; a root with a file in it and no marker is refused as unbound (503).
+        app(CatalogPrivateStorage::class)->bindProfile();
         $key = 'media/'.Str::random(48).'.png';
         Storage::disk('catalog_private')->put($key, base64_decode(self::PNG));
 
