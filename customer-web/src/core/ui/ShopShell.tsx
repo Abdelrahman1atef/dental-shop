@@ -13,10 +13,16 @@ export type ShellCategory = { id: string; name_ar: string; name_en: string };
  * The shop frame every storefront screen sits in: the utility bar, the header with
  * the search, the category row, and the footer.
  *
- * The words in the bar and the footer are the owner's, read from F03-API-010. The
- * categories in the row come from the catalogue, so a speciality he adds appears
- * here without a deploy. A failed read leaves the bar and the row out rather than
- * rendering empty boxes: the chrome is the frame, not the message.
+ * The words the shop says about itself are the owner's, read from F03-API-010: the
+ * bar's phone, hours and notice, the footer's note and address. The categories in the
+ * row and in the footer's first column come from the catalogue, so a speciality he adds
+ * appears here without a deploy.
+ *
+ * The footer's two column headings and its three link labels are navigation, not his
+ * words: "Catalogue", "Help", "All products", "My orders" and "Call us" name the app's
+ * own destinations and live in this file beside them, so a route and the label that
+ * points at it cannot drift apart. A failed read leaves the bar and the columns' rows
+ * out rather than rendering empty boxes: the chrome is the frame, not the message.
  */
 export function ShopShell({
   children,
