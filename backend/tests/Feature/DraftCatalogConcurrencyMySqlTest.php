@@ -29,6 +29,8 @@ final class DraftCatalogConcurrencyMySqlTest extends TestCase
 
     private array $temporaryFiles = [];
 
+    private const OWNER_USERNAME = 'catalog-race-owner';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -40,56 +42,105 @@ final class DraftCatalogConcurrencyMySqlTest extends TestCase
         $this->assertSame('dental_shop_test', DB::getDatabaseName());
         $this->assertSame('dental_test', config('database.connections.mysql.username'));
         $this->assertFalse((bool) config('admin_identity.owner_preview'));
+        // A run that is killed outright never reaches tearDown, and the owner it bootstrapped is what makes the next
+        // run's bootstrap answer 409 in the middle of a race, which reads like a product failure. This test is the
+        // only writer of the username it bootstraps, so a row carrying that username is this test's own leftover and
+        // is cleared here. Nothing else is touched, and the assertion below names whatever remains.
+        $leftover = DB::table('admin_users')->where('username', self::OWNER_USERNAME)->value('id');
+        if ($leftover !== null) {
+            $this->ownerId = (int) $leftover;
+            $this->deleteOwnedRows($this->ownerIds());
+            $this->ownerId = null;
+        }
         $this->assertSame(0, DB::table('admin_owner_bootstrap')->count(), 'This test requires a clean synthetic identity schema.');
     }
 
     protected function tearDown(): void
     {
-        if ($this->ownerId !== null && isset($this->app)) {
-            $objectKeys = DB::table('document_evidence')->whereIn('id', $this->evidenceIds)->pluck('storage_key')->all();
-            DB::transaction(function (): void {
-                if ($this->evidenceIds !== []) {
-                    DB::table('product_documents')->whereIn('document_id', $this->evidenceIds)->delete();
-                    DB::table('document_evidence')->whereIn('id', $this->evidenceIds)->delete();
+        // The rows this test commits are what make the next run see a previous run's state, so the cleanup sits in
+        // `finally`: a failing assertion, a deadlock or one delete that trips a foreign key must not strand the rest.
+        // It is keyed on the ids the test created, resolved from the markers it wrote, and never on a table-wide
+        // truncate, which would take another test's rows with it.
+        $ownerIds = $this->ownerIds();
+        try {
+            if ($ownerIds !== [] && isset($this->app)) {
+                $objectKeys = DB::table('document_evidence')->whereIn('id', $this->evidenceIds)->pluck('storage_key')->all();
+                DB::transaction(function () use ($ownerIds): void {
+                    $this->deleteOwnedRows($ownerIds);
+                });
+                foreach ($objectKeys as $key) {
+                    app(CatalogPrivateStorage::class)->deleteIfUnreferenced((string) $key);
                 }
-                if ($this->categoryIds !== []) {
-                    $ownedSkuIds = DB::table('skus')->whereIn('category_id', $this->categoryIds)->pluck('id')->all();
-                    if ($ownedSkuIds !== []) {
-                        DB::table('idempotency_records')->where('actor_scope', 'admin:'.$this->ownerId)
-                            ->where('operation', 'F02-API-013')->whereIn('result_id', $ownedSkuIds)->delete();
-                        DB::table('audit_events')->where('subject_type', 'sku')->whereIn('subject_id', array_map('strval', $ownedSkuIds))->delete();
-                        DB::table('skus')->whereIn('id', $ownedSkuIds)->delete();
-                    }
+            }
+        } finally {
+            foreach ($this->temporaryFiles as $path) {
+                if (is_file($path)) {
+                    @unlink($path);
                 }
-                foreach ($this->skuIds as $id) {
-                    DB::table('idempotency_records')->where('actor_scope', 'admin:'.$this->ownerId)->delete();
-                    DB::table('audit_events')->where('subject_type', 'sku')->where('subject_id', (string) $id)->delete();
-                    DB::table('skus')->where('id', $id)->delete();
-                }
-                foreach ($this->categoryIds as $id) {
-                    DB::table('audit_events')->where('subject_type', 'category')->where('subject_id', (string) $id)->delete();
-                    DB::table('categories')->where('id', $id)->update(['parent_id' => null]);
-                }
-                DB::table('categories')->whereIn('id', $this->categoryIds)->delete();
-                DB::table('audit_events')->where('actor_admin_id', $this->ownerId)->delete();
-                DB::table('admin_sessions')->where('admin_user_id', $this->ownerId)->delete();
-                DB::table('admin_security_proofs')->where('admin_user_id', $this->ownerId)->delete();
-                DB::table('auth_factors')->where('admin_user_id', $this->ownerId)->delete();
-                DB::table('admin_owner_bootstrap')->where('owner_id', $this->ownerId)->delete();
-                DB::table('admin_role_assignments')->where('admin_user_id', $this->ownerId)->delete();
-                DB::table('admin_roles')->where('code', 'owner')->delete();
-                DB::table('admin_users')->where('id', $this->ownerId)->delete();
-            });
-            foreach ($objectKeys as $key) {
-                app(CatalogPrivateStorage::class)->deleteIfUnreferenced((string) $key);
+            }
+            parent::tearDown();
+        }
+    }
+
+    /** @return list<int> the owners this test created: the id it recorded, and the username only it bootstraps */
+    private function ownerIds(): array
+    {
+        $ids = $this->ownerId !== null && $this->ownerId > 0 ? [$this->ownerId] : [];
+        if (isset($this->app)) {
+            $marked = DB::table('admin_users')->where('username', self::OWNER_USERNAME)->value('id');
+            if ($marked !== null) {
+                $ids[] = (int) $marked;
             }
         }
-        foreach ($this->temporaryFiles as $path) {
-            if (is_file($path)) {
-                @unlink($path);
+
+        return array_values(array_unique($ids));
+    }
+
+    /**
+     * Delete every row this test wrote, by id. Each one hangs off the owner it bootstrapped or off a category or SKU
+     * it asked for, so an id another test owns cannot be reached from here.
+     *
+     * @param  list<int>  $ownerIds
+     */
+    private function deleteOwnedRows(array $ownerIds): void
+    {
+        if ($this->evidenceIds !== []) {
+            DB::table('product_documents')->whereIn('document_id', $this->evidenceIds)->delete();
+            DB::table('document_evidence')->whereIn('id', $this->evidenceIds)->delete();
+        }
+        if ($this->categoryIds !== []) {
+            $ownedSkuIds = DB::table('skus')->whereIn('category_id', $this->categoryIds)->pluck('id')->all();
+            if ($ownedSkuIds !== []) {
+                DB::table('audit_events')->where('subject_type', 'sku')
+                    ->whereIn('subject_id', array_map('strval', $ownedSkuIds))->delete();
+                DB::table('skus')->whereIn('id', $ownedSkuIds)->delete();
             }
         }
-        parent::tearDown();
+        foreach ($this->skuIds as $id) {
+            DB::table('audit_events')->where('subject_type', 'sku')->where('subject_id', (string) $id)->delete();
+            DB::table('skus')->where('id', $id)->delete();
+        }
+        foreach ($this->categoryIds as $id) {
+            DB::table('audit_events')->where('subject_type', 'category')->where('subject_id', (string) $id)->delete();
+            DB::table('categories')->where('id', $id)->update(['parent_id' => null]);
+        }
+        DB::table('categories')->whereIn('id', $this->categoryIds)->delete();
+        if ($ownerIds === []) {
+            return;
+        }
+        $scopes = array_map(static fn (int $id): string => 'admin:'.$id, $ownerIds);
+        // The owner's own trail. Every operation this test called committed an idempotency row and an audit row under
+        // the owner's scope, and those are what a later run would see if only the user row were removed.
+        DB::table('idempotency_records')->whereIn('actor_scope', $scopes)->delete();
+        DB::table('audit_events')->whereIn('actor_admin_id', array_map('strval', $ownerIds))->delete();
+        DB::table('admin_sessions')->whereIn('admin_user_id', $ownerIds)->delete();
+        DB::table('admin_security_proofs')->whereIn('admin_user_id', $ownerIds)->delete();
+        DB::table('auth_factors')->whereIn('admin_user_id', $ownerIds)->delete();
+        DB::table('admin_owner_bootstrap')->whereIn('owner_id', $ownerIds)->delete();
+        DB::table('admin_role_assignments')->whereIn('admin_user_id', $ownerIds)->delete();
+        DB::table('admin_roles')->where('code', 'owner')
+            ->whereNotIn('id', DB::table('admin_role_assignments')->select('role_id'))->delete();
+        DB::table('admin_users')->whereIn('id', $ownerIds)->delete();
     }
 
     public function test_list_omitted_search_and_explicit_empty_search_are_distinct(): void
@@ -342,8 +393,8 @@ final class DraftCatalogConcurrencyMySqlTest extends TestCase
 
     private function loginOwner(): void
     {
-        $this->app->make(AdminIdentity::class)->bootstrap('catalog-race-owner', 'Catalog Race Owner', self::PASSWORD);
-        $this->ownerId = (int) DB::table('admin_users')->where('username', 'catalog-race-owner')->value('id');
+        $this->app->make(AdminIdentity::class)->bootstrap(self::OWNER_USERNAME, 'Catalog Race Owner', self::PASSWORD);
+        $this->ownerId = (int) DB::table('admin_users')->where('username', self::OWNER_USERNAME)->value('id');
         $this->exchange('GET', '/sanctum/admin/csrf-cookie')->assertNoContent();
         $this->exchange('POST', self::BASE.'/auth/login', ['username' => 'catalog-race-owner', 'password' => self::PASSWORD])
             ->assertOk()->assertJsonPath('data.stage', 'enrollment_required');
@@ -365,9 +416,12 @@ final class DraftCatalogConcurrencyMySqlTest extends TestCase
     private function createCategory(string $name): string
     {
         $response = $this->exchange('POST', self::BASE.'/categories', ['name_ar' => 'فئة '.$name, 'name_en' => $name],
-            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()]);
+        // The id is recorded before the assertion: a request that succeeded and then failed its assertion has still
+        // committed a row, and the cleanup can only reach it through an id it was told about.
         $id = (string) $response->json('data.id');
         $this->categoryIds[] = $id;
+        $response->assertCreated();
 
         return $id;
     }
@@ -375,9 +429,13 @@ final class DraftCatalogConcurrencyMySqlTest extends TestCase
     private function createSku(string $categoryId, string $code): string
     {
         $response = $this->exchange('POST', self::BASE.'/skus', $this->skuBody($categoryId, $code),
-            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
-        $publicId = $response->json('data.id');
-        $this->skuIds[] = DB::table('skus')->where('public_id', $publicId)->value('id');
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()]);
+        $publicId = (string) $response->json('data.id');
+        $created = $publicId === '' ? null : DB::table('skus')->where('public_id', $publicId)->value('id');
+        if ($created !== null) {
+            $this->skuIds[] = (string) $created;
+        }
+        $response->assertCreated();
 
         return $publicId;
     }
