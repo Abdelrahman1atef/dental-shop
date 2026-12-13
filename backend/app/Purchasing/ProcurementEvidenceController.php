@@ -17,7 +17,7 @@ use Symfony\Component\HttpFoundation\Response;
 final class ProcurementEvidenceController
 {
     private const TYPES = ['distributor_terms', 'quote_terms', 'quote_quality', 'po_line_source', 'po_owner_decision', 'po_commitment',
-        'receipt_source_document', 'qc_inspection_record', 'lot_hold_reason', 'landed_cost_document'];
+        'receipt_source_document', 'qc_inspection_record', 'lot_hold_reason', 'landed_cost_document', 'payment_qr'];
 
     public function __construct(
         private readonly PurchasingAuthorization $authorization,
@@ -248,6 +248,15 @@ final class ProcurementEvidenceController
     /** Resolve type from trusted persisted evidence before returning metadata or protected bytes. */
     private function authorizeType(Request $request, string $operation, string $type, ?string $parentRead = null): array
     {
+        if ($type === 'payment_qr') {
+            // The shop's payment QR is a settings value, not procurement evidence. It is staged here
+            // because this is the pipeline that already carries a document into the evidence table,
+            // but it is authorized as F14-API-042 is: whoever may write that settings row may change
+            // the picture the buyer pays from, and nobody else. Going through the purchasing path
+            // would have asked for a purchasing grant and finance MFA instead, which the person who
+            // owns the shop does not hold, so the owner could not have changed his own QR.
+            return $this->authorization->authorize($request, 'F14-API-042', ['PERM-F03-STOREFRONT-TEXT-WRITE']);
+        }
         $permissions = match ($type) {
             'distributor_terms','quote_terms','quote_quality' => ['PERM-05'],
             'po_line_source' => ['PERM-06'],

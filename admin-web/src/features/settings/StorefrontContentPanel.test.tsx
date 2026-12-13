@@ -52,6 +52,8 @@ const content: StorefrontContent = {
       sort_order: 1,
       requires_destination: false,
       version: 1,
+      link: null,
+      qr_evidence_id: null,
     },
   ],
   popular: { mode: "auto", skus: [] },
@@ -317,6 +319,8 @@ it("cannot enable an option that needs a destination it does not have", async ()
     is_enabled: enabled,
     sort_order: 1,
     version: 1,
+    link: null,
+    qr_evidence_id: null,
   });
   const port = renderPanel({
     load: vi.fn(async () => ({

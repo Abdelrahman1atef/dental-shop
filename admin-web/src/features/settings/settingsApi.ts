@@ -19,6 +19,20 @@ export const paymentOption = z.object({
   is_enabled: z.boolean(),
   sort_order: z.number().int(),
   version: z.number().int(),
+  // The link and the QR are the two the owner changes without a deploy. The QR arrives as the
+  // image itself rather than a URL, so the panel can show what the buyer will see; the id is what
+  // the write carries, and an explicit null is how either is cleared.
+  link: z.string().nullable(),
+  qr_evidence_id: z.string().nullable(),
+  qr: z.object({ mime_type: z.string(), base64: z.string() }).optional(),
+});
+
+/** What F14-API-034 answers for a staged payment QR: the id the settings write carries. */
+export const stagedPaymentQr = z.object({
+  // The evidence id, as a decimal string: the same identifier F14-API-042 takes back.
+  id: z.string().regex(/^[1-9]\d{0,19}$/),
+  staging_handle: z.string().nullable().optional(),
+  state: z.string().optional(),
 });
 
 export const storefrontText = z.object({
@@ -40,6 +54,14 @@ export const paymentOptionPatch = z.strictObject({
     instructions: z.string().trim().max(1000).nullable().optional(),
     is_enabled: z.boolean().optional(),
     sort_order: z.number().int().min(0).max(65535).optional(),
+    link: z.string().trim().max(500).nullable().optional(),
+    // A decimal id, which is what the evidence table uses: the server then checks it is a
+    // payment QR this admin staged, so the client does not have to be the thing that decides.
+    qr_evidence_id: z
+      .string()
+      .regex(/^[1-9]\d{0,19}$/)
+      .nullable()
+      .optional(),
   }),
 });
 
@@ -223,6 +245,17 @@ export const settingsApi = {
       success(storefrontText),
       { body: refundPolicyPatch.parse(body), idempotencyKey: key, ifMatch },
     ),
+  stagePaymentQr: (file: File, key: string) => {
+    const body = new FormData();
+    body.append("file", file);
+    body.append("document_type", "payment_qr");
+    return api.mutate(
+      "POST",
+      "/admin/procurement-evidence/staging",
+      success(stagedPaymentQr),
+      { body, idempotencyKey: key },
+    );
+  },
   updatePaymentOption: (
     body: z.input<typeof paymentOptionPatch>,
     ifMatch: string,

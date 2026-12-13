@@ -6,6 +6,7 @@ use App\Catalog\CatalogPrivateStorage;
 use App\Identity\AdminIdentity;
 use App\Settings\StorefrontContentDefaults;
 use App\Settings\StorefrontTextProjection;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -258,6 +259,54 @@ final class F03StorefrontTextMySqlTest extends TestCase
         self::assertSame('image/png', $qr['mime_type']);
         self::assertSame($png, base64_decode($qr['base64'], true),
             'The storefront must render the stored image itself, not something that merely decodes.');
+    }
+
+    public function test_a_qr_staged_through_the_evidence_pipeline_is_the_one_the_owner_can_attach(): void
+    {
+        // The whole chain, because each half is useless alone: the owner stages the picture through
+        // F14-API-034, gets an evidence id back, and writes it through F14-API-042. The staging call
+        // is authorized as the settings write is, so a storefront owner can do this without a
+        // purchasing grant or finance MFA, which is the point of the type being here at all.
+        $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041',
+            'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
+        $png = base64_decode(self::PNG, true);
+        $staged = $this->multipart('POST', '/api/v1/admin/procurement-evidence/staging',
+            ['document_type' => 'payment_qr'], UploadedFile::fake()->createWithContent('qr.png', (string) $png))
+            ->assertCreated();
+        $qrId = (string) $staged->json('data.id');
+        self::assertSame('payment_qr', DB::table('document_evidence')->where('id', $qrId)->value('document_type'));
+
+        $this->writeText(['payment_option' => ['code' => 'instapay', 'destination' => 'atef@instapay',
+            'is_enabled' => true, 'sort_order' => 1, 'qr_evidence_id' => $qrId]])->assertOk();
+        self::assertSame($qrId, (string) DB::table('payment_options')->where('code', 'instapay')->value('qr_evidence_id'));
+    }
+
+    public function test_a_document_type_outside_the_staging_list_is_refused(): void
+    {
+        // The type list is what stops this pipeline being a general upload: anything not named there
+        // is refused before a byte is stored, which is why payment_qr had to be added to it by name.
+        $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041',
+            'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
+        $this->multipart('POST', '/api/v1/admin/procurement-evidence/staging',
+            ['document_type' => 'payment_qr_extra'], UploadedFile::fake()->createWithContent('qr.png', 'x'))
+            ->assertStatus(422);
+    }
+
+    private function multipart(string $method, string $path, array $fields, UploadedFile $file, array $extra = []): TestResponse
+    {
+        $server = $extra + ['HTTP_ORIGIN' => config('admin_identity.origin'), 'HTTP_ACCEPT' => 'application/json',
+            'HTTP_X_ADMIN_CSRF' => $this->cookies[AdminIdentity::CSRF] ?? '',
+            'CONTENT_TYPE' => 'multipart/form-data; boundary=synthetic-test-boundary'];
+        $response = $this->call($method, $path, $fields, $this->cookies, ['file' => $file], $server);
+        foreach ($response->headers->getCookies() as $cookie) {
+            if ($cookie->getValue() === null || $cookie->getValue() === '') {
+                unset($this->cookies[$cookie->getName()]);
+            } else {
+                $this->cookies[$cookie->getName()] = $cookie->getValue();
+            }
+        }
+
+        return $response;
     }
 
     // The one-pixel PNG the catalogue's own media fixture stores, so this test exercises the same decode path.

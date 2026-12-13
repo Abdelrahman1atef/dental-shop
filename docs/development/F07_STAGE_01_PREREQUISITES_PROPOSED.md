@@ -212,7 +212,7 @@ document's slice of a shared endpoint, and the table states the endpoint.
 | `F07-API-006` | GET | /admin/distributor-quotes | `{sku_id?:id,distributor_id?:id,from?:date,to?:date,sort_by?:enum(id,quote_date,unit_cost)}` | `L(Quote)` — 200 |
 | `F07-API-008` | POST | /admin/distributor-quotes | `{distributor_id:id,sku_id:id,unit_cost:cost,quote_date:date,valid_until?:date&#124;null,terms_document_id?:evidence&#124;null,quality_document_id?:evidence&#124;null,pack_basis:s180}` | `Quote` — 201 (existing 200 if specified) |
 | `F07-API-009` | GET | /admin/distributor-quotes/compare | `{sku_id:id,sort_by?:enum(id,unit_cost,quote_date),sort_direction?:enum(asc,desc),page?:int,per_page?:int}` | `L(Quote + comparison_status + comparison_reason)` — 200 |
-| `F14-API-034` | POST | /admin/procurement-evidence/staging | `multipart {file:binary,document_type:enum(distributor_terms,quote_terms,quote_quality,po_line_source,po_owner_decision,po_commitment,receipt_source_document,qc_inspection_record,lot_hold_reason,landed_cost_document)}` + `Idempotency-Key:uuid` | `StagingEvidenceReceipt` — 201 |
+| `F14-API-034` | POST | /admin/procurement-evidence/staging | `multipart {file:binary,document_type:enum(distributor_terms,quote_terms,quote_quality,po_line_source,po_owner_decision,po_commitment,receipt_source_document,qc_inspection_record,lot_hold_reason,landed_cost_document,payment_qr)}` + `Idempotency-Key:uuid` | `StagingEvidenceReceipt` — 201 |
 | `F14-API-035` | GET | /admin/procurement-evidence/staging/{opaque_handle} | `{}` | `StagingEvidenceMetadata` — 200 |
 | `F14-API-036` | GET | /admin/procurement-evidence/{evidence_id}/content | `{}` | private binary evidence — 200 |
 
