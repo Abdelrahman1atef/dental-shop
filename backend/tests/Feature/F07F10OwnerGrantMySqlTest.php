@@ -102,6 +102,11 @@ final class F07F10OwnerGrantMySqlTest extends TestCase
     /** Signs the account the test last created in, again, so a revoked session is replaced. */
     private function signIn(): void
     {
+        // The first sign-in consumed the current TOTP step, and a second verify inside the same
+        // window is a replay. Move the accepted step back so the code is fresh.
+        $staffId = DB::table('admin_users')->where('username', $this->username)->value('id');
+        DB::table('auth_factors')->where('admin_user_id', $staffId)
+            ->update(['last_accepted_step' => intdiv(now()->timestamp, 30) - 1]);
         $this->cookies = [];
         $this->exchange('GET', '/sanctum/admin/csrf-cookie')->assertNoContent();
         $this->exchange('POST', self::BASE.'/auth/login', ['username' => $this->username, 'password' => self::PASSWORD])->assertOk();
