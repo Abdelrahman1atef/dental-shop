@@ -128,6 +128,8 @@ export type OptionValue = z.infer<typeof optionValue>;
 
 export type ProductQuery = {
   category_id?: string;
+  /** F02-API-002's exact, case-insensitive match on sku_code. */
+  code?: string;
   search?: string;
   in_stock?: boolean;
   sort_by?: "id" | "name_ar" | "name_en" | "price_from";
@@ -150,10 +152,53 @@ function parameters(
   return result;
 }
 
+/**
+ * F03-API-010, the shop's words for one language, resolved server-side: a stored value
+ * wins and an empty one falls back to the built-in default, so what arrives is always
+ * something a page can render.
+ */
+export const storefrontText = z.object({
+  refund_policy: z.string(),
+  content: z.object({
+    hero: z.object({
+      title: z.string(),
+      subtitle: z.string(),
+      cta_label: z.string(),
+    }),
+    trust: z.array(z.object({ title: z.string(), subtitle: z.string() })),
+    topbar: z.object({
+      phone: z.string(),
+      hours: z.string(),
+      notice: z.string(),
+    }),
+    footer: z.object({ note: z.string() }),
+  }),
+});
+
+export type StorefrontText = z.infer<typeof storefrontText>;
+
 export const catalogApi = {
+  storefrontText: (locale: "ar" | "en", signal?: AbortSignal) =>
+    api.get(
+      `/checkout/storefront-text?locale=${locale}`,
+      success(storefrontText),
+      {
+        signal,
+      },
+    ),
   categories: (page = 1, signal?: AbortSignal) =>
     api.list("/catalog/categories", paginated(category), {
       query: { per_page: 100, page, sort_by: "name_en" },
+      signal,
+    }),
+  /**
+   * The SKUs, the only list that carries `sku_code`. The quick-order panel needs it:
+   * a buyer types a code from the box, and a product row does not say which code
+   * belongs to which variant.
+   */
+  skus: (query: ProductQuery = {}, signal?: AbortSignal) =>
+    api.list("/catalog/skus", paginated(sku), {
+      query: parameters(query),
       signal,
     }),
   products: (query: ProductQuery = {}, signal?: AbortSignal) =>

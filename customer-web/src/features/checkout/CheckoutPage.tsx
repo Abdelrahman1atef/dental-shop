@@ -623,7 +623,7 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
 
       {cart === null && !cartFailed && (
         <>
-          <Link className="button-primary" to="/">
+          <Link className="button-primary" to="/catalogue">
             {t("Browse the catalogue", "تصفح المتجر")}
           </Link>
           <p className="shop-product-hint">

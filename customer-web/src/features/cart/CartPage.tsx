@@ -197,7 +197,7 @@ export function CartPage() {
           <p className="shop-empty">
             {t("Your cart is empty.", "سلتك فارغة.")}
           </p>
-          <Link className="button-primary" to="/">
+          <Link className="button-primary" to="/catalogue">
             {t("Browse the catalogue", "تصفّح المتجر")}
           </Link>
         </>
@@ -341,7 +341,7 @@ export function CartPage() {
             </p>
           )}
           <div className="shop-paging">
-            <Link className="button-secondary" to="/">
+            <Link className="button-secondary" to="/catalogue">
               {t("Keep shopping", "متابعة التسوق")}
             </Link>
             {/* The checkout route is on this branch now, so the way forward is

@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import { localization } from "@/core/localization";
 import { catalogApi, type Product, type ProductQuery } from "./catalogApi";
@@ -639,4 +639,43 @@ it("prints every pack a group comes in rather than one variant's", async () => {
   expect(card?.querySelector(".shop-card-pack")?.textContent).toBe(
     "box of 100 · box of 200",
   );
+});
+
+it("takes its category from the URL, so a filtered view can be sent to someone", async () => {
+  await english();
+  const list = vi
+    .spyOn(catalogApi, "products")
+    .mockImplementation(endpoint([gloves, masks]) as never);
+  vi.spyOn(catalogApi, "categories").mockResolvedValue(
+    envelope([
+      {
+        id: "4",
+        parent_id: null,
+        name_ar: "مستلزمات",
+        name_en: "Consumables",
+        active: true,
+        version: 1,
+      },
+      {
+        id: "5",
+        parent_id: null,
+        name_ar: "تعقيم",
+        name_en: "Infection control",
+        active: true,
+        version: 1,
+      },
+    ] as never) as never,
+  );
+
+  // The speciality links on the home page are exactly this URL. Before this, the
+  // parameter was dropped and the page showed the whole catalogue.
+  render(
+    <MemoryRouter initialEntries={["/catalogue?category_id=4"]}>
+      <Routes>
+        <Route path="/catalogue" element={<CatalogPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+
+  await waitFor(() => expect(list.mock.lastCall?.[0]?.category_id).toBe("4"));
 });

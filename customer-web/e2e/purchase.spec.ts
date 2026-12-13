@@ -51,10 +51,21 @@ async function capture(page: Page, name: string): Promise<void> {
       new Promise<void>((resolve) => window.setTimeout(resolve, 3000)),
     ]);
   });
+  // Both widths the design is judged at. The desktop capture keeps the flow's own
+  // viewport; the phone one is set, shot and put back, so a later step in the flow
+  // still sees the page it expects.
+  const original = page.viewportSize();
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({
-    path: `${SCREENSHOT_DIR}/${name}.png`,
+    path: `${SCREENSHOT_DIR}/${name}-1440.png`,
     fullPage: true,
   });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({
+    path: `${SCREENSHOT_DIR}/${name}-390.png`,
+    fullPage: true,
+  });
+  if (original !== null) await page.setViewportSize(original);
 }
 
 async function signInAsDevCustomer(

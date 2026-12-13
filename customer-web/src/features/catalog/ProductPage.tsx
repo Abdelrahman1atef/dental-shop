@@ -97,7 +97,7 @@ export function ProductPage({
               )
             : t("The product could not be loaded.", "تعذر تحميل المنتج.")}
         </p>
-        <Link className="button-secondary" to="/">
+        <Link className="button-secondary" to="/catalogue">
           {t("Back to the catalogue", "العودة إلى المتجر")}
         </Link>
       </ShopShell>
@@ -140,7 +140,7 @@ export function ProductPage({
         className="shop-breadcrumb"
         aria-label={t("Breadcrumb", "مسار التنقل")}
       >
-        <Link to="/">{t("Catalogue", "المتجر")}</Link>
+        <Link to="/catalogue">{t("Catalogue", "المتجر")}</Link>
         <span aria-hidden="true">/</span>
         <span>{ar ? product.name_ar : product.name_en}</span>
       </nav>

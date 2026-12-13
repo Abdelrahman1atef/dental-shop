@@ -116,7 +116,7 @@ export function OrdersPage({ signedIn }: { signedIn: boolean }) {
             <p className="shop-empty">
               {t("You have not ordered yet.", "لم تقم بأي طلب بعد.")}
             </p>
-            <Link className="button-primary" to="/">
+            <Link className="button-primary" to="/catalogue">
               {t("Browse the catalogue", "تصفح المتجر")}
             </Link>
           </>

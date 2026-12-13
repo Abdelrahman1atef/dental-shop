@@ -87,7 +87,7 @@ it("shows an empty cart with a way back to the catalogue", async () => {
     screen
       .getByRole("link", { name: "Browse the catalogue" })
       .getAttribute("href"),
-  ).toBe("/");
+  ).toBe("/catalogue");
 });
 
 it("names each line from the catalogue, because the cart carries only the id", async () => {
