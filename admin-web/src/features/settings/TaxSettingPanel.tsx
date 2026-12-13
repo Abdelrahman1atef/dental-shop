@@ -73,7 +73,11 @@ export function TaxSettingPanel({
     /^(?:0|[1-9]\d{0,2})(?:\.\d{1,2})?$/.test(rate.trim());
   const rateInRange = rate.trim() === "" || Number(rate) <= 100;
   const labelValid = label.trim() !== "" && label.trim().length <= 80;
-  const canSave = labelValid && rateValid && rateInRange && !busy;
+  // No ETag means no lawful write: the API requires the tag the read returned,
+  // so the save stays shut and the panel says why instead of offering a button
+  // that can only come back refused.
+  const canSave =
+    labelValid && rateValid && rateInRange && etag !== "" && !busy;
 
   async function save() {
     if (!canSave) return;
@@ -211,6 +215,14 @@ export function TaxSettingPanel({
       >
         {t("Save tax setting", "حفظ إعداد الضريبة")}
       </button>
+      {etag === "" && (
+        <p role="status">
+          {t(
+            "The setting was read without a version, so it cannot be saved. Reload the page.",
+            "قُرئ الإعداد بلا إصدار، لذلك لا يمكن حفظه. أعد تحميل الصفحة.",
+          )}
+        </p>
+      )}
       {status !== null && <p role="status">{status}</p>}
       {error !== null && (
         <p role="alert" className="admin-panel-error">

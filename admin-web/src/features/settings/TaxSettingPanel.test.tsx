@@ -176,3 +176,35 @@ it("keeps one key when the same edit is retried", async () => {
   expect(keys).toHaveLength(2);
   expect(keys[0]).toBe(keys[1]);
 });
+
+it("keeps the save shut when the read came back without a version", async () => {
+  await english();
+  // A read with no ETag: the write would be refused, so it is not offered.
+  server.use(
+    http.get("*/api/v1/admin/settings/tax", () =>
+      HttpResponse.json({ status: true, message: "", data: row() }),
+    ),
+  );
+  let called = 0;
+  server.use(
+    http.patch("*/api/v1/admin/settings/tax", () => {
+      called += 1;
+      return HttpResponse.json({ status: true, message: "", data: row() });
+    }),
+  );
+
+  render(<TaxSettingPanel />);
+  await screen.findByDisplayValue("14.00");
+
+  expect(screen.getByText(/read without a version/i)).toBeTruthy();
+  expect(
+    (
+      screen.getByRole("button", {
+        name: "Save tax setting",
+      }) as HTMLButtonElement
+    ).disabled,
+  ).toBe(true);
+
+  fireEvent.click(screen.getByRole("button", { name: "Save tax setting" }));
+  expect(called).toBe(0);
+});
