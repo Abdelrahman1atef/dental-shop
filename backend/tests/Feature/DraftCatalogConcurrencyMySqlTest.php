@@ -61,9 +61,11 @@ final class DraftCatalogConcurrencyMySqlTest extends TestCase
         // `finally`: a failing assertion, a deadlock or one delete that trips a foreign key must not strand the rest.
         // It is keyed on the ids the test created, resolved from the markers it wrote, and never on a table-wide
         // truncate, which would take another test's rows with it.
-        $ownerIds = $this->ownerIds();
+        // The class skips itself on any profile but the isolated MySQL one, and a skipped test still reaches this
+        // method: on the SQLite run the schema is an empty in-memory database, so the cleanup must not query it.
+        $ownerIds = $this->cleanupApplies() ? $this->ownerIds() : [];
         try {
-            if ($ownerIds !== [] && isset($this->app)) {
+            if ($ownerIds !== []) {
                 $objectKeys = DB::table('document_evidence')->whereIn('id', $this->evidenceIds)->pluck('storage_key')->all();
                 DB::transaction(function () use ($ownerIds): void {
                     $this->deleteOwnedRows($ownerIds);
@@ -82,15 +84,20 @@ final class DraftCatalogConcurrencyMySqlTest extends TestCase
         }
     }
 
+    /** The cleanup only has a schema to work on under the profile this class runs in. */
+    private function cleanupApplies(): bool
+    {
+        return isset($this->app) && DB::getDriverName() === 'mysql'
+            && DB::getDatabaseName() === 'dental_shop_test';
+    }
+
     /** @return list<int> the owners this test created: the id it recorded, and the username only it bootstraps */
     private function ownerIds(): array
     {
         $ids = $this->ownerId !== null && $this->ownerId > 0 ? [$this->ownerId] : [];
-        if (isset($this->app)) {
-            $marked = DB::table('admin_users')->where('username', self::OWNER_USERNAME)->value('id');
-            if ($marked !== null) {
-                $ids[] = (int) $marked;
-            }
+        $marked = DB::table('admin_users')->where('username', self::OWNER_USERNAME)->value('id');
+        if ($marked !== null) {
+            $ids[] = (int) $marked;
         }
 
         return array_values(array_unique($ids));
