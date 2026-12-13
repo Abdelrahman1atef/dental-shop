@@ -247,16 +247,15 @@ export function CartPage() {
                           </>
                         )}
                         {sku !== undefined && (
-                          // The separator travels with the code in one element, so at 320 it cannot
-                          // stay on the first line while the code wraps and leave a dot with
-                          // nothing after it.
-                          // The separator is inside the bdi with the code, so the two travel as one
-                          // run: beside a Latin code in an Arabic line, a separate dot renders on
-                          // the wrong side of it and reads as a full stop.
-                          <bdi className="shop-cart-code">
-                            {" · "}
-                            {sku.sku_code}
-                          </bdi>
+                          // The dot sits in a plain span outside the code's isolated run and is
+                          // glued to it with a non-breaking space. Inside the bdi the dot belongs
+                          // to the Latin run, so it renders on the code's outer end and the line
+                          // reads "علبة 100 GLV-NIT-M ·" with the dot introducing nothing; a normal
+                          // space would let it strand at the end of a line, away from the code.
+                          <span>{" ·\u00A0"}</span>
+                        )}
+                        {sku !== undefined && (
+                          <bdi className="shop-cart-code">{sku.sku_code}</bdi>
                         )}
                       </p>
                       {item.issues.map((issue) => (

@@ -651,7 +651,11 @@ textarea:focus-visible {
   color: var(--ui-muted);
 }
 /* The code and its separator are one run, so neither can strand itself at a line end alone. */
-.shop-cart-code,
+/* sku_code is VARCHAR(80): at 320 a 44-character code took scrollWidth to 470 against 320, so
+   the code breaks rather than pushing the page sideways. The pack stays whole. */
+.shop-cart-code {
+  overflow-wrap: anywhere;
+}
 .shop-cart-pack {
   white-space: nowrap;
 }

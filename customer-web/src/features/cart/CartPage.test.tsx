@@ -126,6 +126,24 @@ it("shows the brand, the pack and the code on a line, from the SKU read", async 
   );
 });
 
+it("keeps the separator outside the code's isolated run, glued to it", async () => {
+  await english();
+  vi.spyOn(cartApi, "read").mockResolvedValue(envelope(cart()) as never);
+
+  renderPage();
+
+  const row = await screen.findByRole("article", { name: /nitrile gloves/i });
+  const code = row.querySelector(".shop-cart-code");
+  // A bdi isolates its content, so a dot inside it joins the Latin run and renders on the
+  // code's outer end: the line reads "... GLV-NIT-M ·" and the dot introduces nothing.
+  // textContent is the same either way, so only the structure catches it.
+  expect(code?.textContent).toBe("GLV-NIT-M");
+  const dot = code?.previousElementSibling as HTMLElement | null;
+  expect(dot?.tagName).toBe("SPAN");
+  // A normal space lets the dot strand at the end of a line, away from the code it introduces.
+  expect(dot?.textContent).toBe(" ·\u00A0");
+});
+
 it("says who decides the delivery instead of printing a total it does not know", async () => {
   await english();
   vi.spyOn(cartApi, "read").mockResolvedValue(envelope(cart()) as never);
