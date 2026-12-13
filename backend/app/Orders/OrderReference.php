@@ -22,8 +22,38 @@ final class OrderReference
 
     public const PREFIX = 'ORD-';
 
-    /** The shape a reference has, for the readers that need to tell a reference from the value it replaced. */
-    public const PATTERN = '/\AORD-[2-9A-HJKMNP-TV-Z]{6}\z/';
+    /**
+     * The shape a reference has, for the readers that need to tell a reference from the value it replaced.
+     *
+     * Derived from ALPHABET rather than written out beside it: two copies of the same fact drift, and the
+     * direction that drifts here is a symbol added to the alphabet while the pattern keeps rejecting it, so
+     * the backfill stops recognising rows it already migrated and rewrites a live reference.
+     */
+    public static function pattern(): string
+    {
+        return '/\A'.self::PREFIX.'['.self::characterClass().']{'.self::LENGTH.'}\z/';
+    }
+
+    /** ALPHABET as a regex character class, with consecutive symbols collapsed into ranges. */
+    public static function characterClass(): string
+    {
+        $symbols = str_split(self::ALPHABET);
+        sort($symbols);
+        $ranges = [];
+        $start = $previous = $symbols[0];
+        foreach (array_slice($symbols, 1) as $symbol) {
+            if (ord($symbol) === ord($previous) + 1) {
+                $previous = $symbol;
+
+                continue;
+            }
+            $ranges[] = $start === $previous ? $start : $start.'-'.$previous;
+            $start = $previous = $symbol;
+        }
+        $ranges[] = $start === $previous ? $start : $start.'-'.$previous;
+
+        return implode('', $ranges);
+    }
 
     /** How many times a taken reference is replaced before the caller is told the pool is unusable. */
     private const ATTEMPTS = 8;
