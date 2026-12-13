@@ -77,8 +77,15 @@ test("a guest fills a cart, signs in, keeps the address, and places an order the
   page,
   baseURL,
 }) => {
-  // 1. The shop, and the product the seed asserts by name rather than by id.
+  // 1. The shop, and the product the seed asserts by name rather than by id. It is found by searching
+  //    for it: the grid opens sorted by name, twelve to a page, and the seeded catalogue is larger than a
+  //    page, so scanning page one for a card is a test of where a product happens to sort rather than of
+  //    whether a buyer can find and buy it.
   await page.goto("/");
+  await page
+    .getByLabel(/بحث|Search/)
+    .first()
+    .fill("Nitrile");
   const product = page.getByRole("link", { name: PRODUCT_NAME }).first();
   await expect(product).toBeVisible();
   await capture(page, "catalog");
