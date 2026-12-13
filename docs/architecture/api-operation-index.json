@@ -3497,6 +3497,19 @@
       "disposition": "controlled",
       "controlledSource": "development/F02_CATALOG_PRICE_EDITOR_CONTROLLED_DELTA_PROPOSED.md",
       "sourceLine": 30
+    },
+    {
+      "operationId": "F14-API-044",
+      "feature": "F14",
+      "method": "PATCH",
+      "path": "/admin/roles/{id}",
+      "flags": "A; I,V",
+      "request": "`{permission_codes:string[]0,reason:s500}`",
+      "response": "`Role` — 200",
+      "guardsAndTraceability": "owner only: PERM-21 scope, the operation's own code and fresh MFA; reason required and audited with the before and after codes; If-Match on the role version, 428 missing and 412 stale; each code validated by shape only and stored as given, so an unknown code is inert rather than refused; the affected account's auth_version advances and its sessions are revoked; the owner's own role is refused with 409 OWNER_ROLE_IMMUTABLE; idempotent by Idempotency-Key with 409 IDEMPOTENCY_CONFLICT on a different body; DR-F14-ROLE-CODES-001",
+      "disposition": "controlled",
+      "controlledSource": "development/F14_ROLE_PERMISSION_CODES_DELTA_PROPOSED.md",
+      "sourceLine": 15
     }
   ]
 }

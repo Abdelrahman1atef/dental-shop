@@ -155,6 +155,15 @@ final class AdminIdentity
      */
     public const OWNER_SECURITY_REVIEW = ['F14-API-018', 'F14-API-019', 'F14-API-020', 'F14-API-021'];
 
+    /**
+     * The role permission writer, F14-API-044.
+     *
+     * It changes what somebody can do, so it sits with the `PERM-21` owner scope he already holds and needs
+     * fresh MFA. `bootstrap()` merges this into a fresh owner role and the grant migration applies the same
+     * constant to an owner that predates the operation, so the two paths cannot drift.
+     */
+    public const OWNER_ROLE_CODES = ['F14-API-044'];
+
     public const ADMIN_IDENTITY = [
         'F14-API-002',
         'F14-API-003',
@@ -706,6 +715,7 @@ final class AdminIdentity
                     Schema::hasTable('picks') ? self::PICKING : [],
                     self::ADMIN_IDENTITY,
                     self::OWNER_ADMIN_DIRECTORY,
+                    self::OWNER_ROLE_CODES,
                     Schema::hasTable('security_reviews') ? self::OWNER_SECURITY_REVIEW : [],
                     Schema::hasTable('cod_collections') ? self::COD : [],
                     Schema::hasTable('shipment_costs') ? self::REPORTING : [],
@@ -764,6 +774,31 @@ final class AdminIdentity
             DB::table('admin_owner_bootstrap')->where('marker', 1)->update(['owner_id' => $id]);
             $this->audit('owner_reset', $previousOwner, (string) $id);
         });
+    }
+
+    /**
+     * The one role a staff account owns, created with the account in the same transaction.
+     *
+     * DEP-018 says an account starts with no permissions, so the role starts empty and the owner grants what
+     * the job needs through F14-API-044. The code is derived from the id rather than the username: a
+     * 120-character username would either overflow `admin_roles.code` or collide on its unique key, and the
+     * id is unique by construction.
+     */
+    public function createPersonalRole(stdClass $staff, stdClass $owner): stdClass
+    {
+        $code = 'staff-role-'.$staff->id;
+        $timestamps = ['created_at' => now(), 'updated_at' => now()];
+        // admin_roles.name is VARCHAR(120) while F14-API-009 accepts a 150-character display name, so the
+        // label is truncated to fit: a name the contract allows must not fail the account it belongs to.
+        $name = mb_substr((string) $staff->display_name, 0, 120);
+        $roleId = DB::table('admin_roles')->insertGetId($timestamps + [
+            'code' => $code, 'name' => $name, 'permission_codes' => '[]', 'version' => 1,
+        ]);
+        DB::table('admin_role_assignments')->insert($timestamps + [
+            'admin_user_id' => $staff->id, 'role_id' => $roleId, 'assigned_by' => $owner->id, 'assigned_at' => now(),
+        ]);
+
+        return DB::table('admin_roles')->where('id', $roleId)->first();
     }
 
     /** Synthetic preview staff who can reach the staff-only inventory operations. */

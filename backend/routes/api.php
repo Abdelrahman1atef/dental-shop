@@ -112,6 +112,7 @@ if (config('admin_identity.enabled')) {
         Route::get('users/{id}', 'staffDetail')->name('F14-API-008');
         Route::patch('users/{id}', 'updateStaffName')->name('F14-API-010');
         Route::get('roles', 'roleList')->name('F14-API-012');
+        Route::patch('roles/{id}', 'updateRole')->name('F14-API-044');
         Route::post('users/{id}/disable', 'disable')->name('F14-API-011');
         Route::post('users/{id}/activation-code', 'issueActivation')->name('F14-API-026');
         Route::delete('users/{id}/activation-code', 'revokeActivation')->name('F14-API-027');
