@@ -69,7 +69,10 @@ def main() -> int:
         print(problem)
     if problems:
         print("Pint is the authority: fix these, then let `vendor/bin/pint --test` agree.")
-    print(f"{len(problems)} file(s) with an out-of-order import block")
+    # Both numbers, because "0 problems" cannot be told apart from "nothing scanned": a SKIP set
+    # that grew, or a glob that stopped reaching backend/app, would otherwise leave this green
+    # and empty, which is the one failure mode a gate cannot report about itself.
+    print(f"{len(php_files())} file(s) scanned, {len(problems)} with an out-of-order import block")
     return 1 if problems else 0
 
 
