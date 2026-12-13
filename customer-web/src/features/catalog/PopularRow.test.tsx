@@ -23,7 +23,7 @@ const card = (over: Partial<PopularCard> = {}): PopularCard => ({
   name_ar: "جوانتي نيتريل",
   name_en: "Nitrile gloves",
   brand: "SAFETOUCH",
-  pack_variant: "box of 100",
+  pack_variant: "علبة 100 / box of 100",
   current_price: "185.00",
   currency: "EGP",
   image_url: null,
@@ -88,6 +88,34 @@ it("opens the product instead of choosing a size for the buyer", async () => {
 
   // The row is the card's only route, so a card with a choice must not add one of them.
   await waitFor(() => expect(onAddToCart).not.toHaveBeenCalled());
+  // Three sizes is a question, not a failure: the card must not flash "Unavailable" at a
+  // product the shop sells while the product page opens.
+  expect(screen.queryByRole("button", { name: "Unavailable" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Add to cart" })).toBeTruthy();
+});
+
+it("says the pack in the page's language, never both at once", async () => {
+  await localization.changeLanguage("en");
+  vi.spyOn(catalogApi, "product").mockResolvedValue(
+    detail([variant()]) as never,
+  );
+  renderRow([card()]);
+
+  // The catalogue stores "علبة 100 / box of 100" in one field. Printing it whole is what
+  // let the two halves and their slashes reorder against each other in a right-to-left line.
+  expect(await screen.findByText("box of 100")).toBeTruthy();
+  expect(screen.queryByText(/علبة 100 \/ box of 100/)).toBeNull();
+});
+
+it("says the pack in Arabic when the page is Arabic", async () => {
+  await localization.changeLanguage("ar");
+  vi.spyOn(catalogApi, "product").mockResolvedValue(
+    detail([variant()]) as never,
+  );
+  renderRow([card()]);
+
+  expect(await screen.findByText("علبة 100")).toBeTruthy();
+  expect(screen.queryByText(/\/ box of 100/)).toBeNull();
 });
 
 it("says nothing is available and sends no call when no variant can be sold", async () => {

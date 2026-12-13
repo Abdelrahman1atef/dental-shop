@@ -29,7 +29,7 @@ export function PopularRow({
   const ar = i18n.resolvedLanguage !== "en";
   const navigate = useNavigate();
   const [state, setState] = useState<
-    Record<string, "adding" | "added" | "failed">
+    Record<string, "idle" | "adding" | "added" | "failed">
   >({});
 
   const buyable = (row: {
@@ -60,7 +60,10 @@ export function PopularRow({
         return;
       }
       if (sellable.length > 1) {
-        setState((current) => ({ ...current, [key]: "failed" }));
+        // Three sizes is not a failure, it is a question the card cannot answer. Saying
+        // "unavailable" while the page opens the product would be the row contradicting itself
+        // on a product that is very much for sale, so the button goes back to rest instead.
+        setState((current) => ({ ...current, [key]: "idle" }));
         navigate(`/product/${card.product_group_id}`);
 
         return;
@@ -112,11 +115,14 @@ export function PopularRow({
               {/* One language per line: the catalogue stores both halves in one field, and
                   printing it whole lets the slashes and the numbers reorder against each
                   other in a right-to-left line. */}
-              <p className="home-card-pack" dir={ar ? "rtl" : "ltr"}>
-                {packLabel(card.pack_variant, ar)}
+              <p className="home-card-pack">
+                {/* The pack is one language now, and a Latin half inside a right-to-left card
+                    is exactly what <bdi> is for: it keeps the words in their own order instead
+                    of letting the numbers and slashes reorder around them. */}
+                <bdi>{packLabel(card.pack_variant, ar)}</bdi>
               </p>
               <p className="home-card-price">
-                {formatMoney(card.current_price)}
+                <bdi>{formatMoney(card.current_price)}</bdi>
               </p>
               <button
                 className="home-card-add"

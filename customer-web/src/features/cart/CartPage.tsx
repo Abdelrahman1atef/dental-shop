@@ -235,7 +235,7 @@ export function CartPage() {
                           {sku !== undefined && (
                             <span className="shop-card-meta">
                               {" "}
-                              {packLabel(sku.pack_variant, ar)}
+                              <bdi>{packLabel(sku.pack_variant, ar)}</bdi>
                             </span>
                           )}
                           {item.issues.map((issue) => (
