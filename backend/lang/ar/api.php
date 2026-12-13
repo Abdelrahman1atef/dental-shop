@@ -35,6 +35,8 @@ return [
     'DELIVERY_AREA_UNAVAILABLE' => 'لا نوصل إلى هذه المنطقة بعد.',
     'QUOTE_INVALID' => 'عرض السعر هذا لم يعد صالحًا. راجع سلة الشراء وحاول مجددًا.',
     'PAYMENT_PROOF_EXISTS' => 'صورة التحويل مرفقة بالطلب بالفعل.',
+    'PAYMENT_OPTION_UNAVAILABLE' => 'وسيلة الدفع ":option" غير متاحة لهذا الطلب.',
+    'PAYMENT_OPTION_MISMATCH' => 'وسيلة الدفع ":option" تُسوَّى كـ :class وليس كـ :method، فلا يمكن إتمام الطلب بهذه الطريقة.',
     'STOCK_TRACKING_UNSUPPORTED' => 'هذا المنتج متتبع بالدفعات، ولا يمكن حجز مخزونه من هذه الصفحة بعد.',
     'PAYMENT_PROOF_NOT_APPLICABLE' => 'صورة التحويل تُرفق فقط على طلب تحويل لم يُؤكد بعد.',
     'NOT_CASH_ON_DELIVERY' => 'تسجيل التحصيل يخص طلبات الدفع عند الاستلام فقط.',

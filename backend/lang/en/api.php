@@ -35,6 +35,8 @@ return [
     'DELIVERY_AREA_UNAVAILABLE' => 'We do not deliver to this area yet.',
     'QUOTE_INVALID' => 'This checkout quote is no longer valid. Review your cart and try again.',
     'PAYMENT_PROOF_EXISTS' => 'A transfer screenshot is already attached to this order.',
+    'PAYMENT_OPTION_UNAVAILABLE' => 'The payment option ":option" is not available for this order.',
+    'PAYMENT_OPTION_MISMATCH' => 'The payment option ":option" settles as :class, not as :method, so the order cannot be placed with that method.',
     'STOCK_TRACKING_UNSUPPORTED' => 'This product is tracked in batches, which this checkout cannot reserve yet.',
     'PAYMENT_PROOF_NOT_APPLICABLE' => 'A transfer screenshot only belongs on an unconfirmed transfer order.',
     'NOT_CASH_ON_DELIVERY' => 'Only a cash-on-delivery order records collected cash.',

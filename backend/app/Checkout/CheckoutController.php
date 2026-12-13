@@ -27,12 +27,13 @@ final class CheckoutController
         $this->jsonBody($request);
         $body = json_decode((string) $request->getContent(), true);
         abort_unless(is_array($body), 400);
-        abort_unless(array_diff(array_keys($body), ['cart_version', 'payment_method', 'address']) === [], 422);
+        array_diff(array_keys($body), ['cart_version', 'payment_method', 'address']) === []
+            || $this->refuse(422, 'VALIDATION_ERROR', 'body');
 
         $version = $body['cart_version'] ?? null;
-        abort_unless(is_int($version) && $version >= 1, 422);
+        is_int($version) && $version >= 1 || $this->refuse(422, 'VALIDATION_ERROR', 'cart_version');
         $method = $body['payment_method'] ?? null;
-        abort_unless(in_array($method, ['cod', 'online'], true), 422);
+        in_array($method, ['cod', 'online'], true) || $this->refuse(422, 'VALIDATION_ERROR', 'payment_method');
         $address = $this->address($body['address'] ?? null);
 
         $preview = $this->checkout->preview($this->customerId($request),
@@ -48,20 +49,24 @@ final class CheckoutController
         $this->jsonBody($request);
         $body = json_decode((string) $request->getContent(), true);
         abort_unless(is_array($body), 400);
-        abort_unless(array_diff(array_keys($body),
-            ['cart_version', 'quote_token', 'address', 'payment_method']) === [], 422);
+        array_diff(array_keys($body), ['cart_version', 'quote_token', 'address', 'payment_method', 'payment_option']) === []
+            || $this->refuse(422, 'VALIDATION_ERROR', 'body');
 
         $version = $body['cart_version'] ?? null;
-        abort_unless(is_int($version) && $version >= 1, 422);
+        is_int($version) && $version >= 1 || $this->refuse(422, 'VALIDATION_ERROR', 'cart_version');
         $method = $body['payment_method'] ?? null;
-        abort_unless(in_array($method, ['cod', 'online'], true), 422);
+        in_array($method, ['cod', 'online'], true) || $this->refuse(422, 'VALIDATION_ERROR', 'payment_method');
+        // The rail he picked: a catalogue code, checked against the settlement class
+        // in CheckoutService::paymentOption() before anything is written.
+        $option = $body['payment_option'] ?? null;
+        is_string($option) && preg_match('/\A[a-z_]{1,40}\z/', $option) || $this->refuse(422, 'VALIDATION_ERROR', 'payment_option');
         $token = $body['quote_token'] ?? null;
-        abort_unless(is_string($token) && $token !== '' && strlen($token) <= 4096, 422);
+        is_string($token) && $token !== '' && strlen($token) <= 4096 || $this->refuse(422, 'QUOTE_INVALID');
         $address = $this->address($body['address'] ?? null);
 
         $result = $this->checkout->place($this->customerId($request),
-            ['cart_version' => $version, 'payment_method' => $method, 'quote_token' => $token,
-                'address' => $address], $this->key($request));
+            ['cart_version' => $version, 'payment_method' => $method, 'payment_option' => $option,
+                'quote_token' => $token, 'address' => $address], $this->key($request));
 
         return $this->send($result);
     }
@@ -105,24 +110,38 @@ final class CheckoutController
         return strtolower($key);
     }
 
+    /**
+     * A refusal the storefront can act on.
+     *
+     * A bare 422 left the screen unable to tell an address problem from a bad cart
+     * version, so it fell back to "the order could not be completed". The code names
+     * the reason and `data.field` names the input, using the vocabulary the cart and
+     * order routes already answer with.
+     */
+    private function refuse(int $status, string $code, ?string $field = null): never
+    {
+        abort(response()->json(['status' => false, 'message' => __('api.'.$code), 'code' => $code,
+            'data' => $field === null ? null : ['field' => $field]], $status)->header('Cache-Control', 'no-store'));
+    }
+
     /** @return array<string,string|null> */
     private function address(mixed $value): array
     {
-        abort_unless(is_array($value), 422);
-        abort_unless(array_diff(array_keys($value), self::ADDRESS_FIELDS) === [], 422);
+        is_array($value) || $this->refuse(422, 'VALIDATION_ERROR', 'address');
+        array_diff(array_keys($value), self::ADDRESS_FIELDS) === [] || $this->refuse(422, 'VALIDATION_ERROR', 'address');
         foreach (['recipient_name', 'mobile', 'street_details', 'region_code'] as $field) {
-            abort_unless(array_key_exists($field, $value), 422);
+            array_key_exists($field, $value) || $this->refuse(422, 'VALIDATION_ERROR', 'address.'.$field);
         }
         $name = $value['recipient_name'];
-        abort_unless(is_string($name) && $name === trim($name) && mb_strlen($name) >= 1 && mb_strlen($name) <= 180, 422);
+        is_string($name) && $name === trim($name) && mb_strlen($name) >= 1 && mb_strlen($name) <= 180 || $this->refuse(422, 'VALIDATION_ERROR', 'address.recipient_name');
         $street = $value['street_details'];
-        abort_unless(is_string($street) && $street === trim($street) && mb_strlen($street) >= 1 && mb_strlen($street) <= 500, 422);
+        is_string($street) && $street === trim($street) && mb_strlen($street) >= 1 && mb_strlen($street) <= 500 || $this->refuse(422, 'VALIDATION_ERROR', 'address.street_details');
         $region = $value['region_code'];
-        abort_unless(is_string($region) && mb_strlen($region) >= 1 && mb_strlen($region) <= 80, 422);
+        is_string($region) && mb_strlen($region) >= 1 && mb_strlen($region) <= 80 || $this->refuse(422, 'VALIDATION_ERROR', 'address.region_code');
         $mobile = $value['mobile'];
-        abort_unless(is_string($mobile) && preg_match('/\A(?:\+?201[0125][0-9]{8}|01[0125][0-9]{8})\z/', $mobile) === 1, 422);
+        is_string($mobile) && preg_match('/\A(?:\+?201[0125][0-9]{8}|01[0125][0-9]{8})\z/', $mobile) === 1 || $this->refuse(422, 'VALIDATION_ERROR', 'address.mobile');
         $notes = $value['delivery_notes'] ?? null;
-        abort_unless($notes === null || (is_string($notes) && $notes === trim($notes) && mb_strlen($notes) <= 500), 422);
+        $notes === null || (is_string($notes) && $notes === trim($notes) && mb_strlen($notes) <= 500) || $this->refuse(422, 'VALIDATION_ERROR', 'address.delivery_notes');
 
         return ['recipient_name' => $name, 'mobile' => $this->mobile($mobile), 'street_details' => $street,
             'region_code' => $region, 'delivery_notes' => $notes];

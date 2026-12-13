@@ -131,13 +131,14 @@ final class CheckoutService
      * so. No payment record is written: DEP-006 keeps the provider integration out
      * of this sequence, so `payment` is null.
      *
-     * @param  array{cart_version:int,payment_method:string,quote_token:string,address:array<string,mixed>}  $input
+     * @param  array{cart_version:int,payment_method:string,payment_option:string,quote_token:string,address:array<string,mixed>}  $input
      * @return array{body:array,status:int,etag:string,result_id:string}
      */
     public function place(string $customerId, array $input, string $key): array
     {
         return $this->idempotency->run('customer:'.$customerId, 'F03-API-008', $key, [
             'cart_version' => $input['cart_version'], 'payment_method' => $input['payment_method'],
+            'payment_option' => $input['payment_option'],
             'address_digest' => self::digest($input['address']),
             'quote_token' => hash('sha256', $input['quote_token']),
         ], 'order', fn (): array => $this->writeOrder($customerId, $input));
@@ -201,6 +202,7 @@ final class CheckoutService
                 }
             }
 
+            $option = self::paymentOption($input['payment_option'], $input['payment_method']);
             $now = now();
             $cash = $input['payment_method'] === 'cod';
             $facts = array_map(static fn (array $item): string => $item['sku_id'].':'.$item['unit_price'].':'.$item['quantity'],
@@ -214,6 +216,7 @@ final class CheckoutService
                 'public_id' => (string) Str::ulid(),
                 'customer_id' => $customerId, 'cart_id' => $cart->id,
                 'payment_method' => $input['payment_method'],
+                'payment_option_code' => $option->code,
                 'order_state' => $cash ? 'confirmed' : 'created',
                 'payment_state' => $cash ? 'unpaid' : 'pending',
                 'delivery_state' => 'not_dispatched',
@@ -332,6 +335,31 @@ final class CheckoutService
     }
 
     /** @return never */
+    /**
+     * The catalogue option the buyer picked, checked against the method he sent.
+     *
+     * Two refusals, each naming the rail rather than saying the request is invalid:
+     * an option the catalogue does not hold or has switched off, and an option whose
+     * settlement class is not the method he sent. The second is the one that earns
+     * the field: it stops a cash order recorded as an InstaPay transfer.
+     */
+    private static function paymentOption(string $code, string $method): object
+    {
+        $option = DB::table('payment_options')->where('code', $code)->first();
+        if ($option === null || ! (bool) $option->is_enabled) {
+            abort(response()->json(['status' => false, 'message' => __('api.PAYMENT_OPTION_UNAVAILABLE', ['option' => $code]),
+                'code' => 'PAYMENT_OPTION_UNAVAILABLE', 'data' => null], 422)->header('Cache-Control', 'no-store'));
+        }
+        $settles = (string) $option->settlement_class;
+        if ($settles !== $method) {
+            abort(response()->json(['status' => false, 'message' => __('api.PAYMENT_OPTION_MISMATCH',
+                ['option' => $option->code, 'class' => $settles, 'method' => $method]),
+                'code' => 'PAYMENT_OPTION_MISMATCH', 'data' => null], 422)->header('Cache-Control', 'no-store'));
+        }
+
+        return $option;
+    }
+
     private static function refuse(int $status, string $code): void
     {
         abort(response()->json(['status' => false, 'message' => __('api.'.$code),
