@@ -202,21 +202,19 @@ it("keeps a changed price visible and needs assent before it counts", async () =
   expect(assent).toBe(true);
 });
 
-it("shows checkout but never links into a page that is not there", async () => {
+it("offers checkout as a real way forward, not a dead action", async () => {
   await english();
   vi.spyOn(cartApi, "read").mockResolvedValue(envelope(cart()) as never);
 
   renderPage();
   await screen.findByText("Nitrile gloves");
 
-  // Behaviour, not a string: while the checkout route does not exist, the
-  // action must not be a link at all.
-  expect(screen.queryByRole("link", { name: "Checkout" })).toBeNull();
-  expect(
-    (screen.getByRole("button", { name: "Checkout" }) as HTMLButtonElement)
-      .disabled,
-  ).toBe(true);
-  expect(screen.getByText(/checkout is the next stage/i)).toBeTruthy();
+  // The route exists on this branch, so the action is a link and not a
+  // disabled button. That it resolves is asserted in the router test, where
+  // the click can actually be followed.
+  const checkout = screen.getByRole("link", { name: "Checkout" });
+  expect(checkout.getAttribute("href")).toBe("/checkout");
+  expect(screen.queryByRole("button", { name: "Checkout" })).toBeNull();
 });
 
 it("tells the buyer to reload when the cart moved under them", async () => {
@@ -233,4 +231,30 @@ it("tells the buyer to reload when the cart moved under them", async () => {
   expect(
     await screen.findByText(/the cart changed in another tab/i),
   ).toBeTruthy();
+});
+
+it("says why there is no total when a line cannot be bought", async () => {
+  await english();
+  vi.spyOn(cartApi, "read").mockResolvedValue(
+    envelope(
+      cart({
+        items: [
+          line("41", 2, {
+            unit_price: null,
+            last_seen_unit_price: null,
+            line_total: null,
+            is_purchasable: false,
+            issues: ["SKU_UNPRICED"],
+          }),
+        ],
+        subtotal: null,
+      }),
+    ) as never,
+  );
+
+  renderPage();
+
+  await screen.findByText("Nitrile gloves");
+  expect(screen.getByText(/cannot be bought as it stands/i)).toBeTruthy();
+  expect(screen.getByTestId("cart-subtotal").textContent).toContain("—");
 });

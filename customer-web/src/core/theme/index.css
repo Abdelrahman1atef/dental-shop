@@ -598,6 +598,24 @@ textarea:focus-visible {
   color: var(--color-warning);
   font-size: 0.8rem;
 }
+.shop-summary {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--ui-border);
+  border-radius: 12px;
+  background: var(--ui-surface);
+}
+.shop-summary li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.6rem 0.8rem;
+  border-bottom: 1px solid var(--ui-border);
+}
+.shop-summary li:last-child {
+  border-bottom: 0;
+}
 .shop-total {
   margin: 1rem 0 0.25rem;
   font-size: 1.1rem;

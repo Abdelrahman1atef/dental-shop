@@ -9,7 +9,7 @@ import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { server } from "@/test/setup";
 import App from "./App";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, Route, Routes } from "react-router";
 import { AppProviders } from "@/app/providers/AppProviders";
 
 const firebase = vi.hoisted(() => ({
@@ -219,4 +219,78 @@ it("does not expose customer data when Firebase session exchange fails", async (
   expect(screen.queryByLabelText("Customer account")).toBeNull();
   expect(screen.queryByText(customer.email)).toBeNull();
   expect(screen.queryByText(customer.mobile)).toBeNull();
+});
+
+/** The endpoints a successful sign-in needs, as the API answers them. */
+function successfulSignIn() {
+  let meCalls = 0;
+  server.use(
+    http.get("*/api/v1/me", () => {
+      meCalls += 1;
+      if (meCalls === 1) {
+        return HttpResponse.json(
+          {
+            status: false,
+            message: "Unauthenticated",
+            code: "UNAUTHENTICATED",
+            data: null,
+          },
+          { status: 401 },
+        );
+      }
+      return HttpResponse.json({
+        status: true,
+        message: "Success",
+        data: customer,
+      });
+    }),
+    http.get("*/sanctum/customer/csrf-cookie", () => {
+      document.cookie =
+        "__Host-dental-customer-csrf=synthetic-csrf-proof; Path=/; Secure; SameSite=Lax";
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.post("*/api/v1/auth/session", () =>
+      HttpResponse.json({
+        status: true,
+        message: "Success",
+        data: { user: customer },
+      }),
+    ),
+  );
+}
+
+function renderAccountWithReturn(entry: string) {
+  render(
+    <AppProviders>
+      <MemoryRouter initialEntries={[entry]}>
+        <Routes>
+          <Route path="/account" element={<App />} />
+          <Route path="/checkout" element={<p>the checkout screen</p>} />
+        </Routes>
+      </MemoryRouter>
+    </AppProviders>,
+  );
+}
+
+it("returns the buyer to checkout after signing in there", async () => {
+  successfulSignIn();
+  renderAccountWithReturn("/account?next=%2Fcheckout");
+
+  enterLoginCredentials();
+
+  expect(await screen.findByText("the checkout screen")).toBeTruthy();
+});
+
+it("refuses a return address that is not a page of this shop", async () => {
+  successfulSignIn();
+  renderAccountWithReturn("/account?next=%2F%2Fevil.example%2Fcheckout");
+
+  enterLoginCredentials();
+
+  // The buyer stays on the account page: a link does not get to choose where
+  // the shop sends them after signing in.
+  await waitFor(() =>
+    expect(screen.getByLabelText("Customer account")).toBeTruthy(),
+  );
+  expect(screen.queryByText("the checkout screen")).toBeNull();
 });
