@@ -171,13 +171,13 @@ Keep S02 F06-010..020 methods, paths, canonical request DTO names and I/V/L flag
 
 The following two IDs began as unregistered proposals from the integrated design and are **registered and implemented now**: `backend/routes/api.php` routes both under those names, `CountCommandService` carries them, and `F06CountMySqlTest` exercises them. The sentence that said otherwise was stale, and the index was right.
 
-| Proposed operation | Exact proposed contract if separately accepted | Proposed permission and version rule |
+| Operation | Contract | Permission and version rule |
 |---|---|---|
 | F06-API-021 | `POST /api/v1/admin/stock-counts/{id}/lines/{lineId}/dispute`; `A; I,V`; `{reason:s500}` → `Count`, 200. Only a current discrepant line in `review`. No movement and no stock effect; one open dispute per line. Evidence is not accepted yet: the typed count evidence delta is not built. | PERM-10 + `PERM-F06-COUNT-DISPUTE-RAISE` + exact F06-API-021 capability in the same active Inventory maker role. Count ETag from 011; `Idempotency-Key` required. |
 | F06-API-022 | `POST /api/v1/admin/stock-count-lines/{lineId}/dispute/resolve`; `A; I,V`; `{resolution:recount|accept_variance|dismiss,reason:s500}` → `Count`, 200. `recount` requires an observation taken after the dispute on the same line, which the server binds; `resolution_count_line_id` is written by the server, never supplied by the client. No physical effect. | PERM-11 + `PERM-F06-COUNT-DISPUTE-RESOLVE` + exact F06-API-022 capability in the same active checker role; the resolver differs from the disputing maker and from both count makers. If-Match binds the count ETag from 011; key required. |
 
-The same two proposals as a table the audit can compare field by field. It restates the
-"exact proposed contract if separately accepted" column above; it does not register them.
+The same two operations as a table the audit can compare field by field. It restates the
+contract column above, which is the contract they run under.
 
 | Operation | Method | Path | Request | Response |
 |---|---|---|---|---|
