@@ -1353,12 +1353,25 @@ final class AdminIdentityMySqlTest extends TestCase
         $this->owner();
         self::assertSame([], array_values(array_diff(AdminIdentity::OWNER_INVENTORY_READ, $this->ownerCodes())),
             'bootstrap() must grant the owner the inventory reads.');
-        // The reads he now holds, and one F06 operation he still does not: the boundary widened by exactly the
-        // three reads, so a lot cannot be unblocked through the same constant.
+        // The reads he now holds.
         $this->exchange('GET', self::BASE.'/inventory/lots')->assertOk();
         $this->exchange('GET', self::BASE.'/stock-movements')->assertOk();
-        $this->exchange('POST', self::BASE.'/inventory/lots/1/unblock', [])->assertNotFound();
+        // The block operation is outside the boundary even when the owner holds everything it would take to
+        // reach it. F06-API-008 routes, so the request arrives and the boundary answers first; if the boundary
+        // stopped excluding it, the codes below would carry him through the grant and the deferral would answer
+        // 409 POLICY_NOT_APPROVED instead of this 403. A 404 here would prove only that no route exists.
         $original = $this->ownerCodes();
+        $this->restoreOwnerCodes(array_values(array_unique(
+            [...$original, 'F06-API-008', 'PERM-09', 'PERM-F06-LOT-BLOCK'])));
+        self::assertSame([], array_values(array_diff(['F06-API-008', 'PERM-09'], $this->ownerCodes())),
+            'The setup did not actually grant the block operation, so this refusal would prove nothing.');
+        $refused = $this->exchange('POST', self::BASE.'/inventory/lots/1/block',
+            ['source_qc_record_id' => '1', 'reason' => 'Synthetic hold.'],
+            ['HTTP_IF_MATCH' => '"v1-s1-lot-1-inventory-v1"', 'HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])
+            ->assertForbidden();
+        self::assertSame('FORBIDDEN', $refused->json('code'),
+            'The refusal must be the F06 owner boundary, not a missing code, MFA or CSRF.');
+        $this->restoreOwnerCodes($original);
         $this->restoreOwnerCodes(array_values(array_diff($original, AdminIdentity::OWNER_INVENTORY_READ)));
         self::assertSame([], array_values(array_intersect($this->ownerCodes(), AdminIdentity::OWNER_INVENTORY_READ)),
             'The setup did not actually remove the codes.');
