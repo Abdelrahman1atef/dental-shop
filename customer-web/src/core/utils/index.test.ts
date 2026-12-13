@@ -17,7 +17,9 @@ describe("countLabel in Arabic", () => {
     [10, "10 أصناف"],
     [11, "11 صنفًا"],
     [12, "12 صنفًا"],
-    [100, "100 صنفًا"],
+    [99, "99 صنفًا"],
+    [100, "100 صنف"],
+    [101, "101 صنف"],
   ])("%i reads %s", (count, expected) => {
     expect(countLabel(count, true)).toBe(expected);
   });

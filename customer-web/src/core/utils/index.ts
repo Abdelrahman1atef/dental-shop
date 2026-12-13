@@ -40,12 +40,16 @@ export function priceRange(from: string | null, to: string | null) {
 export function countLabel(count: number, arabic: boolean) {
   if (!arabic) return `${count} ${count === 1 ? "item" : "items"}`;
   const form = new Intl.PluralRules("ar-EG").select(count);
+  // The bands are the language's, not a range anyone guessed: `many` is eleven to
+  // ninety-nine and takes the accusative singular, while a hundred and a hundred and one
+  // are `other`, which takes the plain singular. Mapping `other` onto صنفًا would have the
+  // page say "100 صنفًا" to a reader who would never write it.
   const word =
     form === "two"
       ? "صنفان"
       : form === "few"
         ? "أصناف"
-        : form === "many" || form === "other"
+        : form === "many"
           ? "صنفًا"
           : "صنف";
   return `${count} ${word}`;
