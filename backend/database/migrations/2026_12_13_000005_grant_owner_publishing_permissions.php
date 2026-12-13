@@ -8,16 +8,12 @@ use Illuminate\Support\Str;
 /**
  * Publishing, for the owner.
  *
- * These are the two admin surfaces a shipped screen calls today and whose codes nothing granted, so
- * every one of them refused the owner with 403 while the suite stayed green: the feature tests write
- * the codes into the role themselves. Seeded under the rule that the owner is granted only what is
- * meant for the owner: the quote, purchase-order, approval and procurement-evidence operations stay
- * ungranted because no shipped screen calls them yet, and the F06 inventory operations stay with the
- * preview staff roles that carry them.
+ * F02-API-015 and F02-API-016, the two edges that put a product in front of a buyer. They are the
+ * owner's own act (DG-01), so no other role carries them, and an owner provisioned before these
+ * operations existed holds neither.
  *
- * The source permissions have to travel with the operation codes: currentPurchasingGrant requires the
- * operation code and at least one of its mapped source permissions in the same role row, so a
- * migration that granted only the operation would still refuse.
+ * AdminIdentity::PUBLISHING is the one list: bootstrap() merges it for a fresh install and this
+ * migration applies the same constant to an owner that already exists, so the two paths cannot drift.
  */
 return new class extends Migration
 {

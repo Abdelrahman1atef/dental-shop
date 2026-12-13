@@ -30,7 +30,6 @@ return [
     'CART_VERSION_CONFLICT' => 'Your cart changed since this page was loaded. Review it and try again.',
     'CART_EMPTY' => 'Your cart is empty.',
     'SKU_NOT_FOUND' => 'This product is no longer available.',
-    'SKU_NOT_SEEDED' => 'This product is not open for sale yet.',
     'SKU_NOT_PUBLISHED' => 'This product is not published for sale.',
     'SKU_UNPRICED' => 'This product has no price yet.',
     'PRICE_CHANGED' => 'The price of this product changed. Confirm the new price to continue.',

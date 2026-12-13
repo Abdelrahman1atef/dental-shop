@@ -37,14 +37,6 @@ final class AdminIdentity
     private const SEED_PRICE = ['PERM-F14-SEED-PRICE-WRITE', 'F14-API-043'];
 
     /**
-     * The distributor register and the bundle drafts, the two admin surfaces a shipped screen calls.
-     *
-     * A freshly provisioned owner gets these from bootstrap(), and the grant migration names this same
-     * constant for an owner that already exists, so the install path and the upgrade path cannot drift
-     * apart. Both halves are needed: migrations run before the owner is provisioned on a new install,
-     * so a migration alone would leave a new shop refusing the owner on both surfaces.
-     */
-    /**
      * Publishing a product, which is the owner's own act: the draft -> review -> published edge is the
      * one that puts something in front of a buyer, and no other account may take it (DG-01).
      *
@@ -53,6 +45,14 @@ final class AdminIdentity
      */
     public const PUBLISHING = ['F02-API-015', 'F02-API-016'];
 
+    /**
+     * The distributor register and the bundle drafts, the two admin surfaces a shipped screen calls.
+     *
+     * A freshly provisioned owner gets these from bootstrap(), and the grant migration names this same
+     * constant for an owner that already exists, so the install path and the upgrade path cannot drift
+     * apart. Both halves are needed: migrations run before the owner is provisioned on a new install,
+     * so a migration alone would leave a new shop refusing the owner on both surfaces.
+     */
     public const REGISTER_AND_BUNDLE = [
         'PERM-05', 'F07-API-001', 'F07-API-002', 'F07-API-003', 'F07-API-004',
         'PERM-F10-BUNDLE-DRAFT-READ', 'F10-API-008', 'F10-API-009',

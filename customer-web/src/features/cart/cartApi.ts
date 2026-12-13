@@ -21,7 +21,9 @@ const money = z.string().regex(/^-?[0-9]{1,12}(\.[0-9]{1,4})?$/);
 
 export const cartIssues = [
   "SKU_NOT_FOUND",
-  "SKU_NOT_SEEDED",
+  // SKU_NOT_SEEDED used to sit here. The server stopped emitting it when publishing became the
+  // decision that makes a product buyable (DR-F02-PUBLISH-001), and an issue the server cannot send
+  // is copy nobody can reach.
   "SKU_NOT_PUBLISHED",
   "SKU_UNPRICED",
   "PRICE_CHANGED",
