@@ -144,6 +144,90 @@ final class F05PickMySqlTest extends TestCase
         self::assertSame(0, DB::table('picks')->where('order_id', $orderId)->count());
     }
 
+    public function test_an_exception_pauses_the_pick_and_a_reversal_lifts_it(): void
+    {
+        [$orderId, $reservationId, $orderVersion] = $this->order(3);
+        $pick = $this->create($orderId, [['reservation_id' => $reservationId, 'quantity' => 2]], $orderVersion);
+        $pickId = $pick['body']['data']['id'];
+        $lineId = $pick['body']['data']['lines'][0]['pick_pack_line_id'];
+
+        $paused = app(PickCommandService::class)->recordException(['pick_id' => $pickId, 'reservation_id' => $reservationId,
+            'reason' => 'short lot', 'evidence_id' => null], $pick['etag'], (string) Str::uuid(), $this->ownerId, '');
+
+        self::assertSame(200, $paused['status']);
+        self::assertSame('exception', $paused['body']['data']['status']);
+        self::assertSame('short lot', $paused['body']['data']['exceptions'][0]['reason']);
+        self::assertSame(1, DB::table('picks')->where('id', $pickId)->where('status', 'exception')->count());
+
+        // Giving up the line removes the thing the exception was about, so the pause has nothing left to hold and the
+        // pick returns to `picking`. A pick stuck in `exception` with nothing to fix is a pick nobody can finish.
+        $lifted = app(PickCommandService::class)->reverse(['pick_id' => $pickId, 'pick_pack_line_id' => $lineId,
+            'reason' => 'wrong lot', 'evidence_id' => null], $paused['etag'], (string) Str::uuid(), $this->ownerId, '');
+
+        self::assertSame(200, $lifted['status']);
+        self::assertSame('picking', $lifted['body']['data']['status']);
+        self::assertSame('reversed', $lifted['body']['data']['lines'][0]['status']);
+        self::assertSame('wrong lot', DB::table('pick_pack_lines')->where('id', $lineId)->value('reversal_reason'));
+        self::assertSame(1, DB::table('pick_reversals')->where('pick_pack_line_id', $lineId)->count());
+        self::assertSame(1, DB::table('audit_events')->where('event_type', 'picking.line_reversed')->count());
+    }
+
+    public function test_a_second_allocation_is_measured_against_what_the_reservation_already_has(): void
+    {
+        [$orderId, $reservationId, $orderVersion] = $this->order(3);
+        $pick = $this->create($orderId, [['reservation_id' => $reservationId, 'quantity' => 1]], $orderVersion);
+        $pickId = $pick['body']['data']['id'];
+
+        // One unit of the three is allocated. A second request for three would take four out of a hold of three, and the
+        // check has to see the first allocation: comparing against the reservation's quantity alone lets it through,
+        // because three is not above three.
+        try {
+            app(PickCommandService::class)->allocate(['pick_id' => $pickId,
+                'items' => [['reservation_id' => $reservationId, 'quantity' => 3]]], $pick['etag'],
+                (string) Str::uuid(), $this->ownerId, '');
+            self::fail('An allocation that exceeds the hold by way of an earlier allocation must be refused.');
+        } catch (HttpResponseException|HttpExceptionInterface $refusal) {
+            self::assertInstanceOf(HttpResponseException::class, $refusal);
+            self::assertSame(409, $refusal->getResponse()->getStatusCode());
+            self::assertSame('ALLOCATION_EXCEEDED', $refusal->getResponse()->getData(true)['code'] ?? null);
+        }
+        self::assertSame(1, DB::table('pick_pack_lines')->where('pick_id', $pickId)->where('status', 'allocated')->count());
+
+        // What still fits replaces the first allocation rather than adding a second effective line for the same
+        // reservation, which the generated key would refuse anyway.
+        $reallocated = app(PickCommandService::class)->allocate(['pick_id' => $pickId,
+            'items' => [['reservation_id' => $reservationId, 'quantity' => 2]]], $pick['etag'],
+            (string) Str::uuid(), $this->ownerId, '');
+
+        self::assertSame(200, $reallocated['status']);
+        self::assertSame(2, $reallocated['body']['data']['lines'][0]['quantity']);
+        self::assertSame(1, DB::table('pick_pack_lines')->where('pick_id', $pickId)->where('status', 'allocated')->count());
+        self::assertSame(2, DB::table('pick_pack_lines')->where('pick_id', $pickId)->count());
+    }
+
+    public function test_a_reversal_after_handover_is_refused(): void
+    {
+        [$orderId, $reservationId, $orderVersion] = $this->order(3);
+        $pick = $this->create($orderId, [['reservation_id' => $reservationId, 'quantity' => 2]], $orderVersion);
+        $pickId = $pick['body']['data']['id'];
+        $lineId = $pick['body']['data']['lines'][0]['pick_pack_line_id'];
+        // The state a validated pick is in: the order has left the shop, so a line cannot be given back. The version is
+        // read back rather than assumed, because the create already moved it once.
+        DB::table('picks')->where('id', $pickId)->update(['status' => 'validated']);
+        $etag = '"v'.DB::table('picks')->where('id', $pickId)->value('version').'-pick-'.$pickId.'-v1"';
+
+        try {
+            app(PickCommandService::class)->reverse(['pick_id' => $pickId, 'pick_pack_line_id' => $lineId,
+                'reason' => 'too late', 'evidence_id' => null], $etag, (string) Str::uuid(), $this->ownerId, '');
+            self::fail('A reversal after validation must be refused.');
+        } catch (HttpResponseException|HttpExceptionInterface $refusal) {
+            self::assertInstanceOf(HttpResponseException::class, $refusal);
+            self::assertSame('INVALID_STATE_TRANSITION', $refusal->getResponse()->getData(true)['code'] ?? null);
+        }
+        self::assertSame('allocated', DB::table('pick_pack_lines')->where('id', $lineId)->value('status'));
+        self::assertSame(0, DB::table('pick_reversals')->count());
+    }
+
     /**
      * @param  list<array{reservation_id: string, quantity: int}>  $items
      * @return array{body: array, status: int, etag: string, location: string}

@@ -47,6 +47,105 @@ final class PickCommandController
         return $response;
     }
 
+    public function exception(Request $request): Response
+    {
+        return $this->command($request, 'F05-API-004', 'exception', fn (array $body, string $pickId): array => $this->exceptionInput($body, $pickId));
+    }
+
+    public function reverse(Request $request): Response
+    {
+        return $this->command($request, 'F05-API-005', 'reverse', fn (array $body, string $pickId): array => $this->reversalInput($body, $pickId));
+    }
+
+    public function allocate(Request $request): Response
+    {
+        return $this->command($request, 'F05-API-006', 'allocate', fn (array $body, string $pickId): array => $this->allocationInput($body, $pickId));
+    }
+
+    /**
+     * The four checks every pick command shares: a synthetic owner, a same-origin JSON body with no query string, an
+     * operation the caller holds, and the pick's own ETag.
+     *
+     * @param  callable(array, string): array  $parse
+     */
+    private function command(Request $request, string $operation, string $method, callable $parse): Response
+    {
+        $this->identity()->ensureSynthetic();
+        $this->jsonBoundary($request);
+        $this->noQuery($request);
+        $pickId = $this->id($request->route('id'));
+        $input = $parse(IdentityInput::read($request, 65536), $pickId);
+        $key = $this->key($request);
+        [$user] = $this->authorization->authorize($request, $operation, self::PICK_WRITE);
+        $etagValues = $request->headers->all('If-Match');
+        if ($etagValues === []) {
+            $this->error(428, 'PRECONDITION_REQUIRED');
+        }
+        if (count($etagValues) !== 1 || ! is_string($etagValues[0])
+            || ! preg_match('/\A"v[1-9][0-9]*-pick-[1-9][0-9]*-v1"\z/', $etagValues[0])) {
+            $this->error(400, 'BAD_REQUEST');
+        }
+        $result = $this->commands->{$method}($input, $etagValues[0], $key, (string) $user->id,
+            (string) ($request->attributes->get('requestId') ?? ''));
+
+        return response()->json($result['body'], $result['status'])->header('ETag', $result['etag'])
+            ->header('Cache-Control', 'no-store');
+    }
+
+    /** @return array{pick_id: string, reservation_id: string, reason: string, evidence_id: ?string} */
+    private function exceptionInput(mixed $body, string $pickId): array
+    {
+        abort_unless(is_array($body) && array_diff(array_keys($body), ['reservation_id', 'reason', 'evidence_id']) === [], 422);
+        $reservationId = $this->id($body['reservation_id'] ?? null);
+        $reason = $body['reason'] ?? null;
+        abort_unless(is_string($reason) && $reason !== '' && mb_strlen($reason) <= 500, 422);
+
+        return ['pick_id' => $pickId, 'reservation_id' => $reservationId, 'reason' => $reason,
+            'evidence_id' => $this->evidenceId($body['evidence_id'] ?? null)];
+    }
+
+    /** @return array{pick_id: string, pick_pack_line_id: string, reason: string, evidence_id: ?string} */
+    private function reversalInput(mixed $body, string $pickId): array
+    {
+        abort_unless(is_array($body) && array_diff(array_keys($body), ['pick_pack_line_id', 'reason', 'evidence_id']) === [], 422);
+        $lineId = $this->id($body['pick_pack_line_id'] ?? null);
+        $reason = $body['reason'] ?? null;
+        abort_unless(is_string($reason) && $reason !== '' && mb_strlen($reason) <= 500, 422);
+
+        return ['pick_id' => $pickId, 'pick_pack_line_id' => $lineId, 'reason' => $reason,
+            'evidence_id' => $this->evidenceId($body['evidence_id'] ?? null)];
+    }
+
+    /** @return array{pick_id: string, items: list<array{reservation_id: string, quantity: int}>} */
+    private function allocationInput(mixed $body, string $pickId): array
+    {
+        abort_unless(is_array($body) && array_diff(array_keys($body), ['items']) === [], 422);
+        $items = $body['items'] ?? null;
+        abort_unless(is_array($items) && $items !== [] && array_is_list($items) && count($items) <= 200, 422);
+        $seen = [];
+        $parsed = [];
+        foreach ($items as $item) {
+            abort_unless(is_array($item) && array_diff(array_keys($item), ['reservation_id', 'quantity']) === [], 422);
+            $reservationId = $this->id($item['reservation_id'] ?? null);
+            $quantity = $item['quantity'] ?? null;
+            abort_unless(is_int($quantity) && $quantity >= 1 && $quantity <= 999999, 422);
+            abort_if(isset($seen[$reservationId]), 422);
+            $seen[$reservationId] = true;
+            $parsed[] = ['reservation_id' => $reservationId, 'quantity' => $quantity];
+        }
+
+        return ['pick_id' => $pickId, 'items' => $parsed];
+    }
+
+    private function evidenceId(mixed $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        return $this->id($value);
+    }
+
     /** @return array{order_id: string, items: list<array{reservation_id: string, quantity: int}>} */
     private function input(mixed $body): array
     {
