@@ -12,10 +12,7 @@ import { capture } from "./capture";
  * The sign-in goes through the launcher's own one-click page, which signs in the seeded
  * owner, so the run needs `identity:bootstrap-owner --unattended` before it.
  */
-test("the owner's content panel renders, at both widths", async ({
-  page,
-  baseURL,
-}) => {
+test("the owner's content panel renders, at both widths", async ({ page }) => {
   // The one-click page, clicked, rather than a request: the session cookie is Secure,
   // and a browser on 127.0.0.1 stores it while the request context drops it, which
   // showed up here as a signed-out page and a panel that never appeared. The page is
@@ -23,7 +20,21 @@ test("the owner's content panel renders, at both widths", async ({
   // dev endpoint checks.
   await page.goto("/api/v1/dev/login");
   await page.getByRole("button", { name: "Sign in to the admin" }).click();
-  await page.waitForURL(/127\.0\.0\.1:5174/);
+  // Wait for the destination by pathname, not by host: this page is already on
+  // 127.0.0.1:5174, so a host wait returns instantly and the next navigation races the
+  // sign-in. A refusal keeps the page where it is and prints why, so the failure names
+  // the sign-in instead of a missing panel.
+  await page
+    .waitForURL((url) => url.pathname === "/", { timeout: 15_000 })
+    .catch(async () => {
+      const message = await page
+        .locator("#message")
+        .textContent()
+        .catch(() => "");
+      throw new Error(
+        `the one-click page did not sign in: ${message ?? "no message"}`,
+      );
+    });
 
   await page.goto("/");
   // The panel is the proof: it only renders once the session is active and the
