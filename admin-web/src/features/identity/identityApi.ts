@@ -164,9 +164,13 @@ const issued = z.object({
 });
 const auditEvent = z.object({
   id: identifier,
+  actor_admin_id: identifier.nullable(),
   event_type: z.string(),
+  subject_id: identifier.nullable(),
   occurred_at: z.iso.datetime(),
+  correlation_id: z.string().nullable(),
   outcome: z.enum(["success", "denied"]),
+  reason_code: z.string().nullable(),
 });
 const enrollment = z.object({
   provisioning_uri: z.string().startsWith("otpauth://totp/"),
@@ -356,4 +360,14 @@ export const identityApi = {
       },
     ),
   audit: () => api.list("/admin/audit-events", paginated(auditEvent)),
+  // The detail applies the same owner check and the same identity-only scope as
+  // the list, on the server; this call adds no parameter that could widen it.
+  auditEvent: (idValue: string, signal?: AbortSignal) =>
+    api.get(
+      `/admin/audit-events/${identifier.parse(idValue)}`,
+      success(auditEvent),
+      {
+        signal,
+      },
+    ),
 };

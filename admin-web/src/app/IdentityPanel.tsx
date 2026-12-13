@@ -3,11 +3,7 @@ import type { FormEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { api, ApiError } from "@/core/api/client";
 import { identityApi } from "@/features/identity/identityApi";
-import type {
-  AdminSession,
-  AuditEvent,
-  Staff,
-} from "@/features/identity/identityApi";
+import type { AdminSession, Staff } from "@/features/identity/identityApi";
 import {
   clearDraftCatalogIntents,
   DraftCatalog,
@@ -20,6 +16,7 @@ import { ReceivingPanel } from "@/features/receiving/ReceivingPanel";
 import { CountsPanel } from "@/features/counts/CountsPanel";
 import { BundlesPanel } from "@/features/bundles/BundlesPanel";
 import { DeliveryCoveragePanel } from "@/features/settings/DeliveryCoveragePanel";
+import { AuditEventsPanel } from "@/features/identity/AuditEventsPanel";
 import { StorefrontTextPanel } from "@/features/settings/StorefrontTextPanel";
 import { TaxSettingPanel } from "@/features/settings/TaxSettingPanel";
 import { LandedCostsPanel } from "@/features/landedCosts/LandedCostsPanel";
@@ -62,7 +59,6 @@ export function IdentityPanel() {
     null,
   );
   const [rows, setRows] = useState<Staff[]>([]);
-  const [events, setEvents] = useState<AuditEvent[]>([]);
   const [staff, setStaff] = useState<{ row: Staff; etag: string }>();
   const epoch = useRef(0);
   const current = useRef<AbortController | null>(null);
@@ -75,7 +71,6 @@ export function IdentityPanel() {
       setSecrets([]);
     }
     setRows([]);
-    setEvents([]);
     setStaff(undefined);
   }, []);
 
@@ -1178,24 +1173,7 @@ export function IdentityPanel() {
                 </>,
               )}
             {session.owner_security_access.staff_security_management &&
-              panel(
-                <>
-                  {action(
-                    t("View identity audit", "عرض سجل تدقيق الهوية"),
-                    async () => {
-                      const { body } = await identityApi.audit();
-                      return () => setEvents(body.data);
-                    },
-                  )}
-                  <ul>
-                    {events.map((event) => (
-                      <li key={event.id}>
-                        {event.occurred_at} {event.event_type} {event.outcome}
-                      </li>
-                    ))}
-                  </ul>
-                </>,
-              )}
+              panel(<AuditEventsPanel onAuthorizationFailure={refresh} />)}
             {session.stage === "active" && session.mfa_verified && (
               <DraftCatalog
                 id="catalog-drafts"
