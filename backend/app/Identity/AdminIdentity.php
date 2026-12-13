@@ -103,8 +103,6 @@ final class AdminIdentity
     public const OWNER_RECEIPT_INTAKE = ['PERM-08', 'PERM-F06-RECEIVING-PO-READ', 'PERM-F06-EVIDENCE-STAGE',
         'F06-API-004', 'F06-API-005', 'F06-API-006', 'F06-API-023', 'F14-API-034'];
 
-    public const OWNER_RECEIPT_OPERATIONS = ['F06-API-004', 'F06-API-005', 'F06-API-006', 'F06-API-023'];
-
     /**
      * The cost records the reports are built from: shipment costs and operating expenses.
      *

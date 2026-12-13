@@ -516,6 +516,12 @@ final class ProcurementQuotesMySqlTest extends TestCase
         ])->assertUnprocessable();
         $exception = 'PERM-F07-OWNER-AUTHORED-APPROVAL';
         $this->assertContains($exception, $ownerCodes);
+        $ownerCookies = $this->cookies;
+        $this->loginStaff(AdminIdentity::OWNER_PO_APPROVAL);
+        $this->exchange('POST', self::BASE.'/purchase-orders/'.$id.'/approve', ['reason' => 'Synthetic staff decision'], [
+            'HTTP_IF_MATCH' => $resubmitted->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(),
+        ])->assertForbidden();
+        $this->cookies = $ownerCookies;
         DB::table('admin_roles')->where('id', $ownerRole->id)->update([
             'permission_codes' => json_encode(array_values(array_diff($ownerCodes, [$exception])), JSON_THROW_ON_ERROR),
         ]);
@@ -797,6 +803,17 @@ final class ProcurementQuotesMySqlTest extends TestCase
             ->where('event_type', 'inventory.receipt_recorded')->where('subject_id', $id)->value('actor_admin_id'));
         $this->assertSame(2, (int) $balance->quarantine_qty);
         $this->assertSame(0, (int) $balance->released_qty);
+
+        // Even if the code is present via a role edit, the grant-derived owner boundary excludes lot reads.
+        DB::table('admin_roles')->where('id', $role->id)->update([
+            'permission_codes' => json_encode([...$codes, 'F06-API-001', 'F06-API-002'], JSON_THROW_ON_ERROR),
+        ]);
+        try {
+            $this->exchange('GET', self::BASE.'/inventory/lots')->assertForbidden();
+            $this->exchange('GET', self::BASE.'/inventory/lots/1')->assertForbidden();
+        } finally {
+            DB::table('admin_roles')->where('id', $role->id)->update(['permission_codes' => $role->permission_codes]);
+        }
     }
 
     public function test_f06_receipt_projection_preserves_opaque_sku_source_evidence_and_idempotency(): void
