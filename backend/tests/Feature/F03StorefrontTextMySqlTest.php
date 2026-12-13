@@ -4,9 +4,9 @@ namespace Tests\Feature;
 
 use App\Catalog\CatalogPrivateStorage;
 use App\Identity\AdminIdentity;
+use App\Purchasing\ProcurementEvidenceController;
 use App\Settings\StorefrontContentDefaults;
 use App\Settings\StorefrontTextProjection;
-use App\Purchasing\ProcurementEvidenceController;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;

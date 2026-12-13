@@ -822,7 +822,7 @@ final class ProcurementQuotesMySqlTest extends TestCase
 
     public function test_f06_receipt_projection_preserves_opaque_sku_source_evidence_and_idempotency(): void
     {
-        [$poId, $poLineId, $skuPublicId, $orderedQty] = $this->committedReceivingOrder(5);
+        [$poId, $poLineId, $skuPublicId, $orderedQty] = $this->committedReceivingOrder(5, tracked: true);
         $permissions = ['PERM-08', 'PERM-F06-RECEIVING-PO-READ', 'PERM-F06-EVIDENCE-STAGE', 'F06-API-001', 'F06-API-004', 'F06-API-023', 'F06-API-006', 'F06-API-005', 'F14-API-034'];
         $this->loginStaff($permissions);
         $po = $this->exchange('GET', self::BASE.'/receiving/purchase-orders/'.$poId)->assertOk();
@@ -1250,7 +1250,7 @@ final class ProcurementQuotesMySqlTest extends TestCase
 
     public function test_f06_competing_distinct_qc_commands_with_same_etag_consume_only_winner_proof(): void
     {
-        [$poId, $poLineId] = $this->committedReceivingOrder(5);
+        [$poId, $poLineId] = $this->committedReceivingOrder(5, tracked: true);
         $this->loginStaff(['PERM-08', 'PERM-09', 'PERM-F06-RECEIVING-PO-READ', 'PERM-F06-EVIDENCE-STAGE',
             'F06-API-023', 'F06-API-006', 'F06-API-004', 'F06-API-005', 'F06-API-007', 'F14-API-034']);
         $po = $this->exchange('GET', self::BASE.'/receiving/purchase-orders/'.$poId)->assertOk();
@@ -1311,7 +1311,7 @@ final class ProcurementQuotesMySqlTest extends TestCase
 
     public function test_f06_008_deferred_operation_is_not_projected_and_has_no_effect(): void
     {
-        [$poId, $poLineId] = $this->committedReceivingOrder(2);
+        [$poId, $poLineId] = $this->committedReceivingOrder(2, tracked: true);
         $this->loginStaff(['PERM-02', 'PERM-08', 'PERM-09', 'PERM-10', 'PERM-F06-RECEIVING-PO-READ',
             'PERM-F06-EVIDENCE-STAGE', 'PERM-F06-EVIDENCE-READ', 'PERM-F06-LOT-BLOCK', 'F06-API-001', 'F06-API-002',
             'F06-API-004', 'F06-API-005', 'F06-API-006', 'F06-API-007', 'F06-API-008', 'F06-API-023',
@@ -1517,9 +1517,10 @@ final class ProcurementQuotesMySqlTest extends TestCase
 
     public function test_f06_lot_hold_overlap_and_systemic_qc_are_atomic_with_conserved_ledger(): void
     {
-        [$poId, $firstLineId] = $this->committedReceivingOrder(2);
+        [$poId, $firstLineId] = $this->committedReceivingOrder(2, tracked: true);
         $secondSkuPublicId = $this->sku();
         $secondSkuId = $this->skuIds[array_key_last($this->skuIds)];
+        DB::table('skus')->where('id', $secondSkuId)->update(['tracking_mode' => 'batch']);
         $secondLineId = (string) DB::table('purchase_order_lines')->insertGetId([
             'created_at' => now(), 'updated_at' => now(), 'purchase_order_id' => $poId, 'sku_id' => $secondSkuId,
             'ordered_qty' => 2, 'unit_cost' => '2.000001', 'distributor_quote_id' => null, 'source_document_id' => null,
@@ -1643,12 +1644,15 @@ final class ProcurementQuotesMySqlTest extends TestCase
         $this->assertSame(4, (int) DB::table('stock_balances')->where('sku_id', $skuId)->whereNull('lot_id')->value('quarantine_qty'));
     }
 
-    private function committedReceivingOrder(int $quantity): array
+    private function committedReceivingOrder(int $quantity, bool $tracked = false): array
     {
         $distributorId = $this->distributor();
         DB::table('distributors')->where('id', $distributorId)->update(['status' => 'approved']);
         $skuPublicId = $this->sku();
         $skuId = $this->skuIds[array_key_last($this->skuIds)];
+        if ($tracked) {
+            DB::table('skus')->where('id', $skuId)->update(['tracking_mode' => 'batch']);
+        }
         $now = now();
         $evidenceId = (string) DB::table('document_evidence')->insertGetId([
             'created_at' => $now, 'storage_key' => 'synthetic/commitment/'.Str::uuid(),
