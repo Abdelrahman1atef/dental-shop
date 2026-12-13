@@ -403,6 +403,7 @@ final class AdminIdentityController
             if ($role->code === 'owner') {
                 $this->conflict('OWNER_ROLE_IMMUTABLE');
             }
+
             // The precondition is checked inside the replay, not before it: a retry of a write that already
             // succeeded carries the tag that write replaced, and answering 412 would turn a safe retry into a
             // failure. A key that has a recorded result answers from that record; only a new request is held
