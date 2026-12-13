@@ -194,7 +194,8 @@ def contract_rows(relative: str) -> dict[str, dict[str, str]]:
     is the record.
 
     A retired operation is in the table too, and compared like any other: its contract
-    is that it answers nothing, which is a statement worth holding. Removing a retired
+    is that no route answers, so a caller gets a 404 rather than an empty success, which is a
+    statement worth holding. Removing a retired
     row to get past this check would make the retirement unverified, so the row stays
     and an edit to it lands with its index row in the same commit.
     """

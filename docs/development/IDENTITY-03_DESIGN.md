@@ -49,7 +49,8 @@ and `010` are retired. The shapes below are checked against the controllers, not
 sync calls `strictInput` with no fields at all.
 
 Retired rows are in this table on purpose and are compared like any other: a retired
-operation still has a contract, and the contract is that it answers nothing. Editing one
+operation still has a contract, and the contract is that no route answers: the request is a
+404, not an empty success. Editing one
 means editing the index row in the same commit. Do not remove a retired row from the table
 to get past the check; the check is the reason the retirement stays true.
 
