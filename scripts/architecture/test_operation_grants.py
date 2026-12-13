@@ -13,6 +13,7 @@ from operation_grants import (  # noqa: E402
     staff_granted_codes,
     staff_roles,
     violations,
+    whole_file_findings,
 )
 
 ENTRY = {"reason": "no grant migration names it", "slice": "the slice that waits on it"}
@@ -134,6 +135,23 @@ class OperationGrantTests(unittest.TestCase):
         # Silence here would report every staff-granted route as ungranted.
         with self.assertRaises(ValueError):
             staff_granted_codes("final class AdminIdentity {}")
+
+    def test_a_truncated_file_fails_rather_than_shrinking_quietly(self):
+        # The failure this guards against: a scripted edit wrote only part of both language files and the
+        # suite stayed green until a request tried to render a message. The broken file is handed to the
+        # check directly, because a test that only looks at the real tree cannot fail.
+        findings = whole_file_findings(route_text="<?php\nRoute::get('x');\n",
+            lang_texts={"backend/lang/en/api.php": "<?php\nreturn [\n    'A' => 'a',\n"})
+        self.assertEqual(len(findings), 2, findings)
+        self.assertTrue(all(f.startswith("GRANT-007") for f in findings), findings)
+
+    def test_whole_files_pass(self):
+        self.assertEqual(whole_file_findings(), [], "the real files are whole")
+
+    def test_the_route_count_is_pinned(self):
+        from operation_grants import ROUTED_OPERATION_COUNT, ROUTES, routed_operations
+        self.assertEqual(len(routed_operations(ROUTES.read_text(encoding="utf-8"))), ROUTED_OPERATION_COUNT,
+            "a route added or removed moves the pin in the same commit")
 
     def test_this_repository_has_no_unresolved_grant_finding(self):
         self.assertEqual(violations(), [])

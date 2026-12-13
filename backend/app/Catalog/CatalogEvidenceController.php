@@ -176,7 +176,7 @@ final class CatalogEvidenceController
 
         return $this->write($request, 'F02-API-020', $key, $normalized, $etag,
             function (stdClass $user) use ($request, $skuId, $etag, $storageKey, $metadata): array {
-                $sku = $this->lockedDraftSku($skuId, $etag);
+                $sku = $this->lockedMediaSku($skuId, $etag);
                 if (DB::table('sku_media')->where('sku_id', (string) $sku->id)->whereNull('unlinked_at')->count() >= 20) {
                     $this->invalid('file');
                 }
@@ -212,10 +212,19 @@ final class CatalogEvidenceController
         $etag = $this->ifMatch($request);
 
         return $this->write($request, 'F02-API-021', $key, [], $etag, function (stdClass $user) use ($request, $skuId, $mediaId, $etag): array {
-            $sku = $this->lockedDraftSku($skuId, $etag);
+            $sku = $this->lockedMediaSku($skuId, $etag);
             $media = DB::table('sku_media')->where('id', $mediaId)->where('sku_id', (string) $sku->id)
                 ->whereNull('unlinked_at')->lockForUpdate()->first();
             abort_unless($media, 404);
+            // Publish requires an image (DR-F02-PUBLISH-001), so the rule is held as an invariant
+            // rather than a one-time check: a published product cannot be left with no picture, and
+            // the owner unpublishes first if he wants it stripped.
+            if ($sku->publication_status === 'published'
+                && DB::table('sku_media')->where('sku_id', (string) $sku->id)->whereNull('unlinked_at')->count() <= 1) {
+                throw new HttpResponseException(response()->json([
+                    'status' => false, 'message' => __('api.LAST_IMAGE_REQUIRED'), 'code' => 'LAST_IMAGE_REQUIRED', 'data' => null,
+                ], 409));
+            }
             DB::table('sku_media')->where('id', $mediaId)->whereNull('unlinked_at')->update(['unlinked_at' => now(), 'updated_at' => now()]);
             $sku = $this->bumpSku($sku);
             $this->audit($request, $user, 'catalog.media_unlinked', 'sku_media', $mediaId,
@@ -239,7 +248,7 @@ final class CatalogEvidenceController
             $media = DB::table('sku_media')->where('id', $mediaId)->where('sku_id', (string) $sku->id)
                 ->whereNull('unlinked_at')->lockForUpdate()->first();
             abort_unless($media, 404);
-            abort_unless($sku->publication_status === 'draft', 404);
+            abort_if($sku->publication_status === 'disabled', 404);
 
             return $media->storage_key;
         });
@@ -517,6 +526,29 @@ final class CatalogEvidenceController
             || ! preg_match('/\A"sku-[0-9A-HJKMNP-TV-Z]{26}-v[1-9][0-9]*"\z/', $etag), 400);
 
         return $etag;
+    }
+
+    /**
+     * Media may be added to, removed from and previewed for a product a buyer can see.
+     *
+     * Documents stay draft-only (`lockedDraftSku`), because they are the evidence a publication decision
+     * rests on and rewriting them after the fact is a different act. A picture is not: the owner
+     * publishes a product and then discovers the photo is wrong, and forcing him to unpublish to fix it
+     * would take the product off the storefront for a bad jpeg. `disabled` is still refused, because a
+     * withdrawn product is not being edited for sale.
+     */
+    private function lockedMediaSku(string $publicId, string $etag): stdClass
+    {
+        $sku = DB::table('skus')->where('public_id', $publicId)->lockForUpdate()->first();
+        abort_unless($sku, 404);
+        abort_unless(hash_equals($this->skuEtag($sku), $etag), 412);
+        if ($sku->publication_status === 'disabled') {
+            throw new HttpResponseException(response()->json([
+                'status' => false, 'message' => __('api.INVALID_STATE_TRANSITION'), 'code' => 'INVALID_STATE_TRANSITION', 'data' => null,
+            ], 409));
+        }
+
+        return $sku;
     }
 
     private function lockedDraftSku(string $publicId, string $etag): stdClass
