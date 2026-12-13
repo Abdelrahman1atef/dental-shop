@@ -22,9 +22,26 @@ final class OrderReferenceTest extends TestCase
             self::assertStringNotContainsString($confusable, OrderReference::ALPHABET,
                 $confusable.' is the kind of character a reference read aloud gets wrong.');
         }
+        // The pattern is derived from the alphabet, so this is one fact: every symbol the generator can
+        // produce is a symbol the pattern accepts, and nothing else is.
+        // The class without its brackets; pattern() is what wraps it.
+        self::assertSame('2-9A-HJ-KM-NP-TV-Z', OrderReference::characterClass());
+        self::assertSame('/\AORD-[2-9A-HJ-KM-NP-TV-Z]{6}\z/', OrderReference::pattern());
+        self::assertSame([], array_values(array_filter(str_split(OrderReference::ALPHABET),
+            static fn (string $symbol): bool => strpbrk($symbol, '\\^]-') !== false)),
+            'A symbol that means something inside a character class would change the pattern rather than join it.');
+        foreach (str_split(OrderReference::ALPHABET) as $symbol) {
+            self::assertMatchesRegularExpression(OrderReference::pattern(),
+                OrderReference::PREFIX.str_repeat($symbol, OrderReference::LENGTH),
+                $symbol.' is in the alphabet but the pattern rejects it.');
+        }
         for ($attempt = 0; $attempt < 200; $attempt++) {
             $reference = OrderReference::random();
-            self::assertMatchesRegularExpression('/\AORD-[2-9A-HJKMNP-TV-Z]{6}\z/', $reference);
+            self::assertMatchesRegularExpression(OrderReference::pattern(), $reference);
+        }
+        foreach (['O', '0', 'I', '1', 'L', 'U'] as $confusable) {
+            self::assertDoesNotMatchRegularExpression(OrderReference::pattern(),
+                OrderReference::PREFIX.$confusable.$confusable.$confusable.$confusable.$confusable.$confusable);
         }
     }
 

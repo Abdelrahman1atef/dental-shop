@@ -33,7 +33,7 @@ return new class extends Migration
         DB::table('orders')->whereNull('legacy_order_number')->orderBy('id')->chunkById(200,
             function ($orders): void {
                 foreach ($orders as $order) {
-                    if (preg_match(OrderReference::PATTERN, (string) $order->order_number) === 1) {
+                    if (preg_match(OrderReference::pattern(), (string) $order->order_number) === 1) {
                         continue;
                     }
                     DB::table('orders')->where('id', $order->id)->update([
