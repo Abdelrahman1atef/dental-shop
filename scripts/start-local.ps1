@@ -1,4 +1,12 @@
-﻿# Owner-only local synthetic preview. Never operates on the agent's working tree.
+﻿# The Windows twin of scripts/start-local.sh, which is the tested one: CI runs the .sh
+# on Linux and only passes when the API, the admin app and the storefront answer. Keep
+# this file in step with that script, step for step.
+#
+# One step has no Linux twin, and it is deliberate: the owner catalog storage migration
+# near the end of this file lifts catalogued files out of earlier preview snapshots, so
+# it only means anything on a machine that already has those snapshots. The .sh says
+# that it is skipping it rather than pretending to do it.
+#
 param([switch]$SkipMobile, [switch]$ResetDatabase, [switch]$ResetOwner)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
