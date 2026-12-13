@@ -17,7 +17,6 @@ import { CountsPanel } from "@/features/counts/CountsPanel";
 import { BundlesPanel } from "@/features/bundles/BundlesPanel";
 import { DeliveryCoveragePanel } from "@/features/settings/DeliveryCoveragePanel";
 import { AuditEventsPanel } from "@/features/identity/AuditEventsPanel";
-import { StorefrontTextPanel } from "@/features/settings/StorefrontTextPanel";
 import { StorefrontContentPanel } from "@/features/settings/StorefrontContentPanel";
 import { storefrontContentTransport } from "@/features/settings/storefrontContentTransport";
 import { TaxSettingPanel } from "@/features/settings/TaxSettingPanel";
@@ -1285,7 +1284,6 @@ export function IdentityPanel() {
               transport={storefrontContentTransport}
               onAuthorizationFailure={refresh}
             />
-            <StorefrontTextPanel onAuthorizationFailure={refresh} />
             <DeliveryCoveragePanel onAuthorizationFailure={refresh} />
             <TaxSettingPanel onAuthorizationFailure={refresh} />
           </>

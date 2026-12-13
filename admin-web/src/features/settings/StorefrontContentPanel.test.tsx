@@ -16,6 +16,7 @@ import {
   type ContentTransport,
   type StorefrontContent,
 } from "./StorefrontContentPanel";
+import type { PaymentOption } from "./settingsApi";
 
 afterEach(() => {
   cleanup();
@@ -39,12 +40,34 @@ const content: StorefrontContent = {
   ],
   topbar: { phone: "01070834448", hours: "10:00–19:00", notice: "" },
   footer: { note: "Prices in Egyptian pounds" },
+  refundPolicy: "Sealed packs within 14 days.",
+  paymentOptions: [
+    {
+      code: "cash_on_delivery",
+      name_ar: "الدفع عند الاستلام",
+      name_en: "Cash on delivery",
+      destination: null,
+      instructions: null,
+      is_enabled: true,
+      sort_order: 1,
+      requires_destination: false,
+      version: 1,
+    },
+  ],
 };
 
 function transport(over: Partial<ContentTransport> = {}): ContentTransport {
   return {
     load: vi.fn(async () => ({ data: content, etag: '"content-1"' })),
     save: vi.fn(async () => ({ data: content, etag: '"content-2"' })),
+    saveRefundPolicy: vi.fn(async () => ({
+      data: content,
+      etag: '"content-3"',
+    })),
+    savePaymentOption: vi.fn(async () => ({
+      data: content,
+      etag: '"content-4"',
+    })),
     ...over,
   };
 }
@@ -239,4 +262,107 @@ it("sends the trust list once he edits it", async () => {
     "2–4 working days",
     "14 days, sealed packs",
   ]);
+});
+
+it("saves the refund policy under the ETag the read returned", async () => {
+  await english();
+  const port = renderPanel();
+
+  const field = await screen.findByLabelText(/refund policy/i);
+  fireEvent.change(field, {
+    target: { value: "الاسترداد خلال 14 يومًا" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: /save refund policy/i }));
+
+  await waitFor(() =>
+    expect(port.saveRefundPolicy).toHaveBeenCalledWith(
+      "الاسترداد خلال 14 يومًا",
+      '"content-1"',
+    ),
+  );
+});
+
+it("saves one payment option at a time under the same ETag", async () => {
+  await english();
+  const port = renderPanel();
+
+  const destination = await screen.findByLabelText(/destination/i);
+  fireEvent.change(destination, { target: { value: "01000000000" } });
+  fireEvent.click(screen.getByRole("button", { name: /save option/i }));
+
+  await waitFor(() => expect(port.savePaymentOption).toHaveBeenCalled());
+  const [option, etag] = (port.savePaymentOption as ReturnType<typeof vi.fn>)
+    .mock.calls[0] as [PaymentOption, string];
+  expect(option.code).toBe("cash_on_delivery");
+  expect(option.destination).toBe("01000000000");
+  expect(etag).toBe('"content-1"');
+});
+
+it("cannot enable an option that needs a destination it does not have", async () => {
+  await english();
+  const option = (
+    code: string,
+    requires: boolean,
+    enabled: boolean,
+  ): PaymentOption => ({
+    code,
+    name_ar: code,
+    name_en: code,
+    destination: null,
+    instructions: null,
+    requires_destination: requires,
+    is_enabled: enabled,
+    sort_order: 1,
+    version: 1,
+  });
+  const port = renderPanel({
+    load: vi.fn(async () => ({
+      data: {
+        ...content,
+        paymentOptions: [
+          option("instapay", true, false),
+          option("cash_on_delivery", false, true),
+        ],
+      },
+      etag: '"content-1"',
+    })),
+  });
+  void port;
+
+  const boxes = await screen.findAllByRole("checkbox", {
+    name: /shown to the customer/i,
+  });
+  // InstaPay requires a destination and has none: the server refuses the write, so
+  // the switch is off-limits rather than merely unwise.
+  expect((boxes[0] as HTMLInputElement).disabled).toBe(true);
+  expect((boxes[1] as HTMLInputElement).disabled).toBe(false);
+  expect(
+    screen.getByText(/cannot be shown until it has a destination/i),
+  ).toBeTruthy();
+});
+
+it("tells him a stale version needs a reload rather than a retry", async () => {
+  await english();
+  renderPanel({
+    saveRefundPolicy: vi.fn(async () => {
+      throw new ApiError(
+        "http",
+        "PATCH",
+        412,
+        undefined,
+        undefined,
+        "VERSION_CONFLICT",
+      );
+    }),
+  });
+
+  const field = await screen.findByLabelText(/refund policy/i, {
+    selector: "textarea",
+  });
+  fireEvent.change(field, { target: { value: "نص" } });
+  fireEvent.click(screen.getByRole("button", { name: /save refund policy/i }));
+
+  expect(
+    await screen.findByText(/reload the page before saving again/i),
+  ).toBeTruthy();
 });

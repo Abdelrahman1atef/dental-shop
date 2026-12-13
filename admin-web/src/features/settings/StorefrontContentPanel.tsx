@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
+import type { PaymentOption } from "./settingsApi";
 
 /**
  * The storefront's words, edited from here: hero, trust strip, top bar, footer.
@@ -18,6 +19,9 @@ export type StorefrontContent = {
   trust: TrustItem[];
   topbar: { phone: string; hours: string; notice: string };
   footer: { note: string };
+  /** The words the customer reads before paying, and the ways they can pay. */
+  refundPolicy: string;
+  paymentOptions: PaymentOption[];
 };
 
 export type StoredContent = {
@@ -42,6 +46,16 @@ export type ContentWrite = { content: StoredContent; locale: Locale };
 export type ContentTransport = {
   load: (locale: Locale) => Promise<ContentRead>;
   save: (body: ContentWrite, etag: string) => Promise<ContentRead>;
+  /** The refund policy is its own PATCH variant, under the same document ETag. */
+  saveRefundPolicy: (
+    refundPolicy: string,
+    etag: string,
+  ) => Promise<ContentRead>;
+  /** So is a payment option: one option per save, addressed by its code. */
+  savePaymentOption: (
+    option: PaymentOption,
+    etag: string,
+  ) => Promise<ContentRead>;
 };
 
 /** The ceilings F14-API-042 enforces, so the panel refuses what the server would. */
@@ -56,6 +70,7 @@ export const LIMITS = {
   trustItems: 6,
   trustTitle: 120,
   trustSubtitle: 300,
+  refundPolicy: 8000,
 } as const;
 
 export const emptyContent: StorefrontContent = {
@@ -63,6 +78,8 @@ export const emptyContent: StorefrontContent = {
   trust: [],
   topbar: { phone: "", hours: "", notice: "" },
   footer: { note: "" },
+  refundPolicy: "",
+  paymentOptions: [],
 };
 
 const tooLong = (value: string, limit: number) => value.trim().length > limit;
@@ -170,8 +187,40 @@ export function contentProblems(
     "The footer note",
     "ملاحظة التذييل",
   );
+  check(
+    content.refundPolicy,
+    LIMITS.refundPolicy,
+    "The refund policy",
+    "سياسة الاسترداد",
+  );
 
   return problems;
+}
+
+/**
+ * A stale ETag comes back as 412 VERSION_CONFLICT, not 409: these endpoints write no
+ * idempotency record, so 409 never reaches them. Saying so is the only way the next
+ * attempt can work, because the tag in state is still stale.
+ */
+function conflict(
+  failure: unknown,
+  t: (en: string, ar: string) => string,
+  what: string,
+) {
+  if (failure instanceof ApiError && failure.status === 412) {
+    return t(
+      `Someone else changed this ${what}. Reload the page before saving again.`,
+      "غيّر شخص آخر هذه البيانات. أعد تحميل الصفحة قبل الحفظ مرة أخرى.",
+    );
+  }
+  if (failure instanceof ApiError && failure.status === 422) {
+    return t(
+      "The server refused this change. Check the fields and try again.",
+      "رفض الخادم هذا التغيير. راجع الحقول وحاول مرة أخرى.",
+    );
+  }
+
+  return t(`Could not save the ${what}.`, "تعذر الحفظ.");
 }
 
 /** A blank field is sent as null, which is how the contract clears back to the default. */
@@ -332,6 +381,58 @@ export function StorefrontContentPanel({
       setBusy(false);
     }
   }
+
+  /**
+   * The two blocks that have their own PATCH variant. Both answer the whole document,
+   * so the ETag in state moves with them and the next save of any block uses the tag
+   * the server last issued.
+   */
+  const applyRead = (result: ContentRead) => {
+    ids.current = result.data.trust.map(() => crypto.randomUUID());
+    setDraft(result.data);
+    setEtag(result.etag);
+    trustTouched.current = false;
+  };
+
+  const saveRefund = async () => {
+    if (draft === null || etag === "" || busy) return;
+    setBusy(true);
+    setError(null);
+    setStatus(null);
+    try {
+      applyRead(
+        await transport.saveRefundPolicy(draft.refundPolicy.trim(), etag),
+      );
+      setStatus(t("Refund policy saved.", "تم حفظ سياسة الاسترداد."));
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.status === 403) {
+        await onAuthorizationFailure?.();
+        return;
+      }
+      setError(conflict(failure, t, "refund policy"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveOption = async (option: PaymentOption) => {
+    if (etag === "" || busy) return;
+    setBusy(true);
+    setError(null);
+    setStatus(null);
+    try {
+      applyRead(await transport.savePaymentOption(option, etag));
+      setStatus(t("Payment option saved.", "تم حفظ طريقة الدفع."));
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.status === 403) {
+        await onAuthorizationFailure?.();
+        return;
+      }
+      setError(conflict(failure, t, "payment option"));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   if (draft === null) {
     return error === null ? null : (
@@ -505,6 +606,119 @@ export function StorefrontContentPanel({
         {field("Note line", "سطر الملاحظة", draft.footer.note, (next) =>
           edit((current) => ({ ...current, footer: { note: next } })),
         )}
+      </fieldset>
+
+      <fieldset className="admin-fieldset">
+        <legend>{t("Payment options", "طرق الدفع")}</legend>
+        <p className="admin-hint">
+          {t(
+            "An option that needs a destination and has none is not shown to the customer at all, so the destination is the field that matters here.",
+            "طريقة الدفع التي تحتاج رقمًا أو رابطًا ولا يوجد لها لن تظهر للعميل إطلاقًا، لذلك هذا هو الحقل المهم هنا.",
+          )}
+        </p>
+        <ul className="admin-list">
+          {draft.paymentOptions.map((option) => {
+            const needsDestination =
+              option.requires_destination && (option.destination ?? "") === "";
+            return (
+              <li key={option.code} className="admin-list-row">
+                <strong>{ar ? option.name_ar : option.name_en}</strong>
+                <code>{option.code}</code>
+                <label className="admin-field">
+                  <span>{t("Destination", "رقم أو رابط التحويل")}</span>
+                  <input
+                    value={option.destination ?? ""}
+                    maxLength={180}
+                    onChange={(event) =>
+                      edit((current) => ({
+                        ...current,
+                        paymentOptions: current.paymentOptions.map((row) =>
+                          row.code === option.code
+                            ? {
+                                ...row,
+                                destination:
+                                  event.target.value === ""
+                                    ? null
+                                    : event.target.value,
+                              }
+                            : row,
+                        ),
+                      }))
+                    }
+                  />
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={option.is_enabled}
+                    disabled={needsDestination}
+                    onChange={(event) =>
+                      edit((current) => ({
+                        ...current,
+                        paymentOptions: current.paymentOptions.map((row) =>
+                          row.code === option.code
+                            ? { ...row, is_enabled: event.target.checked }
+                            : row,
+                        ),
+                      }))
+                    }
+                  />
+                  {t("Shown to the customer", "معروضة للعميل")}
+                </label>
+                {needsDestination && (
+                  <p role="note">
+                    {t(
+                      "This option cannot be shown until it has a destination.",
+                      "لا يمكن عرض هذه الطريقة قبل إضافة رقم أو رابط التحويل.",
+                    )}
+                  </p>
+                )}
+                <div className="admin-list-actions">
+                  <button
+                    type="button"
+                    className="button-secondary"
+                    disabled={busy || etag === ""}
+                    onClick={() => void saveOption(option)}
+                  >
+                    {t("Save option", "حفظ الطريقة")}
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </fieldset>
+
+      <fieldset className="admin-fieldset">
+        <legend>{t("The refund policy", "سياسة الاسترداد")}</legend>
+        <label className="admin-field">
+          <span>
+            {t(
+              "His own words. Leave it empty rather than writing a placeholder.",
+              "كلماته هو. اتركها فارغة بدل كتابة نص مؤقت.",
+            )}
+          </span>
+          <textarea
+            aria-label={t("Refund policy", "سياسة الاسترداد")}
+            value={draft.refundPolicy}
+            rows={6}
+            maxLength={LIMITS.refundPolicy}
+            onChange={(event) =>
+              edit((current) => ({
+                ...current,
+                refundPolicy: event.target.value,
+              }))
+            }
+          />
+        </label>
+        <button
+          type="button"
+          className="button-secondary"
+          disabled={busy || etag === "" || problems.length > 0}
+          onClick={() => void saveRefund()}
+        >
+          {t("Save refund policy", "حفظ سياسة الاسترداد")}
+        </button>
       </fieldset>
 
       {problems.length > 0 && (
