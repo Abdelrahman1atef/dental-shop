@@ -30,6 +30,9 @@ AREA_WORKFLOWS: dict[str, tuple[str, tuple[str, ...]]] = {
     # stay in it, so the only thing that proves the local start works cannot be
     # removed without the gate noticing.
     "local-start.yml": ("scripts", ("bash scripts/start-local.sh --ci",)),
+    # The admin capture is an area workflow: it declares the command that has to stay
+    # in it, so the picture of the screen he writes his words on cannot be dropped.
+    "e2e-admin.yml": ("admin-web", ("npx playwright test --config=playwright.ci.config.ts",)),
     "ci-meta.yml": ("meta", ("python scripts/architecture/verify_architecture.py --scope meta",
         "python docs/audit/validate_foundation.py", "python docs/audit/test_openapi_coverage.py")),
 }
