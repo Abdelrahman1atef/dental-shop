@@ -3111,11 +3111,11 @@
       "method": "POST",
       "path": "/admin/auth/mfa/enrollment/start",
       "flags": "A; G",
-      "request": "See the approved IDENTITY-02 overlay",
-      "response": "See IDENTITY-02 — 200",
+      "request": "`{}`",
+      "response": "`{provisioning_uri,expires_at}` — 200",
       "guardsAndTraceability": "DEP-018; approved IDENTITY-02 concrete API contracts",
       "controlledSource": "development/IDENTITY-02_DESIGN.md",
-      "sourceLine": 279
+      "sourceLine": 300
     },
     {
       "operationId": "F14-API-026",
@@ -3123,11 +3123,11 @@
       "method": "POST",
       "path": "/admin/users/{id}/activation-code",
       "flags": "A; I,V,G",
-      "request": "See the approved IDENTITY-02 overlay",
-      "response": "See IDENTITY-02 — 200",
+      "request": "`{}`",
+      "response": "`{activation_code:null|string,expires_at:null|datetime}` — 200",
       "guardsAndTraceability": "DEP-018; approved IDENTITY-02 concrete API contracts",
       "controlledSource": "development/IDENTITY-02_DESIGN.md",
-      "sourceLine": 282
+      "sourceLine": 301
     },
     {
       "operationId": "F14-API-027",
@@ -3135,11 +3135,11 @@
       "method": "DELETE",
       "path": "/admin/users/{id}/activation-code",
       "flags": "A; V,G",
-      "request": "See the approved IDENTITY-02 overlay",
-      "response": "See IDENTITY-02 — 200",
+      "request": "`{}`",
+      "response": "`{revoked:bool}` — 200",
       "guardsAndTraceability": "DEP-018; approved IDENTITY-02 concrete API contracts",
       "controlledSource": "development/IDENTITY-02_DESIGN.md",
-      "sourceLine": 282
+      "sourceLine": 302
     },
     {
       "operationId": "F14-API-028",
@@ -3147,11 +3147,11 @@
       "method": "POST",
       "path": "/admin/auth/activate",
       "flags": "P; G",
-      "request": "See the approved IDENTITY-02 overlay",
-      "response": "See IDENTITY-02 — 200",
+      "request": "`{username,activation_code,password}`",
+      "response": "`{activated:true}` — 200",
       "guardsAndTraceability": "DEP-018; approved IDENTITY-02 concrete API contracts",
       "controlledSource": "development/IDENTITY-02_DESIGN.md",
-      "sourceLine": 283
+      "sourceLine": 303
     },
     {
       "operationId": "F14-API-029",
@@ -3159,11 +3159,11 @@
       "method": "POST",
       "path": "/admin/users/{id}/recovery-authorizations",
       "flags": "A; I,V,G",
-      "request": "See the approved IDENTITY-02 overlay",
-      "response": "See IDENTITY-02 — 200",
+      "request": "`{reason_code}`",
+      "response": "`{recovery_code:null|string,expires_at:null|datetime}` — 200",
       "guardsAndTraceability": "DEP-018; approved IDENTITY-02 concrete API contracts",
       "controlledSource": "development/IDENTITY-02_DESIGN.md",
-      "sourceLine": 284
+      "sourceLine": 304
     },
     {
       "operationId": "F14-API-030",
@@ -3171,11 +3171,11 @@
       "method": "DELETE",
       "path": "/admin/users/{id}/recovery-authorizations/current",
       "flags": "A; V,G",
-      "request": "See the approved IDENTITY-02 overlay",
-      "response": "See IDENTITY-02 — 200",
+      "request": "`{}`",
+      "response": "`{revoked:bool}` — 200",
       "guardsAndTraceability": "DEP-018; approved IDENTITY-02 concrete API contracts",
       "controlledSource": "development/IDENTITY-02_DESIGN.md",
-      "sourceLine": 284
+      "sourceLine": 305
     },
     {
       "operationId": "F14-API-031",
@@ -3183,11 +3183,11 @@
       "method": "POST",
       "path": "/admin/auth/recovery",
       "flags": "P; G",
-      "request": "See the approved IDENTITY-02 overlay",
-      "response": "See IDENTITY-02 — 200",
+      "request": "`{username,password,method,code}`, method enum `recovery_code,owner_emergency,staff_recovery`",
+      "response": "`{stage:recovery_enrollment,expires_at}` — 200",
       "guardsAndTraceability": "DEP-018; approved IDENTITY-02 concrete API contracts",
       "controlledSource": "development/IDENTITY-02_DESIGN.md",
-      "sourceLine": 285
+      "sourceLine": 306
     },
     {
       "operationId": "F14-API-032",
@@ -3195,11 +3195,11 @@
       "method": "POST",
       "path": "/admin/auth/recovery-codes/rotate",
       "flags": "A; I,G",
-      "request": "See the approved IDENTITY-02 overlay",
-      "response": "See IDENTITY-02 — 200",
+      "request": "`{current_password}`",
+      "response": "`{recovery_code:null|string,emergency_code:null|string}` — 200",
       "guardsAndTraceability": "DEP-018; approved IDENTITY-02 concrete API contracts",
       "controlledSource": "development/IDENTITY-02_DESIGN.md",
-      "sourceLine": 286
+      "sourceLine": 307
     },
     {
       "operationId": "F14-API-033",
@@ -3207,11 +3207,11 @@
       "method": "POST",
       "path": "/admin/auth/password/change",
       "flags": "A; G",
-      "request": "See the approved IDENTITY-02 overlay",
-      "response": "See IDENTITY-02 — 200",
+      "request": "`{current_password,new_password}`",
+      "response": "`{changed:true}` — 200",
       "guardsAndTraceability": "DEP-018; approved IDENTITY-02 concrete API contracts",
       "controlledSource": "development/IDENTITY-02_DESIGN.md",
-      "sourceLine": 287
+      "sourceLine": 308
     },
     {
       "operationId": "F02-API-026",

@@ -288,6 +288,25 @@ acceptance, enforcing a monotonic accepted step per factor.
 | F14-API-007/008, 011, 013 | Keep S02 disable and assignment shapes/headers. Staff list/detail add `activation_pending:bool` to their scoped projection only | Only existing approved PERM-21 security scope. Disable/revoke tests include last-owner guard. Role assignment effects limited to approved mappings; keep F14-API-013 disabled for unresolved grants. No role CRUD. |
 | F14-API-014/015 | Keep S02 audit query/projection | Only non-financial identity/audit events and expressly authorized viewers (owner plus approved PERM-20 mappings). No new grant. Broader audit UI and security reviews remain out of scope. |
 
+### The contract, in the form the gate reads
+
+The nine operations this design adds, with the request and the success data stated above
+compacted into cells. Nothing here is new: each row is the operation table's own line, and
+the index rows that said "see the approved IDENTITY-02 overlay" now carry these strings, so
+the overlay is checked instead of cited.
+
+| Operation | Method | Path | Request | Response |
+|---|---|---|---|---|
+| `F14-API-025` | POST | /admin/auth/mfa/enrollment/start | `{}` | `{provisioning_uri,expires_at}` — 200 |
+| `F14-API-026` | POST | /admin/users/{id}/activation-code | `{}` | `{activation_code:null\|string,expires_at:null\|datetime}` — 200 |
+| `F14-API-027` | DELETE | /admin/users/{id}/activation-code | `{}` | `{revoked:bool}` — 200 |
+| `F14-API-028` | POST | /admin/auth/activate | `{username,activation_code,password}` | `{activated:true}` — 200 |
+| `F14-API-029` | POST | /admin/users/{id}/recovery-authorizations | `{reason_code}` | `{recovery_code:null\|string,expires_at:null\|datetime}` — 200 |
+| `F14-API-030` | DELETE | /admin/users/{id}/recovery-authorizations/current | `{}` | `{revoked:bool}` — 200 |
+| `F14-API-031` | POST | /admin/auth/recovery | `{username,password,method,code}`, method enum `recovery_code,owner_emergency,staff_recovery` | `{stage:recovery_enrollment,expires_at}` — 200 |
+| `F14-API-032` | POST | /admin/auth/recovery-codes/rotate | `{current_password}` | `{recovery_code:null\|string,emergency_code:null\|string}` — 200 |
+| `F14-API-033` | POST | /admin/auth/password/change | `{current_password,new_password}` | `{changed:true}` — 200 |
+
 In the slice, highly sensitive security operations include staff onboarding,
 activation-code issuance/revocation, emergency recovery authorization/revocation,
 disablement, grant changes, and password changes on accounts subject to MFA.
