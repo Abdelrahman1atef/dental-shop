@@ -31,8 +31,12 @@ jobs:
           MYSQL_PASSWORD: synthetic-local-test
         ports:
           - 3306:3306
+        # No quotes inside the health command: the runner re-parses these options
+        # through a shell, and an inner quote pair is what killed the container with
+        # exit 125 on the first run. Liveness only; the migration step below is the
+        # first real query.
         options: >-
-          --health-cmd="mysql --protocol=TCP -h 127.0.0.1 -u dental_test -psynthetic-local-test dental_shop_test -e 'SELECT 1'"
+          --health-cmd="mysqladmin ping --protocol=TCP -h 127.0.0.1 --silent"
           --health-interval=3s
           --timeout=5s
           --health-retries=20
