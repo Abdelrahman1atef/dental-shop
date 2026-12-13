@@ -244,10 +244,13 @@ export function CartPage() {
                           </>
                         )}
                         {sku !== undefined && (
-                          <>
-                            <span> · </span>
+                          // The separator travels with the code in one element, so at 320 it cannot
+                          // stay on the first line while the code wraps and leave a dot with
+                          // nothing after it.
+                          <span className="shop-cart-code">
+                            <span aria-hidden="true"> · </span>
                             <bdi>{sku.sku_code}</bdi>
-                          </>
+                          </span>
                         )}
                       </p>
                       {item.issues.map((issue) => (

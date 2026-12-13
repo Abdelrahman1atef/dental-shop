@@ -650,16 +650,24 @@ textarea:focus-visible {
   font-size: 0.78rem;
   color: var(--ui-muted);
 }
+/* The code and its separator are one inline box: the dot never strands itself at a line end. */
+.shop-cart-code {
+  display: inline-block;
+}
 .shop-cart-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.6rem;
+  gap: 0.4rem 0.6rem;
   margin-top: 0.5rem;
 }
 .shop-cart-price {
+  /* Pushed to the far edge and allowed to wrap under the stepper rather than overrun the line:
+     at 320 the stepper takes most of the column, and the money was leaving its own box. */
+  margin-inline-start: auto;
   font-weight: 800;
   color: var(--ui-ink);
+  white-space: nowrap;
 }
 .shop-cart-remove {
   align-self: flex-start;
@@ -923,11 +931,6 @@ textarea:focus-visible {
 .shop-card-name a:hover {
   color: var(--ui-primary);
   text-decoration: underline;
-}
-.shop-card-meta {
-  margin: 0;
-  color: var(--ui-muted);
-  font-size: 0.82rem;
 }
 .shop-card-price {
   margin: 0.2rem 0 0.4rem;

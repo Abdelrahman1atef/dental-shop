@@ -141,3 +141,44 @@ it("gives every buy state its own badge rule", () => {
 
   expect(unruled).toEqual([]);
 });
+
+/**
+ * The other direction: a rule whose last user is gone.
+ *
+ * The checks above go from the screens to the stylesheet, so a rule left behind when a screen is
+ * rewritten is invisible to them. `.shop-card-meta` was the cart table's meta line, and the cart's
+ * rewrite left it styling nothing. A stale rule is not harmless: the next person reads it as the
+ * style of something.
+ */
+it("adds no shop- rule whose class no screen uses", () => {
+  const orphans = [...defined]
+    .filter((name) => name.startsWith("shop-") && !used.has(name))
+    .sort();
+
+  // A ratchet, not a clean sheet. These rules were already here when the check arrived, and each
+  // is either dead or reached by a class this reader cannot see; burning them down is its own
+  // piece of work. What the list buys today is that a rule whose last user is removed in a change
+  // has to be deleted in that change: `.shop-card-meta` was the cart table's and would have joined
+  // this list silently.
+  expect(orphans).toEqual([
+    "shop-badge-available",
+    "shop-badge-out_of_stock",
+    "shop-badge-sign_in",
+    "shop-badge-unavailable",
+    "shop-brand-line",
+    "shop-field-search",
+    "shop-quick",
+    "shop-quick-added",
+    "shop-quick-error",
+    "shop-quick-note",
+    "shop-quick-row",
+    "shop-quick-title",
+    "shop-rail-item",
+    "shop-rail-list",
+    "shop-rail-note",
+    "shop-results-head",
+    "shop-spec-go",
+    "shop-spec-list",
+    "shop-spec-name",
+  ]);
+});
