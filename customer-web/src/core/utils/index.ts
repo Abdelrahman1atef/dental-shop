@@ -25,3 +25,19 @@ export function priceRange(from: string | null, to: string | null) {
   if (low === null || high === null || from === to) return low ?? high;
   return `${low} – ${high}`;
 }
+
+/**
+ * A moment as a date and time, in the reader's language.
+ *
+ * Orders carry UTC instants; the buyer reads them in the shop's own clock, so
+ * the browser's zone decides and the language decides the wording.
+ */
+export function formatMoment(value: string | null, language: string) {
+  if (value === null) return null;
+  const at = new Date(value);
+  if (Number.isNaN(at.getTime())) return null;
+  return new Intl.DateTimeFormat(language === "ar" ? "ar-EG" : "en-GB", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(at);
+}
