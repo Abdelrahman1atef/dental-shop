@@ -25,8 +25,10 @@ path. The gap is closed by a specification addition recorded here:
 
 - A staff account gets one personal role, created by the system inside staff creation (F14-API-009). The
   role row is already the grant container, and a role per person keeps "no preset catalogue" true.
-- One new owner-only operation edits that role's `permission_codes`. It needs a contract row before it can
-  be built; the row is added in the slice that implements it, with this record as its authority.
+- One new owner-only operation edits that role's `permission_codes`. Its contract row and the rules it keeps
+  are decided by `DR-F14-ROLE-CODES-001`
+  (`docs/governance/approvals/AGENT_DECISION_DR-F14-ROLE-CODES-001_2026-12-13.md`), which this record's policy
+  authorizes and which supersedes this paragraph where the two differ.
 
 **Decided as an engineering choice, not by the owner.** Choosing a personal role per person over granting
 codes straight to the user is the agent's decision, made under the owner's policy above and confirmed by
