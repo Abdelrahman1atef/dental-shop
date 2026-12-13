@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Catalog\CatalogPrivateStorage;
 use App\Catalog\PreviewCatalog;
+use App\Catalog\PreviewProductImage;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -107,18 +109,18 @@ final class F02PreviewCatalogMySqlTest extends TestCase
                 // The key has to be one the storage layer will serve: a seeded row that points at a file the
                 // public route refuses is worse than no row, because the screen shows a broken picture.
                 self::assertMatchesRegularExpression('~^media/[A-Za-z0-9]{48}\.png$~', (string) $key);
-                [$bytes, $mime] = app(\App\Catalog\CatalogPrivateStorage::class)->openImage((string) $key);
+                [$bytes, $mime] = app(CatalogPrivateStorage::class)->openImage((string) $key);
                 self::assertSame('image/png', $mime);
                 $size = getimagesizefromstring($bytes);
                 self::assertIsArray($size);
-                self::assertSame(\App\Catalog\PreviewProductImage::SIZE, $size[0]);
+                self::assertSame(PreviewProductImage::SIZE, $size[0]);
             }
         }
 
         // One product carries a gallery, because a product page with a second picture is a case the screen
         // has to render and the seed is the only place it can come from.
-        self::assertGreaterThan(1, DB::table('sku_media')->selectRaw('sku_id')->groupBy('sku_id')
-            ->havingRaw('COUNT(*) > 1')->get()->count());
+        self::assertGreaterThanOrEqual(1, DB::table('sku_media')->selectRaw('sku_id')->groupBy('sku_id')
+            ->havingRaw('COUNT(*) > 1')->get()->count(), 'no SKU carries a gallery, so the gallery case is not seeded');
     }
 
     public function test_a_second_run_adds_nothing(): void
