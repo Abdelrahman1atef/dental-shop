@@ -54,7 +54,7 @@ jobs:
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
       - name: Code style (Pint)
-        run: vendor/bin/pint --test
+        run: vendor/bin/pint --test --format=json
 
   architecture:
     name: Architecture
