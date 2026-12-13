@@ -271,8 +271,10 @@ final class F03StorefrontTextMySqlTest extends TestCase
             'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
         $png = base64_decode(self::PNG, true);
         $staged = $this->multipart('POST', '/api/v1/admin/procurement-evidence/staging',
-            ['document_type' => 'payment_qr'], UploadedFile::fake()->createWithContent('qr.png', (string) $png))
-            ->assertCreated();
+            ['document_type' => 'payment_qr'], UploadedFile::fake()->createWithContent('qr.png', (string) $png));
+        // The body, not just the code: this route answers six different refusals with codes that are
+        // not all distinguishable from the status alone, and a bare 400 says nothing about which.
+        self::assertSame(201, $staged->status(), 'Staging answered: '.$staged->getContent());
         $qrId = (string) $staged->json('data.id');
         self::assertSame('payment_qr', DB::table('document_evidence')->where('id', $qrId)->value('document_type'));
 
