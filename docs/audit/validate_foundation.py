@@ -31,6 +31,7 @@ assert effective_source_rows == [tuple(row[column] for column in columns) for ro
 DECLARED_DELTAS = {
     "development/F02_PUBLIC_MEDIA_CONTROLLED_DELTA_PROPOSED.md": "DR-F02-MEDIA-001",
     "development/F02_CATALOG_FACETS_CONTROLLED_DELTA_PROPOSED.md": "DR-F02-CATALOG-001",
+    "development/F04_BUYER_CANCEL_CONTROLLED_DELTA_PROPOSED.md": "DR-F04-CANCEL-001",
     "development/F14_TAX_SETTING_PROPOSED.md": "DR-PRC-PAY-001",
     "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md": "DR-PAY-COD-001",
 }
@@ -47,6 +48,7 @@ for record in records:
             "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md",
             "development/F02_PUBLIC_MEDIA_CONTROLLED_DELTA_PROPOSED.md",
             "development/F02_CATALOG_FACETS_CONTROLLED_DELTA_PROPOSED.md",
+            "development/F04_BUYER_CANCEL_CONTROLLED_DELTA_PROPOSED.md",
         }
         overlay = (ROOT / "docs" / record["controlledSource"]).read_text(encoding="utf-8")
         if record["controlledSource"] == "development/IDENTITY-02_DESIGN.md":
