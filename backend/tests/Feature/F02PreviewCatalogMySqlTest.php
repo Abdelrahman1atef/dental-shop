@@ -131,6 +131,7 @@ final class F02PreviewCatalogMySqlTest extends TestCase
         self::assertSame(0, $second['categories']);
         self::assertSame(0, $second['skus']);
         self::assertSame(0, $second['images'], 'a second run must not add a picture to a sku that has one');
+        self::assertSame(0, $second['stock_rows'], 'a second run must not reset a stock level the owner changed');
         self::assertSame($first['images'], DB::table('sku_media')->count());
         self::assertSame($first['skus'], $second['existing']);
         self::assertSame($first['skus'], DB::table('skus')->where('seed_batch', PreviewCatalog::SEED_BATCH)->count());

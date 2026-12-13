@@ -4,6 +4,8 @@ namespace App\Checkout;
 
 use App\Cart\CartOwner;
 use App\Cart\CartProjection;
+use App\Inventory\StockReservationService;
+use App\Inventory\StockShortage;
 use App\Cart\CartService;
 use App\Idempotency\IdempotencyGuard;
 use App\Settings\DeliveryCoverageProjection;
@@ -69,12 +71,8 @@ final class CheckoutService
         if ($region === null) {
             $issues[] = self::issue('DELIVERY_AREA_UNAVAILABLE', null, 'region_code');
         }
-        foreach (self::batchTracked($items) as $skuId) {
-            // The placement refuses these too, so the preview must not promise a
-            // quote the buyer cannot use: can_place_order is the field that
-            // answers whether an order could be placed.
-            $issues[] = self::issue('STOCK_TRACKING_UNSUPPORTED', $skuId, 'sku_id');
-        }
+        // A batch-tracked line is quoted like any other: the preview reserves nothing, so there is nothing to refuse
+        // here. Whether the stock is there is answered at placement, which is the only moment a hold is taken.
 
         $subtotal = $cartView['subtotal'];
         $canPlace = $issues === [] && $subtotal !== null;
@@ -193,14 +191,6 @@ final class CheckoutService
             }
 
             $skus = DB::table('skus')->whereIn('id', array_column($view['items'], 'sku_id'))->get()->keyBy('id');
-            foreach ($skus as $sku) {
-                // A tracked SKU would need a reservation against a lot, and the
-                // reservations table is contracted but not built; refusing is
-                // honest, silently selling stock we cannot hold is not.
-                if ($sku->tracking_mode === 'batch') {
-                    self::refuse(422, 'STOCK_TRACKING_UNSUPPORTED');
-                }
-            }
 
             $option = self::paymentOption($input['payment_option'], $input['payment_method']);
             $now = now();
@@ -222,6 +212,9 @@ final class CheckoutService
                 'delivery_state' => 'not_dispatched',
                 'confirmed_at' => $cash ? $now : null,
                 'self_cancel_until' => $cash ? $now->copy()->addMinutes(30) : null,
+                // The hold's own deadline, separate from the cash window: a transfer is a same-day act, and a day is
+                // generous. The buyer's right to cancel is a different clock and is unchanged.
+                'payment_due_at' => $cash ? null : $now->copy()->addHours(24),
                 'subtotal' => $view['subtotal'], 'discount_total' => '0.00',
                 'tax_total' => null, 'delivery_fee' => null, 'grand_total' => $view['subtotal'],
                 'currency' => 'EGP',
@@ -238,14 +231,31 @@ final class CheckoutService
                 'region_code' => $input['address']['region_code'], 'region_label' => $label,
                 'delivery_notes' => $input['address']['delivery_notes']]);
 
+            $lines = [];
             foreach ($view['items'] as $item) {
                 $sku = $skus->get($item['sku_id']);
-                DB::table('order_lines')->insert(['created_at' => $now, 'order_id' => $orderId,
+                $lineId = DB::table('order_lines')->insertGetId(['created_at' => $now, 'order_id' => $orderId,
                     'sku_id' => $item['sku_id'], 'line_key' => (string) Str::ulid(), 'revision' => 1,
                     'sku_code_snapshot' => (string) $sku->sku_code, 'name_ar_snapshot' => (string) $sku->name_ar,
                     'name_en_snapshot' => (string) $sku->name_en, 'pack_snapshot' => (string) $sku->pack_variant,
                     'quantity' => (int) $item['quantity'], 'unit_price' => (string) $item['unit_price'],
                     'discount_amount' => '0.00', 'tax_amount' => null, 'line_total' => (string) $item['line_total']]);
+                $lines[] = ['order_line_id' => (string) $lineId, 'sku_id' => (string) $item['sku_id'],
+                    'quantity' => (int) $item['quantity']];
+            }
+
+            // The holds are taken in the same transaction as the order, the lines and the cart: a placement that
+            // cannot hold its stock is not a placement. The deadline is the hold's own, not the cancel window.
+            try {
+                app(StockReservationService::class)->reserve($orderId, $lines,
+                    $cash ? $now->copy()->addMinutes(30)->toDateTimeString() : $now->copy()->addHours(24)->toDateTimeString());
+            } catch (StockShortage $shortage) {
+                // The whole placement is refused, naming the line: a partial hold leaves the buyer with an order the
+                // shop cannot fill and no way to tell which line caused it.
+                abort(response()->json(['status' => false,
+                    'message' => __('api.STOCK_INSUFFICIENT', ['sku' => $shortage->skuCode,
+                        'requested' => $shortage->requested, 'available' => $shortage->available]),
+                    'code' => 'STOCK_INSUFFICIENT', 'data' => null], 409)->header('Cache-Control', 'no-store'));
             }
 
             DB::table('carts')->where('id', $cart->id)->update(['state' => 'ordered',
@@ -373,16 +383,6 @@ final class CheckoutService
      * @param  list<array<string,mixed>>  $items
      * @return list<string>
      */
-    private static function batchTracked(array $items): array
-    {
-        if ($items === []) {
-            return [];
-        }
-        $tracked = DB::table('skus')->whereIn('id', array_column($items, 'sku_id'))
-            ->where('tracking_mode', 'batch')->pluck('id')->all();
-
-        return array_values(array_map(static fn (mixed $id): string => (string) $id, $tracked));
-    }
 
     /**
      * A hash of the whole price breakdown the quote was issued against: every

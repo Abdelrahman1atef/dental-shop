@@ -2,6 +2,7 @@
 
 namespace App\Orders;
 
+use App\Inventory\StockReservationService;
 use App\Idempotency\IdempotencyGuard;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -62,6 +63,7 @@ final class CustomerOrderService
                             || now()->greaterThan(Carbon::parse((string) $order->self_cancel_until)))) {
                         self::refuse(409, 'CANCEL_WINDOW_CLOSED');
                     }
+                    $released = app(StockReservationService::class)->release((string) $order->id);
                     DB::table('orders')->where('id', $order->id)->update([
                         'order_state' => 'cancelled',
                         'refund_state' => 'none',
@@ -80,9 +82,9 @@ final class CustomerOrderService
                             'payment_method' => (string) $order->payment_method,
                             'payment_state' => (string) $order->payment_state,
                             'refund_state' => 'none',
-                            // No order holds stock yet; the release joins this transaction when
-                            // reservation and depletion land, and the flag turns true with it.
-                            'stock_released' => false,
+                            // The holds this order took go back in the same transaction as the cancel, so a
+                            // cancelled order never leaves stock held for it.
+                            'stock_released' => $released > 0,
                             'reason' => $reason,
                         ], JSON_THROW_ON_ERROR),
                         'occurred_at' => now(),

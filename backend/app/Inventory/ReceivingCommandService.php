@@ -113,7 +113,10 @@ final class ReceivingCommandService
                     'po_line_id' => (string) $line->id, 'lot_id' => $lotId, 'received_qty' => $item['received_qty'],
                     'unit_cost' => $line->unit_cost, 'accepted_qty' => 0, 'rejected_qty' => 0]);
                 $receiptLineId = (string) DB::scalar('SELECT CAST(LAST_INSERT_ID() AS CHAR)');
+                // `sku_id` is on the row as well as on the lot, because an untracked SKU has a balance row with no
+                // lot at all and the reservation path reads balances by SKU.
                 DB::table('stock_balances')->insert(['created_at' => now(), 'updated_at' => now(), 'lot_id' => $lotId,
+                    'sku_id' => (string) $line->sku_id,
                     'released_qty' => 0, 'quarantine_qty' => $item['received_qty'], 'blocked_qty' => 0, 'reserved_qty' => 0, 'version' => 1]);
                 DB::table('stock_movements')->insert(['created_at' => now(), 'lot_id' => $lotId, 'sku_id' => (string) $line->sku_id,
                     'movement_type' => 'receipt_arrival', 'released_delta' => 0, 'quarantine_delta' => $item['received_qty'],

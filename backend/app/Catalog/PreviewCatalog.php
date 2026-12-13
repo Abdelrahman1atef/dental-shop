@@ -26,6 +26,15 @@ final class PreviewCatalog
 {
     public const SEED_BATCH = 'preview-catalogue-1';
 
+    /**
+     * What an untracked seeded SKU starts with on the shelf.
+     *
+     * A bridge, not a mechanism: nothing writes stock for an untracked SKU yet, so without this row every seeded
+     * product would be unsellable the moment placement started reserving. Receiving writes the aggregate row in the
+     * follow-up that removes this constant, and until then the number here is the shop's stock level.
+     */
+    private const SEED_STOCK = 500;
+
     /** The categories the seed opens, keyed by the short name each product spec uses. */
     private const CATEGORIES = [
         'consumables' => ['ar' => 'مستلزمات طب الأسنان', 'en' => 'Dental consumables'],
@@ -192,7 +201,7 @@ final class PreviewCatalog
     public function seed(): array
     {
         $now = now();
-        $created = ['categories' => 0, 'products' => 0, 'skus' => 0, 'images' => 0, 'existing' => 0];
+        $created = ['categories' => 0, 'products' => 0, 'skus' => 0, 'images' => 0, 'stock_rows' => 0, 'existing' => 0];
         $categories = [];
 
         DB::transaction(function () use ($now, &$created, &$categories): void {
@@ -258,11 +267,35 @@ final class PreviewCatalog
                     if ($index === 0) {
                         $this->attachImages((string) $skuId, $skuCode, $spec, $created, $now);
                     }
+                    $this->ensureAggregateStock((string) $skuId, $created, $now);
                 }
             }
         }, 3);
 
         return $created;
+    }
+
+    /**
+     * The stock row an untracked SKU needs before anything can be reserved against it.
+     *
+     * A tracked SKU's stock arrives through receiving, as lots; this only fills the untracked case, and only when the
+     * SKU has no balance row at all, so a level the owner changed by hand is never reset by a later seed run.
+     *
+     * @param  array{categories: int, products: int, skus: int, images: int, stock_rows: int, existing: int}  $created
+     */
+    private function ensureAggregateStock(string $skuId, array &$created, mixed $now): void
+    {
+        $tracking = DB::table('skus')->where('id', $skuId)->value('tracking_mode');
+        if ($tracking !== 'untracked') {
+            return;
+        }
+        if (DB::table('stock_balances')->where('sku_id', $skuId)->exists()) {
+            return;
+        }
+        DB::table('stock_balances')->insert(['created_at' => $now, 'updated_at' => $now, 'sku_id' => $skuId,
+            'lot_id' => null, 'released_qty' => self::SEED_STOCK, 'quarantine_qty' => 0, 'blocked_qty' => 0,
+            'reserved_qty' => 0, 'version' => 1]);
+        $created['stock_rows']++;
     }
 
     /**
