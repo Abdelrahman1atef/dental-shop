@@ -35,7 +35,7 @@ return new class extends Migration
         // No default and no guess for any other row: one the seed does not write
         // fails here rather than settling as something nobody chose.
         DB::statement('ALTER TABLE payment_options MODIFY settlement_class VARCHAR(20) NOT NULL');
-        DB::statement("ALTER TABLE payment_options ADD CONSTRAINT payment_options_settlement_class_check "
+        DB::statement('ALTER TABLE payment_options ADD CONSTRAINT payment_options_settlement_class_check '
             ."CHECK (settlement_class IN ('cod','online'))");
     }
 
