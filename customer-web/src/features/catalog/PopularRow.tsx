@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
-import { formatMoney } from "@/core/utils";
-import { packLabel } from "./presentation";
+import { formatMoney, packLabel } from "@/core/utils";
 import { catalogApi, type PopularCard } from "./catalogApi";
 
 /**

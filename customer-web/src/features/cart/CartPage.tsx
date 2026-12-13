@@ -3,8 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { ApiError } from "@/core/api/client";
 import { StorefrontChrome } from "@/core/ui/StorefrontChrome";
-import { formatMoney } from "@/core/utils";
-import { packLabel } from "@/features/catalog/presentation";
+import { formatMoney, packLabel } from "@/core/utils";
 import { cartApi, type Cart, type CartIssue, type NamedSku } from "./cartApi";
 
 const issueText: Record<CartIssue, [string, string]> = {
