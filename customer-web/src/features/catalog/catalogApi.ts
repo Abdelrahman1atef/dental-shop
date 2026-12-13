@@ -209,7 +209,11 @@ export type StorefrontText = z.infer<typeof storefrontText>;
  * A count is a fact about the shop, so it comes from the endpoint that counts rather than from the
  * page length or a guess: a speciality with nothing published says zero instead of vanishing.
  */
-const facets = z.strictObject({
+const facets = z.object({
+  // A category's row is the catalogue's own projection, with its parent, both names, its state and
+  // its version beside the count. The page reads the id and the count, so this takes those two and
+  // lets the rest fall away: a schema that refused the extra fields would empty every count on the
+  // page and raise nothing, because a failed facets read is the page's quiet path.
   categories: z.array(z.object({ id, sku_count: z.int().nonnegative() })),
 });
 
