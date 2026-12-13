@@ -18,11 +18,13 @@ use Illuminate\Support\Facades\DB;
  */
 return new class extends Migration
 {
+    private const COLUMN = 'payment_option_code';
+
     public function up(): void
     {
-        DB::statement('ALTER TABLE orders ADD COLUMN payment_option_code VARCHAR(40) NULL DEFAULT NULL AFTER payment_method');
+        DB::statement('ALTER TABLE orders ADD COLUMN '.self::COLUMN.' VARCHAR(40) NULL DEFAULT NULL AFTER payment_method');
         DB::statement('ALTER TABLE orders ADD CONSTRAINT orders_payment_option_fk '
-            .'FOREIGN KEY (payment_option_code) REFERENCES payment_options(code) ON DELETE RESTRICT');
+            .'FOREIGN KEY ('.self::COLUMN.') REFERENCES payment_options(code) ON DELETE RESTRICT');
 
         // What each rail settles as belongs to the rail, not to a table in code: with
         // it on the row, a fourth transfer option really is one catalogue row, which
@@ -42,6 +44,6 @@ return new class extends Migration
         DB::statement('ALTER TABLE payment_options DROP CHECK payment_options_settlement_class_check');
         DB::statement('ALTER TABLE payment_options DROP COLUMN settlement_class');
         DB::statement('ALTER TABLE orders DROP FOREIGN KEY orders_payment_option_fk');
-        DB::statement('ALTER TABLE orders DROP COLUMN payment_option_code');
+        DB::statement('ALTER TABLE orders DROP COLUMN '.self::COLUMN);
     }
 };
