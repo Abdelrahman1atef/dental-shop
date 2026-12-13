@@ -33,6 +33,9 @@ final class AdminIdentity
     private const STOREFRONT_TEXT = ['PERM-F03-STOREFRONT-TEXT-READ', 'PERM-F03-STOREFRONT-TEXT-WRITE',
         'F14-API-041', 'F14-API-042'];
 
+    /** F14-API-043: the pilot price edit on a seeded SKU. */
+    private const SEED_PRICE = ['PERM-F14-SEED-PRICE-WRITE', 'F14-API-043'];
+
     /** F14-API-037/038: the tax rate he sets. */
     private const TAX_SETTING = ['PERM-F14-TAX-SETTING-READ', 'PERM-F14-TAX-SETTING-WRITE', 'F14-API-037', 'F14-API-038'];
 
@@ -476,7 +479,8 @@ final class AdminIdentity
                     Schema::hasTable('orders') ? self::ORDER_OWNER : [],
                     Schema::hasTable('delivery_regions') ? self::DELIVERY_COVERAGE : [],
                     Schema::hasTable('storefront_texts') ? self::STOREFRONT_TEXT : [],
-                    Schema::hasTable('admin_settings') ? self::TAX_SETTING : [])),
+                    Schema::hasTable('admin_settings') ? self::TAX_SETTING : [],
+                    Schema::hasColumn('skus', 'seed_batch') ? self::SEED_PRICE : [])),
             ]);
             DB::table('admin_role_assignments')->insert($timestamps + [
                 'admin_user_id' => $id, 'role_id' => $role, 'assigned_by' => $id, 'assigned_at' => now(),
