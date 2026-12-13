@@ -32,7 +32,7 @@ final class F06StockMovementsReadMySqlTest extends TestCase
 
     private string $secondLot = '';
 
-    /** @var array<string,string> movement key => id */
+    /** @var array<string,string> movement key => the id it inserted */
     private array $movements = [];
 
     protected function setUp(): void
@@ -159,9 +159,9 @@ final class F06StockMovementsReadMySqlTest extends TestCase
             'lot_hold_event', '4', '2026-12-03 10:00:00.000000', 'Damaged in the aisle.');
     }
 
-    /** @return array{id:string} */
+    /** The id of the row it inserted. */
     private function movement(string $skuId, string $lotId, string $type, int $released, int $quarantine,
-        int $blocked, string $sourceType, string $sourceId, string $occurredAt, ?string $reason): array
+        int $blocked, string $sourceType, string $sourceId, string $occurredAt, ?string $reason): string
     {
         $now = now();
         $id = (string) DB::table('stock_movements')->insertGetId(['created_at' => $now, 'lot_id' => $lotId,
@@ -170,7 +170,7 @@ final class F06StockMovementsReadMySqlTest extends TestCase
             'source_id' => $sourceId, 'operation_key' => 'synthetic-ledger-'.Str::uuid(), 'occurred_at' => $occurredAt,
             'reason' => $reason]);
 
-        return ['id' => $id];
+        return $id;
     }
 
     /** A staff account holding exactly the codes handed in, signed in with a fresh TOTP step. */
