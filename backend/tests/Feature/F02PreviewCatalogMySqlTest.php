@@ -46,6 +46,10 @@ final class F02PreviewCatalogMySqlTest extends TestCase
         foreach ($skus as $sku) {
             self::assertSame('published', $sku->publication_status, $sku->sku_code.' must be published');
             self::assertNotNull($sku->current_price, $sku->sku_code.' must carry a price');
+            // A published, purchasable row at 0.00 is a free product in the shop, and the seed used to
+            // produce one whenever a combination carried no price on any axis. The seed now stops
+            // instead, and this is the assertion that notices if a spec ever reintroduces a zero.
+            self::assertGreaterThan(0.0, (float) $sku->current_price, $sku->sku_code.' must cost something');
             self::assertSame('EGP', $sku->currency);
             self::assertNotNull($sku->seed_batch, $sku->sku_code.' must carry the seed marker, or it is not purchasable');
         }
