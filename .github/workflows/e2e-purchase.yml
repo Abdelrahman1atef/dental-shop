@@ -4,6 +4,13 @@ name: E2E purchase
 # Laravel API, the real storefront, and a browser buying something.
 on:
   workflow_dispatch:
+  # On every pull request that can move the flow, and on main after a merge, so the
+  # gate that matters most is not only a review aid.
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'customer-web/**'
+      - '.github/workflows/e2e-purchase.yml'
   push:
     branches: [main]
     paths:
