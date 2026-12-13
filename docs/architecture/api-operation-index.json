@@ -229,7 +229,7 @@
       "flags": "P; L",
       "request": "`{category_id?:id,product_group_id?:id,search?:s100,in_stock?:bool,pack_variant?:s180,sort_by?:enum(id,name_ar,name_en,current_price)}`",
       "response": "`L(Sku)` — 200",
-      "guardsAndTraceability": "authorized projection and filters only; every row carries `product_group_id` so a client can group without a second call; PERM-01; FR-CAT-001/003",
+      "guardsAndTraceability": "authorized projection and filters only; only rows that can be bought are listed: `publication_status = 'published'` and `current_price IS NOT NULL`, so an unpriced published row is absent rather than shown and refused; every row carries `product_group_id` so a client can group without a second call; PERM-01; FR-CAT-001/003",
       "sourceLine": 280
     },
     {
@@ -251,7 +251,7 @@
       "flags": "P; L",
       "request": "`{category_id?:id,search?:s100,in_stock?:bool,sort_by?:enum(id,name_ar,name_en,price_from)}`",
       "response": "`L(Product)` — 200",
-      "guardsAndTraceability": "the browsing grid: one row per product, `variants` omitted; `price_from`/`price_to` are the range over purchasable variants; a product with nothing purchasable has no `price_from` and sorts last under `price_from`; PERM-01; FR-CAT-001/003",
+      "guardsAndTraceability": "the browsing grid: one row per product, `variants` omitted; `price_from`/`price_to` are the range over purchasable variants; a product with nothing priced does not appear at all, so the grid and the facets count the same rows; PERM-01; FR-CAT-001/003",
       "sourceLine": 282
     },
     {

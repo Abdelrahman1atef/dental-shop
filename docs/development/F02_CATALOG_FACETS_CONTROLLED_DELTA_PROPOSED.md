@@ -47,6 +47,12 @@ path in the tree clears `current_price` — the SKU patch does not carry the fie
 `F14-API-043` requires a money string — so it holds by construction today, and the decision record says that
 when a price-editing operation lands, refusing to clear a published SKU's price is part of that commit.
 
+**`is_purchasable` and `price_from` stay in the DTOs.** They are unreachable in a listing today, and that is not
+the same as wrong: `is_purchasable` is the honest state of a row wherever a row is read, and it is where a
+price-on-request path would attach, which is a real pattern in this trade and a plausible next request. The
+storefront's `!is_purchasable` branches stay for the same reason, with a comment saying when they can fire,
+rather than being deleted as dead code that a later feature would have to rediscover.
+
 ## The change to an approved row
 
 `F02-API-002` (`GET /catalog/skus`) gains `pack_variant?:s180` in its request. It runs in SQL, before the
