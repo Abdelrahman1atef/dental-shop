@@ -32,7 +32,7 @@ return new class extends Migration
         // rather than discard, the same rule the neighbouring content migrations follow.
         $stored = DB::table('storefront_content')->where('footer_address', '!=', '')->exists();
         if ($stored) {
-            throw new RuntimeException('storefront_content holds an address: refusing to drop the column and lose it.');
+            throw new LogicException('storefront_content holds an address: refusing to drop the column and lose it.');
         }
 
         DB::statement('ALTER TABLE storefront_content DROP COLUMN footer_address');
