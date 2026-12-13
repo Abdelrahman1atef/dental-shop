@@ -1,7 +1,6 @@
 <?php
 
 use Illuminate\Contracts\Http\Kernel;
-use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -37,17 +36,20 @@ if (getenv('DENTAL_MYSQL_TEST') !== '1' || getenv('DENTAL_MYSQL_TEST_PORT') === 
 $input = json_decode(file_get_contents($inputPath), true, flags: JSON_THROW_ON_ERROR)['workers'][(string) $workerId];
 $barrierPoint = $input['barrier_point'] ?? 'session';
 $armed = true;
-DB::listen(function (QueryExecuted $query) use (&$armed, $barrierPath, $workerId, $barrierPoint): void {
+// `DB::listen` fires QueryExecuted after the statement returns, and the worker that loses the race never returns from
+// `select ... for update`: its callback would never run and the barrier would time out with both workers authenticated.
+// `beforeExecuting` fires before the statement is sent, which is the moment the test actually claims.
+DB::beforeExecuting(function (string $query, array $bindings, $connection) use (&$armed, $barrierPath, $workerId, $barrierPoint): void {
     if (! $armed) {
         return;
     }
-    $sql = strtolower($query->sql);
+    $sql = strtolower($query);
     $atSession = $barrierPoint === 'session' && str_contains($sql, 'from `admin_sessions`');
     $atGrant = $barrierPoint === 'grant' && str_contains($sql, 'from `admin_role_assignments`')
         && str_contains($sql, 'for update');
     // The order row is the serialization point dispatch takes first, so a worker marks the barrier the moment its
-    // `select ... for update` on `orders` is sent: the first worker holds the lock and the second is already inside its
-    // transaction, blocked on it, before either is released.
+    // `select ... for update` on `orders` is about to be sent: the first worker holds the lock and the second is already
+    // inside its transaction, waiting on it, before either is released.
     $atOrder = $barrierPoint === 'order' && str_contains($sql, 'from `orders`') && str_contains($sql, 'for update');
     if (! $atSession && ! $atGrant && ! $atOrder) {
         return;

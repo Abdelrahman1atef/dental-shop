@@ -81,7 +81,7 @@ final class F05DispatchConcurrencyMySqlTest extends TestCase
         $csrf = app(AdminIdentity::class)->secret();
         DB::table('admin_sessions')->insert(['handle_hash' => app(AdminIdentity::class)->digest('session', $handle),
             'admin_user_id' => $this->actorId, 'auth_version' => 1, 'stage' => 'active', 'issued_at' => $now,
-            'last_activity_at' => $now, 'absolute_expires_at' => $now->copy()->addHours(8), 'mfa_verified_at' => null,
+            'last_activity_at' => $now, 'absolute_expires_at' => $now->copy()->addHours(8), 'mfa_verified_at' => $now,
             'revoked_at' => null, 'csrf_state' => Crypt::encryptString($csrf)]);
         $this->cookies = [AdminIdentity::COOKIE => $handle, AdminIdentity::CSRF => $csrf];
         $this->fixture();
