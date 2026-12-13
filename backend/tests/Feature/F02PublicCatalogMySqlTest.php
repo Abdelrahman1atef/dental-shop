@@ -67,14 +67,18 @@ final class F02PublicCatalogMySqlTest extends TestCase
         self::assertSame([], $row['images']);
     }
 
-    public function test_an_unpriced_sku_is_visible_but_not_buyable(): void
+    public function test_an_unpriced_sku_is_not_listed_at_all(): void
     {
+        // Flipped: this used to assert the row was visible and merely not buyable. The listing and the facets
+        // now agree by construction, so a published row with no price is not offered rather than offered and
+        // refused, and a buyer never opens a product they cannot buy.
         $category = $this->category('Bundles', true);
         $this->sku($category, ['name_en' => 'No price yet', 'current_price' => null]);
 
-        $row = $this->getJson(self::BASE.'/skus')->assertOk()->json('data.0');
-        self::assertFalse($row['is_purchasable']);
-        self::assertSame('ineligible', $row['eligibility_status']);
+        self::assertSame(0, $this->getJson(self::BASE.'/skus')->assertOk()->json('pagination.total'));
+        self::assertSame(0, $this->getJson(self::BASE.'/products')->assertOk()->json('pagination.total'));
+        $facets = $this->getJson(self::BASE.'/facets')->assertOk()->json('data');
+        self::assertSame(0, collect($facets['categories'])->firstWhere('id', $category)['sku_count']);
     }
 
     public function test_an_unpublished_sku_is_a_404_on_its_own_detail(): void
@@ -324,18 +328,20 @@ final class F02PublicCatalogMySqlTest extends TestCase
         $middle = $this->product($category, 'Middle unpriced');
         $this->sku($category, ['name_en' => 'Zebra variant', 'current_price' => '20.00', 'product_group_id' => $zebra]);
         $this->sku($category, ['name_en' => 'Apple variant', 'current_price' => '300.00', 'product_group_id' => $apple]);
-        // Published, so it is on the grid, but nothing purchasable: it has no
-        // price_from and must sort last rather than first.
+        // Flipped: this product used to be on the grid and sorted last because it has no price_from. The grid
+        // now shares the facets' population, so a product with nothing priced is not offered at all, and the
+        // ordering assertions below are about the two that can be bought.
         $this->sku($category, ['name_en' => 'Middle variant', 'current_price' => null, 'product_group_id' => $middle]);
 
         $byPrice = $this->getJson(self::BASE.'/products?sort_by=price_from')->assertOk()->json('data');
-        self::assertSame(['Zebra cheap', 'Apple dear', 'Middle unpriced'], array_column($byPrice, 'name_en'));
+        self::assertSame(['Zebra cheap', 'Apple dear'], array_column($byPrice, 'name_en'));
 
         $byName = $this->getJson(self::BASE.'/products?sort_by=name_en')->assertOk()->json('data');
-        self::assertSame(['Apple dear', 'Middle unpriced', 'Zebra cheap'], array_column($byName, 'name_en'));
+        self::assertSame(['Apple dear', 'Zebra cheap'], array_column($byName, 'name_en'));
 
         $byId = $this->getJson(self::BASE.'/products')->assertOk()->json('data');
-        self::assertSame(['Apple dear', 'Zebra cheap', 'Middle unpriced'], array_column($byId, 'name_en'));
+        self::assertSame(['Apple dear', 'Zebra cheap'], array_column($byId, 'name_en'));
+        self::assertSame(2, $this->getJson(self::BASE.'/products')->assertOk()->json('pagination.total'));
 
         $this->getJson(self::BASE.'/products?sort_by=price_from_desc')->assertStatus(422);
     }
@@ -402,6 +408,67 @@ final class F02PublicCatalogMySqlTest extends TestCase
             'low_stock_threshold' => null, 'near_expiry_days' => null,
             'publication_status' => 'published', 'current_price' => '185.00', 'currency' => 'EGP',
             'version' => 1, 'seed_batch' => 'test-batch', 'created_at' => now(), 'updated_at' => now()]);
+    }
+
+    public function test_the_facets_count_only_what_the_shop_can_sell(): void
+    {
+        $category = $this->category('Consumables', true);
+        $empty = $this->category('Empty speciality', true);
+        $gloves = $this->product($category, 'Gloves');
+        // One published and priced, one published with no price, one draft: only the first two rules count.
+        $this->sku($category, ['name_en' => 'Gloves A', 'product_group_id' => $gloves,
+            'pack_variant' => 'علبة 100 / box of 100']);
+        $this->sku($category, ['name_en' => 'Gloves A2', 'product_group_id' => $gloves,
+            'pack_variant' => 'علبة 100 / box of 100']);
+        $this->sku($category, ['name_en' => 'Gloves B', 'product_group_id' => $gloves, 'current_price' => null]);
+        $this->sku($category, ['name_en' => 'Gloves C', 'product_group_id' => $gloves,
+            'publication_status' => 'draft']);
+        $masks = $this->product($category, 'Masks');
+        $this->sku($category, ['name_en' => 'Masks A', 'product_group_id' => $masks,
+            'pack_variant' => 'علبة 50 / box of 50']);
+
+        $data = $this->getJson(self::BASE.'/facets')->assertOk()->json('data');
+        $row = collect($data['categories'])->firstWhere('id', $category);
+        self::assertSame(3, $row['sku_count']);
+        self::assertSame(2, $row['product_count']);
+        // A speciality that exists and sells nothing says zero rather than disappearing.
+        self::assertSame(0, collect($data['categories'])->firstWhere('id', $empty)['sku_count']);
+        self::assertSame(0, collect($data['categories'])->firstWhere('id', $empty)['product_count']);
+        // The facet is the same set the filter accepts, ordered by how much of the shop is in it.
+        self::assertSame([
+            ['pack_variant' => 'علبة 100 / box of 100', 'sku_count' => 2],
+            ['pack_variant' => 'علبة 50 / box of 50', 'sku_count' => 1],
+        ], $data['packs']);
+    }
+
+    public function test_a_sku_with_no_product_group_counts_as_its_own_product(): void
+    {
+        // count(distinct product_group_id) drops a NULL without saying so, which would count codes the grid
+        // cannot reach.
+        $category = $this->category('Loose codes', true);
+        $this->sku($category, ['name_en' => 'Loose A', 'product_group_id' => null]);
+        $this->sku($category, ['name_en' => 'Loose B', 'product_group_id' => null]);
+
+        $facets = $this->getJson(self::BASE.'/facets')->assertOk()->json('data');
+        $row = collect($facets['categories'])->firstWhere('id', $category);
+        self::assertSame(2, $row['sku_count']);
+        self::assertSame(2, $row['product_count']);
+    }
+
+    public function test_the_listing_filters_by_pack_before_the_page_is_cut(): void
+    {
+        $category = $this->category('Packs filter', true);
+        $this->sku($category, ['name_en' => 'Box of 100', 'pack_variant' => 'علبة 100 / box of 100']);
+        $this->sku($category, ['name_en' => 'Box of 50', 'pack_variant' => 'علبة 50 / box of 50']);
+
+        $rows = $this->getJson(self::BASE.'/skus?pack_variant='.rawurlencode('علبة 50 / box of 50'))->assertOk();
+        // The total describes the filtered set, which is what makes this a filter rather than a view of
+        // the page in hand.
+        self::assertSame(1, $rows->json('pagination.total'));
+        self::assertSame('Box of 50', $rows->json('data.0.name_en'));
+        self::assertSame(0, $this->getJson(self::BASE.'/skus?pack_variant=nobody-sells-this')
+            ->assertOk()->json('pagination.total'));
+        $this->getJson(self::BASE.'/skus?pack_variant='.str_repeat('a', 181))->assertStatus(422);
     }
 
     public function test_a_product_carries_the_pack_lines_of_its_published_variants(): void
