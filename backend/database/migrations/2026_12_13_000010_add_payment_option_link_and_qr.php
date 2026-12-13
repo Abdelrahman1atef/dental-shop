@@ -63,15 +63,18 @@ return new class extends Migration
         abort_unless($row !== null, 409, 'No document-type CHECK on '.$table.' mentions '.$probe.'.');
         $constraint = (string) $row->name;
         $clause = (string) $row->clause;
-        // MySQL stores a value in a CHECK clause as `_utf8mb4'value'`, so the introducer is part of what has to be
-        // matched; a pattern that expects a bare quote finds nothing and the assertion below then refuses the migration.
-        preg_match_all("/_?[a-z0-9]*'([a-z0-9_]+)'/i", $clause, $matches);
+        // The clause comes back as an expression, so its quotes can carry the escaping of one: unescape them before
+        // reading the values out, and match the charset introducer MySQL writes in front of each one (`_utf8mb4'x'`).
+        // Both shapes have to parse, because a migration that only understands one of them refuses itself on the other.
+        $readable = str_replace(["\\'", '\\\\'], ["'", '\\'], $clause);
+        preg_match_all("/_?[a-z0-9]*'([a-z0-9_]+)'/i", $readable, $matches);
         $types = array_values(array_unique($matches[1]));
         // The clause has to be the document-type list this migration expects, or the rewrite would replace something
         // else. The probe is a type that has been in the list since it was created, not one a later feature added:
         // asserting on a newer type would make this migration fail whenever an earlier one changed the list.
         abort_unless($clause !== '' && in_array($probe, $types, true), 409,
-            'The '.$constraint.' clause is not the document-type list this migration expects: found ['.implode(',', $types).'].');
+            'The '.$constraint.' clause is not the document-type list this migration expects. Found ['.implode(',', $types)
+            .'] in: '.$clause);
         abort_if(in_array(self::TYPE, $types, true) === $add, 409,
             'The '.$constraint.' clause already has the state this migration is trying to reach for '.self::TYPE.'.');
         $types = $add ? [...$types, self::TYPE] : array_values(array_diff($types, [self::TYPE]));
