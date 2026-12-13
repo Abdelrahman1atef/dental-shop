@@ -45,36 +45,17 @@ final class F08CodCollectionMySqlTest extends TestCase
         $this->assertSame('mysql', DB::getDriverName());
         $this->assertSame('dental_shop_test', DB::getDatabaseName());
         config(['app.key' => 'base64:'.base64_encode(str_repeat('k', 32)), 'cache.default' => 'array']);
+        // One transaction for the whole case, rolled back at the end: a fixture that leaves rows behind breaks the next
+        // test's bootstrap, and a shared database makes that a failure somewhere else entirely.
+        DB::beginTransaction();
         $this->fixture();
     }
 
     protected function tearDown(): void
     {
-        if ($this->adminId === '') {
-            // setUp skipped before it wrote anything (no MySQL profile), and tearDown still runs.
-            parent::tearDown();
-
-            return;
+        if ($this->adminId !== '') {
+            DB::rollBack();
         }
-        DB::transaction(function (): void {
-            DB::table('cod_collections')->where('shipment_id', $this->shipmentId)->delete();
-            DB::table('shipments')->where('id', $this->shipmentId)->delete();
-            DB::table('audit_events')->where('actor_admin_id', $this->adminId)->delete();
-            DB::table('idempotency_records')->where('actor_scope', 'admin:'.$this->adminId)->delete();
-            DB::table('document_evidence')->where('id', $this->evidenceId)->delete();
-            DB::table('orders')->where('id', $this->orderId)->delete();
-            DB::table('carts')->where('id', DB::table('orders')->where('id', $this->orderId)->value('cart_id'))->delete();
-            DB::table('customers')->where('id', DB::table('orders')->where('id', $this->orderId)->value('customer_id'))->delete();
-            DB::table('admin_sessions')->where('admin_user_id', $this->adminId)->delete();
-            DB::table('admin_role_assignments')->where('admin_user_id', $this->adminId)->delete();
-            if ($this->createdRole) {
-                // Only the role this fixture created: an owner role from the schema's own seeding belongs to the next
-                // test as much as to this one.
-                DB::table('admin_roles')->where('id', $this->roleId)->delete();
-            }
-            DB::table('admin_owner_bootstrap')->where('marker', 1)->delete();
-            DB::table('admin_users')->where('id', $this->adminId)->delete();
-        });
         parent::tearDown();
     }
 
