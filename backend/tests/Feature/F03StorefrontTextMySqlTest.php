@@ -246,7 +246,9 @@ final class F03StorefrontTextMySqlTest extends TestCase
         // The message has to say which characters, in his words, or he cannot act on it.
         self::assertStringContainsString('<', (string) $response->json('message'));
         self::assertStringContainsString('>', (string) $response->json('message'));
-        self::assertNull(DB::table('storefront_content')->where('locale', 'ar')->value('hero_title'));
+        // Nothing was stored: '' is what "nothing stored" looks like in the column, and the public read is
+        // what turns that into the default.
+        self::assertSame('', (string) DB::table('storefront_content')->where('locale', 'ar')->value('hero_title'));
     }
 
     public function test_a_stale_tag_refuses_a_content_write_and_too_many_trust_items_are_refused(): void
