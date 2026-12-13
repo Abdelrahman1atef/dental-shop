@@ -226,6 +226,29 @@ final class F02AdminSkuOptionAxesMySqlTest extends TestCase
         self::assertCount(20, $created->json('data.option_values'), 'Twenty axes is the boundary the media rows already use.');
     }
 
+    public function test_a_sku_pushed_past_twenty_axes_is_a_503_not_a_silent_list(): void
+    {
+        // The payload refuses a 21st axis, so the only way past it is a write that
+        // skips the API. The projection must say so rather than serve a longer list,
+        // which is what the bound is for.
+        $this->loginOwner();
+        $categoryId = $this->createCategory('Option axes over the bound');
+        $created = $this->exchange('POST', self::BASE.'/skus', $this->skuBody($categoryId, 'AXES-OVER-21'),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $publicId = (string) $created->json('data.id');
+        $this->trackSku($publicId);
+        $now = now();
+        for ($index = 0; $index < 21; $index++) {
+            DB::table('sku_option_values')->insert(['sku_id' => $this->skuIds[0],
+                'option_code' => sprintf('axis-%02d', $index), 'option_name_ar' => 'محور', 'option_name_en' => 'Axis',
+                'value_ar' => 'قيمة', 'value_en' => 'Value', 'sort_order' => $index, 'version' => 1,
+                'created_at' => $now, 'updated_at' => $now]);
+        }
+
+        $this->exchange('GET', self::BASE.'/skus/'.$publicId)->assertStatus(503);
+        $this->exchange('GET', self::BASE.'/skus')->assertStatus(503);
+    }
+
     public function test_a_second_row_for_the_same_axis_is_refused(): void
     {
         $this->loginOwner();

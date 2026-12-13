@@ -32,9 +32,10 @@ final class SeedPriceService
             $inserted = DB::table('idempotency_records')->insertOrIgnore(['actor_scope' => $scope,
                 'operation' => self::OPERATION, 'request_key' => $key, 'request_hash' => $hash,
                 'state' => 'processing', 'created_at' => now(), 'updated_at' => now()]);
+            // The row exists by construction: either this request inserted it, or the
+            // key was already there and the lock read below sees it.
             $idem = DB::table('idempotency_records')->where('actor_scope', $scope)->where('operation', self::OPERATION)
                 ->where('request_key', $key)->lockForUpdate()->first();
-            abort_unless($idem, 500);
             if (! hash_equals((string) $idem->request_hash, $hash)) {
                 $this->error(409, 'IDEMPOTENCY_CONFLICT');
             }
@@ -43,7 +44,10 @@ final class SeedPriceService
 
                 return ['body' => $saved['body'], 'status' => (int) $idem->response_status, 'etag' => $saved['etag']];
             }
-            if ($idem->state !== 'processing' || (int) $inserted !== 1) {
+            // A row that is not completed and was not inserted here is another request
+            // holding the same key right now: a row only ever moves from processing to
+            // completed, so there is no third state to test for.
+            if ((int) $inserted !== 1) {
                 $this->error(409, 'REQUEST_IN_PROGRESS');
             }
 

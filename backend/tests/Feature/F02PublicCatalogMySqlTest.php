@@ -98,6 +98,17 @@ final class F02PublicCatalogMySqlTest extends TestCase
         self::assertSame([0, 1, 1, 2], array_column($row['option_values'], 'sort_order'));
     }
 
+    public function test_a_sku_pushed_past_twenty_axes_is_a_503_here_too(): void
+    {
+        $category = $this->category('Over the axis bound', true);
+        $sku = $this->sku($category, ['name_en' => 'Over the bound', 'current_price' => '240.00']);
+        for ($index = 0; $index < 21; $index++) {
+            $this->optionAt($sku, sprintf('axis-%02d', $index), $index, 'Value');
+        }
+
+        $this->getJson(self::BASE.'/skus/'.$sku)->assertStatus(503);
+    }
+
     public function test_a_published_sku_carries_its_version_as_an_etag(): void
     {
         $category = $this->category('Visible', true);

@@ -116,6 +116,16 @@ final class F14SeedPriceMySqlTest extends TestCase
             ->where('subject_id', $this->skuIds[0])->count());
     }
 
+    public function test_an_unknown_sku_id_is_a_404(): void
+    {
+        $this->loginOwner();
+        $unknown = (string) Str::ulid();
+
+        $this->edit($unknown, '199.50', 'no such sku', (string) Str::uuid())
+            ->assertStatus(404);
+        self::assertSame(0, DB::table('audit_events')->where('event_type', 'seed_price.updated')->count());
+    }
+
     public function test_the_stale_and_the_missing_precondition_are_told_apart(): void
     {
         $this->loginOwner();

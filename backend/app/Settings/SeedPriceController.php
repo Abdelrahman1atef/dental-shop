@@ -2,7 +2,6 @@
 
 namespace App\Settings;
 
-use App\Identity\AdminIdentity;
 use App\Identity\IdentityInput;
 use App\Inventory\AdminReadBoundary;
 use App\Purchasing\PurchasingAuthorization;
@@ -37,16 +36,18 @@ final class SeedPriceController
         $this->jsonBoundary($request);
         $this->noQuery($request);
         $body = IdentityInput::read($request, 8192);
-        [$user] = $this->authorization->authorize($request, 'F14-API-043', self::WRITE);
-        // A pilot price is a customer-facing number: the permission alone does not
-        // make a staff account the owner. The settings writes follow the same rule.
-        abort_unless($this->identity()->owner($user), 403);
+        // A pilot price is a customer-facing number, so the permission alone does not
+        // make a staff account the owner: authorize()'s ownerOnly flag refuses it.
+        [$user] = $this->authorization->authorize($request, 'F14-API-043', self::WRITE, [], true);
 
         $etags = $request->headers->all('If-Match');
         if ($etags === []) {
             $this->error(428, 'PRECONDITION_REQUIRED');
         }
-        if (count($etags) !== 1 || ! is_string($etags[0]) || ! preg_match('/\A"sku-[A-Za-z0-9]{1,64}-v[0-9]{1,10}"\z/', $etags[0])) {
+        // The same tag validator the SKU write uses, so one form of tag is accepted
+        // everywhere and a tag the SKU endpoints would refuse is refused here too.
+        if (count($etags) !== 1 || ! is_string($etags[0])
+            || ! preg_match('/\A"sku-[0-9A-HJKMNP-TV-Z]{26}-v[1-9][0-9]*"\z/', $etags[0])) {
             $this->error(400, 'BAD_REQUEST');
         }
         $keys = $request->headers->all('Idempotency-Key');
@@ -81,11 +82,6 @@ final class SeedPriceController
     private function noQuery(Request $request): void
     {
         abort_unless($request->query->all() === [], 400);
-    }
-
-    private function identity(): AdminIdentity
-    {
-        return $this->authorization->identity();
     }
 
     private function error(int $status, string $code): never
