@@ -25,8 +25,12 @@ final class F14AdminSurfaceProductionTest extends TestCase
         self::assertTrue($probe['admin_picks_present']);
         self::assertFalse($probe['dev_login_present'], 'The dev login mints a session without a password; it stays testing-only.');
         // Registered is not guarded. The route table being present proves the panel exists; these prove it refuses.
-        self::assertSame(401, $probe['admin_status']['status'],
-            'An anonymous read of the admin identity surface must be refused as unauthenticated.');
+        // 404, not 401, and deliberately: the admin identity layer answers a request with no session as absent rather
+        // than as unauthenticated, so a stranger cannot tell the panel apart from a wrong address. What matters here is
+        // that it is refused at all - a route that answered 200 to an anonymous read would be the hole this case exists
+        // to catch.
+        self::assertSame(404, $probe['admin_status']['status'],
+            'An anonymous read of the admin identity surface must be refused, not answered.');
         self::assertSame(422, $probe['admin_login_status']['status'],
             'A login body that does not parse is a validation refusal, not an authentication one.');
         self::assertSame(200, $probe['health_status']['status'], 'The application itself stays up.');
