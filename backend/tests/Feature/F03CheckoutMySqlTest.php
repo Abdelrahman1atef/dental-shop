@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Identity\Customer\CustomerFirebaseAuth;
 use App\Identity\Customer\FirebasePrincipal;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -350,6 +351,29 @@ final class F03CheckoutMySqlTest extends TestCase
         $audit = json_decode((string) DB::table('audit_events')->where('event_type', 'orders.cancelled_by_customer')
             ->value('safe_metadata'), true, flags: JSON_THROW_ON_ERROR);
         self::assertTrue($audit['stock_released']);
+    }
+
+    public function test_an_online_hold_expires_in_the_fifteen_minutes_the_decision_names(): void
+    {
+        // Nothing else in the suite reads `expires_at`, so without this a change back to a day would stay green:
+        // DR-GAP14-COD-001 decides fifteen minutes for the online payment reservation and forbids inventing a
+        // substitute deadline, and this is the assertion that holds it.
+        $orderId = $this->transferOrder();
+
+        $expires = DB::table('reservations')->where('order_id', $orderId)->value('expires_at');
+        self::assertNotNull($expires, 'an online hold must carry the window it lapses on');
+        $placedAt = Carbon::parse((string) DB::table('orders')->where('id', $orderId)->value('created_at'));
+        self::assertEqualsWithDelta(15.0, (float) $placedAt->diffInMinutes(Carbon::parse((string) $expires), false),
+            1.0, 'the online hold is fifteen minutes from placement');
+    }
+
+    public function test_a_cash_hold_carries_no_timer(): void
+    {
+        // Cash reserves at confirmation and is released by a cancel, a delivery failure or a return, never by a clock.
+        $this->cartWith(['quantity' => 1]);
+        $orderId = (string) $this->place($this->quote())->assertStatus(201)->json('data.order.id');
+
+        self::assertNull(DB::table('reservations')->where('order_id', $orderId)->value('expires_at'));
     }
 
     public function test_a_transfer_order_takes_one_screenshot(): void
