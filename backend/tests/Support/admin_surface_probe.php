@@ -15,7 +15,8 @@ $kernel->bootstrap();
 // Every admin route, by uri, so the probe can say whether the surface exists in this environment at all.
 $adminUris = [];
 foreach ($app->make('router')->getRoutes()->getRoutes() as $route) {
-    if (str_starts_with($route->uri(), 'api/v1/admin')) {
+    // The closed-surface catch-all is not part of the surface: it is what answers when there is no surface.
+    if (str_starts_with($route->uri(), 'api/v1/admin') && $route->uri() !== 'api/v1/admin/{any?}') {
         $adminUris[] = $route->uri();
     }
 }
