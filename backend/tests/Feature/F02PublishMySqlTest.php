@@ -225,19 +225,18 @@ final class F02PublishMySqlTest extends TestCase
             ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(), 'HTTP_IF_MATCH' => '"sku-'.$sku.'-v1"'])->assertOk();
         self::assertSame('120.00', (string) DB::table('skus')->where('public_id', $sku)->value('current_price'));
 
-        // A catalogue edit cannot carry a price at all, and on a published SKU it is refused before
-        // the body is read, so the field has no way in from either side.
+        // A catalogue edit cannot carry a price at all: the field is not one of the operation's fields,
+        // so it is refused as a validation error on a draft and on a published SKU alike, before any
+        // state rule gets a say. Either way the price has no way out from this side.
         // No Idempotency-Key on either call: F02-API-014 is not an idempotent operation and refuses the
         // header outright, which would answer 400 and hide the field refusal this test is about.
-        $draft = $this->sku('draft', '50.00');
-        $this->exchange('PATCH', self::BASE.'/skus/'.$draft, ['current_price' => null],
-            ['HTTP_IF_MATCH' => '"sku-'.$draft.'-v1"'])
-            ->assertStatus(422);
-        self::assertSame('50.00', (string) DB::table('skus')->where('public_id', $draft)->value('current_price'));
-        $this->exchange('PATCH', self::BASE.'/skus/'.$sku, ['current_price' => null],
-            ['HTTP_IF_MATCH' => '"sku-'.$sku.'-v2"'])
-            ->assertStatus(409)->assertJsonPath('code', 'INVALID_STATE_TRANSITION');
-        self::assertSame('120.00', (string) DB::table('skus')->where('public_id', $sku)->value('current_price'));
+        foreach ([['draft', '50.00', 'v1'], ['published', '120.00', 'v2']] as [$state, $price, $version]) {
+            $row = $state === 'draft' ? $this->sku('draft', '50.00') : $sku;
+            $this->exchange('PATCH', self::BASE.'/skus/'.$row, ['current_price' => null],
+                ['HTTP_IF_MATCH' => '"sku-'.$row.'-'.$version.'"'])->assertStatus(422);
+            self::assertSame($price, (string) DB::table('skus')->where('public_id', $row)->value('current_price'),
+                'the '.$state.' row kept the price it had');
+        }
     }
 
     public function test_a_draft_without_a_price_cannot_reach_review(): void
