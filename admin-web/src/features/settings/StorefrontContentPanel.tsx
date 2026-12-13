@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
-import type { PaymentOption } from "./settingsApi";
+import { settingsApi, type PaymentOption } from "./settingsApi";
 
 /**
  * The storefront's words, edited from here: hero, trust strip, top bar, footer.
@@ -492,6 +492,50 @@ export function StorefrontContentPanel({
     }
   };
 
+  /**
+   * Stages a QR and puts its id on the option, without saving: the file goes through the evidence
+   * pipeline, and the settings write is still his own action, so a picture he picked and then
+   * thought better of never reaches the shop.
+   */
+  const stageQr = async (option: PaymentOption, file: File) => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    setStatus(null);
+    try {
+      const staged = await settingsApi.stagePaymentQr(
+        file,
+        crypto.randomUUID(),
+      );
+      edit((current) => ({
+        ...current,
+        paymentOptions: current.paymentOptions.map((row) =>
+          row.code === option.code
+            ? {
+                ...row,
+                qr_evidence_id: staged.body.data.id,
+                qr: {
+                  mime_type:
+                    file.type === "image/jpeg" ? "image/jpeg" : "image/png",
+                  base64: "",
+                },
+              }
+            : row,
+        ),
+      }));
+      setStatus(
+        t(
+          "QR uploaded. Save the option to show it to customers.",
+          "تم رفع الصورة. احفظ الطريقة لتظهر للعملاء.",
+        ),
+      );
+    } catch (failure) {
+      setError(conflict(failure, t, "QR"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const saveOption = async (option: PaymentOption) => {
     if (etag === "" || busy) return;
     setBusy(true);
@@ -733,6 +777,72 @@ export function StorefrontContentPanel({
                     }
                   />
                 </label>
+                <label className="admin-field">
+                  <span>{t("Link", "الرابط")}</span>
+                  <input
+                    value={option.link ?? ""}
+                    maxLength={500}
+                    inputMode="url"
+                    onChange={(event) =>
+                      edit((current) => ({
+                        ...current,
+                        paymentOptions: current.paymentOptions.map((row) =>
+                          row.code === option.code
+                            ? {
+                                ...row,
+                                link:
+                                  event.target.value.trim() === ""
+                                    ? null
+                                    : event.target.value,
+                              }
+                            : row,
+                        ),
+                      }))
+                    }
+                  />
+                </label>
+                <div className="admin-field">
+                  <span>{t("QR image", "صورة رمز الاستجابة")}</span>
+                  {option.qr === undefined ? (
+                    <p className="admin-hint">
+                      {t("No QR on this option.", "لا توجد صورة لهذه الطريقة.")}
+                    </p>
+                  ) : (
+                    <img
+                      className="admin-qr"
+                      alt={t("The current QR", "الصورة الحالية")}
+                      src={`data:${option.qr.mime_type};base64,${option.qr.base64}`}
+                    />
+                  )}
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg"
+                    aria-label={t("Upload a QR image", "ارفع صورة الرمز")}
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      if (file !== undefined) void stageQr(option, file);
+                    }}
+                  />
+                  {option.qr !== undefined && (
+                    <button
+                      type="button"
+                      className="button-secondary"
+                      disabled={busy}
+                      onClick={() =>
+                        edit((current) => ({
+                          ...current,
+                          paymentOptions: current.paymentOptions.map((row) =>
+                            row.code === option.code
+                              ? { ...row, qr_evidence_id: null, qr: undefined }
+                              : row,
+                          ),
+                        }))
+                      }
+                    >
+                      {t("Remove the QR", "إزالة الصورة")}
+                    </button>
+                  )}
+                </div>
                 <label>
                   <input
                     type="checkbox"

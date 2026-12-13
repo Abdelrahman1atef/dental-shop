@@ -148,6 +148,10 @@ export const storefrontContentTransport: ContentTransport = {
           instructions: option.instructions,
           is_enabled: option.is_enabled,
           sort_order: option.sort_order,
+          // Both are sent on every save, so an explicit null is what clears one: an absent key
+          // means "keep what is stored", which is the opposite of what the button did.
+          link: option.link,
+          qr_evidence_id: option.qr_evidence_id,
         },
       },
       etag,

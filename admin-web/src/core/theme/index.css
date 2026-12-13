@@ -248,6 +248,19 @@ textarea:focus-visible {
   min-height: 96px;
   resize: vertical;
 }
+/*
+ * The QR he uploads, shown at the size a phone camera reads it from: a picture scaled to a
+ * thumbnail is one he cannot check before saving.
+ */
+.admin-qr {
+  display: block;
+  width: 160px;
+  height: 160px;
+  border: 1px solid var(--ui-border);
+  border-radius: 9px;
+  object-fit: contain;
+  background: #fff;
+}
 .admin-content input:not([type="checkbox"]),
 .admin-content select,
 .admin-content textarea {

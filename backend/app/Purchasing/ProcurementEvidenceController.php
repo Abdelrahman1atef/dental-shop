@@ -17,7 +17,10 @@ use Symfony\Component\HttpFoundation\Response;
 final class ProcurementEvidenceController
 {
     private const TYPES = ['distributor_terms', 'quote_terms', 'quote_quality', 'po_line_source', 'po_owner_decision', 'po_commitment',
-        'receipt_source_document', 'qc_inspection_record', 'lot_hold_reason', 'landed_cost_document'];
+        'receipt_source_document', 'qc_inspection_record', 'lot_hold_reason', 'landed_cost_document', 'payment_qr'];
+
+    /** The two types a phone camera reads. Anything else is not a QR, whatever it is called. */
+    private const QR_MIMES = ['image/png', 'image/jpeg'];
 
     public function __construct(
         private readonly PurchasingAuthorization $authorization,
@@ -43,6 +46,12 @@ final class ProcurementEvidenceController
         $prepared = $this->uploads->prepare($file, 'evidence', false);
         if (str_starts_with($prepared->mimeType, 'image/') && (int) $prepared->byteSize > 5 * 1024 * 1024) {
             abort(413);
+        }
+        if ($type === 'payment_qr' && ! in_array($prepared->mimeType, self::QR_MIMES, true)) {
+            // A QR is drawn by the buyer's phone, so it is an image or it is nothing. The pipeline
+            // would store a PDF happily, the id would attach, and the storefront read would decode
+            // nothing and show no QR at all while the panel said it had been uploaded.
+            throw ValidationException::withMessages(['file' => [__('api.VALIDATION_ERROR')]]);
         }
         $normalized = ['document_type' => $type, 'sha256' => $prepared->sha256,
             'mime_type' => $prepared->mimeType, 'byte_size' => (string) $prepared->byteSize];
@@ -248,6 +257,23 @@ final class ProcurementEvidenceController
     /** Resolve type from trusted persisted evidence before returning metadata or protected bytes. */
     private function authorizeType(Request $request, string $operation, string $type, ?string $parentRead = null): array
     {
+        if ($type === 'payment_qr') {
+            // The shop's payment QR is a settings value, not procurement evidence. It is staged here
+            // because this is the pipeline that already carries a document into the evidence table,
+            // and it is authorized exactly as F14-API-042 is: the same permission, the same operation,
+            // and the same owner check the settings write makes after it. A staff role holding the
+            // permission is not the owner, and the picture the buyer pays from is the owner's.
+            //
+            // This returns before the purchasing path on purpose: that path would have asked for a
+            // purchasing grant and finance MFA, which the person who owns the shop does not hold, so
+            // the owner could not have changed his own QR. It also sits before the F06 branch below,
+            // which refuses the owner outright for receipt evidence, because a QR is not a receipt.
+            [$user, $session] = $this->authorization->authorize($request, 'F14-API-042',
+                ['PERM-F03-STOREFRONT-TEXT-WRITE']);
+            abort_unless($this->identity()->owner($user), 403);
+
+            return [$user, $session];
+        }
         $permissions = match ($type) {
             'distributor_terms','quote_terms','quote_quality' => ['PERM-05'],
             'po_line_source' => ['PERM-06'],

@@ -3260,7 +3260,7 @@
       "method": "POST",
       "path": "/admin/procurement-evidence/staging",
       "flags": "F; I",
-      "request": "`multipart {file:binary,document_type:enum(distributor_terms,quote_terms,quote_quality,po_line_source,po_owner_decision,po_commitment,receipt_source_document,qc_inspection_record,lot_hold_reason,landed_cost_document)}` + `Idempotency-Key:uuid`",
+      "request": "`multipart {file:binary,document_type:enum(distributor_terms,quote_terms,quote_quality,po_line_source,po_owner_decision,po_commitment,receipt_source_document,qc_inspection_record,lot_hold_reason,landed_cost_document,payment_qr)}` + `Idempotency-Key:uuid`",
       "response": "`StagingEvidenceReceipt` — 201",
       "guardsAndTraceability": "PERM-05 plus exact operation capability and current finance MFA; actor/session-bound private typed stage; corrected D-F14-PROC-01/02; DEP-017 open; F06 typed extension uses exact same-role F06 parent and evidence-stage grants, session binding and expiry",
       "sourceLine": 215,
