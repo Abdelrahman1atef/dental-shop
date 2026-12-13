@@ -54,14 +54,14 @@ return new class extends Migration
         // reading the values out, and match the charset introducer MySQL writes in front of each one (`_utf8mb4'x'`).
         // Both shapes have to parse, because a migration that only understands one of them refuses itself on the other.
         $readable = str_replace(["\\'", '\\\\'], ["'", '\\'], $clause);
-        // Every quoted literal, whatever it contains: a hyphenated or dotted type would not match the narrower pattern
-        // below, and a value that quietly fails to parse is a value the rewrite deletes from the CHECK.
-        $quoted = preg_match_all("/'([^']*)'/", $readable);
-        preg_match_all("/'([^']+)'/", $readable, $matches);
-        if (count($matches[1]) !== $quoted) {
-            throw new LogicException('The '.$constraint.' clause has '.$quoted.' quoted values but '
-                .count($matches[1]).' parsed as types: '.$clause);
+        // Refuse a different expression, even if it contains all of the expected literals.
+        // MySQL wraps the clause once and can put a character set introducer before each literal.
+        $literal = "(?:_[a-z0-9]+)?'[a-z_]+'";
+        $shape = '/\A(?:\(\s*)?`?document_type`?\s+IN\s*\(\s*'.$literal.'(?:\s*,\s*'.$literal.')*\s*\)(?:\s*\))?\z/i';
+        if (preg_match($shape, $readable) !== 1) {
+            throw new LogicException('The '.$constraint.' CHECK is not a plain document-type IN list.');
         }
+        preg_match_all("/'([a-z_]+)'/", $readable, $matches);
         $types = array_values(array_unique($matches[1]));
         // The clause has to be the document-type list this migration expects, or the rewrite would replace something
         // else. The probe is a type that has been in the list since it was created, not one a later feature added:

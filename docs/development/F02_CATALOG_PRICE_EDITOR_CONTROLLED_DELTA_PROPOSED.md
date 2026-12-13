@@ -14,7 +14,7 @@ Use a dedicated price-only PATCH on the SKU, linked from the catalogue rather th
 
 ## Cost basis
 
-The owner records a six-decimal EGP unit cost against an existing receipt line and session-bound evidence of type `receipt_pricing_cost`, using the private staging operation. Revisions append; no overwrite, posting, derivation from a PO unit price or deriving a unit cost from an F07 document amount. No supplier action. For batch SKUs, weight current approved costs by released quantity minus reservations on unblocked, unexpired lots. A positive-weight lot with no approved cost makes the basis unavailable. For untracked SKUs, use the cumulative approved-receipt average, weighted by received quantity, counting one current approved version per receipt. This is a pricing input, not perpetual moving-average inventory accounting. No tracking conversion. Compare exact weighted numerator and denominator; display rounding cannot create or remove a warning.
+The owner records a six-decimal EGP unit cost against an existing receipt line and session-bound evidence of type `receipt_pricing_cost`, using the private staging operation. Revisions append; no overwrite, posting, derivation from a PO unit price or deriving a unit cost from an F07 document amount. No supplier action. For batch SKUs, weight current approved costs by released quantity minus reservations on unblocked, unexpired lots. A positive-weight lot with no approved cost makes the basis unavailable. For untracked SKUs, use the cumulative approved-receipt average, weighted by received quantity, counting one current approved version per receipt line. An untracked receipt line without a recorded cost makes the whole basis unavailable; never show the costed subset as a complete average. This is a pricing input, not perpetual moving-average inventory accounting. No tracking conversion. Compare exact weighted numerator and denominator; display rounding cannot create or remove a warning.
 
 ## Tests and demonstration
 
@@ -33,3 +33,29 @@ Separate decisions: F06 receipt/QC access and the DEP-014 owner-authored PO exce
 The historical F14 route has no live writer after this change; the existing seed marker and historical audit stay. F02-031 uses the SKU tag and the exact owner operation/permission. F02-032 requires the exact owner operation/permission and F06-005 in that same role, before mutation or replay. Its validator is `"receipt-cost-{id}-v{version}"` and version zero means no cost recorded. Receipt detail exposes the validator and amount only to the same owner scope. The private evidence staging operation F14-034 requires the same parent grants for this type. No new generic evidence read access.
 
 Compare-at is only projected on an applicable SKU when strictly above its selling price. A product card gets it only for a one-variant product; a multi-variant card does not imply a group-wide previous price. The selected variant can show its own prior comparison on the detail page. No Flutter code changes.
+
+## Physical schema (effective S01 overlay)
+
+```sql
+ALTER TABLE skus
+  ADD compare_at_price DECIMAL(14,2) NULL,
+  ADD CONSTRAINT sku_compare_at_nonnegative CHECK (compare_at_price >= 0);
+
+CREATE TABLE receipt_pricing_costs (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  receipt_line_id BIGINT UNSIGNED NOT NULL,
+  version INT UNSIGNED NOT NULL,
+  unit_cost DECIMAL(18,6) NOT NULL,
+  evidence_id BIGINT UNSIGNED NOT NULL,
+  recorded_by BIGINT UNSIGNED NOT NULL,
+  reason VARCHAR(200) NOT NULL,
+  created_at DATETIME(6) NOT NULL,
+  UNIQUE KEY receipt_pricing_costs_line_version (receipt_line_id,version),
+  FOREIGN KEY (receipt_line_id) REFERENCES receipt_lines(id) ON DELETE RESTRICT,
+  FOREIGN KEY (evidence_id) REFERENCES document_evidence(id) ON DELETE RESTRICT,
+  FOREIGN KEY (recorded_by) REFERENCES admin_users(id) ON DELETE RESTRICT,
+  CHECK (unit_cost >= 0 AND version >= 1 AND reason <> '')
+) ENGINE=InnoDB;
+```
+
+A null compare-at value means none. Each append-only receipt cost version is per receipt line and currency is EGP by contract. The staging and document CHECKs each add `receipt_pricing_cost` to their existing IN list. No ledger table, production migration permission, checkout amount or historical order snapshot changes.

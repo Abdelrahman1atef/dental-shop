@@ -52,13 +52,13 @@ final class ReceiptCostBasis
         $rows = DB::table('receipt_lines as line')->join('purchase_order_lines as po_line', 'po_line.id', '=', 'line.po_line_id')
             ->where('po_line.sku_id', $skuId)->whereNull('line.lot_id')->select('line.received_qty')
             ->selectSub(self::currentCost(), 'unit_cost')->cursor();
-        $approved = (static function () use ($rows): \Generator {
-            foreach ($rows as $row) {
-                if ($row->unit_cost !== null) {
-                    yield ['cost' => (string) $row->unit_cost, 'quantity' => (int) $row->received_qty];
-                }
+        $approved = [];
+        foreach ($rows as $row) {
+            if ($row->unit_cost === null) {
+                return null;
             }
-        })();
+            $approved[] = ['cost' => (string) $row->unit_cost, 'quantity' => (int) $row->received_qty];
+        }
 
         return AdvisoryUnitCost::fromApprovedRows($approved);
     }

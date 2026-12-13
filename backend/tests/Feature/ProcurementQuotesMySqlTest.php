@@ -922,15 +922,18 @@ final class ProcurementQuotesMySqlTest extends TestCase
             'source_document_id' => $stage('receipt_source_document'), 'received_at' => now('UTC')->subSecond()->format('Y-m-d\TH:i:s\Z'),
             'items' => [['po_line_id' => $poLineId, 'received_qty' => 2]]],
             ['HTTP_IF_MATCH' => $po->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $sku = DB::table('skus')->where('id', $skuId)->first();
+        $pricePath = self::BASE.'/skus/'.$sku->public_id.'/price';
+        $partial = $this->exchange('PATCH', $pricePath, ['price' => '100.00', 'compare_at_price' => null],
+            ['HTTP_IF_MATCH' => '"sku-'.$sku->public_id.'-v'.$sku->version.'"', 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertOk()
+            ->assertJsonPath('data.cost_basis.unit_cost', null)->assertJsonPath('data.cost_basis.below_cost', false);
         $secondLine = (string) $second->json('data.items.0.id');
         $this->exchange('PATCH', self::BASE.'/receipt-lines/'.$secondLine.'/pricing-cost', ['unit_cost' => '115.500000',
             'evidence_id' => $stage('receipt_pricing_cost'), 'reason' => 'Synthetic second receipt'], [
                 'HTTP_IF_MATCH' => '"receipt-cost-'.$secondLine.'-v0"', 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid(),
             ])->assertOk();
         // Current versions only: (3 * 140.50 + 2 * 115.50) / 5 = 130.50 EGP.
-        $sku = DB::table('skus')->where('id', $skuId)->first();
-        $pricePath = self::BASE.'/skus/'.$sku->public_id.'/price';
-        $tag = '"sku-'.$sku->public_id.'-v'.$sku->version.'"';
+        $tag = $partial->headers->get('ETag');
         $price = $this->exchange('PATCH', $pricePath, ['price' => '130.49', 'compare_at_price' => '150.00', 'reason' => 'Synthetic price'],
             ['HTTP_IF_MATCH' => $tag, 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertOk()
             ->assertJsonPath('data.cost_basis.method', 'cumulative_approved_receipts')->assertJsonPath('data.cost_basis.unit_cost', '130.500000')
