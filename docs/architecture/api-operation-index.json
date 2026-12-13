@@ -566,7 +566,7 @@
       "flags": "C&#124;G; I,V",
       "request": "`{quantity:qty,assent?:bool}`",
       "response": "`Cart` — 200",
-      "guardsAndTraceability": "active own cart; absolute quantity not increment; eligibility/availability indicative; check V; `assent` accepts the current price of a line whose price moved since it was added, and without it such a line comes back `requires_assent` and is not re-priced; FR-ORD-007; PERM-02",
+      "guardsAndTraceability": "active own cart; absolute quantity not increment; unpublished or unpriced SKU returns 409 (`SKU_NOT_PUBLISHED` or `SKU_UNPRICED`) without changing the cart; eligibility/stock availability indicative; check V; `assent` accepts the current price of a line whose price moved since it was added, and without it such a line comes back `requires_assent` and is not re-priced; FR-ORD-007; PERM-02",
       "sourceLine": 315
     },
     {

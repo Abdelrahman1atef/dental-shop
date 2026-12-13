@@ -100,9 +100,11 @@ final class F03CartMySqlTest extends TestCase
         // have reported, and the cart is left as it was.
         $this->post('/api/v1/cart', [], $this->headers());
         $sku = $this->seededSku(published: false);
-        $refused = $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 1], $this->headers(['HTTP_IF_MATCH' => $this->tag()]));
+        $tag = $this->tag();
+        $refused = $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 1], $this->headers(['HTTP_IF_MATCH' => $tag]));
         $refused->assertStatus(409);
         self::assertSame('SKU_NOT_PUBLISHED', $refused->json('code'));
+        self::assertSame($tag, $this->tag());
         self::assertSame(0, DB::table('cart_lines')->count());
         self::assertSame([], $this->get('/api/v1/cart', $this->headers())->json('data.items'));
     }

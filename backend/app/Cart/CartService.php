@@ -136,7 +136,8 @@ final class CartService
             ->header('Cache-Control', 'no-store'));
     }
 
-    private function lockedCart(CartOwner $owner, string $etag): object    {
+    private function lockedCart(CartOwner $owner, string $etag): object
+    {
         if ($owner->isGuest() === false) {
             DB::table('customers')->where('id', $owner->customerId)->lockForUpdate()->first();
         }
