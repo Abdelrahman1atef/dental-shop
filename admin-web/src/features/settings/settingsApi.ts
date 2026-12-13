@@ -95,6 +95,32 @@ export const deliveryCoveragePatch = z.strictObject({
   ),
 });
 
+/**
+ * F14-API-037/038, the tax line recorded by hand.
+ *
+ * Nothing computes with it: the owner writes a label, a rate and a note, and the
+ * shop shows them. The computed-tax keys (`tax_amount`, `tax_rate_applied`, ...)
+ * are refused by the API, so this schema has no place to put them.
+ */
+const taxSetting = z.object({
+  label: z.string().min(1).max(80),
+  rate_percent: z.string().max(8).nullable(),
+  note: z.string().max(500).nullable(),
+  recorded_manually: z.literal(true),
+  version: z.int().min(1),
+  updated_at: z.iso.datetime().nullable(),
+});
+const taxPatch = z.strictObject({
+  label: z.string().trim().min(1).max(80),
+  // A percentage, at most two decimals and at most 100, or nothing at all.
+  rate_percent: z
+    .string()
+    .regex(/^(?:0|[1-9]\d{0,2})(?:\.\d{1,2})?$/)
+    .nullable(),
+  note: z.string().max(500).nullable(),
+});
+export type TaxSetting = z.infer<typeof taxSetting>;
+
 export const settingsApi = {
   storefrontText: (signal?: AbortSignal) =>
     api.get("/admin/settings/storefront-text", success(storefrontText), {
@@ -122,6 +148,14 @@ export const settingsApi = {
       success(storefrontText),
       { body: paymentOptionPatch.parse(body), idempotencyKey: key, ifMatch },
     ),
+  tax: (signal?: AbortSignal) =>
+    api.get("/admin/settings/tax", success(taxSetting), { signal }),
+  updateTax: (body: z.input<typeof taxPatch>, ifMatch: string, key: string) =>
+    api.mutate("PATCH", "/admin/settings/tax", success(taxSetting), {
+      body: taxPatch.parse(body),
+      idempotencyKey: key,
+      ifMatch,
+    }),
   deliveryCoverage: (signal?: AbortSignal) =>
     api.get("/admin/delivery-coverage", success(deliveryCoverage), { signal }),
   updateDeliveryCoverage: (
