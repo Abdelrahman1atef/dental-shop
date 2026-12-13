@@ -5,10 +5,29 @@ use App\Identity\AdminIdentity;
 use App\Identity\IdentityRetention;
 use App\Orders\ExpiredHoldRelease;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('identity:bootstrap-owner', function (AdminIdentity $identity): int {
-    $identity->ensureSynthetic();
+    // Provisioning is the one console command that has to work on a real deployment, because a fresh shop has no owner
+    // and the panel cannot be entered without one. It is allowed outside the test runner only when the admin surface is
+    // configured, and it refuses when the database it is pointed at is the test database: provisioning a live owner into
+    // a test schema, or a test owner into a live one, is the mistake this check exists to stop. Everything else stays
+    // strict on the synthetic guard.
+    if (app()->environment('testing')) {
+        $identity->ensureSynthetic();
+    } else {
+        if (! config('admin_identity.enabled')) {
+            $this->error('Admin identity is not configured, so there is no panel to provision an owner for.');
+
+            return 1;
+        }
+        if (DB::getDatabaseName() === 'dental_shop_test') {
+            $this->error('This command refuses to provision an owner into the test database outside the test runner.');
+
+            return 1;
+        }
+    }
     if (! $this->input->isInteractive()) {
         $this->error('Owner provisioning requires an interactive terminal.');
 
@@ -24,6 +43,10 @@ Artisan::command('identity:bootstrap-owner', function (AdminIdentity $identity):
 
         return 1;
     }
+    // Said before anything is written: the owner's name, the role it receives, and the surface it unlocks.
+    $this->line('About to create the owner account '.$username.' ('.$name.') on database '
+        .DB::getDatabaseName().' with the owner role and the admin surface it carries.');
+    $this->line('No other account is changed. The password is not echoed back.');
     try {
         $identity->bootstrap((string) $username, (string) $name, $password);
     } catch (Throwable) {

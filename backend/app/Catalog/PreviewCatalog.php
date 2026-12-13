@@ -211,7 +211,7 @@ final class PreviewCatalog
         // The same guard every other preview tool uses, called here as well so the seed cannot write demo stock into a
         // shop nobody marked synthetic, whatever calls it next. It refuses anything but the isolated test database on
         // loopback or the dedicated owner-preview database, and it runs before a single row is written.
-        app(AdminIdentity::class)->ensureReachable();
+        app(AdminIdentity::class)->ensureSynthetic();
         $now = now();
         $created = ['categories' => 0, 'products' => 0, 'skus' => 0, 'images' => 0, 'stock_rows' => 0, 'existing' => 0];
         $categories = [];

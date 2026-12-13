@@ -22,11 +22,11 @@ final class AuditIdentityFailures
      * and an owner is exactly what these operations exist to create. Everything else is asked the question once, here,
      * before its controller runs.
      */
-    private const PRE_OWNER = ['login'];
+    private const PRE_OWNER = ['F14-API-001'];
 
     public function handle(Request $request, Closure $next): Response
     {
-        if (! in_array($request->route()?->getActionMethod(), self::PRE_OWNER, true)) {
+        if (! in_array($request->route()?->getName(), self::PRE_OWNER, true)) {
             $this->identity->ensureReachable();
         }
         try {
