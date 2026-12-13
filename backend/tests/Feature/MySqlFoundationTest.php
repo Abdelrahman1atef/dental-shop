@@ -3,8 +3,11 @@
 namespace Tests\Feature;
 
 use App\Identity\AdminIdentity;
+use App\Purchasing\ProcurementEvidenceController;
+use Illuminate\Support\Facades\DB;
 use PDO;
 use PDOException;
+use ReflectionClass;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\TestCase;
 
@@ -49,6 +52,48 @@ final class MySqlFoundationTest extends TestCase
                 $this->assertTrue(true);
             }
         }
+    }
+
+    public function test_procurement_controller_admitted_evidence_types_are_allowed_by_both_live_checks(): void
+    {
+        if (getenv('DENTAL_MYSQL_TEST') !== '1') {
+            $this->markTestSkipped('Enable the isolated local MySQL test service first.');
+        }
+        app(AdminIdentity::class)->ensureSynthetic();
+        $types = (new ReflectionClass(ProcurementEvidenceController::class))->getConstant('TYPES');
+        self::assertIsArray($types);
+        self::assertNotEmpty($types);
+        self::assertSame(array_values(array_unique($types)), $types);
+
+        foreach (['procurement_evidence_staging', 'document_evidence'] as $table) {
+            $checks = DB::select('SELECT tc.CONSTRAINT_NAME AS name, cc.CHECK_CLAUSE AS clause
+                FROM information_schema.TABLE_CONSTRAINTS tc
+                JOIN information_schema.CHECK_CONSTRAINTS cc ON cc.CONSTRAINT_SCHEMA = tc.CONSTRAINT_SCHEMA
+                  AND cc.CONSTRAINT_NAME = tc.CONSTRAINT_NAME
+                WHERE tc.TABLE_SCHEMA = DATABASE() AND tc.TABLE_NAME = ? AND tc.CONSTRAINT_TYPE = \'CHECK\'
+                  AND cc.CHECK_CLAUSE LIKE ?', [$table, '%distributor_terms%']);
+            self::assertCount(1, $checks, 'Expected exactly one document-type allowlist on '.$table.'.');
+            self::assertSame([], self::missingEvidenceTypes($types, $checks[0]->clause),
+                $table.'.'.$checks[0]->name.' must admit every document type accepted by the real upload controller.');
+        }
+    }
+
+    public function test_evidence_check_comparison_detects_a_staging_type_lost_in_a_rewrite(): void
+    {
+        $clause = "(document_type in (_utf8mb4'distributor_terms',_utf8mb4'landed_cost_document',_utf8mb4'payment_qr'))";
+        self::assertSame(['receipt_source_document', 'qc_inspection_record'], self::missingEvidenceTypes(
+            ['distributor_terms', 'receipt_source_document', 'qc_inspection_record', 'payment_qr'], $clause));
+        // Other writers can have additional schema types, so equality would reject valid migrations.
+        self::assertSame([], self::missingEvidenceTypes(['distributor_terms', 'payment_qr'], $clause));
+    }
+
+    private static function missingEvidenceTypes(array $types, string $clause): array
+    {
+        $readable = str_replace(["\\'", '\\\\'], ["'", '\\'], $clause);
+        preg_match_all("/'([^']+)'/", $readable, $matches);
+        self::assertNotEmpty($matches[1], 'No SQL string literals found in the document-type CHECK.');
+
+        return array_values(array_diff($types, $matches[1]));
     }
 
     public function test_isolated_mysql_database_and_independent_connections(): void
