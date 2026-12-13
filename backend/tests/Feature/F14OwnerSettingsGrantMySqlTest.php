@@ -115,12 +115,17 @@ final class F14OwnerSettingsGrantMySqlTest extends TestCase
 
         [$first, $second] = $this->twoPublishedSkus();
 
-        $saved = $this->savePopular($etag, 'manual', [$second, $first]);
-        // A 500 here is a bug in the write, and the handler's body says only "unexpected
-        // error": the exception itself is what names the fault, so it is raised instead of
-        // answered. The expected refusals below are the handler's own, so they run after it
-        // is switched back on.
-        self::assertSame(200, $saved->status(), $this->unexpected($saved));
+        // The handler's body for a 500 says only "unexpected error", so the exception is
+        // raised here instead of answered: its class and line are what name the fault. The
+        // refusals expected further down are the handler's own, so it is switched back on
+        // before them.
+        $this->withoutExceptionHandling();
+        try {
+            $saved = $this->savePopular($etag, 'manual', [$second, $first]);
+        } finally {
+            $this->withExceptionHandling();
+        }
+        $saved->assertOk();
         self::assertSame('manual', $saved->json('data.popular.mode'));
         self::assertSame([$second['sku_public_id'], $first['sku_public_id']],
             array_column($saved->json('data.popular.skus'), 'sku_public_id'),
@@ -184,9 +189,14 @@ final class F14OwnerSettingsGrantMySqlTest extends TestCase
         $etag = (string) $this->exchange('GET', self::BASE.'/settings/storefront-text')->assertOk()
             ->headers->get('ETag');
 
-        $saved = $this->savePopular($etag, 'manual',
-            [['sku_public_id' => $sku['sku_public_id'], 'sku_code' => $sku['sku_code']]]);
-        self::assertSame(200, $saved->status(), $this->unexpected($saved));
+        $this->withoutExceptionHandling();
+        try {
+            $saved = $this->savePopular($etag, 'manual',
+                [['sku_public_id' => $sku['sku_public_id'], 'sku_code' => $sku['sku_code']]]);
+        } finally {
+            $this->withExceptionHandling();
+        }
+        $saved->assertOk();
         self::assertSame('sold_out', $saved->json('data.popular.skus.0.state'));
 
         DB::table('stock_balances')->where('sku_id', $sku['id'])->whereNull('lot_id')
@@ -214,23 +224,6 @@ final class F14OwnerSettingsGrantMySqlTest extends TestCase
             'reserved_qty' => 0, 'version' => 1]);
 
         return ['sku_public_id' => $publicId, 'sku_code' => $code, 'id' => $id];
-    }
-
-    /**
-     * What a 500 was hiding. The error handler answers a fixed "unexpected error" body, so a
-     * status-only assertion costs a CI round trip per guess; the exception's class and
-     * message are what name the fault.
-     */
-    private function unexpected(TestResponse $response): string
-    {
-        if ($response->status() !== 500) {
-            return substr((string) $response->getContent(), 0, 800);
-        }
-        $reported = $response->exception ?? null;
-
-        return $reported === null
-            ? '500 with no recorded exception'
-            : $reported::class.': '.$reported->getMessage().' at '.$reported->getFile().':'.$reported->getLine();
     }
 
     private function category(): string
