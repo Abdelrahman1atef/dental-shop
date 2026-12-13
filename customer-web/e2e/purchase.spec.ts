@@ -27,6 +27,17 @@ const ORDER_NUMBER = /ORD-[0-9A-Z]{26}/;
 const SCREENSHOT_DIR = "test-results/screenshots";
 
 async function capture(page: Page, name: string): Promise<void> {
+  // A full-page screenshot does not scroll the page, and the cards load their images
+  // lazily, so without this the rows below the fold come out blank and read as products
+  // with no picture. Step down the page once, then return to the top before capturing.
+  await page.evaluate(async () => {
+    for (let y = 0; y < document.body.scrollHeight; y += window.innerHeight) {
+      window.scrollTo(0, y);
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
+    window.scrollTo(0, 0);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+  });
   await page.screenshot({
     path: `${SCREENSHOT_DIR}/${name}.png`,
     fullPage: true,
