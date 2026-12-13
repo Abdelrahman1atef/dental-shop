@@ -10,4 +10,4 @@ Must test missing/wrong/stale evidence, expiry-required missing expiry or rule, 
 
 Coverage note for the owner QC release decision: the synthetic release test asserts refusal with `lots.blocked` set. The current application writer for `lot_active_holds` is the systemic QC block path, which writes the active hold and sets `lots.blocked` in the same transaction. The standalone defensive lookup of `lot_active_holds` with `lots.blocked` unset was not separately tested; the blocked-lot assertion does not prove that branch independently.
 
-The blocked-lot fixture reaches the release guard but does not separately prove refusal for a receipt outside `qc_pending` or for an inconsistent batch/untracked lot pairing.
+The synthetic fixture also changes only the receipt status and then only the SKU tracking mode, proving independent refusal outside `qc_pending` and with an untracked SKU attached to a lot. The inverse corrupted batch line with no lot is not separately exercised.

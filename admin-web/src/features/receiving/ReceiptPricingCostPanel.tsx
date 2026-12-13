@@ -143,6 +143,7 @@ export function ReceiptPricingCostPanel({
         <label className="grid gap-1">
           {t("Unit cost (EGP)", "تكلفة الوحدة (ج.م.)")}
           <input
+            className="rounded border border-gray-400 px-2 py-1"
             inputMode="decimal"
             dir="ltr"
             value={amount}
@@ -152,6 +153,7 @@ export function ReceiptPricingCostPanel({
         <label className="grid gap-1">
           {t("Reason", "السبب")}
           <input
+            className="rounded border border-gray-400 px-2 py-1"
             maxLength={200}
             value={reason}
             onChange={(event) => setReason(event.target.value)}
@@ -166,7 +168,10 @@ export function ReceiptPricingCostPanel({
             onChange={(event) => setFile(event.target.files?.[0])}
           />
         </label>
-        <button disabled={busy || cost === null || !reason.trim() || !file}>
+        <button
+          className="admin-button"
+          disabled={busy || cost === null || !reason.trim() || !file}
+        >
           {t("Save advisory cost", "حفظ التكلفة الاسترشادية")}
         </button>
       </fieldset>

@@ -958,6 +958,13 @@ final class ProcurementQuotesMySqlTest extends TestCase
         $this->assertSame(0, DB::table('qc_records')->where('receipt_line_id', $line)->count());
         $this->assertSame('staged', DB::table('procurement_evidence_staging')->where('evidence_id', $proof)->value('state'));
         DB::table('lots')->where('id', $lot)->update(['blocked' => false, 'block_reason' => null]);
+        $receiptId = (string) $receipt->json('data.id');
+        DB::table('goods_receipts')->where('id', $receiptId)->update(['status' => 'received']);
+        $this->exchange('POST', $path, $body, $headers)->assertStatus(409)->assertJsonPath('code', 'QUALITY_HOLD');
+        DB::table('goods_receipts')->where('id', $receiptId)->update(['status' => 'qc_pending']);
+        DB::table('skus')->where('id', $sku)->update(['tracking_mode' => 'untracked']);
+        $this->exchange('POST', $path, $body, $headers)->assertStatus(409)->assertJsonPath('code', 'QUALITY_HOLD');
+        DB::table('skus')->where('id', $sku)->update(['tracking_mode' => 'batch']);
         $released = $this->exchange('POST', $path, $body, $headers)->assertOk();
         $rejected = $this->exchange('POST', $path, ['items' => [['line_id' => $line, 'quantity' => 1,
             'result' => 'reject', 'reason' => 'Synthetic damaged unit']]], ['HTTP_IF_MATCH' => $released->headers->get('ETag'),
