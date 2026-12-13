@@ -11,9 +11,10 @@ import { expect, test, type Page } from "@playwright/test";
  * the app's own origin because that is the origin whose cookie the app reads.
  */
 
-// The seed writes both names; the app renders whichever locale is active, so
-// the spec matches the product by either rather than assuming one.
+// The seed writes both names; the app renders whichever locale is active, so the
+// spec matches by either rather than assuming one.
 const PRODUCT_NAME = /Nitrile gloves|جوانتي نيتريل/;
+const ORDER_NUMBER = /ORD-[0-9A-Z]{26}/;
 
 async function signInAsDevCustomer(page: Page): Promise<void> {
   const response = await page.request.post("/api/v1/auth/dev-login", {
@@ -29,14 +30,19 @@ test("a guest fills a cart, signs in, keeps the address, and places an order the
   await expect(product).toBeVisible();
   await product.click();
 
-  // 2. The product page, and the variant's own add button.
+  // 2. The product page. Add is disabled until a variant is chosen, which is the
+  //    rule the whole catalogue rests on, so the spec takes the same path a buyer
+  //    does: pick a size, then add.
   await expect(page.getByRole("heading", { level: 1 })).toContainText(PRODUCT_NAME);
-  const add = page.getByRole("button").filter({ hasText: /أضف|Add/ }).first();
+  const add = page.getByRole("button", { name: /أضف إلى السلة|Add to cart/ });
+  await expect(add).toBeDisabled();
+  await page.getByRole("group", { name: /المقاس|Size/ }).getByRole("button").first().click();
+  await expect(add).toBeEnabled();
   await add.click();
 
   // 3. The cart holds the line, as a guest with no account.
   await page.goto("/cart");
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(/سلتك|Your cart/);
   await expect(page.getByText(PRODUCT_NAME).first()).toBeVisible();
 
   // 4. Checkout asks for the address before it asks for an account.
@@ -48,9 +54,17 @@ test("a guest fills a cart, signs in, keeps the address, and places an order the
   };
   await page.getByLabel(/المستلم|Recipient/).fill(address.recipient);
   await page.getByLabel(/رقم الموبايل|Mobile/).fill(address.mobile);
-  await page.getByLabel(/الشارع|Street/).fill(address.street);
-  await page.getByLabel(/المحافظة|Governorate/).click();
-  await page.getByRole("option").first().click();
+  await page.getByLabel(/الشارع والرقم|Street and number/).fill(address.street);
+  const governorate = page.getByLabel(/المحافظة|Governorate/);
+  // The first governorate the shop actually delivers to, rather than a code the
+  // spec would have to keep in step with the seed.
+  const covered = await governorate.locator("option:not([disabled])").nth(1).getAttribute("value");
+  expect(covered, "the seed must open at least one governorate").toBeTruthy();
+  await governorate.selectOption(covered as string);
+  await page.getByRole("radio").first().check();
+
+  // A guest cannot review or place: the rail offers the sign-in link instead.
+  await expect(page.getByRole("button", { name: /مراجعة الطلب|Review the order/ })).toHaveCount(0);
 
   // 5. Signing in, through the same endpoint the one-click page calls.
   await signInAsDevCustomer(page);
@@ -59,18 +73,28 @@ test("a guest fills a cart, signs in, keeps the address, and places an order the
   await page.goto("/checkout");
   await expect(page.getByLabel(/المستلم|Recipient/)).toHaveValue(address.recipient);
   await expect(page.getByLabel(/رقم الموبايل|Mobile/)).toHaveValue(address.mobile);
-  await expect(page.getByLabel(/الشارع|Street/)).toHaveValue(address.street);
+  await expect(page.getByLabel(/الشارع والرقم|Street and number/)).toHaveValue(address.street);
+  await expect(governorate).toHaveValue(covered as string);
 
   // 7. The cart line survived the sign-in merge.
   await expect(page.getByText(PRODUCT_NAME).first()).toBeVisible();
 
-  // 8. Place it, and keep the number the placed screen shows.
-  await page.getByRole("button").filter({ hasText: /إتمام|Place/ }).first().click();
+  // 8. Review, then place. The total the review shows is the one the order must
+  //    charge, so the spec carries it across rather than accepting any number.
+  await page.getByRole("button", { name: /مراجعة الطلب|Review the order/ }).click();
+  const total = page.getByTestId("preview-total");
+  await expect(total).toContainText("EGP");
+  const reviewed = (await total.textContent())?.match(/[\d,]+\.\d{2}/)?.[0];
+  expect(reviewed, "the review must show a total").toBeTruthy();
+
+  await page.getByRole("button", { name: /تأكيد الطلب|Place the order/ }).click();
   await expect(page.getByRole("heading", { name: /تم إنشاء الطلب|Order placed/ })).toBeVisible();
-  const placedNumber = (await page.getByText(/ORD-[A-Z0-9]+/).first().textContent())?.match(/ORD-[A-Z0-9]+/)?.[0];
-  expect(placedNumber, "the placed screen must show the order number").toBeTruthy();
+  const number = (await page.getByTestId("placed-number").textContent())?.match(ORDER_NUMBER)?.[0];
+  expect(number, "the placed screen must show the order number").toBeTruthy();
+  await expect(page.getByText(reviewed as string).first()).toBeVisible();
 
   // 9. The buyer's own history shows that order, found by number rather than position.
   await page.goto("/orders");
-  await expect(page.getByText(placedNumber as string)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(/طلباتي|My orders/);
+  await expect(page.getByText(number as string)).toBeVisible();
 });
