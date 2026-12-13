@@ -184,12 +184,10 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
     const code = cause instanceof ApiError ? cause.code : undefined;
     // Each refusal has its own cause, and the buyer is told the one that
     // happened: a stale review is not a bad address.
-    // The guard refused the proof of the session, not the order: the buyer can
-    // do something about that, and it is not to retype their address.
-    if (
-      code === "CSRF_FAILED" ||
-      (cause instanceof ApiError && cause.status === 403)
-    ) {
+    // Only the proof refusal, not every 403: a disabled account, an unverified
+    // email or a required MFA are also 403s, and reloading cannot change any of
+    // them. Those keep the generic message.
+    if (code === "CSRF_FAILED") {
       setError(
         t(
           "Your session could not be verified. Reload the page and try again.",

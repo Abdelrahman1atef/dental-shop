@@ -5,6 +5,9 @@ import { api } from "@/core/api/client";
 import { checkoutApi } from "./checkoutApi";
 
 afterEach(() => {
+  // The upload test spies on the shared transport; without this the spy would
+  // answer every later call in this file.
+  vi.restoreAllMocks();
   document.cookie =
     "__Host-dental-customer-csrf=; Path=/; Max-Age=0; Secure; SameSite=Lax";
 });

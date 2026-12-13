@@ -565,3 +565,22 @@ it("tells the buyer a refused session is theirs to fix, not a generic failure", 
   expect(alert.textContent).toMatch(/reload the page/i);
   expect(alert.textContent).not.toMatch(/could not be completed/i);
 });
+
+it("does not tell a buyer to reload when a 403 is not about the session proof", async () => {
+  await english();
+  vi.spyOn(checkoutApi, "preview").mockResolvedValue(preview() as never);
+  // A disabled account or a missing capability: reloading cannot change it.
+  vi.spyOn(checkoutApi, "place").mockRejectedValue(
+    new ApiError("http", "POST", 403, undefined, undefined, "FORBIDDEN"),
+  );
+  renderPage(true);
+  await fillAddress();
+
+  fireEvent.click(screen.getByRole("button", { name: /review the order/i }));
+  await screen.findByTestId("preview-total");
+  fireEvent.click(screen.getByRole("button", { name: /place the order/i }));
+
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toMatch(/could not be completed/i);
+  expect(alert.textContent).not.toMatch(/reload/i);
+});
