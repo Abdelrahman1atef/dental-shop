@@ -114,7 +114,6 @@ final class PickCommandService
         return json_encode($value, JSON_THROW_ON_ERROR);
     }
 
-    /** @return never */
     private function error(int $status, string $code): never
     {
         abort(response()->json(['status' => false, 'message' => __('api.'.$code), 'code' => $code, 'data' => null], $status)
