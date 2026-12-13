@@ -33,7 +33,7 @@ final class SkuOptionValues
      */
     public function stored(string $skuId): array
     {
-        return DB::table('sku_option_values')->where('sku_id', $skuId)->orderBy('sort_order')->orderBy('id')
+        return DB::table('sku_option_values')->where('sku_id', $skuId)->orderBy('sort_order')->orderBy('option_code')->orderBy('id')
             ->get(['option_code', 'option_name_ar', 'option_name_en', 'value_ar', 'value_en', 'sort_order'])
             ->map(static fn (stdClass $option): array => ['option_code' => $option->option_code,
                 'option_name_ar' => $option->option_name_ar, 'option_name_en' => $option->option_name_en,
