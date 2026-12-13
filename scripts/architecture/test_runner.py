@@ -72,6 +72,35 @@ class RunnerTests(unittest.TestCase):
         job_mask = source.replace("  backend:\n", "  backend:\n    continue-on-error: true\n", 1)
         self.assertIn("ARCH-WF-005", "\n".join(runner.validate_workflow(job_mask)))
 
+    def test_arch_wf_005_allows_a_condition_on_a_uses_only_step_and_refuses_it_on_a_run_step(self):
+        # The rule bans conditions because one can mask a failure, and a `uses:`-only
+        # step has no exit code to mask. Both directions are pinned here so the line
+        # cannot drift: the artifact upload after a failure stays legal, and a command
+        # step that runs whatever happened still fails the gate.
+        workflow = """name: e2e-purchase.yml
+on:
+  pull_request:
+jobs:
+  purchase:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Keep what a failure needs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          if-no-files-found: ignore
+      - run: npx playwright test --config=playwright.ci.config.ts
+"""
+        self.assertEqual([], runner.validate_workflow(workflow, "e2e-purchase.yml"))
+
+        masked = workflow.replace(
+            "- run: npx playwright test --config=playwright.ci.config.ts",
+            "- if: always()\n        run: npx playwright test --config=playwright.ci.config.ts",
+            1,
+        )
+        self.assertIn("ARCH-WF-005", "\n".join(runner.validate_workflow(masked, "e2e-purchase.yml")))
+
     def test_early_policy_failure_replaces_stale_pass_with_current_fail_report(self):
         with tempfile.TemporaryDirectory() as temp:
             fake_root = Path(temp)

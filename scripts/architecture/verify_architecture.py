@@ -154,7 +154,15 @@ def validate_workflow(text: str, name: str = FOUNDATION_WORKFLOW) -> list[str]:
             if str(step.get("continue-on-error", "")).lower() == "true":
                 errors.append(f"ARCH-WF-005 job {job_name} step {number} swallows command failure")
             if step.get("if") and re.search(r"failure\(\)|always\(\)|cancelled\(\)|\|\|\s*true", str(step.get("if")), re.I):
-                errors.append(f"ARCH-WF-005 job {job_name} step {number} condition may mask failure")
+                # Why the line sits here: this rule exists because a condition can mask
+                # a failure, and only a step that runs a command has an exit code that
+                # could be masked. A `uses:`-only step has no command, so a condition on
+                # it cannot hide anything, and collecting artifacts after a failure is
+                # the case that needs one. Widening this to steps that carry `run:`
+                # would reopen the hole the rule was written to close, which is why the
+                # distinction is the presence of `run:` and nothing else.
+                if step.get("run") is not None:
+                    errors.append(f"ARCH-WF-005 job {job_name} step {number} condition may mask failure")
             command = step.get("run")
             if command is not None:
                 command = str(command)

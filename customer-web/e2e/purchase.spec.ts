@@ -51,11 +51,13 @@ test("a guest fills a cart, signs in, keeps the address, and places an order the
   await expect(add).toBeEnabled();
   // The click is only half the story: the line has to reach the API, and a refusal
   // here would otherwise show up three screens later as an empty cart.
+  // Adding a line is PUT /cart/items/{sku}, not the POST that opens the cart: the
+  // open can answer 200 while the line is refused, so the wait names the write.
   const [added] = await Promise.all([
     page.waitForResponse(
       (response) =>
-        response.request().method() === "POST" &&
-        response.url().includes("/cart"),
+        response.request().method() === "PUT" &&
+        /\/cart\/items\//.test(response.url()),
     ),
     add.click(),
   ]);
