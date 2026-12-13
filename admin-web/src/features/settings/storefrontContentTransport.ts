@@ -26,7 +26,7 @@ type StoredBlock = {
   };
   trust: { title: string; subtitle: string }[] | null;
   topbar: { phone: string | null; hours: string | null; notice: string | null };
-  footer: { note: string | null };
+  footer: { note: string | null; address: string | null };
 };
 
 export type ContentDocument = {
@@ -78,7 +78,10 @@ const toEditable = (block: StoredBlock): StorefrontContent => ({
     hours: block.topbar.hours ?? "",
     notice: block.topbar.notice ?? "",
   },
-  footer: { note: block.footer.note ?? "" },
+  footer: {
+    note: block.footer.note ?? "",
+    address: block.footer.address ?? "",
+  },
   refundPolicy: "",
   paymentOptions: [],
   popular: { mode: "auto", skus: [] },

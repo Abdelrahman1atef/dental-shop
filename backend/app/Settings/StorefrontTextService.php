@@ -157,7 +157,7 @@ final class StorefrontTextService
             $changes = [];
             foreach (['hero' => ['title' => 120, 'subtitle' => 300, 'cta_label' => 40],
                 'topbar' => ['phone' => 30, 'hours' => 80, 'notice' => 160],
-                'footer' => ['note' => 300]] as $block => $fields) {
+                'footer' => ['note' => 300, 'address' => 300]] as $block => $fields) {
                 if (! array_key_exists($block, $content)) {
                     continue;
                 }

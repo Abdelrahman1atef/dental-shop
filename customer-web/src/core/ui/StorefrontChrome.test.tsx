@@ -47,7 +47,7 @@ const text = (over: Record<string, unknown> = {}) => ({
           hours: "10:00–19:00",
           notice: "Delivery everywhere in Egypt",
         },
-        footer: { note: "Prices in Egyptian pounds" },
+        footer: { note: "Prices in Egyptian pounds", address: null },
       },
       ...over,
     },
@@ -143,7 +143,7 @@ it("reads the bar over the wire, with the locale as a parameter", async () => {
               hours: "Saturday to Thursday, 10am to 6pm",
               notice: "Cash on delivery is available",
             },
-            footer: { note: "Dental supplies store." },
+            footer: { note: "Dental supplies store.", address: null },
           },
         },
       });
@@ -171,7 +171,7 @@ it("reads the owner's words again when the language changes in place", async () 
       refund_policy: "",
       content: {
         topbar: { phone: "", hours: "", notice },
-        footer: { note: "" },
+        footer: { note: "", address: null },
       },
     },
   });
@@ -221,4 +221,42 @@ it("draws the brand's file when it is there and the wordmark when it is not", as
   expect(document.querySelector(".brand-fallback")?.textContent).toBe(
     "KelanCare",
   );
+ * The address is its own field, and the case that matters today is the empty one: the shop
+ * has not given an address, so the footer says nothing about it rather than showing a blank
+ * line or a placeholder.
+ */
+it("shows the address in the footer when there is one, and nothing when there is not", async () => {
+  await localization.changeLanguage("en");
+  const bar = (address: string | null) => ({
+    status: true,
+    body: {
+      status: true,
+      message: "",
+      data: {
+        refund_policy: "",
+        content: {
+          topbar: { phone: "", hours: "", notice: "" },
+          footer: { note: "Prices in Egyptian pounds", address },
+        },
+      },
+    },
+  });
+
+  vi.spyOn(storefrontFrameApi, "text").mockResolvedValue(bar(null) as never);
+  vi.spyOn(storefrontFrameApi, "categories").mockResolvedValue(
+    page([]) as never,
+  );
+  const first = renderShell();
+
+  expect(await screen.findByText("Prices in Egyptian pounds")).toBeTruthy();
+  expect(document.querySelector(".shop-footer-address")).toBeNull();
+  first.unmount();
+
+  vi.spyOn(storefrontFrameApi, "text").mockResolvedValue(
+    bar("١٢ شارع الجمهورية، المنصورة") as never,
+  );
+  renderShell();
+
+  const shown = await screen.findByText("١٢ شارع الجمهورية، المنصورة");
+  expect(shown.className).toBe("shop-footer-address");
 });

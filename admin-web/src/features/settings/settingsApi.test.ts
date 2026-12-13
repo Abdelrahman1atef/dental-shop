@@ -8,7 +8,7 @@ const block = {
   hero: { title: "Store title", subtitle: null, cta_label: null },
   trust: null,
   topbar: { phone: null, hours: "10 to 6", notice: null },
-  footer: { note: null },
+  footer: { note: null, address: null },
 };
 
 /**

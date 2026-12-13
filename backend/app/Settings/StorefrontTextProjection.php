@@ -76,7 +76,8 @@ final class StorefrontTextProjection
             'trust' => $items === [] ? null : $items,
             'topbar' => ['phone' => self::orNull($row?->topbar_phone), 'hours' => self::orNull($row?->topbar_hours),
                 'notice' => self::orNull($row?->topbar_notice)],
-            'footer' => ['note' => self::orNull($row?->footer_note)],
+            'footer' => ['note' => self::orNull($row?->footer_note),
+                'address' => self::orNull($row?->footer_address)],
         ];
     }
 

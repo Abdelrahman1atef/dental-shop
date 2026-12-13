@@ -34,7 +34,9 @@ final class StorefrontContentDefaults
             ],
             'topbar' => ['phone' => '', 'hours' => 'من السبت إلى الخميس، ١٠ ص إلى ٦ م',
                 'notice' => 'الدفع عند الاستلام متاح'],
-            'footer' => ['note' => 'متجر مستلزمات طب الأسنان.'],
+            // No address until the shop gives one: an empty value is left out of the page
+            // rather than shown as a blank line, and a placeholder would be a fact we invented.
+            'footer' => ['note' => 'متجر مستلزمات طب الأسنان.', 'address' => ''],
         ];
     }
 
@@ -52,7 +54,7 @@ final class StorefrontContentDefaults
             ],
             'topbar' => ['phone' => '', 'hours' => 'Saturday to Thursday, 10am to 6pm',
                 'notice' => 'Cash on delivery is available'],
-            'footer' => ['note' => 'Dental supplies store.'],
+            'footer' => ['note' => 'Dental supplies store.', 'address' => ''],
         ];
     }
 }
