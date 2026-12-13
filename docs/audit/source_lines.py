@@ -233,7 +233,6 @@ UNCHECKED_DELTAS = (
     "development/F07_PO_APPROVALS_CONTROLLED_DELTA_PROPOSED.md",
     "development/F07_STAGE_01_PREREQUISITES_PROPOSED.md",
     "development/IDENTITY-02_DESIGN.md",
-    "development/IDENTITY-03_DESIGN.md",
 )
 
 
