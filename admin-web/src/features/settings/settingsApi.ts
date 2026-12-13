@@ -194,10 +194,17 @@ export const settingsApi = {
       { body: paymentOptionPatch.parse(body), idempotencyKey: key, ifMatch },
     ),
   storefrontContent: (locale: "ar" | "en", signal?: AbortSignal) =>
+    // The locale is a parameter, not part of the path. The client refuses a path
+    // carrying a query string, and refuses it before a request is made, so a
+    // `?locale=` here is a read that can never reach the API: the panel then shows
+    // an error alert where the document should be.
     api.get(
-      `/admin/settings/storefront-text?locale=${locale}`,
+      "/admin/settings/storefront-text",
       success(storefrontContentDocument),
-      { signal },
+      {
+        query: { locale },
+        signal,
+      },
     ),
   updateContent: (
     body: z.input<typeof contentPatch>,
