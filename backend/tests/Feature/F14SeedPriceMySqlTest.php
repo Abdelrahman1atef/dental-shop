@@ -57,6 +57,9 @@ final class F14SeedPriceMySqlTest extends TestCase
                     DB::table('skus')->whereIn('id', $this->skuIds)->delete();
                 }
                 if ($this->staffIds !== []) {
+                    DB::table('admin_security_proofs')->whereIn('admin_user_id', $this->staffIds)->delete();
+                    DB::table('admin_sessions')->whereIn('admin_user_id', $this->staffIds)->delete();
+                    DB::table('audit_events')->whereIn('actor_admin_id', $this->staffIds)->delete();
                     DB::table('auth_factors')->whereIn('admin_user_id', $this->staffIds)->delete();
                     DB::table('admin_role_assignments')->whereIn('admin_user_id', $this->staffIds)->delete();
                     DB::table('admin_users')->whereIn('id', $this->staffIds)->delete();
@@ -130,9 +133,12 @@ final class F14SeedPriceMySqlTest extends TestCase
         $this->loginOwner();
         $publicId = $this->seededSku('185.00');
         $key = (string) Str::uuid();
+        // A replay resends the request it repeats, the tag included: the tag moved
+        // when the first edit landed, so reading it again would be a new request.
+        $tag = $this->tag($publicId);
 
-        $first = $this->edit($publicId, '199.50', 'pilot review', $key)->assertOk();
-        $replay = $this->edit($publicId, '199.50', 'pilot review', $key)->assertOk();
+        $first = $this->edit($publicId, '199.50', 'pilot review', $key, etag: $tag)->assertOk();
+        $replay = $this->edit($publicId, '199.50', 'pilot review', $key, etag: $tag)->assertOk();
 
         self::assertSame($first->json('data'), $replay->json('data'));
         self::assertSame(1, DB::table('audit_events')->where('subject_type', 'sku')
