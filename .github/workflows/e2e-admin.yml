@@ -92,7 +92,7 @@ jobs:
         run: composer install --no-interaction --prefer-dist --no-progress
 
       # The owner is the only account the content panel answers to, and the dev
-      # sign-in refuses without one, so the run creates it unattended.
+      # sign-in refuses without one, so the run creates the first one unattended.
       - name: Prepare the API
         working-directory: backend
         run: |
@@ -102,7 +102,8 @@ jobs:
           php artisan migrate --force --no-interaction
           php artisan catalog:bind-private-storage --env=testing --no-interaction
           php artisan catalog:seed-preview --env=testing --no-interaction
-          php artisan identity:reset-owner --env=testing --unattended
+          # A fresh database has no owner to replace, so this is the first-owner path.
+          php artisan identity:bootstrap-owner --env=testing --unattended
 
       - name: Start the API
         working-directory: backend

@@ -5,10 +5,29 @@ use App\Identity\AdminIdentity;
 use App\Identity\IdentityRetention;
 use Illuminate\Support\Facades\Artisan;
 
-Artisan::command('identity:bootstrap-owner', function (AdminIdentity $identity): int {
+Artisan::command('identity:bootstrap-owner {--username=} {--name=} {--unattended}', function (AdminIdentity $identity): int {
     $identity->ensureSynthetic();
+    if ($this->option('unattended')) {
+        // The sibling of reset-owner's unattended path, for a fresh synthetic database
+        // with no owner to replace: a CI job or the launcher can provision the first
+        // owner without a terminal. The generated password is never printed and never
+        // needed, because the local sign-in takes no password; a password login stays
+        // unavailable for this owner until somebody sets one.
+        $username = (string) ($this->option('username') ?: 'preview.owner');
+        $name = (string) ($this->option('name') ?: 'Preview Owner');
+        try {
+            $identity->bootstrap($username, $name, $identity->secret());
+        } catch (Throwable $exception) {
+            $this->error('Owner provisioning failed. No new owner was committed: '.$exception->getMessage());
+
+            return 1;
+        }
+        $this->info('The owner is provisioned. Sign in as '.$username.' with the one-click local sign-in.');
+
+        return 0;
+    }
     if (! $this->input->isInteractive()) {
-        $this->error('Owner provisioning requires an interactive terminal.');
+        $this->error('Owner provisioning requires an interactive terminal, or --unattended.');
 
         return 1;
     }
