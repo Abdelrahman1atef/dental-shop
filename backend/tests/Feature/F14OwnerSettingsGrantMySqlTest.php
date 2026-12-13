@@ -221,11 +221,20 @@ final class F14OwnerSettingsGrantMySqlTest extends TestCase
         return (string) DB::table('categories')->where('name_en', $name)->value('id');
     }
 
-    /** @param list<array{sku_public_id:string,sku_code:string}> $skus */
+    /**
+     * The wire shape, and only it: an entry is the public id and the code. The helper
+     * takes the fixtures' arrays, which carry the row id as well, and narrows them here
+     * rather than sending a key the endpoint refuses.
+     *
+     * @param  list<array{sku_public_id:string,sku_code:string}>  $skus
+     */
     private function savePopular(string $etag, string $mode, array $skus): TestResponse
     {
+        $entries = array_map(static fn (array $sku): array => ['sku_public_id' => $sku['sku_public_id'],
+            'sku_code' => $sku['sku_code']], $skus);
+
         return $this->exchange('PATCH', self::BASE.'/settings/storefront-text',
-            ['popular' => ['mode' => $mode, 'skus' => $skus]], ['HTTP_IF_MATCH' => $etag]);
+            ['popular' => ['mode' => $mode, 'skus' => $entries]], ['HTTP_IF_MATCH' => $etag]);
     }
 
     /** @return array{0:array{sku_public_id:string,sku_code:string,id:string},1:array{sku_public_id:string,sku_code:string,id:string}} */

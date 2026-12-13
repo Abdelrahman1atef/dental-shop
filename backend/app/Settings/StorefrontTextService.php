@@ -128,6 +128,9 @@ final class StorefrontTextService
                 }
             }
 
+            // Read before the rewrite: the audit's "from" is what the row held, and a count
+            // taken afterwards would say nothing changed.
+            $before = DB::table('storefront_popular_skus')->count();
             DB::table('storefront_popular')->where('id', 1)->update($changes + [
                 'version' => (int) $row->version + 1, 'updated_by' => $actorId, 'updated_at' => now()]);
             if ($skus !== null) {
@@ -138,8 +141,9 @@ final class StorefrontTextService
                 }
             }
             $this->audit('storefront_popular', 'popular', $actorId, $correlationId,
-                ['version' => (int) $row->version, 'mode' => $changes['mode'] ?? $row->mode,
-                    'sku_count' => $skus === null ? null : count($skus)]);
+                ['version' => (int) $row->version, 'mode' => $row->mode, 'sku_count' => $before],
+                ['version' => (int) $row->version + 1, 'mode' => $changes['mode'] ?? $row->mode,
+                    'sku_count' => DB::table('storefront_popular_skus')->count()]);
         }, 3);
     }
 
