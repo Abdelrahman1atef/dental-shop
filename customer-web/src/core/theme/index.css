@@ -1843,17 +1843,19 @@ textarea:focus-visible {
 /* The confirmation: what landed, what happens next, where it goes, how it is paid. The prototype
    had these as cards on the same stack as the checkout. */
 .shop-confirm-number {
-  display: grid;
-  justify-items: start;
-  gap: 0.15rem;
   margin: 0;
   font-weight: 700;
   color: var(--ui-ink);
 }
 /* The order number is the one thing the buyer copies off this screen. On its own line and a
    shade smaller, it stays in one piece at 320 instead of breaking mid-number. */
+/* The number needs about 291px at 0.9rem and the card's content box is 248px at 320, so it takes
+   two lines. The stylesheet's pattern, overflow-wrap: anywhere, still fills the first line only up
+   to the hyphen in "ORD-" and leaves a single character alone on a third; break-all fills both
+   lines and leaves none. */
 .shop-confirm-number .order-number {
   font-size: 0.9rem;
+  word-break: break-all;
 }
 .shop-confirm-actions {
   display: flex;
