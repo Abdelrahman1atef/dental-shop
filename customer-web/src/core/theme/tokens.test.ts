@@ -40,7 +40,8 @@ it("declares those four radii once, as tokens", () => {
 });
 
 it("sets Arabic in Cairo and Latin in Plus Jakarta Sans", () => {
-  const stack = declarations("font-family")[0];
+  // The stack is one token, used by the page and by every scale shorthand.
+  const stack = declarations("--font-stack")[0];
 
   expect(stack).toContain("Plus Jakarta Sans Variable");
   expect(stack).toContain("Cairo Variable");
@@ -51,12 +52,14 @@ it("sets Arabic in Cairo and Latin in Plus Jakarta Sans", () => {
   );
 });
 
-it("keeps the palette the direction settles", () => {
+it("keeps the palette, including its deliberate drift from the documented system", () => {
   expect(css).toContain("--ui-primary: #0e6e78;");
   expect(css).toContain("--ui-ink: #12262e;");
   expect(css).toContain("--ui-muted: #596c74;");
   expect(css).toContain("--ui-border: #dde5e8;");
   expect(css).toContain("--ui-control-border: #75868e;");
+  // UI-01 documents muted as #6b7c83 and the background as #f5f8f9. Both were changed
+  // on purpose: the documented muted measures 4.07:1 on its background, this one 5.14:1.
   expect(css).toContain("--ui-background: #f4f8f8;");
 });
 
@@ -75,4 +78,17 @@ it("carries one shadow, on the floating action only", () => {
 
 it("does not fall back to Inter, which has no Arabic", () => {
   expect(css).not.toMatch(/\bInter\b/);
+});
+
+it("never writes a font shorthand without the family", () => {
+  // A shorthand with no family is invalid and the browser drops the whole declaration,
+  // which is how the first version of this scale silently did nothing.
+  const shorthands = [
+    ...css.matchAll(/font:\s*var\(--text-[a-z]+\)[^;]*;/g),
+  ].map((match) => match[0]);
+
+  expect(shorthands.length).toBeGreaterThan(5);
+  for (const shorthand of shorthands) {
+    expect(shorthand).toContain("var(--font-stack)");
+  }
 });
