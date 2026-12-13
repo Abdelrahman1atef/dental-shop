@@ -35,7 +35,7 @@ placeholder Firebase client options deliberately do not activate a project.
 | F01-API-005/006 | Canonical customer read and ETag profile patch; email is changed only through Firebase plus F01-API-017 identity sync. |
 | F01-API-007/008 | Retired in favor of Firebase native password reset. |
 | F01-API-009/010 | Retired; mobile update is direct profile patch after fresh Firebase reauthentication, with no SMS proof. |
-| F01-API-017 | New identity synchronization operation; resolves existing UID only, changes verified email without creating or merging accounts. |
+| F01-API-017 `POST /auth/identity-sync` | New identity synchronization operation; resolves existing UID only, changes verified email without creating or merging accounts. |
 
 `DR-C02-CONTACT-001` is partially superseded: email becomes mandatory and verified for identity; Egyptian mobile remains mandatory contact. No marketing consent is inferred. Historical `TC-C02-EMAIL-OPTIONAL` remains traceable but is superseded. Operational authorization, privacy/retention, provider configuration, and deployment remain gated.
 
