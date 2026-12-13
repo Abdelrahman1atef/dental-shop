@@ -115,7 +115,10 @@ final class F14OwnerSettingsGrantMySqlTest extends TestCase
 
         [$first, $second] = $this->twoPublishedSkus();
 
-        $saved = $this->savePopular($etag, 'manual', [$second, $first])->assertOk();
+        $saved = $this->savePopular($etag, 'manual', [$second, $first]);
+        // A 500 here is a bug in the write, and the body is the only place it says which:
+        // an assertion on the status alone costs a round trip per guess.
+        self::assertSame(200, $saved->status(), substr((string) $saved->getContent(), 0, 800));
         self::assertSame('manual', $saved->json('data.popular.mode'));
         self::assertSame([$second['sku_public_id'], $first['sku_public_id']],
             array_column($saved->json('data.popular.skus'), 'sku_public_id'),
@@ -180,7 +183,8 @@ final class F14OwnerSettingsGrantMySqlTest extends TestCase
             ->headers->get('ETag');
 
         $saved = $this->savePopular($etag, 'manual',
-            [['sku_public_id' => $sku['sku_public_id'], 'sku_code' => $sku['sku_code']]])->assertOk();
+            [['sku_public_id' => $sku['sku_public_id'], 'sku_code' => $sku['sku_code']]]);
+        self::assertSame(200, $saved->status(), substr((string) $saved->getContent(), 0, 800));
         self::assertSame('sold_out', $saved->json('data.popular.skus.0.state'));
 
         DB::table('stock_balances')->where('sku_id', $sku['id'])->whereNull('lot_id')
