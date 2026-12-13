@@ -42,7 +42,7 @@ const session = z.object({
       z.string().regex(/^(F02-API-0(0[78]|1[12]|26)|F14-API-02[34])$/),
     ),
     write_operations: z.array(
-      z.string().regex(/^(F02-API-0(0[9]|1[03]|14|18|20|21)|F14-API-022)$/),
+      z.string().regex(/^(F02-API-0(0[9]|1[03]|14|18|20|21|31)|F14-API-022)$/),
     ),
   }),
   purchasing_access: z.object({

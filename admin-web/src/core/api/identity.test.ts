@@ -48,6 +48,20 @@ it("decodes the current identity through the API client", async () => {
   });
 });
 
+it("accepts the real catalogue price grant on an active owner session", async () => {
+  const data = {
+    ...identity,
+    stage: "active",
+    mfa_verified: true,
+    catalog_draft_access: {
+      read_operations: ["F02-API-012"],
+      write_operations: ["F02-API-031"],
+    },
+  };
+  serve({ status: true, message: "", data });
+  await expect(identityApi.me()).resolves.toMatchObject({ body: { data } });
+});
+
 it("discards additive and unexpected sensitive response fields", async () => {
   serve({
     status: true,
