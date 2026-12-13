@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
   createUserWithEmailAndPassword,
@@ -47,9 +47,28 @@ const emailActionSettings = {
   handleCodeInApp: false,
 };
 
+/** Only an internal path: anything else would let a link choose where to land. */
+function safeNext(value: string | null) {
+  if (value === null) return null;
+  if (!value.startsWith("/") || value.startsWith("//")) return null;
+  if (value.includes("://")) return null;
+  return value;
+}
+
 export default function App() {
   const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
+  const [search] = useSearchParams();
+  const next = safeNext(search.get("next"));
   const auth = useContext(AuthContext);
+
+  // Sign-in at the moment of buying returns the buyer to where they were, which
+  // is how the address they typed before signing in comes back into view.
+  useEffect(() => {
+    if (auth?.state.status === "authenticated" && next !== null) {
+      navigate(next, { replace: true });
+    }
+  }, [auth?.state.status, next, navigate]);
   const [mode, setMode] = useState<"login" | "register" | "complete">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

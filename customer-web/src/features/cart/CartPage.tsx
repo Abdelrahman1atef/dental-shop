@@ -310,24 +310,12 @@ export function CartPage() {
             <Link className="button-secondary" to="/">
               {t("Keep shopping", "متابعة التسوق")}
             </Link>
-            {/* Checkout is the next stage and its route does not exist yet, so
-                the action is here, disabled, with the reason: a live link into
-                a page that is not there would be worse than no link. */}
-            <button type="button" className="button-primary" disabled>
+            {/* The checkout route is on this branch now, so the way forward is
+                a real link: the router test proves it lands on the screen. */}
+            <Link className="button-primary" to="/checkout">
               {t("Checkout", "إتمام الشراء")}
-            </button>
+            </Link>
           </div>
-          <p className="shop-product-hint">
-            {cart.subtotal === null && cart.items.length > 0
-              ? t(
-                  "Checkout opens once every line can be bought.",
-                  "يُفتح إتمام الشراء عندما يصبح كل سطر قابلًا للشراء.",
-                )
-              : t(
-                  "Checkout is the next stage.",
-                  "إتمام الشراء هو المرحلة القادمة.",
-                )}
-          </p>
         </>
       )}
     </ShopShell>
