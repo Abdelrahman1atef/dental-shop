@@ -25,14 +25,21 @@ final class EmulatorDevSignIn implements DevSignIn
 
         $base = 'http://'.$host.'/identitytoolkit.googleapis.com/v1/accounts:';
         $body = ['email' => $email, 'password' => $password, 'returnSecureToken' => true];
-        $response = $this->post($base.'signUp?key=emulator', $body);
-        if (! $response->successful()) {
-            $response = $this->post($base.'signInWithPassword?key=emulator', $body);
-        }
-        abort_unless($response->successful() && is_string($response->json('idToken')), 503,
+        $this->post($base.'signUp?key=emulator', $body);
+        $signedIn = $this->post($base.'signInWithPassword?key=emulator', $body);
+        abort_unless($signedIn->successful() && is_string($signedIn->json('idToken')), 503,
             'The Auth emulator refused the local sign-in account.');
 
-        return (string) $response->json('idToken');
+        // The emulator creates accounts unverified, and the customer policy refuses an
+        // unverified principal with 403 EMAIL_VERIFICATION_REQUIRED. Marking it verified
+        // and signing in again is what makes the token carry the claim the policy reads.
+        $this->post($base.'update?key=emulator',
+            ['idToken' => (string) $signedIn->json('idToken'), 'emailVerified' => true]);
+        $verified = $this->post($base.'signInWithPassword?key=emulator', $body);
+        abort_unless($verified->successful() && is_string($verified->json('idToken')), 503,
+            'The Auth emulator refused the local sign-in account.');
+
+        return (string) $verified->json('idToken');
     }
 
     /** @param array<string,mixed> $body */
