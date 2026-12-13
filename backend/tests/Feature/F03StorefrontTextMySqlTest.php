@@ -300,6 +300,21 @@ final class F03StorefrontTextMySqlTest extends TestCase
             ->assertStatus(422);
     }
 
+    public function test_fully_migrated_mysql_preserves_all_receiving_evidence_types(): void
+    {
+        $this->standUpEvidencePipeline();
+        $this->login(['F14-API-034', 'PERM-08', 'PERM-09', 'PERM-F06-EVIDENCE-STAGE',
+            'F06-API-006', 'F06-API-007', 'F06-API-008'], false);
+        foreach (['receipt_source_document', 'qc_inspection_record', 'lot_hold_reason'] as $type) {
+            $staged = $this->multipart('POST', '/api/v1/admin/procurement-evidence/staging',
+                ['document_type' => $type], UploadedFile::fake()->createWithContent('synthetic-receiving.pdf', self::validPdf()),
+                ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+            $id = $staged->json('data.id');
+            self::assertSame($type, DB::table('document_evidence')->where('id', $id)->value('document_type'));
+            self::assertSame($type, DB::table('procurement_evidence_staging')->where('evidence_id', $id)->value('document_type'));
+        }
+    }
+
     private static function validPdf(): string
     {
         $prefix = "%PDF-1.4\n% Synthetic fixture\n";
