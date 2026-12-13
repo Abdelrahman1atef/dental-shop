@@ -194,6 +194,28 @@ The list OpenAPI contract is progressive and covers the implemented four operati
 
 ### Quote and procurement evidence: exact controlled delta, not implementation approval
 
+### The contract, in the form the gate reads
+
+The six operations this design governs, with the request and the success answer as the
+index records them.
+
+One row is wider than the operation list above states, and the code is why. The staging
+endpoint is shared: `ProcurementEvidenceController::TYPES` accepts ten document types, not
+the three this document lists, and `authorizeType` maps each one to its own permission —
+`PERM-05` for the quote evidence, `PERM-06`/`PERM-07` for purchase-order evidence, the F06
+evidence permissions for receipts, inspection records and lot holds, and
+`PERM-F07-LANDED-COST-WRITE` for a landed-cost document. The three-type list is this
+document's slice of a shared endpoint, and the table states the endpoint.
+
+| Operation | Method | Path | Request | Response |
+|---|---|---|---|---|
+| `F07-API-006` | GET | /admin/distributor-quotes | `{sku_id?:id,distributor_id?:id,from?:date,to?:date,sort_by?:enum(id,quote_date,unit_cost)}` | `L(Quote)` — 200 |
+| `F07-API-008` | POST | /admin/distributor-quotes | `{distributor_id:id,sku_id:id,unit_cost:cost,quote_date:date,valid_until?:date&#124;null,terms_document_id?:evidence&#124;null,quality_document_id?:evidence&#124;null,pack_basis:s180}` | `Quote` — 201 (existing 200 if specified) |
+| `F07-API-009` | GET | /admin/distributor-quotes/compare | `{sku_id:id,sort_by?:enum(id,unit_cost,quote_date),sort_direction?:enum(asc,desc),page?:int,per_page?:int}` | `L(Quote + comparison_status + comparison_reason)` — 200 |
+| `F14-API-034` | POST | /admin/procurement-evidence/staging | `multipart {file:binary,document_type:enum(distributor_terms,quote_terms,quote_quality,po_line_source,po_owner_decision,po_commitment,receipt_source_document,qc_inspection_record,lot_hold_reason,landed_cost_document)}` + `Idempotency-Key:uuid` | `StagingEvidenceReceipt` — 201 |
+| `F14-API-035` | GET | /admin/procurement-evidence/staging/{opaque_handle} | `{}` | `StagingEvidenceMetadata` — 200 |
+| `F14-API-036` | GET | /admin/procurement-evidence/{evidence_id}/content | `{}` | private binary evidence — 200 |
+
 The old candidate labels `F14-PROC-001..003`, old `/admin/procurement/evidence/...` path spellings, and prior F07 `*_staging_handle` request-field alternative are **withdrawn**. Canonical IDs use `F14-API-nnn`; F14-022/023/024 remain catalog-only. The earlier PO evidence types and `expected_subject_type`/`cleanup_state` staging-table alternative are also withdrawn for this quote-only slice. If accepted, register the following additive operations as `F14-API-034..036`; until explicit controlled acceptance, they are unregistered proposals with no routes, DTO exposure, migrations or grants. They do not replace or broaden F14-022/023/024. Canonical F07 requests retain typed nullable `*_document_id` fields; same-session staging ownership gates whether an ID is attachable.
 
 `D-F14-PROC-01`, `D-F14-PROC-02` and `D-F07-03` below are local labels for the three reviewable delta packages only; they are not owner-decision IDs or approval records.

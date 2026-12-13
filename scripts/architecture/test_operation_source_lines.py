@@ -105,7 +105,7 @@ class OperationSourceLineTests(unittest.TestCase):
         # removed from the list in the same commit, so the count can only fall.
         index = json.loads(INDEX.read_text(encoding="utf-8"))
         self.assertEqual(sorted(UNCHECKED_DELTAS), deltas_without_contract_table(index))
-        self.assertEqual(2, len(UNCHECKED_DELTAS))
+        self.assertEqual(1, len(UNCHECKED_DELTAS))
 
 
 if __name__ == "__main__":

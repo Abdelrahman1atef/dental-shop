@@ -251,7 +251,6 @@ def contract_drift(index: dict) -> list[tuple[str, str, str, str]]:
 # joining it quietly.
 UNCHECKED_DELTAS = (
     "development/F07_PO_APPROVALS_CONTROLLED_DELTA_PROPOSED.md",
-    "development/F07_STAGE_01_PREREQUISITES_PROPOSED.md",
 )
 
 
