@@ -7,7 +7,6 @@ use App\Orders\ExpiredHoldRelease;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
-use RuntimeException;
 
 Artisan::command('identity:bootstrap-owner', function (AdminIdentity $identity): int {
     // The guard is in AdminIdentity::bootstrap(), not here: it is the one place that decides, so this command and any
