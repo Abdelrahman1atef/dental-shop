@@ -32,7 +32,7 @@ config([
     'catalog_evidence.synthetic_scanner_outcome' => 'clean',
 ]);
 DB::purge('mysql');
-if (getenv('DENTAL_MYSQL_TEST') !== '1' || ! in_array(getenv('DENTAL_MYSQL_TEST_PORT'), ['3316', '3318'], true)
+if (getenv('DENTAL_MYSQL_TEST') !== '1' || ! in_array(getenv('DENTAL_MYSQL_TEST_PORT'), ['3306', '3316', '3318'], true)
     || app()->environment() !== 'testing' || DB::getDatabaseName() !== 'dental_shop_test'
     || config('database.connections.mysql.username') !== 'dental_test') {
     throw new RuntimeException('Procurement workers require the verified disposable MySQL profile.');

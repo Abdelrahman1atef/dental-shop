@@ -2290,6 +2290,11 @@ final class ProcurementQuotesMySqlTest extends TestCase
             if (count(glob($barrierPath.DIRECTORY_SEPARATOR.'*.session') ?: []) === count($requests)) {
                 return compact('input', 'barrierPath', 'processes', 'pipes');
             }
+            foreach ($processes as $process) {
+                if (! proc_get_status($process)['running']) {
+                    break 2;
+                }
+            }
             usleep(1000);
         } while (microtime(true) < $deadline);
         $workers = compact('input', 'barrierPath', 'processes', 'pipes');
