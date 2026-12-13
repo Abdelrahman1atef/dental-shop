@@ -53,6 +53,29 @@ jobs:
           restore-keys: composer-${{ runner.os }}-
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
+      # The runner has GD, so the requirement cannot fail here by itself. This asks
+      # Composer what it would do on a PHP declared without the extension, and then
+      # checks the reason: a stale-lock failure would also exit non-zero, so the
+      # assertion is that the message names ext-gd, not that the command failed.
+      - name: The GD requirement refuses a PHP without it
+        run: |
+          cp composer.json composer.json.orig
+          php -r '$j = json_decode(file_get_contents("composer.json"), true); $j["config"]["platform"]["ext-gd"] = false; file_put_contents("composer.json", json_encode($j, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));'
+          set +e
+          output="$(composer install --dry-run --no-interaction 2>&1)"
+          status=$?
+          set -e
+          mv composer.json.orig composer.json
+          printf '%s\n' "$output"
+          if [ "$status" -eq 0 ]; then
+            echo "composer install went ahead on a PHP declared without GD; the requirement is not enforced."
+            exit 1
+          fi
+          if ! printf '%s' "$output" | grep -qi 'ext-gd'; then
+            echo "composer install refused, but the message does not name ext-gd, so this proves nothing about the requirement."
+            exit 1
+          fi
+          echo "composer install refused and named ext-gd."
       - name: Code style (Pint)
         run: vendor/bin/pint --test -v
 

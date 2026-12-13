@@ -56,23 +56,6 @@ jobs:
       # the stack is shut down after the checks. The Firebase CLI is deliberately not
       # installed, so the script takes its documented "emulator unavailable" path and
       # still proves the API and both apps come up.
-      # The runner has GD, so nothing here can fail the requirement by itself. This
-      # asks Composer what it would do on a PHP without the extension by declaring it
-      # absent, and fails the job if install would go ahead anyway. Without this, the
-      # `ext-gd` in composer.json is a line nobody has seen work.
-      - name: The GD requirement refuses a PHP without it
-        working-directory: backend
-        run: |
-          cp composer.json composer.json.orig
-          php -r '$j = json_decode(file_get_contents("composer.json"), true); $j["config"]["platform"]["ext-gd"] = false; file_put_contents("composer.json", json_encode($j, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));'
-          if composer install --dry-run --no-interaction; then
-            echo "composer install succeeded on a PHP declared without GD; the requirement is not enforced."
-            mv composer.json.orig composer.json
-            exit 1
-          fi
-          mv composer.json.orig composer.json
-          echo "composer install refused, as it should."
-
       - name: Run the launcher
         run: bash scripts/start-local.sh --ci
 
