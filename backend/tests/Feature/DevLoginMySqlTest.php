@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Identity\AdminIdentity;
 use App\Identity\Customer\CustomerFirebaseAuth;
 use App\Identity\Customer\DevSignIn;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\Group;
+use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\DevLoginFirebaseAuth;
 use Tests\Support\FakeDevSignIn;
@@ -205,6 +207,24 @@ final class DevLoginMySqlTest extends TestCase
         self::assertSame(1, DB::table('admin_role_assignments')->where('admin_user_id', $current)
             ->whereNull('revoked_at')->count(), 'The replacement owner needs the owner role.');
         self::assertSame(1, DB::table('audit_events')->where('event_type', 'identity.owner_reset')->count());
+    }
+
+    public function test_provisioning_refuses_the_test_database_outside_the_test_runner(): void
+    {
+        // The guard lives in AdminIdentity::bootstrap(), so removing it from the method fails here even though the
+        // console command would still look careful. The environment is switched and nothing else: the database really is
+        // the test one, which is exactly the state the guard has to refuse.
+        $this->app['env'] = 'production';
+
+        try {
+            app(AdminIdentity::class)->bootstrap('live-owner', 'Live Owner', 'Synthetic phrase for this test only');
+            self::fail('Provisioning must refuse the test database outside the test runner.');
+        } catch (RuntimeException $refusal) {
+            self::assertStringContainsString('test database', $refusal->getMessage());
+        }
+
+        self::assertSame(0, DB::table('admin_owner_bootstrap')->count(), 'Nothing may be written by a refused provision.');
+        self::assertSame(0, DB::table('admin_users')->where('username', 'live-owner')->count());
     }
 
     public function test_the_unattended_reset_is_refused_outside_the_synthetic_environment(): void

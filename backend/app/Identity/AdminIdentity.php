@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 use stdClass;
 
 final class AdminIdentity
@@ -562,9 +563,26 @@ final class AdminIdentity
         return $result;
     }
 
+    /**
+     * Create the first owner.
+     *
+     * This is the one write that has to work on a real deployment, so the guard lives here rather than in the command
+     * that calls it: under the test runner it is the synthetic-profile guard, and anywhere else the precondition is a
+     * configured admin surface pointed at something that is not the test database. A live owner provisioned into a test
+     * schema, or a test owner into a live one, is the mistake this refuses, and every caller inherits the refusal.
+     */
     public function bootstrap(string $username, string $name, string $password): void
     {
-        $this->ensureSynthetic();
+        if (app()->environment('testing')) {
+            $this->ensureSynthetic();
+        } else {
+            if (! config('admin_identity.enabled')) {
+                throw new RuntimeException('Admin identity is not configured, so there is no panel to provision an owner for.');
+            }
+            if (DB::getDatabaseName() === 'dental_shop_test') {
+                throw new RuntimeException('Refusing to provision an owner into the test database outside the test runner.');
+            }
+        }
         if (trim($username) !== $username || trim($name) === '' || mb_strlen($name) > 150
             || ! preg_match('/\A[a-zA-Z0-9_.-]{1,120}\z/', $username)) {
             throw ValidationException::withMessages(['username' => ['Invalid username or display name.']]);
