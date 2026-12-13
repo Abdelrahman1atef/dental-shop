@@ -145,9 +145,26 @@ export function ProductPage({
       </nav>
 
       <div className="shop-product">
-        <div className="shop-product-media" aria-hidden="true">
-          <span>{(product.brand ?? "DS").slice(0, 3).toUpperCase()}</span>
-        </div>
+        {product.images.length > 0 && (
+          <div className="shop-product-media">
+            <img
+              className="shop-product-image"
+              src={product.images[0]}
+              alt={ar ? product.name_ar : product.name_en}
+            />
+            {product.images.length > 1 && (
+              // The rest in the order the API sent them: no gallery, no zoom,
+              // no thumbnails. The design phase decides how they are shown.
+              <ul className="shop-product-images">
+                {product.images.slice(1).map((source) => (
+                  <li key={source}>
+                    <img src={source} alt="" loading="lazy" />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
 
         <div className="shop-product-body">
           <span className="shop-brand-chip">

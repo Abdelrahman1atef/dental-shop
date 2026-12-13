@@ -51,9 +51,9 @@ export const sku = z.strictObject({
   is_purchasable: z.boolean(),
   eligibility_status: eligibility,
   option_values: z.array(optionValue).max(20),
-  // Empty until the public media shape is decided: the projection sends no
-  // image URL, so the storefront shows no picture rather than inventing one.
-  images: z.array(z.string()).max(0),
+  // Ordered by sort_order, first is the primary; empty when the SKU carries no
+  // image, and the storefront then shows no picture rather than a placeholder.
+  images: z.array(z.url()).max(200),
 });
 
 export const product = z.strictObject({
@@ -70,7 +70,7 @@ export const product = z.strictObject({
   price_from: money.nullable(),
   price_to: money.nullable(),
   variant_count: z.int().positive(),
-  images: z.array(z.string()).max(0),
+  images: z.array(z.url()).max(200),
 });
 
 export const productDetail = product.extend({

@@ -334,3 +334,56 @@ it("says a product it cannot find is not in the catalogue", async () => {
 
   expect(await screen.findByText(/not in the catalogue/i)).toBeTruthy();
 });
+
+it("shows the primary image large and the rest in the order the API sent them", async () => {
+  await english();
+  vi.spyOn(catalogApi, "product").mockResolvedValue({
+    status: 200,
+    body: {
+      status: true,
+      message: "",
+      data: {
+        ...detail,
+        images: [
+          "https://cdn.example.test/p/11-1.jpg",
+          "https://cdn.example.test/p/11-2.jpg",
+          "https://cdn.example.test/p/11-3.jpg",
+        ],
+      },
+    },
+    etag: '"product-1-abc"',
+  } as never);
+
+  renderPage();
+
+  const primary = (await screen.findByAltText(
+    "Nitrile gloves",
+  )) as HTMLImageElement;
+  expect(primary.getAttribute("src")).toBe(
+    "https://cdn.example.test/p/11-1.jpg",
+  );
+
+  const rest = [...document.querySelectorAll(".shop-product-images img")].map(
+    (node) => node.getAttribute("src"),
+  );
+  // Order is the API's: the second image stays second.
+  expect(rest).toEqual([
+    "https://cdn.example.test/p/11-2.jpg",
+    "https://cdn.example.test/p/11-3.jpg",
+  ]);
+});
+
+it("shows no image block at all on a product that carries no image", async () => {
+  await english();
+  vi.spyOn(catalogApi, "product").mockResolvedValue({
+    status: 200,
+    body: { status: true, message: "", data: detail },
+    etag: '"product-1-abc"',
+  } as never);
+
+  renderPage();
+
+  await screen.findByTestId("product-price");
+  expect(document.querySelectorAll("img")).toHaveLength(0);
+  expect(document.querySelector(".shop-product-media")).toBeNull();
+});

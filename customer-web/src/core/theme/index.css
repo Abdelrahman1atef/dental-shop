@@ -682,6 +682,25 @@ textarea:focus-visible {
   font-weight: 700;
   letter-spacing: 0.08em;
 }
+.shop-product-media img,
+.shop-card-image,
+.shop-product-images img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+}
+.shop-card-image {
+  margin-bottom: 0.6rem;
+}
+.shop-product-images {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+  width: 100%;
+}
 .shop-product-body {
   display: grid;
   gap: 0.5rem;

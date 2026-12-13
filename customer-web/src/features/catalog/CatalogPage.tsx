@@ -240,6 +240,16 @@ export function CatalogPage() {
               const price = priceRange(row.price_from, row.price_to);
               return (
                 <li key={row.id} className="shop-card">
+                  {row.images.length > 0 && (
+                    // The card shows the primary image only; the rest belong to
+                    // the product page, where they are listed in order.
+                    <img
+                      className="shop-card-image"
+                      src={row.images[0]}
+                      alt=""
+                      loading="lazy"
+                    />
+                  )}
                   <div className="shop-card-top">
                     <span className="shop-brand-chip">
                       {row.brand ?? t("Dental supplies", "مستلزمات أسنان")}
