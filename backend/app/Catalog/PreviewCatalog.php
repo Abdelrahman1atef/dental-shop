@@ -2,6 +2,7 @@
 
 namespace App\Catalog;
 
+use App\Identity\AdminIdentity;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -27,11 +28,18 @@ final class PreviewCatalog
     public const SEED_BATCH = 'preview-catalogue-1';
 
     /**
-     * What an untracked seeded SKU starts with on the shelf.
+     * What an untracked seeded SKU starts with on the shelf: demo stock, for the demo catalogue.
      *
-     * A bridge, not a mechanism: nothing writes stock for an untracked SKU yet, so without this row every seeded
-     * product would be unsellable the moment placement started reserving. Receiving writes the aggregate row in the
-     * follow-up that removes this constant, and until then the number here is the shop's stock level.
+     * This is not a stock path and it is not supported. Real stock arrives through receiving, which writes the same
+     * aggregate row (`stock_balances.lot_id` NULL) and adds to it. This constant exists only so a fresh preview has a
+     * shop the owner can actually buy from instead of an empty one, and it is filled once, only where no balance row
+     * exists, so a level the owner changed is never reset by a later seed run.
+     *
+     * It is meant to be removed, and removing it is a decision for the owner, not a cleanup for whoever gets here
+     * next: the reason it is still here is that the preview would otherwise show every untracked product as out of
+     * stock. Removing it means seeding a goods receipt instead, so the demo catalogue's stock arrives the way a real
+     * one does. Decided by the agent on 2026-12-13 under the owner's standing instruction to settle business and
+     * product questions itself, and recorded in the pull request that added receiving's aggregate row.
      */
     private const SEED_STOCK = 500;
 
@@ -200,6 +208,10 @@ final class PreviewCatalog
      */
     public function seed(): array
     {
+        // The same guard every other preview tool uses, called here as well so the seed cannot write demo stock into a
+        // shop nobody marked synthetic, whatever calls it next. It refuses anything but the isolated test database on
+        // loopback or the dedicated owner-preview database, and it runs before a single row is written.
+        app(AdminIdentity::class)->ensureSynthetic();
         $now = now();
         $created = ['categories' => 0, 'products' => 0, 'skus' => 0, 'images' => 0, 'stock_rows' => 0, 'existing' => 0];
         $categories = [];
@@ -279,7 +291,8 @@ final class PreviewCatalog
      * The stock row an untracked SKU needs before anything can be reserved against it.
      *
      * A tracked SKU's stock arrives through receiving, as lots; this only fills the untracked case, and only when the
-     * SKU has no balance row at all, so a level the owner changed by hand is never reset by a later seed run.
+     * SKU has no balance row at all, so a level the owner changed by hand is never reset by a later seed run. It is
+     * demo data, not a second stock path: once a real delivery arrives, receiving adds to the same row.
      *
      * @param  array{categories: int, products: int, skus: int, images: int, stock_rows: int, existing: int}  $created
      */

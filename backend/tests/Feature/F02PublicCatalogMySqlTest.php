@@ -436,8 +436,13 @@ final class F02PublicCatalogMySqlTest extends TestCase
     private function sku(string $categoryId, array $overrides = []): string
     {
         $name = $overrides['name_en'] ?? 'Synthetic item';
-
-        return (string) DB::table('skus')->insertGetId($overrides + ['sku_code' => 'SKU-'.strtoupper(bin2hex(random_bytes(4))),
+        // An untracked SKU's stock is its one aggregate balance row, so a fixture that means "in stock" has to write
+        // one: the catalogue no longer reads a price as stock. `released` and `reserved` are fixture knobs, not SKU
+        // columns, so they are taken out before the insert.
+        $released = $overrides['released'] ?? 10;
+        $reserved = $overrides['reserved'] ?? 0;
+        unset($overrides['released'], $overrides['reserved']);
+        $id = (string) DB::table('skus')->insertGetId($overrides + ['sku_code' => 'SKU-'.strtoupper(bin2hex(random_bytes(4))),
             'public_id' => (string) Str::ulid(), 'category_id' => $categoryId,
             'name_ar' => $name, 'name_en' => $name, 'description_ar' => null, 'description_en' => null,
             'brand' => null, 'shade' => null, 'pack_variant' => 'box', 'pack_units' => null,
@@ -445,6 +450,13 @@ final class F02PublicCatalogMySqlTest extends TestCase
             'low_stock_threshold' => null, 'near_expiry_days' => null,
             'publication_status' => 'published', 'current_price' => '185.00', 'currency' => 'EGP',
             'version' => 1, 'seed_batch' => 'test-batch', 'created_at' => now(), 'updated_at' => now()]);
+        if (($overrides['tracking_mode'] ?? 'untracked') !== 'batch') {
+            DB::table('stock_balances')->insert(['lot_id' => null, 'sku_id' => $id, 'released_qty' => $released,
+                'quarantine_qty' => 0, 'blocked_qty' => 0, 'reserved_qty' => $reserved, 'version' => 1,
+                'created_at' => now(), 'updated_at' => now()]);
+        }
+
+        return $id;
     }
 
     public function test_the_facets_count_only_what_the_shop_can_sell(): void

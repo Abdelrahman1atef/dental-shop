@@ -1340,6 +1340,56 @@ final class ProcurementQuotesMySqlTest extends TestCase
     }
 
     /** @return array{0:string,1:string,2:string,3:int} */
+    public function test_f06_untracked_receipt_writes_the_aggregate_balance_row_and_no_lot(): void
+    {
+        [$poId, $poLineId, $skuPublicId] = $this->committedReceivingOrder(4);
+        $skuId = (string) DB::table('skus')->where('public_id', $skuPublicId)->value('id');
+        // An untracked SKU is counted without a batch. Flipping the fixture after the order is committed is what the
+        // receiving path reads at receipt time, and it is the input this check needs: the same receipt body that
+        // produces a lot for a tracked SKU must produce none here.
+        DB::table('skus')->where('id', $skuId)->update(['tracking_mode' => 'untracked', 'expiry_required' => false]);
+        $this->loginStaff(['PERM-08', 'PERM-F06-RECEIVING-PO-READ', 'PERM-F06-EVIDENCE-STAGE', 'F06-API-001',
+            'F06-API-004', 'F06-API-023', 'F06-API-006', 'F06-API-005', 'F14-API-034']);
+        $po = $this->exchange('GET', self::BASE.'/receiving/purchase-orders/'.$poId)->assertOk();
+        $stage = $this->multipart('POST', self::BASE.'/procurement-evidence/staging', ['document_type' => 'receipt_source_document'],
+            UploadedFile::fake()->createWithContent('receipt.pdf', self::validPdf()),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $body = ['purchase_order_id' => $poId, 'source_document_id' => (string) $stage->json('data.id'),
+            'received_at' => now('UTC')->subSecond()->format('Y-m-d\\TH:i:s\\Z'),
+            'items' => [['po_line_id' => $poLineId, 'received_qty' => 3]]];
+        $this->exchange('POST', self::BASE.'/receipts', $body, ['HTTP_IF_MATCH' => $po->headers->get('ETag'),
+            'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+
+        $this->assertSame(0, DB::table('lots')->where('sku_id', $skuId)->count(), 'An untracked SKU has no lot to record.');
+        $line = DB::table('receipt_lines')->where('po_line_id', $poLineId)->first();
+        $this->assertNull($line->lot_id);
+        $this->assertSame(3, (int) $line->received_qty);
+        // One row for the SKU, with no lot, and it is where the reservation path reads stock from.
+        $balances = DB::table('stock_balances')->where('sku_id', $skuId)->get();
+        $this->assertCount(1, $balances);
+        $this->assertNull($balances->first()->lot_id);
+        $this->assertSame(3, (int) $balances->first()->quarantine_qty);
+        $movement = DB::table('stock_movements')->where('sku_id', $skuId)->first();
+        $this->assertNotNull($movement);
+        $this->assertNull($movement->lot_id);
+        $this->assertSame(3, (int) $movement->quarantine_delta);
+
+        // A second delivery of the same untracked SKU adds to that one row instead of making a second one, which is
+        // what the generated lot_key would refuse if the receiving path inserted instead of adding.
+        $fresh = $this->exchange('GET', self::BASE.'/receiving/purchase-orders/'.$poId)->assertOk();
+        $secondStage = $this->multipart('POST', self::BASE.'/procurement-evidence/staging', ['document_type' => 'receipt_source_document'],
+            UploadedFile::fake()->createWithContent('receipt-two.pdf', self::validPdf()),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $this->exchange('POST', self::BASE.'/receipts', ['purchase_order_id' => $poId,
+            'source_document_id' => (string) $secondStage->json('data.id'),
+            'received_at' => now('UTC')->subSecond()->format('Y-m-d\\TH:i:s\\Z'),
+            'items' => [['po_line_id' => $poLineId, 'received_qty' => 1]]],
+            ['HTTP_IF_MATCH' => $fresh->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $this->assertSame(0, DB::table('lots')->where('sku_id', $skuId)->count());
+        $this->assertSame(1, DB::table('stock_balances')->where('sku_id', $skuId)->count());
+        $this->assertSame(4, (int) DB::table('stock_balances')->where('sku_id', $skuId)->whereNull('lot_id')->value('quarantine_qty'));
+    }
+
     private function committedReceivingOrder(int $quantity): array
     {
         $distributorId = $this->distributor();

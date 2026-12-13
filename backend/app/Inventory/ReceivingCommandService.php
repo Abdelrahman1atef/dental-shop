@@ -71,7 +71,9 @@ final class ReceivingCommandService
                 ->orderBy('sku_id')->orderBy('id')->get()->keyBy(fn ($line) => (string) $line->id);
             abort_unless($lines->count() === count($lineIds), 404);
             $skuIds = $lines->pluck('sku_id')->map(fn ($id) => (string) $id)->unique()->sort(fn ($a, $b) => strlen($a) <=> strlen($b) ?: strcmp($a, $b))->values()->all();
-            DB::table('skus')->whereIn('id', $skuIds)->orderBy('id')->lockForUpdate()->get(['id']);
+            $tracking = DB::table('skus')->whereIn('id', $skuIds)->orderBy('id')->lockForUpdate()
+                ->get(['id', 'tracking_mode'])
+                ->mapWithKeys(fn ($sku) => [(string) $sku->id => (string) $sku->tracking_mode])->all();
             $lockedLines = DB::table('purchase_order_lines')->whereIn('id', $lineIds)->orderBy('sku_id')->orderBy('id')->lockForUpdate()->get()->keyBy(fn ($line) => (string) $line->id);
             foreach ($input['items'] as $item) {
                 $line = $lockedLines->get($item['po_line_id']);
@@ -104,20 +106,42 @@ final class ReceivingCommandService
             usort($orderedItems, fn ($a, $b) => strlen($a['po_line_id']) <=> strlen($b['po_line_id']) ?: strcmp($a['po_line_id'], $b['po_line_id']));
             foreach ($orderedItems as $index => $item) {
                 $line = $lockedLines->get($item['po_line_id']);
-                DB::table('lots')->insert(['created_at' => now(), 'updated_at' => now(), 'sku_id' => (string) $line->sku_id,
-                    'internal_code' => 'LOT-'.strtoupper(Str::random(20)), 'manufacturer_lot' => $item['manufacturer_lot'],
-                    'expiry_date' => $item['expiry_date'], 'manufactured_date' => $item['manufactured_date'],
-                    'blocked' => 0, 'block_reason' => null, 'version' => 1]);
-                $lotId = (string) DB::scalar('SELECT CAST(LAST_INSERT_ID() AS CHAR)');
+                // An untracked SKU is counted without a batch, so it has no lot to name: what arrived goes straight to
+                // the one aggregate balance row the reservation path reads, and the receipt line records the delivery
+                // without one. A tracked SKU is unchanged, one lot and one balance row per delivery.
+                $tracked = ($tracking[(string) $line->sku_id] ?? null) === 'batch';
+                $lotId = null;
+                if ($tracked) {
+                    DB::table('lots')->insert(['created_at' => now(), 'updated_at' => now(), 'sku_id' => (string) $line->sku_id,
+                        'internal_code' => 'LOT-'.strtoupper(Str::random(20)), 'manufacturer_lot' => $item['manufacturer_lot'],
+                        'expiry_date' => $item['expiry_date'], 'manufactured_date' => $item['manufactured_date'],
+                        'blocked' => 0, 'block_reason' => null, 'version' => 1]);
+                    $lotId = (string) DB::scalar('SELECT CAST(LAST_INSERT_ID() AS CHAR)');
+                }
                 DB::table('receipt_lines')->insert(['created_at' => now(), 'updated_at' => now(), 'goods_receipt_id' => $receiptId,
                     'po_line_id' => (string) $line->id, 'lot_id' => $lotId, 'received_qty' => $item['received_qty'],
                     'unit_cost' => $line->unit_cost, 'accepted_qty' => 0, 'rejected_qty' => 0]);
                 $receiptLineId = (string) DB::scalar('SELECT CAST(LAST_INSERT_ID() AS CHAR)');
-                // `sku_id` is on the row as well as on the lot, because an untracked SKU has a balance row with no
-                // lot at all and the reservation path reads balances by SKU.
-                DB::table('stock_balances')->insert(['created_at' => now(), 'updated_at' => now(), 'lot_id' => $lotId,
-                    'sku_id' => (string) $line->sku_id,
-                    'released_qty' => 0, 'quarantine_qty' => $item['received_qty'], 'blocked_qty' => 0, 'reserved_qty' => 0, 'version' => 1]);
+                if ($tracked) {
+                    DB::table('stock_balances')->insert(['created_at' => now(), 'updated_at' => now(), 'lot_id' => $lotId,
+                        'sku_id' => (string) $line->sku_id,
+                        'released_qty' => 0, 'quarantine_qty' => $item['received_qty'], 'blocked_qty' => 0, 'reserved_qty' => 0, 'version' => 1]);
+                } else {
+                    // Locked before it is read, like every other path that writes it: two receipts for one SKU arriving
+                    // together would otherwise both see no row and both insert one, which the generated lot_key refuses
+                    // with a duplicate-key error instead of a clean result.
+                    $aggregate = DB::table('stock_balances')->where('sku_id', (string) $line->sku_id)
+                        ->whereNull('lot_id')->lockForUpdate()->first();
+                    if ($aggregate === null) {
+                        DB::table('stock_balances')->insert(['created_at' => now(), 'updated_at' => now(), 'lot_id' => null,
+                            'sku_id' => (string) $line->sku_id, 'released_qty' => 0, 'quarantine_qty' => $item['received_qty'],
+                            'blocked_qty' => 0, 'reserved_qty' => 0, 'version' => 1]);
+                    } else {
+                        DB::table('stock_balances')->where('id', $aggregate->id)->update([
+                            'quarantine_qty' => DB::raw('quarantine_qty + '.(int) $item['received_qty']),
+                            'version' => (int) $aggregate->version + 1, 'updated_at' => now()]);
+                    }
+                }
                 DB::table('stock_movements')->insert(['created_at' => now(), 'lot_id' => $lotId, 'sku_id' => (string) $line->sku_id,
                     'movement_type' => 'receipt_arrival', 'released_delta' => 0, 'quarantine_delta' => $item['received_qty'],
                     'blocked_delta' => 0, 'source_type' => 'receipt_line', 'source_id' => $receiptLineId,
@@ -213,11 +237,22 @@ final class ReceivingCommandService
             $receiptLines = DB::table('receipt_lines')->where('goods_receipt_id', $receiptId)->orderBy('id')->get();
             $lines = $receiptLines->whereIn('id', $lineIds)->values();
             abort_unless($lines->count() === count($lineIds), 404);
-            $skuIds = DB::table('lots')->whereIn('id', $receiptLines->pluck('lot_id'))->orderBy('sku_id')->pluck('sku_id')
-                ->map(fn ($id) => (string) $id)->unique()->sort(fn ($a, $b) => strlen($a) <=> strlen($b) ?: strcmp($a, $b))->all();
-            DB::table('skus')->whereIn('id', $skuIds)->orderBy('id')->lockForUpdate()->get(['id']);
-            $lots = DB::table('lots')->whereIn('id', $receiptLines->pluck('lot_id'))->orderBy('id')->lockForUpdate()->get()->keyBy(fn ($lot) => (string) $lot->id);
-            $balances = DB::table('stock_balances')->whereIn('lot_id', $receiptLines->pluck('lot_id'))->orderBy('lot_id')->lockForUpdate()->get()->keyBy(fn ($b) => (string) $b->lot_id);
+            // The SKU of a line comes from the purchase order line, not from its lot: an untracked SKU's receipt line
+            // has no lot, and reading the SKU set through `lots` would leave those lines out of the locks below.
+            $poLines = DB::table('purchase_order_lines')->whereIn('id', $receiptLines->pluck('po_line_id'))
+                ->get(['id', 'sku_id'])->keyBy(fn ($line) => (string) $line->id);
+            $skuIds = $poLines->pluck('sku_id')->map(fn ($id) => (string) $id)->unique()
+                ->sort(fn ($a, $b) => strlen($a) <=> strlen($b) ?: strcmp($a, $b))->values()->all();
+            $tracking = DB::table('skus')->whereIn('id', $skuIds)->orderBy('id')->lockForUpdate()
+                ->get(['id', 'tracking_mode'])
+                ->mapWithKeys(fn ($sku) => [(string) $sku->id => (string) $sku->tracking_mode])->all();
+            $lotIds = $receiptLines->pluck('lot_id')->filter()->map(fn ($id) => (string) $id)->values()->all();
+            $lots = $lotIds === [] ? collect() : DB::table('lots')->whereIn('id', $lotIds)->orderBy('id')->lockForUpdate()->get()->keyBy(fn ($lot) => (string) $lot->id);
+            $balances = $lotIds === [] ? collect() : DB::table('stock_balances')->whereIn('lot_id', $lotIds)->orderBy('lot_id')->lockForUpdate()->get()->keyBy(fn ($b) => (string) $b->lot_id);
+            $untrackedSkus = collect($tracking)->filter(fn ($mode) => $mode !== 'batch')->keys()->map(fn ($id) => (string) $id)->values()->all();
+            $aggregateBalances = $untrackedSkus === [] ? collect() : DB::table('stock_balances')
+                ->whereIn('sku_id', $untrackedSkus)->whereNull('lot_id')->orderBy('sku_id')->lockForUpdate()
+                ->get()->keyBy(fn ($balance) => (string) $balance->sku_id);
             $lockedReceiptLines = DB::table('receipt_lines')->where('goods_receipt_id', $receiptId)->orderBy('id')->lockForUpdate()->get()->keyBy(fn ($line) => (string) $line->id);
             $lines = collect($lineIds)->map(fn ($lineId) => $lockedReceiptLines->get($lineId));
             $records = DB::table('qc_records')->whereIn('receipt_line_id', $lineIds)->orderBy('receipt_line_id')->orderBy('id')->lockForUpdate()->get()->groupBy('receipt_line_id');
@@ -251,8 +286,12 @@ final class ReceivingCommandService
 
             foreach ($input['items'] as $item) {
                 $line = $lines->firstWhere('id', $item['line_id']);
-                $lot = $lots->get((string) $line->lot_id);
-                $balance = $balances->get((string) $line->lot_id);
+                $lineSku = (string) $poLines->get((string) $line->po_line_id)->sku_id;
+                $lot = $line->lot_id === null ? null : $lots->get((string) $line->lot_id);
+                $balance = $line->lot_id === null ? $aggregateBalances->get($lineSku) : $balances->get((string) $line->lot_id);
+                // The key the balance is versioned and changed under: a lot for a tracked line, the SKU for the one
+                // aggregate row an untracked line moves.
+                $balanceKey = $line->lot_id === null ? 'sku:'.$lineSku : (string) $line->lot_id;
                 $qty = $item['quantity'];
                 $operationKey = 'F06-007:'.$key.':'.$line->id;
                 DB::table('qc_records')->insert(['created_at' => now(), 'receipt_line_id' => (string) $line->id,
@@ -265,20 +304,24 @@ final class ReceivingCommandService
                         ->update(['state' => 'consumed', 'consumed_at' => now()]);
                 }
                 if ($item['result'] === 'reject') {
+                    abort_if($balance === null, 409);
                     abort_if((int) $balance->quarantine_qty < $qty || (int) $balance->reserved_qty > 0, 409);
-                    $firstBalanceChange = ! isset($changedBalances[(string) $lot->id]);
+                    $firstBalanceChange = ! isset($changedBalances[$balanceKey]);
                     DB::table('stock_balances')->where('id', $balance->id)->update(['quarantine_qty' => DB::raw('quarantine_qty - '.$qty),
                         'blocked_qty' => DB::raw('blocked_qty + '.$qty),
                         ...($firstBalanceChange ? ['version' => DB::raw('version + 1')] : []), 'updated_at' => now()]);
                     $balance->quarantine_qty = (int) $balance->quarantine_qty - $qty;
                     $balance->blocked_qty = (int) $balance->blocked_qty + $qty;
-                    $changedBalances[(string) $lot->id] = true;
+                    $changedBalances[$balanceKey] = true;
                     DB::table('receipt_lines')->where('id', $line->id)->update(['rejected_qty' => DB::raw('rejected_qty + '.$qty), 'updated_at' => now()]);
-                    DB::table('stock_movements')->insert(['created_at' => now(), 'lot_id' => (string) $lot->id, 'sku_id' => (string) $lot->sku_id,
+                    DB::table('stock_movements')->insert(['created_at' => now(), 'lot_id' => $line->lot_id, 'sku_id' => $lineSku,
                         'movement_type' => 'qc_reject', 'released_delta' => 0, 'quarantine_delta' => -$qty, 'blocked_delta' => $qty,
                         'source_type' => 'qc_record', 'source_id' => $qcId, 'operation_key' => 'F06-007:reject:'.$key.':'.$line->id,
                         'actor_admin_id' => (string) $user->id, 'occurred_at' => now(), 'reason' => $item['reason']]);
                 } elseif ($item['result'] === 'block') {
+                    // A consignment block is a hold on lots. An untracked SKU has none, so a receipt carrying one
+                    // cannot be blocked as a consignment: refusing is the only answer that does not half apply it.
+                    abort_if($lockedReceiptLines->contains(fn ($member) => $member->lot_id === null), 409);
                     $receiptLots = $lockedReceiptLines->sortBy('lot_id')->values();
                     $allLotIds = $receiptLots->pluck('lot_id')->map(fn ($id) => (string) $id)->all();
                     abort_unless(count($allLotIds) === count(array_unique($allLotIds)) && count($allLotIds) > 0, 409);
