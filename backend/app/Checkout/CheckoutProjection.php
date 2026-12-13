@@ -27,6 +27,7 @@ final class CheckoutProjection
             'order_number' => (string) $order->order_number,
             'order_state' => (string) $order->order_state,
             'payment_method' => (string) $order->payment_method,
+            'payment_option' => $order->payment_option_code === null ? null : (string) $order->payment_option_code,
             'confirmed_at' => self::moment($order->confirmed_at),
             'self_cancel_until' => self::moment($order->self_cancel_until),
             'subtotal' => (string) $order->subtotal,
