@@ -37,7 +37,7 @@ class ContractTests(unittest.TestCase):
         self.assertTrue(defined["F01-API-005"])
         self.assertTrue(defined["F14-API-003"])
         self.assertIn("F01-API-001", defined)
-        self.assertEqual(len(defined), 77)
+        self.assertEqual(len(defined), 85)
         self.assertEqual({"F07-API-001", "F07-API-002", "F07-API-003", "F07-API-004"} & set(defined),
                          {"F07-API-001", "F07-API-002", "F07-API-003", "F07-API-004"})
         self.assertTrue({
@@ -52,6 +52,12 @@ class ContractTests(unittest.TestCase):
         self.assertTrue({"F06-API-001", "F06-API-002", "F06-API-004", "F06-API-005",
                          "F06-API-006", "F06-API-007", "F06-API-008", "F06-API-023"} <= set(defined))
         self.assertFalse({"F06-API-003", "F06-API-009"} & set(defined))
+        # The twelve identifiers the payment sequence owed index rows and paths for.
+        self.assertTrue({
+            "F03-API-009", "F04-API-020", "F04-API-021", "F04-API-022", "F04-API-023",
+            "F14-API-037", "F14-API-038", "F14-API-039", "F14-API-040",
+            "F14-API-041", "F14-API-042", "F14-API-043",
+        } <= set(defined))
         self.assertEqual(len(self.records), 306)
         self.assertEqual(len(defined) + len(missing), len(self.records))
 
