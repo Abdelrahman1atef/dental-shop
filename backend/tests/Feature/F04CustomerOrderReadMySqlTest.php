@@ -152,7 +152,8 @@ final class F04CustomerOrderReadMySqlTest extends TestCase
         $this->cancel($mine, 2)->assertStatus(412)->assertJsonPath('code', 'VERSION_CONFLICT');
         // A missing tag is a request the contract does not define, and it says so rather than
         // guessing which version the buyer meant.
-        $this->call('POST', self::BASE.'/orders/'.$mine.'/cancel', [], $this->cookies(), [], $this->writeServer())
+        $this->call('POST', self::BASE.'/orders/'.$mine.'/cancel', [], $this->cookies(), [],
+            $this->writeServer() + ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])
             ->assertStatus(428)->assertJsonPath('code', 'PRECONDITION_REQUIRED');
         self::assertSame('created', DB::table('orders')->where('id', $mine)->value('order_state'));
     }
