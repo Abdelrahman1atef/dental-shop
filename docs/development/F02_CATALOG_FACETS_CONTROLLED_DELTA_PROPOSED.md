@@ -46,6 +46,9 @@ number.** A published row with no price is not offered at all.
 path in the tree clears `current_price` — the SKU patch does not carry the field, and the pilot price write
 `F14-API-043` requires a money string — so it holds by construction today, and the decision record says that
 when a price-editing operation lands, refusing to clear a published SKU's price is part of that commit.
+`F02PublishMySqlTest::test_a_published_sku_cannot_have_its_price_cleared` is what holds it: three ways of
+sending no price at the pilot edit, a real price accepted on the same row, and the catalogue write refusing the
+field outright. A writer added later that accepts a null fails that test rather than emptying a shelf price.
 
 **`is_purchasable` and `price_from` stay in the DTOs.** They are unreachable in a listing today, and that is not
 the same as wrong: `is_purchasable` is the honest state of a row wherever a row is read, and it is where a
