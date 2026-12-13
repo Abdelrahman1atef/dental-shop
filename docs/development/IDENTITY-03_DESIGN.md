@@ -37,6 +37,31 @@ placeholder Firebase client options deliberately do not activate a project.
 | F01-API-009/010 | Retired; mobile update is direct profile patch after fresh Firebase reauthentication, with no SMS proof. |
 | F01-API-017 `POST /auth/identity-sync` | New identity synchronization operation; resolves existing UID only, changes verified email without creating or merging accounts. |
 
+### The contract, in the form the gate reads
+
+Every operation this design governs, with the contract it runs under after it. Where a row
+differs from the approved document's own row, this is the delta that changed it: the body of
+`F01-API-001` loses email and password because Firebase owns the credential, `F01-API-002`
+carries no credentials in JSON for the same reason, `F01-API-006` gains the mobile because a
+verified reauthentication now allows a direct patch, and `F01-API-003`, `007`, `008`, `009`
+and `010` are retired. The shapes below are checked against the controllers, not inferred:
+`CustomerIdentityController::register` accepts exactly `PROFILE_FIELDS`, and the identity
+sync calls `strictInput` with no fields at all.
+
+| Operation | Method | Path | Request | Response |
+|---|---|---|---|---|
+| `F01-API-001` | POST | /auth/register | `{mobile:EgyptMobile,display_name?:s150\|null,locale?:enum(ar,en)\|null}` | `Customer` — 201 new, 200 identical retry |
+| `F01-API-002` | POST | /auth/session | `{}` | `Session` — 200; credentials in cookies only |
+| `F01-API-003` | POST | /auth/mobile-token | `Retired — no request body` | Retired; Flutter uses Firebase ID Token directly |
+| `F01-API-004` | DELETE | /auth/session | `{}` | `{revoked:bool}` — 200; Customer Web session only |
+| `F01-API-005` | GET | /me | `{}` | `Customer` — 200 with opaque ETag |
+| `F01-API-006` | PATCH | /me | `{mobile?:EgyptMobile,display_name?:s150\|null,locale?:enum(ar,en)\|null}` | `Customer` — 200 with updated ETag |
+| `F01-API-007` | POST | /auth/recovery-requests | `Retired — Firebase native password reset` | Retired; no Laravel challenge response |
+| `F01-API-008` | POST | /auth/recovery-completions | `Retired — Firebase native password reset action` | Retired; no Laravel completion response |
+| `F01-API-009` | POST | /me/mobile-change-requests | `Retired — direct authenticated profile patch` | Retired; no SMS challenge response |
+| `F01-API-010` | POST | /me/mobile-change-completions | `Retired — no SMS completion` | Retired; no SMS completion response |
+| `F01-API-017` | POST | /auth/identity-sync | `{}` | `Customer` — 200 with ETag |
+
 `DR-C02-CONTACT-001` is partially superseded: email becomes mandatory and verified for identity; Egyptian mobile remains mandatory contact. No marketing consent is inferred. Historical `TC-C02-EMAIL-OPTIONAL` remains traceable but is superseded. Operational authorization, privacy/retention, provider configuration, and deployment remain gated.
 
 ### Firebase project configuration checklist (OPEN / NOT ACTIVATED)
