@@ -9,6 +9,7 @@ from operation_grants import (  # noqa: E402
     bootstrap_granted_codes,
     check,
     granted_codes,
+    public_operations,
     routed_operations,
     staff_granted_codes,
     staff_roles,
@@ -49,6 +50,25 @@ class OperationGrantTests(unittest.TestCase):
             findings = check(["F99-API-001"], [], {"F99-API-001": entry})
             self.assertEqual(len(findings), 1)
             self.assertIn(field, findings[0])
+
+    def test_a_public_operation_owes_no_grant(self):
+        # A public route presents no admin identity, so there is nothing for a migration to grant it and
+        # no slice can ever deliver the grant. Requiring an entry would make the file say a grant is owed.
+        self.assertEqual(check(["F99-API-001"], [], {}, public=["F99-API-001"]), [])
+
+    def test_a_public_operation_listed_as_ungranted_fails(self):
+        findings = check(["F99-API-001"], [], {"F99-API-001": ENTRY}, public=["F99-API-001"])
+        self.assertEqual(len(findings), 1)
+        self.assertTrue(findings[0].startswith("GRANT-009"), findings)
+
+    def test_the_public_reader_takes_the_flag_the_index_declares(self):
+        index = {"operations": [
+            {"operationId": "F99-API-001", "flags": "P; -"},
+            {"operationId": "F99-API-002", "flags": "P; L"},
+            {"operationId": "F99-API-003", "flags": "A; -"},
+            {"operationId": "F99-API-004", "flags": "C; I"},
+        ]}
+        self.assertEqual(public_operations(index), {"F99-API-001", "F99-API-002"})
 
     def test_the_route_reader_takes_the_codes_the_names_declare(self):
         routes = (

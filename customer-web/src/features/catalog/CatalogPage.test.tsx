@@ -37,7 +37,8 @@ function product(over: Partial<Product> & { id: string }): Product {
     price_from: "175.00",
     price_to: "195.00",
     variant_count: 3,
-    images: [],
+    pack_variants: ["علبة 100 / box of 100"],
+    images: [] as Product["images"],
     ...over,
   };
 }

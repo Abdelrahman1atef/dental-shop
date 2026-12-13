@@ -633,12 +633,7 @@ final class CatalogEvidenceController
     /** @return array{resource,string} */
     private function openImage(string $key): array
     {
-        [$bytes] = app(CatalogPrivateStorage::class)->openRead($key, 5 * 1024 * 1024);
-        $mime = is_string($bytes) ? (new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes) : false;
-        abort_unless(in_array($mime, ['image/jpeg', 'image/png'], true), 503);
-        $dimensions = @getimagesizefromstring($bytes);
-        abort_unless(is_array($dimensions) && $dimensions[0] <= 4096 && $dimensions[1] <= 4096
-            && $dimensions[0] * $dimensions[1] <= 12_000_000, 503);
+        [$bytes, $mime] = app(CatalogPrivateStorage::class)->openImage($key);
 
         return [$this->memoryStream($bytes), $mime];
     }

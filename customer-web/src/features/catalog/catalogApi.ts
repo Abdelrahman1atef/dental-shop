@@ -15,21 +15,6 @@ const id = z
   .refine((value) => value.length < 20 || value <= "18446744073709551615");
 const money = z.string().regex(/^-?[0-9]{1,12}(\.[0-9]{1,4})?$/);
 
-/**
- * One image source: an absolute URL, or a path from the site root.
- *
- * Deliberately not `z.url()`: the public media shape is not decided yet, and a signed or
- * relative path is a likely answer. A value that is neither is dropped by the array below
- * rather than failing the parse, because one bad entry must not blank a whole catalogue.
- */
-const imageSource = (value: string) =>
-  value.startsWith("/") || /^https?:\/\/[^\s]+$/i.test(value);
-
-const images = z
-  .array(z.string().min(1).max(2048))
-  .max(200)
-  .transform((sources) => sources.filter(imageSource));
-
 export const eligibility = z.enum([
   "eligible",
   "sign_in_required",
@@ -45,6 +30,39 @@ const optionValue = z.strictObject({
   value_ar: z.string().min(1).max(80),
   value_en: z.string().min(1).max(80),
   sort_order: z.int(),
+});
+
+/**
+ * The two forms the browser can load: an absolute http(s) URL, or a path rooted at the site.
+ *
+ * Anything else is dropped from the list rather than failing the parse of the whole page, because one
+ * unusable picture should cost one picture. A scheme-relative path, a bare storage key and a
+ * `javascript:` URL all fail this test, and each would otherwise reach the page as a broken image.
+ */
+export function imageSource(value: string): string | null {
+  if (/^https?:\/\/[^\s]+$/i.test(value)) return value;
+  if (/^\/[^/\s]/.test(value)) return value;
+  return null;
+}
+
+/** The images a page can actually show, in the order the server sent them. */
+const loadable = <T extends { url: string }>(rows: T[]): T[] =>
+  rows.filter((row) => imageSource(row.url) !== null);
+
+/**
+ * A public image: the identifier, the two alt lines and the site-rooted path the projection emits.
+ *
+ * The path is what the browser fetches; the alt lines are what a screen reader says. There is no
+ * primary flag, so the first entry of a list is the one a card shows.
+ */
+export const media = z.strictObject({
+  id,
+  alt_ar: z.string().max(255).nullable(),
+  alt_en: z.string().max(255).nullable(),
+  sort_order: z.int().min(0),
+  // Any string here: the form is decided by imageSource, which drops a picture it cannot load instead of
+  // failing the parse of the whole page.
+  url: z.string().min(1).max(2048),
 });
 
 export const sku = z.strictObject({
@@ -66,14 +84,7 @@ export const sku = z.strictObject({
   is_purchasable: z.boolean(),
   eligibility_status: eligibility,
   option_values: z.array(optionValue).max(20),
-  // Ordered by sort_order, first is the primary; empty when the SKU carries no
-  // image, and the storefront then shows no picture rather than a placeholder.
-  //
-  // The public projection sends an empty array today (PublicCatalogProjection),
-  // deliberately: no public image URL until the delivery shape is decided. This
-  // renders whatever arrives, so the pictures appear when the server fills it and
-  // nothing here changes for that.
-  images,
+  images: z.array(media).max(20).transform(loadable),
 });
 
 export const product = z.strictObject({
@@ -90,7 +101,10 @@ export const product = z.strictObject({
   price_from: money.nullable(),
   price_to: money.nullable(),
   variant_count: z.int().positive(),
-  images,
+  // The pack lines of the published variants, in variant order: a buyer compares box-of-100 against
+  // box-of-50 before price, so the card leads with these.
+  pack_variants: z.array(z.string().min(1).max(180)).max(200),
+  images: z.array(media).max(20).transform(loadable),
 });
 
 export const productDetail = product.extend({
