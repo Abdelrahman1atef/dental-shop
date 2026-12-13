@@ -325,6 +325,56 @@ final class AdminIdentityController
         return $this->ok($this->staffProjection($staff))->header('ETag', $this->etag($staff, $owner));
     }
 
+    public function updateStaffName(Request $request, string $id): Response
+    {
+        return $this->command($request, function ($session, $owner) use ($request, $id): Response {
+            $this->identity->requireOwner($owner, $session, true, 'PERM-21');
+            abort_unless($this->identity->currentOwnerPermission($owner, 'F14-API-010'), 403);
+            abort_if($request->headers->has('Idempotency-Key'), 400);
+            $data = $this->input($request, ['display_name' => 'sometimes|string|max:150']);
+            if (array_key_exists('display_name', $data)) {
+                // The client trims, but this endpoint is the contract: a blank name is not a name, and the
+                // stored value is the trimmed one so a rename that only adds spaces is not a change.
+                $data['display_name'] = trim($data['display_name']);
+                if ($data['display_name'] === '') {
+                    throw ValidationException::withMessages(['request' => [__('api.VALIDATION_ERROR')]]);
+                }
+            }
+            $staff = $this->staff($id, true);
+            $this->precondition($request, $staff, $owner);
+            if (isset($data['display_name']) && $staff->display_name !== $data['display_name']) {
+                DB::table('admin_users')->where('id', $staff->id)->increment('version', 1,
+                    ['display_name' => $data['display_name'], 'updated_at' => now()]);
+                $this->identity->audit('staff_display_name_updated', $owner, (string) $staff->id, $request);
+                $staff = $this->staff($id);
+            }
+
+            return $this->ok($this->identity->projection($staff))->header('ETag', $this->etag($staff, $owner));
+        });
+    }
+
+    public function roleList(Request $request): Response
+    {
+        return DB::transaction(function () use ($request): Response {
+            $this->identity->ensureReachable();
+            [$owner, $session] = $this->reader($request);
+            $this->identity->requireOwner($owner, $session, false, 'PERM-21');
+            abort_unless($this->identity->currentOwnerPermission($owner, 'F14-API-012'), 403);
+            $this->countInteractiveRead($session);
+            $data = $this->input($request, [
+                'page' => 'sometimes|integer|min:1', 'per_page' => 'sometimes|integer|min:1|max:100',
+                'sort_by' => 'sometimes|in:id,code',
+            ]);
+            $page = DB::table('admin_roles')->orderBy($data['sort_by'] ?? 'id')->orderBy('id')
+                ->paginate((int) ($data['per_page'] ?? 20), page: (int) ($data['page'] ?? 1));
+
+            return $this->paginated($page, static fn ($row): array => ['id' => (string) $row->id,
+                'code' => $row->code, 'name' => $row->name,
+                'permission_codes' => array_values(json_decode($row->permission_codes, true, flags: JSON_THROW_ON_ERROR)),
+                'version' => (int) $row->version]);
+        }, 3);
+    }
+
     public function issueActivation(Request $request, string $id): Response
     {
         return $this->staffProof($request, $id, 'activation', true);

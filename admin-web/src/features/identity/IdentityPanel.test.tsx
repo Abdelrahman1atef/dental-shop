@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { expect, it, vi } from "vitest";
@@ -767,4 +768,206 @@ it("fences an old pending catalog create across IdentityPanel logout and differe
   expect(keys[2]).toBe(currentKey);
   expect(keys[2]).not.toBe(keys[0]);
   expect(bodies[2]).toEqual(bodies[1]);
+});
+
+it("edits a display name and reads roles only with their grants", async () => {
+  cleanup();
+  const directorySession = (access: {
+    staff_name_edit: boolean;
+    role_list: boolean;
+  }) => ({
+    stage: "active",
+    mfa_required: true,
+    mfa_verified: true,
+    session_context: "a".repeat(64),
+    expires_at: "2099-01-01T00:00:00Z",
+    mfa_expires_at: "2098-12-31T00:00:00Z",
+    fresh_mfa_expires_at: "2098-12-31T00:00:00Z",
+    owner_security_access: {
+      staff_onboarding: true,
+      staff_recovery: false,
+      staff_security_management: false,
+      ...access,
+    },
+    catalog_draft_access: { read_operations: [], write_operations: [] },
+    purchasing_access: { read_operations: [], write_operations: [] },
+    user: {
+      id: "8801",
+      username: "owner",
+      display_name: "Synthetic owner",
+      status: "active",
+      version: 1,
+      role_codes: ["owner"],
+    },
+  });
+  const row = {
+    id: "9901",
+    username: "staff-one",
+    display_name: "Old name",
+    status: "active",
+    version: 1,
+    role_codes: [],
+    activation_pending: false,
+    activation_code_issued: false,
+    recovery_authorization_issued: false,
+  };
+  const pagination = {
+    current_page: 1,
+    per_page: 20,
+    last_page: 1,
+    total: 1,
+    has_more: false,
+  };
+  const patches: unknown[] = [];
+  let meCount = 0;
+  server.use(
+    http.get("*/api/v1/admin/me", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data:
+          meCount++ === 0
+            ? directorySession({ staff_name_edit: true, role_list: true })
+            : directorySession({ staff_name_edit: false, role_list: false }),
+      }),
+    ),
+    http.get("*/api/v1/admin/users", () =>
+      HttpResponse.json({ status: true, message: "", data: [row], pagination }),
+    ),
+    http.get("*/api/v1/admin/users/9901", () =>
+      HttpResponse.json(
+        { status: true, message: "", data: row },
+        { headers: { ETag: '"v1-directory"' } },
+      ),
+    ),
+    http.patch("*/api/v1/admin/users/9901", async ({ request }) => {
+      patches.push(await request.json());
+      return HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: { ...row, display_name: "New name", version: 2 },
+        },
+        { headers: { ETag: '"v2-directory"' } },
+      );
+    }),
+    http.get("*/api/v1/admin/roles", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [
+          {
+            id: "1",
+            code: "owner",
+            name: "Owner",
+            permission_codes: ["PERM-21", "F14-API-012"],
+            version: 3,
+          },
+        ],
+        pagination,
+      }),
+    ),
+    http.get(
+      "*/sanctum/admin/csrf-cookie",
+      () => new HttpResponse(null, { status: 204 }),
+    ),
+  );
+  renderCatalogIdentity();
+  fireEvent.click(await screen.findByRole("button", { name: "List staff" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Old name" }));
+  const renameForm = (
+    await screen.findByRole("button", { name: "Save display name" })
+  ).closest("form");
+  if (!renameForm) throw new Error("The rename form must render");
+  fireEvent.change(within(renameForm).getByLabelText("Display name"), {
+    target: { value: "New name" },
+  });
+  fireEvent.click(
+    within(renameForm).getByRole("button", { name: "Save display name" }),
+  );
+  await screen.findByRole("button", { name: "New name" });
+  expect(patches).toEqual([{ display_name: "New name" }]);
+  fireEvent.click(screen.getByRole("button", { name: "List roles" }));
+  await screen.findByText(/PERM-21, F14-API-012/);
+});
+
+it("hides the display-name form and the role list without their grants", async () => {
+  cleanup();
+  const row = {
+    id: "9901",
+    username: "staff-one",
+    display_name: "Old name",
+    status: "active",
+    version: 1,
+    role_codes: [],
+    activation_pending: false,
+    activation_code_issued: false,
+    recovery_authorization_issued: false,
+  };
+  server.use(
+    http.get("*/api/v1/admin/me", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: {
+          stage: "active",
+          mfa_required: true,
+          mfa_verified: true,
+          session_context: "a".repeat(64),
+          expires_at: "2099-01-01T00:00:00Z",
+          mfa_expires_at: "2098-12-31T00:00:00Z",
+          fresh_mfa_expires_at: "2098-12-31T00:00:00Z",
+          owner_security_access: {
+            staff_onboarding: true,
+            staff_recovery: false,
+            staff_security_management: false,
+            staff_name_edit: false,
+            role_list: false,
+          },
+          catalog_draft_access: { read_operations: [], write_operations: [] },
+          purchasing_access: { read_operations: [], write_operations: [] },
+          user: {
+            id: "8801",
+            username: "owner",
+            display_name: "Synthetic owner",
+            status: "active",
+            version: 1,
+            role_codes: ["owner"],
+          },
+        },
+      }),
+    ),
+    http.get("*/api/v1/admin/users", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [row],
+        pagination: {
+          current_page: 1,
+          per_page: 20,
+          last_page: 1,
+          total: 1,
+          has_more: false,
+        },
+      }),
+    ),
+    http.get("*/api/v1/admin/users/9901", () =>
+      HttpResponse.json(
+        { status: true, message: "", data: row },
+        { headers: { ETag: '"v1-directory"' } },
+      ),
+    ),
+    http.get(
+      "*/sanctum/admin/csrf-cookie",
+      () => new HttpResponse(null, { status: 204 }),
+    ),
+  );
+  renderCatalogIdentity();
+  fireEvent.click(await screen.findByRole("button", { name: "List staff" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Old name" }));
+  await screen.findByRole("button", { name: "Refresh access" });
+  expect(
+    screen.queryByRole("button", { name: "Save display name" }),
+  ).toBeNull();
+  expect(screen.queryByRole("button", { name: "List roles" })).toBeNull();
 });
