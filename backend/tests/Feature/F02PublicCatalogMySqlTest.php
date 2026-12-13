@@ -151,6 +151,43 @@ final class F02PublicCatalogMySqlTest extends TestCase
         $this->getJson(self::BASE.'/skus?unknown=1')->assertStatus(400);
     }
 
+    public function test_the_code_filter_is_an_identity_check_not_a_search(): void
+    {
+        // Quick order asks whether a code exists. `search` is a LIKE over the names, the brand and the code,
+        // so a short code matches every product that carries it and the exact row can sit on a later page:
+        // the panel then tells the buyer no such item exists for a code that does. The code filter is an
+        // equality, and this test is built so the search answer and the code answer disagree.
+        $category = $this->category('Codes', true);
+        $this->sku($category, ['sku_code' => 'A2', 'name_en' => 'Composite A2']);
+        $this->sku($category, ['sku_code' => 'CMP-A2', 'name_en' => 'Composite syringe A2']);
+        $this->sku($category, ['sku_code' => 'CMP-A25', 'name_en' => 'Composite syringe A25']);
+
+        $searched = $this->getJson(self::BASE.'/skus?search=A2')->assertOk();
+        self::assertSame(3, $searched->json('pagination.total'), 'search matches all three, which is why it cannot answer for a code');
+
+        $exact = $this->getJson(self::BASE.'/skus?code=A2')->assertOk();
+        self::assertSame(1, $exact->json('pagination.total'));
+        self::assertSame('A2', $exact->json('data.0.sku_code'));
+
+        // A code is typed by hand, so the match is case-insensitive and still an identity.
+        $lower = $this->getJson(self::BASE.'/skus?code=a2')->assertOk();
+        self::assertSame(1, $lower->json('pagination.total'));
+        self::assertSame('A2', $lower->json('data.0.sku_code'));
+
+        // A code nobody carries is an empty page, not a refusal: the panel shows "no such item" from the total.
+        $missing = $this->getJson(self::BASE.'/skus?code=NOPE-1')->assertOk();
+        self::assertSame(0, $missing->json('pagination.total'));
+        self::assertSame([], $missing->json('data'));
+
+        // An empty code is the absence of the filter, and a code longer than the column is refused.
+        self::assertSame(3, $this->getJson(self::BASE.'/skus?code=')->assertOk()->json('pagination.total'));
+        $this->getJson(self::BASE.'/skus?code='.str_repeat('A', 81))->assertStatus(422);
+
+        // `product_group_id` was in the approved row and is not a filter this endpoint accepts: the row now
+        // matches the code, so the refusal is what the contract says rather than a surprise beside it.
+        $this->getJson(self::BASE.'/skus?product_group_id=1')->assertStatus(400);
+    }
+
     public function test_only_active_categories_are_public(): void
     {
         $this->category('Shown', true);

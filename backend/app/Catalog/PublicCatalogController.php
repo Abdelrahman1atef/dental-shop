@@ -43,7 +43,7 @@ final class PublicCatalogController
 
     public function skus(Request $request): Response
     {
-        $query = $this->query($request, ['category_id', 'search', 'in_stock', 'sort_by', 'pack_variant',
+        $query = $this->query($request, ['category_id', 'search', 'in_stock', 'sort_by', 'pack_variant', 'code',
             'page', 'per_page']);
         // Published and priced, which is what the facets count and what a buyer can actually buy: a row with
         // no price is one the shop has not decided to sell yet, and listing it opens a product the buyer
@@ -59,6 +59,14 @@ final class PublicCatalogController
         }
         if ($query['search'] !== null) {
             $this->search($rows, $query['search'], ['name_ar', 'name_en', 'brand', 'sku_code']);
+        }
+        // Quick order asks for a code, not for a page of results. A LIKE over the code column can push the
+        // exact match off page one, and the panel that then says "no such item" is wrong about a code that
+        // exists. This is an equality, so it uses the column's index; the case-insensitivity a buyer expects
+        // comes from the column's collation rather than from a function wrapped around it, which would make
+        // the comparison unusable to the index. The test pins the behaviour either way.
+        if ($query['code'] !== null) {
+            $rows->where('sku_code', $query['code']);
         }
         // The in-stock filter runs in SQL, before the page is cut: filtering the
         // rows already fetched would make `total` and `last_page` describe a
@@ -286,7 +294,7 @@ final class PublicCatalogController
         $all = $request->query->all();
         abort_unless(array_diff(array_keys($all), $allowed) === [], 400);
         $out = [];
-        foreach (['parent_id', 'category_id', 'search', 'sort_by', 'in_stock', 'pack_variant'] as $key) {
+        foreach (['parent_id', 'category_id', 'search', 'sort_by', 'in_stock', 'pack_variant', 'code'] as $key) {
             $value = $request->query($key);
             abort_if($value !== null && ! is_string($value), 400);
             $out[$key] = $value === null || $value === '' ? null : $value;
@@ -296,6 +304,9 @@ final class PublicCatalogController
         }
         if ($out['pack_variant'] !== null) {
             abort_unless(mb_strlen($out['pack_variant']) <= 180, 422);
+        }
+        if ($out['code'] !== null) {
+            abort_unless(mb_strlen($out['code']) <= 80, 422);
         }
 
         return $out;

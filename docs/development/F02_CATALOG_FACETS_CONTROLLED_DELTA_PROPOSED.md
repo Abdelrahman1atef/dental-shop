@@ -58,9 +58,19 @@ rather than being deleted as dead code that a later feature would have to redisc
 
 ## The change to an approved row
 
-`F02-API-002` (`GET /catalog/skus`) gains `pack_variant?:s180` in its request. It runs in SQL, before the
+`F02-API-002` (`GET /catalog/skus`) gains `pack_variant?:s180` and `code?:s80` in its request. It runs in SQL, before the
 page is cut, for the same reason the `in-stock` filter does: filtering the page in hand would answer a
 different question from the one the buyer asked, and `total` would describe a set the caller never sees.
+
+## The exact code filter
+
+`F02-API-002` also gains `code?:s80`: an equality on `sku_code`, case-insensitive, applied in SQL before the page is
+cut. The quick-order panel asks for a code rather than searching for one, and it cannot do that honestly on `search`,
+which is a LIKE over the names, the brand and the code: a short code such as `A2` matches every composite in that
+shade, and the exact match can sit on a later page while the panel tells the buyer no such item exists. Equality is
+the only shape that answers "does this code exist" rather than "what looks like this code". The filter combines with
+the rest of the request the way `pack_variant` does, so a code inside a category or a pack filter still answers for
+that code.
 
 ## What this does not decide
 
