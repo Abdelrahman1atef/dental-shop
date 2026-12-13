@@ -10,7 +10,7 @@ import {
   packLabel,
   priceRange,
 } from "./presentation";
-import { ShopShell } from "@/core/ui/ShopShell";
+import { StorefrontChrome } from "@/core/ui/StorefrontChrome";
 
 /**
  * The catalogue (F02-API-027), the first thing a visitor sees.
@@ -137,7 +137,7 @@ export function CatalogPage() {
   }, [products]);
 
   return (
-    <ShopShell>
+    <StorefrontChrome>
       {/* One column, sized to its text: the band holds no photograph yet, and an
           empty half reads as a broken image rather than as a page waiting for one.
           The two-column layout comes back with the public image route. */}
@@ -407,7 +407,7 @@ export function CatalogPage() {
           )}
         </div>
       </div>
-    </ShopShell>
+    </StorefrontChrome>
   );
 
   function goToPage(next: number) {

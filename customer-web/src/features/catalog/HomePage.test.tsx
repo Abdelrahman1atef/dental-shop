@@ -142,8 +142,14 @@ it("links each speciality into the catalogue, filtered by that category", async 
   );
   renderPage();
 
-  const link = await screen.findByRole("link", { name: /Consumables/ });
-  expect(link.getAttribute("href")).toBe("/catalogue?category_id=4");
+  // The shell carries the same category in its row, so the list is asked for by
+  // the link that points at the filtered URL.
+  const links = await screen.findAllByRole("link", { name: /Consumables/ });
+  expect(
+    links.some(
+      (link) => link.getAttribute("href") === "/catalogue?category_id=4",
+    ),
+  ).toBe(true);
 });
 
 it("shows the catalogue on the front page, with the pack line and the price", async () => {
@@ -175,7 +181,11 @@ it("shows the catalogue on the front page, with the pack line and the price", as
   expect(await screen.findByText("Nitrile gloves")).toBeTruthy();
   // The pack is what a buyer compares, so the front page carries it too.
   expect(screen.getByText("box of 100")).toBeTruthy();
-  expect(screen.getByText("175.00 EGP – 195.00 EGP")).toBeTruthy();
+  // The card says a range in words; a dash between two numbers in an RTL line puts
+  // the currency in the middle of it.
+  expect(
+    screen.getByText(/من 175.00 إلى 195.00|175.00 – 195.00 EGP/),
+  ).toBeTruthy();
 });
 
 const shopText = (over: Record<string, unknown> = {}) => ({

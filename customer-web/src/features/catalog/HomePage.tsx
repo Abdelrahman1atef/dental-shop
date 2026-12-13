@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { ShopShell } from "@/core/ui/ShopShell";
+import { StorefrontChrome } from "@/core/ui/StorefrontChrome";
 import {
   catalogApi,
   type Category,
@@ -9,7 +9,7 @@ import {
   type ProductQuery,
   type StorefrontText,
 } from "./catalogApi";
-import { availability, packLabel, priceRange } from "./presentation";
+import { availability, packLabel, priceLabel } from "./presentation";
 
 /**
  * The front page: what the shop is, the two ways in, and the catalogue itself.
@@ -125,7 +125,7 @@ export function HomePage({
   );
 
   return (
-    <ShopShell>
+    <StorefrontChrome>
       <section className="shop-hero">
         <div className="shop-hero-copy">
           <p className="page-eyebrow">
@@ -286,9 +286,6 @@ export function HomePage({
                       loading="lazy"
                     />
                   )}
-                  {packLine !== null && (
-                    <p className="shop-card-pack">{packLine}</p>
-                  )}
                   <div className="shop-card-top">
                     <span className="shop-brand-chip">
                       {row.brand ?? t("Dental supplies", "مستلزمات أسنان")}
@@ -302,18 +299,33 @@ export function HomePage({
                       {ar ? row.name_ar : row.name_en}
                     </Link>
                   </h3>
-                  {/* One left-to-right run: with "EGP" on both ends of a range the
-                      bidi algorithm puts the currency in the middle of the numbers. */}
-                  <p className="shop-card-price" dir="ltr">
-                    {priceRange(row.price_from, row.price_to) ??
-                      t("Price on request", "السعر عند الطلب")}
+                  {packLine !== null && (
+                    <p className="shop-card-pack">{packLine}</p>
+                  )}
+                  <p className="shop-card-price">
+                    {priceLabel(row.price_from, row.price_to, ar)}
                   </p>
+                  <Link
+                    className="button-primary shop-card-action"
+                    to={`/product/${row.id}`}
+                  >
+                    {/* The list carries no sku id, so a card cannot add to the cart
+                        itself: it opens the product, where the choice is made. The
+                        label says that rather than promising an add it cannot do. */}
+                    {row.variant_count > 1
+                      ? ar
+                        ? "اختر المقاس أو اللون"
+                        : "Choose the options"
+                      : ar
+                        ? "عرض الصنف"
+                        : "View the product"}
+                  </Link>
                 </li>
               );
             })}
           </ul>
         )}
       </section>
-    </ShopShell>
+    </StorefrontChrome>
   );
 }

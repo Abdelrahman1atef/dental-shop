@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { ApiError } from "@/core/api/client";
-import { ShopShell } from "@/core/ui/ShopShell";
+import { StorefrontChrome } from "@/core/ui/StorefrontChrome";
 import { formatMoney } from "@/core/utils";
 import {
   readAddressDraft,
@@ -341,7 +341,7 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
 
   if (placed !== null) {
     return (
-      <ShopShell>
+      <StorefrontChrome>
         <h1 className="page-title">{t("Order placed", "تم إنشاء الطلب")}</h1>
         <p className="shop-total" data-testid="placed-number">
           {t("Order number", "رقم الطلب")}:{" "}
@@ -431,12 +431,12 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
         <Link className="button-secondary" to="/">
           {t("Keep shopping", "متابعة التسوق")}
         </Link>
-      </ShopShell>
+      </StorefrontChrome>
     );
   }
 
   return (
-    <ShopShell>
+    <StorefrontChrome>
       <h1 className="page-title">{t("Checkout", "إتمام الشراء")}</h1>
 
       <section aria-label={t("Delivery details", "بيانات التوصيل")}>
@@ -671,6 +671,6 @@ export function CheckoutPage({ signedIn }: { signedIn: boolean }) {
           </p>
         </>
       )}
-    </ShopShell>
+    </StorefrontChrome>
   );
 }
