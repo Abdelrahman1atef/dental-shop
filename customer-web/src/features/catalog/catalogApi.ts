@@ -65,7 +65,11 @@ export const media = z.strictObject({
   alt_ar: z.string().max(255).nullable(),
   alt_en: z.string().max(255).nullable(),
   sort_order: z.int().min(0),
-  url: z.string().regex(/^\/api\/v1\/catalog\/skus\/[1-9][0-9]{0,19}\/images\/[1-9][0-9]{0,19}$/),
+  url: z
+    .string()
+    .regex(
+      /^\/api\/v1\/catalog\/skus\/[1-9][0-9]{0,19}\/images\/[1-9][0-9]{0,19}$/,
+    ),
 });
 
 export const product = z.strictObject({
