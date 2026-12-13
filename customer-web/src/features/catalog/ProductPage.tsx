@@ -145,7 +145,13 @@ export function ProductPage({
         <span>{ar ? product.name_ar : product.name_en}</span>
       </nav>
 
-      <div className="shop-product">
+      <div
+        className={
+          product.images.length > 0
+            ? "shop-product"
+            : "shop-product shop-product-no-media"
+        }
+      >
         {product.images.length > 0 && (
           <div className="shop-product-media">
             <img

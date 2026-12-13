@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { expect, it } from "vitest";
+import { BUY_KINDS } from "@/features/catalog/presentation";
 
 /**
  * Every `shop-` class the app puts on an element has to be a class the stylesheet
@@ -39,22 +40,44 @@ function sourceFiles(directory: string): string[] {
 const used = new Set<string>();
 const prefixes = new Set<string>();
 
-for (const file of sourceFiles(root)) {
-  const text = readFileSync(file, "utf8");
-  for (const match of text.matchAll(
-    /className=(?:"([^"]*)"|\{`([^`]*)`\}|\{"([^"]*)"\})/g,
-  )) {
-    const raw = match[1] ?? match[2] ?? match[3] ?? "";
-    for (const token of raw.split(/\s+/)) {
-      const name = token.replace(/\$\{[^}]*\}/g, "");
-      if (!name.startsWith("shop-")) continue;
-      if (name.endsWith("-")) {
-        prefixes.add(name);
-      } else if (/^shop-[a-z0-9-]+$/.test(name)) {
-        used.add(name);
-      }
+/** The text between `className={` and its matching `}`, braces and all. */
+function classNameExpression(text: string, open: number): string {
+  let depth = 0;
+  for (let index = open; index < text.length; index += 1) {
+    if (text[index] === "{") depth += 1;
+    if (text[index] === "}") {
+      depth -= 1;
+      if (depth === 0) return text.slice(open + 1, index);
     }
   }
+  return text.slice(open + 1);
+}
+
+function collect(raw: string) {
+  for (const token of raw.split(/\s+/)) {
+    const name = token.replace(/\$\{[^}]*\}/g, "");
+    if (!name.startsWith("shop-")) continue;
+    if (name.endsWith("-")) {
+      prefixes.add(name);
+    } else if (/^shop-[a-z0-9-]+$/.test(name)) {
+      used.add(name);
+    }
+  }
+}
+
+for (const file of sourceFiles(root)) {
+  const text = readFileSync(file, "utf8");
+  // Every string literal anywhere in the attribute, so both branches of a ternary
+  // count. A gate that only sees `className="one"` misses the class a conditional
+  // picks, which is how shop-product-no-media could vanish from the stylesheet
+  // with this file still green.
+  for (const match of text.matchAll(/className=\{/g)) {
+    const expression = classNameExpression(text, match.index! + 10);
+    for (const literal of expression.matchAll(/[`"']([^`"']*)[`"']/g)) {
+      collect(literal[1]);
+    }
+  }
+  for (const match of text.matchAll(/className="([^"]*)"/g)) collect(match[1]);
 }
 
 it("finds the classes it is meant to be checking", () => {
@@ -76,4 +99,18 @@ it("gives every shop- class prefix at least one rule", () => {
   );
 
   expect(empty).toEqual([]);
+});
+
+/**
+ * The badge's class is built from the state, so a state without a rule renders a
+ * bare chip. Checking every member by name closes what the prefix check above
+ * leaves open: a fifth state, or a rename, would satisfy "some rule starts with
+ * shop-badge-" and still look wrong on the page.
+ */
+it("gives every buy state its own badge rule", () => {
+  const unruled = BUY_KINDS.filter(
+    (kind) => !defined.has(`shop-badge-${kind}`),
+  );
+
+  expect(unruled).toEqual([]);
 });

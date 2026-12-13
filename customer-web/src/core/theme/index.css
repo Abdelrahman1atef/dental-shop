@@ -425,11 +425,9 @@ textarea:focus-visible {
   margin-top: 0.5rem;
   text-decoration: none;
 }
-@media (min-width: 900px) {
-  .shop-hero {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
-    align-items: center;
-  }
+/* No photograph yet, so the band is one column and only as tall as its words. */
+.shop-hero-copy {
+  max-width: 40ch;
 }
 .shop-hero .page-title {
   font: var(--text-display) var(--font-stack);
@@ -530,17 +528,18 @@ textarea:focus-visible {
   overflow-x: auto;
   scrollbar-width: thin;
 }
-.shop-strip-item {
-  white-space: nowrap;
-  padding: 0.5rem 0.9rem;
+.shop-strip-tile {
+  min-width: 9rem;
+  padding: 0.7rem 1rem;
   border: 1px solid var(--ui-border);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-card);
   background: var(--ui-surface);
   color: var(--ui-secondary);
   font: var(--text-meta) var(--font-stack);
+  text-align: start;
   cursor: pointer;
 }
-.shop-strip-item[aria-pressed="true"] {
+.shop-strip-tile[aria-pressed="true"] {
   border-color: var(--ui-primary);
   background: var(--ui-primary-soft);
   color: var(--ui-primary);
@@ -740,6 +739,11 @@ textarea:focus-visible {
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
   gap: 2rem;
   align-items: start;
+}
+.shop-product-no-media {
+  /* The product carries no picture: one column, so the body is not pushed into
+     half the page beside an empty box. */
+  grid-template-columns: minmax(0, 1fr);
 }
 .shop-product-media {
   display: grid;

@@ -105,7 +105,28 @@ it("follows the category pages instead of stopping at the first hundred", async 
       body: {
         status: true,
         message: "",
-        data: pageNumber === 1 ? [first] : [later],
+        data:
+          pageNumber === 1
+            ? [
+                first,
+                {
+                  id: "10",
+                  parent_id: null,
+                  name_ar: "أدوات",
+                  name_en: "Instruments",
+                  active: true,
+                  version: 1,
+                },
+                {
+                  id: "11",
+                  parent_id: null,
+                  name_ar: "حشو",
+                  name_en: "Restorative",
+                  active: true,
+                  version: 1,
+                },
+              ]
+            : [later],
         pagination: {
           current_page: pageNumber,
           per_page: 100,
