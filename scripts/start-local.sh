@@ -43,7 +43,7 @@ for argument in "$@"; do
         --skip-firebase) SKIP_FIREBASE=1 ;;
         --reset-database) RESET_DATABASE=1 ;;
         --reset-owner) RESET_OWNER=1 ;;
-        --ci) CI_MODE=1; SKIP_MOBILE=1; SKIP_FIREBASE=${SKIP_FIREBASE} ;;
+        --ci) CI_MODE=1; SKIP_MOBILE=1 ;;
         --keep-running) KEEP_RUNNING=1 ;;
         -h|--help) usage; exit 0 ;;
         *) echo "Unknown option: $argument" >&2; usage >&2; exit 2 ;;
@@ -77,6 +77,18 @@ die() {
 run() {
     printf '    $ %s\n' "$*"
     "$@"
+}
+
+# sha256sum is GNU-only and macOS ships shasum instead, so the project name is built
+# with whichever of the three is on this machine.
+hash_stdin() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum
+    elif command -v shasum >/dev/null 2>&1; then
+        shasum -a 256
+    else
+        openssl dgst -sha256 -r
+    fi
 }
 
 require_tool() {
@@ -208,7 +220,7 @@ case "$SHA" in
 esac
 SNAPSHOT="$STATE/$SHA"
 ARCHIVE="$STATE/$SHA.tar.gz"
-PROJECT="dental-shop-owner-preview-$(printf '%s' "$ROOT" | tr '[:upper:]' '[:lower:]' | sha256sum | cut -c1-12)"
+PROJECT="dental-shop-owner-preview-$(printf '%s' "$ROOT" | tr '[:upper:]' '[:lower:]' | hash_stdin | cut -c1-12)"
 if [ ! -f "$SNAPSHOT/.preview-export-complete" ]; then
     if [ -e "$SNAPSHOT" ]; then
         die "An incomplete preview snapshot exists at $SNAPSHOT. Rename it before retrying."
@@ -252,14 +264,18 @@ export CUSTOMER_IDENTITY_ENABLED='true' CUSTOMER_WEB_ORIGIN="http://127.0.0.1:$C
 export ADMIN_IDENTITY_DEV_LOGIN='true' CUSTOMER_IDENTITY_DEV_LOGIN='true'
 export CUSTOMER_IDENTITY_SECURE_COOKIES='true'
 export FIREBASE_PROJECT_ID="$FIREBASE_PROJECT" FIREBASE_CREDENTIALS=''
-export FIREBASE_AUTH_EMULATOR_HOST="127.0.0.1:$AUTH_PORT"
+# Only when an emulator is actually going to listen: 127.0.0.1:0 is not a "missing
+# setting", it is a connection to port zero, and it hides the real message.
+if [ "$AUTH_PORT" != "0" ]; then
+    export FIREBASE_AUTH_EMULATOR_HOST="127.0.0.1:$AUTH_PORT"
+    export VITE_FIREBASE_AUTH_EMULATOR="http://127.0.0.1:$AUTH_PORT"
+fi
 export DENTAL_PREVIEW_DB_PASSWORD="$DB_PASSWORD"
 export API_PROXY_TARGET="http://127.0.0.1:$API_PORT"
 export VITE_FIREBASE_API_KEY='demo-api-key'
 export VITE_FIREBASE_AUTH_DOMAIN='demo-dental-owner-preview.example.test'
 export VITE_FIREBASE_PROJECT_ID="$FIREBASE_PROJECT"
 export VITE_FIREBASE_APP_ID='1:000000000000:web:synthetic'
-export VITE_FIREBASE_AUTH_EMULATOR="http://127.0.0.1:$AUTH_PORT"
 
 {
     printf 'APP_NAME=%s\n' "$APP_NAME"
@@ -294,7 +310,7 @@ export VITE_FIREBASE_AUTH_EMULATOR="http://127.0.0.1:$AUTH_PORT"
     printf 'CUSTOMER_WEB_ORIGIN=%s\n' "$CUSTOMER_WEB_ORIGIN"
     printf 'FIREBASE_PROJECT_ID=%s\n' "$FIREBASE_PROJECT_ID"
     printf 'FIREBASE_CREDENTIALS=\n'
-    printf 'FIREBASE_AUTH_EMULATOR_HOST=%s\n' "$FIREBASE_AUTH_EMULATOR_HOST"
+    printf 'FIREBASE_AUTH_EMULATOR_HOST=%s\n' "${FIREBASE_AUTH_EMULATOR_HOST:-}"
 } >"$BACKEND/.env.testing"
 note "wrote $BACKEND/.env.testing"
 
