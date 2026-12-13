@@ -38,12 +38,24 @@ final class GuestCartCookie
     public static function cookie(string $token): Cookie
     {
         return Cookie::create(self::NAME, $token, now()->addDays(self::LIFETIME_DAYS), '/', null,
-            (bool) config('customer_identity.secure_cookies'), true, false, Cookie::SAMESITE_LAX);
+            self::secure(), true, false, Cookie::SAMESITE_LAX);
     }
 
     public static function forget(): Cookie
     {
         return Cookie::create(self::NAME, '', now()->subDay(), '/', null,
-            (bool) config('customer_identity.secure_cookies'), true, false, Cookie::SAMESITE_LAX);
+            self::secure(), true, false, Cookie::SAMESITE_LAX);
+    }
+
+    /**
+     * The __Host- prefix is only accepted with Secure, so a request that arrived
+     * over https needs the attribute whatever the configured flag says: a false
+     * flag there would have the browser drop the cookie and every guest cart
+     * would fail with nothing in the log to say why. A plain-http local run can
+     * still set the flag off, which is the only case the flag governs.
+     */
+    private static function secure(): bool
+    {
+        return (bool) config('customer_identity.secure_cookies') || request()->isSecure();
     }
 }

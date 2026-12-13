@@ -30,7 +30,14 @@ final class AuthenticateCustomer
     public function handle(Request $request, Closure $next, string ...$modes): Response
     {
         $optional = in_array('optional', $modes, true);
-        if (! $optional && ! config('customer_identity.enabled') && ! app()->environment('testing')) {
+        if (! config('customer_identity.enabled') && ! app()->environment('testing')) {
+            if ($optional) {
+                // Identity is switched off, so there is no session to read and the
+                // cart continues as a visitor's. The switch still governs identity
+                // rather than being bypassed by the cart's optional mode.
+                return $next($request);
+            }
+
             return CustomerIdentityResponse::fail($request, 503, 'SERVICE_UNAVAILABLE');
         }
         $authorization = $request->header('Authorization');
