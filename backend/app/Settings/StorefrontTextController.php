@@ -119,7 +119,8 @@ final class StorefrontTextController
 
         $option = $body['payment_option'];
         abort_unless(is_array($option), 422);
-        abort_unless(array_diff(array_keys($option), ['code', 'destination', 'instructions', 'is_enabled', 'sort_order']) === [], 422);
+        abort_unless(array_diff(array_keys($option), ['code', 'destination', 'instructions', 'is_enabled',
+            'sort_order', 'link', 'qr_evidence_id']) === [], 422);
         abort_unless(is_string($option['code'] ?? null) && preg_match('/\A[a-z_]{1,40}\z/', $option['code']), 422);
         // Only the keys the body carries are checked: an absent key keeps the
         // stored value, an explicit null clears it.
@@ -134,6 +135,14 @@ final class StorefrontTextController
             abort_unless(is_bool($option['is_enabled']), 422);
             $changes['is_enabled'] = $option['is_enabled'];
         }
+        if (array_key_exists('link', $option)) {
+            $changes['link'] = $this->nullableText($option['link'], 500);
+        }
+        if (array_key_exists('qr_evidence_id', $option)) {
+            // An explicit null clears the QR; anything else has to be a decimal id, which the service then checks is a
+            // payment QR this admin staged.
+            $changes['qr_evidence_id'] = $option['qr_evidence_id'] === null ? null : $this->evidenceId($option['qr_evidence_id']);
+        }
         if (array_key_exists('sort_order', $option)) {
             abort_unless(is_int($option['sort_order']) && $option['sort_order'] >= 0 && $option['sort_order'] <= 65535, 422);
             $changes['sort_order'] = $option['sort_order'];
@@ -141,6 +150,14 @@ final class StorefrontTextController
         abort_if(count($changes) === 1, 422, 'A payment option patch carries at least one field to change.');
 
         $this->text->updatePaymentOption($option['code'], $changes, $etag, $actorId, $correlationId);
+    }
+
+    private function evidenceId(mixed $value): string
+    {
+        abort_unless(is_string($value) && preg_match('/\A[1-9]\d{0,19}\z/', $value)
+            && (strlen($value) < 20 || strcmp($value, '18446744073709551615') <= 0), 422);
+
+        return $value;
     }
 
     private function nullableText(mixed $value, int $max): ?string
