@@ -1,9 +1,12 @@
 # Controlled delta — the storefront chrome he writes (extends F03-API-010, F14-API-041 and F14-API-042)
 
 **Status:** proposed, implemented.
-**Owner's instruction:** every piece of storefront text must be editable from the admin, in his words:
-"حاول كل المحتوى دا اقدر اغيره و اتحكم فيه من صفحة الادمن، عايز اخلي الـ front والـ mobile dynamic والأدمن
-يتحكم فيه براحه خالص".
+**Owner's instruction:** `ingressevent-01M9QAHXS5ZJ705H6KM8WMZN23`, 2026-12-13 11:08:16 EET, from his
+verified number, quoted as he typed it rather than tidied:
+
+> بص حاول كل المحتواى دا اقدر اغيره و اتحكم فيه من صفحه الادمن عايذ اخلى ال front و ال mobile dynamic و الادمن يتحكم فيه براحه خاااالص
+
+His spelling is his: the record's value is that the sentence is his, not a corrected version of it.
 
 **Ownership note:** the three operation rows this extends are owned by
 `F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md`, which stays their `controlledSource`. This document records the
