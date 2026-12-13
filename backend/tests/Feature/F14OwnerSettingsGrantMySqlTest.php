@@ -243,6 +243,35 @@ final class F14OwnerSettingsGrantMySqlTest extends TestCase
         return (string) DB::table('categories')->where('name_en', $name)->value('id');
     }
 
+    public function test_the_address_is_its_own_field_and_an_empty_one_never_shows(): void
+    {
+        $this->owner();
+        $read = $this->exchange('GET', self::BASE.'/settings/storefront-text')->assertOk();
+        $etag = (string) $read->headers->get('ETag');
+        // Nothing stored reads as null on his screen, not as an empty string that looks saved.
+        self::assertNull($read->json('data.content.footer.address'));
+
+        $address = '١٢ شارع الجمهورية، المنصورة';
+        $saved = $this->exchange('PATCH', self::BASE.'/settings/storefront-text',
+            ['content' => ['footer' => ['address' => $address]], 'locale' => 'ar'],
+            ['HTTP_IF_MATCH' => $etag])->assertOk();
+        self::assertSame($address, $saved->json('data.content.footer.address'));
+
+        // The public read resolves the same field, so the footer renders it without a second
+        // request: it is beside the note, not inside it.
+        $public = $this->getJson('/api/v1/checkout/storefront-text?locale=ar')->assertOk();
+        self::assertSame($address, $public->json('data.content.footer.address'));
+
+        // Clearing it goes back to nothing stored, and the page then has nothing to show: an
+        // empty address is left out rather than rendered as a blank line.
+        $cleared = $this->exchange('PATCH', self::BASE.'/settings/storefront-text',
+            ['content' => ['footer' => ['address' => '']], 'locale' => 'ar'],
+            ['HTTP_IF_MATCH' => (string) $saved->headers->get('ETag')])->assertOk();
+        self::assertNull($cleared->json('data.content.footer.address'));
+        self::assertSame('', $this->getJson('/api/v1/checkout/storefront-text?locale=ar')
+            ->assertOk()->json('data.content.footer.address'));
+    }
+
     /**
      * The wire shape, and only it: an entry is the public id and the code. The helper
      * takes the fixtures' arrays, which carry the row id as well, and narrows them here

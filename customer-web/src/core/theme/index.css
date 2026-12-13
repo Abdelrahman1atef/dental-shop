@@ -539,6 +539,15 @@ textarea:focus-visible {
   color: var(--ui-muted);
   font-size: 0.82rem;
 }
+/*
+ * The address sits beside the note as its own line, and the frame renders nothing at all when
+ * the shop has not given one, so this never has to style an empty element.
+ */
+.shop-footer-address {
+  flex-basis: 100%;
+  max-width: 60ch;
+  color: var(--ui-secondary);
+}
 .shop-hero {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
