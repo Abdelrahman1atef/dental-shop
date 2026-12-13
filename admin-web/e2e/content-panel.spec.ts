@@ -36,6 +36,20 @@ test("the owner's content panel renders, at both widths", async ({ page }) => {
       );
     });
 
+  // Parked diagnostics, kept because they are the next thing anyone picking this up
+  // needs: what the sign-in answered, which cookies the context holds afterwards, and
+  // what the app's own session read returns. Without these the failure reads as "no
+  // panel", which blames the screen instead of the session.
+  const cookies = await page.context().cookies();
+  console.log(
+    `admin sign-in cookies: ${cookies.map((cookie) => `${cookie.name} secure=${cookie.secure} sameSite=${cookie.sameSite} path=${cookie.path}`).join(", ") || "none"}`,
+  );
+  page.on("response", (response) => {
+    if (/\/api\/v1\/(me|admin\/auth)/.test(response.url())) {
+      console.log(`admin session read: ${response.status()} ${response.url()}`);
+    }
+  });
+
   await page.goto("/");
   // The panel is the proof: it only renders once the session is active and the
   // document has loaded, so waiting for its own heading waits for the real screen.
