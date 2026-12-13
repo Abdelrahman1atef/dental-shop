@@ -64,6 +64,18 @@ final class F14SeedPriceMySqlTest extends TestCase
                 if ($this->staffRoleIds !== []) {
                     DB::table('admin_roles')->whereIn('id', $this->staffRoleIds)->delete();
                 }
+                // The owner and its bootstrap marker have to go with the fixtures:
+                // bootstrap() refuses a second owner, and the next test class would
+                // inherit this one.
+                DB::table('idempotency_records')->where('actor_scope', 'admin:'.$this->ownerId)->delete();
+                DB::table('audit_events')->where('actor_admin_id', $this->ownerId)->delete();
+                DB::table('admin_sessions')->where('admin_user_id', $this->ownerId)->delete();
+                DB::table('admin_security_proofs')->where('admin_user_id', $this->ownerId)->delete();
+                DB::table('auth_factors')->where('admin_user_id', $this->ownerId)->delete();
+                DB::table('admin_owner_bootstrap')->where('owner_id', $this->ownerId)->delete();
+                DB::table('admin_role_assignments')->where('admin_user_id', $this->ownerId)->delete();
+                DB::table('admin_roles')->where('code', 'owner')->delete();
+                DB::table('admin_users')->where('id', $this->ownerId)->delete();
             });
         }
         parent::tearDown();

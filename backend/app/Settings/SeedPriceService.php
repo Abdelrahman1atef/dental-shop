@@ -4,7 +4,6 @@ namespace App\Settings;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use stdClass;
 
 /**
  * F14-API-043, a pilot price edit on a seeded SKU.
