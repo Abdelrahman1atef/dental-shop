@@ -176,7 +176,9 @@ final class F03CheckoutMySqlTest extends TestCase
 
         // The stored row first: if the rail is wrong there, the projection is not the
         // thing to look at.
-        self::assertSame('vodafone_cash', (string) DB::table('orders')->where('public_id', $order['id'])->value('payment_option_code'),
+        // CheckoutProjection's `id` is the row's internal id, unlike the admin
+        // projection's public one, so the lookup is by id here.
+        self::assertSame('vodafone_cash', (string) DB::table('orders')->where('id', $order['id'])->value('payment_option_code'),
             'The order row records the rail the buyer picked.');
         self::assertSame('vodafone_cash', $order['payment_option']);
         self::assertSame('online', $order['payment_method']);
