@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Catalog\CatalogPrivateStorage;
 use App\Identity\AdminIdentity;
 use App\Settings\StorefrontContentDefaults;
 use App\Settings\StorefrontTextProjection;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\Group;
@@ -162,6 +164,112 @@ final class F03StorefrontTextMySqlTest extends TestCase
         self::assertSame([], $this->customer()['payment_options'] === [] ? [] : array_values(array_filter(
             $this->customer()['payment_options'], static fn (array $option): bool => $option['code'] === 'instapay')),
             'An option with no destination is absent from the customer read.');
+    }
+
+    public function test_a_link_renders_only_when_it_is_set(): void
+    {
+        $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041',
+            'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
+        $this->writeText(['payment_option' => ['code' => 'instapay', 'destination' => 'atef@instapay',
+            'is_enabled' => true, 'sort_order' => 1, 'link' => 'https://ipn.eg/S/atef/instapay/1']])->assertOk();
+        $option = $this->option('instapay');
+        self::assertSame('https://ipn.eg/S/atef/instapay/1', $option['link'] ?? null);
+
+        // Cleared, the field is absent rather than an empty string: the storefront would render an anchor with nowhere
+        // to go, and the buyer would tap it.
+        $this->writeText(['payment_option' => ['code' => 'instapay', 'link' => null]])->assertOk();
+        self::assertArrayNotHasKey('link', $this->option('instapay'));
+    }
+
+    public function test_a_link_that_is_not_a_url_is_refused(): void
+    {
+        $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041',
+            'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
+
+        foreach (['javascript:alert(1)', '/relative/path', 'ipn.eg/atef'] as $bad) {
+            $this->writeText(['payment_option' => ['code' => 'instapay', 'link' => $bad]])->assertUnprocessable();
+        }
+        self::assertNull(DB::table('payment_options')->where('code', 'instapay')->value('link'));
+    }
+
+    public function test_a_qr_that_is_not_a_payment_document_is_refused_and_one_that_is_absent_does_not_render(): void
+    {
+        $ownerId = $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041',
+            'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
+        // A document of another type, which is what a QR id copied from somewhere else would be.
+        $otherId = (string) DB::table('document_evidence')->insertGetId(['created_at' => now(),
+            'storage_key' => 'catalog/other/'.Str::uuid(), 'sha256' => hash('sha256', 'x'), 'mime_type' => 'image/png',
+            'byte_size' => 8, 'document_type' => 'catalog_product_evidence', 'original_name' => null,
+            'provided_by_admin_id' => $ownerId, 'provided_by_customer_id' => null, 'source_label' => 'synthetic']);
+        $this->writeText(['payment_option' => ['code' => 'instapay', 'qr_evidence_id' => $otherId]])->assertUnprocessable();
+
+        // Pointed at the right type but with no readable image behind it, the customer read simply carries no QR: the
+        // rule is that a broken image never reaches a buyer, not that the read fails.
+        $qrId = (string) DB::table('document_evidence')->insertGetId(['created_at' => now(),
+            'storage_key' => 'catalog/payment-qr/'.Str::uuid(), 'sha256' => hash('sha256', 'y'), 'mime_type' => 'image/png',
+            'byte_size' => 8, 'document_type' => 'payment_qr', 'original_name' => 'qr.png',
+            'provided_by_admin_id' => $ownerId, 'provided_by_customer_id' => null, 'source_label' => 'synthetic']);
+        $this->writeText(['payment_option' => ['code' => 'instapay', 'destination' => 'atef@instapay',
+            'is_enabled' => true, 'sort_order' => 1, 'qr_evidence_id' => $qrId]])->assertOk();
+        self::assertArrayNotHasKey('qr', $this->option('instapay'));
+    }
+
+    public function test_a_qr_staged_by_another_admin_is_refused(): void
+    {
+        $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041',
+            'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
+        // The type half of the check is proven above; this is the ownership half, which is what stops one admin binding
+        // another admin's document to the owner's payment option and having it served to buyers.
+        $otherAdmin = (string) DB::table('admin_users')->insertGetId(['username' => 'other-'.Str::lower(Str::random(8)),
+            'display_name' => 'Another Admin', 'password_hash' => password_hash(self::PASSWORD, PASSWORD_ARGON2ID),
+            'status' => 'active', 'version' => 1, 'auth_version' => 1, 'mfa_initialized_at' => now(),
+            'created_at' => now(), 'updated_at' => now()]);
+        $foreignQr = (string) DB::table('document_evidence')->insertGetId(['created_at' => now(),
+            'storage_key' => 'catalog/payment-qr/'.Str::uuid(), 'sha256' => hash('sha256', 'z'), 'mime_type' => 'image/png',
+            'byte_size' => 8, 'document_type' => 'payment_qr', 'original_name' => 'qr.png',
+            'provided_by_admin_id' => $otherAdmin, 'provided_by_customer_id' => null, 'source_label' => 'synthetic']);
+
+        $this->writeText(['payment_option' => ['code' => 'instapay', 'qr_evidence_id' => $foreignQr]])
+            ->assertUnprocessable();
+        self::assertNull(DB::table('payment_options')->where('code', 'instapay')->value('qr_evidence_id'));
+    }
+
+    public function test_a_real_qr_comes_back_as_its_bytes_and_type(): void
+    {
+        $ownerId = $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041',
+            'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
+        // A real PNG on the same private disk the catalogue's images live on: the read decodes what is stored, so a
+        // document row pointing at nothing would pass a test that only checked the row.
+        config(['filesystems.disks.catalog_private.root' => storage_path('framework/testing/payment-qr-media')]);
+        Storage::forgetDisk('catalog_private');
+        app(CatalogPrivateStorage::class)->bindProfile();
+        $key = 'media/'.Str::random(48).'.png';
+        $png = base64_decode(self::PNG, true);
+        Storage::disk('catalog_private')->put($key, $png);
+        $qrId = (string) DB::table('document_evidence')->insertGetId(['created_at' => now(), 'storage_key' => $key,
+            'sha256' => hash('sha256', (string) $png), 'mime_type' => 'image/png', 'byte_size' => strlen((string) $png),
+            'document_type' => 'payment_qr', 'original_name' => 'qr.png', 'provided_by_admin_id' => $ownerId,
+            'provided_by_customer_id' => null, 'source_label' => 'synthetic']);
+        $this->writeText(['payment_option' => ['code' => 'instapay', 'destination' => 'atef@instapay',
+            'is_enabled' => true, 'sort_order' => 1, 'qr_evidence_id' => $qrId]])->assertOk();
+
+        $qr = $this->option('instapay')['qr'] ?? null;
+        self::assertIsArray($qr);
+        self::assertSame('image/png', $qr['mime_type']);
+        self::assertSame($png, base64_decode($qr['base64'], true),
+            'The storefront must render the stored image itself, not something that merely decodes.');
+    }
+
+    // The one-pixel PNG the catalogue's own media fixture stores, so this test exercises the same decode path.
+    private const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8AAAwAB/AF/1wAAAABJRU5ErkJggg==';
+
+    /** @return array<string, mixed> the customer's view of one option */
+    private function option(string $code): array
+    {
+        $options = array_values(array_filter($this->customer()['payment_options'],
+            static fn (array $option): bool => $option['code'] === $code));
+
+        return $options[0] ?? [];
     }
 
     public function test_the_write_is_owner_only(): void

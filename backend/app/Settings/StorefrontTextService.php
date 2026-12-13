@@ -26,7 +26,25 @@ final class StorefrontTextService
             $merged = ['destination' => array_key_exists('destination', $changes) ? $changes['destination'] : $row->destination,
                 'instructions' => array_key_exists('instructions', $changes) ? $changes['instructions'] : $row->instructions,
                 'is_enabled' => array_key_exists('is_enabled', $changes) ? $changes['is_enabled'] : (bool) $row->is_enabled,
-                'sort_order' => array_key_exists('sort_order', $changes) ? $changes['sort_order'] : (int) $row->sort_order];
+                'sort_order' => array_key_exists('sort_order', $changes) ? $changes['sort_order'] : (int) $row->sort_order,
+                'link' => array_key_exists('link', $changes) ? $changes['link'] : $row->link,
+                'qr_evidence_id' => array_key_exists('qr_evidence_id', $changes) ? $changes['qr_evidence_id'] : $row->qr_evidence_id];
+            // A link is a destination the buyer taps, so it has to be one: an empty string clears it, anything else has
+            // to parse as an absolute http(s) URL rather than a relative path or a javascript: target.
+            if (is_string($merged['link']) && trim($merged['link']) === '') {
+                $merged['link'] = null;
+            }
+            if ($merged['link'] !== null) {
+                abort_unless(is_string($merged['link']) && mb_strlen($merged['link']) <= 500
+                    && preg_match('#\Ahttps?://[^\s]+\z#i', $merged['link']) === 1, 422);
+            }
+            // A QR has to be a document this admin staged as a payment QR, so an id from another feature cannot be
+            // pointed at and served to buyers as if the owner had uploaded it.
+            if ($merged['qr_evidence_id'] !== null) {
+                $qr = DB::table('document_evidence')->where('id', $merged['qr_evidence_id'])
+                    ->where('document_type', 'payment_qr')->first();
+                abort_unless($qr && (string) $qr->provided_by_admin_id === $actorId, 422);
+            }
             if ($merged['is_enabled'] && (bool) $row->requires_destination
                 && ($merged['destination'] === null || $merged['destination'] === '')) {
                 abort(response()->json(['status' => false, 'message' => __('api.VALIDATION_ERROR'),
@@ -34,7 +52,8 @@ final class StorefrontTextService
             }
             DB::table('payment_options')->where('id', $row->id)->update(['destination' => $merged['destination'],
                 'instructions' => $merged['instructions'], 'is_enabled' => $merged['is_enabled'],
-                'sort_order' => $merged['sort_order'], 'version' => (int) $row->version + 1,
+                'sort_order' => $merged['sort_order'], 'link' => $merged['link'],
+                'qr_evidence_id' => $merged['qr_evidence_id'], 'version' => (int) $row->version + 1,
                 'updated_by' => $actorId, 'updated_at' => now()]);
             $this->audit('payment_option', (string) $row->id, $actorId, $correlationId,
                 ['destination' => $row->destination !== null, 'instructions' => $row->instructions !== null,

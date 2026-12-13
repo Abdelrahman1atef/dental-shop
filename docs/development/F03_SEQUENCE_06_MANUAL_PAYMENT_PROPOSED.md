@@ -72,7 +72,7 @@ approved document already defines and this document adds nothing to it.
 |---|---|---|---|---|
 | `F03-API-005` | GET | /checkout/delivery-areas | — | — |
 | `F03-API-009` | POST | /orders/{id}/payment-proof | `multipart image` | `PaymentProof` — 201 |
-| `F03-API-010` | GET | /checkout/storefront-text | `{locale?:enum(ar,en)}` | `CustomerStorefrontText` — 200 |
+| `F03-API-010` | GET | /checkout/storefront-text | `{locale?:enum(ar,en)}` | `CustomerStorefrontText` — 200, `payment_options[].link` and `.qr` when set |
 | `F04-API-020` | POST | /admin/orders/{id}/confirm | `{}` | `Order` — 200 |
 | `F04-API-021` | GET | /admin/orders/{id}/payment-proof/content | `{}` | binary image — 200 |
 | `F04-API-022` | POST | /admin/orders/{id}/mark-collected | `{}` | `Order` — 200 |
@@ -80,7 +80,7 @@ approved document already defines and this document adds nothing to it.
 | `F14-API-039` | GET | /admin/delivery-coverage | `{}` | `DeliveryCoverage` — 200 |
 | `F14-API-040` | PUT | /admin/delivery-coverage | — | `DeliveryCoverage` — 200 |
 | `F14-API-041` | GET | /admin/settings/storefront-text | `{locale?:enum(ar,en)}` | `AdminStorefrontText` — 200, with `content`, `defaults`, `public_cache_seconds` and `popular` |
-| `F14-API-042` | PATCH | /admin/settings/storefront-text | `{payment_option:{code,destination?,instructions?,is_enabled?,sort_order?}} \| {refund_policy:s8000} \| {content:{hero?,trust?,topbar?,footer?},locale:enum(ar,en)} \| {popular:{mode?:enum(auto,manual),skus?:[{sku_public_id:nullable,sku_code}]}}` — exactly one of the four, never more | `AdminStorefrontText` — 200, `popular` included |
+| `F14-API-042` | PATCH | /admin/settings/storefront-text | `{payment_option:{code,destination?,instructions?,link?,qr_evidence_id?,is_enabled?,sort_order?}} \| {refund_policy:s8000} \| {content:{hero?,trust?,topbar?,footer?},locale:enum(ar,en)} \| {popular:{mode?:enum(auto,manual),skus?:[{sku_public_id:nullable,sku_code}]}}` — exactly one of the four, never more | `AdminStorefrontText` — 200, `popular` included, `payment_options[].link` and `payment_options[].qr` when set |
 | `F14-API-043` | PATCH | /admin/prices/seed | `{sku_id:id,price:money,reason:s200}` | `SeedPrice` — 200 |
 
 **The `F14-API-043` request and response, stated here because the identifier had to be chosen.** It takes `{sku_id:id,price:money,reason:s200}` and returns `SeedPrice` `{id,sku_code,price,previous_price,reason,version}`. `sku_id` is the SKU's public id, the same identifier `F02-API-012` and `F02-API-014` carry in their paths and the one the SKU's ETag is built from, so the screen that shows a price can edit it without learning a second identifier. `price` is a money string as `DECIMAL(14,2)` stores it, and `reason` is what he typed. A SKU with no `seed_batch` is refused with 409 `INVALID_STATE_TRANSITION`: a price with no approval record behind it is the thing F10 exists to prevent, so the pilot route reaches seeded rows only.
