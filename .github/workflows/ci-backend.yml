@@ -53,33 +53,32 @@ jobs:
           restore-keys: composer-${{ runner.os }}-
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
-      # The runner has GD, so the requirement cannot fail here by itself. This asks
-      # Composer to check the lock's platform requirements against a platform declared
-      # without the extension, and then asserts on the reason: any other failure would
-      # also exit non-zero, so what has to be true is that the message names ext-gd.
+      # The runner has GD, so the requirement cannot fail here by itself. Two ways of
+      # pretending it is missing were measured and both are useless: `composer install`
+      # under `config.platform.ext-gd = false` prints "Nothing to install" and exits 0,
+      # and `composer check-platform-reqs` under the same override reports
+      # "ext-gd 8.3.37 success", because it checks the real platform. So this runs
+      # Composer under `php -n`, which loads no php.ini and therefore has no GD at all.
       #
-      # `composer install` is the wrong command for this. With `config.platform` set it
-      # prints "Nothing to install" and exits 0, which was measured here on the first
-      # attempt, so an exit-code assertion would have been green and meaningless.
+      # The assertion is on the reason, not the exit code: a PHP with nothing loaded
+      # fails for many reasons, and only a message naming ext-gd says the requirement
+      # is what refused it.
       - name: The GD requirement refuses a PHP without it
         run: |
-          cp composer.json composer.json.orig
-          php -r '$j = json_decode(file_get_contents("composer.json"), true); $j["config"]["platform"]["ext-gd"] = false; file_put_contents("composer.json", json_encode($j, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));'
           set +e
-          output="$(composer check-platform-reqs --lock --no-interaction 2>&1)"
+          output="$(php -n "$(command -v composer)" check-platform-reqs --lock --no-interaction 2>&1)"
           status=$?
           set -e
-          mv composer.json.orig composer.json
           printf '%s\n' "$output"
           if [ "$status" -eq 0 ]; then
-            echo "check-platform-reqs passed on a platform declared without GD; the requirement is not enforced."
+            echo "check-platform-reqs passed under a PHP with no extensions loaded; the requirement is not enforced."
             exit 1
           fi
           if ! printf '%s' "$output" | grep -qi 'ext-gd'; then
-            echo "check-platform-reqs failed, but the message does not name ext-gd, so this proves nothing about the requirement."
+            echo "the check failed, but the message does not name ext-gd, so this proves nothing about the requirement."
             exit 1
           fi
-          echo "check-platform-reqs failed and named ext-gd."
+          echo "a PHP without GD is refused, and the message names ext-gd."
       - name: Code style (Pint)
         run: vendor/bin/pint --test -v
 
