@@ -99,3 +99,18 @@ it("never writes a font shorthand without the family", () => {
     expect(shorthand).toContain("var(--font-stack)");
   }
 });
+
+it("draws the footer as the navy band, with the artwork's own surface under it", () => {
+  // The lockup in the footer is the knockout file, drawn in white. It shipped on
+  // --ui-surface, which is white, so the mark was there and invisible. The band is the
+  // design and it is also what makes that artwork legible, so both are asserted: the
+  // background and the light text that sits on it.
+  const block = css.slice(css.indexOf(".shop-footer {"));
+  const rule = block.slice(0, block.indexOf("}"));
+
+  expect(rule).toContain("background: var(--ui-brand-navy);");
+  expect(rule).toContain("color: var(--ui-on-brand-muted);");
+  expect(declarations("--ui-on-brand")).toEqual(["#fff"]);
+  // #c9d3e6 on #0f2a59 measures 9.32:1, well over the 4.5:1 a body label needs.
+  expect(declarations("--ui-on-brand-muted")).toEqual(["#c9d3e6"]);
+});
