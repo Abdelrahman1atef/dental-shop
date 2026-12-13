@@ -100,12 +100,13 @@ class OperationSourceLineTests(unittest.TestCase):
         self.assertIn("cell boundary", str(raised.exception))
 
     def test_the_deltas_without_a_contract_table_are_pinned(self):
-        # The list is the seven deltas still stating their contract in prose. Pinned, a
-        # new delta without a table fails; a table added to one of the seven has to be
-        # removed from the list in the same commit, so the count can only fall.
+        # The list is the deltas still stating their contract in prose, and it is empty now
+        # that the last one has a table. Pinned, a new delta without a table fails instead of
+        # joining it quietly, and a table added to one on the list has to be removed in the
+        # same commit, so the count can only fall.
         index = json.loads(INDEX.read_text(encoding="utf-8"))
         self.assertEqual(sorted(UNCHECKED_DELTAS), deltas_without_contract_table(index))
-        self.assertEqual(1, len(UNCHECKED_DELTAS))
+        self.assertEqual(0, len(UNCHECKED_DELTAS), 'every delta states its contract in a table now')
 
 
 if __name__ == "__main__":

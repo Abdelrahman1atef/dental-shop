@@ -249,9 +249,7 @@ def contract_drift(index: dict) -> list[tuple[str, str, str, str]]:
 # each one has a table waiting to be written. The list is pinned so it can only
 # shrink on purpose, and a new delta that arrives without a table fails instead of
 # joining it quietly.
-UNCHECKED_DELTAS = (
-    "development/F07_PO_APPROVALS_CONTROLLED_DELTA_PROPOSED.md",
-)
+UNCHECKED_DELTAS = ()
 
 
 def deltas_without_contract_table(index: dict) -> list[str]:
