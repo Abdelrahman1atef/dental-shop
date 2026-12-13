@@ -77,14 +77,19 @@ final class F03CartMySqlTest extends TestCase
         $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 5], $this->headers(['HTTP_IF_MATCH' => $this->tag()]))->assertOk()->assertJsonPath('data.items.0.quantity', 5);
     }
 
-    public function test_a_sku_that_did_not_come_from_the_seed_is_not_purchasable(): void
+    public function test_a_published_sku_is_purchasable_without_the_seed_marker(): void
     {
+        // This assertion used to be the opposite: a SKU that did not come from the seed was refused
+        // with SKU_NOT_SEEDED. The marker existed because a priced SKU would otherwise have become
+        // buyable with no publication decision behind it, and that decision now exists and is gated
+        // (F02-API-016, DR-F02-PUBLISH-001). Keeping the refusal would mean a product the owner
+        // created and published never appears in the shop.
         $this->post('/api/v1/cart', [], $this->headers());
         $sku = $this->seededSku(seed: false);
         $line = $this->put('/api/v1/cart/items/'.$sku, ['quantity' => 1], $this->headers(['HTTP_IF_MATCH' => $this->tag()]))->assertOk()->json('data.items.0');
 
-        self::assertFalse($line['is_purchasable']);
-        self::assertSame(['SKU_NOT_SEEDED'], $line['issues']);
+        self::assertTrue($line['is_purchasable']);
+        self::assertSame([], $line['issues']);
     }
 
     public function test_an_unpublished_sku_is_not_purchasable(): void

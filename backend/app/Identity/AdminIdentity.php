@@ -37,6 +37,15 @@ final class AdminIdentity
     private const SEED_PRICE = ['PERM-F14-SEED-PRICE-WRITE', 'F14-API-043'];
 
     /**
+     * Publishing a product, which is the owner's own act: the draft -> review -> published edge is the
+     * one that puts something in front of a buyer, and no other account may take it (DG-01).
+     *
+     * bootstrap() merges it and the grant migration names the same constant, so a fresh install and an
+     * owner that predates the operations get the same codes.
+     */
+    public const PUBLISHING = ['F02-API-015', 'F02-API-016'];
+
+    /**
      * The distributor register and the bundle drafts, the two admin surfaces a shipped screen calls.
      *
      * A freshly provisioned owner gets these from bootstrap(), and the grant migration names this same
@@ -495,7 +504,8 @@ final class AdminIdentity
                     Schema::hasTable('storefront_texts') ? self::STOREFRONT_TEXT : [],
                     Schema::hasTable('admin_settings') ? self::TAX_SETTING : [],
                     Schema::hasColumn('skus', 'seed_batch') ? self::SEED_PRICE : [],
-                    Schema::hasTable('distributors') && Schema::hasTable('bundles') ? self::REGISTER_AND_BUNDLE : [])),
+                    Schema::hasTable('distributors') && Schema::hasTable('bundles') ? self::REGISTER_AND_BUNDLE : [],
+                    Schema::hasColumn('skus', 'publication_status') ? self::PUBLISHING : [])),
             ]);
             DB::table('admin_role_assignments')->insert($timestamps + [
                 'admin_user_id' => $id, 'role_id' => $role, 'assigned_by' => $id, 'assigned_at' => now(),

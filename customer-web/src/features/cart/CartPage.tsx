@@ -11,10 +11,6 @@ const issueText: Record<CartIssue, [string, string]> = {
     "This product is no longer in the shop.",
     "هذا المنتج لم يعد في المتجر.",
   ],
-  SKU_NOT_SEEDED: [
-    "This product is not for sale.",
-    "هذا المنتج غير معروض للبيع.",
-  ],
   SKU_NOT_PUBLISHED: [
     "This product is not published.",
     "هذا المنتج غير منشور.",

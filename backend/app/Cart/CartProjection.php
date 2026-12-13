@@ -28,8 +28,7 @@ final class CartProjection
             $sku = $skus->get($line->sku_id);
             $current = $sku === null || $sku->current_price === null ? null : (string) $sku->current_price;
             $seen = $line->last_seen_unit_price === null ? null : (string) $line->last_seen_unit_price;
-            $purchasable = $sku !== null && $sku->seed_batch !== null
-                && $sku->publication_status === 'published' && $current !== null;
+            $purchasable = $sku !== null && $sku->publication_status === 'published' && $current !== null;
             $changed = $purchasable && $seen !== null && $current !== $seen;
 
             return ['sku_id' => (string) $line->sku_id, 'quantity' => (int) $line->quantity,
@@ -82,9 +81,6 @@ final class CartProjection
     {
         if ($sku === null) {
             return ['SKU_NOT_FOUND'];
-        }
-        if ($sku->seed_batch === null) {
-            return ['SKU_NOT_SEEDED'];
         }
         if ($sku->publication_status !== 'published') {
             return ['SKU_NOT_PUBLISHED'];

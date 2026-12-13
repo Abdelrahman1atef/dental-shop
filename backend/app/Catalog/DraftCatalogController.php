@@ -232,6 +232,138 @@ final class DraftCatalogController
         }, 'sku');
     }
 
+    /**
+     * F02-API-015: the draft is ready to be judged.
+     *
+     * Nothing becomes visible here. The transition exists because S02 declares publish as
+     * review -> published, and because it keeps a half-finished draft one deliberate step away
+     * from the storefront instead of one click.
+     */
+    public function submitReview(Request $request, string $id): Response
+    {
+        return $this->command($request, 'F02-API-015', function (stdClass $user, array $input) use ($request, $id): Response {
+            $row = $this->lockedSku($id);
+            $this->precondition($request, $row, 'sku');
+            if ($row->publication_status !== 'draft') {
+                $this->error(409, 'INVALID_STATE_TRANSITION');
+            }
+            $this->priceApproved($row);
+            // S02 makes review conditional on required source evidence and tracking being configured.
+            // Tracking is a create-time column and is always set; source evidence would be recorded by
+            // F02-API-019, which has no route, so it is recorded as unanswered rather than assumed.
+            $row = $this->publishState($request, $user, $row, 'review', 'F02-API-015', ['gates' => [
+                'approved_price' => 'satisfied',
+                'tracking_configured' => 'satisfied',
+                'required_source_evidence' => 'not_assessed',
+            ]]);
+
+            return $this->resource($this->sku($row,
+                $this->identity->currentOwnerPermission($user, 'F02-API-026'),
+                $this->identity->currentOwnerPermission($user, 'F14-API-023')),
+                $this->etag('sku', $row));
+        }, 'sku');
+    }
+
+    /**
+     * F02-API-016: review -> published, the operation that puts a product in front of a buyer.
+     *
+     * The gates S02 names are recorded rather than pretended. Approved price and at least one image
+     * are enforced here; the publishing authority is the owner, who is the only account that holds
+     * this code; legal and QC document approval (F02-API-019) and DG-06 eligibility (F02-API-024/025)
+     * have no operation to satisfy them yet, so they are written into the audit row as not assessed
+     * and stay named in the decision record rather than being counted as passed.
+     */
+    public function publish(Request $request, string $id): Response
+    {
+        return $this->command($request, 'F02-API-016', function (stdClass $user, array $input) use ($request, $id): Response {
+            $row = $this->lockedSku($id);
+            $this->precondition($request, $row, 'sku');
+            if ($row->publication_status !== 'review') {
+                $this->error(409, 'INVALID_STATE_TRANSITION');
+            }
+            $this->priceApproved($row);
+            $images = DB::table('sku_media')->where('sku_id', (string) $row->id)->whereNull('unlinked_at')->count();
+            if ($images === 0) {
+                $this->error(409, 'IMAGE_REQUIRED');
+            }
+            $row = $this->publishState($request, $user, $row, 'published', 'F02-API-016', [
+                'reason' => $input['reason'],
+                'evidence_id' => $input['evidence_id'] ?? null,
+                'gates' => [
+                    'publication_authority' => 'owner',
+                    'approved_price' => 'satisfied',
+                    'image' => 'satisfied',
+                    'legal_and_qc_document_approval' => 'not_assessed',
+                    'eligibility_dg06' => 'not_assessed',
+                ],
+            ]);
+
+            return $this->resource($this->sku($row,
+                $this->identity->currentOwnerPermission($user, 'F02-API-026'),
+                $this->identity->currentOwnerPermission($user, 'F14-API-023')),
+                $this->etag('sku', $row));
+        }, 'sku');
+    }
+
+    private function lockedSku(string $id): stdClass
+    {
+        $publicId = $this->publicSkuId($id);
+        $row = DB::table('skus')->where('public_id', $publicId)->lockForUpdate()->first();
+        abort_unless($row, 404);
+
+        return $row;
+    }
+
+    /** S02 makes an approved price a condition of both publishing steps. */
+    private function priceApproved(stdClass $row): void
+    {
+        if ($row->current_price === null) {
+            $this->error(409, 'PRICE_NOT_APPROVED');
+        }
+    }
+
+    /** @param array<string,mixed> $metadata */
+    private function publishState(Request $request, stdClass $user, stdClass $row, string $to, string $operation,
+        array $metadata): stdClass
+    {
+        DB::table('skus')->where('id', (string) $row->id)->update(['publication_status' => $to,
+            'version' => (int) $row->version + 1, 'updated_at' => now()]);
+        $this->audit($request, $user, $operation, 'sku', (string) $row->id, (int) $row->version,
+            (int) $row->version + 1, ['publication_status'], $metadata);
+
+        return DB::table('skus')->where('id', (string) $row->id)->lockForUpdate()->first();
+    }
+
+    /** @return array{} */
+    private function validateEmptyDecision(array $input): array
+    {
+        if ($input !== []) {
+            $this->validationError(['body' => [__('api.VALIDATION_ERROR')]]);
+        }
+
+        return [];
+    }
+
+    /** @return array{reason:string,evidence_id:?string} */
+    private function validateDecision(array $input): array
+    {
+        $keys = array_keys($input);
+        sort($keys);
+        if (! in_array($keys, [['reason'], ['evidence_id', 'reason']], true)
+            || ! is_string($input['reason']) || trim($input['reason']) === '' || mb_strlen($input['reason']) > 500) {
+            $this->validationError(['reason' => [__('api.VALIDATION_ERROR')]]);
+        }
+        $evidenceId = null;
+        if (array_key_exists('evidence_id', $input)) {
+            if (! is_string($input['evidence_id']) || ! preg_match('/\A[1-9][0-9]{0,19}\z/', $input['evidence_id'])) {
+                $this->validationError(['evidence_id' => [__('api.VALIDATION_ERROR')]]);
+            }
+            $evidenceId = $input['evidence_id'];
+        }
+
+        return ['reason' => trim($input['reason']), 'evidence_id' => $evidenceId];
+    }
+
     private function read(Request $request, string $operation, callable $effect): Response
     {
         $this->identity->ensureSynthetic();
@@ -257,7 +389,7 @@ final class DraftCatalogController
     {
         $this->identity->ensureSynthetic();
         $input = $this->body($request);
-        $idempotent = in_array($operation, ['F02-API-009', 'F02-API-013'], true);
+        $idempotent = in_array($operation, ['F02-API-009', 'F02-API-013', 'F02-API-015', 'F02-API-016'], true);
         $key = $request->header('Idempotency-Key');
         if ($idempotent) {
             abort_unless(count($request->headers->all('Idempotency-Key')) === 1 && is_string($key)
@@ -266,6 +398,8 @@ final class DraftCatalogController
         } else {
             abort_if($request->headers->has('Idempotency-Key'), 400);
         }
+        // 009 and 013 create, so a tag would be meaningless; 015 and 016 are I and V together and
+        // carry both the key and the tag.
         if (in_array($operation, ['F02-API-009', 'F02-API-013'], true)) {
             abort_if($request->headers->has('If-Match'), 400);
         }
@@ -374,6 +508,8 @@ final class DraftCatalogController
             'F02-API-010' => $this->validateCategory($input, false),
             'F02-API-013' => $this->validateSku($input, true),
             'F02-API-014' => $this->validateSku($input, false),
+            'F02-API-015' => $this->validateEmptyDecision($input),
+            'F02-API-016' => $this->validateDecision($input),
             default => $input,
         };
     }
@@ -811,19 +947,22 @@ final class DraftCatalogController
         return $changes;
     }
 
-    private function audit(Request $request, stdClass $user, string $operation, string $type, string $id, ?int $beforeVersion, int $afterVersion, array $fields): void
+    /** @param array<string,mixed> $extra */
+    private function audit(Request $request, stdClass $user, string $operation, string $type, string $id, ?int $beforeVersion, int $afterVersion, array $fields, array $extra = []): void
     {
         $event = match ($operation) {
             'F02-API-009' => 'catalog.category_created',
             'F02-API-010' => 'catalog.category_updated',
             'F02-API-013' => 'catalog.sku_created',
             'F02-API-014' => 'catalog.sku_updated',
+            'F02-API-015' => 'catalog.sku_submitted',
+            'F02-API-016' => 'catalog.sku_published',
             default => throw new \LogicException('Unmapped catalog audit operation.'),
         };
         DB::table('audit_events')->insert(['actor_type' => 'admin', 'actor_admin_id' => $user->id, 'subject_type' => $type, 'subject_id' => $id,
             'event_type' => $event,
             'safe_metadata' => json_encode(['outcome' => 'success', 'operation' => $operation, 'before_version' => $beforeVersion,
-                'after_version' => $afterVersion, 'changed_fields' => array_values($fields)], JSON_THROW_ON_ERROR),
+                'after_version' => $afterVersion, 'changed_fields' => array_values($fields)] + $extra, JSON_THROW_ON_ERROR),
             'occurred_at' => now(), 'created_at' => now(), 'correlation_id' => $request->attributes->get('requestId') ?? (string) Str::uuid()]);
     }
 
