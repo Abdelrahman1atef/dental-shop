@@ -65,6 +65,14 @@
   /* Filled surfaces and anything with white text on it: 4.62:1. */
   --ui-brand-action: #0b7c73;
   --ui-brand-background: #f5f7fa;
+  /*
+   * Text on the navy band. White for the mark and anything that has to read as a heading,
+   * and #c9d3e6 for the rest, which measures 9.32:1 on the navy: the footer is the one
+   * surface where the brand's own artwork is drawn in knockout, so it has to be the navy.
+   */
+  --ui-on-brand: #fff;
+  --ui-on-brand-muted: #c9d3e6;
+  --ui-on-brand-rule: rgba(255, 255, 255, 0.12);
   --ui-brand-surface: #e4eaf1;
 
   /* Four radii and one shadow, as the direction settles them. */
@@ -179,7 +187,7 @@ textarea:focus-visible {
   font-size: 1.05rem;
 }
 .shop-footer-brand .brand-fallback {
-  color: #fff;
+  color: var(--ui-on-brand);
 }
 .shop-footer-brand {
   display: flex;
@@ -528,15 +536,21 @@ textarea:focus-visible {
   margin-inline: auto;
   padding: clamp(1.25rem, 3vw, 2.5rem) clamp(1rem, 3vw, 2rem) 3rem;
 }
+/*
+ * The band the direction draws: navy, with the lockup in its knockout artwork on it. The
+ * artwork is white, so a light footer left it invisible; the surface was the wrong one,
+ * not the picture.
+ */
 .shop-footer {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
+  align-items: center;
   gap: 1rem;
-  padding: 1rem clamp(1rem, 4vw, 3.5rem);
-  border-top: 1px solid var(--ui-border);
-  background: var(--ui-surface);
-  color: var(--ui-muted);
+  padding: 1.25rem clamp(1rem, 4vw, 3.5rem);
+  border-top: 1px solid var(--ui-on-brand-rule);
+  background: var(--ui-brand-navy);
+  color: var(--ui-on-brand-muted);
   font-size: 0.82rem;
 }
 /*
@@ -546,7 +560,7 @@ textarea:focus-visible {
 .shop-footer-address {
   flex-basis: 100%;
   max-width: 60ch;
-  color: var(--ui-secondary);
+  color: var(--ui-on-brand);
 }
 .shop-hero {
   display: grid;
