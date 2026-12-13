@@ -420,6 +420,156 @@ final class AdminIdentityController
         });
     }
 
+    public function securityReviewList(Request $request): Response
+    {
+        $this->identity->ensureReachable();
+        [$owner, $session] = $this->reader($request);
+        $this->identity->requireOwner($owner, $session, false, 'PERM-20');
+        abort_unless($this->identity->currentOwnerPermission($owner, 'F14-API-018'), 403);
+        $this->countInteractiveRead($session);
+        $data = $this->input($request, [
+            'from' => 'sometimes|date_format:Y-m-d', 'to' => 'sometimes|date_format:Y-m-d',
+            'status' => 'sometimes|in:open,completed,escalated', 'sort_by' => 'sometimes|in:id,review_date',
+            'page' => 'sometimes|integer|min:1', 'per_page' => 'sometimes|integer|min:1|max:100',
+        ]);
+        $query = DB::table('security_reviews')->where('reviewer_id', $owner->id)
+            ->when(isset($data['from']), fn ($q) => $q->where('review_date', '>=', $data['from']))
+            ->when(isset($data['to']), fn ($q) => $q->where('review_date', '<=', $data['to']))
+            ->when(isset($data['status']), fn ($q) => $q->where('status', $data['status']));
+        $page = $query->orderBy($data['sort_by'] ?? 'review_date')->orderBy('id')
+            ->paginate((int) ($data['per_page'] ?? 20), page: (int) ($data['page'] ?? 1));
+
+        return $this->paginated($page, fn (stdClass $row): array => $this->securityReviewProjection($row));
+    }
+
+    public function securityReviewDetail(Request $request, string $id): Response
+    {
+        $this->identity->ensureReachable();
+        [$owner, $session] = $this->reader($request);
+        $this->identity->requireOwner($owner, $session, false, 'PERM-20');
+        abort_unless($this->identity->currentOwnerPermission($owner, 'F14-API-019'), 403);
+        $this->countInteractiveRead($session);
+
+        $review = $this->securityReview($id, $owner);
+
+        return $this->ok($this->securityReviewProjection($review))->header('ETag', $this->securityReviewEtag($review));
+    }
+
+    public function createSecurityReview(Request $request): Response
+    {
+        return $this->command($request, function ($session, $owner) use ($request): Response {
+            $this->identity->requireOwner($owner, $session, true, 'PERM-20');
+            abort_unless($this->identity->currentOwnerPermission($owner, 'F14-API-020'), 403);
+            $data = $this->input($request, ['review_date' => 'required|date_format:Y-m-d',
+                'notes' => 'sometimes|nullable|string|max:5000',
+                'suspicious_event_id' => ['sometimes', 'nullable', 'string', 'regex:/\A[1-9][0-9]{0,19}\z/']]);
+            $event = $data['suspicious_event_id'] ?? null;
+            if ($event !== null) {
+                abort_unless(DB::table('audit_events')->where('id', $this->id($event))->exists(), 422);
+            }
+
+            return $this->securityReviewReplay($request, $owner, 'F14-API-020', $data,
+                function () use ($owner, $data, $event, $request): array {
+                    // The unique key is (reviewer, review_date): the same day is the same review, so a repeat
+                    // returns it as 200, and a different body for a day already recorded is a conflict rather
+                    // than a second review.
+                    $existing = DB::table('security_reviews')->where('reviewer_id', $owner->id)
+                        ->where('review_date', $data['review_date'])->first();
+                    if ($existing) {
+                        if ($existing->notes !== ($data['notes'] ?? null)
+                            || (string) $existing->suspicious_event_id !== (string) $event) {
+                            $this->conflict('INVALID_STATE_TRANSITION');
+                        }
+
+                        return [$existing, 200];
+                    }
+                    $id = (string) DB::table('security_reviews')->insertGetId(['reviewer_id' => $owner->id,
+                        'review_date' => $data['review_date'], 'status' => 'open', 'notes' => $data['notes'] ?? null,
+                        'suspicious_event_id' => $event, 'version' => 1, 'created_at' => now(), 'updated_at' => now()]);
+                    $this->auditSecurityReview('security.review_opened', $owner, $id, $request);
+
+                    return [$this->securityReview($id, $owner), 201];
+                });
+        });
+    }
+
+    public function completeSecurityReview(Request $request, string $id): Response
+    {
+        return $this->command($request, function ($session, $owner) use ($request, $id): Response {
+            $this->identity->requireOwner($owner, $session, true, 'PERM-20');
+            abort_unless($this->identity->currentOwnerPermission($owner, 'F14-API-021'), 403);
+            $data = $this->input($request, ['notes' => 'sometimes|nullable|string|max:5000']);
+            $this->securityReviewPrecondition($request, $this->securityReview($id, $owner, true));
+
+            return $this->securityReviewReplay($request, $owner, 'F14-API-021:'.$id, $data,
+                function () use ($owner, $data, $request, $id): array {
+                    $review = $this->securityReview($id, $owner, true);
+                    $notes = array_key_exists('notes', $data) ? $data['notes'] : $review->notes;
+                    if ($review->status !== 'open') {
+                        // Completing a finished review again is the same review when nothing changed, and a
+                        // conflict when it would rewrite what was recorded.
+                        if ($review->notes === $notes) {
+                            return [$review, 200];
+                        }
+                        $this->conflict('INVALID_STATE_TRANSITION');
+                    }
+                    // A review that carries a suspicious event is escalated, never closed as completed: DEP-038
+                    // says the owner hears about it, and F14-API-021 says an unresolved event is escalated.
+                    $escalated = $review->suspicious_event_id !== null;
+                    $changes = ['status' => $escalated ? 'escalated' : 'completed', 'notes' => $notes,
+                        'completed_at' => now(), 'updated_at' => now(), 'version' => DB::raw('version + 1')];
+                    if ($escalated) {
+                        $changes['escalated_at'] = now();
+                        $changes['escalation_target_admin_id'] = $owner->id;
+                        // Recorded and waiting: F13 has no transport yet, so nothing has left the building.
+                        $changes['escalation_delivery_state'] = 'queued';
+                    }
+                    DB::table('security_reviews')->where('id', $review->id)->update($changes);
+                    $this->auditSecurityReview($escalated ? 'security.review_escalated' : 'security.review_completed',
+                        $owner, (string) $review->id, $request);
+
+                    return [$this->securityReview($id, $owner), 200];
+                });
+        });
+    }
+
+    /**
+     * Replays a security review write from its Idempotency-Key, the same way the other admin commands do.
+     *
+     * The effect returns the review and the status it deserves: 201 for a review this call created, 200 for one
+     * that already existed. A replay returns the recorded status and body, so a retry cannot mint a second
+     * review or re-complete one.
+     */
+    private function securityReviewReplay(Request $request, stdClass $owner, string $operation, array $input,
+        callable $effect): Response
+    {
+        $key = $request->header('Idempotency-Key');
+        abort_unless(count($request->headers->all('Idempotency-Key')) === 1 && is_string($key)
+            && preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/i', $key), 400);
+        ksort($input);
+        $hash = hash('sha256', json_encode([$input, $request->header('If-Match')], JSON_THROW_ON_ERROR));
+        $scope = 'admin:'.$owner->id;
+        $stored = DB::table('idempotency_records')->where('actor_scope', $scope)->where('operation', $operation)
+            ->where('request_key', strtolower($key))->lockForUpdate()->first();
+        if ($stored) {
+            if (! hash_equals($stored->request_hash, $hash)) {
+                $this->conflict('IDEMPOTENCY_CONFLICT');
+            }
+            abort_unless($stored->state === 'completed', 409);
+
+            return $this->ok(json_decode((string) $stored->safe_result, true, flags: JSON_THROW_ON_ERROR),
+                (int) $stored->response_status);
+        }
+        [$review, $status] = $effect();
+        $projection = $this->securityReviewProjection($review);
+        DB::table('idempotency_records')->insert(['actor_scope' => $scope, 'operation' => $operation,
+            'request_key' => strtolower($key), 'request_hash' => $hash, 'state' => 'completed',
+            'result_type' => 'security_review', 'result_id' => (int) $review->id, 'response_status' => $status,
+            'safe_result' => json_encode($projection, JSON_THROW_ON_ERROR), 'created_at' => now(), 'updated_at' => now()]);
+
+        return $this->ok($projection, $status);
+    }
+
     public function rotateRecovery(Request $request): Response
     {
         return $this->command($request, function ($session, $user) use ($request): Response {
@@ -576,6 +726,54 @@ final class AdminIdentityController
         }
 
         return $response;
+    }
+
+    private function securityReview(string $id, stdClass $owner, bool $lock = false): stdClass
+    {
+        $review = DB::table('security_reviews')->where('id', $this->id($id))->where('reviewer_id', $owner->id)
+            ->when($lock, fn ($query) => $query->lockForUpdate())->first();
+        abort_unless($review, 404);
+
+        return $review;
+    }
+
+    private function securityReviewPrecondition(Request $request, stdClass $review): void
+    {
+        $header = $request->header('If-Match');
+        abort_unless(is_string($header), 428);
+        abort_unless(count($request->headers->all('If-Match')) === 1
+            && hash_equals($this->securityReviewEtag($review), $header), 412);
+    }
+
+    private function securityReviewEtag(stdClass $review): string
+    {
+        return '"v'.$review->version.'-'.substr(hash('sha256',
+            json_encode($this->securityReviewProjection($review), JSON_THROW_ON_ERROR)), 0, 24).'"';
+    }
+
+    private function securityReviewProjection(stdClass $review): array
+    {
+        return ['id' => (string) $review->id, 'reviewer_id' => (string) $review->reviewer_id,
+            'version' => (int) $review->version,
+            'review_date' => (string) $review->review_date, 'status' => $review->status, 'notes' => $review->notes,
+            'suspicious_event_id' => $review->suspicious_event_id === null ? null : (string) $review->suspicious_event_id,
+            'escalation' => $review->status === 'escalated' ? [
+                'target_admin_id' => (string) $review->escalation_target_admin_id,
+                // Queued means recorded and waiting: F13 has no transport yet, so nothing has been delivered.
+                'delivery_state' => $review->escalation_delivery_state,
+            ] : null,
+            'escalated_at' => $review->escalated_at === null ? null : Carbon::parse($review->escalated_at)->toISOString(),
+            'completed_at' => $review->completed_at === null ? null : Carbon::parse($review->completed_at)->toISOString(),
+            'created_at' => Carbon::parse($review->created_at)->toISOString()];
+    }
+
+    private function auditSecurityReview(string $event, stdClass $actor, string $reviewId, Request $request): void
+    {
+        DB::table('audit_events')->insert(['actor_type' => 'admin', 'actor_admin_id' => $actor->id,
+            'subject_type' => 'security_review', 'subject_id' => $reviewId, 'event_type' => $event,
+            'safe_metadata' => json_encode(['outcome' => 'success'], JSON_THROW_ON_ERROR),
+            'occurred_at' => now(), 'created_at' => now(),
+            'correlation_id' => $request->attributes->get('requestId') ?? Str::uuid()->toString()]);
     }
 
     private function staff(string $id, bool $lock = false): stdClass

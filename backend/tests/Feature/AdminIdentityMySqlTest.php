@@ -1102,6 +1102,107 @@ final class AdminIdentityMySqlTest extends TestCase
         $this->exchange('PATCH', $path, ['display_name' => 'Revoked'], ['HTTP_IF_MATCH' => $saved->headers->get('ETag')])->assertForbidden();
     }
 
+    public function test_owner_records_and_completes_a_daily_security_review(): void
+    {
+        $this->owner();
+        $path = self::BASE.'/security-reviews';
+        $created = $this->exchange('POST', $path, ['review_date' => '2026-12-13', 'notes' => 'Quiet day.'],
+            ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertCreated()
+            ->assertJsonPath('data.status', 'open')->assertJsonPath('data.version', 1);
+        $id = (string) $created->json('data.id');
+        $key = Str::uuid()->toString();
+        // The same day is the same review, so a second create answers 200 with it rather than minting another,
+        // and a replay of one key answers with the recorded body.
+        $this->exchange('POST', $path, ['review_date' => '2026-12-13', 'notes' => 'Quiet day.'],
+            ['HTTP_IDEMPOTENCY_KEY' => $key])->assertOk()->assertJsonPath('data.id', $id);
+        $this->exchange('POST', $path, ['review_date' => '2026-12-13', 'notes' => 'Quiet day.'],
+            ['HTTP_IDEMPOTENCY_KEY' => $key])->assertOk()->assertJsonPath('data.id', $id);
+        $this->exchange('POST', $path, ['review_date' => '2026-12-13', 'notes' => 'A different record.'],
+            ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertStatus(409);
+        $this->exchange('POST', $path, ['review_date' => '2026-12-13', 'notes' => 'Quiet day.'])->assertStatus(400);
+        // Completion is versioned: the precondition is required, and a stale one is refused.
+        $etag = $this->exchange('GET', $path.'/'.$id)->assertOk()->headers->get('ETag');
+        $this->exchange('POST', $path.'/'.$id.'/complete', ['notes' => 'Every entry read.'],
+            ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertStatus(428);
+        $done = $this->exchange('POST', $path.'/'.$id.'/complete', ['notes' => 'Every entry read.'],
+            ['HTTP_IF_MATCH' => $etag, 'HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertOk()
+            ->assertJsonPath('data.status', 'completed')->assertJsonPath('data.version', 2)
+            ->assertJsonPath('data.escalation', null);
+        $this->exchange('POST', $path.'/'.$id.'/complete', ['notes' => 'Rewriting history.'],
+            ['HTTP_IF_MATCH' => $etag, 'HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertStatus(412);
+        $current = $this->exchange('GET', $path.'/'.$id)->assertOk()->headers->get('ETag');
+        $this->exchange('POST', $path.'/'.$id.'/complete', ['notes' => 'Every entry read.'],
+            ['HTTP_IF_MATCH' => $current, 'HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertOk()
+            ->assertJsonPath('data.status', 'completed');
+        $this->exchange('GET', $path.'?status=completed')->assertOk()->assertJsonPath('data.0.id', $id);
+        $this->exchange('GET', $path.'?status=open')->assertOk()->assertJsonPath('data', []);
+        self::assertSame(2, DB::table('audit_events')->where('subject_type', 'security_review')
+            ->where('subject_id', $id)->count());
+    }
+
+    public function test_a_suspicious_event_escalates_the_review_and_records_it_as_queued(): void
+    {
+        $this->owner();
+        $event = (string) DB::table('audit_events')->insertGetId(['actor_type' => 'system', 'actor_admin_id' => null,
+            'subject_type' => 'admin', 'subject_id' => null, 'event_type' => 'identity.login_failed',
+            'safe_metadata' => json_encode(['outcome' => 'denied'], JSON_THROW_ON_ERROR),
+            'occurred_at' => now(), 'created_at' => now(), 'correlation_id' => (string) Str::uuid()]);
+        $path = self::BASE.'/security-reviews';
+        $created = $this->exchange('POST', $path, ['review_date' => '2026-12-12', 'suspicious_event_id' => $event],
+            ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertCreated();
+        $id = (string) $created->json('data.id');
+        $etag = $this->exchange('GET', $path.'/'.$id)->assertOk()->headers->get('ETag');
+        $ownerId = (string) DB::table('admin_owner_bootstrap')->where('marker', 1)->value('owner_id');
+        // A review that carries a suspicious event is escalated, never closed as completed, and the escalation
+        // is recorded against the owner with delivery queued: F13 has no transport, so nothing was delivered.
+        $this->exchange('POST', $path.'/'.$id.'/complete', [],
+            ['HTTP_IF_MATCH' => $etag, 'HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertOk()
+            ->assertJsonPath('data.status', 'escalated')
+            ->assertJsonPath('data.escalation.target_admin_id', $ownerId)
+            ->assertJsonPath('data.escalation.delivery_state', 'queued');
+        self::assertNotNull(DB::table('security_reviews')->where('id', $id)->value('escalated_at'));
+        self::assertSame(1, DB::table('audit_events')->where('event_type', 'security.review_escalated')
+            ->where('subject_id', $id)->count());
+        // The record itself never claims delivery: the only state this code can write is queued.
+        self::assertSame(['queued'], DB::table('security_reviews')->distinct()->pluck('escalation_delivery_state')->all());
+        $this->exchange('POST', $path, ['review_date' => '2026-12-11', 'suspicious_event_id' => '999999'],
+            ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertStatus(422);
+    }
+
+    public function test_the_security_review_operations_are_granted_and_revocable(): void
+    {
+        $this->owner();
+        self::assertSame([], array_values(array_diff(AdminIdentity::OWNER_SECURITY_REVIEW, json_decode(
+            (string) DB::table('admin_roles')->where('code', 'owner')->value('permission_codes'), true, flags: JSON_THROW_ON_ERROR))),
+            'bootstrap() must grant every security review operation.');
+        $path = self::BASE.'/security-reviews';
+        $id = (string) $this->exchange('POST', $path, ['review_date' => '2026-12-10'],
+            ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertCreated()->json('data.id');
+        $etag = $this->exchange('GET', $path.'/'.$id)->assertOk()->headers->get('ETag');
+        // The migration applies the same constant to an owner that predates the operations, and removes only
+        // what it added on the way back down.
+        $codes = json_decode((string) DB::table('admin_roles')->where('code', 'owner')->value('permission_codes'),
+            true, flags: JSON_THROW_ON_ERROR);
+        DB::table('admin_roles')->where('code', 'owner')->update(['permission_codes' => json_encode(
+            array_values(array_diff($codes, AdminIdentity::OWNER_SECURITY_REVIEW)), JSON_THROW_ON_ERROR)]);
+        $migration = require database_path('migrations/2026_12_13_000030_grant_owner_security_review_permissions.php');
+        $migration->up();
+        $migration->up();
+        self::assertSame([], array_values(array_diff(AdminIdentity::OWNER_SECURITY_REVIEW, json_decode(
+            (string) DB::table('admin_roles')->where('code', 'owner')->value('permission_codes'), true, flags: JSON_THROW_ON_ERROR))));
+        self::assertSame(1, DB::table('audit_events')->where('event_type', 'identity.security_review_grants_seeded')->count());
+        $migration->down();
+        self::assertSame([], array_values(array_intersect(AdminIdentity::OWNER_SECURITY_REVIEW, json_decode(
+            (string) DB::table('admin_roles')->where('code', 'owner')->value('permission_codes'), true, flags: JSON_THROW_ON_ERROR))));
+        // Without the grants the surface answers 403 rather than half-working.
+        $this->exchange('GET', $path)->assertForbidden();
+        $this->exchange('GET', $path.'/'.$id)->assertForbidden();
+        $this->exchange('POST', $path, ['review_date' => '2026-12-09'],
+            ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertForbidden();
+        $this->exchange('POST', $path.'/'.$id.'/complete', [],
+            ['HTTP_IF_MATCH' => $etag, 'HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertForbidden();
+    }
+
     public function test_staff_emergency_recovery_does_not_gain_owner_access(): void
     {
         $this->owner();
