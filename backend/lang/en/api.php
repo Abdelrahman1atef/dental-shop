@@ -4,6 +4,8 @@ return [
     'ADMIN_PASSWORD_POLICY' => 'Choose a different password of 15–128 characters.',
     'MFA_REQUIRED' => 'MFA verification required.',
     'INVALID_STATE_TRANSITION' => 'The request conflicts with current state.',
+    'PRICE_NOT_APPROVED' => 'An approved price is required before a product can be published.',
+    'IMAGE_REQUIRED' => 'At least one image is required before a product can be published.',
     'IDEMPOTENCY_CONFLICT' => 'The idempotency key was used for a different request.',
     'REQUEST_IN_PROGRESS' => 'A request with this idempotency key is still in progress.',
     'DUPLICATE_REFERENCE' => 'A record with this reference already exists.',
