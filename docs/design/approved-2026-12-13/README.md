@@ -30,8 +30,13 @@ capture: both pages overflowed horizontally at a 390 viewport, and a full-page
 screenshot is as wide as the page's scroll width, so the extra pixels are content the
 prototype had pushed off the screen. The clipped right edge of the top bar in both
 images is that overflow. The four screens that fit exactly are `product`, `cart`,
-`checkout` and `confirm`. The images are kept as they were taken, not re-cropped, and
-the implemented screens do not inherit the overflow.
+`checkout` and `confirm`. The images are kept as they were taken, not re-cropped.
+
+The implemented screens did inherit it for a while, and that is worth knowing before
+comparing the two: the storefront's own 390 captures measured 536 pixels wide, on the
+same two screens, until the header was fixed on 2026-12-13 (#125). So the sideways
+scroll in these images was a defect the prototype and the implementation shared, and
+the fix landed on the implementation only.
 
 ## What the reference research found
 
