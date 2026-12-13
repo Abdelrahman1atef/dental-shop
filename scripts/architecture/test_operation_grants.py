@@ -11,6 +11,7 @@ from operation_grants import (  # noqa: E402
     granted_codes,
     routed_operations,
     staff_granted_codes,
+    staff_roles,
     violations,
 )
 
@@ -94,6 +95,24 @@ class OperationGrantTests(unittest.TestCase):
     def test_a_missing_bootstrap_raises_instead_of_reporting_no_owner_grants(self):
         with self.assertRaises(ValueError):
             bootstrap_granted_codes("final class AdminIdentity {}")
+
+    def test_a_staff_entry_has_to_name_the_roles_that_actually_hold_the_code(self):
+        holders = {"F99-API-001": {"maker", "checker"}, "F99-API-002": {"checker"}}
+        entry = {"reason": "r", "slice": "s", "granted_to": "maker, checker"}
+        second = {"reason": "r", "slice": "s", "granted_to": "maker, checker"}
+        findings = check(["F99-API-001", "F99-API-002"], [], {"F99-API-001": entry, "F99-API-002": second},
+                         ["F99-API-001", "F99-API-002"], holders)
+        self.assertEqual(len(findings), 1)
+        self.assertTrue(findings[0].startswith("GRANT-006 F99-API-002"), findings)
+
+    def test_the_role_reader_splits_the_staff_constant_per_role(self):
+        identity = (
+            "public const PREVIEW_STAFF = [\n"
+            "    'preview.maker' => ['name' => 'M', 'role' => 'maker', 'permissions' => ['PERM-10', 'F06-API-001']],\n"
+            "    'preview.checker' => ['name' => 'C', 'role' => 'checker', 'permissions' => ['F06-API-001', 'F06-API-015']],\n"
+            "];"
+        )
+        self.assertEqual(staff_roles(identity), {"F06-API-001": {"maker", "checker"}, "F06-API-015": {"checker"}})
 
     def test_the_staff_reader_takes_the_codes_from_the_staff_roles(self):
         identity = "public const PREVIEW_STAFF = ['a' => ['permissions' => ['PERM-10', 'F06-API-001']]];"

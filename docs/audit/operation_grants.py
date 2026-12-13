@@ -28,7 +28,11 @@ COMMENT = re.compile(r"/\*.*?\*/|//[^\n]*|#(?!\[)[^\n]*", re.S)
 
 
 def strip_comments(text: str) -> str:
-    """PHP source with its comments removed, so only code is scanned."""
+    """PHP source with its comments removed, so only code is scanned.
+
+    Not a PHP lexer: a "//" inside a string literal clips the rest of that line, so a code
+    declared after one on the same line reads as absent and GRANT-001 reports it.
+    """
     return COMMENT.sub("", text)
 
 
@@ -59,11 +63,31 @@ def bootstrap_granted_codes(identity_text: str) -> set[str]:
     return codes
 
 
+def staff_roles(identity_text: str) -> dict[str, set[str]]:
+    """Which preview staff roles hold each code, so a name in the file is a claim."""
+    start = identity_text.find("PREVIEW_STAFF = [")
+    if start < 0:
+        raise ValueError("AdminIdentity::PREVIEW_STAFF is missing; the staff grants cannot be read")
+    end = identity_text.find("];", start)
+    body = strip_comments(identity_text[start:end])
+    holders: dict[str, set[str]] = {}
+    for block in re.split(r"'preview\.[a-z-]+' => \[", body)[1:]:
+        role = re.search(r"'role' => '([a-z-]+)'", block)
+        if role is None:
+            continue
+        for code in OPERATION_CODE.findall(block):
+            holders.setdefault(code, set()).add(role.group(1))
+    return holders
+
+
 def staff_granted_codes(identity_text: str) -> set[str]:
     """The codes the preview staff roles carry. They are grants outside any migration."""
     start = identity_text.find("PREVIEW_STAFF = [")
     if start < 0:
         raise ValueError("AdminIdentity::PREVIEW_STAFF is missing; the staff grants cannot be read")
+    # Reads the constant as written: it finds PREVIEW_STAFF by literal string and stops at the
+    # first "];", so reshaping the constant (nesting another array, or a "];" inside a string)
+    # truncates what is read here. GRANT-001 then reports routes as ungranted; check this first.
     end = identity_text.find("];", start)
     return set(OPERATION_CODE.findall(strip_comments(identity_text[start:end])))
 
@@ -75,7 +99,8 @@ def load_ungranted(path: Path | None = None) -> dict[str, dict[str, str]]:
 
 
 def check(routed: Iterable[str], granted: Iterable[str],
-          listed: Mapping[str, Mapping[str, str]], staff: Iterable[str] = ()) -> list[str]:
+          listed: Mapping[str, Mapping[str, str]], staff: Iterable[str] = (),
+          holders: Mapping[str, set[str]] | None = None) -> list[str]:
     """Every violation, as text that names the code and what is wrong with it."""
     routed_set, granted_set, staff_set = set(routed), set(granted), set(staff)
     violations: list[str] = []
@@ -86,6 +111,12 @@ def check(routed: Iterable[str], granted: Iterable[str],
     for code in sorted(set(listed) & staff_set):
         if not (listed[code].get("granted_to") or "").strip():
             violations.append(f"GRANT-005 {code} is granted outside a migration, so its entry has to name where in granted_to")
+    for code, roles in sorted((holders or {}).items()):
+        if code not in listed:
+            continue
+        named = {token.strip() for token in (listed[code].get("granted_to") or "").split(",") if token.strip()}
+        if named != roles:
+            violations.append(f"GRANT-006 {code} is held by {', '.join(sorted(roles))} and its entry names {', '.join(sorted(named)) or 'nobody'}")
     for code in sorted(set(listed) - routed_set):
         violations.append(f"GRANT-003 {code} is in the ungranted list but the routes no longer declare it")
     for code, entry in sorted(listed.items()):
@@ -103,8 +134,9 @@ def violations() -> list[str]:
     # A grant is a grant wherever it is declared. The owner's bootstrap and the staff
     # roles grant codes outside any migration, and a guard that reads only migrations
     # goes quiet on exactly that kind of grant.
-    elsewhere = bootstrap_granted_codes(identity) | staff_granted_codes(identity)
-    return check(routed, granted, load_ungranted(), elsewhere)
+    holders = staff_roles(identity)
+    elsewhere = bootstrap_granted_codes(identity) | set(holders)
+    return check(routed, granted, load_ungranted(), elsewhere, holders)
 
 
 if __name__ == "__main__":
