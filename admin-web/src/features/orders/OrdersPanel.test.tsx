@@ -464,26 +464,51 @@ function cancelAnswers(after: AdminOrder) {
 it("cancels an unverified order for free, with the version it read and the reason it recorded", async () => {
   await english();
   vi.spyOn(ordersApi, "list").mockImplementation(endpoint(all) as never);
-  vi.spyOn(ordersApi, "order").mockResolvedValue({
-    status: 200,
-    body: {
-      status: true,
-      message: "",
-      data: order({
-        id: "7",
-        payment_state: "unpaid",
-        allowed_actions: ["cancel"],
-      }),
-    },
-    etag: '"order-7-v1"',
-  } as never);
-  const seen = cancelAnswers(
-    order({
-      id: "7",
-      order_state: "cancelled",
-      payment_state: "unpaid",
-      version: 2,
-      allowed_actions: [],
+  // The detail and the cancel go through the real client, so this test sees the
+  // headers and the body that would reach the endpoint, not just the arguments
+  // the panel handed to a mocked module.
+  server.use(
+    http.get("*/api/v1/admin/orders/7", () =>
+      HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: order({
+            id: "7",
+            payment_state: "unpaid",
+            allowed_actions: ["cancel"],
+          }),
+        },
+        { headers: { ETag: '"order-7-v1"' } },
+      ),
+    ),
+  );
+  const seen: Array<{
+    ifMatch: string | null;
+    key: string | null;
+    body: unknown;
+  }> = [];
+  server.use(
+    http.post("*/api/v1/admin/orders/7/cancel", async ({ request }) => {
+      seen.push({
+        ifMatch: request.headers.get("If-Match"),
+        key: request.headers.get("Idempotency-Key"),
+        body: await request.json(),
+      });
+      return HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: order({
+            id: "7",
+            order_state: "cancelled",
+            payment_state: "unpaid",
+            version: 2,
+            allowed_actions: [],
+          }),
+        },
+        { headers: { ETag: '"order-7-v2"' } },
+      );
     }),
   );
 
@@ -512,9 +537,8 @@ it("cancels an unverified order for free, with the version it read and the reaso
 
   expect(await screen.findByText("Order cancelled.")).toBeTruthy();
   expect(seen).toHaveLength(1);
-  expect(seen[0].id).toBe("7");
   expect(seen[0].ifMatch).toBe('"order-7-v1"');
-  expect(seen[0].reason).toBe("customer changed their mind");
+  expect(seen[0].body).toEqual({ reason: "customer changed their mind" });
   expect(seen[0].key).toMatch(
     /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
   );

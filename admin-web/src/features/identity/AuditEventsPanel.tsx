@@ -51,9 +51,13 @@ export function AuditEventsPanel({
     setError(null);
     try {
       const { body } = await identityApi.audit(page);
-      setEvents((current) =>
-        page === 1 || current === null ? body.data : [...current, ...body.data],
-      );
+      setEvents((current) => {
+        if (page === 1 || current === null) return body.data;
+        // Paged by offset, so an event written between two reads shifts the
+        // window and repeats a row; the id is the one thing that cannot repeat.
+        const seen = new Set(current.map((row) => row.id));
+        return [...current, ...body.data.filter((row) => !seen.has(row.id))];
+      });
       setShown({
         page: body.pagination.current_page,
         total: body.pagination.total,
