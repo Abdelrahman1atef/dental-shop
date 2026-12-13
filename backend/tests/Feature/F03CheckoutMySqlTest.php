@@ -174,9 +174,12 @@ final class F03CheckoutMySqlTest extends TestCase
         $order = $this->place($this->quote(['payment_method' => 'online']),
             ['payment_method' => 'online', 'payment_option' => 'vodafone_cash'])->assertStatus(201)->json('data.order');
 
+        // The stored row first: if the rail is wrong there, the projection is not the
+        // thing to look at.
+        self::assertSame('vodafone_cash', (string) DB::table('orders')->where('public_id', $order['id'])->value('payment_option_code'),
+            'The order row records the rail the buyer picked.');
         self::assertSame('vodafone_cash', $order['payment_option']);
         self::assertSame('online', $order['payment_method']);
-        self::assertSame('vodafone_cash', (string) DB::table('orders')->where('public_id', $order['id'])->value('payment_option_code'));
     }
 
     public function test_a_rail_that_settles_as_another_method_is_refused_by_name(): void
