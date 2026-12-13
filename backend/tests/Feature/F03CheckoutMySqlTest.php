@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Identity\Customer\CustomerFirebaseAuth;
 use App\Identity\Customer\FirebasePrincipal;
+use App\Inventory\LotShelfLife;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
@@ -343,13 +345,13 @@ final class F03CheckoutMySqlTest extends TestCase
     {
         $sku = $this->cartWith(['quantity' => 2], tracking: 'batch');
         DB::table('skus')->where('id', $sku)->update(['expiry_required' => true, 'min_remaining_days' => 10]);
-        $today = \Carbon\CarbonImmutable::now('UTC');
+        $today = CarbonImmutable::now('UTC');
         $inside = $today->addDays(10)->toDateString();
         $outside = $today->addDays(9)->toDateString();
         $eligibleLot = $this->lot($sku, $inside, 2);
         $shortLot = $this->lot($sku, $outside, 10);
-        self::assertTrue(\App\Inventory\LotShelfLife::allows($inside, true, 10, $today));
-        self::assertFalse(\App\Inventory\LotShelfLife::allows($outside, true, 10, $today));
+        self::assertTrue(LotShelfLife::allows($inside, true, 10, $today));
+        self::assertFalse(LotShelfLife::allows($outside, true, 10, $today));
         $code = DB::table('skus')->where('id', $sku)->value('sku_code');
         $publicPath = '/api/v1/catalog/skus?code='.rawurlencode($code).'&in_stock=true';
         $this->getJson($publicPath)->assertOk()->assertJsonPath('data.0.in_stock', true);

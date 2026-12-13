@@ -914,7 +914,7 @@ final class ProcurementQuotesMySqlTest extends TestCase
         $released = $this->exchange('POST', $path, $body, $headers)->assertOk();
         $rejected = $this->exchange('POST', $path, ['items' => [['line_id' => $line, 'quantity' => 1,
             'result' => 'reject', 'reason' => 'Synthetic damaged unit']]], ['HTTP_IF_MATCH' => $released->headers->get('ETag'),
-            'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertOk();
+                'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertOk();
         $rejected->assertJsonPath('data.items.0.qc_summary.accepted_qty', 2)
             ->assertJsonPath('data.items.0.qc_summary.rejected_qty', 1)
             ->assertJsonPath('data.items.0.qc_summary.uninspected_qty', 2);
