@@ -51,6 +51,28 @@ final class F03CheckoutMySqlTest extends TestCase
         parent::tearDown();
     }
 
+    public function test_a_refusal_names_the_field_the_buyer_has_to_fix(): void
+    {
+        // The screen used to see a bare 422 and say "the order could not be completed",
+        // whatever was wrong. A code and a field let it point at the input instead.
+        $this->cartWith(['quantity' => 1]);
+
+        $address = $this->body();
+        unset($address['quote_token']);
+        $address['address']['mobile'] = '12345';
+        $this->post('/api/v1/checkout/preview', $address, $this->headers())->assertStatus(422)
+            ->assertJsonPath('code', 'VALIDATION_ERROR')->assertJsonPath('data.field', 'address.mobile');
+
+        $version = $this->body();
+        unset($version['quote_token']);
+        $version['cart_version'] = 0;
+        $this->post('/api/v1/checkout/preview', $version, $this->headers())->assertStatus(422)
+            ->assertJsonPath('code', 'VALIDATION_ERROR')->assertJsonPath('data.field', 'cart_version');
+
+        $this->cartWith(['quantity' => 1]);
+        $this->place('not-a-quote')->assertStatus(422)->assertJsonPath('code', 'QUOTE_INVALID');
+    }
+
     public function test_a_complete_cart_previews_with_a_quote(): void
     {
         $this->cartWith(['quantity' => 2]);
