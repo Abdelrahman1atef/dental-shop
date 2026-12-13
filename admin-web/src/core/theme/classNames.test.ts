@@ -71,4 +71,22 @@ it("names no admin- class the stylesheet does not style", () => {
     Array.from(missing, ([name, path]) => `${name} (${path})`),
     "these admin- classes are used in a screen and have no rule in core/theme/index.css",
   ).toEqual([]);
+
+  // A debt list that nobody prunes becomes a lie: a name that has been styled, or
+  // removed from the screens, must leave the list in the same change.
+  const used = new Set<string>();
+  for (const path of sources(root)) {
+    const text = readFileSync(path, "utf8");
+    for (const match of text.matchAll(
+      /className=(?:"([^"]+)"|\{`([^`]+)`\})/g,
+    )) {
+      for (const name of (match[1] ?? match[2] ?? "").split(/\s+/)) {
+        used.add(name);
+      }
+    }
+  }
+  expect(
+    Array.from(KNOWN_UNSTYLED).filter((name) => !used.has(name)),
+    "these names are in KNOWN_UNSTYLED and no longer used, so the list is stale",
+  ).toEqual([]);
 });

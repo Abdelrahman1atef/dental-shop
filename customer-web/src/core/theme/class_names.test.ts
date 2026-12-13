@@ -49,6 +49,6 @@ it("names no class the stylesheet does not style", () => {
 
   expect(
     Array.from(missing, ([name, path]) => `${name} (${path})`),
-    "these classes are used in a screen and have no rule in core/theme/index.css",
+    "these classes are used in a screen and have no rule in core/theme/index.css: a class of ours needs a rule, and a Tailwind utility needs adding to `generated` above",
   ).toEqual([]);
 });
