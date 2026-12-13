@@ -269,8 +269,13 @@ final class ProcurementEvidenceController
 
         [$user, $session] = $this->authorization->authorize($request, $operation, $permissions,
             $parentOperations, $type === 'po_owner_decision', true, in_array($type, ['receipt_source_document', 'qc_inspection_record', 'lot_hold_reason'], true));
+        if ($operation === 'F14-API-034' && $type === 'receipt_source_document' && $this->identity()->owner($user)) {
+            abort_unless($this->identity()->currentPurchasingGrant($user, $operation, $permissions,
+                $parentOperations, true, true), 403);
+        }
         if (in_array($type, ['receipt_source_document', 'qc_inspection_record', 'lot_hold_reason'], true)) {
-            abort_if($this->identity()->owner($user), 403);
+            abort_if($this->identity()->owner($user)
+                && ! ($operation === 'F14-API-034' && $type === 'receipt_source_document'), 403);
         }
 
         return [$user, $session];

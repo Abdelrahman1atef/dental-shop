@@ -1,0 +1,7 @@
+# Owner receipt intake: controlled delta
+
+**Authority:** On 2026-12-13 at 19:44:07 EET, the owner answered the authenticated app-chat question about writing and approving a purchase order and receiving its shipment: "دا لو حد عادى اما الادمن عادى يقدر يعمل الاتنين" (`ingressevent-01M9R82EZ4TF70BZYP91A095VT`). This change gives only the designated owner the same receipt-intake operation available to the receiving role. It does not treat delivery intake as approval to sell quarantined stock.
+
+- The owner receives against a committed PO (`F06-API-006`). To use that screen, the same owner role can read the eligible PO (`023`), list and open receipts (`004`,`005`), and stage only a typed receipt source through `F14-API-034` for this workflow. The server still checks the named operations, source permissions and current owner role. Removing `PERM-08` or the affected action grant restores denial. Existing staff grants and restrictions are unchanged.
+- Receipt intake retains the committed PO precondition, same-session typed evidence, ETag, quantity checks, idempotency, atomicity and audit. The receipt names the person who records it, and its accepted intake increases quarantine, not sellable stock.
+- No QC, release, hold, adjustment or general private evidence read is added. The service's QC verdict and release policy is separate. Nothing in this delta records a supplier commitment or runs against real stock.

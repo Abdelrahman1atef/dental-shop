@@ -38,8 +38,9 @@ final class PurchasingAuthorization
             $this->identity->mfaRequired();
         }
         $this->identity->csrf($request, $session);
-        if (str_starts_with($operation, 'F06-API-')) {
-            abort_if($this->identity->owner($user), 403);
+        if (str_starts_with($operation, 'F06-API-') && $this->identity->owner($user)) {
+            abort_unless(in_array($operation, AdminIdentity::OWNER_RECEIPT_OPERATIONS, true), 403);
+            $ownerOnly = true;
         }
         abort_unless($this->identity->currentPurchasingGrant($user, $operation, $sourcePermissions,
             $requiredOperations, $ownerOnly, $requireAllPermissions), 403);

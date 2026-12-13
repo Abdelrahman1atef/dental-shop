@@ -1454,7 +1454,7 @@
       "flags": "F; I,V,G",
       "request": "`DecisionInput`",
       "response": "`PO` — 200",
-      "guardsAndTraceability": "owner-only; AP-01; required review owner-authored PO; approved before commitment; FR-PUR-001; PERM-07; DEP-014",
+      "guardsAndTraceability": "owner-only; AP-01; owner-authored approval requires explicit revocable PERM-F07-OWNER-AUTHORED-APPROVAL; approved before commitment; FR-PUR-001; PERM-07; DEP-014",
       "sourceLine": 414
     },
     {

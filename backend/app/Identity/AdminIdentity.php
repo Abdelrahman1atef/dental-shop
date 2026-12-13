@@ -96,6 +96,15 @@ final class AdminIdentity
      */
     public const COD = ['PERM-15', 'PERM-16', 'F08-API-004', 'F08-API-005', 'F08-API-006'];
 
+    /** The single-owner PO approval exception, with the existing approval capability. */
+    public const OWNER_PO_APPROVAL = ['PERM-07', 'F07-API-015', 'PERM-F07-OWNER-AUTHORED-APPROVAL'];
+
+    /** Receipt intake and its dashboard/evidence prerequisites, without QC or inventory controls. */
+    public const OWNER_RECEIPT_INTAKE = ['PERM-08', 'PERM-F06-RECEIVING-PO-READ', 'PERM-F06-EVIDENCE-STAGE',
+        'F06-API-004', 'F06-API-005', 'F06-API-006', 'F06-API-023', 'F14-API-034'];
+
+    public const OWNER_RECEIPT_OPERATIONS = ['F06-API-004', 'F06-API-005', 'F06-API-006', 'F06-API-023'];
+
     /**
      * The cost records the reports are built from: shipment costs and operating expenses.
      *
@@ -630,7 +639,9 @@ final class AdminIdentity
                     Schema::hasTable('picks') ? self::PICKING : [],
                     self::ADMIN_IDENTITY,
                     Schema::hasTable('cod_collections') ? self::COD : [],
-                    Schema::hasTable('shipment_costs') ? self::REPORTING : [])),
+                    Schema::hasTable('shipment_costs') ? self::REPORTING : [],
+                    Schema::hasTable('purchase_orders') ? self::OWNER_PO_APPROVAL : [],
+                    Schema::hasTable('goods_receipts') ? self::OWNER_RECEIPT_INTAKE : [])),
             ]);
             DB::table('admin_role_assignments')->insert($timestamps + [
                 'admin_user_id' => $id, 'role_id' => $role, 'assigned_by' => $id, 'assigned_at' => now(),
