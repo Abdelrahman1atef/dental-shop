@@ -120,7 +120,7 @@ it("shows the brand, the pack and the code on a line, from the SKU read", async 
   // floor: a line with a name and a price and nothing else is not enough to recognise the item.
   expect(within(row).getByText("SafeTouch")).toBeTruthy();
   expect(within(row).getByText("box of 100")).toBeTruthy();
-  expect(within(row).getByText("GLV-NIT-M")).toBeTruthy();
+  expect(within(row).getByText(/GLV-NIT-M/)).toBeTruthy();
   expect(row.querySelector(".shop-cart-thumb img")?.getAttribute("src")).toBe(
     "/api/v1/catalog/skus/41/images/7",
   );

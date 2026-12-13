@@ -650,9 +650,9 @@ textarea:focus-visible {
   font-size: 0.78rem;
   color: var(--ui-muted);
 }
-/* The code and its separator are one inline box: the dot never strands itself at a line end. */
+/* The code and its separator are one run, so neither can strand itself at a line end alone. */
 .shop-cart-code {
-  display: inline-block;
+  white-space: nowrap;
 }
 .shop-cart-row {
   display: flex;

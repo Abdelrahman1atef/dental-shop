@@ -247,10 +247,13 @@ export function CartPage() {
                           // The separator travels with the code in one element, so at 320 it cannot
                           // stay on the first line while the code wraps and leave a dot with
                           // nothing after it.
-                          <span className="shop-cart-code">
-                            <span aria-hidden="true"> · </span>
-                            <bdi>{sku.sku_code}</bdi>
-                          </span>
+                          // The separator is inside the bdi with the code, so the two travel as one
+                          // run: beside a Latin code in an Arabic line, a separate dot renders on
+                          // the wrong side of it and reads as a full stop.
+                          <bdi className="shop-cart-code">
+                            {" · "}
+                            {sku.sku_code}
+                          </bdi>
                         )}
                       </p>
                       {item.issues.map((issue) => (
