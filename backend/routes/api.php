@@ -245,9 +245,14 @@ if (config('admin_identity.enabled')) {
 // did not exist. This answers it with a 503 that says what is missing, so an operator sees a configuration problem
 // instead of a wrong address.
 if (! config('admin_identity.enabled')) {
-    Route::any('admin/{any?}', static fn () => response()->json(['status' => false,
-        'message' => 'The admin surface is not configured on this deployment.', 'code' => 'ADMIN_SURFACE_CLOSED',
-        'data' => null], 503)->header('Cache-Control', 'no-store'))->where('any', '.*');
+    Route::any('admin/{any?}', static function (): Illuminate\Http\JsonResponse {
+        // Logged here rather than at boot: this is the request that found the panel closed, so the line names what an
+        // operator actually tried, and it appears once per admin request instead of once per process.
+        Illuminate\Support\Facades\Log::error('Admin surface closed: admin identity is not configured.', ['path' => request()->path()]);
+
+        return response()->json(['status' => false, 'message' => 'The admin surface is not configured on this deployment.',
+            'code' => 'ADMIN_SURFACE_CLOSED', 'data' => null], 503)->header('Cache-Control', 'no-store');
+    })->where('any', '.*');
 }
 
 // The dev login mints a session without a password, so it stays behind the test runner and nowhere else.

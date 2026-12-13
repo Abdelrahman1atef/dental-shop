@@ -63,7 +63,8 @@ final class AdminIdentityController
 
     public function login(Request $request): Response
     {
-        $this->identity->ensureSynthetic();
+        // No synthetic-environment guard and no owner precondition: this is the operation that exists before there is an
+        // owner, so asking either question here would make the panel impossible to sign in to on a fresh deployment.
         $data = $this->input($request, ['username' => 'required|string|max:120', 'password' => 'present|string|max:128']);
         $this->identity->limit($request, 'login', $data['username']);
         $result = DB::transaction(function () use ($request, $data): ?array {
