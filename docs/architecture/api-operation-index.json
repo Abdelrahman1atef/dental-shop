@@ -584,7 +584,7 @@
       "flags": "C; I,G",
       "request": "`PlaceOrder`",
       "response": "`OrderResult` — 201 / 202",
-      "guardsAndTraceability": "201 COD confirmed/online order durable; 202 if asynchronous initiation accepted; verify quote/cart under lock; stock+order+snapshot+cart atomic; unknown charge not retry new key; gate provider/coverage; FR-ORD-005/006/007/008; PERM-02; DR-GAP14-COD-001",
+      "guardsAndTraceability": "201 COD confirmed/online order durable; 202 if asynchronous initiation accepted; verify quote/cart under lock; stock+order+snapshot+cart atomic; unknown charge not retry new key; gate provider/coverage; `payment_option` is the catalogue rail he picked and must settle as the `payment_method` sent, or the placement is refused naming the rail; FR-ORD-005/006/007/008; PERM-02; DR-GAP14-COD-001; DR-PAY-MANUAL-001",
       "sourceLine": 318
     },
     {
@@ -3442,7 +3442,7 @@
       "guardsAndTraceability": "public read; CustomerStorefrontText: payment_options as an array of {code,name_ar,name_en,destination,instructions} and refund_policy as a plain string; an option needing a destination with none is absent; his words unchanged; DR-REF-001, DR-CONTENT-001, DR-PAY-MANUAL-001",
       "disposition": "controlled",
       "controlledSource": "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md",
-      "sourceLine": 172
+      "sourceLine": 178
     }
   ]
 }

@@ -28,6 +28,7 @@ final class AdminOrderProjection
             'customer_id' => (string) $row->customer_id,
             'order_state' => (string) $row->order_state,
             'payment_method' => (string) $row->payment_method,
+            'payment_option' => $row->payment_option_code === null ? null : (string) $row->payment_option_code,
             'confirmed_at' => self::moment($row->confirmed_at),
             'self_cancel_until' => self::moment($row->self_cancel_until),
             'subtotal' => (string) $row->subtotal,

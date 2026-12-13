@@ -162,12 +162,66 @@ final class F03CheckoutMySqlTest extends TestCase
         self::assertSame(1, DB::table('orders')->where('customer_id', $this->customerId)->count());
     }
 
+    public function test_the_rail_the_buyer_picked_is_stored_with_the_order(): void
+    {
+        // The field exists because an online order could not say whether the money
+        // went to InstaPay or to Vodafone Cash, so he had to guess which account to
+        // check. Both rails are online, and only this column tells them apart.
+        $this->enableTransfer('instapay');
+        $this->enableTransfer('vodafone_cash');
+        $this->cartWith(['quantity' => 1]);
+
+        $order = $this->place($this->quote(['payment_method' => 'online']),
+            ['payment_method' => 'online', 'payment_option' => 'vodafone_cash'])->assertStatus(201)->json('data.order');
+
+        self::assertSame('vodafone_cash', $order['payment_option']);
+        self::assertSame('online', $order['payment_method']);
+        self::assertSame('vodafone_cash', (string) DB::table('orders')->where('public_id', $order['id'])->value('payment_option_code'));
+    }
+
+    public function test_a_rail_that_settles_as_another_method_is_refused_by_name(): void
+    {
+        $this->enableTransfer('instapay');
+        $this->cartWith(['quantity' => 1]);
+        $token = $this->quote(['payment_method' => 'online']);
+
+        $response = $this->place($token, ['payment_method' => 'online', 'payment_option' => 'cash_on_delivery'])
+            ->assertStatus(422)->assertJsonPath('code', 'PAYMENT_OPTION_MISMATCH');
+        self::assertStringContainsString('cash_on_delivery', (string) $response->json('message'),
+            'The refusal names the rail, so he can see what went wrong.');
+        self::assertSame(0, DB::table('orders')->count());
+    }
+
+    public function test_a_rail_that_is_switched_off_is_refused_by_name(): void
+    {
+        // InstaPay starts with no destination, which means it is not offered.
+        $this->cartWith(['quantity' => 1]);
+        $token = $this->quote(['payment_method' => 'online']);
+
+        $response = $this->place($token, ['payment_method' => 'online', 'payment_option' => 'instapay'])
+            ->assertStatus(422)->assertJsonPath('code', 'PAYMENT_OPTION_UNAVAILABLE');
+        self::assertStringContainsString('instapay', (string) $response->json('message'));
+        self::assertSame(0, DB::table('orders')->count());
+    }
+
+    public function test_a_placement_without_a_rail_is_refused(): void
+    {
+        $this->cartWith(['quantity' => 1]);
+        $token = $this->quote(['payment_method' => 'cod']);
+        $body = $this->body($token);
+        unset($body['payment_option']);
+
+        $this->post('/api/v1/orders', $body, $this->headers())->assertStatus(422);
+        self::assertSame(0, DB::table('orders')->count());
+    }
+
     public function test_placing_an_online_order_waits_for_confirmation(): void
     {
         $this->cartWith(['quantity' => 1]);
 
+        $this->enableTransfer('instapay');
         $order = $this->place($this->quote(['payment_method' => 'online']),
-            ['payment_method' => 'online'])->assertStatus(201)->json('data.order');
+            ['payment_method' => 'online', 'payment_option' => 'instapay'])->assertStatus(201)->json('data.order');
 
         self::assertSame('created', $order['order_state'], 'A transfer order is real only when the owner confirms it.');
         self::assertSame('pending', $order['payment_state']);
@@ -361,12 +415,24 @@ final class F03CheckoutMySqlTest extends TestCase
     }
 
     /** An online order waiting for the owner's confirmation. */
+    /**
+     * A transfer rail is off until he gives it a destination, so a test that pays by
+     * transfer has to open one first: that is the same rule the storefront obeys.
+     */
+    private function enableTransfer(string $code): void
+    {
+        DB::table('payment_options')->where('code', $code)->update(['destination' => '01000000000',
+            'is_enabled' => true, 'version' => DB::raw('version + 1'), 'updated_at' => now()]);
+    }
+
     private function transferOrder(): string
     {
         $this->cartWith(['quantity' => 1]);
 
+        $this->enableTransfer('instapay');
+
         return (string) $this->place($this->quote(['payment_method' => 'online']),
-            ['payment_method' => 'online'])->assertStatus(201)->json('data.order.id');
+            ['payment_method' => 'online', 'payment_option' => 'instapay'])->assertStatus(201)->json('data.order.id');
     }
 
     private function upload(string $orderId, string $key, string $name = 'receipt.png',
@@ -400,7 +466,7 @@ final class F03CheckoutMySqlTest extends TestCase
     private function body(?string $token = null): array
     {
         return ['cart_version' => $this->version(), 'quote_token' => $token, 'payment_method' => 'cod',
-            'address' => $this->address()];
+            'payment_option' => 'cash_on_delivery', 'address' => $this->address()];
     }
 
     /** @return array<string,string|null> */

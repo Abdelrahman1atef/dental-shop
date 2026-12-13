@@ -49,19 +49,23 @@ final class CheckoutController
         $body = json_decode((string) $request->getContent(), true);
         abort_unless(is_array($body), 400);
         abort_unless(array_diff(array_keys($body),
-            ['cart_version', 'quote_token', 'address', 'payment_method']) === [], 422);
+            ['cart_version', 'quote_token', 'address', 'payment_method', 'payment_option']) === [], 422);
 
         $version = $body['cart_version'] ?? null;
         abort_unless(is_int($version) && $version >= 1, 422);
         $method = $body['payment_method'] ?? null;
         abort_unless(in_array($method, ['cod', 'online'], true), 422);
+        // The rail he picked: a catalogue code, checked against the settlement class
+        // in CheckoutService::paymentOption() before anything is written.
+        $option = $body['payment_option'] ?? null;
+        abort_unless(is_string($option) && preg_match('/\A[a-z_]{1,40}\z/', $option), 422);
         $token = $body['quote_token'] ?? null;
         abort_unless(is_string($token) && $token !== '' && strlen($token) <= 4096, 422);
         $address = $this->address($body['address'] ?? null);
 
         $result = $this->checkout->place($this->customerId($request),
-            ['cart_version' => $version, 'payment_method' => $method, 'quote_token' => $token,
-                'address' => $address], $this->key($request));
+            ['cart_version' => $version, 'payment_method' => $method, 'payment_option' => $option,
+                'quote_token' => $token, 'address' => $address], $this->key($request));
 
         return $this->send($result);
     }
