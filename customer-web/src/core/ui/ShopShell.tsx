@@ -39,6 +39,9 @@ export function ShopShell({ children }: { children: ReactNode }) {
           <Link className="button-quiet" to="/cart">
             {language === "ar" ? "السلة" : "Cart"}
           </Link>
+          <Link className="button-quiet" to="/orders">
+            {language === "ar" ? "طلباتي" : "Orders"}
+          </Link>
           <Link className="button-quiet" to="/account">
             {language === "ar" ? "حسابي" : "Account"}
           </Link>

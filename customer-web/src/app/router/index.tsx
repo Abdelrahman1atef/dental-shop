@@ -6,13 +6,27 @@ import { CatalogPage } from "@/features/catalog/CatalogPage";
 import { NotFoundPage } from "@/features/catalog/NotFoundPage";
 import { CartPage } from "@/features/cart/CartPage";
 import { CheckoutPage } from "@/features/checkout/CheckoutPage";
+import { OrdersPage } from "@/features/orders/OrdersPage";
+import { OrderPage } from "@/features/orders/OrderPage";
 import { addToCart } from "@/features/cart/cartApi";
 import { ProductPage } from "@/features/catalog/ProductPage";
 
-/** The app layer knows the session; the checkout screen only needs the answer. */
-function CheckoutRoute() {
+/** The app layer knows the session; a feature only needs the answer. */
+function useSignedIn() {
   const auth = useContext(AuthContext);
-  return <CheckoutPage signedIn={auth?.state.status === "authenticated"} />;
+  return auth?.state.status === "authenticated";
+}
+
+function CheckoutRoute() {
+  return <CheckoutPage signedIn={useSignedIn()} />;
+}
+
+function OrdersRoute() {
+  return <OrdersPage signedIn={useSignedIn()} />;
+}
+
+function OrderRoute() {
+  return <OrderPage signedIn={useSignedIn()} />;
 }
 
 export function AppRouter() {
@@ -26,6 +40,8 @@ export function AppRouter() {
         />
         <Route path="/cart" element={<CartPage />} />
         <Route path="/checkout" element={<CheckoutRoute />} />
+        <Route path="/orders" element={<OrdersRoute />} />
+        <Route path="/orders/:orderId" element={<OrderRoute />} />
         <Route path="/account" element={<App />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
