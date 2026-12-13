@@ -45,7 +45,7 @@ final class F14AdminSurfaceProductionTest extends TestCase
             $this->fail('A separate process is required: APP_ENV cannot change inside a booted application.');
         }
         $environment = ['APP_ENV' => 'production', 'APP_KEY' => 'base64:'.base64_encode(str_repeat('p', 32)),
-            'ADMIN_IDENTITY_SYNTHETIC' => $configured ? '1' : '0', 'APP_DEBUG' => 'false',
+            'ADMIN_IDENTITY_ENABLED' => $configured ? '1' : '0', 'APP_DEBUG' => 'false',
             'DB_CONNECTION' => 'sqlite', 'DB_DATABASE' => ':memory:', 'SESSION_DRIVER' => 'array',
             'CACHE_STORE' => 'array', 'LOG_CHANNEL' => 'errorlog', 'PATH' => (string) getenv('PATH')];
         $process = proc_open([PHP_BINARY, __DIR__.'/../Support/admin_surface_probe.php'],
