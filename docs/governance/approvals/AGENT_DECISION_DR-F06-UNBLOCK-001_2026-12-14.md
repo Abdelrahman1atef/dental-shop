@@ -40,6 +40,9 @@ action is.
   eligible for release and ineligible for unblock would be a trap rather than a safety control.
 - **No different-admin requirement.** The owner may lift a hold himself; his answer above settles it, and the
   audit row is the control.
+- **The `lot` scope is in the contract enum and nothing produces it yet.** The only writer of a hold today
+  hardcodes `consignment` (F06-007's systemic block), so a `lot`-scoped hold is handled as a group of one and
+  the branch is written for it; the draft enum keeps the value rather than narrowing it to what exists.
 - **Partial group removal was considered and rejected.** Refusing an unblock until the lot's hold is the only
   one left deadlocks: every lot fails until another lot is lifted first, so a consignment block could never be
   lifted at all. A control nobody can satisfy is not a control.
