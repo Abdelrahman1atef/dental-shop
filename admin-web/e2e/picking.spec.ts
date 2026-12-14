@@ -453,11 +453,11 @@ test("the allocation quantity is the person's, not the hold's", async ({
   await panel.getByLabel(/Hold|الحجز/).fill("91");
   // The line's hold carries 2. The person asks for 1 and that is what goes on the wire.
   await panel.getByLabel(/Quantity|الكمية/).fill("1");
+  // The frame is shot with both fields filled: an empty form is not evidence of a typed quantity.
+  await shoot(page, "picking-allocate");
   await panel.getByRole("button", { name: /Allocate|خصّص/ }).click();
 
   await expect
     .poll(() => sent)
     .toEqual({ items: [{ reservation_id: "91", quantity: 1 }] });
-
-  await shoot(page, "picking-allocate");
 });

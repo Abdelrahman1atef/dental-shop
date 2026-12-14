@@ -379,6 +379,7 @@ export function PickingPanel({
                       {canException && (
                         <button
                           type="button"
+                          className="admin-button-secondary"
                           disabled={busy}
                           onClick={() => {
                             setForm({ kind: "exception", line });
@@ -391,6 +392,7 @@ export function PickingPanel({
                       {canReverse && (
                         <button
                           type="button"
+                          className="admin-button-secondary"
                           disabled={busy}
                           onClick={() => {
                             setForm({ kind: "reversal", line });
@@ -422,6 +424,7 @@ export function PickingPanel({
               <div className="admin-row">
                 <button
                   type="button"
+                  className="admin-button"
                   disabled={busy || reason.trim() === ""}
                   onClick={() => submitReason()}
                 >
@@ -429,7 +432,11 @@ export function PickingPanel({
                     ? t("Pause the pick", "أوقف التجهيز")
                     : t("Reverse the line", "اعكس السطر")}
                 </button>
-                <button type="button" onClick={() => setForm(null)}>
+                <button
+                  type="button"
+                  className="admin-button-secondary"
+                  onClick={() => setForm(null)}
+                >
                   {t("Cancel", "إلغاء")}
                 </button>
               </div>
@@ -465,6 +472,7 @@ export function PickingPanel({
               />
               <button
                 type="button"
+                className="admin-button"
                 disabled={busy || quantity === "" || reservationId === ""}
                 onClick={() => submitAllocation()}
               >
