@@ -786,6 +786,7 @@ it("fences an old pending catalog create across IdentityPanel logout and differe
 });
 
 it("edits a display name and reads roles only with their grants", async () => {
+  await localization.changeLanguage("en");
   cleanup();
   const directorySession = (access: {
     staff_name_edit: boolean;
@@ -907,6 +908,7 @@ it("edits a display name and reads roles only with their grants", async () => {
 });
 
 it("hides the display-name form and the role list without their grants", async () => {
+  await localization.changeLanguage("en");
   cleanup();
   const row = {
     id: "9901",
