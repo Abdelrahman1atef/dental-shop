@@ -29,7 +29,9 @@ const session = (picking: boolean) => ({
     catalog_draft_access: { read_operations: [], write_operations: [] },
     purchasing_access: {
       read_operations: picking ? ["F05-API-001", "F05-API-002"] : [],
-      write_operations: picking ? ["F05-API-003"] : [],
+      write_operations: picking
+        ? ["F05-API-003", "F05-API-004", "F05-API-005", "F05-API-006"]
+        : [],
     },
     user: {
       id: "8801",
@@ -342,4 +344,120 @@ test("an order that holds no stock says so rather than offering an empty pick", 
   ).toHaveCount(0);
 
   await shoot(page, "picking-seam-no-stock");
+});
+
+const pickDetail = (overrides: Record<string, unknown> = {}) => ({
+  ...pick(),
+  lines: [
+    {
+      pick_pack_line_id: "31",
+      reservation_id: "91",
+      lot_id: null,
+      quantity: 2,
+      status: "allocated",
+      reversed_at: null,
+      reversal_reason: null,
+    },
+  ],
+  exceptions: [],
+  ...overrides,
+});
+
+async function openPickOnBench(page: import("@playwright/test").Page) {
+  await page.route("**/api/v1/admin/me", (route) =>
+    route.fulfill({ json: session(true) }),
+  );
+  await page.route(/\/api\/v1\/admin\/picks(\?.*)?$/, (route) =>
+    route.fulfill({ json: page_([pick()]) }),
+  );
+  await page.route("**/api/v1/admin/picks/5", (route) =>
+    route.fulfill({
+      json: { status: true, message: "", data: pickDetail() },
+      headers: { ETag: '"v1-pick-5-v1"' },
+    }),
+  );
+  await page.goto("/");
+  const panel = page.getByRole("region", { name: /Picking|التجهيز/ }).first();
+  await panel
+    .getByRole("button", { name: /Open|فتح/ })
+    .first()
+    .click();
+  await expect(panel.getByText(/Units|الوحدات/).first()).toBeVisible();
+  return panel;
+}
+
+test("the bench can pause a pick, and the pause says what lifts it", async ({
+  page,
+}) => {
+  const panel = await openPickOnBench(page);
+  await page.route("**/api/v1/admin/picks/5/exceptions", (route) =>
+    route.fulfill({
+      json: {
+        status: true,
+        message: "",
+        data: pickDetail({
+          status: "exception",
+          exceptions: [
+            {
+              id: "12",
+              pick_pack_line_id: "31",
+              reservation_id: "91",
+              reason: "The box was open when it came off the shelf.",
+              recorded_at: "2026-12-14T10:10:00.000000Z",
+            },
+          ],
+        }),
+      },
+      headers: { ETag: '"v2-pick-5-v1"' },
+    }),
+  );
+
+  await panel
+    .getByRole("button", { name: /Record a problem|سجّل مشكلة/ })
+    .click();
+  await panel
+    .getByLabel(/What went wrong|ما الذي حدث/)
+    .fill("The box was open when it came off the shelf.");
+  await panel
+    .getByRole("button", { name: /Pause the pick|أوقف التجهيز/ })
+    .click();
+
+  await expect(
+    panel.getByText(
+      /It goes back to being picked when the problem is given up|يعود التجهيز إلى العمل/,
+    ),
+  ).toBeVisible();
+  await expect(
+    panel.getByText("The box was open when it came off the shelf."),
+  ).toBeVisible();
+
+  await shoot(page, "picking-paused");
+});
+
+test("the allocation quantity is the person's, not the hold's", async ({
+  page,
+}) => {
+  const panel = await openPickOnBench(page);
+  let sent: { items: { reservation_id: string; quantity: number }[] } | null =
+    null;
+  await page.route("**/api/v1/admin/picks/5/allocations", async (route) => {
+    sent = (await route.request().postDataJSON()) as {
+      items: { reservation_id: string; quantity: number }[];
+    };
+    await route.fulfill({
+      json: { status: true, message: "", data: pickDetail() },
+      headers: { ETag: '"v2-pick-5-v1"' },
+    });
+  });
+
+  await panel.getByLabel(/Hold|الحجز/).fill("91");
+  // The line's hold carries 2. The person asks for 1 and that is what goes on the wire.
+  await panel.getByLabel(/Quantity|الكمية/).fill("1");
+  // The frame is shot with both fields filled: an empty form is not evidence of a typed quantity.
+  await shoot(page, "picking-allocate");
+  await panel.getByRole("button", { name: /Allocate|خصّص/ }).click();
+
+  await expect
+    .poll(() => sent)
+    .toEqual({ items: [{ reservation_id: "91", quantity: 1 }] });
 });

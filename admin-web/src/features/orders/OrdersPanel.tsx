@@ -121,6 +121,19 @@ export function OrdersPanel({
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(20);
 
+  /**
+   * Whether the person narrowed the list themselves. The empty message may only blame the filters when one is set;
+   * an unfiltered empty list means the shop has taken no orders, and saying "no orders match these filters" there is a
+   * small untruth that reads as the console guessing. Sorting and page size are not filters: they cannot empty a list.
+   */
+  const filtered =
+    search !== "" ||
+    orderState !== "" ||
+    paymentState !== "" ||
+    deliveryState !== "" ||
+    from !== "" ||
+    to !== "";
+
   const [detail, setDetail] = useState<{
     row: AdminOrderDetail;
     etag: string;
@@ -615,7 +628,9 @@ export function OrdersPanel({
       )}
       {rows !== null && rows.length === 0 && (
         <p>
-          {t("No orders match these filters.", "لا توجد طلبات بهذه التصفية.")}
+          {filtered
+            ? t("No orders match these filters.", "لا توجد طلبات بهذه التصفية.")
+            : t("No orders yet.", "لا توجد طلبات بعد.")}
         </p>
       )}
 

@@ -17,12 +17,41 @@ const statusWords: Record<string, [string, string]> = {
   validated: ["Checked and ready to hand over", "تم التحقق وجاهزة للتسليم"],
 };
 
+/** The refusals these commands answer with, said as sentences rather than shown as codes. */
+const refusals: Record<string, [string, string]> = {
+  HOLD_EXPIRED: [
+    "The shop has already released that hold, so there is nothing left to pick.",
+    "المنشأة أطلقت ذلك الحجز بالفعل، فلا يوجد ما يُجهَّز.",
+  ],
+  ALLOCATION_EXCEEDED: [
+    "That is more than the hold still has. Lower the quantity and try again.",
+    "هذا أكثر مما بقي في الحجز. قلّل الكمية وحاول مرة أخرى.",
+  ],
+  INVALID_STATE_TRANSITION: [
+    "The pick is not in a state where that can happen - it may already be paused, or already checked.",
+    "التجهيز ليس في حالة تسمح بذلك، فقد يكون متوقفًا بالفعل أو تم التحقق منه.",
+  ],
+  VERSION_CONFLICT: [
+    "The pick changed since you opened it. Reload it and try again.",
+    "تغيّر التجهيز منذ أن فتحته. أعد تحميله وحاول مرة أخرى.",
+  ],
+  RESOURCE_NOT_FOUND: [
+    "That line or hold is not on this pick, so there is nothing here to act on. Reload the pick and check the id.",
+    "هذا السطر أو الحجز ليس على هذا التجهيز، فلا يوجد ما يُنفَّذ عليه. أعد تحميل التجهيز وتحقّق من المعرّف.",
+  ],
+  VALIDATION_ERROR: [
+    "The server refused the request's shape. Reload the pick and try again.",
+    "رفض الخادم شكل الطلب. أعد تحميل التجهيز وحاول مرة أخرى.",
+  ],
+};
+
 /**
  * The picks a picker works from (F05-API-001, F05-API-002).
  *
- * The screen is a reader: the pick's own status is the state machine, the server owns every move, and the next slice
- * adds the pack and validate steps this one only names. Starting a pick is not here - it happens on the order that
- * holds the stock, because the order is what carries the holds a pick names (see PickingSeam).
+ * The screen reads a pick and issues the three commands a pause turns on: recording a problem, giving a line up and
+ * allocating a hold. The pick's own status is still the state machine and the server owns every move, so the screen
+ * renders the status it was given and never invents a transition. Packing and validating are not here yet; starting a
+ * pick is not here either, because it happens on the order that holds the stock (see PickingSeam).
  */
 export function PickingPanel({
   access,
@@ -66,10 +95,14 @@ export function PickingPanel({
     (error: unknown) => {
       if (error instanceof ApiError && error.status === 403)
         void onAuthorizationFailure?.();
+      const words =
+        error instanceof ApiError ? refusals[error.code ?? ""] : undefined;
       setNotice(
-        error instanceof ApiError
-          ? (error.code ?? error.kind)
-          : t("The request failed.", "تعذر تنفيذ الطلب."),
+        words
+          ? t(words[0], words[1])
+          : error instanceof ApiError
+            ? (error.code ?? error.kind)
+            : t("The request failed.", "تعذر تنفيذ الطلب."),
       );
     },
     [onAuthorizationFailure, t],
@@ -102,6 +135,92 @@ export function PickingPanel({
     void load();
     return () => request.current?.abort();
   }, [load]);
+
+  /** The inline form a line's button opens: one at a time, so the panel never shows two forms for one pick. */
+  const [form, setForm] = useState<
+    | { kind: "exception" | "reversal"; line: PickDetail["lines"][number] }
+    | { kind: "allocation" }
+    | null
+  >(null);
+  const [reason, setReason] = useState("");
+  const [reservationId, setReservationId] = useState("");
+  const [quantity, setQuantity] = useState("");
+
+  const applyDetail = (body: PickDetail, etag: string | undefined) => {
+    setDetail({ row: body, etag: etag ?? detail?.etag ?? "" });
+    setForm(null);
+    setReason("");
+    setReservationId("");
+    setQuantity("");
+    // The list shows the pick's state, which these commands change, so it is re-read rather than patched.
+    void load();
+  };
+
+  const command = async (
+    run: (
+      key: string,
+    ) => Promise<{ body: { data: PickDetail }; etag?: string }>,
+  ) => {
+    if (busy || detail === null) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      const result = await run(crypto.randomUUID());
+      applyDetail(result.body.data, result.etag);
+    } catch (error) {
+      showError(error);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const canException = access.write_operations.includes("F05-API-004");
+  const canReverse = access.write_operations.includes("F05-API-005");
+  const canAllocate = access.write_operations.includes("F05-API-006");
+
+  const submitReason = () => {
+    if (detail === null || form === null || form.kind === "allocation") return;
+    const trimmed = reason.trim();
+    if (trimmed === "" || trimmed.length > 500) return;
+    const tag = detail.etag;
+    if (form.kind === "exception") {
+      const line = form.line;
+      void command((key) =>
+        pickingApi.exception(
+          detail.row.id,
+          { reservation_id: line.reservation_id, reason: trimmed },
+          tag,
+          key,
+        ),
+      );
+    } else {
+      const line = form.line;
+      void command((key) =>
+        pickingApi.reverse(
+          detail.row.id,
+          { pick_pack_line_id: line.pick_pack_line_id, reason: trimmed },
+          tag,
+          key,
+        ),
+      );
+    }
+  };
+
+  const submitAllocation = () => {
+    if (detail === null) return;
+    const count = Number(quantity);
+    if (!/^[1-9][0-9]{0,5}$/.test(quantity) || !Number.isInteger(count)) return;
+    if (!/^[1-9][0-9]{0,19}$/.test(reservationId)) return;
+    const tag = detail.etag;
+    void command((key) =>
+      pickingApi.allocate(
+        detail.row.id,
+        { items: [{ reservation_id: reservationId, quantity: count }] },
+        tag,
+        key,
+      ),
+    );
+  };
 
   const open = async (pick: Pick) => {
     setBusy(true);
@@ -231,6 +350,15 @@ export function PickingPanel({
             <dd>{stamp(detail.row.created_at)}</dd>
           </dl>
 
+          {detail.row.status === "exception" && (
+            <p role="status" className="admin-hint">
+              {t(
+                "This pick is paused: something came off the shelf wrong. It goes back to being picked when the problem is given up or the line is allocated again, so that every line is allocated.",
+                "التجهيز متوقف: ظهرت مشكلة في وحدة من الرف. يعود التجهيز إلى العمل عندما يُتخلى عن المشكلة أو يُخصَّص السطر من جديد، بحيث يصبح كل سطر مخصصًا.",
+              )}
+            </p>
+          )}
+
           <h4 className="admin-section-title">{t("Units", "الوحدات")}</h4>
           <ul className="admin-list">
             {detail.row.lines.map((line) => (
@@ -250,9 +378,117 @@ export function PickingPanel({
                 {line.reversal_reason !== null && (
                   <span className="admin-hint">{line.reversal_reason}</span>
                 )}
+                {line.status === "allocated" &&
+                  detail.row.status !== "validated" && (
+                    <>
+                      {canException &&
+                        !detail.row.exceptions.some(
+                          (entry) =>
+                            entry.pick_pack_line_id === line.pick_pack_line_id,
+                        ) && (
+                          <button
+                            type="button"
+                            className="admin-button-secondary"
+                            disabled={busy}
+                            onClick={() => {
+                              setForm({ kind: "exception", line });
+                              setReason("");
+                            }}
+                          >
+                            {t("Record a problem", "سجّل مشكلة")}
+                          </button>
+                        )}
+                      {canReverse && (
+                        <button
+                          type="button"
+                          className="admin-button-secondary"
+                          disabled={busy}
+                          onClick={() => {
+                            setForm({ kind: "reversal", line });
+                            setReason("");
+                          }}
+                        >
+                          {t("Give this line up", "تخلَّ عن هذا السطر")}
+                        </button>
+                      )}
+                    </>
+                  )}
               </li>
             ))}
           </ul>
+
+          {form !== null && form.kind !== "allocation" && (
+            <div className="admin-field">
+              <label htmlFor="picking-reason">
+                {form.kind === "exception"
+                  ? t("What went wrong", "ما الذي حدث")
+                  : t("Why give it up", "لماذا تتخلى عنه")}
+              </label>
+              <input
+                id="picking-reason"
+                value={reason}
+                maxLength={500}
+                onChange={(event) => setReason(event.target.value)}
+              />
+              <div className="admin-row">
+                <button
+                  type="button"
+                  className="admin-button"
+                  disabled={busy || reason.trim() === ""}
+                  onClick={() => submitReason()}
+                >
+                  {form.kind === "exception"
+                    ? t("Pause the pick", "أوقف التجهيز")
+                    : t("Reverse the line", "اعكس السطر")}
+                </button>
+                <button
+                  type="button"
+                  className="admin-button-secondary"
+                  onClick={() => setForm(null)}
+                >
+                  {t("Cancel", "إلغاء")}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {canAllocate && detail.row.status !== "validated" && (
+            <div className="admin-field">
+              <span>
+                {t("Allocate a hold to this pick", "خصّص حجزًا لهذا التجهيز")}
+              </span>
+              <p className="admin-hint">
+                {t(
+                  "The quantity is yours to choose: a pick of part of a hold is a real pick. The server refuses more than the hold still has.",
+                  "الكمية تختارها أنت: تجهيز جزء من الحجز تجهيز حقيقي. يرفض الخادم أكثر مما بقي في الحجز.",
+                )}
+              </p>
+              <label htmlFor="picking-reservation">{t("Hold", "الحجز")}</label>
+              <input
+                id="picking-reservation"
+                value={reservationId}
+                inputMode="numeric"
+                onChange={(event) => setReservationId(event.target.value)}
+              />
+              <label htmlFor="picking-quantity">
+                {t("Quantity", "الكمية")}
+              </label>
+              <input
+                id="picking-quantity"
+                value={quantity}
+                inputMode="numeric"
+                onChange={(event) => setQuantity(event.target.value)}
+              />
+              <button
+                type="button"
+                className="admin-button"
+                disabled={busy || quantity === "" || reservationId === ""}
+                onClick={() => submitAllocation()}
+              >
+                {t("Allocate", "خصّص")}
+              </button>
+            </div>
+          )}
 
           {detail.row.exceptions.length > 0 && (
             <>

@@ -240,6 +240,25 @@ it("sends no empty filter the endpoint would refuse", async () => {
   expect(keys).toEqual(["page", "per_page", "sort_by", "sort_direction"]);
 });
 
+it("blames the filters for an empty list only when a filter is set", async () => {
+  await english();
+  server.use(
+    http.get("*/api/v1/admin/orders", () => HttpResponse.json(page([]).body)),
+  );
+
+  render(<OrdersPanel owner />);
+
+  await screen.findByText("No orders yet.");
+  expect(screen.queryByText("No orders match these filters.")).toBeNull();
+
+  fireEvent.change(screen.getByLabelText(/order state filter/i), {
+    target: { value: "confirmed" },
+  });
+
+  await screen.findByText("No orders match these filters.");
+  expect(screen.queryByText("No orders yet.")).toBeNull();
+});
+
 it("shows the lines and the address of the order it opened", async () => {
   await english();
   vi.spyOn(ordersApi, "list").mockImplementation(endpoint(all) as never);

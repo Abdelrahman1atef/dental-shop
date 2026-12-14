@@ -22,7 +22,12 @@ async function english() {
 
 const access = {
   read_operations: ["F05-API-001", "F05-API-002"],
-  write_operations: ["F05-API-003"],
+  write_operations: [
+    "F05-API-003",
+    "F05-API-004",
+    "F05-API-005",
+    "F05-API-006",
+  ],
 };
 
 const pick = (overrides: Record<string, unknown> = {}) => ({
@@ -189,4 +194,355 @@ it("reports an authorization failure to the shell when the list is refused", asy
   render(<PickingPanel access={access} onAuthorizationFailure={revalidate} />);
 
   await waitFor(() => expect(revalidate).toHaveBeenCalledTimes(1));
+});
+
+const detailRow = (overrides: Record<string, unknown> = {}) => ({
+  ...pick(),
+  lines: [
+    {
+      pick_pack_line_id: "31",
+      reservation_id: "91",
+      lot_id: null,
+      quantity: 2,
+      status: "allocated",
+      reversed_at: null,
+      reversal_reason: null,
+    },
+  ],
+  exceptions: [],
+  ...overrides,
+});
+
+async function openPick() {
+  server.use(
+    http.get(/\/api\/v1\/admin\/picks(\?.*)?$/, () =>
+      HttpResponse.json(page([pick()])),
+    ),
+    http.get("*/api/v1/admin/picks/5", () =>
+      HttpResponse.json(
+        { status: true, message: "", data: detailRow() },
+        { headers: { ETag: '"v1-pick-5-v1"' } },
+      ),
+    ),
+  );
+  render(<PickingPanel access={access} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+  await screen.findByText("Units");
+}
+
+it("records a problem against the line it came from, and shows the state the server returned", async () => {
+  await english();
+  let body: unknown = null;
+  let ifMatch: string | null = null;
+  await openPick();
+  server.use(
+    http.post("*/api/v1/admin/picks/5/exceptions", async ({ request }) => {
+      body = await request.json();
+      ifMatch = request.headers.get("If-Match");
+      return HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: detailRow({
+            status: "exception",
+            exceptions: [
+              {
+                id: "12",
+                pick_pack_line_id: "31",
+                reservation_id: "91",
+                reason: "The box was open when it came off the shelf.",
+                recorded_at: "2026-12-14T10:10:00.000000Z",
+              },
+            ],
+          }),
+        },
+        { headers: { ETag: '"v2-pick-5-v1"' } },
+      );
+    }),
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Record a problem" }));
+  fireEvent.change(screen.getByLabelText("What went wrong"), {
+    target: { value: "The box was open when it came off the shelf." },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Pause the pick" }));
+
+  await waitFor(() => expect(body).not.toBeNull());
+  // The reservation the line names, not the line id: that is what F05-API-004 takes.
+  expect(body).toEqual({
+    reservation_id: "91",
+    reason: "The box was open when it came off the shelf.",
+  });
+  expect(ifMatch).toBe('"v1-pick-5-v1"');
+  expect(
+    await screen.findByText(/The box was open when it came off the shelf/),
+  ).toBeTruthy();
+});
+
+it("says the pick is paused and what lifts the pause", async () => {
+  await english();
+  server.use(
+    http.get(/\/api\/v1\/admin\/picks(\?.*)?$/, () =>
+      HttpResponse.json(page([pick({ status: "exception" })])),
+    ),
+    http.get("*/api/v1/admin/picks/5", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: detailRow({
+          status: "exception",
+          exceptions: [
+            {
+              id: "12",
+              pick_pack_line_id: "31",
+              reservation_id: "91",
+              reason: "Damaged box.",
+              recorded_at: "2026-12-14T10:10:00.000000Z",
+            },
+          ],
+        }),
+      }),
+    ),
+  );
+
+  render(<PickingPanel access={access} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+
+  // A pause with no way out named is a dead end, so the sentence says what returns it to picking.
+  expect(
+    await screen.findByText(
+      /It goes back to being picked when the problem is given up/i,
+    ),
+  ).toBeTruthy();
+});
+
+it("gives a line up by its own id", async () => {
+  await english();
+  let body: unknown = null;
+  await openPick();
+  server.use(
+    http.post("*/api/v1/admin/picks/5/reversals", async ({ request }) => {
+      body = await request.json();
+      return HttpResponse.json({
+        status: true,
+        message: "",
+        data: detailRow({
+          lines: [
+            {
+              pick_pack_line_id: "31",
+              reservation_id: "91",
+              lot_id: null,
+              quantity: 2,
+              status: "reversed",
+              reversed_at: "2026-12-14T10:20:00.000000Z",
+              reversal_reason: "Box was crushed.",
+            },
+          ],
+        }),
+      });
+    }),
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Give this line up" }));
+  fireEvent.change(screen.getByLabelText("Why give it up"), {
+    target: { value: "Box was crushed." },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Reverse the line" }));
+
+  await waitFor(() => expect(body).not.toBeNull());
+  // F05-API-005 names the pick_pack_line_id, not the reservation.
+  expect(body).toEqual({ pick_pack_line_id: "31", reason: "Box was crushed." });
+});
+
+it("takes the allocation quantity from the person, not from the hold", async () => {
+  await english();
+  let body: { items: { reservation_id: string; quantity: number }[] } | null =
+    null;
+  await openPick();
+  server.use(
+    http.post("*/api/v1/admin/picks/5/allocations", async ({ request }) => {
+      body = (await request.json()) as {
+        items: { reservation_id: string; quantity: number }[];
+      };
+      return HttpResponse.json({
+        status: true,
+        message: "",
+        data: detailRow(),
+      });
+    }),
+  );
+
+  fireEvent.change(screen.getByLabelText("Hold"), { target: { value: "91" } });
+  // The hold on the line carries 2. The person asks for 1, and 1 is what must be sent.
+  fireEvent.change(screen.getByLabelText("Quantity"), {
+    target: { value: "1" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Allocate" }));
+
+  await waitFor(() => expect(body).not.toBeNull());
+  expect(body!.items).toEqual([{ reservation_id: "91", quantity: 1 }]);
+});
+
+it("says a hold that is not on this pick in words, because its id is typed by hand", async () => {
+  await english();
+  await openPick();
+  server.use(
+    http.post("*/api/v1/admin/picks/5/allocations", () =>
+      HttpResponse.json(
+        {
+          status: false,
+          message: "Not found.",
+          code: "RESOURCE_NOT_FOUND",
+          data: null,
+        },
+        { status: 404 },
+      ),
+    ),
+  );
+
+  fireEvent.change(screen.getByLabelText("Hold"), { target: { value: "99" } });
+  fireEvent.change(screen.getByLabelText("Quantity"), {
+    target: { value: "1" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Allocate" }));
+
+  expect(
+    await screen.findByText(
+      /That line or hold is not on this pick, so there is nothing here to act on/i,
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText("RESOURCE_NOT_FOUND")).toBeNull();
+});
+
+it("offers a problem on a fresh line for a reservation that was paused before", async () => {
+  await english();
+  // The ordinary way out of a pause: allocation reverses line 30 and inserts line 31 for the same reservation. The
+  // exception on 30 stays as history, and the server accepts a problem on 31.
+  await openPick();
+  server.use(
+    http.get("*/api/v1/admin/picks/5", () =>
+      HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: detailRow({
+            status: "exception",
+            exceptions: [
+              {
+                id: "12",
+                pick_pack_line_id: "30",
+                reservation_id: "91",
+                reason: "The box was open when it came off the shelf.",
+                recorded_at: "2026-12-14T10:10:00.000000Z",
+              },
+            ],
+          }),
+        },
+        { headers: { ETag: '"v3-pick-5-v1"' } },
+      ),
+    ),
+  );
+
+  render(<PickingPanel access={access} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+  await screen.findByText("Units");
+
+  expect(screen.getByRole("button", { name: "Record a problem" })).toBeTruthy();
+});
+
+it("does not offer a second problem on a line that already carries one", async () => {
+  await english();
+  await openPick();
+  server.use(
+    http.get("*/api/v1/admin/picks/5", () =>
+      HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: detailRow({
+            status: "exception",
+            exceptions: [
+              {
+                id: "12",
+                pick_pack_line_id: "31",
+                reservation_id: "91",
+                reason: "The box was open when it came off the shelf.",
+                recorded_at: "2026-12-14T10:10:00.000000Z",
+              },
+            ],
+          }),
+        },
+        { headers: { ETag: '"v2-pick-5-v1"' } },
+      ),
+    ),
+  );
+
+  render(<PickingPanel access={access} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+  await screen.findByText("Units");
+
+  // The server refuses a second problem on the same reservation by operation key, so the control is not offered.
+  expect(screen.queryByRole("button", { name: "Record a problem" })).toBeNull();
+  expect(
+    screen.getByRole("button", { name: "Give this line up" }),
+  ).toBeTruthy();
+});
+
+it("sends nothing when the quantity is not a count the server would take", async () => {
+  await english();
+  const sent = vi.fn();
+  await openPick();
+  server.use(
+    http.post("*/api/v1/admin/picks/5/allocations", () => {
+      sent();
+      return HttpResponse.json({
+        status: true,
+        message: "",
+        data: detailRow(),
+      });
+    }),
+  );
+
+  fireEvent.change(screen.getByLabelText("Hold"), { target: { value: "91" } });
+  const quantity = screen.getByLabelText("Quantity");
+  // "" is caught by the disabled attribute. "0", "-1" and "abc" leave the button live and must be caught by the
+  // handler's own guard, which is what this asserts.
+  for (const value of ["", "0", "-1", "abc"]) {
+    fireEvent.change(quantity, { target: { value } });
+    fireEvent.click(screen.getByRole("button", { name: "Allocate" }));
+  }
+
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(sent).not.toHaveBeenCalled();
+});
+
+it("says a released hold in words when the allocation is refused", async () => {
+  await english();
+  await openPick();
+  server.use(
+    http.post("*/api/v1/admin/picks/5/allocations", () =>
+      HttpResponse.json(
+        {
+          status: false,
+          message: "That hold was released.",
+          code: "HOLD_EXPIRED",
+          data: null,
+        },
+        { status: 409 },
+      ),
+    ),
+  );
+
+  fireEvent.change(screen.getByLabelText("Hold"), { target: { value: "91" } });
+  fireEvent.change(screen.getByLabelText("Quantity"), {
+    target: { value: "2" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Allocate" }));
+
+  expect(
+    await screen.findByText(
+      /already released that hold, so there is nothing left to pick/i,
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText("HOLD_EXPIRED")).toBeNull();
 });
