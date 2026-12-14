@@ -489,8 +489,8 @@ export function SecurityReviewPanel({
                   : detail.review.escalation.delivery_state === "delivered"
                     ? t("Escalated to you, and sent.", "صُعّدت إليك وأُرسلت.")
                     : t(
-                        "Escalated to you, and the attempt to send it failed.",
-                        "صُعّدت إليك وفشلت محاولة إرسالها.",
+                        "Escalated to you. Delivery is recorded, and this screen is the record.",
+                        "صُعّدت إليك. الإرسال مسجّل، وهذه الشاشة هي السجل.",
                       )}
               </p>
             </div>

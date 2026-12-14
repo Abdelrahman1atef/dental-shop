@@ -132,6 +132,46 @@ it("says an escalation is queued and not delivered, because nothing delivers it"
   ).toBeNull();
 });
 
+it("does not read a delivery state it does not know as a failed send", async () => {
+  await english();
+  // delivery_state is a plain VARCHAR the backend writes only "queued" into. Anything else is a
+  // state this screen has not been taught, and saying the send failed would describe a state that
+  // may be on its way as a failure. The column's domain is the schema's call, not the client's.
+  const sending = review({
+    id: "33",
+    status: "escalated",
+    suspicious_event_id: "41",
+    suspicious_event: {
+      id: "41",
+      event_type: "identity.login_failed",
+      occurred_at: "2026-12-13T05:30:00.000000Z",
+    },
+    escalation: { target_admin_id: "8801", delivery_state: "sending" },
+    escalated_at: "2026-12-13T06:00:00.000000Z",
+  });
+  server.use(
+    http.get(listPath, () => HttpResponse.json(page([sending]))),
+    http.get(detailPath, () =>
+      HttpResponse.json(
+        { status: true, message: "", data: sending },
+        { headers: { ETag: '"v3-33"' } },
+      ),
+    ),
+  );
+
+  render(<SecurityReviewPanel />);
+  fireEvent.click(screen.getByRole("button", { name: "Load the reviews" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Open review" }));
+
+  expect(
+    await screen.findByText(
+      /Escalated to you\. Delivery is recorded, and this screen is the record\./,
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText(/the attempt to send it failed/)).toBeNull();
+  expect(screen.queryByText(/not sent/)).toBeNull();
+});
+
 it("records a review under one key, and names the review flow's own conflicts", async () => {
   await english();
   const keys: string[] = [];
@@ -440,6 +480,12 @@ it("offers the entries he is reviewing instead of asking him for a number", asyn
   const choice = await screen.findByRole("radio", {
     name: /identity\.login_failed/,
   });
+  // ...and the when is a formatted time, not the payload's own string. Matching the type alone
+  // let a raw occurred_at sit in the picker unguarded, so the time is asserted where it prints.
+  const entry = choice.closest("label");
+  expect(entry?.textContent).toMatch(/13 Dec 2026/);
+  expect(entry?.textContent).not.toMatch(/2026-12-13T05:30:00/);
+  expect(screen.queryByText(/2026-12-13T05:30:00/)).toBeNull();
   fireEvent.click(choice);
   fireEvent.change(screen.getByLabelText("Review date"), {
     target: { value: "2026-12-13" },
