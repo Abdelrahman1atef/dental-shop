@@ -21,8 +21,6 @@ OPERATION_RE = re.compile(r"F\d\d-API-\d{3}")
 # A record that names no operation, with the reason it cannot. Each entry is a file name
 # under docs/governance/approvals; an entry that stops being true fails.
 PROSE_RECORDS: dict[str, str] = {
-    "AGENT_DECISION_DR-F02-MEDIA-001_2026-12-13.md":
-        "decides the public photograph of a product against an S02 line and the files it touches",
     "Dental_Pilot_Decision_DR-C02-CONTACT-001_2026-11-22.md":
         "the owner's decision on customer contact data, recorded against a Findings id",
     "Dental_Pilot_Decision_DR-GAP14-COD-001_2026-11-22.md":
@@ -32,7 +30,7 @@ PROSE_RECORDS: dict[str, str] = {
     "Dental_Pilot_Owner_Decisions_and_Review_Closure_2026-11-22.md":
         "the administrative closure of the owner's decisions and the gap review",
     "OWNER_DECISIONS_2026-12-06_COMMUNICATIONS.md":
-        "the owner's direction on communications providers, which no single operation carries",
+        "it authorizes no implementation",
     "OWNER_DECISIONS_2026-12-07_UI_FOUNDATION.md":
         "the owner's UI foundation decision, a design direction rather than an operation",
     "OWNER_DECISIONS_2026-12-11_F06_STAGE_3_IMPLEMENTATION_AND_WORKFLOW.md":

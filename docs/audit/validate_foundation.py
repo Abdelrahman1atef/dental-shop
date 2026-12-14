@@ -133,8 +133,9 @@ assert citation_violations == [], "\n".join(citation_violations)
 # each one is written into decision_records.PROSE_RECORDS with its reason. This keeps that set
 # from growing by accident, and fails in both directions: a prose record with no entry, an entry
 # with no record, and an entry whose record now names operations are all findings.
-approval_records = {path.name: path.read_text(encoding="utf-8", errors="ignore")
-                    for path in (ROOT / "docs/governance/approvals").glob("*.md")}
+approvals_root = ROOT / "docs/governance/approvals"
+approval_records = {path.relative_to(approvals_root).as_posix(): path.read_text(encoding="utf-8", errors="ignore")
+                    for path in approvals_root.rglob("*.md")}
 record_violations, record_counts = decision_record_findings(approval_records)
 assert record_violations == [], "\n".join(record_violations)
 requirements = json.loads((ROOT / "docs/audit/requirements-traceability.json").read_text(encoding="utf-8"))

@@ -4,6 +4,8 @@
 **Authority:** the owner's standing instruction to settle business and product questions by research and
 record the decision with its reason, `wamid.HBgMMjAxMDIyMzIyNzQyFQIAEhgWM0VCMDg1QjAyNkI4RTY2OEU3M0Y0NQA=`
 (2026-12-12). Nothing here spends money or commits the shop to a third party.
+**Authorizes:** `F02-API-029` `GET /catalog/skus/{id}/images/{media}`, whose guards state this decision. Added
+2026-12-14, when the citation rule found that this record named no operation and no row cited it.
 **Closes:** the empty `images` list the public catalogue has carried since the storefront was built, and the
 question the draft catalogue design left open when it declined to serve media publicly until the shape was
 decided.
