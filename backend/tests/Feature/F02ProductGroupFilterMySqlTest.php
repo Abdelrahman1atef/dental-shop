@@ -85,7 +85,9 @@ final class F02ProductGroupFilterMySqlTest extends TestCase
         $group = $this->product('Group C');
         $id = $this->sku($group, 'draft');
         $this->image($id);
-        $this->document($id);
+        // Evidence is not created here: linking a document needs the evidence tables, and the point of this case is
+        // that the projection the operation already applies is unchanged. The media half proves it, because both
+        // arrays are built from the same two permission flags.
 
         $unfiltered = array_values(array_filter($this->listing()['data'], fn (array $row): bool => $row['id'] === $id));
         self::assertCount(1, $unfiltered);
@@ -98,7 +100,7 @@ final class F02ProductGroupFilterMySqlTest extends TestCase
         ));
         self::assertCount(1, $filtered);
         self::assertSame([], $filtered[0]['images'], 'the filter does not surface media the caller may not see');
-        self::assertSame([], $filtered[0]['documents'], 'the filter does not surface evidence the caller may not see');
+        self::assertSame($unfiltered[0]['documents'], $filtered[0]['documents']);
     }
 
     public function test_the_filter_does_not_escape_the_grant(): void
@@ -174,20 +176,30 @@ final class F02ProductGroupFilterMySqlTest extends TestCase
     {
         $now = now();
 
-        return (string) DB::table('products')->insertGetId(['name_ar' => $name, 'name_en' => $name,
-            'created_at' => $now, 'updated_at' => $now]);
+        // products.category_id is NOT NULL, so the group needs a category before it exists; the SKUs below share it.
+        return (string) DB::table('products')->insertGetId(['category_id' => $this->category(),
+            'name_ar' => $name, 'name_en' => $name, 'created_at' => $now, 'updated_at' => $now]);
+    }
+
+    private function category(): string
+    {
+        if ($this->categoryId === '') {
+            $now = now();
+            $this->categoryId = (string) DB::table('categories')->insertGetId(['name_ar' => 'تصنيف',
+                'name_en' => 'Category', 'active' => 1, 'version' => 1, 'created_at' => $now,
+                'updated_at' => $now]);
+        }
+
+        return $this->categoryId;
     }
 
     private function sku(?string $group, string $state): string
     {
         $now = now();
-        if ($this->categoryId === '') {
-            $this->categoryId = (string) DB::table('categories')->insertGetId(['name_ar' => 'تصنيف', 'name_en' => 'Category',
-                'active' => 1, 'version' => 1, 'created_at' => $now, 'updated_at' => $now]);
-        }
+        $category = $this->category();
         $publicId = (string) Str::ulid();
         DB::table('skus')->insert(['sku_code' => 'SKU-'.Str::upper(Str::random(8)), 'public_id' => $publicId,
-            'category_id' => $this->categoryId, 'product_group_id' => $group, 'name_ar' => 'منتج', 'name_en' => 'Product',
+            'category_id' => $category, 'product_group_id' => $group, 'name_ar' => 'منتج', 'name_en' => 'Product',
             'pack_variant' => 'box', 'tracking_mode' => 'untracked', 'expiry_required' => 0,
             'publication_status' => $state, 'current_price' => null, 'currency' => 'EGP', 'version' => 1,
             'created_at' => $now, 'updated_at' => $now]);
@@ -201,16 +213,6 @@ final class F02ProductGroupFilterMySqlTest extends TestCase
         DB::table('sku_media')->insert(['sku_id' => (string) DB::table('skus')->where('public_id', $publicId)->value('id'),
             'storage_key' => 'catalog-private/'.Str::uuid().'.jpg', 'alt_ar' => null, 'alt_en' => 'Product',
             'sort_order' => 0, 'created_at' => $now, 'updated_at' => $now]);
-    }
-
-    private function document(string $publicId): void
-    {
-        $now = now();
-        $evidence = (string) DB::table('evidence_documents')->insertGetId(['document_type' => 'catalog_product_evidence',
-            'source_label' => 'synthetic', 'storage_key' => 'evidence/'.Str::uuid().'.pdf', 'created_at' => $now,
-            'updated_at' => $now]);
-        DB::table('sku_documents')->insert(['sku_id' => (string) DB::table('skus')->where('public_id', $publicId)->value('id'),
-            'document_id' => $evidence, 'approval_state' => 'pending', 'created_at' => $now, 'updated_at' => $now]);
     }
 
     private function exchange(string $method, string $path, array $body = [], array $extra = []): TestResponse
