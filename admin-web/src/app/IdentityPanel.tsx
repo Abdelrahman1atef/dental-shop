@@ -19,6 +19,7 @@ import { PurchaseOrderPanel } from "@/features/purchasing/PurchaseOrderPanel";
 import { ReceivingPanel } from "@/features/receiving/ReceivingPanel";
 import { CountsPanel } from "@/features/counts/CountsPanel";
 import { BundlesPanel } from "@/features/bundles/BundlesPanel";
+import { StockPanel } from "@/features/stock/StockPanel";
 import { DeliveryCoveragePanel } from "@/features/settings/DeliveryCoveragePanel";
 import { AuditEventsPanel } from "@/features/identity/AuditEventsPanel";
 import { SecurityReviewPanel } from "@/features/identity/SecurityReviewPanel";
@@ -1316,6 +1317,20 @@ export function IdentityPanel() {
                       session.purchasing_access.procurement_evidence_types,
                   }}
                   scope={`${session.user.id}:${session.session_context}`}
+                  onAuthorizationFailure={refresh}
+                />
+              )}
+            {session.stage === "active" &&
+              session.purchasing_access.receiving_access &&
+              session.purchasing_access.receiving_access.read_operations.includes(
+                "F06-API-025",
+              ) && (
+                <StockPanel
+                  access={{
+                    read_operations:
+                      session.purchasing_access.receiving_access
+                        .read_operations,
+                  }}
                   onAuthorizationFailure={refresh}
                 />
               )}

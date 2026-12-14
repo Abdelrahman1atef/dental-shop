@@ -1839,6 +1839,84 @@ final class ProcurementQuotesMySqlTest extends TestCase
     }
 
     /**
+     * The per-SKU total is the sum of the lots the lot read states, and nothing else.
+     *
+     * Two receipts against one line make two lots of one SKU. The balances are then moved by fixture so the buckets
+     * differ and one lot is blocked, which is where a total can go wrong: a blocked lot is on the shelf and not
+     * sellable. The number is then read twice - from the stock read, and by adding up the lot read's own numbers -
+     * and the two have to agree, because the screen shows the first and the owner can open the second.
+     */
+    public function test_sku_stock_total_is_the_sum_of_the_lots_the_lot_read_states(): void
+    {
+        // Batch-tracked: an untracked SKU is received without a lot, and this read is about lots.
+        [$poId, $poLineId, $skuPublicId] = $this->committedReceivingOrder(4, tracked: true);
+        $skuCode = (string) DB::table('skus')->where('public_id', $skuPublicId)->value('sku_code');
+        $receive = function (int $quantity) use ($poId, $poLineId): array {
+            $source = (string) $this->multipart('POST', self::BASE.'/procurement-evidence/staging',
+                ['document_type' => 'receipt_source_document'],
+                UploadedFile::fake()->createWithContent('sku-stock.pdf', self::validPdf()),
+                ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated()->json('data.id');
+            $po = $this->exchange('GET', self::BASE.'/receiving/purchase-orders/'.$poId)->assertOk();
+
+            return $this->exchange('POST', self::BASE.'/receipts', ['purchase_order_id' => $poId,
+                'source_document_id' => $source, 'received_at' => now('UTC')->subSecond()->format('Y-m-d\\TH:i:s\\Z'),
+                'items' => [['po_line_id' => $poLineId, 'received_qty' => $quantity]]],
+                ['HTTP_IF_MATCH' => $po->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])
+                ->assertCreated()->json('data.items.0');
+        };
+        $first = $receive(2);
+        $second = $receive(2);
+
+        // One lot released and partly reserved, the other blocked with its stock in quarantine: numbers that do not
+        // follow from the received quantity, so a total taken from the receipts would be visibly wrong.
+        DB::table('stock_balances')->where('lot_id', $first['lot_id'])->update(['released_qty' => 2,
+            'quarantine_qty' => 0, 'blocked_qty' => 0, 'reserved_qty' => 1, 'version' => DB::raw('version + 1')]);
+        DB::table('lots')->where('id', $second['lot_id'])->update(['blocked' => true,
+            'block_reason' => 'Synthetic hold for the total.']);
+        DB::table('stock_balances')->where('lot_id', $second['lot_id'])->update(['released_qty' => 0,
+            'quarantine_qty' => 2, 'blocked_qty' => 0, 'reserved_qty' => 0, 'version' => DB::raw('version + 1')]);
+
+        // The page is built from the same rows the lot read states, so the fixture is checked before the read is:
+        // a page that comes back empty says nothing about which of the two is wrong.
+        self::assertSame(1, DB::table('skus')->count(), 'one SKU');
+        self::assertSame(2, DB::table('lots')->count(), 'two lots of it');
+        self::assertSame(2, DB::table('stock_balances')->count(), 'each lot has a balance');
+        $page = $this->exchange('GET', self::BASE.'/inventory/stock')->assertOk();
+        self::assertSame(1, $page->json('pagination.total'), $page->getContent());
+        $row = $page->json('data.0');
+        self::assertSame($skuPublicId, $row['sku_id'], $page->getContent());
+        self::assertSame($skuCode, $row['sku_code'], $page->getContent());
+        $quantities = ['released_qty' => 2, 'quarantine_qty' => 2, 'blocked_qty' => 0, 'reserved_qty' => 1,
+            'physical_qty' => 4, 'available_qty' => 1];
+        self::assertSame($quantities, array_intersect_key($row, $quantities));
+        self::assertSame(2, $row['lot_count']);
+
+        // The promise is compared to the rows it totals: the lot read's own numbers, added up.
+        $lots = $this->exchange('GET', self::BASE.'/inventory/lots?sku_id='.$skuPublicId.'&per_page=100')
+            ->assertOk()->json('data');
+        self::assertCount(2, $lots);
+        foreach (array_keys($quantities) as $quantity) {
+            self::assertSame(array_sum(array_column(array_column($lots, 'stock'), $quantity)), $row[$quantity], $quantity);
+        }
+        self::assertSame(count($lots), $row['lot_count']);
+
+        // The code the read itself states narrows the page to it, a search that matches nothing is an empty page
+        // rather than every SKU, and a sort the row does not state is refused rather than ignored.
+        self::assertSame(1, $this->exchange('GET', self::BASE.'/inventory/stock?search='.$row['sku_code'])
+            ->assertOk()->json('pagination.total'));
+        self::assertSame([], $this->exchange('GET', self::BASE.'/inventory/stock?search=NO-SUCH-SKU')
+            ->assertOk()->json('data'));
+        $this->exchange('GET', self::BASE.'/inventory/stock?sort_by=available_qty')->assertStatus(400);
+
+        // The operation is its own grant: the receiving reads do not carry it, and holding it is enough.
+        $this->loginStaff(['PERM-08', 'F06-API-001', 'F06-API-002', 'F06-API-003']);
+        $this->exchange('GET', self::BASE.'/inventory/stock')->assertForbidden();
+        $this->loginStaff(['PERM-08', 'F06-API-025']);
+        $this->exchange('GET', self::BASE.'/inventory/stock')->assertOk()
+            ->assertJsonPath('data.0.sku_code', $skuCode)->assertJsonPath('data.0.available_qty', 1);
+    }
+
+    /**
      * A receipt whose lots are covered by one QC systemic hold, with released stock for the hold to move.
      *
      * The block is placed through the QC endpoint rather than by inserting hold rows, so the fixture is the shape
@@ -1902,7 +1980,8 @@ final class ProcurementQuotesMySqlTest extends TestCase
     /** @return array{0:string,1:string,2:string,3:int} */
     public function test_f06_untracked_receipt_writes_the_aggregate_balance_row_and_no_lot(): void
     {
-        [$poId, $poLineId, $skuPublicId] = $this->committedReceivingOrder(4);
+        // Batch-tracked: an untracked SKU is received without a lot, and this read is about lots.
+        [$poId, $poLineId, $skuPublicId] = $this->committedReceivingOrder(4, tracked: true);
         $skuId = (string) DB::table('skus')->where('public_id', $skuPublicId)->value('id');
         // An untracked SKU is counted without a batch. Flipping the fixture after the order is committed is what the
         // receiving path reads at receipt time, and it is the input this check needs: the same receipt body that

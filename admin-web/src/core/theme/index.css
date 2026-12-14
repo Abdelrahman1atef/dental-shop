@@ -122,6 +122,10 @@ textarea:focus-visible {
   min-height: calc(100vh - 73px);
 }
 .admin-sidebar {
+  /* A grid item defaults to min-width: auto, so the mobile nav's flex row could not scroll: it stretched
+     the sidebar to its content and the whole page past the viewport (515px at 390 with five items, 619 with
+     six). With this, the nav scrolls inside the sidebar and the page stays the width of the screen. */
+  min-width: 0;
   padding: 1.5rem 1rem;
   border-inline-end: 1px solid var(--ui-border);
   background: #fff;

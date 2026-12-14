@@ -107,6 +107,41 @@ final class ReceivingReadController
         }, 3);
     }
 
+    /**
+     * F06-API-025: what each SKU holds across its lots.
+     *
+     * The total is the server's, summed by the projection from the same per-lot numbers the lot read states, so
+     * the screen shows a number instead of adding up a page of lots it may not have finished reading. Only SKUs
+     * that have a lot appear: a SKU nobody has received has nothing on the shelf, and the low-stock question is a
+     * different one. There is no `sort_by`: ordering by a total is that question, and it is not answered here.
+     */
+    public function stock(Request $request): Response
+    {
+        $this->identity()->ensureReachable();
+        $this->readBoundary($request);
+        $input = $this->filters($request, ['search', 'page', 'per_page']);
+
+        return DB::transaction(function () use ($request, $input): Response {
+            $this->authorization->authorize($request, 'F06-API-025');
+            // One row per SKU: the page is a derived table of the distinct SKUs that have a lot, so the count
+            // `paginate` runs is the number of SKUs rather than the number of their lots.
+            $skus = DB::table('lots as l')->join('skus as s', 's.id', '=', 'l.sku_id')
+                ->distinct()->select(['s.id', 's.public_id', 's.sku_code']);
+            if (isset($input['search'])) {
+                $needle = addcslashes($input['search'], '%_\\');
+                $skus->where('s.sku_code', 'like', '%'.$needle.'%');
+            }
+            $page = DB::query()->fromSub($skus, 'stock')->orderBy('stock.sku_code')->orderBy('stock.id')
+                ->paginate($input['per_page'], ['*'], 'page', $input['page']);
+            $totals = $this->projection->skuStock(array_map(
+                static fn (object $row): string => (string) $row->id, $page->items()));
+            $rows = array_map(static fn (object $row): array => ['sku_id' => (string) $row->public_id,
+                'sku_code' => $row->sku_code] + $totals[(string) $row->id], $page->items());
+
+            return $this->successList($rows, $page);
+        }, 3);
+    }
+
     public function receipts(Request $request): Response
     {
         $this->identity()->ensureReachable();
