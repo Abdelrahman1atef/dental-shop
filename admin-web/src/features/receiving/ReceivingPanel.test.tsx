@@ -1120,6 +1120,7 @@ const heldLot = {
       scope: "consignment",
       reason: "Suspect batch.",
       created_at: "2026-12-03T10:00:00.000000Z",
+      lot_count: 2,
     },
   ],
 };
@@ -1157,6 +1158,7 @@ const receiptWithTwoLots = {
 it("warns how many lots a consignment hold covers before it lifts anything", async () => {
   await english();
   const posted: Array<{ body: unknown; ifMatch: string | null }> = [];
+  const receiptsRead: string[] = [];
   server.use(
     http.get("*/api/v1/admin/inventory/lots", () =>
       HttpResponse.json(ledgerPage([heldLot])),
@@ -1167,13 +1169,14 @@ it("warns how many lots a consignment hold covers before it lifts anything", asy
         { headers: { ETag: '"v3-s4-lot-31-inventory-v1"' } },
       ),
     ),
-    http.get("*/api/v1/admin/receipts/7", () =>
-      HttpResponse.json({
+    http.get("*/api/v1/admin/receipts/7", ({ request }) => {
+      receiptsRead.push(request.url);
+      return HttpResponse.json({
         status: true,
         message: "",
         data: receiptWithTwoLots,
-      }),
-    ),
+      });
+    }),
     http.post(
       "*/api/v1/admin/inventory/lots/31/unblock",
       async ({ request }) => {
@@ -1234,9 +1237,11 @@ it("warns how many lots a consignment hold covers before it lifts anything", asy
       ifMatch: '"v3-s4-lot-31-inventory-v1"',
     },
   ]);
+  // The number came from the hold, so the receipt was never opened for it.
+  expect(receiptsRead).toEqual([]);
 });
 
-it("says why it will not offer the release when the group size cannot be known", async () => {
+it("releases with the count from the hold for a role that cannot read the receipt", async () => {
   await english();
   const posted: string[] = [];
   server.use(
@@ -1249,16 +1254,30 @@ it("says why it will not offer the release when the group size cannot be known",
         { headers: { ETag: '"v3-s4-lot-31-inventory-v1"' } },
       ),
     ),
+    http.get("*/api/v1/admin/receipts/7", () =>
+      HttpResponse.json({ status: false }, { status: 403 }),
+    ),
     http.post("*/api/v1/admin/inventory/lots/31/unblock", ({ request }) => {
       posted.push(request.url);
-      return HttpResponse.json({ status: true, message: "", data: heldLot });
+      return HttpResponse.json({
+        status: true,
+        message: "",
+        data: {
+          ...heldLot,
+          blocked: false,
+          block_reason: null,
+          active_holds: [],
+          hold_group: { scope: "consignment", lot_count: 2 },
+        },
+      });
     }),
   );
   render(
     <ReceivingPanel
       scope="staff:session"
       access={{
-        // The unblock is granted and the receipt read is not, so the group size cannot be known.
+        // The unblock is granted and the receipt read is not. The count is on the hold, so this role lifts a
+        // group it could not have counted for itself.
         read_operations: ["F06-API-001", "F06-API-002"],
         write_operations: ["F06-API-009"],
       }}
@@ -1272,15 +1291,19 @@ it("says why it will not offer the release when the group size cannot be known",
     await screen.findByRole("button", { name: "Release the hold" }),
   );
 
-  // The sentence names the reason the release is withheld, not the panel's generic failure line.
   expect(
-    await screen.findByText(/cannot be read from here, so the number of lots/),
+    await screen.findByText(
+      /This lifts a consignment hold covering 2 lots. All 2 move to quarantine/,
+    ),
   ).toBeTruthy();
-  expect(screen.queryByText(/The request failed/)).toBeNull();
+  fireEvent.change(screen.getByLabelText("Why the hold is being lifted"), {
+    target: { value: "Cleared by the supplier." },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Confirm the release" }));
   expect(
-    screen.queryByRole("button", { name: "Confirm the release" }),
-  ).toBeNull();
-  expect(posted).toEqual([]);
+    await screen.findByText(/Hold lifted. 2 lot\(s\) are in quarantine/),
+  ).toBeTruthy();
+  expect(posted).toHaveLength(1);
 });
 
 it("offers no release to a session without the unblock code", async () => {

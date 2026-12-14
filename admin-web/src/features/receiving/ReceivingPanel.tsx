@@ -481,9 +481,9 @@ export function ReceivingPanel({
   /**
    * Prepare a hold-lift: read the group size first, and offer nothing when it cannot be known.
    *
-   * A consignment hold covers every lot of its receipt, so the receipt the hold names is where the count comes
-   * from. Without that read there is no number to warn with, and a button that cannot say how many rows it will
-   * change is worse than no button.
+   * The number the warning needs is on the hold itself: the lot read reports how many lots each hold covers, from
+   * the same rule the unblock lifts by. Nothing here counts a receipt, so a role that may lift a hold but not read
+   * the receipt still gets the right number.
    */
   async function beginRelease(lotId: string, etag: string) {
     setReleased(null);
@@ -497,33 +497,7 @@ export function ReceivingPanel({
       setNotice(t("This lot is not held.", "هذه الدفعة غير محجوزة."));
       return;
     }
-    let lotCount = 1;
-    if (hold.scope === "consignment") {
-      if (!accessRef.current.read_operations.includes("F06-API-005")) {
-        setNotice(
-          t(
-            "The receipt this hold covers cannot be read from here, so the number of lots it covers is unknown and nothing has been lifted.",
-            "لا يمكن قراءة الإيصال الذي يشمله هذا الحجز من هنا، لذا عدد الدفعات غير معروف ولم يُرفع أي حجز.",
-          ),
-        );
-        return;
-      }
-      const receipt = await receivingApi.receipt(hold.goods_receipt_id);
-      lotCount = new Set(
-        receipt.body.data.items
-          .map((item) => item.lot_id)
-          .filter((id): id is string => id !== null),
-      ).size;
-      if (lotCount === 0) {
-        setNotice(
-          t(
-            "The receipt this hold covers has no lots to count, so nothing has been lifted.",
-            "الإيصال الذي يشمله هذا الحجز لا يحتوي دفعات، ولم يُرفع أي حجز.",
-          ),
-        );
-        return;
-      }
-    }
+    const lotCount = hold.lot_count;
     setRelease({
       lotId,
       etag: detail.etag ?? etag,
