@@ -6,6 +6,31 @@ import { stockApi, type SkuStock } from "./stockApi";
 type Access = { read_operations: string[] };
 
 /**
+ * Whether the table has columns the reader cannot see yet.
+ *
+ * The seven columns do not fit a phone, and a table that ends exactly at the screen edge reads as the whole table.
+ * The edge hint shows while there is more to reveal and goes when the reader reaches the end, so it never claims
+ * content that is not there. Written as its own function because jsdom has no layout to scroll: this is the part a
+ * test can hold.
+ */
+export function edgeHintVisible(metrics: {
+  scrollWidth: number;
+  clientWidth: number;
+  scrollLeft: number;
+}): boolean {
+  const hidden = metrics.scrollWidth - metrics.clientWidth;
+  if (hidden <= 1) return false;
+  // A scroller's offset runs negative in RTL in the engines this app targets, so the distance already revealed is
+  // the magnitude of the offset either way.
+  return Math.abs(metrics.scrollLeft) < hidden - 1;
+}
+
+/** Which side the hidden columns are on: the inline end of the reading direction. */
+function edgeSide(direction: "rtl" | "ltr"): "left" | "right" {
+  return direction === "rtl" ? "left" : "right";
+}
+
+/**
  * What each product holds, added up across its lots by the server.
  *
  * The gap list the assistant gave the owner named this: no screen said the total of one SKU across its lots. The
@@ -32,7 +57,10 @@ export function StockPanel({
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [edgeHint, setEdgeHint] = useState(false);
   const generation = useRef(0);
+  const scroller = useRef<HTMLDivElement | null>(null);
+  const direction = ar ? "rtl" : "ltr";
 
   const load = useCallback(
     async (targetPage: number) => {
@@ -77,6 +105,26 @@ export function StockPanel({
   useEffect(() => {
     void load(1);
   }, [load]);
+
+  // Recomputed on every scroll and on a resize, because whether the columns fit is a property of the screen the
+  // reader is holding, not of the data.
+  const measureEdge = useCallback(() => {
+    const element = scroller.current;
+    if (!element) return;
+    setEdgeHint(
+      edgeHintVisible({
+        scrollWidth: element.scrollWidth,
+        clientWidth: element.clientWidth,
+        scrollLeft: element.scrollLeft,
+      }),
+    );
+  }, []);
+
+  useEffect(() => {
+    measureEdge();
+    window.addEventListener("resize", measureEdge);
+    return () => window.removeEventListener("resize", measureEdge);
+  }, [measureEdge, rows]);
 
   if (!canRead) return null;
 
@@ -127,35 +175,49 @@ export function StockPanel({
               `عرض ${rows.length} من ${total} صنف، صفحة ${page} من ${lastPage}`,
             )}
           </p>
-          <div className="admin-table-wrap">
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th scope="col">{t("SKU code", "كود الصنف")}</th>
-                  <th scope="col">{t("Lots", "الدفعات")}</th>
-                  <th scope="col">{t("Available", "متاح")}</th>
-                  <th scope="col">{t("Reserved", "محجوز")}</th>
-                  <th scope="col">{t("Quarantine", "حجر")}</th>
-                  <th scope="col">{t("Blocked", "محظور")}</th>
-                  <th scope="col">{t("Physical", "فعلي")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr key={row.sku_id}>
-                    <td className="whitespace-nowrap">
-                      <span dir="ltr">{row.sku_code}</span>
-                    </td>
-                    <td className="tabular-nums">{row.lot_count}</td>
-                    <td className="tabular-nums">{row.available_qty}</td>
-                    <td className="tabular-nums">{row.reserved_qty}</td>
-                    <td className="tabular-nums">{row.quarantine_qty}</td>
-                    <td className="tabular-nums">{row.blocked_qty}</td>
-                    <td className="tabular-nums">{row.physical_qty}</td>
+          <div className="admin-table-scroll">
+            <div
+              className="admin-table-wrap"
+              ref={scroller}
+              onScroll={measureEdge}
+            >
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th scope="col" className="admin-table-sticky-start">
+                      {t("SKU code", "كود الصنف")}
+                    </th>
+                    <th scope="col">{t("Lots", "الدفعات")}</th>
+                    <th scope="col">{t("Available", "متاح")}</th>
+                    <th scope="col">{t("Reserved", "محجوز")}</th>
+                    <th scope="col">{t("Quarantine", "حجر")}</th>
+                    <th scope="col">{t("Blocked", "محظور")}</th>
+                    <th scope="col">{t("Physical", "فعلي")}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {rows.map((row) => (
+                    <tr key={row.sku_id}>
+                      <td className="admin-table-sticky-start whitespace-nowrap">
+                        <span dir="ltr">{row.sku_code}</span>
+                      </td>
+                      <td className="tabular-nums">{row.lot_count}</td>
+                      <td className="tabular-nums">{row.available_qty}</td>
+                      <td className="tabular-nums">{row.reserved_qty}</td>
+                      <td className="tabular-nums">{row.quarantine_qty}</td>
+                      <td className="tabular-nums">{row.blocked_qty}</td>
+                      <td className="tabular-nums">{row.physical_qty}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {edgeHint ? (
+              <div
+                aria-hidden="true"
+                className={`admin-table-fade admin-table-fade-${edgeSide(direction)}`}
+              />
+            ) : null}
           </div>
           {/* A shop passes fifty SKUs, so the table has to reach the rest of them. */}
           <div className="flex flex-wrap gap-2">
