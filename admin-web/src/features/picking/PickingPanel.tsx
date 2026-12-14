@@ -384,7 +384,7 @@ export function PickingPanel({
                       {canException &&
                         !detail.row.exceptions.some(
                           (entry) =>
-                            entry.reservation_id === line.reservation_id,
+                            entry.pick_pack_line_id === line.pick_pack_line_id,
                         ) && (
                           <button
                             type="button"

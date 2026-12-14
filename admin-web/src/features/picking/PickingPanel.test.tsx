@@ -414,6 +414,42 @@ it("says a hold that is not on this pick in words, because its id is typed by ha
   expect(screen.queryByText("RESOURCE_NOT_FOUND")).toBeNull();
 });
 
+it("offers a problem on a fresh line for a reservation that was paused before", async () => {
+  await english();
+  // The ordinary way out of a pause: allocation reverses line 30 and inserts line 31 for the same reservation. The
+  // exception on 30 stays as history, and the server accepts a problem on 31.
+  await openPick();
+  server.use(
+    http.get("*/api/v1/admin/picks/5", () =>
+      HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: detailRow({
+            status: "exception",
+            exceptions: [
+              {
+                id: "12",
+                pick_pack_line_id: "30",
+                reservation_id: "91",
+                reason: "The box was open when it came off the shelf.",
+                recorded_at: "2026-12-14T10:10:00.000000Z",
+              },
+            ],
+          }),
+        },
+        { headers: { ETag: '"v3-pick-5-v1"' } },
+      ),
+    ),
+  );
+
+  render(<PickingPanel access={access} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+  await screen.findByText("Units");
+
+  expect(screen.getByRole("button", { name: "Record a problem" })).toBeTruthy();
+});
+
 it("does not offer a second problem on a line that already carries one", async () => {
   await english();
   await openPick();
