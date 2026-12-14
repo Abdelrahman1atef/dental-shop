@@ -6,6 +6,11 @@ authorizes can be checked against the rows that cite it; a record that names non
 accident: a new record that names no operation fails here until its reason is written into
 `PROSE_RECORDS`.
 
+One boundary to know before tightening it: this counts a mention of an operation, not an
+authorization. Sixteen pairs today have a record naming an operation whose guards do not cite it
+back, and a reciprocal-citation rule would fail all sixteen on its first run, so that is a
+decision of its own rather than a tightening of this rule.
+
 It fails in both directions. A record that names no operation and is not in the dict is a
 violation. An entry in the dict with no record to match is a violation, and so is an entry
 whose record has since started naming operations, because then the exception is no longer
