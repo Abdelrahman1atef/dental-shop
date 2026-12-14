@@ -1875,6 +1875,11 @@ final class ProcurementQuotesMySqlTest extends TestCase
         DB::table('stock_balances')->where('lot_id', $second['lot_id'])->update(['released_qty' => 0,
             'quarantine_qty' => 2, 'blocked_qty' => 0, 'reserved_qty' => 0, 'version' => DB::raw('version + 1')]);
 
+        // The page is built from the same rows the lot read states, so the fixture is checked before the read is:
+        // a page that comes back empty says nothing about which of the two is wrong.
+        self::assertSame(1, DB::table('skus')->count(), 'one SKU');
+        self::assertSame(2, DB::table('lots')->count(), 'two lots of it');
+        self::assertSame(2, DB::table('stock_balances')->count(), 'each lot has a balance');
         $page = $this->exchange('GET', self::BASE.'/inventory/stock')->assertOk();
         self::assertSame(1, $page->json('pagination.total'), $page->getContent());
         $row = $page->json('data.0');

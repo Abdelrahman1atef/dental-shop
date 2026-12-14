@@ -123,8 +123,8 @@ final class ReceivingReadController
 
         return DB::transaction(function () use ($request, $input): Response {
             $this->authorization->authorize($request, 'F06-API-025');
-            $query = DB::table('skus as s')->whereExists(static fn ($exists) => $exists
-                ->select(DB::raw(1))->from('lots as l')->whereColumn('l.sku_id', 's.id'));
+            $query = DB::table('lots as l')->join('skus as s', 's.id', '=', 'l.sku_id')
+                ->distinct()->select(['s.id', 's.public_id', 's.sku_code']);
             if (isset($input['search'])) {
                 $needle = addcslashes($input['search'], '%_\\');
                 $query->where('s.sku_code', 'like', '%'.$needle.'%');
