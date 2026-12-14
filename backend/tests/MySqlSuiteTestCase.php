@@ -30,9 +30,9 @@ use Illuminate\Support\Facades\DB;
  * call writes an audit row and an idempotency receipt - so no cleanup keyed on the owner a test
  * created can reach all of them, and thirty-odd files each growing their own predicate is how a
  * cleanup starts eating rows it did not write. They are cleared by the window this test occupied:
- * the highest id at the start, and for `admin_sessions`, which has no numeric id, the issue time
- * the test began at. `identity_audit_holds` goes first because it holds a foreign key into
- * `audit_events`.
+ * the highest id at the start, and for `admin_sessions`, which has no numeric id, the set of
+ * session handles that existed before the test ran. `identity_audit_holds` goes first because it
+ * holds a foreign key into `audit_events`.
  *
  * What this cannot see: a swap. One row deleted and a different row inserted leaves every count
  * the same, and the guard says nothing. It proves nothing was added, not that nothing was taken -
@@ -62,8 +62,8 @@ abstract class MySqlSuiteTestCase extends TestCase
     /** @var array<string, int> highest key per windowed table, taken in setUp */
     private array $windowStart = [];
 
-    /** @var string|null the issue time this test began at, for the table with no numeric id */
-    private ?string $sessionWindowStart = null;
+    /** @var list<string> the sessions that existed before this test, as hex, for the table with no numeric id */
+    private array $sessionsBefore = [];
 
     /** @var array<string, int>|null the counts the last test ended with */
     private static ?array $countsAfterLastTest = null;
@@ -94,7 +94,7 @@ abstract class MySqlSuiteTestCase extends TestCase
 
         $this->countsBefore = $now;
         $this->windowStart = $this->highestKeys();
-        $this->sessionWindowStart = now()->format('Y-m-d H:i:s.u');
+        $this->sessionsBefore = DB::table('admin_sessions')->selectRaw('hex(handle_hash) as h')->pluck('h')->all();
     }
 
     protected function tearDown(): void
@@ -169,8 +169,16 @@ abstract class MySqlSuiteTestCase extends TestCase
             DB::table($table)->where($column, '>', $this->windowStart[$table] ?? 0)->delete();
         }
 
-        if ($this->sessionWindowStart !== null) {
-            DB::table('admin_sessions')->where('issued_at', '>=', $this->sessionWindowStart)->delete();
+        // admin_sessions is keyed by a binary handle hash rather than a numeric id, so its window is
+        // the set of handles that existed before this test: anything else in the table was minted
+        // while it ran. Compared as hex so the binary key never has to survive a binding.
+        if ($this->sessionsBefore === []) {
+            DB::table('admin_sessions')->delete();
+        } else {
+            DB::table('admin_sessions')->whereRaw(
+                'hex(handle_hash) not in ('.implode(',', array_fill(0, count($this->sessionsBefore), '?')).')',
+                $this->sessionsBefore
+            )->delete();
         }
     }
 
