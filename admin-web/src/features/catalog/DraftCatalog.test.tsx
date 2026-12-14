@@ -393,35 +393,31 @@ it("discards delayed preview and download responses after principal or grant cha
   // the answer the reader is waiting for, which is the only way this test can reach the fence it is about.
   let previewCalls = 0;
   let downloadCalls = 0;
-  const previewSpy = vi
-    .spyOn(catalogApi, "previewMedia")
-    .mockImplementation(async () => {
-      previewCalls++;
-      // The row's own thumbnail asks first and is answered at once; the delayed answer is the Preview button's.
-      if (previewCalls === 1)
-        return {
-          body: new Blob(["thumb"], { type: "image/png" }),
-          mimeType: "image/png",
-          requestId: "thumb",
-        } as never;
-      await previewGate;
+  vi.spyOn(catalogApi, "previewMedia").mockImplementation(async () => {
+    previewCalls++;
+    // The row's own thumbnail asks first and is answered at once; the delayed answer is the Preview button's.
+    if (previewCalls === 1)
       return {
-        body: new Blob(["preview"], { type: "image/png" }),
+        body: new Blob(["thumb"], { type: "image/png" }),
         mimeType: "image/png",
-        requestId: "preview",
+        requestId: "thumb",
       } as never;
-    });
-  const downloadSpy = vi
-    .spyOn(catalogApi, "downloadEvidence")
-    .mockImplementation(async () => {
-      downloadCalls++;
-      await downloadGate;
-      return {
-        body: new Blob(["%PDF"], { type: "application/pdf" }),
-        mimeType: "application/pdf",
-        requestId: "download",
-      } as never;
-    });
+    await previewGate;
+    return {
+      body: new Blob(["preview"], { type: "image/png" }),
+      mimeType: "image/png",
+      requestId: "preview",
+    } as never;
+  });
+  vi.spyOn(catalogApi, "downloadEvidence").mockImplementation(async () => {
+    downloadCalls++;
+    await downloadGate;
+    return {
+      body: new Blob(["%PDF"], { type: "application/pdf" }),
+      mimeType: "application/pdf",
+      requestId: "download",
+    } as never;
+  });
   const originalCreate = URL.createObjectURL;
   const originalRevoke = URL.revokeObjectURL;
   const originalClick = HTMLAnchorElement.prototype.click;
