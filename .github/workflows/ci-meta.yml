@@ -59,3 +59,6 @@ jobs:
           python docs/audit/validate_foundation.py
           python docs/audit/test_openapi_coverage.py
           python -m openapi_spec_validator docs/architecture/openapi-draft.json
+
+      - name: Validate the decision-citation rule itself
+        run: python docs/audit/test_decision_citations.py

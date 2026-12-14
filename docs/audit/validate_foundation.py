@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 from urllib.parse import unquote, urlsplit
 
+from decision_citations import findings as decision_citation_findings
 from operation_grants import violations as grant_violations
 from source_lines import UNCHECKED_DELTAS, rows_missing_from_delta, contract_drift, deltas_without_contract_table, stale, unreferenced
 from validate_openapi_coverage import unique_keys, validate_coverage
@@ -114,6 +115,19 @@ assert len(list((ROOT / ".agents/workflows").glob("*.md"))) == 15
 # or listed in the ungranted file with the reason and the slice it waits on.
 grant_findings = grant_violations()
 assert grant_findings == [], "\n".join(grant_findings)
+# A row cites the decisions that authorize it. Each cited id has to be a decision that is
+# actually recorded, and where an approvals record carries the id, that record has to name an
+# operation the row is or points at: a decision id copied from the row above and never edited
+# is the case this catches. A row that cites no decision is not checked, because most rows
+# trace to an approved requirement instead and demanding a decision for each would invent one.
+decision_documents = {}
+for folder in (ROOT / "docs/governance", ROOT / "docs/development"):
+    for path in folder.rglob("*.md"):
+        decision_documents[path.relative_to(ROOT).as_posix()] = path.read_text(encoding="utf-8", errors="ignore")
+approval_documents = {name: text for name, text in decision_documents.items() if "/approvals/" in name}
+citation_violations, citation_unchecked, rows_without_a_decision = decision_citation_findings(
+    records, decision_documents, approval_documents)
+assert citation_violations == [], "\n".join(citation_violations)
 requirements = json.loads((ROOT / "docs/audit/requirements-traceability.json").read_text(encoding="utf-8"))
 requirement_ids = {row["id"] for row in requirements}
 assert len(requirements) == len(requirement_ids) == 144
@@ -147,4 +161,7 @@ print(f"OpenAPI design coverage: {len(defined)}/{len(records)} defined, {len(mis
 for operation_id, release_gates in sorted(defined.items()):
     if release_gates:
         print(f"BLOCKED release {operation_id}: {', '.join(release_gates)}")
+print(f"Decision citations: {len(records) - rows_without_a_decision} rows cite a decision, {len(citation_unchecked)} "
+      f"record(s) name no operation and are reported rather than checked, {rows_without_a_decision} rows cite none "
+      f"and are not checked")
 print("PASS: 279 source operations, 144 requirements and rules, 90 test references, agent catalog, foundation navigation, draft JSON")

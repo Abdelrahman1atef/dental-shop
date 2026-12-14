@@ -35,7 +35,8 @@ AREA_WORKFLOWS: dict[str, tuple[str, tuple[str, ...]]] = {
     # from the workflow that runs it.
     "pr-body.yml": ("meta", ("python scripts/architecture/check_pr_body.py",)),
     "ci-meta.yml": ("meta", ("python scripts/architecture/verify_architecture.py --scope meta",
-        "python docs/audit/validate_foundation.py", "python docs/audit/test_openapi_coverage.py")),
+        "python docs/audit/validate_foundation.py", "python docs/audit/test_openapi_coverage.py",
+        "python docs/audit/test_decision_citations.py")),
 }
 
 
