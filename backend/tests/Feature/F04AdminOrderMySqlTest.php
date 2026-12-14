@@ -428,7 +428,7 @@ final class F04AdminOrderMySqlTest extends MySqlSuiteTestCase
         self::assertArrayNotHasKey('reservations', $list->json('data.0'));
     }
 
-    public function test_a_session_without_the_grant_gets_no_holds(): void
+    public function test_a_refused_caller_gets_no_body_and_therefore_no_holds(): void
     {
         $orderId = $this->order();
         $this->hold($orderId);
@@ -436,8 +436,9 @@ final class F04AdminOrderMySqlTest extends MySqlSuiteTestCase
         // be refused this read however short the list above is.
         $this->login(['PERM-F04-ORDER-READ', 'F04-API-010'], false);
 
-        // The field is added after the authorization the controller already applies, so a refused caller gets the
-        // refusal and nothing else: the projection cannot widen what a grant does not reach.
+        // The holds ride on F04-API-011 and are added after the authorization the controller already applies, so a
+        // refused caller gets the refusal and nothing else: there is no separate hold grant to withhold, and the
+        // projection cannot widen what the order read does not reach.
         $refused = $this->exchange('GET', self::BASE.'/orders/'.$orderId)->assertStatus(403);
         self::assertArrayNotHasKey('reservations', (array) $refused->json());
     }

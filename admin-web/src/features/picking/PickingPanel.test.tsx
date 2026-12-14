@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { afterEach, expect, it, vi } from "vitest";
 import { localization } from "@/core/localization";
@@ -166,4 +172,21 @@ it("says the request failed instead of showing an empty list as if it were a fac
 
   expect(await screen.findByRole("alert")).toBeTruthy();
   expect(screen.queryByText(/Nothing has been picked yet/)).toBeNull();
+});
+
+it("reports an authorization failure to the shell when the list is refused", async () => {
+  await english();
+  server.use(
+    http.get(/\/api\/v1\/admin\/picks(\?.*)?$/, () =>
+      HttpResponse.json(
+        { status: false, message: "Forbidden", code: "FORBIDDEN", data: null },
+        { status: 403 },
+      ),
+    ),
+  );
+  const revalidate = vi.fn().mockResolvedValue(true);
+
+  render(<PickingPanel access={access} onAuthorizationFailure={revalidate} />);
+
+  await waitFor(() => expect(revalidate).toHaveBeenCalledTimes(1));
 });

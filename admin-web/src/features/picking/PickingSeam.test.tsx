@@ -247,3 +247,74 @@ it("shows the server's refusal in words when the pick is refused", async () => {
     ),
   ).toBeTruthy();
 });
+
+it("reports an authorization failure to the shell when the pick is refused", async () => {
+  await english();
+  server.use(
+    http.post("*/api/v1/admin/picks", () =>
+      HttpResponse.json(
+        {
+          status: false,
+          message: "You may not start a pick.",
+          code: "FORBIDDEN",
+          data: null,
+        },
+        { status: 403 },
+      ),
+    ),
+  );
+  // A 403 means the session lost the grant while the screen was open, so the shell has to re-read it. Without this
+  // the panel would sit there showing a refusal and never notice the session changed.
+  const revalidate = vi.fn().mockResolvedValue(true);
+
+  render(
+    <PickingSeam
+      order={order()}
+      etag={'"order-7-v1"'}
+      access={fullAccess}
+      onStarted={() => undefined}
+      onAuthorizationFailure={revalidate}
+    />,
+  );
+
+  fireEvent.click(
+    screen.getByRole("button", { name: /start a pick with these 2 holds/i }),
+  );
+
+  await waitFor(() => expect(revalidate).toHaveBeenCalledTimes(1));
+});
+
+it("says the order moved on when the tag is stale", async () => {
+  await english();
+  server.use(
+    http.post("*/api/v1/admin/picks", () =>
+      HttpResponse.json(
+        {
+          status: false,
+          message: "The order changed.",
+          code: "VERSION_CONFLICT",
+          data: null,
+        },
+        { status: 412 },
+      ),
+    ),
+  );
+
+  render(
+    <PickingSeam
+      order={order()}
+      etag={'"order-7-v1"'}
+      access={fullAccess}
+      onStarted={() => undefined}
+    />,
+  );
+
+  fireEvent.click(
+    screen.getByRole("button", { name: /start a pick with these 2 holds/i }),
+  );
+
+  // The case that actually fires: this client always sends If-Match, so a stale read comes back 412, not 428.
+  expect(
+    await screen.findByText(/The order changed since you opened it/i),
+  ).toBeTruthy();
+});

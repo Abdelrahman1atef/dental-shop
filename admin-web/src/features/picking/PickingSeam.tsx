@@ -39,7 +39,9 @@ const refusals: Record<string, [string, string]> = {
     "The server refused the request's shape. Reload the order and try again.",
     "رفض الخادم شكل الطلب. أعد تحميل الطلب وحاول مرة أخرى.",
   ],
-  PRECONDITION_REQUIRED: [
+  // 412 is the case that actually fires: this client always sends If-Match, so the server never answers 428, and a
+  // stale tag - the sweep released a hold since the read - comes back as VERSION_CONFLICT.
+  VERSION_CONFLICT: [
     "The order changed since you opened it. Reload it before starting a pick.",
     "تغيّر الطلب منذ أن فتحته. أعد تحميله قبل بدء التجهيز.",
   ],
