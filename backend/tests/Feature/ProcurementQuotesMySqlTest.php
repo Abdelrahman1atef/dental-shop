@@ -1795,7 +1795,10 @@ final class ProcurementQuotesMySqlTest extends TestCase
 
         // A stage that has expired is refused before anything is lifted, and the group stays held.
         $expired = $stage();
-        DB::table('procurement_evidence_staging')->where('evidence_id', $expired)->update(['expires_at' => now()->subSecond()]);
+        // A stage expires 15 minutes after it was created and the table checks that ordering, so the fixture
+        // moves the creation back with it rather than writing an expiry before its own start.
+        DB::table('procurement_evidence_staging')->where('evidence_id', $expired)
+            ->update(['created_at' => now()->subMinutes(16), 'expires_at' => now()->subSecond()]);
         $this->exchange('POST', self::BASE.'/inventory/lots/'.$first['lot_id'].'/unblock',
             ['reason' => 'Expired proof.', 'evidence_id' => $expired],
             ['HTTP_IF_MATCH' => $etag, 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertNotFound();
