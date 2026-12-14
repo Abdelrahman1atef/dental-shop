@@ -9,6 +9,7 @@ import { afterEach, expect, it } from "vitest";
 import { http, HttpResponse } from "msw";
 import App from "./App";
 import { AppProviders } from "@/app/providers/AppProviders";
+import { localization } from "@/core/localization";
 import { server } from "@/test/setup";
 
 afterEach(cleanup);
@@ -31,6 +32,9 @@ function signedOut() {
 }
 
 it("starts in Arabic and switches to English with LTR layout", async () => {
+  // The app starts in Arabic, so the test asks for that state instead of inheriting whatever language the file before
+  // this one left the singleton in.
+  await localization.changeLanguage("ar");
   signedOut();
   render(
     <AppProviders>
