@@ -123,7 +123,7 @@ The owner directed the working rules that follow, verbatim in substance and carr
 2. Before any work, fetch and inspect the open pull requests and branches, and confirm nobody else is working on the same thing.
 3. No merge and no direct push to `main`. All work through a pull request, and review before merge.
 4. Any product decision - payment gateway, policy, schema - goes to the project owner; do not build on a guess.
-5. Work inside `dental-shop` only; the other repository is neither touched nor read.
+5. Work inside `dental-shop` only; `Almasader-Flutter` is neither touched nor read.
 6. What is worth keeping from a retired branch moves to a new branch off `main` as its own pull request, saying it came from the old branch; the old branch and its pull request are left alone.
 
 The 2026-12-11 affected-area automatic CI authorization remains effective. Foundation, browser, provider, deployment, and operational checks remain gated. Do not begin a successor phase without the owner's explicit instruction. The exact instruction is preserved in [the 2026-12-12 owner decision](approvals/OWNER_DECISIONS_2026-12-12_F06_STAGE_3_BRANCH_SELECTION.md).

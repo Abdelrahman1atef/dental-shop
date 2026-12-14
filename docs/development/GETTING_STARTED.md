@@ -33,7 +33,7 @@ Provide the task ID and title, private repository URL, branch, and exact previou
 
 ## Git governance
 
-The [owner-approved workflow](../governance/foundation-registers.md#controlled-override--2026-12-12--pull-request-review-workflow) supersedes S05-D08 mandatory branch protection and PRs and replaces the direct-to-main workflow: every change goes through a branch and a reviewed pull request. Keep the repository private, protect secrets and user changes, and record applicable local checks and any authorized manual Foundation runs for the exact pushed commit. Manual Foundation dispatch accepts all, backend, web or contracts. Review remains independent and precedes the next assigned task.
+The [owner-approved workflow](../governance/foundation-registers.md#controlled-override--2026-12-12--pull-request-review-workflow) replaced the earlier direct-main and manual-only instructions: every change goes through a branch and a reviewed pull request before merge. The original S05-D08 branch-protection requirement is not what governs today; this workflow is. Keep the repository private, protect secrets and user changes, and record applicable local checks and any authorized manual Foundation runs for the exact pushed commit. Manual Foundation dispatch accepts all, backend, web or contracts. Review remains independent and precedes the next assigned task.
 
 
 ## IDENTITY-02 synthetic verification
