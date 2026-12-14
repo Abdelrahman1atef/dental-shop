@@ -183,6 +183,24 @@ export function DraftCatalog({
   const revalidationPromise = useRef<Promise<boolean> | undefined>(undefined);
   const categoryForm = useRef<HTMLFormElement>(null);
   const skuForm = useRef<HTMLFormElement>(null);
+  // The bar says whether this form holds edits the bar would save. It compares the form to the row it was loaded
+  // from, so "no changes" is a fact about the fields rather than a guess from the last keystroke.
+  const [skuDirty, setSkuDirty] = useState(false);
+  const checkSkuDirty = useCallback(() => {
+    const form = skuForm.current;
+    if (!form) return;
+    const row = selectedSku?.row as unknown as
+      Record<string, unknown> | undefined;
+    let dirty = false;
+    new FormData(form).forEach((value, key) => {
+      if (dirty) return;
+      const before = row?.[key];
+      const loaded =
+        before === null || before === undefined ? "" : String(before);
+      if (String(value) !== loaded) dirty = true;
+    });
+    setSkuDirty(dirty);
+  }, [selectedSku]);
   const canReadCategories = access.read_operations.includes("F02-API-007");
   const canReadCategoryDetail = access.read_operations.includes("F02-API-008");
   const canReadSkus = access.read_operations.includes("F02-API-011");
@@ -1054,6 +1072,20 @@ export function DraftCatalog({
       }
     }
   };
+  // The sticky bar and the pair at the end of the form are the same two actions, so they read the same two values
+  // rather than two copies that agree today.
+  const skuSaveDisabled =
+    busy ||
+    parentsQuery.isLoading ||
+    (selectedSku !== undefined && selectedSkuCategoryQuery.isLoading) ||
+    (!selectedSku && !!pendingIntent("sku"));
+  const cancelSkuDraft = () => {
+    setSelectedSku(undefined);
+    setSkuCategorySelectionCurrent("");
+    setRebasedDraft(undefined);
+    setCreating((current) => ({ ...current, sku: false }));
+  };
+
   const save = async (
     event: React.FormEvent<HTMLFormElement>,
     kind: "category" | "sku",
@@ -1847,12 +1879,59 @@ export function DraftCatalog({
               }
               className="mt-3 grid gap-2 md:grid-cols-2"
               onSubmit={(e) => void save(e, "sku")}
+              onInput={checkSkuDirty}
+              onChange={checkSkuDirty}
             >
               <h4 className="md:col-span-2">
                 {selectedSku
                   ? tr("Edit draft SKU", "تعديل مسودة الصنف")
                   : tr("New draft SKU", "مسودة صنف جديدة")}
               </h4>
+              <div
+                className="admin-sticky-bar md:col-span-2"
+                role="group"
+                aria-label={tr("Product save bar", "شريط حفظ الصنف")}
+              >
+                <span className="admin-sticky-bar-state">
+                  {skuDirty
+                    ? tr(
+                        "Unsaved changes in this form",
+                        "تغييرات غير محفوظة في هذا النموذج",
+                      )
+                    : tr(
+                        "No unsaved changes in this form",
+                        "لا تغييرات غير محفوظة في هذا النموذج",
+                      )}
+                </span>
+                <span className="admin-sticky-bar-note">
+                  {tr(
+                    "Saves the product fields only. The axes, documents and images sections save with their own buttons.",
+                    "يحفظ بيانات الصنف فقط. المحاور والمستندات والصور تُحفظ بأزرارها الخاصة.",
+                  )}
+                </span>
+                <button
+                  type="submit"
+                  disabled={skuSaveDisabled}
+                  // The same words as the pair at the end of the form, and a name that says which one this is.
+                  aria-label={tr(
+                    "Save SKU from the bar",
+                    "حفظ الصنف من الشريط",
+                  )}
+                  className="rounded bg-blue-700 px-3 py-2 text-white"
+                >
+                  {tr("Save SKU", "حفظ الصنف")}
+                </button>
+                {(selectedSku || creating.sku) && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={cancelSkuDraft}
+                    aria-label={tr("Cancel from the bar", "إلغاء من الشريط")}
+                  >
+                    {tr("Cancel", "إلغاء")}
+                  </button>
+                )}
+              </div>
               {textField(
                 "sku_code",
                 tr("SKU code", "رمز الصنف"),
@@ -2087,13 +2166,7 @@ export function DraftCatalog({
                   </button>
                 )}
                 <button
-                  disabled={
-                    busy ||
-                    parentsQuery.isLoading ||
-                    (selectedSku !== undefined &&
-                      selectedSkuCategoryQuery.isLoading) ||
-                    (!selectedSku && !!pendingIntent("sku"))
-                  }
+                  disabled={skuSaveDisabled}
                   className="rounded bg-blue-700 px-3 py-2 text-white"
                 >
                   {tr("Save SKU", "حفظ الصنف")}
@@ -2102,12 +2175,7 @@ export function DraftCatalog({
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => {
-                      setSelectedSku(undefined);
-                      setSkuCategorySelectionCurrent("");
-                      setRebasedDraft(undefined);
-                      setCreating((current) => ({ ...current, sku: false }));
-                    }}
+                    onClick={cancelSkuDraft}
                   >
                     {tr("Cancel", "إلغاء")}
                   </button>

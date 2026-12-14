@@ -6,12 +6,15 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { localization } from "@/core/localization";
 import { server } from "@/test/setup";
 import { catalogApi } from "./catalogApi";
 import { clearDraftCatalogIntents, DraftCatalog } from "./DraftCatalog";
+
+// A spy left installed by a failing assertion would leak into every later test in this file.
+afterEach(() => vi.restoreAllMocks());
 import {
   CatalogEvidencePanel,
   clearCatalogEvidenceIntents,
@@ -3366,4 +3369,70 @@ it("does not offer a click on a row the session cannot open", async () => {
   // A pointer over a row whose click does nothing promises something that is not there.
   expect(row.className).not.toContain("admin-table-row-open");
   expect(row.querySelector(".admin-table-action")).toBeNull();
+});
+
+it("keeps the product save bar with the reader and says whether the form has unsaved changes", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  server.use(
+    http.get("*/api/v1/admin/categories", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [],
+        pagination: { ...pagination, total: 0 },
+      }),
+    ),
+    http.get("*/api/v1/admin/skus", ({ request }) => {
+      const status = new URL(request.url).searchParams.get(
+        "publication_status",
+      );
+      const rows =
+        status === null || status === rowProduct.publication_status
+          ? [rowProduct]
+          : [];
+      return HttpResponse.json({
+        status: true,
+        message: "",
+        data: rows,
+        pagination: { ...pagination, total: rows.length },
+      });
+    }),
+    http.get(`*/api/v1/admin/skus/${rowProduct.id}`, () =>
+      HttpResponse.json(
+        { status: true, message: "", data: rowProduct },
+        { headers: { ETag: '"sku-bar-1"' } },
+      ),
+    ),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <DraftCatalog
+        access={{
+          read_operations: ["F02-API-007", "F02-API-011", "F02-API-012"],
+          write_operations: ["F02-API-013", "F02-API-014"],
+        }}
+        scope="rows:bar"
+      />
+    </QueryClientProvider>,
+  );
+
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  const bar = await screen.findByRole("group", { name: "Product save bar" });
+  // The bar commits the product fields and says so, so a reader never assumes it saved the sections below it.
+  expect(bar.textContent).toContain("No unsaved changes in this form");
+  expect(bar.textContent).toContain(
+    "Saves the product fields only. The axes, documents and images sections save with their own buttons.",
+  );
+  expect(bar.querySelector('button[type="submit"]')).not.toBeNull();
+
+  fireEvent.change(screen.getByLabelText("SKU code"), {
+    target: { value: "GLV-NIT-M-200" },
+  });
+  await waitFor(() =>
+    expect(bar.textContent).toContain("Unsaved changes in this form"),
+  );
 });

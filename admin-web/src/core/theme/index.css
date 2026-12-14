@@ -475,6 +475,27 @@ textarea:focus-visible {
 .admin-table-row-open:hover td.admin-table-sticky-start {
   background: #f4f8fa;
 }
+/* The save bar stays with the reader while a long product form scrolls under it. It sits at the top rather than the
+   bottom so it never covers the field being typed into on a phone. */
+.admin-sticky-bar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  padding: 0.5rem 0.6rem;
+  border-bottom: 1px solid var(--ui-border);
+  background: var(--ui-background);
+}
+.admin-sticky-bar-state {
+  font-weight: 650;
+}
+.admin-sticky-bar-note {
+  color: var(--ui-muted);
+  font-size: 0.85rem;
+}
 .admin-details {
   display: grid;
   grid-template-columns: max-content 1fr;
