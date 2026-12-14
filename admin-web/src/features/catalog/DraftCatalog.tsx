@@ -1689,7 +1689,17 @@ export function DraftCatalog({
                 </thead>
                 <tbody>
                   {skus.map((row) => (
-                    <tr key={row.id}>
+                    // The row itself opens the product: on a phone the action column is a scroll away, and an action
+                    // reachable only by discovering a horizontal scroll is not reachable. The button stays for the
+                    // keyboard and for the widths where the column is in view.
+                    <tr
+                      key={row.id}
+                      className="admin-table-row"
+                      onClick={(event) => {
+                        if ((event.target as HTMLElement).closest("button")) return;
+                        if (canReadSkuDetail) void readDetail("sku", row.id);
+                      }}
+                    >
                       <td className="admin-table-sticky-start whitespace-nowrap">
                         <span dir="ltr">{row.sku_code}</span>
                       </td>

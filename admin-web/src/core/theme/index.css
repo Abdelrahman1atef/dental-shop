@@ -464,6 +464,16 @@ textarea:focus-visible {
 .admin-table tr:last-child td {
   border-bottom: 0;
 }
+/* The row is the control: the action column is a scroll away on a phone. */
+.admin-table-row {
+  cursor: pointer;
+}
+.admin-table-row:hover td {
+  background: #f4f8fa;
+}
+.admin-table-row:hover td.admin-table-sticky-start {
+  background: #f4f8fa;
+}
 .admin-details {
   display: grid;
   grid-template-columns: max-content 1fr;
@@ -548,6 +558,16 @@ textarea:focus-visible {
   }
 }
 @media (max-width: 600px) {
+  /* A row carries a code, a two-line name, a badge, a price and a count. At the desktop padding and button height
+     that was 105px a row, so four rows filled a phone screen. The text is the same size; the air around it is not. */
+  .admin-table th,
+  .admin-table td {
+    padding: 0.4rem 0.55rem;
+  }
+  .admin-table-action {
+    min-height: 34px;
+    padding: 0.2rem 0.6rem;
+  }
   .admin-topbar {
     min-height: 64px;
   }

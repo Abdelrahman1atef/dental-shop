@@ -3098,6 +3098,7 @@ it("lists products as rows with a status badge, a price and an action, and opens
       documents: [],
     },
   ];
+  let detailReads = 0;
   server.use(
     http.get("*/api/v1/admin/categories", () =>
       HttpResponse.json({
@@ -3129,6 +3130,14 @@ it("lists products as rows with a status badge, a price and an action, and opens
         data: rows,
         pagination: { ...pagination, total: rows.length },
       });
+    }),
+    // Each read carries its own ETag, so a second open is a read and not a 304 the counter never sees.
+    http.get(`*/api/v1/admin/skus/${products[0].id}`, () => {
+      detailReads++;
+      return HttpResponse.json(
+        { status: true, message: "", data: products[0] },
+        { headers: { ETag: `"sku-rows-${detailReads}"` } },
+      );
     }),
   );
   const client = new QueryClient({
@@ -3196,6 +3205,21 @@ it("lists products as rows with a status badge, a price and an action, and opens
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   await waitFor(() => expect(screen.queryByLabelText("SKU code")).toBeNull());
   expect(screen.getByRole("button", { name: "New draft SKU" })).toBeTruthy();
+
+  // The row itself opens the product, because on a phone the action column is a scroll away.
+  expect(detailReads).toBe(0);
+  fireEvent.click(
+    (await screen.findByText("GLV-NIT-M-100")).closest("tr") as HTMLElement,
+  );
+  await waitFor(() => expect(detailReads).toBe(1));
+  // This grant reads details without editing them, so the product opens read-only.
+  expect(await screen.findByText("SKU details")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Close details" }));
+  await waitFor(() => expect(screen.queryByText("SKU details")).toBeNull());
+
+  // The action button still opens it, and the row under it does not open it a second time.
+  fireEvent.click(screen.getAllByRole("button", { name: "View" })[0]);
+  await waitFor(() => expect(detailReads).toBe(2));
 });
 
 it("shows the quantity the server reports when the stock read is granted, and reads it once", async () => {
