@@ -8,9 +8,9 @@ type Access = { read_operations: string[] };
 /**
  * What each product holds, added up across its lots by the server.
  *
- * The owner asked why no screen said the total of one SKU across its lots. The number comes from F06-API-025 rather
- * than from this panel adding up lots: a total the screen derives is a second answer to a question the server
- * already answers, and the two disagree the first time one changes.
+ * The gap list the assistant gave the owner named this: no screen said the total of one SKU across its lots. The
+ * number comes from F06-API-025 rather than from this panel adding up lots: a total the screen derives is a second
+ * answer to a question the server already answers, and the two disagree the first time one changes.
  */
 export function StockPanel({
   access,
@@ -25,6 +25,8 @@ export function StockPanel({
   const canRead = access.read_operations.includes("F06-API-025");
   const [rows, setRows] = useState<SkuStock[]>([]);
   const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [lastPage, setLastPage] = useState(1);
   const [search, setSearch] = useState("");
   const searchRef = useRef("");
   const [error, setError] = useState<string | null>(null);
@@ -32,40 +34,48 @@ export function StockPanel({
   const [busy, setBusy] = useState(false);
   const generation = useRef(0);
 
-  const load = useCallback(async () => {
-    if (!canRead) return;
-    const owner = ++generation.current;
-    setBusy(true);
-    setError(null);
-    try {
-      const query: Record<string, string | number> = { per_page: 50 };
-      if (searchRef.current.trim() !== "")
-        query.search = searchRef.current.trim();
-      const page = await stockApi.list(query);
-      if (owner !== generation.current) return;
-      setRows(page.body.data);
-      setTotal(page.body.pagination.total);
-      setLoaded(true);
-    } catch (failure) {
-      if (owner !== generation.current) return;
-      if (failure instanceof ApiError && failure.status === 403) {
-        await onAuthorizationFailure?.();
-        return;
+  const load = useCallback(
+    async (targetPage: number) => {
+      if (!canRead) return;
+      const owner = ++generation.current;
+      setBusy(true);
+      setError(null);
+      try {
+        const query: Record<string, string | number> = {
+          page: targetPage,
+          per_page: 50,
+        };
+        if (searchRef.current.trim() !== "")
+          query.search = searchRef.current.trim();
+        const result = await stockApi.list(query);
+        if (owner !== generation.current) return;
+        setRows(result.body.data);
+        setTotal(result.body.pagination.total);
+        setPage(result.body.pagination.current_page);
+        setLastPage(result.body.pagination.last_page);
+        setLoaded(true);
+      } catch (failure) {
+        if (owner !== generation.current) return;
+        if (failure instanceof ApiError && failure.status === 403) {
+          await onAuthorizationFailure?.();
+          return;
+        }
+        setError(
+          failure instanceof ApiError
+            ? (failure.code ?? failure.kind)
+            : ar
+              ? "تعذر تنفيذ الطلب."
+              : "The request failed.",
+        );
+      } finally {
+        if (owner === generation.current) setBusy(false);
       }
-      setError(
-        failure instanceof ApiError
-          ? (failure.code ?? failure.kind)
-          : ar
-            ? "تعذر تنفيذ الطلب."
-            : "The request failed.",
-      );
-    } finally {
-      if (owner === generation.current) setBusy(false);
-    }
-  }, [canRead, onAuthorizationFailure, ar]);
+    },
+    [canRead, onAuthorizationFailure, ar],
+  );
 
   useEffect(() => {
-    void load();
+    void load(1);
   }, [load]);
 
   if (!canRead) return null;
@@ -92,7 +102,7 @@ export function StockPanel({
           }}
         />
       </label>
-      <button type="button" disabled={busy} onClick={() => void load()}>
+      <button type="button" disabled={busy} onClick={() => void load(1)}>
         {busy ? t("Loading", "جارٍ التحميل") : t("Load", "تحميل")}
       </button>
       {loaded && rows.length === 0 ? (
@@ -108,8 +118,8 @@ export function StockPanel({
           <table>
             <caption>
               {t(
-                `Showing ${rows.length} of ${total} products`,
-                `عرض ${rows.length} من ${total} صنف`,
+                `Showing ${rows.length} of ${total} products, page ${page} of ${lastPage}`,
+                `عرض ${rows.length} من ${total} صنف، صفحة ${page} من ${lastPage}`,
               )}
             </caption>
             <thead>
@@ -137,6 +147,23 @@ export function StockPanel({
               ))}
             </tbody>
           </table>
+          {/* A shop passes fifty SKUs, so the table has to reach the rest of them. */}
+          <div>
+            <button
+              type="button"
+              disabled={busy || page <= 1}
+              onClick={() => void load(page - 1)}
+            >
+              {t("Previous page", "الصفحة السابقة")}
+            </button>
+            <button
+              type="button"
+              disabled={busy || page >= lastPage}
+              onClick={() => void load(page + 1)}
+            >
+              {t("Next page", "الصفحة التالية")}
+            </button>
+          </div>
         </>
       ) : null}
     </section>

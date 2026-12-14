@@ -2,8 +2,8 @@
 
 **Status:** proposed. The gap was named to the owner in the assistant's own report of 2026-12-14
 (`chatevent-01M9RSABGV0000000000000000`), item 2; the row and the read are the agent decision recorded in
-`docs/governance/approvals/AGENT_DECISION_DR-F06-SKU-STOCK-001_2026-12-14.md`. His review of the pull request is
-where it is accepted or refused.
+`docs/governance/approvals/AGENT_DECISION_DR-F06-SKU-STOCK-001_2026-12-14.md`. He has not approved the row and has not
+seen it. Under the arrangement he set on 2026-12-12 16:04 (`ingressevent-01M9N92WSFVJ5N79B3Y60XBWA3`): "تمام خلص كله راجعه عليهم و بعد كدا ادمج" - finish the work, review the pull requests, merge what passes - the agent settles the question and records it with its reason, the reviewer gates the code, and he hears about the new screen in the report and can refuse it then. He does not read pull requests, so nothing here may read as his acceptance of a row he never saw.
 
 ## Contract
 

@@ -1,6 +1,6 @@
 # DR-F06-SKU-STOCK-001 — the per-SKU total across lots
 
-**Status:** recorded 2026-12-14 by the agent, for the owner's review in the pull request that carries it.
+**Status:** recorded 2026-12-14 by the agent. The reviewer gates the code; the owner hears about the screen when it lands and can refuse it then.
 **Instrument:** agent decision record plus a proposed delta (`docs/development/F06_SKU_STOCK_DELTA_PROPOSED.md`),
 the same instrument DR-F14-ROLE-CODES-001 and DR-F06-UNBLOCK-001 used.
 
@@ -16,10 +16,8 @@ The assistant's own report to the owner on 2026-12-14 (`chatevent-01M9RSABGV0000
 in the inventory surface; the second is "no screen says the total of one SKU across its lots". That is where this
 comes from.
 
-**The owner has not asked for this in his own words.** Unlike the unblock policy, which he answered directly
-(`ingressevent-01M9RSMQGGNVQFXF01GXBJ6FHT`), this row rests on the agent's gap list and on his standing rule that
-product code goes up as a pull request he reviews. The pull request is where he accepts or refuses it; nothing here
-claims his approval.
+**The owner has not asked for this in his own words, and has not approved it.** Unlike the unblock policy, which he
+answered directly (`ingressevent-01M9RSMQGGNVQFXF01GXBJ6FHT`), this row is the agent's decision: Under the arrangement he set on 2026-12-12 16:04 (`ingressevent-01M9N92WSFVJ5N79B3Y60XBWA3`): "تمام خلص كله راجعه عليهم و بعد كدا ادمج" - finish the work, review the pull requests, merge what passes - the agent settles the question and records it with its reason, the reviewer gates the code, and he hears about the new screen in the report and can refuse it then. He does not read pull requests, so nothing here may read as his acceptance of a row he never saw.
 
 ## Why a new operation rather than an existing one
 

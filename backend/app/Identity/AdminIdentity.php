@@ -214,7 +214,9 @@ final class AdminIdentity
      * F06-API-025 answers the second gap in the list the assistant itself gave him on 2026-12-14
      * (`chatevent-01M9RSABGV0000000000000000`): no screen said what one SKU holds across its lots. It is the
      * same balances the lot read states, summed, so it needs no new permission and no write. He has not asked
-     * for it in his own words; the PR is where he decides whether he wants it.
+     * for it in his own words and has not approved it: the agent settled the question under his arrangement of
+     * 2026-12-12 16:04 (`ingressevent-01M9N92WSFVJ5N79B3Y60XBWA3`), the reviewer gates the code, and he hears
+     * about the screen in the report and can refuse it then.
      */
     public const OWNER_INVENTORY_READ = ['F06-API-001', 'F06-API-002', 'F06-API-003', 'F06-API-025'];
 

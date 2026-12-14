@@ -1,4 +1,10 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { afterEach, expect, it, vi } from "vitest";
 import { localization } from "@/core/localization";
@@ -72,7 +78,7 @@ it("shows the total the server sends without reading the lots itself", async () 
     "0",
     "4",
   ]);
-  expect(screen.getByText(/Showing 1 of 1 products/)).toBeTruthy();
+  expect(screen.getByText(/Showing 1 of 1 products, page 1 of 1/)).toBeTruthy();
   // The lot list is the read the panel used to need, and it is never called for the total.
   expect(requested).toEqual(["/api/v1/admin/inventory/stock"]);
 });
@@ -103,4 +109,47 @@ it("asks the identity panel to refresh when the read is refused", async () => {
   );
 
   await waitFor(() => expect(refresh).toHaveBeenCalled());
+});
+
+it("reaches past the first page", async () => {
+  await english();
+  const pages: string[] = [];
+  server.use(
+    http.get("*/api/v1/admin/inventory/stock", ({ request }) => {
+      const requested = new URL(request.url).searchParams.get("page") ?? "1";
+      pages.push(requested);
+      return HttpResponse.json({
+        status: true,
+        message: "",
+        data: [
+          {
+            ...row,
+            sku_id:
+              requested === "1"
+                ? "01ARZ3NDEKTSV4RRFFQ69G5FAV"
+                : "01ARZ3NDEKTSV4RRFFQ69G5FBW",
+            sku_code: `SKU-PAGE-${requested}`,
+          },
+        ],
+        pagination: {
+          current_page: Number(requested),
+          per_page: 50,
+          last_page: 2,
+          total: 100,
+          has_more: requested === "1",
+        },
+      });
+    }),
+  );
+
+  render(<StockPanel access={{ read_operations: ["F06-API-025"] }} />);
+
+  await waitFor(() => expect(screen.getByText("SKU-PAGE-1")).toBeTruthy());
+  expect(
+    (screen.getByRole("button", { name: "Previous page" }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+  await waitFor(() => expect(screen.getByText("SKU-PAGE-2")).toBeTruthy());
+  expect(pages).toEqual(["1", "2"]);
 });
