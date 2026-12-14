@@ -77,11 +77,15 @@ def trace(path: str, heading: str, statement: str) -> tuple[str, str]:
     text = (heading + " " + statement).lower()
     if any(token in text for token in ("flutter", "cubit", "widget", "section", "repository", "datasource", "data source", "apiconsumer", "getit", "blocprovider", "router")):
         return "ARCH-MOB-001..017", "Executable: `customer-mobile/test/architecture/architecture_rules_test.dart`; `flutter test --no-pub test/architecture` (manual localization/design review remains separate)."
-    if any(token in text for token in ("react", "axios", "fetch", "feature-based", "cross-app", "frontend", "web app", "admin web", "customer web")):
+    # A git fetch is not an HTTP fetch: "fetch and compare origin/main" was filed as a web rule and given a
+    # TypeScript suite that cannot check it. The web branch is skipped when the rule is about git or review, so a
+    # genuine data-fetching rule still lands there.
+    gitish = any(token in text for token in ("git fetch", "origin/main", "pull request", "task branch", "merge into `main`", "merge into main"))
+    if not gitish and any(token in text for token in ("react", "axios", "fetch", "feature-based", "cross-app", "frontend", "web app", "admin web", "customer web")):
         return "ARCH-WEB-001..007", "Executable: `tools/architecture/typescript_architecture.test.mjs`; per-app `npm run test:arch` (RTL/runtime behavior remains in app tests)."
     if any(token in text for token in ("laravel", "controller", "service", "php", "namespace", "eloquent", "transaction", "backend")):
         return "ARCH-BE-001..005", "Executable: `backend/tests/Architecture/ArchitectureRulesTest.php`; `php artisan test --testsuite=Architecture` (MySQL/security behavior remains runtime evidence)."
-    if any(token in text for token in ("workflow", "github actions", "manual-only", "verification runner", "check command", "ci trigger")) or "/workflows/" in path:
+    if gitish or any(token in text for token in ("workflow", "github actions", "manual-only", "verification runner", "check command", "ci trigger")) or "/workflows/" in path:
         return "ARCH-WF-001..008 / ARCH-RUN-001..004", "Executable: `scripts/architecture/test_runner.py` and the workflow validator in `scripts/architecture/verify_architecture.py`: YAML structure, trigger/conditional/failure checks, declared area workflows and their required commands; `python -m unittest discover -s scripts/architecture -p 'test_*.py'`."
     if any(token in text for token in ("api", "contract", "dto", "openapi", "pagination", "decimal", "operation id")):
         return "ARCH-CONTRACT-001", "Executable: shared API error-envelope producer/consumer golden tests; other feature DTO semantics require named API integration tests and manual source conformance."

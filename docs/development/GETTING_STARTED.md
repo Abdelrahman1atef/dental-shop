@@ -14,7 +14,7 @@ Stop the app processes with Ctrl+C and stop the optional databases with `docker 
 
 ## Git and deployment
 
-Work directly on main under the [approved workflow](../governance/foundation-registers.md#controlled-override--2026-12-05). Record source IDs, executed checks and the exact commit in the review handoff. See S05 §4 for the pilot deployment and backup/recovery topology. Validate clean and upgrade migrations, isolated restore, secrets and rollback before any separately authorized deployment.
+Work on one branch per phase and deliver it as a pull request under the [approved workflow](../governance/foundation-registers.md#controlled-override--2026-12-12--pull-request-review-workflow). Record source IDs, executed checks and the exact commit in the review handoff. See S05 §4 for the pilot deployment and backup/recovery topology. Validate clean and upgrade migrations, isolated restore, secrets and rollback before any separately authorized deployment.
 
 ### Private GitHub onboarding
 
@@ -33,7 +33,7 @@ Provide the task ID and title, private repository URL, branch, and exact previou
 
 ## Git governance
 
-The [owner-approved workflow](../governance/foundation-registers.md#controlled-override--2026-12-05) supersedes S05-D08 mandatory branch protection and PRs. Keep the repository private, protect secrets and user changes, and record applicable local checks and any authorized manual Foundation runs for the exact pushed commit. Manual Foundation dispatch accepts all, backend, web or contracts. Review remains independent and precedes the next assigned task.
+The [owner-approved workflow](../governance/foundation-registers.md#controlled-override--2026-12-12--pull-request-review-workflow) replaced the earlier direct-main and manual-only instructions: every change goes through a branch and a reviewed pull request before merge. The original S05-D08 branch-protection requirement is not what governs today; this workflow is. Keep the repository private, protect secrets and user changes, and record applicable local checks and any authorized manual Foundation runs for the exact pushed commit. Manual Foundation dispatch accepts all, backend, web or contracts. Review remains independent and precedes the next assigned task.
 
 
 ## IDENTITY-02 synthetic verification

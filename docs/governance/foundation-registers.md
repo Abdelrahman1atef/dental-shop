@@ -110,3 +110,20 @@ the authorization.
 ## IDENTITY-03 — synthetic progression accepted 2026-12-07
 
 Owner accepted `c1c3a4e5fdd60f4ffce2865665c579571a68eec2` for synthetic progression after independent source review; see [acceptance record](../development/REVIEW_FINDINGS.md#identity-03--owner-acceptance-for-synthetic-progression-2026-12-07). The owner authorized F02 draft catalog design only. No production readiness, operational gate closure, new grant, provider configuration or implementation authorization is implied.
+
+## Controlled override — 2026-12-11 — branch workflow and affected-area CI
+
+The owner authorized a branch-based workflow with affected-area automatic CI while preserving manual-only Foundation verification, local-first testing, independent business implementation review, and explicit deployment authorization. This controlled override supersedes only the 2026-12-05 direct-main workflow and 2026-12-06 manual-only CI instructions for future authorized work. It does not authorize merging, deployment, browser/provider execution, automatic Foundation checks, or unrelated application builds. CI must be path-scoped and run only the affected application's checks; architecture-meta changes run the meta suite. Keep historical override records intact. The exact owner authorization is recorded in [OWNER_DECISIONS_2026-12-11_F06_STAGE_3_IMPLEMENTATION_AND_WORKFLOW](approvals/OWNER_DECISIONS_2026-12-11_F06_STAGE_3_IMPLEMENTATION_AND_WORKFLOW.md).
+
+## Controlled override — 2026-12-12 — pull-request review workflow
+
+The owner directed the working rules that follow, verbatim in substance and carried in full. He did not authorize merging without review at any point: the 2026-12-11 record preserves independent business implementation review and its Phase E stops at READY_FOR_REVIEW without self-approval. An earlier repository summary that read the 2026-12-11 authorization as merge-after-CI-without-review contradicted that record and is withdrawn; this direction states the branch, merge and review steps plainly.
+
+1. One phase at a time, and one branch per phase.
+2. Before any work, fetch and inspect the open pull requests and branches, and confirm nobody else is working on the same thing.
+3. No merge and no direct push to `main`. All work through a pull request, and review before merge.
+4. Any product decision - payment gateway, policy, schema - goes to the project owner; do not build on a guess.
+5. Work inside `dental-shop` only; `Almasader-Flutter` is neither touched nor read.
+6. What is worth keeping from a retired branch moves to a new branch off `main` as its own pull request, saying it came from the old branch; the old branch and its pull request are left alone.
+
+The 2026-12-11 affected-area automatic CI authorization remains effective. Foundation, browser, provider, deployment, and operational checks remain gated. Do not begin a successor phase without the owner's explicit instruction. The exact instruction is preserved in [the 2026-12-12 owner decision](approvals/OWNER_DECISIONS_2026-12-12_F06_STAGE_3_BRANCH_SELECTION.md).

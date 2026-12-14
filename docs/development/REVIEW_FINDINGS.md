@@ -61,7 +61,7 @@ The root instructions were provided in the task context, and the project skills 
 
 ## Owner disposition — 2026-12-05
 
-FOUNDATION-03 was accepted for Flutter integration. PR #1 was merged at the authorized head. The former protected-main and mandatory PR requirement is superseded by the [controlled workflow override](../governance/foundation-registers.md#controlled-override--2026-12-05). The independent review of workflow commit `6aee5148b811562beec560e0dcfc150f7cf34b4d` is complete.
+FOUNDATION-03 was accepted for Flutter integration. PR #1 was merged at the authorized head. The former protected-main and mandatory PR requirement was superseded on 2026-12-05 by the [controlled workflow override](../governance/foundation-registers.md#controlled-override--2026-12-05), which was itself superseded on 2026-12-11 and 2026-12-12 by the [branch and pull-request workflow](../governance/foundation-registers.md#controlled-override--2026-12-12--pull-request-review-workflow). This entry records the 2026-12-05 disposition, not the current workflow. The independent review of workflow commit `6aee5148b811562beec560e0dcfc150f7cf34b4d` is complete.
 
 | ID | Status on 2026-12-05 | Required closure |
 | --- | --- | --- |
