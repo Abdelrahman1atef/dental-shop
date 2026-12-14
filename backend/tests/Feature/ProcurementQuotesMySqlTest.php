@@ -104,6 +104,9 @@ final class ProcurementQuotesMySqlTest extends TestCase
                         $lotIds = DB::table('receipt_lines')->whereIn('goods_receipt_id', $receiptIds)->pluck('lot_id');
                         DB::table('audit_events')->where('subject_type', 'goods_receipt')->whereIn('subject_id', $receiptIds)->delete();
                         DB::table('lot_active_holds')->whereIn('goods_receipt_id', $receiptIds)->delete();
+                        // An unblock event references the block it lifts, so it is deleted first: one DELETE cannot
+                        // remove a row another row in the same statement still points at.
+                        DB::table('lot_hold_events')->whereIn('goods_receipt_id', $receiptIds)->where('action', 'unblock')->delete();
                         DB::table('lot_hold_events')->whereIn('goods_receipt_id', $receiptIds)->delete();
                         DB::table('qc_records')->whereIn('receipt_line_id', $receiptLineIds)->delete();
                         DB::table('stock_movements')->whereIn('lot_id', $lotIds)->delete();
@@ -761,10 +764,11 @@ final class ProcurementQuotesMySqlTest extends TestCase
         $this->assertSame(['F06-API-006'], $projection->json('data.purchasing_access.receiving_access.write_operations'));
         $this->assertSame([], $projection->json('data.purchasing_access.receiving_access.evidence_read_types'));
         $this->assertContains('receipt_source_document', $projection->json('data.purchasing_access.procurement_evidence_types.F14-API-034'));
-        // F06-API-003 routes now, and this role does not hold it: a refusal by the gate, not a missing
-        // path. F06-API-009 still has no route at all, so that one stays a 404.
+        // Both F06 reads and the unblock route now, and this role holds none of the three operations: each is a
+        // refusal by the gate rather than a missing path. The unblock is asked with an empty body on purpose - the
+        // grant is decided before the body is judged, so a 422 here would mean the refusal came too late.
         $this->exchange('GET', self::BASE.'/stock-movements')->assertForbidden();
-        $this->exchange('POST', self::BASE.'/inventory/lots/1/unblock', [])->assertNotFound();
+        $this->exchange('POST', self::BASE.'/inventory/lots/1/unblock', [])->assertForbidden();
         $staged = $this->multipart('POST', self::BASE.'/procurement-evidence/staging', ['document_type' => 'receipt_source_document'],
             UploadedFile::fake()->createWithContent('expired-source.pdf', self::validPdf()),
             ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
@@ -1615,6 +1619,273 @@ final class ProcurementQuotesMySqlTest extends TestCase
         $this->assertSame(2, $this->exchange('GET', self::BASE.'/inventory/lots/'.$first['lot_id'])->json('data.stock.physical_qty'));
         $this->assertSame(26, strlen($secondSkuPublicId));
         $this->assertSame($secondSkuPublicId, $this->exchange('GET', self::BASE.'/inventory/lots/'.$second['lot_id'])->assertOk()->json('data.sku_id'));
+    }
+
+    public function test_f06_unblock_lifts_the_whole_consignment_group_into_quarantine(): void
+    {
+        [$receiptId, $first, $second] = $this->systemicallyHeldReceipt();
+        $this->loginStaff(['PERM-08', 'PERM-09', 'F06-API-001', 'F06-API-002', 'F06-API-009']);
+        $etag = $this->exchange('GET', self::BASE.'/inventory/lots/'.$first['lot_id'])->assertOk()->headers->get('ETag');
+        $key = (string) Str::uuid();
+        $body = ['reason' => 'The supplier cleared the finding in writing.'];
+        $lifted = $this->exchange('POST', self::BASE.'/inventory/lots/'.$first['lot_id'].'/unblock', $body,
+            ['HTTP_IF_MATCH' => $etag, 'HTTP_IDEMPOTENCY_KEY' => $key])->assertOk();
+
+        // One lot was asked for and the group was lifted: the hold covered every lot of that receipt, so the
+        // response says how big the group was rather than letting the caller guess.
+        self::assertSame(['scope' => 'consignment', 'lot_count' => 2], $lifted->json('data.hold_group'));
+        self::assertFalse($lifted->json('data.blocked'));
+        self::assertSame([], $lifted->json('data.active_holds'));
+        self::assertSame(0, DB::table('lot_active_holds')->count());
+        foreach ([$first['lot_id'], $second['lot_id']] as $lotId) {
+            $balance = DB::table('stock_balances')->where('lot_id', $lotId)->first();
+            // What the hold held is in quarantine and nothing was released: lifting a hold says the stock is no
+            // longer suspect, not that it is saleable.
+            self::assertSame(0, (int) $balance->released_qty);
+            self::assertSame(2, (int) $balance->quarantine_qty);
+            self::assertSame(0, (int) $balance->blocked_qty);
+            self::assertSame(0, (int) DB::table('lots')->where('id', $lotId)->value('blocked'));
+            self::assertNull(DB::table('lots')->where('id', $lotId)->value('block_reason'));
+            $unblock = DB::table('stock_movements')->where('lot_id', $lotId)->where('movement_type', 'unblock')->first();
+            self::assertNotNull($unblock, 'Every lot the group covered gets its own movement row.');
+            self::assertSame(1, (int) $unblock->quarantine_delta);
+            self::assertSame(-1, (int) $unblock->blocked_delta);
+            self::assertSame(0, (int) $unblock->released_delta);
+            self::assertSame($body['reason'], $unblock->reason);
+        }
+        // Two unblock events, each pointing at the block it lifts, and one audit row for the group.
+        $unblockEvents = DB::table('lot_hold_events')->where('action', 'unblock')->orderBy('lot_id')->get();
+        self::assertCount(2, $unblockEvents);
+        foreach ($unblockEvents as $event) {
+            self::assertSame('block', $event->target_action);
+            self::assertNotNull($event->target_hold_event_id);
+            self::assertSame($body['reason'], $event->reason);
+        }
+        $audit = DB::table('audit_events')->where('event_type', 'inventory.lot_unblocked')->get();
+        self::assertCount(1, $audit, 'One audit row names the group, not one per lot.');
+        self::assertSame($receiptId, (string) $audit->first()->subject_id);
+        $metadata = json_decode((string) $audit->first()->safe_metadata, true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame(2, $metadata['lot_count']);
+        self::assertSame('consignment', $metadata['scope']);
+        self::assertSame($body['reason'], $metadata['reason']);
+        $named = array_map('strval', $metadata['lot_ids']);
+        $expected = [(string) $first['lot_id'], (string) $second['lot_id']];
+        sort($named);
+        sort($expected);
+        self::assertSame($expected, $named);
+
+        // The same key and body replay the recorded answer instead of lifting anything twice.
+        $movements = DB::table('stock_movements')->count();
+        $replay = $this->exchange('POST', self::BASE.'/inventory/lots/'.$first['lot_id'].'/unblock', $body,
+            ['HTTP_IF_MATCH' => $etag, 'HTTP_IDEMPOTENCY_KEY' => $key])->assertOk();
+        // MySQL normalises the key order of a stored JSON document, so the replay is the same body by value rather
+        // than byte for byte.
+        self::assertEquals($lifted->json(), $replay->json());
+        self::assertSame($movements, DB::table('stock_movements')->count());
+
+        // The tag the first attempt used is stale now, and the lot is no longer held.
+        $this->exchange('POST', self::BASE.'/inventory/lots/'.$first['lot_id'].'/unblock', $body,
+            ['HTTP_IF_MATCH' => $etag, 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])
+            ->assertStatus(412)->assertJsonPath('code', 'VERSION_CONFLICT');
+        $fresh = $this->exchange('GET', self::BASE.'/inventory/lots/'.$first['lot_id'])->assertOk()->headers->get('ETag');
+        $this->exchange('POST', self::BASE.'/inventory/lots/'.$first['lot_id'].'/unblock', $body,
+            ['HTTP_IF_MATCH' => $fresh, 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])
+            ->assertStatus(409)->assertJsonPath('code', 'INVALID_STATE_TRANSITION');
+    }
+
+    public function test_f06_unblock_refuses_a_lot_past_its_shelf_life_and_the_same_lot_after_the_threshold(): void
+    {
+        [$receiptId, $first, $second] = $this->systemicallyHeldReceipt(expiry: now('UTC')->addDays(30)->format('Y-m-d'));
+        $this->loginStaff(['PERM-08', 'PERM-09', 'F06-API-001', 'F06-API-002', 'F06-API-009']);
+        // The SKU asks for more remaining life than the lot has left. The comparison is the same call QC release
+        // makes, so this is the refusal a release would also hit.
+        DB::table('skus')->where('id', DB::table('lots')->where('id', $first['lot_id'])->value('sku_id'))
+            ->update(['min_remaining_days' => 60]);
+        $etag = $this->exchange('GET', self::BASE.'/inventory/lots/'.$first['lot_id'])->assertOk()->headers->get('ETag');
+        $holds = DB::table('lot_active_holds')->count();
+        $this->exchange('POST', self::BASE.'/inventory/lots/'.$first['lot_id'].'/unblock',
+            ['reason' => 'Trying to lift a short-dated lot.'],
+            ['HTTP_IF_MATCH' => $etag, 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])
+            ->assertStatus(409)->assertJsonPath('code', 'QUALITY_HOLD');
+        self::assertSame($holds, DB::table('lot_active_holds')->count(), 'A refused unblock must not lift anything.');
+
+        // The same lot and the same request once the SKU's threshold allows it: the number comes from the SKU, not
+        // from a rule this endpoint invented.
+        DB::table('skus')->where('id', DB::table('lots')->where('id', $first['lot_id'])->value('sku_id'))
+            ->update(['min_remaining_days' => 0]);
+        $this->exchange('POST', self::BASE.'/inventory/lots/'.$first['lot_id'].'/unblock',
+            ['reason' => 'Threshold lowered for this shelf.'],
+            ['HTTP_IF_MATCH' => $etag, 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertOk();
+        self::assertSame(0, DB::table('lot_active_holds')->count());
+    }
+
+    public function test_f06_unblock_needs_the_operation_code_and_not_only_its_permission(): void
+    {
+        [$receiptId, $first] = $this->systemicallyHeldReceipt();
+        // PERM-09 is the permission the contract names and the source permission the gate reads, so this role holds
+        // everything except the operation itself: the refusal is the missing code and nothing else.
+        $this->loginStaff(['PERM-08', 'PERM-09', 'F06-API-001', 'F06-API-002']);
+        $etag = $this->exchange('GET', self::BASE.'/inventory/lots/'.$first['lot_id'])->assertOk()->headers->get('ETag');
+        $refusal = $this->exchange('POST', self::BASE.'/inventory/lots/'.$first['lot_id'].'/unblock',
+            ['reason' => 'Should not be allowed.'],
+            ['HTTP_IF_MATCH' => $etag, 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertForbidden();
+        self::assertSame('FORBIDDEN', $refusal->json('code'));
+        self::assertSame(2, DB::table('lot_active_holds')->count(), 'The refused request must leave the group held.');
+    }
+
+    public function test_f06_unblock_leaves_a_lot_blocked_when_another_hold_survives(): void
+    {
+        [$receiptId, $first] = $this->systemicallyHeldReceipt();
+        // The QC operation is what places the second hold, and the receipt read is what carries its tag.
+        $this->loginStaff(['PERM-08', 'PERM-09', 'F06-API-001', 'F06-API-002', 'F06-API-005', 'F06-API-007',
+            'F06-API-009']);
+        // A second QC record covers the same lots, so each lot is held twice: lifting one group has to leave the
+        // other holding, or the stock would be freed while a hold is still on it.
+        $receiptRead = $this->exchange('GET', self::BASE.'/receipts/'.$receiptId)->assertOk();
+        $this->exchange('POST', self::BASE.'/receipts/'.$receiptId.'/qc', ['items' => [
+            ['line_id' => $first['id'], 'quantity' => 1, 'result' => 'block', 'reason' => 'Second finding on the same lot'],
+        ]], ['HTTP_IF_MATCH' => $receiptRead->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertOk();
+        self::assertSame(2, DB::table('lot_active_holds')->where('lot_id', $first['lot_id'])->count());
+        $blockedBefore = (int) DB::table('stock_balances')->where('lot_id', $first['lot_id'])->value('blocked_qty');
+        self::assertSame(1, $blockedBefore);
+
+        $etag = $this->exchange('GET', self::BASE.'/inventory/lots/'.$first['lot_id'])->assertOk()->headers->get('ETag');
+        $lifted = $this->exchange('POST', self::BASE.'/inventory/lots/'.$first['lot_id'].'/unblock',
+            ['reason' => 'The first finding was the supplier paperwork.'],
+            ['HTTP_IF_MATCH' => $etag, 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertOk();
+
+        // The survivor still holds the lot: it stays blocked, keeps its own reason, and nothing moved.
+        self::assertTrue($lifted->json('data.blocked'));
+        self::assertSame('Second finding on the same lot', $lifted->json('data.block_reason'));
+        // The hold list is the same mapping F06-API-002 reads, asserted here with a hold still present.
+        self::assertCount(1, $lifted->json('data.active_holds'));
+        self::assertSame('Second finding on the same lot', $lifted->json('data.active_holds.0.reason'));
+        self::assertSame('consignment', $lifted->json('data.active_holds.0.scope'));
+        self::assertMatchesRegularExpression('/\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{6}Z\z/',
+            (string) $lifted->json('data.active_holds.0.created_at'));
+        self::assertSame(1, DB::table('lot_active_holds')->where('lot_id', $first['lot_id'])->count());
+        self::assertSame($blockedBefore, (int) DB::table('stock_balances')->where('lot_id', $first['lot_id'])->value('blocked_qty'));
+        self::assertSame(0, DB::table('stock_movements')->where('lot_id', $first['lot_id'])->where('movement_type', 'unblock')->count(),
+            'A lot that is still held has nothing to move.');
+
+        // Lifting the survivor frees it: only now does the quantity move, and the lot leaves the blocked state.
+        $fresh = $this->exchange('GET', self::BASE.'/inventory/lots/'.$first['lot_id'])->assertOk()->headers->get('ETag');
+        $freed = $this->exchange('POST', self::BASE.'/inventory/lots/'.$first['lot_id'].'/unblock',
+            ['reason' => 'The second finding was closed too.'],
+            ['HTTP_IF_MATCH' => $fresh, 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertOk();
+        self::assertFalse($freed->json('data.blocked'));
+        self::assertNull($freed->json('data.block_reason'));
+        self::assertSame([], $freed->json('data.active_holds'));
+        self::assertSame(0, (int) DB::table('stock_balances')->where('lot_id', $first['lot_id'])->value('blocked_qty'));
+        self::assertSame(1, DB::table('stock_movements')->where('lot_id', $first['lot_id'])->where('movement_type', 'unblock')->count());
+    }
+
+    public function test_f06_unblock_consumes_the_typed_evidence_once_and_refuses_a_dead_stage(): void
+    {
+        [$receiptId, $first] = $this->systemicallyHeldReceipt();
+        // A QC inspection record is staged under the QC operation's grant (F06-API-007), which is the operation
+        // that produces one; the unblock only reads the evidence it is handed.
+        $this->loginStaff(['PERM-08', 'PERM-09', 'PERM-F06-EVIDENCE-STAGE', 'F06-API-001', 'F06-API-002',
+            'F06-API-007', 'F06-API-009', 'F14-API-034']);
+        $stage = fn (): string => (string) $this->multipart('POST', self::BASE.'/procurement-evidence/staging',
+            ['document_type' => 'qc_inspection_record'],
+            UploadedFile::fake()->createWithContent('unblock-proof.pdf', self::validPdf()),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated()->json('data.id');
+        $etag = $this->exchange('GET', self::BASE.'/inventory/lots/'.$first['lot_id'])->assertOk()->headers->get('ETag');
+
+        // A stage that has expired is refused before anything is lifted, and the group stays held.
+        $expired = $stage();
+        // A stage expires 15 minutes after it was created and the table checks that ordering, so the fixture
+        // moves the creation back with it rather than writing an expiry before its own start.
+        DB::table('procurement_evidence_staging')->where('evidence_id', $expired)
+            ->update(['created_at' => now()->subMinutes(16), 'expires_at' => now()->subSecond()]);
+        $this->exchange('POST', self::BASE.'/inventory/lots/'.$first['lot_id'].'/unblock',
+            ['reason' => 'Expired proof.', 'evidence_id' => $expired],
+            ['HTTP_IF_MATCH' => $etag, 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertNotFound();
+        self::assertSame(2, DB::table('lot_active_holds')->count(), 'The refused request must leave the group held.');
+
+        // A live stage is consumed exactly once, and the replay returns the recorded answer rather than reading it
+        // again - which it could not, because the row is no longer staged.
+        $proof = $stage();
+        $key = (string) Str::uuid();
+        $body = ['reason' => 'Finding closed against the inspection record.', 'evidence_id' => $proof];
+        $lifted = $this->exchange('POST', self::BASE.'/inventory/lots/'.$first['lot_id'].'/unblock', $body,
+            ['HTTP_IF_MATCH' => $etag, 'HTTP_IDEMPOTENCY_KEY' => $key])->assertOk();
+        self::assertSame('consumed', DB::table('procurement_evidence_staging')->where('evidence_id', $proof)->value('state'));
+        self::assertSame(0, DB::table('lot_active_holds')->count());
+        // The document attaches to one hold event - the table allows one per document - so it rides on the lot the
+        // request named, and the audit row names it for the group.
+        self::assertSame([$proof], DB::table('lot_hold_events')->where('action', 'unblock')->whereNotNull('evidence_id')
+            ->pluck('evidence_id')->map(fn ($id): string => (string) $id)->all());
+        self::assertSame((string) $first['lot_id'], (string) DB::table('lot_hold_events')->where('action', 'unblock')
+            ->whereNotNull('evidence_id')->value('lot_id'));
+        $metadata = json_decode((string) DB::table('audit_events')->where('event_type', 'inventory.lot_unblocked')
+            ->value('safe_metadata'), true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame($proof, $metadata['evidence_id']);
+        $replay = $this->exchange('POST', self::BASE.'/inventory/lots/'.$first['lot_id'].'/unblock', $body,
+            ['HTTP_IF_MATCH' => $etag, 'HTTP_IDEMPOTENCY_KEY' => $key])->assertOk();
+        self::assertEquals($lifted->json(), $replay->json());
+    }
+
+    /**
+     * A receipt whose lots are covered by one QC systemic hold, with released stock for the hold to move.
+     *
+     * The block is placed through the QC endpoint rather than by inserting hold rows, so the fixture is the shape
+     * the shop actually produces and the unblock is the only thing under test.
+     *
+     * @return array{0:string,1:array<string,mixed>,2:array<string,mixed>}
+     */
+    private function systemicallyHeldReceipt(?string $expiry = null): array
+    {
+        [$poId, $firstLineId] = $this->committedReceivingOrder(2, tracked: true);
+        $secondSkuPublicId = $this->sku();
+        $secondSkuId = $this->skuIds[array_key_last($this->skuIds)];
+        DB::table('skus')->where('id', $secondSkuId)->update(['tracking_mode' => 'batch']);
+        $secondLineId = (string) DB::table('purchase_order_lines')->insertGetId([
+            'created_at' => now(), 'updated_at' => now(), 'purchase_order_id' => $poId, 'sku_id' => $secondSkuId,
+            'ordered_qty' => 2, 'unit_cost' => '2.000001', 'distributor_quote_id' => null, 'source_document_id' => null,
+        ]);
+        if ($expiry !== null) {
+            // A dated lot has to be receivable before it can be held: the threshold that refuses the unblock is set
+            // after the receipt, so the refusal is the unblock's and not the receiving check's.
+            DB::table('skus')->whereIn('id', [$this->skuIds[0], $secondSkuId])->update(['min_remaining_days' => 0]);
+        }
+        $this->loginStaff(['PERM-08', 'PERM-09', 'PERM-F06-RECEIVING-PO-READ', 'PERM-F06-EVIDENCE-STAGE',
+            'F06-API-001', 'F06-API-002', 'F06-API-005', 'F06-API-006', 'F06-API-007', 'F06-API-023', 'F14-API-034']);
+        $po = $this->exchange('GET', self::BASE.'/receiving/purchase-orders/'.$poId)->assertOk();
+        $source = $this->multipart('POST', self::BASE.'/procurement-evidence/staging', ['document_type' => 'receipt_source_document'],
+            UploadedFile::fake()->createWithContent('receipt-unblock.pdf', self::validPdf()),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $item = fn (string $lineId): array => ['po_line_id' => $lineId, 'received_qty' => 2]
+            + ($expiry === null ? [] : ['expiry_date' => $expiry]);
+        $receipt = $this->exchange('POST', self::BASE.'/receipts', [
+            'purchase_order_id' => $poId, 'source_document_id' => (string) $source->json('data.id'),
+            'received_at' => now('UTC')->subSecond()->format('Y-m-d\\TH:i:s\\Z'),
+            'items' => [$item($firstLineId), $item($secondLineId)],
+        ], ['HTTP_IF_MATCH' => $po->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $receiptId = (string) $receipt->json('data.id');
+        $first = $receipt->json('data.items.0');
+        $second = $receipt->json('data.items.1');
+
+        // Released stock for the hold to move, with the immutable movement the ledger keeps for it.
+        foreach ([$first, $second] as $line) {
+            DB::table('stock_balances')->where('lot_id', $line['lot_id'])->update([
+                'released_qty' => 1, 'quarantine_qty' => 1, 'version' => DB::raw('version + 1')]);
+            DB::table('stock_movements')->insert(['created_at' => now(), 'lot_id' => $line['lot_id'],
+                'sku_id' => DB::table('lots')->where('id', $line['lot_id'])->value('sku_id'),
+                'movement_type' => 'fixture_release', 'released_delta' => 1, 'quarantine_delta' => -1, 'blocked_delta' => 0,
+                'source_type' => 'receipt_line', 'source_id' => $line['id'], 'operation_key' => 'fixture:release:'.Str::uuid(),
+                'actor_admin_id' => $this->staffIds[0], 'occurred_at' => now(), 'reason' => 'Approved isolated policy fixture']);
+        }
+
+        $receiptRead = $this->exchange('GET', self::BASE.'/receipts/'.$receiptId)->assertOk();
+        $this->exchange('POST', self::BASE.'/receipts/'.$receiptId.'/qc', ['items' => [
+            ['line_id' => $first['id'], 'quantity' => 1, 'result' => 'block', 'reason' => 'Systemic finding on the first line'],
+        ]], ['HTTP_IF_MATCH' => $receiptRead->headers->get('ETag'), 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertOk();
+        self::assertSame(2, DB::table('lot_active_holds')->where('scope', 'consignment')->count(),
+            'The systemic block covers every lot of the receipt.');
+
+        return [$receiptId, $first, $second];
     }
 
     /** @return array{0:string,1:string,2:string,3:int} */

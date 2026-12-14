@@ -100,12 +100,8 @@ final class ReceivingReadController
                 ->join('stock_balances as b', 'b.lot_id', '=', 'l.id')->where('l.id', $id)
                 ->first(['l.*', 's.public_id', 'b.id as balance_id', 'b.released_qty', 'b.quarantine_qty', 'b.blocked_qty', 'b.reserved_qty', 'b.version as balance_version']);
             abort_unless($row, 404);
-            $holds = DB::table('lot_active_holds as active')->join('lot_hold_events as event', 'event.id', '=', 'active.hold_event_id')
-                ->where('active.lot_id', $id)->orderBy('active.hold_event_id')->get();
             $dto = $this->projection->lot($row);
-            $dto['active_holds'] = $holds->map(fn ($hold) => ['hold_event_id' => (string) $hold->hold_event_id,
-                'source_qc_record_id' => (string) $hold->source_qc_record_id, 'goods_receipt_id' => (string) $hold->goods_receipt_id,
-                'scope' => $hold->scope, 'reason' => $hold->reason, 'created_at' => $this->utc($hold->created_at)])->all();
+            $dto['active_holds'] = $this->projection->activeHolds($id);
 
             return $this->success($dto)->header('ETag', $this->projection->lotEtag($row));
         }, 3);

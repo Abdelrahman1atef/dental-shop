@@ -1402,6 +1402,39 @@ final class AdminIdentityMySqlTest extends TestCase
             ->where('event_type', 'identity.inventory_read_grants_removed')->count());
     }
 
+    public function test_the_owner_lifts_a_hold_himself_and_that_grant_is_revocable(): void
+    {
+        $this->owner();
+        self::assertSame([], array_values(array_diff(AdminIdentity::OWNER_LOT_UNBLOCK, $this->ownerCodes())),
+            'bootstrap() must grant the owner the unblock operation.');
+        $original = $this->ownerCodes();
+        $request = ['HTTP_IF_MATCH' => '"v1-s1-lot-1-inventory-v1"', 'HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()];
+        // The code is what admits him: without it the same request is refused by the grant, and with it the request
+        // reaches the service, which answers that the lot does not exist. The pair is the proof that the boundary
+        // lets this one through - a 404 alone would also be what an unrouted operation answers.
+        $this->restoreOwnerCodes(array_values(array_diff($original, ['F06-API-009'])));
+        self::assertNotContains('F06-API-009', $this->ownerCodes(), 'The setup did not actually remove the code.');
+        $refused = $this->exchange('POST', self::BASE.'/inventory/lots/1/unblock', ['reason' => 'Synthetic.'],
+            $request + ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertForbidden();
+        self::assertSame('FORBIDDEN', $refused->json('code'));
+        $this->restoreOwnerCodes($original);
+        $this->exchange('POST', self::BASE.'/inventory/lots/1/unblock', ['reason' => 'Synthetic.'],
+            ['HTTP_IF_MATCH' => '"v1-s1-lot-1-inventory-v1"', 'HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])
+            ->assertNotFound();
+
+        // The migration applies the same constant to an owner that predates the operation, is safe to re-run, and
+        // removes only what it added.
+        $this->restoreOwnerCodes(array_values(array_diff($this->ownerCodes(), AdminIdentity::OWNER_LOT_UNBLOCK)));
+        $migration = require database_path('migrations/2026_12_13_000034_grant_owner_lot_unblock.php');
+        $migration->up();
+        $migration->up();
+        self::assertSame([], array_values(array_diff(AdminIdentity::OWNER_LOT_UNBLOCK, $this->ownerCodes())));
+        self::assertSame(1, DB::table('audit_events')->where('event_type', 'identity.lot_unblock_grant_seeded')->count());
+        $migration->down();
+        self::assertSame([], array_values(array_intersect(AdminIdentity::OWNER_LOT_UNBLOCK, $this->ownerCodes())));
+        self::assertSame(1, DB::table('audit_events')->where('event_type', 'identity.lot_unblock_grant_removed')->count());
+    }
+
     public function test_staff_emergency_recovery_does_not_gain_owner_access(): void
     {
         $this->owner();

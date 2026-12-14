@@ -1118,7 +1118,7 @@
       "flags": "A; I,V",
       "request": "`BlockLotInput={source_qc_record_id:id,reason:s500,evidence_id?:id}`",
       "response": "`POLICY_NOT_APPROVED` — 409, fail-closed; no success path",
-      "guardsAndTraceability": "Owner decision 2026-12-11 defers success pending a distinct protective source and eligibility policy. Preserve identifier and requirement; no effect or evidence consumption. F06-007 systemic consignment protection remains required; F06-009 absent; D-F06-HOLD-01",
+      "guardsAndTraceability": "Owner decision 2026-12-11 defers success pending a distinct protective source and eligibility policy. Preserve identifier and requirement; no effect or evidence consumption. F06-007 systemic consignment protection remains required; F06-API-009 lifts a hold under DR-F06-UNBLOCK-001; D-F06-HOLD-01",
       "sourceLine": 381
     },
     {
@@ -1139,8 +1139,8 @@
       "path": "/admin/inventory/lots/{id}/unblock",
       "flags": "A; I,V,G",
       "request": "`DecisionInput`",
-      "response": "`Lot` — 200",
-      "guardsAndTraceability": "QC evidence and legal shelf-life eligibility; cannot release blocked/quarantine stock merely by unblocking; FR-INV-002/005; PERM-09; DEP-012",
+      "response": "`Lot + hold_group{scope,lot_count}` — 200",
+      "guardsAndTraceability": "QC evidence and legal shelf-life eligibility; cannot release blocked/quarantine stock merely by unblocking; the hold is group-scoped, so removing it covers every lot of that consignment in one transaction and what it held returns to quarantine; response amended by DR-F06-UNBLOCK-001; FR-INV-002/005; PERM-09; DEP-012",
       "sourceLine": 383
     },
     {
