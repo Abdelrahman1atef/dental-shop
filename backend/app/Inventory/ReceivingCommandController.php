@@ -130,9 +130,12 @@ final class ReceivingCommandController
         $id = $this->id($id);
         $this->jsonBoundary($request);
         $this->noQuery($request);
-        $input = $this->unblockInput(IdentityInput::read($request, 16384));
+        $body = IdentityInput::read($request, 16384);
         $key = $this->key($request);
+        // Authorize before the body is judged, as the other commands here do: a caller without the grant learns
+        // nothing about which fields this operation would have accepted.
         [$user] = $this->authorization->authorize($request, 'F06-API-009');
+        $input = $this->unblockInput($body);
         $etagValues = $request->headers->all('If-Match');
         if ($etagValues === []) {
             $this->error(428, 'PRECONDITION_REQUIRED');

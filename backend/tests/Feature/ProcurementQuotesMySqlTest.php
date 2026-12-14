@@ -104,6 +104,9 @@ final class ProcurementQuotesMySqlTest extends TestCase
                         $lotIds = DB::table('receipt_lines')->whereIn('goods_receipt_id', $receiptIds)->pluck('lot_id');
                         DB::table('audit_events')->where('subject_type', 'goods_receipt')->whereIn('subject_id', $receiptIds)->delete();
                         DB::table('lot_active_holds')->whereIn('goods_receipt_id', $receiptIds)->delete();
+                        // An unblock event references the block it lifts, so it is deleted first: one DELETE cannot
+                        // remove a row another row in the same statement still points at.
+                        DB::table('lot_hold_events')->whereIn('goods_receipt_id', $receiptIds)->where('action', 'unblock')->delete();
                         DB::table('lot_hold_events')->whereIn('goods_receipt_id', $receiptIds)->delete();
                         DB::table('qc_records')->whereIn('receipt_line_id', $receiptLineIds)->delete();
                         DB::table('stock_movements')->whereIn('lot_id', $lotIds)->delete();
@@ -761,10 +764,11 @@ final class ProcurementQuotesMySqlTest extends TestCase
         $this->assertSame(['F06-API-006'], $projection->json('data.purchasing_access.receiving_access.write_operations'));
         $this->assertSame([], $projection->json('data.purchasing_access.receiving_access.evidence_read_types'));
         $this->assertContains('receipt_source_document', $projection->json('data.purchasing_access.procurement_evidence_types.F14-API-034'));
-        // F06-API-003 routes now, and this role does not hold it: a refusal by the gate, not a missing
-        // path. F06-API-009 still has no route at all, so that one stays a 404.
+        // Both F06 reads and the unblock route now, and this role holds none of the three operations: each is a
+        // refusal by the gate rather than a missing path. The unblock is asked with an empty body on purpose - the
+        // grant is decided before the body is judged, so a 422 here would mean the refusal came too late.
         $this->exchange('GET', self::BASE.'/stock-movements')->assertForbidden();
-        $this->exchange('POST', self::BASE.'/inventory/lots/1/unblock', [])->assertNotFound();
+        $this->exchange('POST', self::BASE.'/inventory/lots/1/unblock', [])->assertForbidden();
         $staged = $this->multipart('POST', self::BASE.'/procurement-evidence/staging', ['document_type' => 'receipt_source_document'],
             UploadedFile::fake()->createWithContent('expired-source.pdf', self::validPdf()),
             ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
@@ -1674,7 +1678,9 @@ final class ProcurementQuotesMySqlTest extends TestCase
         $movements = DB::table('stock_movements')->count();
         $replay = $this->exchange('POST', self::BASE.'/inventory/lots/'.$first['lot_id'].'/unblock', $body,
             ['HTTP_IF_MATCH' => $etag, 'HTTP_IDEMPOTENCY_KEY' => $key])->assertOk();
-        self::assertSame($lifted->json(), $replay->json());
+        // MySQL normalises the key order of a stored JSON document, so the replay is the same body by value rather
+        // than byte for byte.
+        self::assertEquals($lifted->json(), $replay->json());
         self::assertSame($movements, DB::table('stock_movements')->count());
 
         // The tag the first attempt used is stale now, and the lot is no longer held.
