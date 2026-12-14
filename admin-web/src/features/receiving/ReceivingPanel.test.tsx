@@ -1107,3 +1107,162 @@ it("offers no ledger to a session without its code", async () => {
   expect(screen.queryByRole("button", { name: "Ledger" })).toBeNull();
   expect(asked).toEqual([]);
 });
+
+const heldLot = {
+  ...ledgerLot,
+  blocked: true,
+  block_reason: "Suspect batch.",
+  active_holds: [
+    {
+      hold_event_id: "501",
+      source_qc_record_id: "61",
+      goods_receipt_id: "7",
+      scope: "consignment",
+      reason: "Suspect batch.",
+      created_at: "2026-12-03T10:00:00.000000Z",
+    },
+  ],
+};
+
+const receiptWithTwoLots = {
+  id: "7",
+  receipt_number: "GRN-SYNTHETIC-7",
+  purchase_order_id: "3",
+  source_document_id: "9",
+  received_at: "2026-12-01T10:00:00.000000Z",
+  status: "qc_pending",
+  version: 2,
+  items: [
+    {
+      id: "71",
+      goods_receipt_id: "7",
+      po_line_id: "81",
+      lot_id: "31",
+      received_qty: 2,
+      accepted_qty: 0,
+      rejected_qty: 0,
+    },
+    {
+      id: "72",
+      goods_receipt_id: "7",
+      po_line_id: "82",
+      lot_id: "32",
+      received_qty: 2,
+      accepted_qty: 0,
+      rejected_qty: 0,
+    },
+  ],
+};
+
+it("warns how many lots a consignment hold covers before it lifts anything", async () => {
+  await english();
+  const posted: Array<{ body: unknown; ifMatch: string | null }> = [];
+  server.use(
+    http.get("*/api/v1/admin/inventory/lots", () =>
+      HttpResponse.json(ledgerPage([heldLot])),
+    ),
+    http.get("*/api/v1/admin/inventory/lots/31", () =>
+      HttpResponse.json(
+        { status: true, message: "", data: heldLot },
+        { headers: { ETag: '"v3-s4-lot-31-inventory-v1"' } },
+      ),
+    ),
+    http.get("*/api/v1/admin/receipts/7", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: receiptWithTwoLots,
+      }),
+    ),
+    http.post(
+      "*/api/v1/admin/inventory/lots/31/unblock",
+      async ({ request }) => {
+        posted.push({
+          body: await request.json(),
+          ifMatch: request.headers.get("If-Match"),
+        });
+        return HttpResponse.json({
+          status: true,
+          message: "",
+          data: {
+            ...heldLot,
+            blocked: false,
+            block_reason: null,
+            active_holds: [],
+            hold_group: { scope: "consignment", lot_count: 2 },
+          },
+        });
+      },
+    ),
+  );
+  render(
+    <ReceivingPanel
+      scope="owner:session"
+      access={{
+        read_operations: ["F06-API-001", "F06-API-002", "F06-API-005"],
+        write_operations: ["F06-API-009"],
+      }}
+    />,
+  );
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: /LOT-SYNTHETIC-31/ }),
+  );
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Release the hold" }),
+  );
+
+  // The count comes before the press, and it says what the press will do to every lot in the group.
+  expect(
+    await screen.findByText(
+      /This lifts a consignment hold covering 2 lots. All 2 move to quarantine/,
+    ),
+  ).toBeTruthy();
+  expect(posted).toHaveLength(0);
+
+  fireEvent.change(screen.getByLabelText("Why the hold is being lifted"), {
+    target: { value: "The supplier cleared the finding." },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Confirm the release" }));
+
+  expect(
+    await screen.findByText(/Hold lifted. 2 lot\(s\) are in quarantine/),
+  ).toBeTruthy();
+  expect(posted).toEqual([
+    {
+      body: { reason: "The supplier cleared the finding." },
+      ifMatch: '"v3-s4-lot-31-inventory-v1"',
+    },
+  ]);
+});
+
+it("offers no release to a session without the unblock code", async () => {
+  await english();
+  server.use(
+    http.get("*/api/v1/admin/inventory/lots", () =>
+      HttpResponse.json(ledgerPage([heldLot])),
+    ),
+    http.get("*/api/v1/admin/inventory/lots/31", () =>
+      HttpResponse.json(
+        { status: true, message: "", data: heldLot },
+        { headers: { ETag: '"v3-s4-lot-31-inventory-v1"' } },
+      ),
+    ),
+  );
+  render(
+    <ReceivingPanel
+      scope="staff:session"
+      access={{
+        read_operations: ["F06-API-001", "F06-API-002"],
+        write_operations: [],
+      }}
+    />,
+  );
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: /LOT-SYNTHETIC-31/ }),
+  );
+  // The hold is visible; the way to lift it is not.
+  expect(await screen.findByText(/consignment: Suspect batch/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Release the hold" })).toBeNull();
+});
