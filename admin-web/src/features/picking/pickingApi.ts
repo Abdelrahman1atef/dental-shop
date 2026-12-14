@@ -92,6 +92,48 @@ export const pickingApi = {
    * carries; the precondition is the *order's* tag, because a pick created against
    * a stale read could allocate holds the buyer has since cancelled.
    */
+  /**
+   * F05-API-004: a short, damaged or invalid line pauses the pick. The reason is the record; evidence is optional in
+   * the contract and arrives with the pack and dispatch slice, where a handover cannot be recorded without it.
+   */
+  exception: (
+    pickId: string,
+    input: { reservation_id: string; reason: string },
+    ifMatch: string,
+    key: string,
+  ) =>
+    api.mutate("POST", `/admin/picks/${id.parse(pickId)}/exceptions`, success(detail), {
+      body: input,
+      ifMatch,
+      idempotencyKey: key,
+    }),
+  /** F05-API-005: give up one allocation before handover. The line stays as history, marked reversed. */
+  reverse: (
+    pickId: string,
+    input: { pick_pack_line_id: string; reason: string },
+    ifMatch: string,
+    key: string,
+  ) =>
+    api.mutate("POST", `/admin/picks/${id.parse(pickId)}/reversals`, success(detail), {
+      body: input,
+      ifMatch,
+      idempotencyKey: key,
+    }),
+  /**
+   * F05-API-006: allocate against a hold the order already has. The quantity is the caller's, not the hold's - a pick
+   * of part of a hold is a real pick - and the server refuses more than the hold still has.
+   */
+  allocate: (
+    pickId: string,
+    input: { items: { reservation_id: string; quantity: number }[] },
+    ifMatch: string,
+    key: string,
+  ) =>
+    api.mutate("POST", `/admin/picks/${id.parse(pickId)}/allocations`, success(detail), {
+      body: input,
+      ifMatch,
+      idempotencyKey: key,
+    }),
   create: (
     input: {
       order_id: string;
