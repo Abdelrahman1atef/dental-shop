@@ -4,14 +4,59 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { localization } from "@/core/localization";
 import { server } from "@/test/setup";
 import { catalogApi } from "./catalogApi";
 import { clearDraftCatalogIntents, DraftCatalog } from "./DraftCatalog";
+
+// jsdom has no layout, so a test says where the inline save pair sits instead of measuring it.
+let restoreObserver: (() => void) | undefined;
+type PairPlacement = "in-view" | "below" | "above";
+function stubInlineSaveAt(placement: PairPlacement) {
+  const original = globalThis.IntersectionObserver;
+  class Stub {
+    root = null;
+    rootMargin = "";
+    thresholds = [];
+    constructor(private readonly callback: IntersectionObserverCallback) {}
+    observe(target: Element) {
+      const bottom =
+        placement === "above" ? -10 : placement === "in-view" ? 400 : 900;
+      this.callback(
+        [
+          {
+            isIntersecting: placement === "in-view",
+            boundingClientRect: { bottom } as DOMRectReadOnly,
+            target,
+          } as IntersectionObserverEntry,
+        ],
+        this as unknown as IntersectionObserver,
+      );
+    }
+    unobserve() {}
+    disconnect() {}
+    takeRecords() {
+      return [];
+    }
+  }
+  globalThis.IntersectionObserver =
+    Stub as unknown as typeof IntersectionObserver;
+  restoreObserver = () => {
+    globalThis.IntersectionObserver = original;
+  };
+}
+
+// A spy or a stubbed observer left installed by a failing assertion would leak into every later test in this file.
+afterEach(() => {
+  vi.restoreAllMocks();
+  restoreObserver?.();
+  restoreObserver = undefined;
+});
 import {
   CatalogEvidencePanel,
   clearCatalogEvidenceIntents,
@@ -3366,4 +3411,329 @@ it("does not offer a click on a row the session cannot open", async () => {
   // A pointer over a row whose click does nothing promises something that is not there.
   expect(row.className).not.toContain("admin-table-row-open");
   expect(row.querySelector(".admin-table-action")).toBeNull();
+});
+
+it("keeps the product save bar with the reader and says whether the form has unsaved changes", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  server.use(
+    http.get("*/api/v1/admin/categories", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [],
+        pagination: { ...pagination, total: 0 },
+      }),
+    ),
+    http.get("*/api/v1/admin/skus", ({ request }) => {
+      const status = new URL(request.url).searchParams.get(
+        "publication_status",
+      );
+      const rows =
+        status === null || status === rowProduct.publication_status
+          ? [rowProduct]
+          : [];
+      return HttpResponse.json({
+        status: true,
+        message: "",
+        data: rows,
+        pagination: { ...pagination, total: rows.length },
+      });
+    }),
+    http.get(`*/api/v1/admin/skus/${rowProduct.id}`, () =>
+      HttpResponse.json(
+        { status: true, message: "", data: rowProduct },
+        { headers: { ETag: '"sku-bar-1"' } },
+      ),
+    ),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <DraftCatalog
+        access={{
+          read_operations: ["F02-API-007", "F02-API-011", "F02-API-012"],
+          write_operations: ["F02-API-013", "F02-API-014"],
+        }}
+        scope="rows:bar"
+      />
+    </QueryClientProvider>,
+  );
+
+  stubInlineSaveAt("above");
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  const bar = await screen.findByRole("group", { name: "Product save bar" });
+  // The bar commits the product fields and says so, so a reader never assumes it saved the sections below it.
+  expect(bar.textContent).toContain("Every change in this form is saved");
+  expect(bar.textContent).toContain(
+    "Saves the product fields only. The axes, documents and images sections save with their own buttons.",
+  );
+  expect(bar.querySelector('button[type="submit"]')).not.toBeNull();
+
+  fireEvent.change(screen.getByLabelText("SKU code"), {
+    target: { value: "GLV-NIT-M-200" },
+  });
+  await waitFor(() =>
+    expect(bar.textContent).toContain("Unsaved changes in this form"),
+  );
+});
+
+it("shows no save bar while the form's own save pair is on screen", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  server.use(
+    http.get("*/api/v1/admin/categories", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [],
+        pagination: { ...pagination, total: 0 },
+      }),
+    ),
+    http.get("*/api/v1/admin/skus", ({ request }) => {
+      const status = new URL(request.url).searchParams.get(
+        "publication_status",
+      );
+      const rows =
+        status === null || status === rowProduct.publication_status
+          ? [rowProduct]
+          : [];
+      return HttpResponse.json({
+        status: true,
+        message: "",
+        data: rows,
+        pagination: { ...pagination, total: rows.length },
+      });
+    }),
+    http.get(`*/api/v1/admin/skus/${rowProduct.id}`, () =>
+      HttpResponse.json(
+        { status: true, message: "", data: rowProduct },
+        { headers: { ETag: '"sku-bar-2"' } },
+      ),
+    ),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <DraftCatalog
+        access={{
+          read_operations: ["F02-API-007", "F02-API-011", "F02-API-012"],
+          write_operations: ["F02-API-013", "F02-API-014"],
+        }}
+        scope="rows:bar-onscreen"
+      />
+    </QueryClientProvider>,
+  );
+
+  stubInlineSaveAt("in-view");
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  // Two identical save pairs on one screen is the ambiguity the bar exists to remove, so the pair in view wins.
+  await screen.findByRole("button", { name: "Save SKU" });
+  expect(screen.queryByRole("group", { name: "Product save bar" })).toBeNull();
+});
+
+it("shows no save bar before the reader has scrolled past the form's save pair", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  server.use(
+    http.get("*/api/v1/admin/categories", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [],
+        pagination: { ...pagination, total: 0 },
+      }),
+    ),
+    http.get("*/api/v1/admin/skus", ({ request }) => {
+      const status = new URL(request.url).searchParams.get(
+        "publication_status",
+      );
+      const rows =
+        status === null || status === rowProduct.publication_status
+          ? [rowProduct]
+          : [];
+      return HttpResponse.json({
+        status: true,
+        message: "",
+        data: rows,
+        pagination: { ...pagination, total: rows.length },
+      });
+    }),
+    http.get(`*/api/v1/admin/skus/${rowProduct.id}`, () =>
+      HttpResponse.json(
+        { status: true, message: "", data: rowProduct },
+        { headers: { ETag: '"sku-bar-3"' } },
+      ),
+    ),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <DraftCatalog
+        access={{
+          read_operations: ["F02-API-007", "F02-API-011", "F02-API-012"],
+          write_operations: ["F02-API-013", "F02-API-014"],
+        }}
+        scope="rows:bar-below"
+      />
+    </QueryClientProvider>,
+  );
+
+  stubInlineSaveAt("below");
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  await screen.findByRole("button", { name: "Save SKU" });
+  // The action is still below the reader, so the form opens exactly as it did before this bar existed.
+  expect(screen.queryByRole("group", { name: "Product save bar" })).toBeNull();
+});
+
+it("saves the form from the bar's own button, with one PATCH carrying the edit", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  const patches: { body: unknown; ifMatch: string | null }[] = [];
+  server.use(
+    http.get("*/api/v1/admin/categories", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [],
+        pagination: { ...pagination, total: 0 },
+      }),
+    ),
+    http.get("*/api/v1/admin/skus", ({ request }) => {
+      const status = new URL(request.url).searchParams.get(
+        "publication_status",
+      );
+      const rows =
+        status === null || status === rowProduct.publication_status
+          ? [rowProduct]
+          : [];
+      return HttpResponse.json({
+        status: true,
+        message: "",
+        data: rows,
+        pagination: { ...pagination, total: rows.length },
+      });
+    }),
+    http.get(`*/api/v1/admin/skus/${rowProduct.id}`, () =>
+      HttpResponse.json(
+        { status: true, message: "", data: rowProduct },
+        { headers: { ETag: '"sku-bar-save-1"' } },
+      ),
+    ),
+    http.patch(`*/api/v1/admin/skus/${rowProduct.id}`, async ({ request }) => {
+      patches.push({
+        body: await request.json(),
+        ifMatch: request.headers.get("If-Match"),
+      });
+      return HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: { ...rowProduct, sku_code: "GLV-NIT-M-200", version: 2 },
+        },
+        { headers: { ETag: '"sku-bar-save-2"' } },
+      );
+    }),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <DraftCatalog
+        access={{
+          read_operations: ["F02-API-007", "F02-API-011", "F02-API-012"],
+          write_operations: ["F02-API-013", "F02-API-014"],
+        }}
+        scope="rows:bar-save"
+      />
+    </QueryClientProvider>,
+  );
+
+  stubInlineSaveAt("above");
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  const bar = await screen.findByRole("group", { name: "Product save bar" });
+  fireEvent.change(screen.getByLabelText("SKU code"), {
+    target: { value: "GLV-NIT-M-200" },
+  });
+  await waitFor(() =>
+    expect(bar.textContent).toContain("Unsaved changes in this form"),
+  );
+
+  // The bar stands outside the form, so this only works because the button names the form it submits.
+  fireEvent.click(
+    within(bar).getByRole("button", { name: "Save SKU from the bar" }),
+  );
+  await waitFor(() => expect(patches).toHaveLength(1));
+  expect(patches[0].body).toEqual({ sku_code: "GLV-NIT-M-200" });
+  expect(patches[0].ifMatch).toBe('"sku-bar-save-1"');
+});
+
+it("takes the bar away with the form it belonged to", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  server.use(
+    http.get("*/api/v1/admin/categories", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [],
+        pagination: { ...pagination, total: 0 },
+      }),
+    ),
+    http.get("*/api/v1/admin/skus", ({ request }) => {
+      const status = new URL(request.url).searchParams.get(
+        "publication_status",
+      );
+      const rows =
+        status === null || status === rowProduct.publication_status
+          ? [rowProduct]
+          : [];
+      return HttpResponse.json({
+        status: true,
+        message: "",
+        data: rows,
+        pagination: { ...pagination, total: rows.length },
+      });
+    }),
+    http.get(`*/api/v1/admin/skus/${rowProduct.id}`, () =>
+      HttpResponse.json(
+        { status: true, message: "", data: rowProduct },
+        { headers: { ETag: '"sku-bar-close-1"' } },
+      ),
+    ),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <DraftCatalog
+        access={{
+          read_operations: ["F02-API-007", "F02-API-011", "F02-API-012"],
+          write_operations: ["F02-API-013", "F02-API-014"],
+        }}
+        scope="rows:bar-close"
+      />
+    </QueryClientProvider>,
+  );
+
+  stubInlineSaveAt("above");
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  const bar = await screen.findByRole("group", { name: "Product save bar" });
+  fireEvent.click(
+    within(bar).getByRole("button", { name: "Cancel from the bar" }),
+  );
+  // The form is gone, so a bar offering to save it would be offering nothing.
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("group", { name: "Product save bar" }),
+    ).toBeNull(),
+  );
 });
