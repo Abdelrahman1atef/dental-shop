@@ -1,4 +1,7 @@
 # F02-DRAFT-01 — Stage B: private catalog evidence and media
+
+> **Superseded workflow note:** this document predates the owner's 2026-12-11 and 2026-12-12 workflow decisions, see the [2026-12-12 register entry](../governance/foundation-registers.md#controlled-override--2026-12-12--pull-request-review-workflow). Its instructions to work or push directly on main, or to avoid branches and pull requests, do not apply: every change goes through a branch and a reviewed pull request. The text below is unchanged as a record of how the task was run.
+
 Date: 2026-12-07. Accepted Stage A code: 871585fb143b1b2948dd43d9d7b8c1c1621dc2ad.
 Authority: DR-F02-DRAFT-001/002/003 and DR-UI-FOUNDATION-001.
 

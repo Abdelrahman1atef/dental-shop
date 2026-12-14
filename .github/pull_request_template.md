@@ -1,33 +1,55 @@
+Every field below must be filled with evidence or with the literal statement named in it. An empty section, "n/a" or a general assurance does not pass.
+
 ## Task and approved scope
 
 - Task ID and title
-- Base and submitted head SHA
+- Base sha and the full submitted head sha
 - Requirements, decisions and gates affected
-- Fixtures: say what is synthetic. No real supplier, price, cost or stock data.
 
 ## Changes
 
-- Summary and links to the changed files or GitHub Files changed view
+- Summary and links to the changed files or the Files changed view
+
+## Fixtures
+
+- List every fixture, factory and seed the change adds or uses, by name or path, and say what each contains. "All synthetic" is not an answer. State that no real supplier, price, cost or stock data is used.
+- If there are none: "no fixtures, because ..."
 
 ## Executed validation
 
-- Commands, environment, results and a link to the evidence file at the submitted SHA
-- Whole-suite numbers, or the name of the subset a number came from. Do not report a subset as the suite.
-- Anything not run, said plainly as NOT RUN
+- Commands, environment and results, with a link to the evidence file at the submitted sha
+- Whole-suite numbers, or the name of the subset a number came from
+- Every failing test, by name. For each: does it also fail on clean `main`? Say yes or no and how you checked.
+- Anything not run, as NOT RUN. A test that cannot run in your environment is NOT RUN, never predicted to pass.
 
 ## Test proof
 
-- For every new or changed test, the mutation that makes it fail (remove the guard, attribute or mapping) and the result
-- Any mutation that still passes, named here so nobody reads that clause as guarded
+For every new or changed test:
+
+- the test name
+- the exact edit that should make it fail, with file and line
+- the runner's own output line showing it failed, for example `1 failed` and the test's name
+
+Backend tests that could not run locally are NOT RUN here, with CI as their only evidence. A mutation that still passes is listed with its test so nobody reads that clause as guarded.
+
+If there are no new or changed tests: "no new tests, because ..."
 
 ## CI result
 
-- The checks that ran at the exact submitted head, and their conclusions
-- Accepted reds, if any: the check, why it is red, and who accepted it. A red with no named acceptance is a blocker.
+- The checks that ran, their conclusions, and the full head sha they were read at. Read them from the commit, not from the PR tab.
+- Accepted reds, if any: the check, why it is red, and the name of the person who accepted it. The acceptor must be someone other than the author. A red with no such acceptance is a blocker.
+- If none: "no reds"
 
 ## Visual claims
 
-- Frames at 390 and 1440 for any claim about what the screen shows, read from the pixels
+- Attach frames at 390 and 1440 for any claim about what a screen shows, read from the pixels.
+- If nothing visible changed: the words "no UI change"
+
+## Decisions made without owner approval
+
+- List every decision you made that the owner did not approve, and where each is recorded (file, delta record or PR comment).
+- State plainly that the owner has not approved them.
+- If there are none: "no unapproved decisions"
 
 ## Independent review
 
