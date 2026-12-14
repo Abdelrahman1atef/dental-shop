@@ -1,4 +1,6 @@
+import tempfile
 import unittest
+from pathlib import Path
 
 from scripts.architecture import check_pr_body as gate
 
@@ -95,9 +97,27 @@ class PrBodyCheckTests(unittest.TestCase):
         )
         self.assertEqual(self.check(body_with(**{"test proof": proof})), [])
 
+    def test_the_index_keeps_only_test_shaped_names_and_long_descriptions(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "sample.test.ts").write_text(
+                'it("packs", () => {});\nit("renders the whole panel for the owner", () => {});\nclass the stylesheet {}\nfunction test_a_thing() {}\n',
+                encoding="utf-8",
+            )
+            names, paths, descriptions = gate.test_index(root)
+        self.assertNotIn("the", names)
+        self.assertIn("test_a_thing", names)
+        self.assertNotIn("packs", descriptions)
+        self.assertTrue(any("renders the whole panel" in description for description in descriptions))
+
     def test_a_runner_line_naming_a_test_the_tree_does_not_have_fails(self):
         self.assertCode("PR-BODY-012", body_with(**{"test proof": "- 1 failed, catalog_refactor"}))
-        self.assertCode("PR-BODY-012", body_with(**{"test proof": "- FAIL  src/features/catalog/Missing.test.tsx > renders the panel"}))
+        # A stopword must not be what resolves: the tree's own test files contain
+        # "class the stylesheet" and similar, which once indexed "the", "in", "a".
+        self.assertCode("PR-BODY-012", body_with(**{"test proof": "- 1 failed in the catalog_refactor"}))
+        # The description below exists in IdentityPanel.test.tsx, so only the path check
+        # can reject this line: a wrong path must not borrow another file's test name.
+        self.assertCode("PR-BODY-012", body_with(**{"test proof": "- FAIL  src/features/catalog/Missing.test.tsx > disables a write under a stale proof instead of fencing it"}))
 
     def test_executed_validation_needs_a_command_and_a_result(self):
         self.assertCode("PR-BODY-013", body_with(**{"executed validation": "- done"}))

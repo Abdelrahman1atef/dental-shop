@@ -201,9 +201,13 @@ def test_index(root: Path) -> tuple[set[str], set[str], list[str]]:
                 text = full.read_text(encoding="utf-8", errors="ignore")
             except OSError:
                 continue
-            names.update(re.findall(r"\b(?:def|function|fun|void)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(", text))
-            names.update(re.findall(r"\b(?:class|module)\s+([A-Za-z_][A-Za-z0-9_]*)", text))
-            descriptions.extend(re.findall(r"\b(?:it|test|testWidgets|describe|group)\s*\(\s*[\"'`]([^\"'`]{4,})[\"'`]", text))
+            # Only test-shaped names go in. A file that writes "class the stylesheet"
+            # would otherwise index "the", and a runner line containing a stopword
+            # would then resolve against nothing at all.
+            captured = re.findall(r"\b(?:def|function|fun|void)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(", text)
+            captured += re.findall(r"\b(?:class|module)\s+([A-Za-z_][A-Za-z0-9_]*)", text)
+            names.update(name for name in captured if "_" in name or any(character.isupper() for character in name))
+            descriptions.extend(re.findall(r"\b(?:it|test|testWidgets|describe|group)\s*\(\s*[\"'`]([^\"'`]{12,})[\"'`]", text))
     index = ({name.lower() for name in names}, paths, descriptions)
     TEST_INDEX_CACHE[key] = index
     return index
