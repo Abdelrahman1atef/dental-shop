@@ -226,8 +226,11 @@ test("one pick says its state in words and what went wrong with it", async ({
     .first()
     .click();
 
+  // Scoped to the row: the same words are an option in the status filter, and an option is not visible.
   await expect(
-    panel.getByText(/Paused, something is wrong|متوقفة، هناك مشكلة/).first(),
+    panel
+      .locator(".admin-row")
+      .getByText(/Paused, something is wrong|متوقفة، هناك مشكلة/),
   ).toBeVisible();
   await expect(
     panel.getByText("The box was open when it came off the shelf."),
@@ -244,9 +247,10 @@ test("the order detail offers the seam, and shows the server's refusal in words"
   await page.route("**/api/v1/admin/me", (route) =>
     route.fulfill({ json: session(true) }),
   );
-  await page.route(/\/api\/v1\/admin\/orders(\?.*)?$/, (route) =>
-    route.fulfill({ json: page_([summary(order("7"))]) }),
-  );
+  await page.route(/\/api\/v1\/admin\/orders(\?.*)?$/, (route) => {
+    console.log("ORDERS LIST HIT", route.request().url());
+    return route.fulfill({ json: page_([summary(order("7"))]) });
+  });
   await page.route("**/api/v1/admin/orders/7", (route) =>
     route.fulfill({
       json: { status: true, message: "", data: order("7") },
@@ -268,7 +272,11 @@ test("the order detail offers the seam, and shows the server's refusal in words"
 
   await page.goto("/");
 
-  const orders = page.getByRole("region", { name: /Orders|الطلبات/ }).first();
+  // The orders card is a section named by its heading rather than by an aria-label, so it is reached from the heading.
+  const orders = page
+    .getByRole("heading", { name: /^(Orders|الطلبات)$/, level: 2 })
+    .first()
+    .locator("xpath=ancestor::section[1]");
   await orders
     .getByRole("button", { name: /Open order|فتح الطلب/ })
     .first()
@@ -313,7 +321,11 @@ test("an order that holds no stock says so rather than offering an empty pick", 
 
   await page.goto("/");
 
-  const orders = page.getByRole("region", { name: /Orders|الطلبات/ }).first();
+  // The orders card is a section named by its heading rather than by an aria-label, so it is reached from the heading.
+  const orders = page
+    .getByRole("heading", { name: /^(Orders|الطلبات)$/, level: 2 })
+    .first()
+    .locator("xpath=ancestor::section[1]");
   await orders
     .getByRole("button", { name: /Open order|فتح الطلب/ })
     .first()
