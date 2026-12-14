@@ -110,6 +110,12 @@ class PrBodyCheckTests(unittest.TestCase):
         self.assertNotIn("packs", descriptions)
         self.assertTrue(any("renders the whole panel" in description for description in descriptions))
 
+    def test_a_backend_test_that_cannot_run_locally_may_say_not_run_against_a_real_check(self):
+        entry = "NOT RUN locally: `Laravel (MySQL 8.4) - catalog and orders` is its first execution"
+        self.assertEqual(self.check(body_with(**{"test proof": entry})), [])
+        self.assertCode("PR-BODY-006", body_with(**{"test proof": "- NOT RUN"}))
+        self.assertCode("PR-BODY-006", body_with(**{"test proof": "- NOT RUN `A check that does not exist`"}))
+
     def test_a_runner_line_naming_a_test_the_tree_does_not_have_fails(self):
         self.assertCode("PR-BODY-012", body_with(**{"test proof": "- 1 failed, catalog_refactor"}))
         # A stopword must not be what resolves: the tree's own test files contain

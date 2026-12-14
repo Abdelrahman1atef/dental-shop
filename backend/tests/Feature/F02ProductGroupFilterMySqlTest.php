@@ -100,6 +100,33 @@ final class F02ProductGroupFilterMySqlTest extends TestCase
         self::assertSame([], $filtered[0]['documents'], 'the filter does not surface evidence the caller may not see');
     }
 
+    public function test_the_filter_carries_the_media_and_evidence_a_granted_caller_already_sees(): void
+    {
+        // The other half of the projection case. The denied half passes even if the projection is empty for
+        // everyone, so this pins the positive: a caller holding F02-API-026 and F14-API-023 gets the image and
+        // the evidence on the filtered row, and gets exactly what the unfiltered call gave it.
+        $this->owner();
+        $group = $this->product('Group F');
+        $id = $this->sku($group, 'draft');
+        $this->image($id);
+        $this->document($id);
+
+        $unfiltered = array_values(array_filter($this->listing()['data'], fn (array $row): bool => $row['id'] === $id));
+        self::assertCount(1, $unfiltered);
+        self::assertCount(1, $unfiltered[0]['images'], 'a granted caller sees the image unfiltered');
+        self::assertCount(1, $unfiltered[0]['documents'], 'a granted caller sees the evidence unfiltered');
+
+        $filtered = array_values(array_filter(
+            $this->listing(['product_group_id' => $group])['data'],
+            fn (array $row): bool => $row['id'] === $id,
+        ));
+        self::assertCount(1, $filtered);
+        self::assertSame($unfiltered[0]['images'], $filtered[0]['images'],
+            'the filter carries the image a granted caller already sees, row for row');
+        self::assertSame($unfiltered[0]['documents'], $filtered[0]['documents'],
+            'the filter carries the evidence a granted caller already sees, row for row');
+    }
+
     public function test_the_filter_does_not_escape_the_grant(): void
     {
         $this->owner(['F02-API-011']);
@@ -121,9 +148,22 @@ final class F02ProductGroupFilterMySqlTest extends TestCase
         $this->exchange('GET', self::BASE.'/skus?product_group_id=not-an-id')->assertStatus(422);
         $this->exchange('GET', self::BASE.'/skus?product_group_id=0')->assertStatus(422);
 
+        // A group that has rows answers with them, so the empty answers below are the filter working and not
+        // the parameter being ignored.
+        self::assertCount(1, $this->listing(['product_group_id' => $group])['data']);
+
         // A well-formed id for a group that does not exist, and for one the caller cannot see, answer the same
         // empty list: a filter that tells them apart would be a way to probe which groups exist.
-        self::assertSame([], $this->listing(['product_group_id' => '999999999'])['data']);
+        $unknown = $this->listing(['product_group_id' => '999999999'])['data'];
+        self::assertSame([], $unknown);
+
+        // The second half: a group that exists but has no row this caller can see. F02-API-011 has no row-level
+        // visibility - the grant gates the media and evidence columns, not the rows - so a real group with no
+        // SKU is the case that exists today, and it must be indistinguishable from the unknown id.
+        $empty = $this->product('Group G');
+        $invisible = $this->listing(['product_group_id' => $empty])['data'];
+        self::assertSame([], $invisible);
+        self::assertSame($unknown, $invisible, 'an existing group with nothing to show is not told apart from an unknown id');
     }
 
     private function listing(array $query = []): array

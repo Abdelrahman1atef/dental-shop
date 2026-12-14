@@ -40,7 +40,9 @@ Rule ids:
   PR-BODY-003 a template section is empty
   PR-BODY-004 a section still holds the template's placeholder text
   PR-BODY-005 a section or one of its entries is a bare answer the template rejects
-  PR-BODY-006 a test-proof entry has no runner line naming a test
+  PR-BODY-006 a test-proof entry has no runner line naming a test, and does not state NOT RUN
+               against a CI check that exists (the template's own state for a backend test that
+               cannot run locally)
   PR-BODY-007 the "no new tests" reason names no test
   PR-BODY-008 the diff touches a contract path and the decisions section points at no record
   PR-BODY-009 the template has no sections to check against
@@ -111,6 +113,7 @@ SKIP_DIRS = {".git", "node_modules", "vendor", "build", "dist", "coverage", ".da
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 
 TEST_INDEX_CACHE: dict[str, tuple[set[str], set[str], list[str]]] = {}
+CHECK_NAMES_CACHE: dict[str, list[str]] = {}
 
 
 def normalize_line(line: str) -> str:
@@ -174,6 +177,32 @@ def entries(section: str, guidance: set[str]) -> list[str]:
     if current:
         found.append(current)
     return ["\n".join(entry) for entry in found]
+
+
+def workflow_check_names(root: Path) -> list[str]:
+    """The names the workflows give their checks, so a NOT RUN entry can name a real one."""
+    key = str(root)
+    if key in CHECK_NAMES_CACHE:
+        return CHECK_NAMES_CACHE[key]
+    names: list[str] = []
+    for workflow in sorted((root / ".github" / "workflows").glob("*.y*ml")):
+        for line in workflow.read_text(encoding="utf-8", errors="ignore").splitlines():
+            match = re.match(r"\s*name:\s*(.+?)\s*$", line)
+            if not match:
+                continue
+            # A matrix job's name carries "${{ matrix.label }}"; the check GitHub reports has the
+            # label in its place, so the name an author can copy is the part before it.
+            name = re.sub(r"\$\{\{.*?\}\}", "", match.group(1)).strip().rstrip("-").strip()
+            if len(name) >= 10:
+                names.append(name)
+    CHECK_NAMES_CACHE[key] = names
+    return names
+
+
+def not_run_against_a_real_check(entry: str, check_names: list[str]) -> bool:
+    """The template's own state: a backend test that could not run locally, with CI as its evidence."""
+    lowered = entry.lower()
+    return "not run" in lowered and any(name.lower() in lowered for name in check_names)
 
 
 def names_a_test(text: str) -> bool:
@@ -255,7 +284,13 @@ def runner_rest(line: str) -> str | None:
     return None
 
 
-def check_test_proof(section: str, guidance: set[str], changed: list[str], index: tuple[set[str], set[str], list[str]]) -> list[str]:
+def check_test_proof(
+    section: str,
+    guidance: set[str],
+    changed: list[str],
+    index: tuple[set[str], set[str], list[str]],
+    check_names: list[str],
+) -> list[str]:
     errors: list[str] = []
     content = normalize_block(section)
     if content.lower().startswith(NO_NEW_TESTS):
@@ -277,6 +312,8 @@ def check_test_proof(section: str, guidance: set[str], changed: list[str], index
         lines = entry.splitlines()
         rests = [rest for rest in (runner_rest(line) for line in lines) if rest is not None]
         if any(names_a_test(rest) and runner_line_resolves(rest, index) for rest in rests):
+            continue
+        if not_run_against_a_real_check(entry, check_names):
             continue
         first = normalize_line(lines[0])[:90]
         if any(names_a_test(rest) for rest in rests):
@@ -379,8 +416,10 @@ def check(
     errors.extend(data_errors(body, changed, head_sha, template))
     body_sections = parse_sections(body)
     if "test proof" in body_sections:
-        index = test_index(repo_root or ROOT)
-        errors.extend(check_test_proof(body_sections["test proof"], template_lines(template), changed, index))
+        root = repo_root or ROOT
+        errors.extend(check_test_proof(
+            body_sections["test proof"], template_lines(template), changed, test_index(root), workflow_check_names(root),
+        ))
     seen: set[str] = set()
     unique = []
     for error in errors:
