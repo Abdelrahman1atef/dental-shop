@@ -741,13 +741,20 @@ it("releases the fence when a revalidation throws, so a later denial asks again"
     documents: [],
   };
   let revalidations = 0;
+  let requests = 0;
   server.use(
     http.get(
       `*/api/v1/admin/skus/${id}/media/:mediaId/preview`,
       async ({ params }) => {
-        // The first row's denial lands at once; the second lands after the thrown revalidation has settled.
-        if (params.mediaId === "93")
+        requests++;
+        // The first row's denial lands at once; the second lands after the thrown revalidation has settled. Once the
+        // grant is back, both rows are answered.
+        if (params.mediaId === "93" && requests < 3)
           await new Promise((resolve) => setTimeout(resolve, 75));
+        if (requests > 2)
+          return new HttpResponse(new Uint8Array([137, 80, 78, 71]), {
+            headers: { "Content-Type": "image/png" },
+          });
         return HttpResponse.json(
           { status: false, message: "Denied", code: "FORBIDDEN", data: null },
           { status: 403 },
@@ -766,17 +773,159 @@ it("releases the fence when a revalidation throws, so a later denial asks again"
         revalidations++;
         if (revalidations === 1)
           throw new Error("revalidation transport failed");
-        return false;
+        return true;
       }}
     />,
   );
   // The first revalidation throws. The second denial is only asked at all if that throw released the fence.
-  await new Promise((resolve) => setTimeout(resolve, 150));
+  await waitFor(() => expect(revalidations).toBe(2));
+  // The second attempt restored the grant, so the panel is back with the rows.
+  await screen.findByText("Image 1");
   expect(revalidations).toBe(2);
-  // The second revalidation said the grant is not restored, so the panel stays blocked and asks nothing further.
-  await screen.findByText("Catalog access is being revalidated.");
-  await new Promise((resolve) => setTimeout(resolve, 50));
-  expect(revalidations).toBe(2);
+  expect(
+    screen.queryByText("Revalidating access failed. Try again."),
+  ).toBeNull();
+});
+
+it("says the revalidation failed when it throws, and asks again on request", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  const id = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+  const scope = `stageb-revalidate-failed-${crypto.randomUUID()}:session-a`;
+  const sku = {
+    id,
+    sku_code: "MEDIA-REVALIDATION-FAILED",
+    category_id: "1",
+    product_group_id: null,
+    option_values: [],
+    name_ar: "صنف",
+    name_en: "SKU",
+    description_ar: null,
+    description_en: null,
+    brand: null,
+    shade: null,
+    pack_variant: "Single",
+    pack_units: null,
+    tracking_mode: "batch" as const,
+    expiry_required: true,
+    min_remaining_days: null,
+    low_stock_threshold: null,
+    near_expiry_days: null,
+    publication_status: "draft" as const,
+    current_price: null,
+    currency: "EGP" as const,
+    version: 1,
+    images: [
+      {
+        id: "92",
+        alt_ar: null,
+        alt_en: "Existing",
+        sort_order: 0,
+        url: "private",
+      },
+    ],
+    documents: [],
+  };
+  let revalidations = 0;
+  let requests = 0;
+  server.use(
+    http.get(`*/api/v1/admin/skus/${id}/media/:mediaId/preview`, () => {
+      requests++;
+      if (requests === 1)
+        return HttpResponse.json(
+          { status: false, message: "Denied", code: "FORBIDDEN", data: null },
+          { status: 403 },
+        );
+      return new HttpResponse(new Uint8Array([137, 80, 78, 71]), {
+        headers: { "Content-Type": "image/png" },
+      });
+    }),
+  );
+  render(
+    <CatalogEvidencePanel
+      sku={sku}
+      etag={`"sku-${id}-v1"`}
+      access={{ read_operations: ["F02-API-026"], write_operations: [] }}
+      scope={scope}
+      onUpdated={async () => undefined}
+      onAuthorizationFailure={async () => {
+        revalidations++;
+        if (revalidations === 1)
+          throw new Error("revalidation transport failed");
+        return true;
+      }}
+    />,
+  );
+  // Nothing else is in flight, so this string can only come from the throw being reported.
+  await screen.findByText("Revalidating access failed. Try again.");
+  expect(screen.queryByText("Catalog access is being revalidated.")).toBeNull();
+  // The failed state offers the way back, and taking it asks once more.
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(revalidations).toBe(2));
+  await screen.findByText("Image 1");
+  expect(
+    screen.queryByText("Revalidating access failed. Try again."),
+  ).toBeNull();
+});
+
+it("takes focus into the remove question, and puts it back on the row when the reader keeps it", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  const id = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+  const scope = `stageb-confirm-focus-${crypto.randomUUID()}:session-a`;
+  const sku = {
+    id,
+    sku_code: "MEDIA-CONFIRM-FOCUS",
+    category_id: "1",
+    product_group_id: null,
+    option_values: [],
+    name_ar: "صنف",
+    name_en: "SKU",
+    description_ar: null,
+    description_en: null,
+    brand: null,
+    shade: null,
+    pack_variant: "Single",
+    pack_units: null,
+    tracking_mode: "batch" as const,
+    expiry_required: true,
+    min_remaining_days: null,
+    low_stock_threshold: null,
+    near_expiry_days: null,
+    publication_status: "draft" as const,
+    current_price: null,
+    currency: "EGP" as const,
+    version: 1,
+    images: [
+      {
+        id: "92",
+        alt_ar: null,
+        alt_en: "Existing",
+        sort_order: 0,
+        url: "private",
+      },
+    ],
+    documents: [],
+  };
+  render(
+    <CatalogEvidencePanel
+      sku={sku}
+      etag={`"sku-${id}-v1"`}
+      access={{ read_operations: [], write_operations: ["F02-API-021"] }}
+      scope={scope}
+      onUpdated={async () => undefined}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+  // The question is the only thing to answer, so it takes focus rather than leaving it on the body.
+  expect(document.activeElement).toBe(
+    await screen.findByRole("button", { name: "Remove it" }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Keep it" }));
+  // Answering it puts the reader back on the control they answered, not at the top of the card.
+  expect(document.activeElement).toBe(
+    await screen.findByRole("button", { name: "Remove" }),
+  );
 });
 
 it("uses shared transport for private evidence, pending attachment, media upload and scoped preview", async () => {
