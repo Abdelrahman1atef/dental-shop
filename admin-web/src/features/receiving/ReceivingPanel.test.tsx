@@ -16,6 +16,8 @@ import { ReceivingPanel } from "./ReceivingPanel";
 
 afterEach(() => {
   cleanup();
+  // The spies in this file were never restored, so a call recorded by one test could be read by the next.
+  vi.restoreAllMocks();
   sessionStorage.clear();
 });
 
@@ -215,7 +217,7 @@ it("retains the same idempotency key and multipart body for a multi-line receipt
   ).toContain('"kind":"receive"');
   fireEvent.click(screen.getByRole("button", { name: "Retry saved request" }));
   await waitFor(() => expect(screen.getByText("Saved.")).toBeTruthy());
-  expect(keys).toHaveLength(2);
+  await waitFor(() => expect(keys).toHaveLength(2));
   expect(keys[0]).not.toBe("");
   expect(keys[1]).toBe(keys[0]);
   expect(etags).toEqual(['"v4-po-42"', '"v4-po-42"']);
@@ -248,9 +250,14 @@ it("retains the same idempotency key and multipart body for a multi-line receipt
   expect(stagings[0].key).not.toBe("");
   // The FormData the real api call received carries the file part and the type,
   // so dropping either from receivingApi.stage fails here as well as on the wire.
-  const stagingCall = mutate.mock.calls.find(
+  // The intent can replay the staging call, and the counter it pushes to is recorded at a different moment from the
+  // spy's own call list, so neither list can be read at a fixed index. The body is taken from the last staging call
+  // once the spy has seen every call the screen made.
+  const stagingCalls = mutate.mock.calls.filter(
     ([, path]) => path === "/admin/procurement-evidence/staging",
   );
+  await waitFor(() => expect(stagingCalls.length).toBeGreaterThan(0));
+  const stagingCall = stagingCalls.at(-1);
   const stagingBody = (stagingCall?.[3] as { body?: unknown } | undefined)
     ?.body;
   expect(stagingBody).toBeInstanceOf(FormData);
@@ -260,9 +267,12 @@ it("retains the same idempotency key and multipart body for a multi-line receipt
   expect(uploaded).toBeInstanceOf(File);
   expect((uploaded as File).name).toBe("source.pdf");
   expect((uploaded as File).type).toBe("application/pdf");
-  expect(
-    sessionStorage.getItem("dental.admin.receiving.pending.staff:session"),
-  ).toBeNull();
+  // The pending request is cleared as the retry settles, so this is awaited rather than read once.
+  await waitFor(() =>
+    expect(
+      sessionStorage.getItem("dental.admin.receiving.pending.staff:session"),
+    ).toBeNull(),
+  );
   expect(onAuthorizationFailure).not.toHaveBeenCalled();
 });
 
