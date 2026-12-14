@@ -271,7 +271,8 @@ final class AdminIdentity
         'F06-API-023', 'F06-API-025', 'F06-API-010', 'F06-API-011', 'F06-API-016', 'F06-API-017',
         'F07-API-001', 'F07-API-002', 'F07-API-006', 'F07-API-007', 'F07-API-009',
         'F07-API-010', 'F07-API-011', 'F07-API-018', 'F10-API-008', 'F10-API-009',
-        'F14-API-016', 'F14-API-017', 'F14-API-035', 'F14-API-036', 'F14-API-037'];
+        'F14-API-016', 'F14-API-017', 'F14-API-035', 'F14-API-036', 'F14-API-037',
+        'F05-API-001', 'F05-API-002'];
 
     /** Owner disposition 2026-12-11 defers F06-API-008, so it is granted but never projected. */
     private const PURCHASING_SKIPPED = ['F06-API-008'];
@@ -330,6 +331,15 @@ final class AdminIdentity
         'F14-API-038' => ['PERM-F14-TAX-SETTING-WRITE'],
         'F14-API-016' => ['PERM-06', 'PERM-07'],
         'F14-API-017' => ['PERM-06', 'PERM-07'],
+        'F05-API-001' => ['PERM-F05-PICK-READ'],
+        'F05-API-002' => ['PERM-F05-PICK-READ'],
+        'F05-API-003' => ['PERM-F05-PICK-WRITE'],
+        'F05-API-004' => ['PERM-F05-PICK-WRITE'],
+        'F05-API-005' => ['PERM-F05-PICK-WRITE'],
+        'F05-API-006' => ['PERM-F05-PICK-WRITE'],
+        'F05-API-007' => ['PERM-F05-PICK-WRITE'],
+        'F05-API-008' => ['PERM-F05-PICK-WRITE'],
+        'F05-API-009' => ['PERM-F05-PICK-WRITE'],
     ];
 
     public const COOKIE = '__Host-dental-admin';

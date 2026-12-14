@@ -29,6 +29,8 @@ import { storefrontContentTransport } from "@/features/settings/storefrontConten
 import { TaxSettingPanel } from "@/features/settings/TaxSettingPanel";
 import { LandedCostsPanel } from "@/features/landedCosts/LandedCostsPanel";
 import { OrdersPanel } from "@/features/orders/OrdersPanel";
+import { PickingPanel } from "@/features/picking/PickingPanel";
+import { PickingSeam } from "@/features/picking/PickingSeam";
 
 type DisplayCode = {
   kind: "recovery" | "emergency" | "activation" | "staff";
@@ -1288,6 +1290,21 @@ export function IdentityPanel() {
             {session.stage === "active" && session.mfa_verified && (
               <OrdersPanel
                 owner={session.user.role_codes.includes("owner")}
+                pickingSeam={({ order, etag, onStarted }) => (
+                  <PickingSeam
+                    order={order}
+                    etag={etag}
+                    access={session.purchasing_access}
+                    onStarted={onStarted}
+                    onAuthorizationFailure={refresh}
+                  />
+                )}
+                onAuthorizationFailure={refresh}
+              />
+            )}
+            {session.stage === "active" && session.mfa_verified && (
+              <PickingPanel
+                access={session.purchasing_access}
                 onAuthorizationFailure={refresh}
               />
             )}

@@ -369,6 +369,80 @@ final class F04AdminOrderMySqlTest extends MySqlSuiteTestCase
     }
 
     /** One order, written the way placement writes it. */
+    public function test_the_order_detail_carries_the_holds_a_pick_names(): void
+    {
+        $orderId = $this->order();
+        $first = $this->hold($orderId, 2);
+        $second = $this->hold($orderId, 1, 'released');
+        $this->login(['PERM-F04-ORDER-READ', 'F04-API-010', 'F04-API-011'], true);
+
+        $detail = $this->exchange('GET', self::BASE.'/orders/'.$orderId)->assertOk();
+        $holds = $detail->json('data.reservations');
+        self::assertCount(2, $holds);
+        self::assertSame([$first, $second], array_column($holds, 'id'));
+        self::assertSame(2, $holds[0]['quantity']);
+        self::assertSame('held', $holds[0]['status']);
+        self::assertSame('released', $holds[1]['status']);
+        self::assertNull($holds[0]['lot_id']);
+        // The line and the SKU are the order's own, carried so the screen can name what is being picked without
+        // matching ids against a second read.
+        self::assertSame((string) DB::table('order_lines')->where('order_id', $orderId)->value('id'),
+            $holds[0]['order_line_id']);
+        self::assertSame((string) DB::table('order_lines')->where('order_id', $orderId)->value('sku_id'),
+            $holds[0]['sku_id']);
+    }
+
+    public function test_an_order_with_no_holds_carries_an_empty_array_rather_than_a_missing_key(): void
+    {
+        $orderId = $this->order();
+        $this->login(['PERM-F04-ORDER-READ', 'F04-API-010', 'F04-API-011'], true);
+
+        $detail = $this->exchange('GET', self::BASE.'/orders/'.$orderId)->assertOk();
+        // Present and empty: a reader must not have to tell "no holds" from "not loaded", which is the same
+        // distinction the picking screen would get wrong by rendering nothing at all.
+        self::assertTrue($detail->json('data') !== null && array_key_exists('reservations', $detail->json('data')));
+        self::assertSame([], $detail->json('data.reservations'));
+    }
+
+    public function test_a_detail_carries_its_own_holds_and_never_another_orders(): void
+    {
+        $mine = $this->order();
+        $theirs = $this->order();
+        $own = $this->hold($mine);
+        $this->hold($theirs);
+        $this->login(['PERM-F04-ORDER-READ', 'F04-API-010', 'F04-API-011'], true);
+
+        $detail = $this->exchange('GET', self::BASE.'/orders/'.$mine)->assertOk();
+        self::assertSame([$own], array_column($detail->json('data.reservations'), 'id'));
+    }
+
+    public function test_the_order_list_does_not_carry_holds(): void
+    {
+        $orderId = $this->order();
+        $this->hold($orderId);
+        $this->login(['PERM-F04-ORDER-READ', 'F04-API-010', 'F04-API-011'], true);
+
+        $list = $this->exchange('GET', self::BASE.'/orders')->assertOk();
+        // The detail-only field must not leak into a page of orders: the list has no use for it, and a page of them
+        // would cost one query per row.
+        self::assertArrayNotHasKey('reservations', $list->json('data.0'));
+    }
+
+    public function test_a_refused_caller_gets_no_body_and_therefore_no_holds(): void
+    {
+        $orderId = $this->order();
+        $this->hold($orderId);
+        // A staff session, not the owner: bootstrap() grants the owner every order code, so an owner session cannot
+        // be refused this read however short the list above is.
+        $this->login(['PERM-F04-ORDER-READ', 'F04-API-010'], false);
+
+        // The holds ride on F04-API-011 and are added after the authorization the controller already applies, so a
+        // refused caller gets the refusal and nothing else: there is no separate hold grant to withhold, and the
+        // projection cannot widen what the order read does not reach.
+        $refused = $this->exchange('GET', self::BASE.'/orders/'.$orderId)->assertStatus(403);
+        self::assertArrayNotHasKey('reservations', (array) $refused->json());
+    }
+
     private function order(string $state = 'confirmed', string $paymentState = 'unpaid',
         string $method = 'cod'): string
     {
@@ -405,6 +479,23 @@ final class F04AdminOrderMySqlTest extends MySqlSuiteTestCase
             'line_total' => '200.00']);
 
         return $orderId;
+    }
+
+    /**
+     * One hold on an order, the row F05-API-003 names.
+     *
+     * The fixture writes it directly because placement is the only production writer and these are reads: what the
+     * detail has to prove is that it reports the holds of the order it was asked for, not that placement works.
+     */
+    private function hold(string $orderId, int $quantity = 2, string $status = 'held'): string
+    {
+        $line = DB::table('order_lines')->where('order_id', $orderId)->orderBy('id')->first();
+        $now = now();
+
+        return (string) DB::table('reservations')->insertGetId(['created_at' => $now, 'updated_at' => $now,
+            'order_id' => $orderId, 'order_line_id' => $line->id, 'sku_id' => $line->sku_id, 'lot_id' => null,
+            'quantity' => $quantity, 'status' => $status, 'expires_at' => $now->copy()->addMinutes(15),
+            'operation_key' => 'hold-'.Str::lower(Str::random(12))]);
     }
 
     /** The codes the owner role carries for this feature. */

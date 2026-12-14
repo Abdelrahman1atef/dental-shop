@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
 import type { Pagination } from "@/core/api/client";
@@ -8,6 +9,7 @@ import {
   ordersApi,
   paymentStates,
   type AdminOrder,
+  type AdminOrderDetail,
   type DeliveryState,
   type Order,
   type OrderQuery,
@@ -78,10 +80,20 @@ const deliveryLabels: Record<DeliveryState, [string, string]> = {
  */
 export function OrdersPanel({
   owner,
+  pickingSeam,
   id = "orders",
   onAuthorizationFailure,
 }: {
   owner: boolean;
+  /**
+   * The seam that turns a confirmed order into something to pick, supplied by the shell rather than imported: the
+   * order feature may not import the picking feature (ARCH-WEB-003), and the seam needs the order this panel holds.
+   */
+  pickingSeam?: (args: {
+    order: AdminOrderDetail;
+    etag: string;
+    onStarted: () => Promise<void>;
+  }) => ReactNode;
   id?: string;
   onAuthorizationFailure?: () => Promise<unknown>;
 }) {
@@ -109,7 +121,10 @@ export function OrdersPanel({
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(20);
 
-  const [detail, setDetail] = useState<{ row: AdminOrder; etag: string }>();
+  const [detail, setDetail] = useState<{
+    row: AdminOrderDetail;
+    etag: string;
+  }>();
   const [proof, setProof] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const detailRequest = useRef<AbortController | undefined>(undefined);
@@ -226,7 +241,13 @@ export function OrdersPanel({
         current === undefined
           ? current
           : {
-              row: { ...result, customer_id: current.row.customer_id },
+              row: {
+                ...result,
+                customer_id: current.row.customer_id,
+                // A command answers with the buyer's order, which carries no holds. The ones already read stay
+                // until the next open() re-reads them, and the picking seam refuses on its own if one has lapsed.
+                reservations: current.row.reservations,
+              },
               etag: etag ?? current.etag,
             },
       );
@@ -715,6 +736,16 @@ export function OrdersPanel({
               </>
             )}
           </dl>
+
+          {pickingSeam?.({
+            order: detail.row,
+            etag: detail.etag,
+            onStarted: async () => {
+              // The order moves to `picking` when a pick is created, so the detail is re-read rather than patched
+              // here: the screen shows what the server says, not what the button assumed.
+              await open(detail.row.id);
+            },
+          })}
 
           <div className="admin-table-wrap">
             <table className="admin-table">

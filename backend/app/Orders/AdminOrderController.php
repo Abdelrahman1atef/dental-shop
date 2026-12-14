@@ -99,7 +99,7 @@ final class AdminOrderController
             $row = DB::table('orders')->where('id', $id)->first();
             abort_if($row === null, 404);
 
-            return $this->success(AdminOrderProjection::order($row))
+            return $this->success(AdminOrderProjection::detail($row))
                 ->header('ETag', AdminOrderProjection::etag($row))
                 ->header('Cache-Control', 'no-store');
         }, 3);

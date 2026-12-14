@@ -11,7 +11,12 @@ import { afterEach, expect, it, vi } from "vitest";
 import { ApiError } from "@/core/api/client";
 import { localization } from "@/core/localization";
 import { server } from "@/test/setup";
-import { ordersApi, type AdminOrder, type OrderQuery } from "./ordersApi";
+import {
+  ordersApi,
+  type AdminOrder,
+  type AdminOrderDetail,
+  type OrderQuery,
+} from "./ordersApi";
 import { OrdersPanel } from "./OrdersPanel";
 
 afterEach(() => {
@@ -19,6 +24,11 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
+
+/** The detail response: the list's order plus the holds F04-API-011 now carries. */
+function detail(row: AdminOrder, holds: AdminOrderDetail["reservations"] = []) {
+  return { ...row, reservations: holds };
+}
 
 async function english() {
   await localization.changeLanguage("en");
@@ -238,11 +248,13 @@ it("shows the lines and the address of the order it opened", async () => {
     body: {
       status: true,
       message: "",
-      data: order({
-        id: "7",
-        items: [line("line-1", "Nitrile gloves", 2)],
-        address: { ...address, delivery_notes: "Call before arriving" },
-      }),
+      data: detail(
+        order({
+          id: "7",
+          items: [line("line-1", "Nitrile gloves", 2)],
+          address: { ...address, delivery_notes: "Call before arriving" },
+        }),
+      ),
     },
     etag: '"order-7-v1"',
   } as never);
@@ -473,11 +485,13 @@ it("cancels an unverified order for free, with the version it read and the reaso
         {
           status: true,
           message: "",
-          data: order({
-            id: "7",
-            payment_state: "unpaid",
-            allowed_actions: ["cancel"],
-          }),
+          data: detail(
+            order({
+              id: "7",
+              payment_state: "unpaid",
+              allowed_actions: ["cancel"],
+            }),
+          ),
         },
         { headers: { ETag: '"order-7-v1"' } },
       ),
@@ -552,13 +566,15 @@ it("says a verified payment leaves a refund owed, and names the order total as w
     body: {
       status: true,
       message: "",
-      data: order({
-        id: "11",
-        payment_state: "paid",
-        order_state: "confirmed",
-        grand_total: "220.00",
-        allowed_actions: ["cancel"],
-      }),
+      data: detail(
+        order({
+          id: "11",
+          payment_state: "paid",
+          order_state: "confirmed",
+          grand_total: "220.00",
+          allowed_actions: ["cancel"],
+        }),
+      ),
     },
     etag: '"order-11-v1"',
   } as never);
@@ -607,7 +623,7 @@ it("keeps the cancel shut when the order was read without a version", async () =
     body: {
       status: true,
       message: "",
-      data: order({ id: "7", allowed_actions: ["cancel"] }),
+      data: detail(order({ id: "7", allowed_actions: ["cancel"] })),
     },
   } as never);
 
@@ -640,7 +656,7 @@ it("says nothing was cancelled when the order moved since it was read", async ()
     body: {
       status: true,
       message: "",
-      data: order({ id: "7", allowed_actions: ["cancel"] }),
+      data: detail(order({ id: "7", allowed_actions: ["cancel"] })),
     },
     etag: '"order-7-v1"',
   } as never);
@@ -674,11 +690,13 @@ function servesCancellable(cancelled: AdminOrder, etag = '"order-7-v1"') {
         {
           status: true,
           message: "",
-          data: order({
-            id: "7",
-            payment_state: "unpaid",
-            allowed_actions: ["cancel"],
-          }),
+          data: detail(
+            order({
+              id: "7",
+              payment_state: "unpaid",
+              allowed_actions: ["cancel"],
+            }),
+          ),
         },
         { headers: { ETag: etag } },
       ),
@@ -750,11 +768,13 @@ it("sends the same key when the same cancel is retried after a lost answer", asy
         {
           status: true,
           message: "",
-          data: order({
-            id: "7",
-            payment_state: "unpaid",
-            allowed_actions: ["cancel"],
-          }),
+          data: detail(
+            order({
+              id: "7",
+              payment_state: "unpaid",
+              allowed_actions: ["cancel"],
+            }),
+          ),
         },
         { headers: { ETag: '"order-7-v1"' } },
       ),

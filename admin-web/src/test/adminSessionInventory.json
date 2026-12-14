@@ -45,7 +45,9 @@
     "F14-API-017",
     "F14-API-035",
     "F14-API-036",
-    "F14-API-037"
+    "F14-API-037",
+    "F05-API-001",
+    "F05-API-002"
   ],
   "purchasing_write_operations": [
     "F06-API-006",
@@ -73,7 +75,14 @@
     "F07-API-019",
     "F10-API-010",
     "F10-API-011",
-    "F14-API-038"
+    "F14-API-038",
+    "F05-API-003",
+    "F05-API-004",
+    "F05-API-005",
+    "F05-API-006",
+    "F05-API-007",
+    "F05-API-008",
+    "F05-API-009"
   ],
   "evidence_types": [
     "distributor_terms",

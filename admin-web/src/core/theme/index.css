@@ -782,3 +782,36 @@ textarea:focus-visible {
 .admin-content .admin-card .admin-choice input {
   min-height: 0;
 }
+
+/* The picking screen reads a pick the way the order screens read an order: a block of facts, then the rows it is
+   made of. The seam sits in the order detail, so it carries its own top rule rather than borrowing the card's. */
+.admin-picking-seam {
+  margin-block: 1rem;
+  padding-block-start: 1rem;
+  border-block-start: 1px solid var(--ui-border);
+}
+.admin-detail {
+  margin-block-start: 1rem;
+}
+.admin-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.35rem 0.75rem;
+  margin-block: 0.75rem;
+}
+.admin-facts dt {
+  color: var(--ui-secondary);
+  font-size: 0.85rem;
+}
+.admin-facts dd {
+  margin: 0;
+}
+.admin-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding-block: 0.4rem;
+  border-block-end: 1px solid var(--ui-border);
+  font-size: 0.9rem;
+}

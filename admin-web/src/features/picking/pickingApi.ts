@@ -1,0 +1,108 @@
+import { z } from "zod";
+import { api, paginated, success } from "@/core/api/client";
+
+/**
+ * F05-API-001, 002 and 003 as `App\Picking\PickProjection` returns them.
+ *
+ * The list is `Pick` without its lines: it is a page of picks to choose from, and
+ * one query per row for lines is a cost nobody asked for. The detail carries the
+ * lines and the exceptions, and its ETag is the revision the pack and validate
+ * moves of the next slice will be guarded against.
+ */
+
+const id = z
+  .string()
+  .regex(/^[1-9][0-9]{0,19}$/)
+  .refine((value) => value.length < 20 || value <= "18446744073709551615");
+const moment = z.iso.datetime();
+
+export const pickStatuses = [
+  "picking",
+  "exception",
+  "packed",
+  "validated",
+] as const;
+
+const summary = z.strictObject({
+  id,
+  order_id: id,
+  status: z.enum(pickStatuses),
+  revision: z.int().min(1),
+  created_at: moment,
+  packed_at: moment.nullable(),
+  validated_at: moment.nullable(),
+});
+
+const line = z.strictObject({
+  pick_pack_line_id: id,
+  reservation_id: id,
+  lot_id: id.nullable(),
+  quantity: z.int().positive(),
+  status: z.enum(["allocated", "reversed"]),
+  reversed_at: moment.nullable(),
+  reversal_reason: z.string().max(500).nullable(),
+});
+
+const exception = z.strictObject({
+  id,
+  pick_pack_line_id: id.nullable(),
+  reservation_id: id,
+  reason: z.string().min(1).max(500),
+  recorded_at: moment,
+});
+
+const detail = summary.extend({
+  lines: z.array(line).max(200),
+  exceptions: z.array(exception).max(200),
+});
+
+export type Pick = z.infer<typeof summary>;
+export type PickDetail = z.infer<typeof detail>;
+export type PickStatus = (typeof pickStatuses)[number];
+
+export type PickQuery = {
+  order_id?: string;
+  status?: PickStatus;
+  sort_by?: "id";
+  sort_direction?: "asc" | "desc";
+  page?: number;
+  per_page?: number;
+};
+
+/** The endpoint refuses a query key it does not name, so an unset filter is left out. */
+function parameters(query: PickQuery) {
+  const result: Record<string, string | number> = {};
+  for (const [key, value] of Object.entries(query)) {
+    if (value === undefined || value === "") continue;
+    result[key] = value as string | number;
+  }
+  return result;
+}
+
+export const pickingApi = {
+  list: (query: PickQuery = {}, signal?: AbortSignal) =>
+    api.list("/admin/picks", paginated(summary), {
+      query: parameters(query),
+      signal,
+    }),
+  pick: (idValue: string, signal?: AbortSignal) =>
+    api.get(`/admin/picks/${id.parse(idValue)}`, success(detail), { signal }),
+  /**
+   * F05-API-003. The body names one reservation per line at the quantity the hold
+   * carries; the precondition is the *order's* tag, because a pick created against
+   * a stale read could allocate holds the buyer has since cancelled.
+   */
+  create: (
+    input: {
+      order_id: string;
+      items: { reservation_id: string; quantity: number }[];
+    },
+    ifMatch: string,
+    key: string,
+  ) =>
+    api.mutate("POST", "/admin/picks", success(summary), {
+      body: input,
+      ifMatch,
+      idempotencyKey: key,
+    }),
+};

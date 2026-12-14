@@ -103,14 +103,39 @@ const orderFields = {
   items: z.array(line).max(200),
 };
 
+/**
+ * One hold the order is standing on, as F04-API-011 now returns it
+ * (DR-F04-ORDER-RESERVATIONS-001). It is what F05-API-003 names per line, and
+ * nothing else the console can read carries a reservation id.
+ */
+const reservation = z.strictObject({
+  id,
+  order_line_id: id,
+  sku_id: id,
+  lot_id: id.nullable(),
+  quantity: z.int().positive(),
+  status: z.enum(["held", "committed", "consumed", "released", "exception"]),
+  expires_at: moment.nullable(),
+});
+
 const adminOrder = z.strictObject({
   ...orderFields,
   customer_id: id,
   address: address.nullable(),
 });
+
+/**
+ * The detail carries the holds; the list does not, and the two are separate
+ * schemas so a field the list never sends cannot be read as missing there.
+ */
+const adminOrderDetail = adminOrder.extend({
+  reservations: z.array(reservation).max(200),
+});
 const order = z.strictObject({ ...orderFields, address });
 
 export type AdminOrder = z.infer<typeof adminOrder>;
+export type AdminOrderDetail = z.infer<typeof adminOrderDetail>;
+export type Reservation = z.infer<typeof reservation>;
 export type Order = z.infer<typeof order>;
 export type OrderLine = z.infer<typeof line>;
 export type OrderAddress = z.infer<typeof address>;
@@ -152,7 +177,7 @@ export const ordersApi = {
       signal,
     }),
   order: (idValue: string, signal?: AbortSignal) =>
-    api.get(`/admin/orders/${id.parse(idValue)}`, success(adminOrder), {
+    api.get(`/admin/orders/${id.parse(idValue)}`, success(adminOrderDetail), {
       signal,
     }),
   confirm: (idValue: string, key: string) =>
