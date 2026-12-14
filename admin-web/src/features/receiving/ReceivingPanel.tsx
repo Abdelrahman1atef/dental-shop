@@ -76,6 +76,7 @@ export function ReceivingPanel({
   const canLotDetail = access.read_operations.includes("F06-API-002");
   const canPO = access.read_operations.includes("F06-API-023");
   const canLedger = access.read_operations.includes("F06-API-003");
+  const canUnblock = access.write_operations.includes("F06-API-009");
   const accessKey = JSON.stringify({
     read: [...access.read_operations].sort(),
     write: [...access.write_operations].sort(),
@@ -130,6 +131,26 @@ export function ReceivingPanel({
       received_at: string;
     }>
   >([]);
+  /**
+   * The confirmation a hold-lift needs before it happens.
+   *
+   * The count is the point: a consignment hold covers every lot of its receipt, so one press can move a shelf.
+   * It is read from the receipt the hold names, because the lot read says a consignment hold exists but not how
+   * many lots it covers, and the number has to be on screen before he confirms rather than in the answer after.
+   */
+  const [release, setRelease] = useState<{
+    lotId: string;
+    etag: string;
+    scope: string;
+    lotCount: number;
+    reason: string;
+    busy: boolean;
+    error: string | null;
+  } | null>(null);
+  const [released, setReleased] = useState<{
+    lotCount: number;
+    scope: string;
+  } | null>(null);
   const [ledger, setLedger] = useState<Movement[]>([]);
   const [ledgerLot, setLedgerLot] = useState("");
   const [ledgerFrom, setLedgerFrom] = useState("");
@@ -457,6 +478,121 @@ export function ReceivingPanel({
         showError(error);
     }
   }
+  /**
+   * Prepare a hold-lift: read the group size first, and offer nothing when it cannot be known.
+   *
+   * A consignment hold covers every lot of its receipt, so the receipt the hold names is where the count comes
+   * from. Without that read there is no number to warn with, and a button that cannot say how many rows it will
+   * change is worse than no button.
+   */
+  async function beginRelease(lotId: string, etag: string) {
+    setReleased(null);
+    setRelease(null);
+    const detail = await receivingApi.lot(lotId);
+    const holds = detail.body.data.active_holds ?? [];
+    const hold = holds[0];
+    if (hold === undefined) {
+      // showError reads only an ApiError code, so a plain Error would reach the screen as the generic failure
+      // sentence. The reason the button was withheld is the whole message here, so it is set directly.
+      setNotice(t("This lot is not held.", "هذه الدفعة غير محجوزة."));
+      return;
+    }
+    let lotCount = 1;
+    if (hold.scope === "consignment") {
+      if (!accessRef.current.read_operations.includes("F06-API-005")) {
+        setNotice(
+          t(
+            "The receipt this hold covers cannot be read from here, so the number of lots it covers is unknown and nothing has been lifted.",
+            "لا يمكن قراءة الإيصال الذي يشمله هذا الحجز من هنا، لذا عدد الدفعات غير معروف ولم يُرفع أي حجز.",
+          ),
+        );
+        return;
+      }
+      const receipt = await receivingApi.receipt(hold.goods_receipt_id);
+      lotCount = new Set(
+        receipt.body.data.items
+          .map((item) => item.lot_id)
+          .filter((id): id is string => id !== null),
+      ).size;
+      if (lotCount === 0) {
+        setNotice(
+          t(
+            "The receipt this hold covers has no lots to count, so nothing has been lifted.",
+            "الإيصال الذي يشمله هذا الحجز لا يحتوي دفعات، ولم يُرفع أي حجز.",
+          ),
+        );
+        return;
+      }
+    }
+    setRelease({
+      lotId,
+      etag: detail.etag ?? etag,
+      scope: hold.scope,
+      lotCount,
+      reason: "",
+      busy: false,
+      error: null,
+    });
+  }
+
+  async function confirmRelease() {
+    if (release === null || release.reason.trim() === "") return;
+    setRelease({ ...release, busy: true, error: null });
+    try {
+      const { body } = await receivingApi.unblock(
+        release.lotId,
+        { reason: release.reason.trim() },
+        release.etag,
+        newKey(),
+      );
+      const group = (
+        body.data as { hold_group?: { scope: string; lot_count: number } }
+      ).hold_group;
+      setReleased(
+        group === undefined
+          ? { lotCount: release.lotCount, scope: release.scope }
+          : { lotCount: group.lot_count, scope: group.scope },
+      );
+      setRelease(null);
+      await refreshLists();
+      await loadLot(release.lotId);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 412) {
+        setRelease({
+          ...release,
+          busy: false,
+          error: t(
+            "This lot changed while you were looking at it. Open it again and check the hold before releasing.",
+            "تغيّرت هذه الدفعة أثناء عرضك لها. افتحها مرة أخرى وتحقق من الحجز قبل الإفراج.",
+          ),
+        });
+        return;
+      }
+      if (error instanceof ApiError && error.status === 409) {
+        setRelease({
+          ...release,
+          busy: false,
+          error:
+            error.code === "QUALITY_HOLD"
+              ? t(
+                  "This lot is past its shelf-life eligibility, so the hold cannot be lifted.",
+                  "هذه الدفعة تجاوزت أهليتها الصلاحية، لذا لا يمكن رفع الحجز.",
+                )
+              : t(
+                  "This lot is no longer held, or something else changed. Open it again.",
+                  "هذه الدفعة لم تعد محجوزة، أو تغيّر شيء آخر. افتحها مرة أخرى.",
+                ),
+        });
+        return;
+      }
+      setRelease({
+        ...release,
+        busy: false,
+        error: t("The hold could not be lifted.", "تعذر رفع الحجز."),
+      });
+    }
+  }
+
   /**
    * The movement ledger, newest first.
    *
@@ -1309,6 +1445,69 @@ export function ReceivingPanel({
               ),
             )}
           </ul>
+          {canUnblock && lot.body.data.blocked && release === null && (
+            <button
+              type="button"
+              disabled={busy || !lot.etag}
+              onClick={() =>
+                void beginRelease(lot.body.data.id, lot.etag ?? "")
+              }
+            >
+              {t("Release the hold", "ارفع الحجز")}
+            </button>
+          )}
+          {release !== null && (
+            <form
+              aria-label={t("Release the hold", "ارفع الحجز")}
+              onSubmit={(event) => {
+                event.preventDefault();
+                void confirmRelease();
+              }}
+            >
+              <p role="alert">
+                {release.lotCount === 1
+                  ? t(
+                      "This lifts the hold on one lot. It moves to quarantine, and it cannot be sold until it is inspected again.",
+                      "هذا يرفع الحجز عن دفعة واحدة. تنتقل إلى الحجر، ولا يمكن بيعها حتى تُفحص من جديد.",
+                    )
+                  : t(
+                      `This lifts a consignment hold covering ${release.lotCount} lots. All ${release.lotCount} move to quarantine, and none of them can be sold until it is inspected again.`,
+                      `هذا يرفع حجزًا يشمل ${release.lotCount} دفعة. تنتقل الدفعات كلها إلى الحجر، ولا يمكن بيع أي منها حتى تُفحص من جديد.`,
+                    )}
+              </p>
+              <label>
+                {t("Why the hold is being lifted", "سبب رفع الحجز")}
+                <input
+                  value={release.reason}
+                  maxLength={500}
+                  required
+                  disabled={release.busy}
+                  onChange={(event) =>
+                    setRelease({ ...release, reason: event.target.value })
+                  }
+                />
+              </label>
+              <button type="submit" disabled={release.busy}>
+                {t("Confirm the release", "أكّد رفع الحجز")}
+              </button>
+              <button
+                type="button"
+                disabled={release.busy}
+                onClick={() => setRelease(null)}
+              >
+                {t("Cancel", "إلغاء")}
+              </button>
+              {release.error !== null && <p role="alert">{release.error}</p>}
+            </form>
+          )}
+          {released !== null && (
+            <p role="status">
+              {t(
+                `Hold lifted. ${released.lotCount} lot(s) are in quarantine, and none of them is sellable until it is inspected again.`,
+                `رُفع الحجز. ${released.lotCount} دفعة في الحجر، ولا يمكن بيع أي منها حتى تُفحص من جديد.`,
+              )}
+            </p>
+          )}
           {canHold && (
             <form onSubmit={submitHold}>
               <label>

@@ -205,6 +205,24 @@ export const receivingApi = {
     ),
   movements: (query: Record<string, string | number>, signal?: AbortSignal) =>
     api.list("/admin/stock-movements", paginated(movement), { query, signal }),
+  /**
+   * Lift the protective hold on a lot.
+   *
+   * The response carries `hold_group`, which says what the request actually changed: a consignment hold covers
+   * every lot of its receipt, so lifting one lot of it lifts them all.
+   */
+  unblock: (
+    idValue: string,
+    body: { reason: string; evidence_id?: string },
+    ifMatch: string,
+    key: string,
+  ) =>
+    api.mutate(
+      "POST",
+      `/admin/inventory/lots/${id.parse(idValue)}/unblock`,
+      success(lot.passthrough()),
+      { ifMatch, idempotencyKey: key, body },
+    ),
   receipts: (query: Record<string, string | number>, signal?: AbortSignal) =>
     api.list("/admin/receipts", paginated(receipt), { query, signal }),
   receipt: (idValue: string, signal?: AbortSignal) =>
