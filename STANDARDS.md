@@ -94,6 +94,7 @@ Every push and every pull request runs the checks for the areas it touches:
 | `ci-admin-web.yml` | `admin-web/**` | lint, format check, typecheck, vitest + architecture tests, build, on Node 24 |
 | `ci-customer-web.yml` | `customer-web/**` | lint, format check, typecheck, vitest + architecture tests, build, on Node 24 |
 | `ci-meta.yml` | `docs/**`, `scripts/architecture/**`, the workflow files | architecture meta rules, foundation and OpenAPI contracts |
+| `pr-body.yml` | every pull request | the body against `.github/pull_request_template.md`: missing, empty or still-placeholder sections, a mutation with no runner line naming a test, and a contract-path change that claims no decisions |
 | `ci-mobile.yml` | `customer-mobile/**` | `flutter analyze`, `flutter test` |
 | `foundation.yml` | manual only | the full gate: PHP 8.3 and 8.4 matrix, MySQL integration suite, npm audit, Playwright, OpenAPI contracts |
 

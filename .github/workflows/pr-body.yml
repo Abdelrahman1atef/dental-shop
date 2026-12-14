@@ -1,0 +1,42 @@
+name: PR Body
+
+# The template asks a reviewer to trust that every section is filled. The parts a
+# program can decide are decided here instead, so a body with a missing section,
+# the template pasted back, a mutation with no runner line, or a contract-path
+# change that claims no decisions fails before a reviewer spends time on it.
+on:
+  pull_request:
+    branches: ['**']
+    types: [opened, edited, reopened, synchronize]
+
+concurrency:
+  group: pr-body-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  pr-body:
+    name: Body against the template
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Check the pull request body
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          jq -r '.pull_request.body // ""' "$GITHUB_EVENT_PATH" > /tmp/pr-body.md
+          git diff --name-only "$BASE_SHA...$HEAD_SHA" > /tmp/changed-files.txt
+          git show "$BASE_SHA:.github/pull_request_template.md" > /tmp/base-template.md
+          python scripts/architecture/check_pr_body.py --body-file /tmp/pr-body.md --changed-files-file /tmp/changed-files.txt --head-sha "$HEAD_SHA" --base-template /tmp/base-template.md --repo-root .
