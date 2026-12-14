@@ -30,6 +30,10 @@ AREA_WORKFLOWS: dict[str, tuple[str, tuple[str, ...]]] = {
     # stay in it, so the only thing that proves the local start works cannot be
     # removed without the gate noticing.
     "local-start.yml": ("scripts", ("bash scripts/start-local.sh --ci",)),
+    # The pull-request body gate is an area workflow like the rest: it declares the
+    # command that has to stay in it, so the template check cannot be quietly removed
+    # from the workflow that runs it.
+    "pr-body.yml": ("meta", ("python scripts/architecture/check_pr_body.py",)),
     "ci-meta.yml": ("meta", ("python scripts/architecture/verify_architecture.py --scope meta",
         "python docs/audit/validate_foundation.py", "python docs/audit/test_openapi_coverage.py")),
 }
