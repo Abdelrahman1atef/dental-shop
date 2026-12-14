@@ -14,9 +14,11 @@ export function CatalogPricePanel({
   sku,
   etag,
   onSaved,
+  freshProof = true,
 }: {
   sku: Sku;
   etag: string;
+  freshProof?: boolean;
   onSaved: (
     price: string,
     compareAt: string | null,
@@ -200,7 +202,7 @@ export function CatalogPricePanel({
         </p>
         <button
           type="submit"
-          disabled={busy || !validPrice || !validReason}
+          disabled={busy || !freshProof || !validPrice || !validReason}
           className="admin-button"
         >
           {t("Save price", "حفظ السعر")}

@@ -1878,6 +1878,7 @@ export function DraftCatalog({
               key={`price-${selectedSku.row.id}`}
               sku={selectedSku.row}
               etag={selectedSku.etag}
+              freshProof={freshProof}
               onSaved={async (
                 price,
                 compare_at_price,
@@ -2227,6 +2228,7 @@ export function DraftCatalog({
                     key={`axes-${selectedSku.row.id}-${selectedSku.etag}`}
                     sku={selectedSku.row}
                     etag={selectedSku.etag}
+                    freshProof={freshProof}
                     onSaved={async () => {
                       await queryClient.invalidateQueries({
                         queryKey: ["catalog", scope],

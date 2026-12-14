@@ -784,7 +784,7 @@ export function CatalogEvidencePanel({
           ))}
         </ul>
       )}
-      {attachEvidence && canWrite && (
+      {attachEvidence && (
         <form
           className="admin-actions"
           onSubmit={(event) => {
@@ -803,14 +803,14 @@ export function CatalogEvidencePanel({
             />
           </label>
           <button
-            disabled={busy || !/^\d{1,20}$/.test(documentId)}
+            disabled={busy || !canWrite || !/^\d{1,20}$/.test(documentId)}
             className="admin-button"
           >
             {tr("Attach pending evidence", "إرفاق كمستند معلّق")}
           </button>
         </form>
       )}
-      {writeEvidence && canWrite && (
+      {writeEvidence && (
         <form
           className="mt-3 grid gap-2 md:grid-cols-2"
           onSubmit={(event) => {
@@ -857,7 +857,7 @@ export function CatalogEvidencePanel({
             />
           </label>
           <button
-            disabled={busy || !evidenceFile || !!pending}
+            disabled={busy || !canWrite || !evidenceFile || !!pending}
             className="admin-button-secondary"
           >
             {tr("Upload private evidence", "رفع مستند خاص")}
@@ -882,7 +882,7 @@ export function CatalogEvidencePanel({
           </button>
         </div>
       )}
-      {writeMedia && canWrite && (
+      {writeMedia && (
         <form
           className="mt-3 grid gap-2 md:grid-cols-2"
           onSubmit={(event) => {
@@ -938,7 +938,7 @@ export function CatalogEvidencePanel({
             />
           </label>
           <button
-            disabled={busy || !mediaFile || !etag}
+            disabled={busy || !canWrite || !mediaFile || !etag}
             className="admin-button-secondary"
           >
             {tr("Upload image", "رفع الصورة")}
@@ -1019,14 +1019,14 @@ export function CatalogEvidencePanel({
                       {tr("Preview", "معاينة")}
                     </button>
                   )}
-                  {unlinkMedia && canWrite && (
+                  {unlinkMedia && (
                     <button
                       type="button"
                       ref={(node) => {
                         if (node) removeButtons.current.set(image.id, node);
                         else removeButtons.current.delete(image.id);
                       }}
-                      disabled={busy}
+                      disabled={busy || !canWrite}
                       className="admin-table-action"
                       onClick={() => setConfirmUnlink(image.id)}
                     >
