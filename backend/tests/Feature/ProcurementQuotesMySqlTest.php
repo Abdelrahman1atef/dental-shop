@@ -1848,7 +1848,8 @@ final class ProcurementQuotesMySqlTest extends TestCase
      */
     public function test_sku_stock_total_is_the_sum_of_the_lots_the_lot_read_states(): void
     {
-        [$poId, $poLineId, $skuPublicId] = $this->committedReceivingOrder(4);
+        // Batch-tracked: an untracked SKU is received without a lot, and this read is about lots.
+        [$poId, $poLineId, $skuPublicId] = $this->committedReceivingOrder(4, tracked: true);
         $skuCode = (string) DB::table('skus')->where('public_id', $skuPublicId)->value('sku_code');
         $receive = function (int $quantity) use ($poId, $poLineId): array {
             $source = (string) $this->multipart('POST', self::BASE.'/procurement-evidence/staging',
@@ -1979,7 +1980,8 @@ final class ProcurementQuotesMySqlTest extends TestCase
     /** @return array{0:string,1:string,2:string,3:int} */
     public function test_f06_untracked_receipt_writes_the_aggregate_balance_row_and_no_lot(): void
     {
-        [$poId, $poLineId, $skuPublicId] = $this->committedReceivingOrder(4);
+        // Batch-tracked: an untracked SKU is received without a lot, and this read is about lots.
+        [$poId, $poLineId, $skuPublicId] = $this->committedReceivingOrder(4, tracked: true);
         $skuId = (string) DB::table('skus')->where('public_id', $skuPublicId)->value('id');
         // An untracked SKU is counted without a batch. Flipping the fixture after the order is committed is what the
         // receiving path reads at receipt time, and it is the input this check needs: the same receipt body that
