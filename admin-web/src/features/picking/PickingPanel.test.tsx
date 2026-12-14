@@ -675,6 +675,35 @@ it("sends nothing when the validation has no reason or an id that is not one", a
   expect(sent).not.toHaveBeenCalled();
 });
 
+it("does not offer the line's two controls on a pick that is already packed", async () => {
+  await english();
+  server.use(
+    http.get(/\/api\/v1\/admin\/picks(\?.*)?$/, () =>
+      HttpResponse.json(page([pick({ status: "packed" })])),
+    ),
+    http.get("*/api/v1/admin/picks/5", () =>
+      HttpResponse.json(
+        { status: true, message: "", data: detailRow({ status: "packed" }) },
+        { headers: { ETag: '"v2-pick-5-v1"' } },
+      ),
+    ),
+  );
+  render(<PickingPanel access={access} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+  await screen.findByText("Units");
+
+  // The server accepts both on a packed pick and neither leads anywhere: a problem strands the pick, and a give-up
+  // leaves a packed pick that validation still accepts.
+  expect(screen.queryByRole("button", { name: "Record a problem" })).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "Give this line up" }),
+  ).toBeNull();
+  // Validation is the step a packed pick is at, and it is the one offered.
+  expect(
+    screen.getByRole("button", { name: "Validate the pick" }),
+  ).toBeTruthy();
+});
+
 it("says a released hold in words when the allocation is refused", async () => {
   await english();
   await openPick();

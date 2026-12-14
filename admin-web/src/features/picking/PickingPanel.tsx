@@ -178,6 +178,14 @@ export function PickingPanel({
     }
   };
 
+  /**
+   * The states where a line's controls lead somewhere: being picked, and paused with a problem. A packed pick is not
+   * one of them, even though the server still accepts both writes there, because neither can be undone from a packed
+   * pick - the contract finding is in the PR body.
+   */
+  const onBench =
+    detail?.row.status === "picking" || detail?.row.status === "exception";
+
   const canException = access.write_operations.includes("F05-API-004");
   const canReverse = access.write_operations.includes("F05-API-005");
   const canAllocate = access.write_operations.includes("F05-API-006");
@@ -418,41 +426,52 @@ export function PickingPanel({
                 {line.reversal_reason !== null && (
                   <span className="admin-hint">{line.reversal_reason}</span>
                 )}
-                {line.status === "allocated" &&
-                  detail.row.status !== "validated" && (
-                    <>
-                      {canException &&
-                        !detail.row.exceptions.some(
-                          (entry) =>
-                            entry.pick_pack_line_id === line.pick_pack_line_id,
-                        ) && (
-                          <button
-                            type="button"
-                            className="admin-button-secondary"
-                            disabled={busy}
-                            onClick={() => {
-                              setForm({ kind: "exception", line });
-                              setReason("");
-                            }}
-                          >
-                            {t("Record a problem", "سجّل مشكلة")}
-                          </button>
-                        )}
-                      {canReverse && (
+                {/*
+                  A line's two controls are offered while the pick is on the bench - being picked, or paused with a
+                  problem - and not on a packed one. The server accepts both on a packed pick (writeException refuses
+                  only `validated`, writeReversal only a line that is not allocated), and neither leads anywhere there:
+                  a problem recorded on a packed pick strands it, because packing needs `picking` on the pick and on the
+                  order and nothing moves the order back, and a line given up there leaves a packed pick that validation
+                  still accepts. The contract finding is in the PR.
+
+                  A line that already carries a problem is not offered a second one either: the server refuses it by
+                  operation key F05-004:<line id>. The match is the line, not the reservation, because re-allocating
+                  reverses the line and inserts a new one for the same reservation.
+                */}
+                {line.status === "allocated" && onBench && (
+                  <>
+                    {canException &&
+                      !detail.row.exceptions.some(
+                        (entry) =>
+                          entry.pick_pack_line_id === line.pick_pack_line_id,
+                      ) && (
                         <button
                           type="button"
                           className="admin-button-secondary"
                           disabled={busy}
                           onClick={() => {
-                            setForm({ kind: "reversal", line });
+                            setForm({ kind: "exception", line });
                             setReason("");
                           }}
                         >
-                          {t("Give this line up", "تخلَّ عن هذا السطر")}
+                          {t("Record a problem", "سجّل مشكلة")}
                         </button>
                       )}
-                    </>
-                  )}
+                    {canReverse && (
+                      <button
+                        type="button"
+                        className="admin-button-secondary"
+                        disabled={busy}
+                        onClick={() => {
+                          setForm({ kind: "reversal", line });
+                          setReason("");
+                        }}
+                      >
+                        {t("Give this line up", "تخلَّ عن هذا السطر")}
+                      </button>
+                    )}
+                  </>
+                )}
               </li>
             ))}
           </ul>
