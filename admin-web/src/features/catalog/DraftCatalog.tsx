@@ -15,6 +15,7 @@ import { CatalogEvidencePanel } from "./CatalogEvidencePanel";
 import { CatalogPricePanel } from "./CatalogPricePanel";
 import { SkuAxesPanel } from "./SkuAxesPanel";
 import { SkuPublicationPanel } from "./SkuPublicationPanel";
+import { SkuGroupSiblingsPanel } from "./SkuGroupSiblingsPanel";
 
 /**
  * A table wide enough to scroll on a phone, with the edge saying there is more.
@@ -2387,6 +2388,13 @@ export function DraftCatalog({
                     queryKey: ["catalog", scope],
                   });
                 }}
+              />
+            )}
+            {selectedSku && canReadSkuDetail && (
+              <SkuGroupSiblingsPanel
+                key={`group-${scope}:${selectedSku.row.id}`}
+                sku={selectedSku.row}
+                scope={scope}
               />
             )}
           </div>
