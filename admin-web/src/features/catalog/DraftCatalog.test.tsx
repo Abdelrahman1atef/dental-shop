@@ -2445,6 +2445,11 @@ it("creates an SKU once through the shared transport with a strict normalized bo
   fireEvent.change(screen.getByLabelText("Pack variant"), {
     target: { value: "Single" },
   });
+  // The group is a field the schema always had and the form never exposed; it goes out as an id, and an empty
+  // box goes out as null rather than being left out.
+  fireEvent.change(screen.getByLabelText("Product group id"), {
+    target: { value: "12" },
+  });
   const submit = screen.getByRole("button", { name: "Save SKU" });
   fireEvent.click(submit);
   fireEvent.click(submit);
@@ -2462,6 +2467,7 @@ it("creates an SKU once through the shared transport with a strict normalized bo
     description_en: null,
     brand: null,
     shade: null,
+    product_group_id: "12",
     pack_variant: "Single",
     pack_units: null,
     tracking_mode: "batch",

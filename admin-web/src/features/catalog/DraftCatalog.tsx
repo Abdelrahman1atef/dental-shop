@@ -941,6 +941,10 @@ export function DraftCatalog({
       ),
       brand: optionalText("brand", (current as Sku | undefined)?.brand),
       shade: optionalText("shade", (current as Sku | undefined)?.shade),
+      // A group is an id or nothing: an empty box means "not in a group", which is a value the contract takes,
+      // not a field left out.
+      product_group_id:
+        String(data.get("product_group_id") ?? "").trim() || null,
       pack_variant: String(data.get("pack_variant") ?? "").trim(),
       pack_units: number("pack_units"),
       tracking_mode:
@@ -974,6 +978,7 @@ export function DraftCatalog({
             description_en: (latest as Sku).description_en ?? "",
             brand: (latest as Sku).brand ?? "",
             shade: (latest as Sku).shade ?? "",
+            product_group_id: (latest as Sku).product_group_id ?? "",
             pack_variant: (latest as Sku).pack_variant,
             pack_units: (latest as Sku).pack_units?.toString() ?? "",
             tracking_mode: (latest as Sku).tracking_mode,
@@ -2113,6 +2118,16 @@ export function DraftCatalog({
                     selectedSku?.row.id,
                     "shade",
                     selectedSku?.row.shade,
+                  ),
+                )}
+                {textField(
+                  "product_group_id",
+                  tr("Product group id", "معرّف مجموعة المنتج"),
+                  editValue(
+                    "sku",
+                    selectedSku?.row.id,
+                    "product_group_id",
+                    selectedSku?.row.product_group_id,
                   ),
                 )}
                 {textField(
