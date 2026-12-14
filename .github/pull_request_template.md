@@ -37,7 +37,7 @@ If there are no new or changed tests: "no new tests, because ..."
 ## CI result
 
 - The checks that ran, their conclusions, and the full head sha they were read at. Read them from the commit, not from the PR tab.
-- Accepted reds, if any: the check, why it is red, and the name of the person who accepted it. The acceptor must be someone other than the author. A red with no such acceptance is a blocker.
+- Accepted reds, if any: the check, why it is red, and who accepted it: the owner, or the independent reviewer by name, and never the author. A red with no such acceptance is a blocker.
 - If none: "no reds"
 
 ## Visual claims
