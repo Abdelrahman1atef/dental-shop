@@ -2,12 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
 import type { Pagination } from "@/core/api/client";
+import { PickingSeam } from "@/features/picking/PickingSeam";
 import {
   deliveryStates,
   orderStates,
   ordersApi,
   paymentStates,
   type AdminOrder,
+  type AdminOrderDetail,
   type DeliveryState,
   type Order,
   type OrderQuery,
@@ -78,10 +80,13 @@ const deliveryLabels: Record<DeliveryState, [string, string]> = {
  */
 export function OrdersPanel({
   owner,
+  access = { read_operations: [], write_operations: [] },
   id = "orders",
   onAuthorizationFailure,
 }: {
   owner: boolean;
+  /** The session's purchasing grant, which the picking seam reads for F05-API-003. */
+  access?: { read_operations: string[]; write_operations: string[] };
   id?: string;
   onAuthorizationFailure?: () => Promise<unknown>;
 }) {
@@ -109,7 +114,10 @@ export function OrdersPanel({
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(20);
 
-  const [detail, setDetail] = useState<{ row: AdminOrder; etag: string }>();
+  const [detail, setDetail] = useState<{
+    row: AdminOrderDetail;
+    etag: string;
+  }>();
   const [proof, setProof] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const detailRequest = useRef<AbortController | undefined>(undefined);
@@ -226,7 +234,13 @@ export function OrdersPanel({
         current === undefined
           ? current
           : {
-              row: { ...result, customer_id: current.row.customer_id },
+              row: {
+                ...result,
+                customer_id: current.row.customer_id,
+                // A command answers with the buyer's order, which carries no holds. The ones already read stay
+                // until the next open() re-reads them, and the picking seam refuses on its own if one has lapsed.
+                reservations: current.row.reservations,
+              },
               etag: etag ?? current.etag,
             },
       );
@@ -715,6 +729,18 @@ export function OrdersPanel({
               </>
             )}
           </dl>
+
+          <PickingSeam
+            order={detail.row}
+            etag={detail.etag}
+            access={access}
+            onStarted={async () => {
+              // The order moves to `picking` when a pick is created, so the detail is re-read rather than patched
+              // here: the screen shows what the server says, not what the button assumed.
+              await open(detail.row.id);
+            }}
+            onAuthorizationFailure={onAuthorizationFailure}
+          />
 
           <div className="admin-table-wrap">
             <table className="admin-table">
