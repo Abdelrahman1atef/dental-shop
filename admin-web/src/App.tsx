@@ -75,6 +75,10 @@ export default function App() {
               <span aria-hidden="true">▦</span>
               {language === "ar" ? "الطلبات" : "Orders"}
             </a>
+            <a className="admin-nav-item" href="#stock-levels">
+              <span aria-hidden="true">▣</span>
+              {language === "ar" ? "المخزون" : "Stock"}
+            </a>
             <a className="admin-nav-item" href="#storefront-text">
               <span aria-hidden="true">✎</span>
               {language === "ar" ? "نصوص المتجر" : "Storefront text"}

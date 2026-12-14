@@ -3510,6 +3510,19 @@
       "disposition": "controlled",
       "controlledSource": "development/F14_ROLE_PERMISSION_CODES_DELTA_PROPOSED.md",
       "sourceLine": 15
+    },
+    {
+      "operationId": "F06-API-025",
+      "feature": "F06",
+      "method": "GET",
+      "path": "/admin/inventory/stock",
+      "flags": "A; L",
+      "request": "`{search?:s100,page?:uint,per_page?:1..100}`",
+      "response": "`L(SkuStock)` — 200",
+      "guardsAndTraceability": "one row per SKU that has a lot, carrying the totals across its lots computed by the same per-lot arithmetic the lot read states; opaque SKU public ID; receiving-only PERM-08; no cost fields; FR-INV-001; D-F06-SKU-STOCK-01",
+      "disposition": "controlled",
+      "controlledSource": "development/F06_SKU_STOCK_DELTA_PROPOSED.md",
+      "sourceLine": 12
     }
   ]
 }

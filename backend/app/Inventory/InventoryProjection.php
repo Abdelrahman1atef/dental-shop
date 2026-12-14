@@ -49,22 +49,77 @@ final class InventoryProjection
 
     public function lot(object $row): array
     {
-        abort_unless($row->balance_id !== null && (int) $row->released_qty >= 0 && (int) $row->quarantine_qty >= 0
+        abort_unless($row->balance_id !== null, 500);
+        $stock = ['id' => (string) $row->balance_id, 'lot_id' => (string) $row->id] + $this->quantities($row);
+        $stock['version'] = (int) $row->balance_version;
+
+        return ['id' => (string) $row->id, 'sku_id' => (string) $row->public_id, 'internal_code' => $row->internal_code,
+            'manufacturer_lot' => $row->manufacturer_lot, 'expiry_date' => $row->expiry_date,
+            'manufactured_date' => $row->manufactured_date, 'blocked' => (bool) $row->blocked,
+            'block_reason' => $row->block_reason, 'version' => (int) $row->version, 'stock' => $stock];
+    }
+
+    /**
+     * One lot's balance: its buckets, and the two numbers the reads promise from them.
+     *
+     * The only place the arithmetic lives. `lot()` states a lot with it and `skuStock()` sums it over a SKU's
+     * lots, so the total a screen shows cannot drift from the rows it totals. A blocked lot is on the shelf and
+     * not sellable, so it contributes nothing available - the same rule in both reads, because it is the same
+     * function.
+     *
+     * @return array{released_qty:int,quarantine_qty:int,blocked_qty:int,reserved_qty:int,physical_qty:int,available_qty:int}
+     */
+    private function quantities(object $row): array
+    {
+        abort_unless((int) $row->released_qty >= 0 && (int) $row->quarantine_qty >= 0
             && (int) $row->blocked_qty >= 0 && (int) $row->reserved_qty >= 0
             && (int) $row->reserved_qty <= (int) $row->released_qty, 500);
         $released = (int) $row->released_qty;
         $quarantine = (int) $row->quarantine_qty;
         $blocked = (int) $row->blocked_qty;
 
-        return ['id' => (string) $row->id, 'sku_id' => (string) $row->public_id, 'internal_code' => $row->internal_code,
-            'manufacturer_lot' => $row->manufacturer_lot, 'expiry_date' => $row->expiry_date,
-            'manufactured_date' => $row->manufactured_date, 'blocked' => (bool) $row->blocked,
-            'block_reason' => $row->block_reason, 'version' => (int) $row->version,
-            'stock' => ['id' => (string) $row->balance_id, 'lot_id' => (string) $row->id,
-                'released_qty' => $released, 'quarantine_qty' => $quarantine, 'blocked_qty' => $blocked,
-                'reserved_qty' => (int) $row->reserved_qty, 'version' => (int) $row->balance_version,
-                'physical_qty' => $released + $quarantine + $blocked,
-                'available_qty' => (bool) $row->blocked ? 0 : $released - (int) $row->reserved_qty]];
+        return ['released_qty' => $released, 'quarantine_qty' => $quarantine, 'blocked_qty' => $blocked,
+            'reserved_qty' => (int) $row->reserved_qty, 'physical_qty' => $released + $quarantine + $blocked,
+            'available_qty' => (bool) $row->blocked ? 0 : $released - (int) $row->reserved_qty];
+    }
+
+    /**
+     * What each of these SKUs holds across all of its lots.
+     *
+     * The sum of the rows `lot()` states, not a second arithmetic over the same columns: the owner asked what one
+     * SKU holds across its lots, and a screen that added up a page of lots itself would be a second answer to a
+     * question the server already answers. `available_qty` sums because a blocked lot contributes zero to it, so
+     * the total is what can be sold rather than what is on the shelf.
+     *
+     * @param  array<int,string>  $skuIds  the decimal SKU ids on this page
+     * @return array<string,array{lot_count:int,released_qty:int,quarantine_qty:int,blocked_qty:int,reserved_qty:int,physical_qty:int,available_qty:int}>
+     */
+    public function skuStock(array $skuIds): array
+    {
+        $totals = [];
+        foreach ($skuIds as $skuId) {
+            $totals[(string) $skuId] = ['lot_count' => 0, 'released_qty' => 0, 'quarantine_qty' => 0,
+                'blocked_qty' => 0, 'reserved_qty' => 0, 'physical_qty' => 0, 'available_qty' => 0];
+        }
+        if ($totals === []) {
+            return [];
+        }
+        $rows = DB::table('lots as l')->join('stock_balances as b', 'b.lot_id', '=', 'l.id')
+            ->whereIn('l.sku_id', array_map(static fn (string $skuId): string => $skuId, array_keys($totals)))
+            ->orderBy('l.id')
+            ->get(['l.sku_id', 'l.blocked', 'b.released_qty', 'b.quarantine_qty', 'b.blocked_qty', 'b.reserved_qty']);
+        foreach ($rows as $row) {
+            $key = (string) $row->sku_id;
+            if (! isset($totals[$key])) {
+                continue;
+            }
+            $totals[$key]['lot_count']++;
+            foreach ($this->quantities($row) as $name => $quantity) {
+                $totals[$key][$name] += $quantity;
+            }
+        }
+
+        return $totals;
     }
 
     /**

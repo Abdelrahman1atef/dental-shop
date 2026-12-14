@@ -194,6 +194,7 @@ if (config('admin_identity.enabled')) {
         Route::get('inventory/lots', 'lots')->name('F06-API-001');
         Route::get('stock-movements', 'movements')->name('F06-API-003');
         Route::get('inventory/lots/{id}', 'lot')->whereNumber('id')->name('F06-API-002');
+        Route::get('inventory/stock', 'stock')->name('F06-API-025');
         Route::get('receipts', 'receipts')->name('F06-API-004');
         Route::get('receipts/{id}', 'receipt')->whereNumber('id')->name('F06-API-005');
         Route::get('receiving/purchase-orders/{id}', 'purchaseOrder')->whereNumber('id')->name('F06-API-023');

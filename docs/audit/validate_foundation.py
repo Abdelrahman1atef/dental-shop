@@ -36,6 +36,7 @@ DECLARED_DELTAS = {
     "development/F14_TAX_SETTING_PROPOSED.md": "DR-PRC-PAY-001",
     "development/F03_SEQUENCE_06_MANUAL_PAYMENT_PROPOSED.md": "DR-PAY-COD-001",
     "development/F14_ROLE_PERMISSION_CODES_DELTA_PROPOSED.md": "DR-F14-ROLE-CODES-001",
+    "development/F06_SKU_STOCK_DELTA_PROPOSED.md": "DR-F06-SKU-STOCK-001",
 }
 for record in records:
     if "controlledSource" in record:
@@ -53,6 +54,7 @@ for record in records:
             "development/F02_CATALOG_FACETS_CONTROLLED_DELTA_PROPOSED.md",
             "development/F04_BUYER_CANCEL_CONTROLLED_DELTA_PROPOSED.md",
             "development/F14_ROLE_PERMISSION_CODES_DELTA_PROPOSED.md",
+            "development/F06_SKU_STOCK_DELTA_PROPOSED.md",
         }
         overlay = (ROOT / "docs" / record["controlledSource"]).read_text(encoding="utf-8")
         if record["controlledSource"] == "development/IDENTITY-02_DESIGN.md":
