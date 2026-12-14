@@ -3,6 +3,7 @@
 namespace App\Inventory;
 
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /** Shared invariant checked projections for receiving and stock representations. */
@@ -120,9 +121,9 @@ final class InventoryProjection
      * lift. The count is what a screen warns him with, so the two have to be the same query rather than two that
      * agree today.
      *
-     * @return \Illuminate\Support\Collection<int,object>
+     * @return Collection<int,object>
      */
-    public function holdGroup(object $hold): \Illuminate\Support\Collection
+    public function holdGroup(object $hold): Collection
     {
         if ($hold->scope !== 'consignment') {
             return collect([$hold]);
