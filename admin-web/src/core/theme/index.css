@@ -351,7 +351,9 @@ textarea:focus-visible {
   position: sticky;
   inset-inline-start: 0;
   z-index: 1;
-  background: #fff;
+  /* The surface the table sits on, not white: an opaque white cell painted a stripe down the pinned column on the
+     pale page, visible at every width, including where nothing scrolls. */
+  background: var(--ui-background);
 }
 .admin-table th.admin-table-sticky-start {
   z-index: 2;
