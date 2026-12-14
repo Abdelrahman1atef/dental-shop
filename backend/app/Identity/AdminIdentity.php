@@ -217,11 +217,13 @@ final class AdminIdentity
      * Lifting a protective hold, which the owner does himself.
      *
      * His answer of 2026-12-14 (message ingressevent-01M9RSMQGGNVQFXF01GXBJ6FHT) is the authority: no second
-     * person is required, and the audit row says who did it, when and why. `PERM-09` is the permission the
-     * contract names and he already holds it through the QC release grant; the operation is a write, so it is
-     * its own constant rather than part of OWNER_INVENTORY_READ, which is reads only.
+     * person is required, and the audit row says who did it, when and why. The constant names only the operation:
+     * `PERM-09`, the permission the contract names, is already in the owner role through OWNER_QC_RELEASE, and
+     * bootstrap() concatenates rather than deduplicates, so naming it twice would put it in the role row twice.
+     * The operation is a write, so it is its own constant rather than part of OWNER_INVENTORY_READ, which is
+     * reads only.
      */
-    public const OWNER_LOT_UNBLOCK = ['PERM-09', 'F06-API-009'];
+    public const OWNER_LOT_UNBLOCK = ['F06-API-009'];
 
     /**
      * The cost records the reports are built from: shipment costs and operating expenses.
