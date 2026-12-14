@@ -458,13 +458,20 @@ textarea:focus-visible {
   color: var(--ui-secondary);
 }
 .admin-image-confirm {
-  display: inline-flex;
+  display: flex;
+  flex: 1 0 100%;
   flex-wrap: wrap;
   align-items: center;
-  align-self: center;
   gap: 0.4rem 0.6rem;
   color: var(--ui-ink);
   font-size: 0.9rem;
+}
+.admin-image-confirm-text {
+  flex: 1 1 16rem;
+}
+/* The pair that answers the question sits on the same edge as the row's normal controls. */
+.admin-image-confirm .admin-image-actions {
+  margin-inline-start: auto;
 }
 /* A status is a badge, not a word in a sentence: the list is scanned for it. */
 .admin-badge {

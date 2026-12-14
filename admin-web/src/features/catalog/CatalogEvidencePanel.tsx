@@ -142,6 +142,9 @@ export function CatalogEvidencePanel({
   const [confirmUnlink, setConfirmUnlink] = useState<string>();
   // Where focus goes when the control it was on unmounts.
   const imagesListRef = useRef<HTMLUListElement>(null);
+  const confirmButtonRef = useRef<HTMLButtonElement>(null);
+  const removeButtons = useRef(new Map<string, HTMLButtonElement>());
+  const refocusImage = useRef<string | null>(null);
   const [altEn, setAltEn] = useState("");
   const [pending, setPending] = useState<PendingUpload | undefined>(
     priorIntent,
@@ -149,6 +152,9 @@ export function CatalogEvidencePanel({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [authBlocked, setAuthBlocked] = useState(false);
+  // A revalidation that throws leaves the panel blocked with nothing running, so it has its own state and a way back.
+  const [revalidationFailed, setRevalidationFailed] = useState(false);
+  const lastDenial = useRef<ApiError | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string>();
   const evidenceInput = useRef<HTMLInputElement>(null);
   const mediaInput = useRef<HTMLInputElement>(null);
@@ -172,6 +178,19 @@ export function CatalogEvidencePanel({
     },
     [],
   );
+
+  useEffect(() => {
+    if (confirmUnlink) {
+      // The question is the only thing to answer, so focus goes to the answer that removes.
+      confirmButtonRef.current?.focus();
+      return;
+    }
+    const back = refocusImage.current;
+    if (!back) return;
+    refocusImage.current = null;
+    // "Keep it" puts the reader back on the control they answered, not at the top of the card.
+    removeButtons.current.get(back)?.focus();
+  }, [confirmUnlink]);
 
   const authorized = (captured: string, generation: number) =>
     current.current === captured && epoch.current === generation;
@@ -211,6 +230,11 @@ export function CatalogEvidencePanel({
       // Every denied read shares one revalidation: three rows denying at once ask the reader once, not three times.
       if (fenceRef.current) return true;
       fenceRef.current = true;
+      lastDenial.current =
+        error instanceof ApiError
+          ? error
+          : new ApiError("contract", "GET", 403);
+      setRevalidationFailed(false);
       setMessage(
         tr("Access needs to be revalidated.", "يلزم إعادة التحقق من الصلاحية."),
       );
@@ -233,16 +257,43 @@ export function CatalogEvidencePanel({
           // The blocked view hid this notice; the panel is back, so it goes with it.
           setMessage("");
           setAuthBlocked(false);
+        } else if (
+          onAuthorizationFailure &&
+          current.current === context &&
+          epoch.current === fence
+        ) {
+          // It answered, and the answer was that access is still not there: that is a failure to report, not a
+          // revalidation to keep waiting on.
+          setRevalidationFailed(true);
         }
       } catch {
         // A revalidation that throws leaves the panel blocked, but the fence still releases, so a later denial can
         // ask again rather than the panel sitting on this notice for the rest of its life.
+        setRevalidationFailed(true);
       } finally {
         fenceRef.current = false;
       }
       return true;
     }
     return false;
+  };
+  const retryRevalidation = async () => {
+    if (fenceRef.current || !onAuthorizationFailure) return;
+    fenceRef.current = true;
+    setRevalidationFailed(false);
+    try {
+      const valid = await onAuthorizationFailure(
+        lastDenial.current ?? new ApiError("contract", "GET", 403),
+      );
+      if (valid && current.current === context) {
+        setMessage("");
+        setAuthBlocked(false);
+      } else setRevalidationFailed(true);
+    } catch {
+      setRevalidationFailed(true);
+    } finally {
+      fenceRef.current = false;
+    }
   };
   const refresh = async (captured: string, generation: number) => {
     try {
@@ -631,7 +682,25 @@ export function CatalogEvidencePanel({
   };
 
   if (authBlocked)
-    return (
+    return revalidationFailed ? (
+      <section role="status">
+        <p>
+          {tr(
+            "Revalidating access failed. Try again.",
+            "تعذر إعادة التحقق من الصلاحية. حاول مرة أخرى.",
+          )}
+        </p>
+        {onAuthorizationFailure && (
+          <button
+            type="button"
+            className="admin-button-secondary"
+            onClick={() => void retryRevalidation()}
+          >
+            {tr("Try again", "أعد المحاولة")}
+          </button>
+        )}
+      </section>
+    ) : (
       <section role="status">
         {tr(
           "Catalog access is being revalidated.",
@@ -893,58 +962,69 @@ export function CatalogEvidencePanel({
                 {(ar ? image.alt_ar : image.alt_en)?.trim() ||
                   tr("No alternative text", "بلا نص بديل")}
               </span>
-              <span className="admin-image-actions">
-                {/* While the row is asking a question, the preview does not compete with it for the line. */}
-                {previewMedia && confirmUnlink !== image.id && (
-                  <button
-                    type="button"
-                    className="admin-table-action"
-                    onClick={() => void showPreview(image.id)}
-                  >
-                    {tr("Preview", "معاينة")}
-                  </button>
-                )}
-                {unlinkMedia &&
-                  canWrite &&
-                  (confirmUnlink === image.id ? (
-                    <span className="admin-image-confirm">
-                      <span>
-                        {tr(
-                          "This image goes, and the only way back is uploading it again.",
-                          "تُحذف هذه الصورة، والطريقة الوحيدة لإرجاعها هي رفعها من جديد.",
-                        )}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        className="admin-table-action"
-                        onClick={() => {
-                          setConfirmUnlink(undefined);
-                          void startAction("unlink", image.id);
-                          imagesListRef.current?.focus();
-                        }}
-                      >
-                        {tr("Remove it", "احذفها")}
-                      </button>
-                      <button
-                        type="button"
-                        className="admin-table-action"
-                        onClick={() => setConfirmUnlink(undefined)}
-                      >
-                        {tr("Keep it", "أبقها")}
-                      </button>
-                    </span>
-                  ) : (
+              {confirmUnlink === image.id ? (
+                // The question takes the whole row: a long alt text must not squeeze the sentence into a column, and
+                // the pair that answers it sits on the same edge as the row's normal controls.
+                <span className="admin-image-confirm">
+                  <span className="admin-image-confirm-text">
+                    {tr(
+                      "This image goes, and the only way back is uploading it again.",
+                      "تُحذف هذه الصورة، والطريقة الوحيدة لإرجاعها هي رفعها من جديد.",
+                    )}
+                  </span>
+                  <span className="admin-image-actions">
                     <button
                       type="button"
+                      ref={confirmButtonRef}
+                      disabled={busy}
+                      className="admin-table-action"
+                      onClick={() => {
+                        setConfirmUnlink(undefined);
+                        void startAction("unlink", image.id);
+                        imagesListRef.current?.focus();
+                      }}
+                    >
+                      {tr("Remove it", "احذفها")}
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-table-action"
+                      onClick={() => {
+                        refocusImage.current = image.id;
+                        setConfirmUnlink(undefined);
+                      }}
+                    >
+                      {tr("Keep it", "أبقها")}
+                    </button>
+                  </span>
+                </span>
+              ) : (
+                <span className="admin-image-actions">
+                  {previewMedia && (
+                    <button
+                      type="button"
+                      className="admin-table-action"
+                      onClick={() => void showPreview(image.id)}
+                    >
+                      {tr("Preview", "معاينة")}
+                    </button>
+                  )}
+                  {unlinkMedia && canWrite && (
+                    <button
+                      type="button"
+                      ref={(node) => {
+                        if (node) removeButtons.current.set(image.id, node);
+                        else removeButtons.current.delete(image.id);
+                      }}
                       disabled={busy}
                       className="admin-table-action"
                       onClick={() => setConfirmUnlink(image.id)}
                     >
                       {tr("Remove", "حذف")}
                     </button>
-                  ))}
-              </span>
+                  )}
+                </span>
+              )}
             </li>
           ))}
         </ul>
