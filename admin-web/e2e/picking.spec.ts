@@ -30,7 +30,14 @@ const session = (picking: boolean) => ({
     purchasing_access: {
       read_operations: picking ? ["F05-API-001", "F05-API-002"] : [],
       write_operations: picking
-        ? ["F05-API-003", "F05-API-004", "F05-API-005", "F05-API-006"]
+        ? [
+            "F05-API-003",
+            "F05-API-004",
+            "F05-API-005",
+            "F05-API-006",
+            "F05-API-007",
+            "F05-API-008",
+          ]
         : [],
     },
     user: {
@@ -363,7 +370,10 @@ const pickDetail = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-async function openPickOnBench(page: import("@playwright/test").Page) {
+async function openPickOnBench(
+  page: import("@playwright/test").Page,
+  detail: Record<string, unknown> = {},
+) {
   await page.route("**/api/v1/admin/me", (route) =>
     route.fulfill({ json: session(true) }),
   );
@@ -372,7 +382,7 @@ async function openPickOnBench(page: import("@playwright/test").Page) {
   );
   await page.route("**/api/v1/admin/picks/5", (route) =>
     route.fulfill({
-      json: { status: true, message: "", data: pickDetail() },
+      json: { status: true, message: "", data: pickDetail(detail) },
       headers: { ETag: '"v1-pick-5-v1"' },
     }),
   );
@@ -460,4 +470,41 @@ test("the allocation quantity is the person's, not the hold's", async ({
   await expect
     .poll(() => sent)
     .toEqual({ items: [{ reservation_id: "91", quantity: 1 }] });
+});
+
+test("a packed pick is validated with a reason, and the reason is what goes on the wire", async ({
+  page,
+}) => {
+  const panel = await openPickOnBench(page, { status: "packed" });
+  let sent: { reason?: string; evidence_id?: string } | null = null;
+  await page.route("**/api/v1/admin/picks/5/validate", async (route) => {
+    sent = (await route.request().postDataJSON()) as {
+      reason?: string;
+      evidence_id?: string;
+    };
+    await route.fulfill({
+      json: {
+        status: true,
+        message: "",
+        data: pickDetail({ status: "validated" }),
+      },
+      headers: { ETag: '"v2-pick-5-v1"' },
+    });
+  });
+
+  // A packed pick has nothing left to pack, and the step it is at is the one offered.
+  await expect(
+    panel.getByRole("button", { name: /Pack the pick|غلّف التجهيز/ }),
+  ).toHaveCount(0);
+  await panel
+    .getByLabel(/Why it is validated|لماذا تم التحقق/)
+    .fill("Checked against the order");
+  await shoot(page, "picking-validate");
+  await panel
+    .getByRole("button", { name: /Validate the pick|تحقّق من التجهيز/ })
+    .click();
+
+  await expect
+    .poll(() => sent)
+    .toEqual({ reason: "Checked against the order" });
 });

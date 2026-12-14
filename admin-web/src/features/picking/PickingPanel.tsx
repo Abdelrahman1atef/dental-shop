@@ -145,6 +145,8 @@ export function PickingPanel({
   const [reason, setReason] = useState("");
   const [reservationId, setReservationId] = useState("");
   const [quantity, setQuantity] = useState("");
+  const [validationReason, setValidationReason] = useState("");
+  const [evidenceId, setEvidenceId] = useState("");
 
   const applyDetail = (body: PickDetail, etag: string | undefined) => {
     setDetail({ row: body, etag: etag ?? detail?.etag ?? "" });
@@ -152,6 +154,8 @@ export function PickingPanel({
     setReason("");
     setReservationId("");
     setQuantity("");
+    setValidationReason("");
+    setEvidenceId("");
     // The list shows the pick's state, which these commands change, so it is re-read rather than patched.
     void load();
   };
@@ -177,6 +181,8 @@ export function PickingPanel({
   const canException = access.write_operations.includes("F05-API-004");
   const canReverse = access.write_operations.includes("F05-API-005");
   const canAllocate = access.write_operations.includes("F05-API-006");
+  const canPack = access.write_operations.includes("F05-API-007");
+  const canValidate = access.write_operations.includes("F05-API-008");
 
   const submitReason = () => {
     if (detail === null || form === null || form.kind === "allocation") return;
@@ -216,6 +222,40 @@ export function PickingPanel({
       pickingApi.allocate(
         detail.row.id,
         { items: [{ reservation_id: reservationId, quantity: count }] },
+        tag,
+        key,
+      ),
+    );
+  };
+
+  const submitPack = () => {
+    if (detail === null) return;
+    const tag = detail.etag;
+    void command((key) => pickingApi.pack(detail.row.id, tag, key));
+  };
+
+  const submitValidation = () => {
+    if (detail === null) return;
+    const trimmed = validationReason.trim();
+    if (trimmed === "" || trimmed.length > 500) return;
+    // The id is typed by hand, so an id the server could not parse is stopped here with a sentence rather than sent to
+    // be refused: the button stays live so the refusal can be said out loud.
+    if (evidenceId !== "" && !/^[1-9][0-9]{0,19}$/.test(evidenceId)) {
+      setNotice(
+        t(
+          "That is not an id the server would take. An evidence id is a number.",
+          "هذا ليس معرّفًا يقبله الخادم. معرّف الدليل رقم.",
+        ),
+      );
+      return;
+    }
+    const tag = detail.etag;
+    void command((key) =>
+      pickingApi.validate(
+        detail.row.id,
+        evidenceId === ""
+          ? { reason: trimmed }
+          : { reason: trimmed, evidence_id: evidenceId },
         tag,
         key,
       ),
@@ -486,6 +526,62 @@ export function PickingPanel({
                 onClick={() => submitAllocation()}
               >
                 {t("Allocate", "خصّص")}
+              </button>
+            </div>
+          )}
+
+          {canPack && detail.row.status === "picking" && (
+            <div className="admin-field">
+              <p className="admin-hint">
+                {t(
+                  "Packing takes the whole order: every hold has to be allocated in full, and a line with a problem on it has to be given up first. The server refuses the rest, and the order moves to packed.",
+                  "التغليف يشمل الطلب كله: يجب تخصيص كل حجز بالكامل، وأي سطر عليه مشكلة يجب التخلي عنه أولًا. يرفض الخادم غير ذلك، وينتقل الطلب إلى مُغلَّف.",
+                )}
+              </p>
+              <button
+                type="button"
+                className="admin-button"
+                disabled={busy}
+                onClick={() => submitPack()}
+              >
+                {t("Pack the pick", "غلّف التجهيز")}
+              </button>
+            </div>
+          )}
+
+          {canValidate && detail.row.status === "packed" && (
+            <div className="admin-field">
+              <p className="admin-hint">
+                {t(
+                  "Validation is a decision, so it is recorded with a reason. The order stays packed until the handover, which is not on this screen.",
+                  "التحقق قرار، فيُسجَّل بسببه. يبقى الطلب مُغلَّفًا حتى التسليم، وهو ليس على هذه الشاشة.",
+                )}
+              </p>
+              <label htmlFor="picking-validation-reason">
+                {t("Why it is validated", "لماذا تم التحقق")}
+              </label>
+              <input
+                id="picking-validation-reason"
+                value={validationReason}
+                maxLength={500}
+                onChange={(event) => setValidationReason(event.target.value)}
+              />
+              <label htmlFor="picking-evidence">
+                {t("Evidence id (optional)", "معرّف الدليل (اختياري)")}
+              </label>
+              <input
+                id="picking-evidence"
+                value={evidenceId}
+                inputMode="numeric"
+                onChange={(event) => setEvidenceId(event.target.value)}
+              />
+              <button
+                type="button"
+                className="admin-button"
+                disabled={busy || validationReason.trim() === ""}
+                onClick={() => submitValidation()}
+              >
+                {t("Validate the pick", "تحقّق من التجهيز")}
               </button>
             </div>
           )}

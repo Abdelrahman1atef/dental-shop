@@ -149,6 +149,41 @@ export const pickingApi = {
    * carries; the precondition is the *order's* tag, because a pick created against
    * a stale read could allocate holds the buyer has since cancelled.
    */
+  /**
+   * F05-API-007: pack a pick whose every reservation is allocated in full. The body is empty by contract - the server
+   * refuses anything in it - so the client sends nothing it could guess: no lines, no quantities, no totals.
+   */
+  pack: (pickId: string, ifMatch: string, key: string) =>
+    api.mutate(
+      "POST",
+      `/admin/picks/${id.parse(pickId)}/pack`,
+      success(detail),
+      {
+        body: {},
+        ifMatch,
+        idempotencyKey: key,
+      },
+    ),
+  /**
+   * F05-API-008: validation is a decision, so it is recorded with a reason. Evidence is optional in this contract and
+   * is what the dispatch slice will require, so it is passed only when the person gives one.
+   */
+  validate: (
+    pickId: string,
+    input: { reason: string; evidence_id?: string },
+    ifMatch: string,
+    key: string,
+  ) =>
+    api.mutate(
+      "POST",
+      `/admin/picks/${id.parse(pickId)}/validate`,
+      success(detail),
+      {
+        body: input,
+        ifMatch,
+        idempotencyKey: key,
+      },
+    ),
   create: (
     input: {
       order_id: string;
