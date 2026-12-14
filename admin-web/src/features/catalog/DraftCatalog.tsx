@@ -14,6 +14,7 @@ import {
 import { CatalogEvidencePanel } from "./CatalogEvidencePanel";
 import { CatalogPricePanel } from "./CatalogPricePanel";
 import { SkuAxesPanel } from "./SkuAxesPanel";
+import { SkuPublicationPanel } from "./SkuPublicationPanel";
 
 /**
  * A table wide enough to scroll on a phone, with the edge saying there is more.
@@ -86,11 +87,17 @@ export function DraftCatalog({
   scope = "unknown",
   stockRead = false,
   loadAvailability,
+  freshProof = true,
   onAuthorizationFailure,
 }: {
   id?: string;
   access: Access;
   scope?: string;
+  /**
+   * Whether the session still holds a fresh proof. Both publishing steps need one, and the shell owns the clock, so
+   * it is passed in rather than read here.
+   */
+  freshProof?: boolean;
   /** Whether the session also holds the per-SKU stock read (F06-API-025), which is where the quantity comes from. */
   stockRead?: boolean;
   /**
@@ -1598,7 +1605,7 @@ export function DraftCatalog({
                         selectedParentQuery.isError)) ||
                     (!selectedCategory && !!pendingIntent("category"))
                   }
-                  className="rounded bg-blue-700 px-3 py-2 text-white"
+                  className="admin-button"
                 >
                   {tr("Save category", "حفظ الفئة")}
                 </button>
@@ -1950,7 +1957,7 @@ export function DraftCatalog({
                     "حفظ الصنف من الشريط",
                   )}
                   // The pair's own class, so the same action looks the same in both places.
-                  className="rounded bg-blue-700 px-3 py-2 text-white"
+                  className="admin-button"
                 >
                   {tr("Save SKU", "حفظ الصنف")}
                 </button>
@@ -2221,10 +2228,7 @@ export function DraftCatalog({
                       {tr("Reload latest version", "تحميل أحدث نسخة")}
                     </button>
                   )}
-                  <button
-                    disabled={skuSaveDisabled}
-                    className="rounded bg-blue-700 px-3 py-2 text-white"
-                  >
+                  <button disabled={skuSaveDisabled} className="admin-button">
                     {tr("Save SKU", "حفظ الصنف")}
                   </button>
                   {(selectedSku || creating.sku) && (
@@ -2348,6 +2352,25 @@ export function DraftCatalog({
                   } catch (error) {
                     if (isCurrent()) throw error;
                   }
+                }}
+              />
+            )}
+            {selectedSku && canReadSkuDetail && (
+              <SkuPublicationPanel
+                key={`publish-${scope}:${selectedSku.row.id}`}
+                sku={selectedSku.row}
+                etag={selectedSku.etag}
+                access={access}
+                freshProof={freshProof}
+                onAuthorizationFailure={(error) => blockAndRevalidate(error)}
+                onPublished={async (next, tag) => {
+                  // The step's own answer is the new state of the product, so the panel does not need a second read
+                  // to show it; the list is invalidated so the row's badge and counts follow.
+                  setRebasedDraft(undefined);
+                  setSelectedSku({ row: next, etag: tag });
+                  await queryClient.invalidateQueries({
+                    queryKey: ["catalog", scope],
+                  });
                 }}
               />
             )}

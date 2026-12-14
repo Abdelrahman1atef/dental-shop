@@ -235,6 +235,33 @@ export const catalogApi = {
       success(sku),
       { body: { option_values: optionValues }, ifMatch: etag },
     ),
+  /**
+   * F02-API-015: draft to review. The server takes no body here and refuses one, so the call sends none; it still
+   * needs the version tag and an idempotency key, because the operation is both I and V in the contract.
+   */
+  submitReview: (idValue: string, etag: string, key: string) =>
+    api.mutate(
+      "POST",
+      `/admin/skus/${publicSkuId.parse(idValue)}/submit-review`,
+      success(sku),
+      { ifMatch: etag, idempotencyKey: key },
+    ),
+  /**
+   * F02-API-016: review to published. `reason` is the whole DecisionInput the contract asks for; `evidence_id` is
+   * optional and is left out rather than sent as null, which the server reads as a body it does not accept.
+   */
+  publishSku: (
+    idValue: string,
+    body: { reason: string },
+    etag: string,
+    key: string,
+  ) =>
+    api.mutate(
+      "POST",
+      `/admin/skus/${publicSkuId.parse(idValue)}/publish`,
+      success(sku),
+      { body, ifMatch: etag, idempotencyKey: key },
+    ),
   updateCatalogPrice: (
     skuId: string,
     body: { price: string; compare_at_price: string | null; reason?: string },

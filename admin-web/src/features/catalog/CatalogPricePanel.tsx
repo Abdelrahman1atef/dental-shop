@@ -201,7 +201,7 @@ export function CatalogPricePanel({
         <button
           type="submit"
           disabled={busy || !validPrice || !validReason}
-          className="rounded bg-blue-700 px-3 py-2 text-white disabled:opacity-50"
+          className="admin-button"
         >
           {t("Save price", "حفظ السعر")}
         </button>

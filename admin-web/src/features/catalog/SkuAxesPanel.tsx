@@ -213,7 +213,7 @@ export function SkuAxesPanel({
           type="button"
           disabled={busy || !changed || !complete || !unique}
           onClick={() => void save(asValues(rows))}
-          className="rounded bg-blue-700 px-3 py-2 text-white disabled:bg-slate-200 disabled:text-slate-500"
+          className="admin-button"
         >
           {t("Save axes", "حفظ المحاور")}
         </button>

@@ -782,9 +782,7 @@ it("releases the fence when a revalidation throws, so a later denial asks again"
   // The second attempt restored the grant, so the panel is back with the rows.
   await screen.findByText("Image 1");
   expect(revalidations).toBe(2);
-  expect(
-    screen.queryByText("Revalidating access failed. Try again."),
-  ).toBeNull();
+  expect(screen.queryByText("Revalidating access failed.")).toBeNull();
 });
 
 it("says the revalidation failed when it throws, and asks again on request", async () => {
@@ -857,15 +855,17 @@ it("says the revalidation failed when it throws, and asks again on request", asy
     />,
   );
   // Nothing else is in flight, so this string can only come from the throw being reported.
-  await screen.findByText("Revalidating access failed. Try again.");
+  await screen.findByText("Revalidating access failed.");
   expect(screen.queryByText("Catalog access is being revalidated.")).toBeNull();
+  // The failed state holds one control, and it takes focus rather than leaving the reader on the body.
+  expect(document.activeElement).toBe(
+    screen.getByRole("button", { name: "Try again" }),
+  );
   // The failed state offers the way back, and taking it asks once more.
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   await waitFor(() => expect(revalidations).toBe(2));
   await screen.findByText("Image 1");
-  expect(
-    screen.queryByText("Revalidating access failed. Try again."),
-  ).toBeNull();
+  expect(screen.queryByText("Revalidating access failed.")).toBeNull();
 });
 
 it("takes focus into the remove question, and puts it back on the row when the reader keeps it", async () => {
