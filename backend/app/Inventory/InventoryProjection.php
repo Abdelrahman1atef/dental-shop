@@ -3,6 +3,7 @@
 namespace App\Inventory;
 
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /** Shared invariant checked projections for receiving and stock representations. */
@@ -108,7 +109,28 @@ final class InventoryProjection
                 'source_qc_record_id' => (string) $hold->source_qc_record_id,
                 'goods_receipt_id' => (string) $hold->goods_receipt_id, 'scope' => $hold->scope,
                 'reason' => $hold->reason,
-                'created_at' => Carbon::parse($hold->created_at, 'UTC')->format('Y-m-d\TH:i:s.u\Z')])->all();
+                'created_at' => Carbon::parse($hold->created_at, 'UTC')->format('Y-m-d\TH:i:s.u\Z'),
+                'lot_count' => $this->holdGroup($hold)->count()])->all();
+    }
+
+    /**
+     * The holds one hold's group covers: every lot of that receipt for that QC record, or the hold itself.
+     *
+     * This is the one expression of the group rule. The unblock's removal builds its group from this call and the
+     * lot read counts what it returns, so a change here cannot make the read promise a group the press does not
+     * lift. The count is what a screen warns him with, so the two have to be the same query rather than two that
+     * agree today.
+     *
+     * @return Collection<int,object>
+     */
+    public function holdGroup(object $hold): Collection
+    {
+        if ($hold->scope !== 'consignment') {
+            return collect([$hold]);
+        }
+
+        return DB::table('lot_active_holds')->where('goods_receipt_id', (string) $hold->goods_receipt_id)
+            ->where('source_qc_record_id', (string) $hold->source_qc_record_id)->orderBy('lot_id')->get();
     }
 
     public function lotEtag(object $row): string

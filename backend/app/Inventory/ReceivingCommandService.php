@@ -499,10 +499,8 @@ final class ReceivingCommandService
             if ($hold === null) {
                 $this->error(409, 'INVALID_STATE_TRANSITION');
             }
-            $group = $hold->scope === 'consignment'
-                ? DB::table('lot_active_holds')->where('goods_receipt_id', $hold->goods_receipt_id)
-                    ->where('source_qc_record_id', $hold->source_qc_record_id)->orderBy('lot_id')->get()
-                : collect([$hold]);
+            // The same call the lot read counts, so the number it reports and the group this lifts cannot drift.
+            $group = $this->projection->holdGroup($hold);
             $groupByLot = $group->keyBy(fn ($row): string => (string) $row->lot_id);
             $lotIds = $group->pluck('lot_id')->map(fn ($id): string => (string) $id)->unique()->values()->all();
             usort($lotIds, fn (string $a, string $b): int => strlen($a) <=> strlen($b) ?: strcmp($a, $b));

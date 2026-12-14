@@ -1625,11 +1625,17 @@ final class ProcurementQuotesMySqlTest extends TestCase
     {
         [$receiptId, $first, $second] = $this->systemicallyHeldReceipt();
         $this->loginStaff(['PERM-08', 'PERM-09', 'F06-API-001', 'F06-API-002', 'F06-API-009']);
-        $etag = $this->exchange('GET', self::BASE.'/inventory/lots/'.$first['lot_id'])->assertOk()->headers->get('ETag');
+        $lotRead = $this->exchange('GET', self::BASE.'/inventory/lots/'.$first['lot_id'])->assertOk();
+        $etag = $lotRead->headers->get('ETag');
+        // The number the screen warns him with, read before the press.
+        $promised = $lotRead->json('data.active_holds.0.lot_count');
+        self::assertSame(2, $promised);
         $key = (string) Str::uuid();
         $body = ['reason' => 'The supplier cleared the finding in writing.'];
         $lifted = $this->exchange('POST', self::BASE.'/inventory/lots/'.$first['lot_id'].'/unblock', $body,
             ['HTTP_IF_MATCH' => $etag, 'HTTP_IDEMPOTENCY_KEY' => $key])->assertOk();
+        // What the read promised and what the press lifted are one number: the warning depends on it.
+        self::assertSame($promised, $lifted->json('data.hold_group.lot_count'));
 
         // One lot was asked for and the group was lifted: the hold covered every lot of that receipt, so the
         // response says how big the group was rather than letting the caller guess.
@@ -1761,6 +1767,11 @@ final class ProcurementQuotesMySqlTest extends TestCase
         self::assertCount(1, $lifted->json('data.active_holds'));
         self::assertSame('Second finding on the same lot', $lifted->json('data.active_holds.0.reason'));
         self::assertSame('consignment', $lifted->json('data.active_holds.0.scope'));
+        // The hold says how many lots it covers, from the same predicate the removal selects by: this consignment
+        // hold covers both lots of the receipt, so a screen can warn with 2 without reading the receipt.
+        self::assertSame(2, $lifted->json('data.active_holds.0.lot_count'));
+        self::assertSame(2, DB::table('lot_active_holds')->where('goods_receipt_id', $lifted->json('data.active_holds.0.goods_receipt_id'))
+            ->where('source_qc_record_id', $lifted->json('data.active_holds.0.source_qc_record_id'))->count());
         self::assertMatchesRegularExpression('/\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{6}Z\z/',
             (string) $lifted->json('data.active_holds.0.created_at'));
         self::assertSame(1, DB::table('lot_active_holds')->where('lot_id', $first['lot_id'])->count());

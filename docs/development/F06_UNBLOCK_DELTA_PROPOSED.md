@@ -34,3 +34,12 @@ recorded in `docs/governance/approvals/AGENT_DECISION_DR-F06-UNBLOCK-001_2026-12
 
 The per-SKU shelf-life values (DEP-012, Quality + Regulatory + Ops). The comparison is code and is the same call
 release and availability make; the numbers are data Quality enters.
+
+## The lot read's row, amended in the same decision
+
+| Operation | Response | Guard |
+|---|---|---|
+| F06-API-002 `GET /admin/inventory/lots/{id}` | `Lot` — 200 | ... active hold identities each carrying the number of lots the hold covers (`lot_count`, the same predicate the unblock removes by) ... |
+
+The count is added to each entry of `active_holds`, so the size of a group is readable before a release is
+confirmed and comes from the operation's own rule rather than from the screen counting a receipt.

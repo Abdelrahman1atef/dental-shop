@@ -51,6 +51,15 @@ action is.
   one left deadlocks: every lot fails until another lot is lifted first, so a consignment block could never be
   lifted at all. A control nobody can satisfy is not a control.
 
+## Where the group size comes from
+
+The lot read (`F06-API-002`) reports `lot_count` on each active hold, computed by
+`InventoryProjection::holdGroupLotCount`: every lot of that receipt for the consignment scope, one for the lot
+scope, which is the same predicate the removal selects by. The unblock's `hold_group.lot_count` says what one
+request lifted; the per-hold count says what a hold covers before anything is pressed. A screen therefore never
+has to re-derive the rule from a receipt it may not be allowed to read, and a role holding `F06-API-009` without
+`F06-API-005` can still warn with the right number.
+
 ## What this does not decide
 
 The per-SKU shelf-life values. `DEP-012` (S05 line 251, Quality + Regulatory + Ops) stays open and owns the
