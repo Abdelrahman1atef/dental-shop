@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { afterEach, expect, it, vi } from "vitest";
 import { localization } from "@/core/localization";
@@ -309,6 +315,99 @@ it("keeps the same idempotency key when the same step is retried after a failure
   await screen.findByText("Sent for review.");
   expect(keys).toHaveLength(2);
   expect(keys[0]).toBe(keys[1]);
+});
+
+it("says the outcome is unknown on a network failure, and the retry carries the same key", async () => {
+  await localization.changeLanguage("en");
+  const keys: Array<string | null> = [];
+  let attempt = 0;
+  server.use(
+    http.post(`*/api/v1/admin/skus/${ID}/submit-review`, ({ request }) => {
+      keys.push(request.headers.get("Idempotency-Key"));
+      attempt++;
+      if (attempt === 1) return HttpResponse.error();
+      return HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: sku({ publication_status: "review", version: 2 }),
+        },
+        { status: 200, headers: { ETag: `"sku-${ID}-v2"` } },
+      );
+    }),
+  );
+  render(
+    <SkuPublicationPanel
+      sku={sku()}
+      etag={TAG}
+      access={bothSteps}
+      onPublished={async () => undefined}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Send for review" }));
+  // Not "did not complete": the command is idempotent, so the honest answer is that we do not know.
+  await screen.findByText(
+    "Outcome unknown. Retry the same step: it carries the same key, so a repeat cannot publish twice.",
+  );
+  expect(screen.queryByText("The step did not complete.")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Send for review" }));
+  await screen.findByText("Sent for review.");
+  expect(keys).toHaveLength(2);
+  expect(keys[0]).toBe(keys[1]);
+});
+
+it("gives a deleted product its own words, and asks the shell to re-read when a proof is stale", async () => {
+  await localization.changeLanguage("en");
+  server.use(
+    http.post(`*/api/v1/admin/skus/${ID}/submit-review`, () =>
+      HttpResponse.json(
+        { status: false, message: "Missing", code: "NOT_FOUND", data: null },
+        { status: 404 },
+      ),
+    ),
+  );
+  const view = render(
+    <SkuPublicationPanel
+      sku={sku()}
+      etag={TAG}
+      access={bothSteps}
+      onPublished={async () => undefined}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Send for review" }));
+  await screen.findByText(
+    "This product no longer exists. It may have been deleted.",
+  );
+  expect(screen.queryByText("The step did not complete.")).toBeNull();
+  view.unmount();
+
+  server.use(
+    http.post(`*/api/v1/admin/skus/${ID}/submit-review`, () =>
+      HttpResponse.json(
+        {
+          status: false,
+          message: "Verify",
+          code: "MFA_REQUIRED",
+          data: null,
+        },
+        { status: 401 },
+      ),
+    ),
+  );
+  const onAuthorizationFailure = vi.fn(async () => true);
+  render(
+    <SkuPublicationPanel
+      sku={sku()}
+      etag={TAG}
+      access={bothSteps}
+      onPublished={async () => undefined}
+      onAuthorizationFailure={onAuthorizationFailure}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Send for review" }));
+  await screen.findByText("Verify again to continue.");
+  // Words alone left the button enabled; the shell has to re-read the session so the disabled state can appear.
+  await waitFor(() => expect(onAuthorizationFailure).toHaveBeenCalledTimes(1));
 });
 
 it("does not claim the screen is current when the reload after the step fails", async () => {

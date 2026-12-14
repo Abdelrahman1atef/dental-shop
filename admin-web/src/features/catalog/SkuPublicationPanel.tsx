@@ -48,12 +48,15 @@ export function SkuPublicationPanel({
   const canPublish = access.write_operations.includes("F02-API-016");
   const status = sku.publication_status;
   const ready = reason.trim().length > 0 && reason.trim().length <= 500;
+  /**
+   * The one rule for whether a step may run, used by the button's disabled state and by the handler, so the two
+   * cannot disagree: a guard that exists twice is a guard a test can pin in one place while the other is removed.
+   */
+  const mayRun = (step: "review" | "publish") =>
+    freshProof && (step === "review" ? canSubmit : canPublish && ready);
 
   const run = async (step: "review" | "publish") => {
-    if (busy) return;
-    if (step === "review" && !canSubmit) return;
-    if (step === "publish" && (!canPublish || !ready)) return;
-    if (!freshProof) return;
+    if (busy || !mayRun(step)) return;
     setBusy(true);
     setMessage("");
     const edit =
@@ -123,8 +126,17 @@ export function SkuPublicationPanel({
           ),
         );
       } else if (code === "MFA_REQUIRED") {
-        // A verification the reader can perform, not a grant to re-read, so it does not go through the fence.
         setMessage(tr("Verify again to continue.", "أعد التحقق للمتابعة."));
+        // Ask the shell to re-read the session: that is what turns the button into the disabled "Verify again"
+        // state. Words alone left it enabled and repeating the same sentence.
+        if (cause instanceof ApiError) void onAuthorizationFailure?.(cause);
+      } else if (cause instanceof ApiError && cause.status === 404) {
+        setMessage(
+          tr(
+            "This product no longer exists. It may have been deleted.",
+            "هذا الصنف لم يعد موجودًا. ربما حُذف.",
+          ),
+        );
       } else if (cause instanceof ApiError && cause.status === 403) {
         setMessage(
           tr(
@@ -134,6 +146,21 @@ export function SkuPublicationPanel({
         );
         // The grant may have been revoked mid-session: let the shell re-read it, the way the evidence card does.
         if (cause instanceof ApiError) void onAuthorizationFailure?.(cause);
+      } else if (
+        cause instanceof ApiError &&
+        (cause.kind === "network" ||
+          cause.kind === "timeout" ||
+          (cause.kind === "http" &&
+            (cause.status === 429 || cause.status === 503)))
+      ) {
+        // The same ambiguous set the read retry uses. The step may have landed: the panel keeps its key, so
+        // retrying sends the identical request and the server answers a repeat rather than publishing twice.
+        setMessage(
+          tr(
+            "Outcome unknown. Retry the same step: it carries the same key, so a repeat cannot publish twice.",
+            "النتيجة غير معروفة. أعد المحاولة بالخطوة نفسها: الطلب يحمل المفتاح نفسه، فلا يمكن أن ينشر مرتين.",
+          ),
+        );
       } else {
         setMessage(tr("The step did not complete.", "لم تكتمل الخطوة."));
       }
@@ -206,7 +233,7 @@ export function SkuPublicationPanel({
         <button
           type="button"
           className="admin-button"
-          disabled={busy || !freshProof}
+          disabled={busy || !mayRun("review")}
           onClick={() => void run("review")}
         >
           {tr("Send for review", "أرسل للمراجعة")}
@@ -216,7 +243,7 @@ export function SkuPublicationPanel({
         <button
           type="button"
           className="admin-button"
-          disabled={busy || !freshProof || !canPublish || !ready}
+          disabled={busy || !mayRun("publish")}
           onClick={() => void run("publish")}
         >
           {tr("Publish", "أنشر")}
