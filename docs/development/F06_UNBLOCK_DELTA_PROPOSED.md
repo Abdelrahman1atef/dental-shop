@@ -24,6 +24,9 @@ recorded in `docs/governance/approvals/AGENT_DECISION_DR-F06-UNBLOCK-001_2026-12
   where the action is rather than on a list he has to go and read.
 - **The guard states the group scope and the destination.** The quantity returns to quarantine, never to released:
   lifting a hold says the stock is no longer suspect, not that it is saleable.
+- **The evidence clause is stated.** A supplied `evidence_id` must be a QC inspection record, and staging one
+  requires `F06-API-007`'s grant because that is the operation that produces it. The unblock reads the document
+  it is handed; it does not let a role granted only `F06-API-009` attach one.
 - **Nothing else moves.** The input stays `DecisionInput`, the flags stay `A; I,V,G`, the permission stays
   `PERM-09`, and DEP-012 keeps its hold on the per-SKU threshold values.
 
