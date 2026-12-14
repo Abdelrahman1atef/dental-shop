@@ -2,7 +2,11 @@ import { useCallback, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
-import { identityApi, type SecurityReview } from "./identityApi";
+import {
+  identityApi,
+  type AuditEvent,
+  type SecurityReview,
+} from "./identityApi";
 
 /**
  * The daily security review: record today's, read back what was recorded, and close one.
@@ -25,7 +29,36 @@ export function SecurityReviewPanel({
     [ar],
   );
 
+  // The status is an enum on the wire and words on the screen: "escalated" alone reads as a fact
+  // about the alert, not as "this one is waiting for you".
+  const statusWord = useCallback(
+    (status: string) =>
+      status === "open"
+        ? t("Open", "مفتوحة")
+        : status === "completed"
+          ? t("Completed", "مكتملة")
+          : t("Escalated", "مصعّدة"),
+    [t],
+  );
+
+  // Times are written the way a person writes them. An ISO string with fractional seconds on a
+  // card about a security alert is the leak this screen exists to remove, not a detail.
+  const stamp = useCallback(
+    (value: string, dateOnly = false) => {
+      const date = new Date(value.length === 10 ? `${value}T00:00:00` : value);
+      if (Number.isNaN(date.getTime())) return value;
+      return new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", {
+        dateStyle: "medium",
+        ...(dateOnly ? {} : { timeStyle: "short" as const }),
+      }).format(date);
+    },
+    [ar],
+  );
+
   const [reviews, setReviews] = useState<SecurityReview[] | null>(null);
+  // The entries he is reviewing, so the suspicious event is chosen from what happened rather than
+  // typed in as a number. Only the events this session may read come back, which is the server's call.
+  const [events, setEvents] = useState<AuditEvent[] | null>(null);
   const [shown, setShown] = useState({ page: 0, total: 0, more: false });
   const [status, setStatus] = useState("all");
   const [detail, setDetail] = useState<{
@@ -121,6 +154,22 @@ export function SecurityReviewPanel({
       await failure(cause, [
         "The reviews could not be loaded.",
         "تعذر تحميل المراجعات.",
+      ]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function loadEvents() {
+    setBusy(true);
+    setError(null);
+    try {
+      const { body } = await identityApi.audit(1);
+      setEvents(body.data);
+    } catch (cause) {
+      await failure(cause, [
+        "The audit entries could not be loaded.",
+        "تعذر تحميل سجلات التدقيق.",
       ]);
     } finally {
       setBusy(false);
@@ -256,7 +305,7 @@ export function SecurityReviewPanel({
         )}
       </p>
 
-      <label>
+      <label className="admin-field">
         {t("Status", "الحالة")}
         <select
           value={status}
@@ -289,7 +338,8 @@ export function SecurityReviewPanel({
         <ul>
           {reviews.map((review) => (
             <li key={review.id}>
-              <span dir="ltr">{review.review_date}</span> {review.status}
+              <span>{stamp(review.review_date, true)}</span>{" "}
+              {statusWord(review.status)}
               <button
                 type="button"
                 disabled={busy}
@@ -313,7 +363,7 @@ export function SecurityReviewPanel({
       )}
 
       <form onSubmit={(submit) => void record(submit)} className="grid gap-2">
-        <label>
+        <label className="admin-field">
           {t("Review date", "تاريخ المراجعة")}
           <input
             type="date"
@@ -323,7 +373,7 @@ export function SecurityReviewPanel({
             onChange={(change) => setDate(change.target.value)}
           />
         </label>
-        <label>
+        <label className="admin-field">
           {t("Notes", "ملاحظات")}
           <textarea
             value={notes}
@@ -332,7 +382,46 @@ export function SecurityReviewPanel({
             onChange={(change) => setNotes(change.target.value)}
           />
         </label>
-        <label>
+        <button type="button" disabled={busy} onClick={() => void loadEvents()}>
+          {t("Show the recent entries", "اعرض السجلات الأخيرة")}
+        </button>
+        {events !== null && (
+          <fieldset>
+            <legend>
+              {t(
+                "Pick the suspicious event (optional)",
+                "اختر الحدث المشتبه (اختياري)",
+              )}
+            </legend>
+            {events.length === 0 && (
+              <p>
+                {t(
+                  "No entries are readable from this session.",
+                  "لا توجد سجلات يمكن قراءتها من هذه الجلسة.",
+                )}
+              </p>
+            )}
+            <ul>
+              {events.map((event) => (
+                <li key={event.id}>
+                  <label className="admin-choice">
+                    <input
+                      type="radio"
+                      name="suspicious-event"
+                      value={event.id}
+                      checked={eventId === event.id}
+                      disabled={busy}
+                      onChange={() => setEventId(event.id)}
+                    />
+                    <span dir="ltr">{event.event_type}</span>{" "}
+                    <span dir="ltr">{stamp(event.occurred_at)}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </fieldset>
+        )}
+        <label className="admin-field">
           {t("Suspicious event id (optional)", "معرّف الحدث المشتبه (اختياري)")}
           <input
             value={eventId}
@@ -354,34 +443,56 @@ export function SecurityReviewPanel({
         >
           <h3 className="admin-section-title">
             {t("Security review", "المراجعة الأمنية")}{" "}
-            <span dir="ltr">{detail.review.review_date}</span>
+            <span>{stamp(detail.review.review_date, true)}</span>
           </h3>
           <dl className="grid gap-1">
             <dt>{t("Status", "الحالة")}</dt>
-            <dd>{detail.review.status}</dd>
+            <dd>{statusWord(detail.review.status)}</dd>
             <dt>{t("Notes", "ملاحظات")}</dt>
             <dd>{detail.review.notes ?? "—"}</dd>
             <dt>{t("Suspicious event", "الحدث المشتبه")}</dt>
-            <dd dir="ltr">{detail.review.suspicious_event_id ?? "—"}</dd>
+            <dd>
+              {detail.review.suspicious_event === null ? (
+                "—"
+              ) : (
+                // One box per field, each its own line. Siblings in a shared line break at their
+                // own hyphens, which is what put the type inside the timestamp.
+                <span className="admin-stack">
+                  <span className="admin-token">
+                    {detail.review.suspicious_event.event_type}
+                  </span>
+                  <span className="admin-token" dir="ltr">
+                    {stamp(detail.review.suspicious_event.occurred_at)}
+                  </span>
+                  <span className="admin-token" dir="ltr">
+                    {`#${detail.review.suspicious_event.id}`}
+                  </span>
+                </span>
+              )}
+            </dd>
             <dt>{t("Completed", "أُكملت")}</dt>
-            <dd dir="ltr">{detail.review.completed_at ?? "—"}</dd>
+            <dd>
+              {detail.review.completed_at === null
+                ? "—"
+                : stamp(detail.review.completed_at)}
+            </dd>
           </dl>
 
           {detail.review.escalation !== null && (
             <div role="status">
               <p>
-                {t(
-                  "Escalated to you, and recorded as queued.",
-                  "صُعّدت إليك، ومسجّلة كقيد الانتظار.",
-                )}
+                {detail.review.escalation.delivery_state === "queued"
+                  ? t(
+                      "Escalated to you, and not sent: delivery is recorded and waiting, because there is no notification transport yet. This screen is the record, and you are its only recipient.",
+                      "صُعّدت إليك ولم تُرسل: الإرسال مسجّل وبانتظار، فلا توجد وسيلة إشعار بعد. هذه الشاشة هي السجل، وأنت مستقبلها الوحيد.",
+                    )
+                  : detail.review.escalation.delivery_state === "delivered"
+                    ? t("Escalated to you, and sent.", "صُعّدت إليك وأُرسلت.")
+                    : t(
+                        "Escalated to you. Delivery is recorded, and this screen is the record.",
+                        "صُعّدت إليك. الإرسال مسجّل، وهذه الشاشة هي السجل.",
+                      )}
               </p>
-              <p>
-                {t(
-                  "Alerts are recorded but not delivered yet: there is no notification transport, so nothing has been sent anywhere. This screen is the record, and you are its only recipient.",
-                  "التنبيهات تُسجّل ولا تُرسل بعد: لا توجد وسيلة إشعار، لذا لم يُرسل شيء إلى أي جهة. هذه الشاشة هي السجل، وأنت مستقبلها الوحيد.",
-                )}
-              </p>
-              <p dir="ltr">{detail.review.escalation.delivery_state}</p>
             </div>
           )}
 
@@ -393,7 +504,7 @@ export function SecurityReviewPanel({
               }}
               className="grid gap-2"
             >
-              <label>
+              <label className="admin-field">
                 {t("Closing notes", "ملاحظات الإغلاق")}
                 <textarea
                   value={completion}
