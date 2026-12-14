@@ -432,7 +432,9 @@ final class F04AdminOrderMySqlTest extends MySqlSuiteTestCase
     {
         $orderId = $this->order();
         $this->hold($orderId);
-        $this->login(['PERM-F04-ORDER-READ', 'F04-API-010'], true);
+        // A staff session, not the owner: bootstrap() grants the owner every order code, so an owner session cannot
+        // be refused this read however short the list above is.
+        $this->login(['PERM-F04-ORDER-READ', 'F04-API-010'], false);
 
         // The field is added after the authorization the controller already applies, so a refused caller gets the
         // refusal and nothing else: the projection cannot widen what a grant does not reach.
