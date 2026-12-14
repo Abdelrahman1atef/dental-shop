@@ -61,6 +61,11 @@ Two edges of that machine, written down because the implementation found them by
   would then refuse with the order already stranded. Validation therefore runs the same completeness check packing
   runs, and refuses with `INVALID_STATE_TRANSITION` when it fails.
 
+  That check comes before the evidence check, which changes a precedence: a packed pick that is no longer complete
+  with an unstaged `evidence_id` now answers `409 INVALID_STATE_TRANSITION` where it used to answer
+  `422 VALIDATION_ERROR`. Deliberate - the state of the pick is the larger fact, and a 422 would send the caller to
+  fix an input when the pick itself is wrong.
+
 ## The tables this needs
 
 | Table | Shape | Why |

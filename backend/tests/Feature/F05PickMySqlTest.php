@@ -334,6 +334,34 @@ final class F05PickMySqlTest extends MySqlSuiteTestCase
         self::assertSame(2, DB::table('audit_events')->where('event_type', 'picking.pick_packed')->count());
     }
 
+    public function test_pack_refuses_every_order_state_that_is_not_picking_or_packed(): void
+    {
+        [$orderId, $reservationId, $orderVersion] = $this->order(3);
+        $pick = $this->create($orderId, [['reservation_id' => $reservationId, 'quantity' => 3]], $orderVersion);
+        $pickId = $pick['body']['data']['id'];
+
+        // The pick is complete, so only the order's state can refuse it. These are every value of the schema's enum
+        // except the two the guard accepts, which is what stops a future widening of that list from passing quietly.
+        $refused = ['created', 'awaiting_payment', 'confirmed', 'handed_to_carrier', 'delivered', 'cancelled',
+            'return_to_sender', 'return_in_progress', 'closed', 'exception'];
+        foreach ($refused as $state) {
+            DB::table('orders')->where('id', $orderId)->update(['order_state' => $state]);
+            try {
+                app(PickCommandService::class)->pack(['pick_id' => $pickId], $pick['etag'],
+                    (string) Str::uuid(), $this->ownerId, '');
+                self::fail('An order in '.$state.' must not pack.');
+            } catch (HttpResponseException|HttpExceptionInterface $refusal) {
+                self::assertInstanceOf(HttpResponseException::class, $refusal, $state);
+                self::assertSame(409, $refusal->getResponse()->getStatusCode(), $state);
+                self::assertSame('INVALID_STATE_TRANSITION',
+                    $refusal->getResponse()->getData(true)['code'] ?? null, $state);
+            }
+        }
+        // Nothing was written by any of them: the pick is where it started.
+        self::assertSame('picking', DB::table('picks')->where('id', $pickId)->value('status'));
+        self::assertSame(0, DB::table('audit_events')->where('event_type', 'picking.pick_packed')->count());
+    }
+
     public function test_validation_refuses_a_packed_pick_whose_line_was_given_up(): void
     {
         [$orderId, $reservationId, $orderVersion] = $this->order(3);
