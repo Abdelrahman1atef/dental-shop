@@ -138,13 +138,13 @@ export function IdentityPanel() {
                 staff_recovery: false,
                 staff_security_management: false,
               },
+              // A stale fresh proof is not a lost grant. Blanking the write operations here made a
+              // verification step read as a permission the reader does not have: the row's Edit vanished and
+              // the panels showed no control at all. The grants stay as the server returned them and the
+              // panels disable on the proof instead, so the screen says "verify again" rather than nothing.
               catalog_draft_access: mfaExpired
                 ? { read_operations: [], write_operations: [] }
-                : {
-                    read_operations:
-                      response.catalog_draft_access.read_operations,
-                    write_operations: [],
-                  },
+                : response.catalog_draft_access,
               purchasing_access: mfaExpired
                 ? { read_operations: [], write_operations: [] }
                 : response.purchasing_access,
@@ -545,6 +545,11 @@ export function IdentityPanel() {
   );
   const password = t("Password", "كلمة المرور");
   const proof = t("Authenticator code", "رمز تطبيق المصادقة");
+  // The shell owns the clock: a panel cannot read a session's expiry for itself, so the fact is computed once
+  // here and passed down as one flag.
+  const freshProof =
+    !!session?.fresh_mfa_expires_at &&
+    Date.parse(session.fresh_mfa_expires_at) > Date.now();
 
   return (
     <section
@@ -1267,14 +1272,36 @@ export function IdentityPanel() {
               panel(<AuditEventsPanel onAuthorizationFailure={refresh} />)}
             {session.owner_security_access.security_review &&
               panel(<SecurityReviewPanel onAuthorizationFailure={refresh} />)}
+            {session.stage === "active" &&
+              session.mfa_verified &&
+              !freshProof &&
+              panel(
+                <section role="status" aria-label={t("Proof", "التحقق")}>
+                  <p>
+                    {t(
+                      "Your verification has expired, so the catalogue is read-only: saving, uploading, pricing and publishing wait until you verify again.",
+                      "انتهت صلاحية التحقق، فأصبح الكتالوج للقراءة فقط: الحفظ والرفع والتسعير والنشر تنتظر حتى تتحقق مرة أخرى.",
+                    )}
+                  </p>
+                  {action(
+                    t("Verify again", "تحقق مرة أخرى"),
+                    async () => {
+                      const { body } = await identityApi.challenge();
+                      return () =>
+                        setChallenge({
+                          value: body.data.challenge_id,
+                          expires: body.data.expires_at,
+                        });
+                    },
+                    false,
+                  )}
+                </section>,
+              )}
             {session.stage === "active" && session.mfa_verified && (
               <DraftCatalog
                 id="catalog-drafts"
                 access={session.catalog_draft_access}
-                freshProof={
-                  !!session.fresh_mfa_expires_at &&
-                  Date.parse(session.fresh_mfa_expires_at) > Date.now()
-                }
+                freshProof={freshProof}
                 scope={`${session.user.id}:${session.session_context}`}
                 stockRead={
                   session.purchasing_access.receiving_access?.read_operations.includes(

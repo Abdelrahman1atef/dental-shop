@@ -104,6 +104,7 @@ export function CatalogEvidencePanel({
   scope,
   onUpdated,
   onAuthorizationFailure,
+  freshProof = true,
 }: {
   sku: Sku;
   etag: string;
@@ -111,6 +112,7 @@ export function CatalogEvidencePanel({
   scope: string;
   onUpdated: () => Promise<void>;
   onAuthorizationFailure?: (error: ApiError) => Promise<boolean>;
+  freshProof?: boolean;
 }) {
   const { i18n } = useTranslation();
   const ar = i18n.resolvedLanguage !== "en";
@@ -132,7 +134,9 @@ export function CatalogEvidencePanel({
   const attachEvidence = access.write_operations.includes("F02-API-018");
   const writeMedia = access.write_operations.includes("F02-API-020");
   const unlinkMedia = access.write_operations.includes("F02-API-021");
-  const canWrite = sku.publication_status === "draft";
+  // A stale fresh proof is not a missing grant: the server still returns the write operations, and this panel
+  // says so by disabling the controls instead of removing them.
+  const canWrite = sku.publication_status === "draft" && freshProof;
   const [evidenceFile, setEvidenceFile] = useState<File>();
   const [mediaFile, setMediaFile] = useState<File>();
   const [sourceLabel, setSourceLabel] = useState("");
@@ -230,9 +234,8 @@ export function CatalogEvidencePanel({
   const denied = async (error: unknown) => {
     if (
       error instanceof ApiError &&
-      (error.status === 401 ||
-        error.status === 403 ||
-        error.code === "MFA_REQUIRED")
+      (error.status === 401 || error.status === 403) &&
+      error.code !== "MFA_REQUIRED"
     ) {
       // Every denied read shares one revalidation: three rows denying at once ask the reader once, not three times.
       if (fenceRef.current) return true;

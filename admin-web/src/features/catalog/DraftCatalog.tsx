@@ -2279,6 +2279,7 @@ export function DraftCatalog({
                 etag={selectedSku.etag}
                 access={access}
                 scope={scope}
+                freshProof={freshProof}
                 onAuthorizationFailure={(error) => blockAndRevalidate(error)}
                 onUpdated={async () => {
                   const currentId = selectedSkuRef.current?.row.id;
