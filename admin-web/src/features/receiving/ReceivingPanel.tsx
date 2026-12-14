@@ -492,14 +492,19 @@ export function ReceivingPanel({
     const holds = detail.body.data.active_holds ?? [];
     const hold = holds[0];
     if (hold === undefined) {
-      showError(new Error("This lot is not held."));
+      // showError reads only an ApiError code, so a plain Error would reach the screen as the generic failure
+      // sentence. The reason the button was withheld is the whole message here, so it is set directly.
+      setNotice(t("This lot is not held.", "هذه الدفعة غير محجوزة."));
       return;
     }
     let lotCount = 1;
     if (hold.scope === "consignment") {
       if (!accessRef.current.read_operations.includes("F06-API-005")) {
-        showError(
-          new Error("The receipt this hold covers cannot be read from here."),
+        setNotice(
+          t(
+            "The receipt this hold covers cannot be read from here, so the number of lots it covers is unknown and nothing has been lifted.",
+            "لا يمكن قراءة الإيصال الذي يشمله هذا الحجز من هنا، لذا عدد الدفعات غير معروف ولم يُرفع أي حجز.",
+          ),
         );
         return;
       }
@@ -510,8 +515,11 @@ export function ReceivingPanel({
           .filter((id): id is string => id !== null),
       ).size;
       if (lotCount === 0) {
-        showError(
-          new Error("The receipt this hold covers has no lots to count."),
+        setNotice(
+          t(
+            "The receipt this hold covers has no lots to count, so nothing has been lifted.",
+            "الإيصال الذي يشمله هذا الحجز لا يحتوي دفعات، ولم يُرفع أي حجز.",
+          ),
         );
         return;
       }

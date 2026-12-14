@@ -1236,6 +1236,53 @@ it("warns how many lots a consignment hold covers before it lifts anything", asy
   ]);
 });
 
+it("says why it will not offer the release when the group size cannot be known", async () => {
+  await english();
+  const posted: string[] = [];
+  server.use(
+    http.get("*/api/v1/admin/inventory/lots", () =>
+      HttpResponse.json(ledgerPage([heldLot])),
+    ),
+    http.get("*/api/v1/admin/inventory/lots/31", () =>
+      HttpResponse.json(
+        { status: true, message: "", data: heldLot },
+        { headers: { ETag: '"v3-s4-lot-31-inventory-v1"' } },
+      ),
+    ),
+    http.post("*/api/v1/admin/inventory/lots/31/unblock", ({ request }) => {
+      posted.push(request.url);
+      return HttpResponse.json({ status: true, message: "", data: heldLot });
+    }),
+  );
+  render(
+    <ReceivingPanel
+      scope="staff:session"
+      access={{
+        // The unblock is granted and the receipt read is not, so the group size cannot be known.
+        read_operations: ["F06-API-001", "F06-API-002"],
+        write_operations: ["F06-API-009"],
+      }}
+    />,
+  );
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: /LOT-SYNTHETIC-31/ }),
+  );
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Release the hold" }),
+  );
+
+  // The sentence names the reason the release is withheld, not the panel's generic failure line.
+  expect(
+    await screen.findByText(/cannot be read from here, so the number of lots/),
+  ).toBeTruthy();
+  expect(screen.queryByText(/The request failed/)).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "Confirm the release" }),
+  ).toBeNull();
+  expect(posted).toEqual([]);
+});
+
 it("offers no release to a session without the unblock code", async () => {
   await english();
   server.use(
