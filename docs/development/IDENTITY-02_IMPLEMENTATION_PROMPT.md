@@ -1,5 +1,7 @@
 # Implementation Prompt — IDENTITY-02
 
+> **Superseded workflow note:** this document predates the owner's 2026-12-11 and 2026-12-12 workflow decisions, see the [2026-12-12 register entry](../governance/foundation-registers.md#controlled-override--2026-12-12--pull-request-review-workflow). Its instructions to work or push directly on main, or to avoid branches and pull requests, do not apply: every change goes through a branch and a reviewed pull request. The text below is unchanged as a record of how the task was run.
+
 Implement **IDENTITY-02 — Admin Authentication & MFA Design** from the
 [final design](IDENTITY-02_DESIGN.md) after integrated design approval is
 recorded. The user permits implementation and verification with isolated

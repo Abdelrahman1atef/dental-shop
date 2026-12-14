@@ -18,4 +18,4 @@
 - Remaining blockers and known limitations
 - Acceptance pending independent review
 
-Use this template when the owner explicitly requests a pull request. The default flow is a branch, a green CI run, then a merge to main with the branch deleted; the merge records the CI result.
+Every change goes through a pull request using this template. The flow is a task branch, a green CI run, independent review, then merge by the person the owner has authorized; nothing is pushed to or merged into main without that review.

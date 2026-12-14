@@ -21,7 +21,7 @@ Work on one branch per phase and deliver it as a pull request under the [approve
 1. In the intended owner or organization account on GitHub, check for a private repository named `dental-shop`. If absent, create `dental-shop` with visibility **Private** and keep the repository empty (leave README, license and gitignore initialization unchecked).
 2. Provide the HTTPS repository URL without credentials, grant the active GitHub account access if necessary, and explicitly approve the staged initial commit and initial push to `main`. The two approvals can be given together.
 3. Verify the repository is private and confirm its branches before adding `origin`. If the remote already contains commits, reconcile the branch plan before synchronization. Use the authenticated GitHub CLI or secure Git credential helper.
-4. For subsequent tasks, work on `main`, run checks, review the diff and secret scan, update evidence, commit and push. Record local results and CI disposition for that SHA under the Local-first Testing policy. Privately authorize the reviewer's GitHub access and stop for independent review before the next task. Use a branch or PR only if explicitly requested by the owner.
+4. For subsequent tasks, work on a task branch, run checks, review the diff and secret scan, update evidence, commit and push the branch, and open a pull request. Record local results and CI disposition for that SHA under the Local-first Testing policy. Privately authorize the reviewer's GitHub access and stop for independent review; merge only after review. Never push directly to `main`.
 
 ### Flutter checkout
 
