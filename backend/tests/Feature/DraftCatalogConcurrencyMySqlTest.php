@@ -10,9 +10,9 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpKernel\Exception\HttpException;
-use Tests\TestCase;
+use Tests\MySqlCatalogSuiteTestCase;
 
-final class DraftCatalogConcurrencyMySqlTest extends TestCase
+final class DraftCatalogConcurrencyMySqlTest extends MySqlCatalogSuiteTestCase
 {
     private const BASE = '/api/v1/admin';
 
@@ -78,7 +78,7 @@ final class DraftCatalogConcurrencyMySqlTest extends TestCase
         $ownerIds = $this->cleanupApplies() ? $this->ownerIds() : [];
         try {
             if ($ownerIds !== []) {
-                $objectKeys = DB::table('document_evidence')->whereIn('id', $this->evidenceIds)->pluck('storage_key')->all();
+                $objectKeys = DB::table('document_evidence')->whereIn('id', $this->ownedEvidenceIds($ownerIds))->pluck('storage_key')->all();
                 DB::transaction(function () use ($ownerIds): void {
                     $this->deleteOwnedRows($ownerIds);
                 });
@@ -118,6 +118,31 @@ final class DraftCatalogConcurrencyMySqlTest extends TestCase
         }
     }
 
+    /**
+     * The evidence rows this test wrote, whether or not the test read their ids back.
+     *
+     * The races run in child processes. A child can commit an evidence row under the owner this
+     * test bootstrapped while the id never reaches $evidenceIds - the losing side of a race, or a
+     * winner whose body the test does not parse - and that row then holds the owner down when the
+     * cleanup deletes it: document_evidence_ibfk_1 refuses `delete from admin_users`. Every row the
+     * test writes carries its owner in provided_by_admin_id, so the owner is the key that finds
+     * them all, and no other test's row can be reached from it.
+     *
+     * @param  list<int>  $ownerIds
+     * @return list<string>
+     */
+    private function ownedEvidenceIds(array $ownerIds): array
+    {
+        $ids = $this->evidenceIds;
+        if ($ownerIds !== []) {
+            foreach (DB::table('document_evidence')->whereIn('provided_by_admin_id', $ownerIds)->pluck('id')->all() as $id) {
+                $ids[] = (string) $id;
+            }
+        }
+
+        return array_values(array_unique($ids));
+    }
+
     /** The cleanup only has a schema to work on under the profile this class runs in. */
     private function cleanupApplies(): bool
     {
@@ -145,9 +170,10 @@ final class DraftCatalogConcurrencyMySqlTest extends TestCase
      */
     private function deleteOwnedRows(array $ownerIds): void
     {
-        if ($this->evidenceIds !== []) {
-            DB::table('product_documents')->whereIn('document_id', $this->evidenceIds)->delete();
-            DB::table('document_evidence')->whereIn('id', $this->evidenceIds)->delete();
+        $evidenceIds = $this->ownedEvidenceIds($ownerIds);
+        if ($evidenceIds !== []) {
+            DB::table('product_documents')->whereIn('document_id', $evidenceIds)->delete();
+            DB::table('document_evidence')->whereIn('id', $evidenceIds)->delete();
         }
         if ($this->categoryIds !== []) {
             $ownedSkuIds = DB::table('skus')->whereIn('category_id', $this->categoryIds)->pluck('id')->all();

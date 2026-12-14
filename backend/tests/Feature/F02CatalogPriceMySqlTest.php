@@ -7,9 +7,9 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
-use Tests\TestCase;
+use Tests\MySqlCatalogSuiteTestCase;
 
-final class F02CatalogPriceMySqlTest extends TestCase
+final class F02CatalogPriceMySqlTest extends MySqlCatalogSuiteTestCase
 {
     private const BASE = '/api/v1/admin';
 

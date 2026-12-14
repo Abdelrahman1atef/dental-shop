@@ -15,7 +15,7 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\Group;
 use ReflectionClass;
-use Tests\TestCase;
+use Tests\MySqlCatalogSuiteTestCase;
 
 /**
  * The storefront text (F14-API-041/042) and the customer read (F03-API-010)
@@ -24,7 +24,7 @@ use Tests\TestCase;
  * The rule under test is the owner's: the customer reads his words, an option
  * with no destination is absent rather than broken, and nothing is computed.
  */
-final class F03StorefrontTextMySqlTest extends TestCase
+final class F03StorefrontTextMySqlTest extends MySqlCatalogSuiteTestCase
 {
     private const BASE = '/api/v1/admin';
 

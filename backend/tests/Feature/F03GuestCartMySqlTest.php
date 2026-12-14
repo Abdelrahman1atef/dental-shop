@@ -12,7 +12,7 @@ use Illuminate\Testing\TestResponse;
 use Mockery;
 use Symfony\Component\HttpFoundation\Cookie;
 use Tests\Support\FakeDevSignIn;
-use Tests\TestCase;
+use Tests\MySqlCatalogSuiteTestCase;
 
 /**
  * The cart before there is an account, and what happens to it when one appears.
@@ -22,7 +22,7 @@ use Tests\TestCase;
  * into the customer's cart exactly once, carrying the price the visitor saw,
  * which is what BR-011 and FR-ORD-007 are about.
  */
-final class F03GuestCartMySqlTest extends TestCase
+final class F03GuestCartMySqlTest extends MySqlCatalogSuiteTestCase
 {
     private const BASE = '/api/v1';
 

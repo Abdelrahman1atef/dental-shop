@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\Group;
-use Tests\TestCase;
+use Tests\MySqlCatalogSuiteTestCase;
 
 /**
  * Delivery coverage (F14-API-039/040) and the customer's delivery areas
@@ -19,7 +19,7 @@ use Tests\TestCase;
  * The rule under test is the owner's: a place we have not opened is absent for
  * the customer, not shown disabled, and unreachable by API.
  */
-final class F03DeliveryCoverageMySqlTest extends TestCase
+final class F03DeliveryCoverageMySqlTest extends MySqlCatalogSuiteTestCase
 {
     private const BASE = '/api/v1/admin';
 

@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\Group;
-use Tests\TestCase;
+use Tests\MySqlCatalogSuiteTestCase;
 
 /**
  * Sequence 5 bundle drafts (F10-API-008..011) against the isolated MySQL 8.4
@@ -19,7 +19,7 @@ use Tests\TestCase;
  * and DG-04 owns activation, so these tests hold the refusal as hard as they
  * hold the happy path.
  */
-final class F10BundleMySqlTest extends TestCase
+final class F10BundleMySqlTest extends MySqlCatalogSuiteTestCase
 {
     private const BASE = '/api/v1/admin';
 

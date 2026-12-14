@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\Group;
-use Tests\TestCase;
+use Tests\MySqlCatalogSuiteTestCase;
 
 /**
  * The owner's order reads (F04-API-010/011) against the isolated MySQL 8.4
@@ -19,7 +19,7 @@ use Tests\TestCase;
  * These are reads only: the list filters on the axes the index row names, and the
  * detail carries the version as an ETag so a later command can be guarded.
  */
-final class F04AdminOrderMySqlTest extends TestCase
+final class F04AdminOrderMySqlTest extends MySqlCatalogSuiteTestCase
 {
     private const BASE = '/api/v1/admin';
 

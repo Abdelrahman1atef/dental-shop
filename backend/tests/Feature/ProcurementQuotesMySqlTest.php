@@ -14,9 +14,9 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
-use Tests\TestCase;
+use Tests\MySqlCatalogSuiteTestCase;
 
-final class ProcurementQuotesMySqlTest extends TestCase
+final class ProcurementQuotesMySqlTest extends MySqlCatalogSuiteTestCase
 {
     private const BASE = '/api/v1/admin';
 

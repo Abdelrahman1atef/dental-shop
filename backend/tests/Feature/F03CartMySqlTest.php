@@ -10,7 +10,7 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Mockery;
 use PHPUnit\Framework\Attributes\Group;
-use Tests\TestCase;
+use Tests\MySqlCatalogSuiteTestCase;
 
 /**
  * The cart (F03-API-001 to 004) against the isolated MySQL 8.4 profile.
@@ -19,7 +19,7 @@ use Tests\TestCase;
  * customer, absolute quantities, a version tag on every write, and the price the
  * buyer actually saw kept so a change needs their assent (BR-011, FR-ORD-007).
  */
-final class F03CartMySqlTest extends TestCase
+final class F03CartMySqlTest extends MySqlCatalogSuiteTestCase
 {
     private string $handle;
 

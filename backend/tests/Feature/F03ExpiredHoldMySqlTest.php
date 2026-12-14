@@ -7,7 +7,7 @@ use App\Orders\ExpiredHoldRelease;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Tests\TestCase;
+use Tests\MySqlCatalogSuiteTestCase;
 
 /**
  * The sweep that lets a hold lapse, against the isolated MySQL profile.
@@ -16,7 +16,7 @@ use Tests\TestCase;
  * has passed, nothing is paid and nothing claims to be, and no verification is pending. Everything here is about the
  * difference between those two sentences.
  */
-final class F03ExpiredHoldMySqlTest extends TestCase
+final class F03ExpiredHoldMySqlTest extends MySqlCatalogSuiteTestCase
 {
     private string $customerId = '';
 

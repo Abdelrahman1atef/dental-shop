@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
-use Tests\TestCase;
+use Tests\MySqlCatalogSuiteTestCase;
 
 /**
  * F02-API-013 and F02-API-014 carry the option axes, not just the flat SKU.
@@ -18,7 +18,7 @@ use Tests\TestCase;
  * accepted set (the unknown-field guard turns the request into a 422) or leaves
  * the projection (the response assertions fail).
  */
-final class F02AdminSkuOptionAxesMySqlTest extends TestCase
+final class F02AdminSkuOptionAxesMySqlTest extends MySqlCatalogSuiteTestCase
 {
     private const BASE = '/api/v1/admin';
 
