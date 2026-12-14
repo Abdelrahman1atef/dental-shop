@@ -145,6 +145,8 @@ export function PickingPanel({
   const [reason, setReason] = useState("");
   const [reservationId, setReservationId] = useState("");
   const [quantity, setQuantity] = useState("");
+  const [validationReason, setValidationReason] = useState("");
+  const [evidenceId, setEvidenceId] = useState("");
 
   const applyDetail = (body: PickDetail, etag: string | undefined) => {
     setDetail({ row: body, etag: etag ?? detail?.etag ?? "" });
@@ -152,6 +154,8 @@ export function PickingPanel({
     setReason("");
     setReservationId("");
     setQuantity("");
+    setValidationReason("");
+    setEvidenceId("");
     // The list shows the pick's state, which these commands change, so it is re-read rather than patched.
     void load();
   };
@@ -174,9 +178,19 @@ export function PickingPanel({
     }
   };
 
+  /**
+   * The states where a line's controls lead somewhere: being picked, and paused with a problem. A packed pick is not
+   * one of them, even though the server still accepts both writes there, because neither can be undone from a packed
+   * pick - the contract finding is in the PR body.
+   */
+  const onBench =
+    detail?.row.status === "picking" || detail?.row.status === "exception";
+
   const canException = access.write_operations.includes("F05-API-004");
   const canReverse = access.write_operations.includes("F05-API-005");
   const canAllocate = access.write_operations.includes("F05-API-006");
+  const canPack = access.write_operations.includes("F05-API-007");
+  const canValidate = access.write_operations.includes("F05-API-008");
 
   const submitReason = () => {
     if (detail === null || form === null || form.kind === "allocation") return;
@@ -216,6 +230,40 @@ export function PickingPanel({
       pickingApi.allocate(
         detail.row.id,
         { items: [{ reservation_id: reservationId, quantity: count }] },
+        tag,
+        key,
+      ),
+    );
+  };
+
+  const submitPack = () => {
+    if (detail === null) return;
+    const tag = detail.etag;
+    void command((key) => pickingApi.pack(detail.row.id, tag, key));
+  };
+
+  const submitValidation = () => {
+    if (detail === null) return;
+    const trimmed = validationReason.trim();
+    if (trimmed === "" || trimmed.length > 500) return;
+    // The id is typed by hand, so an id the server could not parse is stopped here with a sentence rather than sent to
+    // be refused: the button stays live so the refusal can be said out loud.
+    if (evidenceId !== "" && !/^[1-9][0-9]{0,19}$/.test(evidenceId)) {
+      setNotice(
+        t(
+          "That is not an id the server would take. An evidence id is a number.",
+          "هذا ليس معرّفًا يقبله الخادم. معرّف الدليل رقم.",
+        ),
+      );
+      return;
+    }
+    const tag = detail.etag;
+    void command((key) =>
+      pickingApi.validate(
+        detail.row.id,
+        evidenceId === ""
+          ? { reason: trimmed }
+          : { reason: trimmed, evidence_id: evidenceId },
         tag,
         key,
       ),
@@ -378,41 +426,52 @@ export function PickingPanel({
                 {line.reversal_reason !== null && (
                   <span className="admin-hint">{line.reversal_reason}</span>
                 )}
-                {line.status === "allocated" &&
-                  detail.row.status !== "validated" && (
-                    <>
-                      {canException &&
-                        !detail.row.exceptions.some(
-                          (entry) =>
-                            entry.pick_pack_line_id === line.pick_pack_line_id,
-                        ) && (
-                          <button
-                            type="button"
-                            className="admin-button-secondary"
-                            disabled={busy}
-                            onClick={() => {
-                              setForm({ kind: "exception", line });
-                              setReason("");
-                            }}
-                          >
-                            {t("Record a problem", "سجّل مشكلة")}
-                          </button>
-                        )}
-                      {canReverse && (
+                {/*
+                  A line's two controls are offered while the pick is on the bench - being picked, or paused with a
+                  problem - and not on a packed one. The server accepts both on a packed pick (writeException refuses
+                  only `validated`, writeReversal only a line that is not allocated), and neither leads anywhere there:
+                  a problem recorded on a packed pick strands it, because packing needs `picking` on the pick and on the
+                  order and nothing moves the order back, and a line given up there leaves a packed pick that validation
+                  still accepts. The contract finding is in the PR.
+
+                  A line that already carries a problem is not offered a second one either: the server refuses it by
+                  operation key F05-004:<line id>. The match is the line, not the reservation, because re-allocating
+                  reverses the line and inserts a new one for the same reservation.
+                */}
+                {line.status === "allocated" && onBench && (
+                  <>
+                    {canException &&
+                      !detail.row.exceptions.some(
+                        (entry) =>
+                          entry.pick_pack_line_id === line.pick_pack_line_id,
+                      ) && (
                         <button
                           type="button"
                           className="admin-button-secondary"
                           disabled={busy}
                           onClick={() => {
-                            setForm({ kind: "reversal", line });
+                            setForm({ kind: "exception", line });
                             setReason("");
                           }}
                         >
-                          {t("Give this line up", "تخلَّ عن هذا السطر")}
+                          {t("Record a problem", "سجّل مشكلة")}
                         </button>
                       )}
-                    </>
-                  )}
+                    {canReverse && (
+                      <button
+                        type="button"
+                        className="admin-button-secondary"
+                        disabled={busy}
+                        onClick={() => {
+                          setForm({ kind: "reversal", line });
+                          setReason("");
+                        }}
+                      >
+                        {t("Give this line up", "تخلَّ عن هذا السطر")}
+                      </button>
+                    )}
+                  </>
+                )}
               </li>
             ))}
           </ul>
@@ -452,7 +511,7 @@ export function PickingPanel({
             </div>
           )}
 
-          {canAllocate && detail.row.status !== "validated" && (
+          {canAllocate && onBench && (
             <div className="admin-field">
               <span>
                 {t("Allocate a hold to this pick", "خصّص حجزًا لهذا التجهيز")}
@@ -486,6 +545,62 @@ export function PickingPanel({
                 onClick={() => submitAllocation()}
               >
                 {t("Allocate", "خصّص")}
+              </button>
+            </div>
+          )}
+
+          {canPack && detail.row.status === "picking" && (
+            <div className="admin-field">
+              <p className="admin-hint">
+                {t(
+                  "Packing takes the whole order. Every hold has to be allocated in full, and a line with a problem on it has to be given up first. The server refuses anything else.",
+                  "التغليف يشمل الطلب كله. كل حجز يجب أن يكون مخصصًا بالكامل، وأي سطر عليه مشكلة يجب التخلي عنه أولًا. يرفض الخادم غير ذلك.",
+                )}
+              </p>
+              <button
+                type="button"
+                className="admin-button"
+                disabled={busy}
+                onClick={() => submitPack()}
+              >
+                {t("Pack the pick", "غلّف التجهيز")}
+              </button>
+            </div>
+          )}
+
+          {canValidate && detail.row.status === "packed" && (
+            <div className="admin-field">
+              <p className="admin-hint">
+                {t(
+                  "Validation is a decision, so it is recorded with a reason. The order stays packed after it. The handover is not on this screen.",
+                  "التحقق قرار يُسجَّل بسببه. بعد التحقق يبقى الطلب مُغلَّفًا. التسليم ليس على هذه الشاشة.",
+                )}
+              </p>
+              <label htmlFor="picking-validation-reason">
+                {t("Why it is validated", "لماذا تم التحقق")}
+              </label>
+              <input
+                id="picking-validation-reason"
+                value={validationReason}
+                maxLength={500}
+                onChange={(event) => setValidationReason(event.target.value)}
+              />
+              <label htmlFor="picking-evidence">
+                {t("Evidence id (optional)", "معرّف الدليل (اختياري)")}
+              </label>
+              <input
+                id="picking-evidence"
+                value={evidenceId}
+                inputMode="numeric"
+                onChange={(event) => setEvidenceId(event.target.value)}
+              />
+              <button
+                type="button"
+                className="admin-button"
+                disabled={busy || validationReason.trim() === ""}
+                onClick={() => submitValidation()}
+              >
+                {t("Validate the pick", "تحقّق من التجهيز")}
               </button>
             </div>
           )}
