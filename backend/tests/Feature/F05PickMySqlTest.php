@@ -301,6 +301,92 @@ final class F05PickMySqlTest extends MySqlSuiteTestCase
      * @param  list<array{reservation_id: string, quantity: int}>  $items
      * @return array{body: array, status: int, etag: string, location: string}
      */
+    public function test_a_pick_paused_after_packing_can_be_packed_again(): void
+    {
+        [$orderId, $reservationId, $orderVersion] = $this->order(3);
+        $pick = $this->create($orderId, [['reservation_id' => $reservationId, 'quantity' => 3]], $orderVersion);
+        $pickId = $pick['body']['data']['id'];
+
+        $packed = app(PickCommandService::class)->pack(['pick_id' => $pickId], $pick['etag'],
+            (string) Str::uuid(), $this->ownerId, '');
+        self::assertSame(200, $packed['status']);
+        self::assertSame('packed', $packed['body']['data']['status']);
+        self::assertSame('packed', DB::table('orders')->where('id', $orderId)->value('order_state'));
+
+        // A problem recorded on a packed pick pauses it and leaves the order packed. Without the widened guard the
+        // order could never be packed again: never packed, never validated, never dispatched.
+        $paused = app(PickCommandService::class)->recordException(['pick_id' => $pickId, 'reservation_id' => $reservationId,
+            'reason' => 'box damaged', 'evidence_id' => null], $packed['etag'], (string) Str::uuid(), $this->ownerId, '');
+        self::assertSame('exception', $paused['body']['data']['status']);
+        $lifted = app(PickCommandService::class)->reverse(['pick_id' => $pickId,
+            'pick_pack_line_id' => $pick['body']['data']['lines'][0]['pick_pack_line_id'], 'reason' => 'wrong box',
+            'evidence_id' => null], $paused['etag'], (string) Str::uuid(), $this->ownerId, '');
+        self::assertSame('picking', $lifted['body']['data']['status']);
+
+        $reallocated = app(PickCommandService::class)->allocate(['pick_id' => $pickId,
+            'items' => [['reservation_id' => $reservationId, 'quantity' => 3]]], $lifted['etag'],
+            (string) Str::uuid(), $this->ownerId, '');
+        $again = app(PickCommandService::class)->pack(['pick_id' => $pickId], $reallocated['etag'],
+            (string) Str::uuid(), $this->ownerId, '');
+
+        self::assertSame(200, $again['status']);
+        self::assertSame('packed', $again['body']['data']['status']);
+        self::assertSame(2, DB::table('audit_events')->where('event_type', 'picking.pick_packed')->count());
+    }
+
+    public function test_pack_refuses_every_order_state_that_is_not_picking_or_packed(): void
+    {
+        [$orderId, $reservationId, $orderVersion] = $this->order(3);
+        $pick = $this->create($orderId, [['reservation_id' => $reservationId, 'quantity' => 3]], $orderVersion);
+        $pickId = $pick['body']['data']['id'];
+
+        // The pick is complete, so only the order's state can refuse it. These are every value of the schema's enum
+        // except the two the guard accepts, which is what stops a future widening of that list from passing quietly.
+        $refused = ['created', 'awaiting_payment', 'confirmed', 'handed_to_carrier', 'delivered', 'cancelled',
+            'return_to_sender', 'return_in_progress', 'closed', 'exception'];
+        foreach ($refused as $state) {
+            DB::table('orders')->where('id', $orderId)->update(['order_state' => $state]);
+            try {
+                app(PickCommandService::class)->pack(['pick_id' => $pickId], $pick['etag'],
+                    (string) Str::uuid(), $this->ownerId, '');
+                self::fail('An order in '.$state.' must not pack.');
+            } catch (HttpResponseException|HttpExceptionInterface $refusal) {
+                self::assertInstanceOf(HttpResponseException::class, $refusal, $state);
+                self::assertSame(409, $refusal->getResponse()->getStatusCode(), $state);
+                self::assertSame('INVALID_STATE_TRANSITION',
+                    $refusal->getResponse()->getData(true)['code'] ?? null, $state);
+            }
+        }
+        // Nothing was written by any of them: the pick is where it started.
+        self::assertSame('picking', DB::table('picks')->where('id', $pickId)->value('status'));
+        self::assertSame(0, DB::table('audit_events')->where('event_type', 'picking.pick_packed')->count());
+    }
+
+    public function test_validation_refuses_a_packed_pick_whose_line_was_given_up(): void
+    {
+        [$orderId, $reservationId, $orderVersion] = $this->order(3);
+        $pick = $this->create($orderId, [['reservation_id' => $reservationId, 'quantity' => 3]], $orderVersion);
+        $pickId = $pick['body']['data']['id'];
+        $packed = app(PickCommandService::class)->pack(['pick_id' => $pickId], $pick['etag'],
+            (string) Str::uuid(), $this->ownerId, '');
+        $givenUp = app(PickCommandService::class)->reverse(['pick_id' => $pickId,
+            'pick_pack_line_id' => $pick['body']['data']['lines'][0]['pick_pack_line_id'], 'reason' => 'wrong box',
+            'evidence_id' => null], $packed['etag'], (string) Str::uuid(), $this->ownerId, '');
+        self::assertSame('packed', $givenUp['body']['data']['status']);
+
+        // A packed pick that has since lost its allocation is not complete, and validating it would hand dispatch a
+        // pick whose quantities do not match its holds.
+        try {
+            app(PickCommandService::class)->validatePick(['pick_id' => $pickId, 'reason' => 'checked',
+                'evidence_id' => null], $givenUp['etag'], (string) Str::uuid(), $this->ownerId, '');
+            self::fail('A packed pick without its allocation must not validate.');
+        } catch (HttpResponseException|HttpExceptionInterface $refusal) {
+            self::assertInstanceOf(HttpResponseException::class, $refusal);
+            self::assertSame('INVALID_STATE_TRANSITION', $refusal->getResponse()->getData(true)['code'] ?? null);
+        }
+        self::assertSame('packed', DB::table('picks')->where('id', $pickId)->value('status'));
+    }
+
     private function create(string $orderId, array $items, int $orderVersion, ?string $key = null): array
     {
         return app(PickCommandService::class)->create(['order_id' => $orderId, 'items' => $items],

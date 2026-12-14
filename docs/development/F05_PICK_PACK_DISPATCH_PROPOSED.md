@@ -48,6 +48,24 @@ of the pick revision rather than a shop-level state: the order moves to `packed`
 through `F05-API-008`, and `F05-API-009` requires a pick at `validated` before it will hand anything over. Written down
 because a reader will look for an order state that does not exist.
 
+### Re-packing after a pause, and what validation re-checks
+
+Two edges of that machine, written down because the implementation found them by walking into them:
+
+- `F05-API-007` accepts an order whose state is already `packed` when its pick has returned to `picking`. A problem
+  recorded on a packed pick pauses the pick and leaves the order packed, and the only way out of a pause is a reversal
+  or a re-allocation, which returns the pick to `picking`. Refusing the second pack there would make the pause a
+  one-way door: never packed again, never validated, never dispatched. Every other order state is still refused.
+- `F05-API-008` re-checks what `F05-API-007` checked. A packed pick whose line was given up afterwards is no longer
+  complete, and validating it would hand `F05-API-009` a pick whose quantities do not match its holds, which dispatch
+  would then refuse with the order already stranded. Validation therefore runs the same completeness check packing
+  runs, and refuses with `INVALID_STATE_TRANSITION` when it fails.
+
+  That check comes before the evidence check, which changes a precedence: a packed pick that is no longer complete
+  with an unstaged `evidence_id` now answers `409 INVALID_STATE_TRANSITION` where it used to answer
+  `422 VALIDATION_ERROR`. Deliberate - the state of the pick is the larger fact, and a 422 would send the caller to
+  fix an input when the pick itself is wrong.
+
 ## The tables this needs
 
 | Table | Shape | Why |
@@ -147,7 +165,7 @@ how two screens end up telling the owner different things about one state:
 |---|---|---|
 | `HOLD_EXPIRED` | 409 | a reservation the order needs is `released` rather than `held`, which means the sweep already gave the stock back |
 | `ALLOCATION_EXCEEDED` | 409 | a pick line whose quantity is above what its reservation still has, or whose lot is not the reservation's |
-| `INVALID_STATE_TRANSITION` | 409 | a second pick for an order that has one, a pick that is not `validated` when dispatch needs it, a handover that is not the whole order, a packed or validated move from a state that does not allow it |
+| `INVALID_STATE_TRANSITION` | 409 | a second pick for an order that has one, a pick that is not `validated` when dispatch needs it, a handover that is not the whole order, a packed or validated move from a state that does not allow it, a pack of an order that is neither `picking` nor `packed`, and a validation of a packed pick that is no longer complete |
 | `VALIDATION_ERROR` | 422 | a missing or unstaged `evidence_id`, and a body that does not parse |
 
 `412` for an ETag conflict and `404` for anything out of scope stay as they are everywhere else in the repo.
