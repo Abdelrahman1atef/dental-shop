@@ -1749,7 +1749,7 @@ final class ProcurementQuotesMySqlTest extends TestCase
 
         $etag = $this->exchange('GET', self::BASE.'/inventory/lots/'.$first['lot_id'])->assertOk()->headers->get('ETag');
         $lifted = $this->exchange('POST', self::BASE.'/inventory/lots/'.$first['lot_id'].'/unblock',
-            ['reason' => 'The first finding was the supplier's paperwork.'],
+            ['reason' => 'The first finding was the supplier paperwork.'],
             ['HTTP_IF_MATCH' => $etag, 'HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertOk();
 
         // The survivor still holds the lot: it stays blocked, keeps its own reason, and nothing moved.
