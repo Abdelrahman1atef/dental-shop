@@ -44,9 +44,19 @@ test("the owner's content panel renders, at both widths", async ({ page }) => {
   console.log(
     `admin sign-in cookies: ${cookies.map((cookie) => `${cookie.name} secure=${cookie.secure} sameSite=${cookie.sameSite} path=${cookie.path}`).join(", ") || "none"}`,
   );
+  // The admin app's session read is /api/v1/admin/me, which the first version of this listener did not match,
+  // so the log showed cookies and no session line and could not say whether the session or the read was at fault.
+  // The content read is logged with its status for the same reason: the panel renders nothing until it has a
+  // draft, so "element not found" is the symptom and this line is the cause.
   page.on("response", (response) => {
-    if (/\/api\/v1\/(me|admin\/auth)/.test(response.url())) {
-      console.log(`admin session read: ${response.status()} ${response.url()}`);
+    const url = response.url();
+    if (/\/api\/v1\/(admin\/me|me|admin\/auth)/.test(url)) {
+      console.log(`admin session read: ${response.status()} ${url}`);
+    }
+    if (url.includes("/api/v1/admin/settings/storefront-text")) {
+      console.log(
+        `storefront content read: ${response.status()} ${response.request().method()} ${url}`,
+      );
     }
   });
 
