@@ -988,3 +988,216 @@ it("hides the display-name form and the role list without their grants", async (
   ).toBeNull();
   expect(screen.queryByRole("button", { name: "List roles" })).toBeNull();
 });
+const staleFreshProofSession = () => {
+  const base = catalogSession();
+  return {
+    ...base,
+    // The fresh proof is the one that expires on a timer; the MFA itself is still good.
+    fresh_mfa_expires_at: "2020-01-01T00:00:00Z",
+    catalog_draft_access: {
+      ...base.catalog_draft_access,
+      // The price form is behind its own grant, so it has to be in the fixture for the disabled state to show.
+      write_operations: [
+        ...base.catalog_draft_access.write_operations,
+        "F02-API-031",
+      ],
+    },
+  };
+};
+
+const expiredMfaSession = () => ({
+  ...catalogSession(),
+  mfa_expires_at: "2020-01-01T00:00:00Z",
+  fresh_mfa_expires_at: "2020-01-01T00:00:00Z",
+});
+
+function draftHandlers() {
+  return [
+    ...catalogListHandlers(() =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [catalogSku],
+        pagination: catalogPagination,
+      }),
+    ),
+    http.get(`*/api/v1/admin/skus/${catalogSku.id}`, () =>
+      HttpResponse.json(
+        { status: true, message: "", data: catalogSku },
+        { headers: { ETag: `"sku-${catalogSku.id}-v1"` } },
+      ),
+    ),
+  ];
+}
+
+it("keeps the draft's write grants and names what waiting costs when only the fresh proof expired", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  Object.defineProperty(document, "cookie", {
+    configurable: true,
+    value: "__Host-dental-admin-csrf=csrf-fixture",
+  });
+  server.use(
+    http.get("*/api/v1/admin/me", () =>
+      catalogSuccess(staleFreshProofSession()),
+    ),
+    ...draftHandlers(),
+  );
+  renderCatalogIdentity();
+  await screen.findByText("Owner 8801");
+  await screen.findByText(/IDENTITY-STAGE-B/);
+  // The grant is still there, so the row still offers its way in, but it opens a read-only panel and says so.
+  expect(screen.getByRole("button", { name: "View" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+  const banner = await screen.findByRole("status");
+  expect(banner.textContent).toContain("read-only");
+  expect(banner.textContent).toContain("wait");
+  expect(
+    within(banner).getByRole("button", { name: "Verify again" }),
+  ).toBeTruthy();
+});
+
+it("closes the catalogue to the verification stage when the MFA itself expired", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  Object.defineProperty(document, "cookie", {
+    configurable: true,
+    value: "__Host-dental-admin-csrf=csrf-fixture",
+  });
+  server.use(
+    http.get("*/api/v1/admin/me", () => catalogSuccess(expiredMfaSession())),
+    ...draftHandlers(),
+  );
+  renderCatalogIdentity();
+  await screen.findByText("Owner 8801");
+  // An expired MFA is not the read-only state: the session drops back to the verification stage, so the
+  // catalogue is gone rather than disabled, and the banner has nothing to explain.
+  await screen.findByRole("button", { name: /verification/i });
+  expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.queryByText(/IDENTITY-STAGE-B/)).toBeNull();
+});
+
+it("disables a write under a stale proof instead of fencing it", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  Object.defineProperty(document, "cookie", {
+    configurable: true,
+    value: "__Host-dental-admin-csrf=csrf-fixture",
+  });
+  server.use(
+    http.get("*/api/v1/admin/me", () =>
+      catalogSuccess(staleFreshProofSession()),
+    ),
+    ...draftHandlers(),
+  );
+  renderCatalogIdentity();
+  await screen.findByText("Owner 8801");
+  await screen.findByText(/IDENTITY-STAGE-B/);
+  fireEvent.click(screen.getByRole("button", { name: "View" }));
+  const upload = await screen.findByRole("button", { name: "Upload image" });
+  expect((upload as HTMLButtonElement).disabled).toBe(true);
+  // The price form is a write too, and it is the one the reader is most likely to reach for first. A valid
+  // price is typed in so the only thing that can still disable the save is the stale proof.
+  fireEvent.change(screen.getByLabelText("New price"), {
+    target: { value: "100.00" },
+  });
+  expect(
+    (screen.getByRole("button", { name: "Save price" }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+  // The reason sits next to the controls it disables, not only in the banner a screen away.
+  expect(screen.getByText(/Verification expired, so this price/)).toBeTruthy();
+  // The axes panel is the third write surface; it gets the same flag and the same guard as the price form.
+  fireEvent.click(screen.getByRole("button", { name: "Add an axis" }));
+  for (const [label, value] of [
+    ["option_code 0", "SHADE"],
+    ["option_name_ar 0", "الدرجة"],
+    ["option_name_en 0", "Shade"],
+    ["value_ar 0", "A2"],
+    ["value_en 0", "A2"],
+  ] as const) {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  }
+  expect(
+    (screen.getByRole("button", { name: "Save axes" }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+  expect(screen.getByText(/axes cannot be saved/)).toBeTruthy();
+  const saveSku = screen.getAllByRole("button", { name: /^Save SKU/ });
+  expect(saveSku.length).toBeGreaterThan(0);
+  expect(
+    saveSku.every((button) => (button as HTMLButtonElement).disabled),
+  ).toBe(true);
+  expect(screen.getByText(/this draft cannot be saved/)).toBeTruthy();
+  expect(screen.queryByText(/revalidated/i)).toBeNull();
+});
+
+it("answers a write the server calls MFA_REQUIRED with a stale-proof message, not a revalidation fence", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  Object.defineProperty(document, "cookie", {
+    configurable: true,
+    value: "__Host-dental-admin-csrf=csrf-fixture",
+  });
+  let uploadCalls = 0;
+  let meCalls = 0;
+  server.use(
+    // The client's clock still reads the proof as fresh; the server is the one that decides it is not.
+    http.get("*/api/v1/admin/me", () => {
+      meCalls++;
+      return catalogSuccess(catalogSession());
+    }),
+    ...catalogListHandlers(() =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [catalogSku],
+        pagination: catalogPagination,
+      }),
+    ),
+    http.get(`*/api/v1/admin/skus/${catalogSku.id}`, () =>
+      HttpResponse.json(
+        { status: true, message: "", data: catalogSku },
+        { headers: { ETag: `"sku-${catalogSku.id}-v1"` } },
+      ),
+    ),
+    http.post(`*/api/v1/admin/skus/${catalogSku.id}/media`, () => {
+      uploadCalls++;
+      return HttpResponse.json(
+        {
+          status: false,
+          message: "Verification required",
+          code: "MFA_REQUIRED",
+          data: null,
+        },
+        { status: 403 },
+      );
+    }),
+  );
+  renderCatalogIdentity();
+  await screen.findByText("Owner 8801");
+  await screen.findByText(/IDENTITY-STAGE-B/);
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  fireEvent.change(await screen.findByLabelText("Image file"), {
+    target: {
+      files: [
+        new File(["synthetic image bytes"], "stale.png", { type: "image/png" }),
+      ],
+    },
+  });
+  fireEvent.change(screen.getByLabelText("English alternative text"), {
+    target: { value: "Image" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Upload image" }));
+  await waitFor(() => expect(uploadCalls).toBe(1));
+  // A fence would tear the catalogue down and revalidate the session; a stale proof keeps the reader here.
+  await waitFor(() =>
+    expect(screen.queryByText(/Access needs to be revalidated/i)).toBeNull(),
+  );
+  expect(screen.getByRole("button", { name: "Upload image" })).toBeTruthy();
+  // The panel does not reconcile this itself: it asks the shell to re-read the session, which is what turns the
+  // flag off and shows the banner. The message says verify again rather than nothing.
+  await waitFor(() => expect(meCalls).toBe(2));
+  expect(screen.getByText(/Verification expired. Verify again/)).toBeTruthy();
+});

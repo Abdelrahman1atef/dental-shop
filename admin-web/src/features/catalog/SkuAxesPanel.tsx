@@ -62,10 +62,12 @@ export function SkuAxesPanel({
   sku,
   etag,
   onSaved,
+  freshProof = true,
 }: {
   sku: Sku;
   etag: string;
   onSaved: () => void | Promise<void>;
+  freshProof?: boolean;
 }) {
   const { i18n } = useTranslation();
   // The shop's admin reads one language at a time; the pair is chosen here
@@ -209,16 +211,29 @@ export function SkuAxesPanel({
         >
           {t("Add an axis", "أضف محورًا")}
         </button>
+        {!freshProof && (
+          // The draft's own reason sits below this card, so the axes carry theirs next to the control.
+          <p className="text-sm text-gray-700" role="status">
+            {t(
+              "Verification expired, so the axes cannot be saved. Verify again to save them.",
+              "انتهت صلاحية التحقق، فلا يمكن حفظ المحاور. تحقق مرة أخرى لحفظها.",
+            )}
+          </p>
+        )}
         <button
           type="button"
-          disabled={busy || !changed || !complete || !unique}
+          disabled={busy || !freshProof || !changed || !complete || !unique}
           onClick={() => void save(asValues(rows))}
           className="admin-button"
         >
           {t("Save axes", "حفظ المحاور")}
         </button>
         {rows.length > 0 && (
-          <button type="button" disabled={busy} onClick={() => void save([])}>
+          <button
+            type="button"
+            disabled={busy || !freshProof}
+            onClick={() => void save([])}
+          >
             {t("Clear all axes", "حذف كل المحاور")}
           </button>
         )}

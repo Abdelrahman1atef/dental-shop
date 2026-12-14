@@ -104,13 +104,19 @@ export function CatalogEvidencePanel({
   scope,
   onUpdated,
   onAuthorizationFailure,
+  onProofStale,
+  freshProof = true,
 }: {
   sku: Sku;
   etag: string;
   access: Access;
   scope: string;
   onUpdated: () => Promise<void>;
+  // Fences: blocks the projection, clears it, then revalidates the session.
   onAuthorizationFailure?: (error: ApiError) => Promise<boolean>;
+  // Refreshes the session only, with no fence: the panel stays readable and the flag turns off.
+  onProofStale?: () => Promise<boolean>;
+  freshProof?: boolean;
 }) {
   const { i18n } = useTranslation();
   const ar = i18n.resolvedLanguage !== "en";
@@ -132,7 +138,9 @@ export function CatalogEvidencePanel({
   const attachEvidence = access.write_operations.includes("F02-API-018");
   const writeMedia = access.write_operations.includes("F02-API-020");
   const unlinkMedia = access.write_operations.includes("F02-API-021");
-  const canWrite = sku.publication_status === "draft";
+  // A stale fresh proof is not a missing grant: the server still returns the write operations, and this panel
+  // says so by disabling the controls instead of removing them.
+  const canWrite = sku.publication_status === "draft" && freshProof;
   const [evidenceFile, setEvidenceFile] = useState<File>();
   const [mediaFile, setMediaFile] = useState<File>();
   const [sourceLabel, setSourceLabel] = useState("");
@@ -227,15 +235,30 @@ export function CatalogEvidencePanel({
       )
     );
   };
-  const denied = async (error: unknown) => {
+  // "fence" blocks and revalidates the projection; "stale" asks the shell for a session read and leaves the
+  // panel readable. They are different causes with different effects, so they get different answers: a caller
+  // that only sees "denied" writes the wrong sentence over the right one.
+  const denied = async (error: unknown): Promise<"fence" | "stale" | null> => {
+    if (error instanceof ApiError && error.code === "MFA_REQUIRED") {
+      // The proof went stale while the panel was open. That is not a lost grant and not a fence: the panel stays
+      // readable, and the shell re-reads the session, which turns the flag off, disables the controls and shows
+      // the banner. Without that read the flag stayed stale-positive and the control stayed enabled.
+      lastDenial.current = error;
+      setMessage(
+        tr(
+          "Verification expired. Verify again to continue.",
+          "انتهت صلاحية التحقق. تحقق مرة أخرى للمتابعة.",
+        ),
+      );
+      void onProofStale?.();
+      return "stale";
+    }
     if (
       error instanceof ApiError &&
-      (error.status === 401 ||
-        error.status === 403 ||
-        error.code === "MFA_REQUIRED")
+      (error.status === 401 || error.status === 403)
     ) {
       // Every denied read shares one revalidation: three rows denying at once ask the reader once, not three times.
-      if (fenceRef.current) return true;
+      if (fenceRef.current) return "fence";
       fenceRef.current = true;
       lastDenial.current =
         error instanceof ApiError
@@ -280,9 +303,9 @@ export function CatalogEvidencePanel({
       } finally {
         fenceRef.current = false;
       }
-      return true;
+      return "fence";
     }
-    return false;
+    return null;
   };
   const retryRevalidation = async () => {
     if (fenceRef.current || !onAuthorizationFailure) return;
@@ -382,9 +405,19 @@ export function CatalogEvidencePanel({
       if (intent.kind === "media") await refresh(captured, generation);
     } catch (error) {
       if (!authorized(captured, generation)) return;
-      const accessDenied = await denied(error);
+      const denial = await denied(error);
       if (!authorized(captured, generation)) return;
-      if (accessDenied) {
+      if (denial === "stale") {
+        if (intent.uncertain)
+          setMessage(
+            tr(
+              "Verification expired; the earlier upload outcome remains unknown. Verify again before retrying this exact upload.",
+              "انتهت صلاحية التحقق؛ وما زالت نتيجة الرفع السابق غير مؤكدة. تحقق مرة أخرى قبل إعادة الطلب نفسه.",
+            ),
+          );
+        return;
+      }
+      if (denial === "fence") {
         if (intent.uncertain)
           setMessage(
             tr(
@@ -527,9 +560,19 @@ export function CatalogEvidencePanel({
       await refresh(captured, generation);
     } catch (error) {
       if (!authorized(captured, generation)) return;
-      const accessDenied = await denied(error);
+      const denial = await denied(error);
       if (!authorized(captured, generation)) return;
-      if (accessDenied) {
+      if (denial === "stale") {
+        if (intent.uncertain)
+          setMessage(
+            tr(
+              "Verification expired; the earlier request outcome remains unknown. Verify again before retrying this exact request.",
+              "انتهت صلاحية التحقق؛ وما زالت نتيجة الطلب السابق غير مؤكدة. تحقق مرة أخرى قبل إعادة الطلب نفسه.",
+            ),
+          );
+        return;
+      }
+      if (denial === "fence") {
         if (intent.uncertain)
           setMessage(
             tr(
@@ -781,7 +824,18 @@ export function CatalogEvidencePanel({
           ))}
         </ul>
       )}
-      {attachEvidence && canWrite && (
+      {!freshProof &&
+        (attachEvidence || writeEvidence || writeMedia || unlinkMedia) && (
+          // The controls below are disabled by the stale proof, so the reason sits with them rather than only
+          // in the banner above the catalogue.
+          <p role="status">
+            {tr(
+              "Verification expired, so evidence and images cannot be changed. Verify again to change them.",
+              "انتهت صلاحية التحقق، فلا يمكن تغيير المستندات والصور. تحقق مرة أخرى لتغييرها.",
+            )}
+          </p>
+        )}
+      {attachEvidence && (
         <form
           className="admin-actions"
           onSubmit={(event) => {
@@ -800,14 +854,14 @@ export function CatalogEvidencePanel({
             />
           </label>
           <button
-            disabled={busy || !/^\d{1,20}$/.test(documentId)}
+            disabled={busy || !canWrite || !/^\d{1,20}$/.test(documentId)}
             className="admin-button"
           >
             {tr("Attach pending evidence", "إرفاق كمستند معلّق")}
           </button>
         </form>
       )}
-      {writeEvidence && canWrite && (
+      {writeEvidence && (
         <form
           className="mt-3 grid gap-2 md:grid-cols-2"
           onSubmit={(event) => {
@@ -854,7 +908,7 @@ export function CatalogEvidencePanel({
             />
           </label>
           <button
-            disabled={busy || !evidenceFile || !!pending}
+            disabled={busy || !canWrite || !evidenceFile || !!pending}
             className="admin-button-secondary"
           >
             {tr("Upload private evidence", "رفع مستند خاص")}
@@ -879,7 +933,7 @@ export function CatalogEvidencePanel({
           </button>
         </div>
       )}
-      {writeMedia && canWrite && (
+      {writeMedia && (
         <form
           className="mt-3 grid gap-2 md:grid-cols-2"
           onSubmit={(event) => {
@@ -935,7 +989,7 @@ export function CatalogEvidencePanel({
             />
           </label>
           <button
-            disabled={busy || !mediaFile || !etag}
+            disabled={busy || !canWrite || !mediaFile || !etag}
             className="admin-button-secondary"
           >
             {tr("Upload image", "رفع الصورة")}
@@ -1016,14 +1070,14 @@ export function CatalogEvidencePanel({
                       {tr("Preview", "معاينة")}
                     </button>
                   )}
-                  {unlinkMedia && canWrite && (
+                  {unlinkMedia && (
                     <button
                       type="button"
                       ref={(node) => {
                         if (node) removeButtons.current.set(image.id, node);
                         else removeButtons.current.delete(image.id);
                       }}
-                      disabled={busy}
+                      disabled={busy || !canWrite}
                       className="admin-table-action"
                       onClick={() => setConfirmUnlink(image.id)}
                     >

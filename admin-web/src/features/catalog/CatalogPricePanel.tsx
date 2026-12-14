@@ -14,9 +14,11 @@ export function CatalogPricePanel({
   sku,
   etag,
   onSaved,
+  freshProof = true,
 }: {
   sku: Sku;
   etag: string;
+  freshProof?: boolean;
   onSaved: (
     price: string,
     compareAt: string | null,
@@ -198,9 +200,19 @@ export function CatalogPricePanel({
             "أدخل الأسعار برقمين عشريين. يمكنك إضافة سبب لسجل التغييرات.",
           )}
         </p>
+        {!freshProof && (
+          // The banner that explains the disabled state sits above the catalogue, which is a screen away from
+          // this form. The reason goes next to the control it disables.
+          <p className="text-sm text-gray-700 md:col-span-2" role="status">
+            {t(
+              "Verification expired, so this price cannot be saved. Verify again to save it.",
+              "انتهت صلاحية التحقق، فلا يمكن حفظ السعر. تحقق مرة أخرى لحفظه.",
+            )}
+          </p>
+        )}
         <button
           type="submit"
-          disabled={busy || !validPrice || !validReason}
+          disabled={busy || !freshProof || !validPrice || !validReason}
           className="admin-button"
         >
           {t("Save price", "حفظ السعر")}
