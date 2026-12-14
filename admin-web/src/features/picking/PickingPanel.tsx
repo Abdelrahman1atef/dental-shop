@@ -35,6 +35,10 @@ const refusals: Record<string, [string, string]> = {
     "The pick changed since you opened it. Reload it and try again.",
     "تغيّر التجهيز منذ أن فتحته. أعد تحميله وحاول مرة أخرى.",
   ],
+  RESOURCE_NOT_FOUND: [
+    "That line or hold is not on this pick, so there is nothing here to act on. Reload the pick and check the id.",
+    "هذا السطر أو الحجز ليس على هذا التجهيز، فلا يوجد ما يُنفَّذ عليه. أعد تحميل التجهيز وتحقّق من المعرّف.",
+  ],
   VALIDATION_ERROR: [
     "The server refused the request's shape. Reload the pick and try again.",
     "رفض الخادم شكل الطلب. أعد تحميل التجهيز وحاول مرة أخرى.",
@@ -44,9 +48,10 @@ const refusals: Record<string, [string, string]> = {
 /**
  * The picks a picker works from (F05-API-001, F05-API-002).
  *
- * The screen is a reader: the pick's own status is the state machine, the server owns every move, and the next slice
- * adds the pack and validate steps this one only names. Starting a pick is not here - it happens on the order that
- * holds the stock, because the order is what carries the holds a pick names (see PickingSeam).
+ * The screen reads a pick and issues the three commands a pause turns on: recording a problem, giving a line up and
+ * allocating a hold. The pick's own status is still the state machine and the server owns every move, so the screen
+ * renders the status it was given and never invents a transition. Packing and validating are not here yet; starting a
+ * pick is not here either, because it happens on the order that holds the stock (see PickingSeam).
  */
 export function PickingPanel({
   access,
@@ -376,19 +381,23 @@ export function PickingPanel({
                 {line.status === "allocated" &&
                   detail.row.status !== "validated" && (
                     <>
-                      {canException && (
-                        <button
-                          type="button"
-                          className="admin-button-secondary"
-                          disabled={busy}
-                          onClick={() => {
-                            setForm({ kind: "exception", line });
-                            setReason("");
-                          }}
-                        >
-                          {t("Record a problem", "سجّل مشكلة")}
-                        </button>
-                      )}
+                      {canException &&
+                        !detail.row.exceptions.some(
+                          (entry) =>
+                            entry.reservation_id === line.reservation_id,
+                        ) && (
+                          <button
+                            type="button"
+                            className="admin-button-secondary"
+                            disabled={busy}
+                            onClick={() => {
+                              setForm({ kind: "exception", line });
+                              setReason("");
+                            }}
+                          >
+                            {t("Record a problem", "سجّل مشكلة")}
+                          </button>
+                        )}
                       {canReverse && (
                         <button
                           type="button"

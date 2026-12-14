@@ -383,6 +383,103 @@ it("takes the allocation quantity from the person, not from the hold", async () 
   expect(body!.items).toEqual([{ reservation_id: "91", quantity: 1 }]);
 });
 
+it("says a hold that is not on this pick in words, because its id is typed by hand", async () => {
+  await english();
+  await openPick();
+  server.use(
+    http.post("*/api/v1/admin/picks/5/allocations", () =>
+      HttpResponse.json(
+        {
+          status: false,
+          message: "Not found.",
+          code: "RESOURCE_NOT_FOUND",
+          data: null,
+        },
+        { status: 404 },
+      ),
+    ),
+  );
+
+  fireEvent.change(screen.getByLabelText("Hold"), { target: { value: "99" } });
+  fireEvent.change(screen.getByLabelText("Quantity"), {
+    target: { value: "1" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Allocate" }));
+
+  expect(
+    await screen.findByText(
+      /That line or hold is not on this pick, so there is nothing here to act on/i,
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText("RESOURCE_NOT_FOUND")).toBeNull();
+});
+
+it("does not offer a second problem on a line that already carries one", async () => {
+  await english();
+  await openPick();
+  server.use(
+    http.get("*/api/v1/admin/picks/5", () =>
+      HttpResponse.json(
+        {
+          status: true,
+          message: "",
+          data: detailRow({
+            status: "exception",
+            exceptions: [
+              {
+                id: "12",
+                pick_pack_line_id: "31",
+                reservation_id: "91",
+                reason: "The box was open when it came off the shelf.",
+                recorded_at: "2026-12-14T10:10:00.000000Z",
+              },
+            ],
+          }),
+        },
+        { headers: { ETag: '"v2-pick-5-v1"' } },
+      ),
+    ),
+  );
+
+  render(<PickingPanel access={access} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+  await screen.findByText("Units");
+
+  // The server refuses a second problem on the same reservation by operation key, so the control is not offered.
+  expect(screen.queryByRole("button", { name: "Record a problem" })).toBeNull();
+  expect(
+    screen.getByRole("button", { name: "Give this line up" }),
+  ).toBeTruthy();
+});
+
+it("sends nothing when the quantity is not a count the server would take", async () => {
+  await english();
+  const sent = vi.fn();
+  await openPick();
+  server.use(
+    http.post("*/api/v1/admin/picks/5/allocations", () => {
+      sent();
+      return HttpResponse.json({
+        status: true,
+        message: "",
+        data: detailRow(),
+      });
+    }),
+  );
+
+  fireEvent.change(screen.getByLabelText("Hold"), { target: { value: "91" } });
+  const quantity = screen.getByLabelText("Quantity");
+  // "" is caught by the disabled attribute. "0", "-1" and "abc" leave the button live and must be caught by the
+  // handler's own guard, which is what this asserts.
+  for (const value of ["", "0", "-1", "abc"]) {
+    fireEvent.change(quantity, { target: { value } });
+    fireEvent.click(screen.getByRole("button", { name: "Allocate" }));
+  }
+
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(sent).not.toHaveBeenCalled();
+});
+
 it("says a released hold in words when the allocation is refused", async () => {
   await english();
   await openPick();

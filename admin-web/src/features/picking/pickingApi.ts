@@ -88,11 +88,6 @@ export const pickingApi = {
   pick: (idValue: string, signal?: AbortSignal) =>
     api.get(`/admin/picks/${id.parse(idValue)}`, success(detail), { signal }),
   /**
-   * F05-API-003. The body names one reservation per line at the quantity the hold
-   * carries; the precondition is the *order's* tag, because a pick created against
-   * a stale read could allocate holds the buyer has since cancelled.
-   */
-  /**
    * F05-API-004: a short, damaged or invalid line pauses the pick. The reason is the record; evidence is optional in
    * the contract and arrives with the pack and dispatch slice, where a handover cannot be recorded without it.
    */
@@ -149,6 +144,11 @@ export const pickingApi = {
         idempotencyKey: key,
       },
     ),
+  /**
+   * F05-API-003. The body names one reservation per line at the quantity the hold
+   * carries; the precondition is the *order's* tag, because a pick created against
+   * a stale read could allocate holds the buyer has since cancelled.
+   */
   create: (
     input: {
       order_id: string;
