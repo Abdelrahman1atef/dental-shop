@@ -19,8 +19,17 @@ consumer, and its row says so in the words "consume reserved/physical atomically
 - `StockReservationService::reserve()` and `release()`. There is no consume.
 - `orders.order_state` already carries `picking`, `packed` and `handed_to_carrier`; `delivery_state` carries
   `not_dispatched` and `handed_over`.
-- No `picks`, `pick_lines` or `shipments` table, no `/admin/picks` route, and no `Pick` or `Shipment` projection.
+- The tables this document designs, built since it was written: `picks`, `pick_pack_lines`, `pick_exceptions`,
+  `pick_reversals` and `shipments` from `2026_12_13_000008_create_pick_pack_tables.php`, with the shape below - the
+  unique `order_id` on `picks`, the status enums, and the generated effective-allocation key.
+- The routes and both controllers: `PickReadController` (`F05-API-001`, `002`) and `PickCommandController`
+  (`F05-API-003` to `009`) in `app/Picking/`, wired at `routes/api.php:203-224`, with `PickProjection`,
+  `PickCommandService` and twelve tests in `tests/Feature/F05PickMySqlTest.php`. The permission codes below exist and
+  the grant migrations name `AdminIdentity::PICKING`.
 - The nine approved operation rows `F05-API-001` through `F05-API-009`, which are the contract this slice implements.
+- What is still missing is the console: no admin-web screen reads or drives any of it. That is the slice this document
+  is now the contract for, and `F05_SLICE_01_PREREQUISITE_DELTAS_PROPOSED.md` records the two deltas the first screen
+  needs.
 
 The operation rows name their permission `PERM-13`, and that permission has no code in this codebase yet. The codes
 this slice adds are `PERM-F05-PICK-READ` and `PERM-F05-PICK-WRITE`, named the way every other feature's permissions are
