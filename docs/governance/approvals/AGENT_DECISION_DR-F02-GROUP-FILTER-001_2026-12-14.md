@@ -78,3 +78,15 @@ exists to be seen.
 - Whether a SKU may change group after publication, and what that does to a published sibling list.
 - Whether the storefront should ever show siblings. That is `F02-API-028`'s answer already and is not
   reopened here.
+
+## Correction — 2026-12-14, the second half of test 4
+
+The sentence above says a group "whose rows the caller may not see" answers the same empty list as an
+unknown id. `F02-API-011` has no row-level visibility: the grant gates the media and evidence columns, not
+the rows, so every caller holding `F02-API-011` sees every SKU row. There is no caller-specific row set for
+that phrase to describe, and leaving it standing would read as a requirement the code meets when nothing
+implements it.
+
+What the tests pin instead, without changing this delta: an unknown id and a real group with no SKU answer
+the same empty list, so the filter cannot be used to probe which groups exist. If row-level visibility is
+wanted on this operation, it is its own decision with its own grant, not a case of this one.

@@ -186,15 +186,31 @@ def workflow_check_names(root: Path) -> list[str]:
         return CHECK_NAMES_CACHE[key]
     names: list[str] = []
     for workflow in sorted((root / ".github" / "workflows").glob("*.y*ml")):
-        for line in workflow.read_text(encoding="utf-8", errors="ignore").splitlines():
-            match = re.match(r"\s*name:\s*(.+?)\s*$", line)
-            if not match:
+        # Job names only. A step's "name:" and an upload-artifact input are not checks, and a
+        # rule that accepted them would let "NOT RUN: see local-start" stand as evidence.
+        jobs = workflow.read_text(encoding="utf-8", errors="ignore").split("\njobs:", 1)
+        if len(jobs) < 2:
+            continue
+        current: str | None = None
+        labelled = False
+        for line in jobs[1].splitlines():
+            job = re.match(r"^  ([A-Za-z0-9_-]+):\s*$", line)
+            if job:
+                # A job with no name of its own reports its id as the check, so the id is the name then.
+                if current and not labelled:
+                    names.append(current)
+                current, labelled = job.group(1), False
                 continue
-            # A matrix job's name carries "${{ matrix.label }}"; the check GitHub reports has the
-            # label in its place, so the name an author can copy is the part before it.
-            name = re.sub(r"\$\{\{.*?\}\}", "", match.group(1)).strip().rstrip("-").strip()
-            if len(name) >= 10:
-                names.append(name)
+            label = re.match(r"^    name:\s*(.+?)\s*$", line)
+            if label and current:
+                # A matrix job's name carries "${{ matrix.label }}"; the check GitHub reports has the
+                # label in its place, so the name an author can copy is the part before it.
+                name = re.sub(r"\$\{\{.*?\}\}", "", label.group(1)).strip().rstrip("-").strip()
+                if name:
+                    names.append(name)
+                    labelled = True
+        if current and not labelled:
+            names.append(current)
     CHECK_NAMES_CACHE[key] = names
     return names
 
@@ -310,12 +326,20 @@ def check_test_proof(
         return errors
     for entry in entries(section, guidance):
         lines = entry.splitlines()
+        first = normalize_line(lines[0])[:90]
         rests = [rest for rest in (runner_rest(line) for line in lines) if rest is not None]
         if any(names_a_test(rest) and runner_line_resolves(rest, index) for rest in rests):
             continue
+        # The template replaces only the runner line for a test that cannot run locally: the test's
+        # name and its mutation are still required, so the name has to resolve like any other.
         if not_run_against_a_real_check(entry, check_names):
+            if names_a_test(entry) and resolves_against_the_tree(entry, index):
+                continue
+            errors.append(
+                f"PR-BODY-012 the NOT RUN entry '{first}' names no test that exists in the tree: "
+                "name the test and the CI check that runs it"
+            )
             continue
-        first = normalize_line(lines[0])[:90]
         if any(names_a_test(rest) for rest in rests):
             errors.append(
                 f"PR-BODY-012 the Test proof entry '{first}' names a test that does not exist in the tree: "

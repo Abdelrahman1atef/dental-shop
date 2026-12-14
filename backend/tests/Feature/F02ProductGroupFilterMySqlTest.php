@@ -103,8 +103,8 @@ final class F02ProductGroupFilterMySqlTest extends TestCase
     public function test_the_filter_carries_the_media_and_evidence_a_granted_caller_already_sees(): void
     {
         // The other half of the projection case. The denied half passes even if the projection is empty for
-        // everyone, so this pins the positive: a caller holding F02-API-026 and F14-API-023 gets the image and
-        // the evidence on the filtered row, and gets exactly what the unfiltered call gave it.
+        // everyone, so this pins the positive: a caller holding the owner's grants gets the image and the
+        // evidence on the filtered row, and gets exactly what the unfiltered call gave it.
         $this->owner();
         $group = $this->product('Group F');
         $id = $this->sku($group, 'draft');
@@ -148,18 +148,18 @@ final class F02ProductGroupFilterMySqlTest extends TestCase
         $this->exchange('GET', self::BASE.'/skus?product_group_id=not-an-id')->assertStatus(422);
         $this->exchange('GET', self::BASE.'/skus?product_group_id=0')->assertStatus(422);
 
-        // A group that has rows answers with them, so the empty answers below are the filter working and not
-        // the parameter being ignored.
+        // The control: a group holding a row answers with it. This is what fails if the filter is compared
+        // against the wrong column or matches nothing, which is a different failure from the one below.
         self::assertCount(1, $this->listing(['product_group_id' => $group])['data']);
 
-        // A well-formed id for a group that does not exist, and for one the caller cannot see, answer the same
-        // empty list: a filter that tells them apart would be a way to probe which groups exist.
+        // A well-formed id for a group that does not exist answers an empty list. This is what fails if the
+        // filter is ignored: the listing then returns the row above for any id.
         $unknown = $this->listing(['product_group_id' => '999999999'])['data'];
         self::assertSame([], $unknown);
 
-        // The second half: a group that exists but has no row this caller can see. F02-API-011 has no row-level
-        // visibility - the grant gates the media and evidence columns, not the rows - so a real group with no
-        // SKU is the case that exists today, and it must be indistinguishable from the unknown id.
+        // And a group that exists with nothing this caller can see answers the same empty list. F02-API-011 has
+        // no row-level visibility - the grant gates the media and evidence columns, not the rows - so a real
+        // group with no SKU is the case that exists today, and it must be indistinguishable from the unknown id.
         $empty = $this->product('Group G');
         $invisible = $this->listing(['product_group_id' => $empty])['data'];
         self::assertSame([], $invisible);
