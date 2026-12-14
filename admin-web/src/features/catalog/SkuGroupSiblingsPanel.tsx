@@ -34,7 +34,10 @@ export function SkuGroupSiblingsPanel({
 
   if (groupId === null)
     return (
-      <section aria-label={tr("Product group", "مجموعة المنتج")}>
+      <section
+        aria-label={tr("Product group", "مجموعة المنتج")}
+        className="admin-card mt-4"
+      >
         <h3 className="admin-section-title">
           {tr("Product group", "مجموعة المنتج")}
         </h3>
@@ -49,7 +52,10 @@ export function SkuGroupSiblingsPanel({
 
   const rows = query.data?.body.data ?? [];
   return (
-    <section aria-label={tr("Product group", "مجموعة المنتج")}>
+    <section
+      aria-label={tr("Product group", "مجموعة المنتج")}
+      className="admin-card mt-4"
+    >
       <h3 className="admin-section-title">
         {tr("Product group", "مجموعة المنتج")}
       </h3>
@@ -73,7 +79,10 @@ export function SkuGroupSiblingsPanel({
             )}
           </p>
         ) : (
-          <ul aria-label={tr("Group siblings", "أصناف المجموعة")}>
+          <ul
+            aria-label={tr("Group siblings", "أصناف المجموعة")}
+            className="mt-3 space-y-2"
+          >
             {rows.map((row) => (
               <li key={row.id} className="admin-image-row">
                 <span className="admin-image-order">{row.sku_code}</span>
