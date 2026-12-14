@@ -4,11 +4,12 @@ Every field below must be filled with evidence or with the literal statement nam
 
 - Task ID and title
 - Base sha and the full submitted head sha
-- Requirements, decisions and gates affected
+- Requirements, decisions and gates affected, each named by id. "See description" does not pass in any section.
 
 ## Changes
 
 - Summary and links to the changed files or the Files changed view
+- The claims you most want attacked, one line each. A change with nothing to attack has not been looked at hard enough.
 
 ## Fixtures
 
@@ -19,8 +20,8 @@ Every field below must be filled with evidence or with the literal statement nam
 
 - Commands, environment and results, with a link to the evidence file at the submitted sha
 - Whole-suite numbers, or the name of the subset a number came from
-- Every failing test, by name. For each: does it also fail on clean `main`? Say yes or no and how you checked.
-- Anything not run, as NOT RUN. A test that cannot run in your environment is NOT RUN, never predicted to pass.
+- Every failing test, by name. For each: does it also fail on clean `main`? Give the command and the sha it was run at. "Yes" or "no" alone does not pass. If nothing fails: "no failing tests".
+- Anything not run, as NOT RUN. A test that cannot run in your environment is NOT RUN, never predicted to pass. If everything ran: "nothing not run".
 
 ## Test proof
 
@@ -32,7 +33,7 @@ For every new or changed test:
 
 Backend tests that could not run locally are NOT RUN here, with CI as their only evidence. A mutation that still passes is listed with its test so nobody reads that clause as guarded.
 
-If there are no new or changed tests: "no new tests, because ..."
+If there are no new or changed tests: "no new tests, because" followed by the name of the existing test that fails if this change regresses. A reason that names no test is the same as no reason.
 
 ## CI result
 
@@ -43,17 +44,16 @@ If there are no new or changed tests: "no new tests, because ..."
 ## Visual claims
 
 - Attach frames at 390 and 1440 for any claim about what a screen shows, read from the pixels.
-- If nothing visible changed: the words "no UI change"
+- Copy, labels, spacing and colour are UI changes. The words "no UI change" are available only when nothing rendered changed.
 
 ## Decisions made without owner approval
 
-- List every decision you made that the owner did not approve, and where each is recorded (file, delta record or PR comment).
-- State plainly that the owner has not approved them.
-- If there are none: "no unapproved decisions"
+- List every decision you made that the owner did not approve, and where each is recorded (file, delta record or PR comment), and state plainly that the owner has not approved them.
+- If there are none, write: "I checked contract rows, schema, state names, permissions and policy text and changed none." A bare "no unapproved decisions" does not pass.
 
 ## Independent review
 
-- Items to verify
+- Items to verify, each with the file and line to look at
 - Remaining blockers and known limitations
 - Acceptance pending independent review
 
