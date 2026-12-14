@@ -422,6 +422,24 @@ textarea:focus-visible {
   border: 1px solid var(--ui-border);
   border-radius: 10px;
 }
+.admin-image-thumb {
+  width: 56px;
+  height: 56px;
+  border: 1px solid var(--ui-border);
+  border-radius: 8px;
+  background: #fff;
+  object-fit: cover;
+}
+.admin-image-thumb-empty {
+  display: inline-block;
+  background: repeating-linear-gradient(
+    45deg,
+    #eef2f4,
+    #eef2f4 6px,
+    #f7fafb 6px,
+    #f7fafb 12px
+  );
+}
 .admin-image-order {
   font-weight: 650;
 }
@@ -462,6 +480,25 @@ textarea:focus-visible {
 .admin-badge-disabled {
   background: #f6e9e8;
   color: #b3342c;
+}
+/* A document's review state gets its own pill, like the catalogue's publication states: three plain bold words
+   beside one real pill is not a badge. */
+.admin-badge-pending {
+  background: #fdf3e3;
+  color: #8f5b0c;
+}
+.admin-badge-approved {
+  background: #e7f3f4;
+  color: #075b63;
+}
+.admin-badge-rejected {
+  background: #f6e9e8;
+  color: #b3342c;
+}
+/* The input is clipped to a pixel, so its own focus ring lands where nobody can see it; the visible button shows it. */
+.admin-file:focus-within .admin-file-button {
+  outline: 3px solid var(--ui-primary);
+  outline-offset: 2px;
 }
 /* A row action is a control with a target worth pressing, not an underlined word at the end of a line. */
 .admin-table-action {

@@ -394,6 +394,12 @@ it("discards delayed preview and download responses after principal or grant cha
   server.use(
     http.get(`*/api/v1/admin/skus/${id}/media/92/preview`, async () => {
       previewRequests++;
+      // The row's own thumbnail asks first and is answered at once; the delayed response this test is about is the
+      // one the Preview button asks for.
+      if (previewRequests === 1)
+        return new HttpResponse(new Uint8Array([137, 80, 78, 71]), {
+          headers: { "Content-Type": "image/png" },
+        });
       await previewGate;
       return new HttpResponse(new Uint8Array([137, 80, 78, 71]), {
         headers: { "Content-Type": "image/png" },
@@ -436,7 +442,8 @@ it("discards delayed preview and download responses after principal or grant cha
   try {
     const view = render(renderPanel(scope, access));
     fireEvent.click(screen.getByRole("button", { name: "Preview" }));
-    await waitFor(() => expect(previewRequests).toBe(1));
+    // Two: the row's own thumbnail asks on mount, then the Preview button asks for the delayed one.
+    await waitFor(() => expect(previewRequests).toBe(2));
     view.rerender(
       renderPanel(`different-principal:${crypto.randomUUID()}`, noAccess),
     );

@@ -45,6 +45,40 @@ export function clearCatalogEvidenceIntents(principal: string): void {
   }
 }
 
+/**
+ * One image's own picture, fetched under the same grant that allows the preview.
+ *
+ * The list is the only place in the admin where the picture is the content, so a row without one asks the reader to
+ * trust a filename. A failed fetch leaves the placeholder rather than an empty frame.
+ */
+function ImageThumb({ skuId, mediaId }: { skuId: string; mediaId: string }) {
+  const [url, setUrl] = useState<string>();
+  useEffect(() => {
+    let objectUrl: string | undefined;
+    let cancelled = false;
+    catalogApi
+      .previewMedia(skuId, mediaId)
+      .then((result) => {
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(result.body);
+        setUrl(objectUrl);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [skuId, mediaId]);
+  return url ? (
+    <img className="admin-image-thumb" src={url} alt="" />
+  ) : (
+    <span
+      className="admin-image-thumb admin-image-thumb-empty"
+      aria-hidden="true"
+    />
+  );
+}
+
 export function CatalogEvidencePanel({
   sku,
   etag,
@@ -88,6 +122,8 @@ export function CatalogEvidencePanel({
   const [altAr, setAltAr] = useState("");
   // Remove is the only way to change an image's order (delete and upload again), so it asks before it costs that.
   const [confirmUnlink, setConfirmUnlink] = useState<string>();
+  // Where focus goes when the control it was on unmounts.
+  const imagesListRef = useRef<HTMLUListElement>(null);
   const [altEn, setAltEn] = useState("");
   const [pending, setPending] = useState<PendingUpload | undefined>(
     priorIntent,
@@ -268,6 +304,19 @@ export function CatalogEvidencePanel({
           );
         return;
       }
+      if (error instanceof ApiError && error.status === 412) {
+        // Not the reader's mistake: the product moved. Reloading gives a fresh ETag, and a second attempt on it is
+        // the only way out of a tag that will 412 for ever.
+        pendingUploads.delete(uploadKey(principal, sku.id, intent.kind));
+        setMessage(
+          tr(
+            "The product changed while you were working. Loading the latest version; try again on it.",
+            "تغيّر الصنف أثناء عملك. يتم تحميل أحدث نسخة؛ أعد المحاولة عليها.",
+          ),
+        );
+        await refresh(captured, generation);
+        return;
+      }
       const ambiguous =
         !(error instanceof ApiError) ||
         error.kind === "network" ||
@@ -392,6 +441,21 @@ export function CatalogEvidencePanel({
         error.kind === "contract" ||
         (error.status ?? 0) >= 500 ||
         error.code === "REQUEST_IN_PROGRESS";
+      if (error instanceof ApiError && error.status === 412) {
+        // A remove that answers 412 has not happened: the product moved under the reader. Reloading gives a fresh
+        // ETag, and a second attempt on it is the only way out of a tag that would 412 for ever.
+        const mapKey = `${principal}:${sku.id}:${intent.operation}`;
+        if (pendingActions.get(mapKey) === intent)
+          pendingActions.delete(mapKey);
+        setMessage(
+          tr(
+            "The product changed while you were working. Loading the latest version; try again on it.",
+            "تغيّر الصنف أثناء عملك. يتم تحميل أحدث نسخة؛ أعد المحاولة عليها.",
+          ),
+        );
+        await refresh(captured, generation);
+        return;
+      }
       if (ambiguous) intent.uncertain = true;
       if (!ambiguous && !intent.uncertain) {
         const mapKey = `${principal}:${sku.id}:${intent.operation}`;
@@ -562,6 +626,7 @@ export function CatalogEvidencePanel({
                 {tr("Evidence", "مستند")} {doc.document_id}
               </span>
               <span className={`admin-badge admin-badge-${doc.approval_state}`}>
+                {/* The schema allows exactly pending, approved and rejected, so this has no fallback to guess at. */}
                 {doc.approval_state === "pending"
                   ? tr("Pending review", "قيد المراجعة")
                   : doc.approval_state === "approved"
@@ -746,9 +811,12 @@ export function CatalogEvidencePanel({
         <ul
           aria-label={tr("Catalog images", "صور الكتالوج")}
           className="mt-3 space-y-2"
+          tabIndex={-1}
+          ref={imagesListRef}
         >
           {sku.images.map((image) => (
             <li key={image.id} className="admin-image-row">
+              {previewMedia && <ImageThumb skuId={sku.id} mediaId={image.id} />}
               <span className="admin-image-order">
                 {tr(
                   `Image ${image.sort_order + 1}`,
@@ -756,11 +824,9 @@ export function CatalogEvidencePanel({
                 )}
               </span>
               <span className="admin-image-alt">
-                {ar
-                  ? (image.alt_ar ??
-                    tr("No Arabic alt text", "بلا نص بديل عربي"))
-                  : (image.alt_en ??
-                    tr("No English alt text", "بلا نص بديل إنجليزي"))}
+                {/* An empty string is as absent as a null here: a row with no alt text still has to read as one. */}
+                {(ar ? image.alt_ar : image.alt_en)?.trim() ||
+                  tr("No alternative text", "بلا نص بديل")}
               </span>
               {previewMedia && (
                 <button
@@ -788,6 +854,7 @@ export function CatalogEvidencePanel({
                       onClick={() => {
                         setConfirmUnlink(undefined);
                         void startAction("unlink", image.id);
+                        imagesListRef.current?.focus();
                       }}
                     >
                       {tr("Remove it", "احذفها")}
