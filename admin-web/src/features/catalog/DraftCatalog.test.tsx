@@ -3134,6 +3134,7 @@ it("lists products as rows with a status badge, a price and an action, and opens
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
+  const loadAvailability = vi.fn(async () => new Map<string, number>());
   render(
     <QueryClientProvider client={client}>
       <DraftCatalog
@@ -3142,6 +3143,7 @@ it("lists products as rows with a status badge, a price and an action, and opens
           write_operations: ["F02-API-009", "F02-API-013"],
         }}
         scope="rows:session"
+        loadAvailability={loadAvailability}
       />
     </QueryClientProvider>,
   );
@@ -3168,8 +3170,10 @@ it("lists products as rows with a status badge, a price and an action, and opens
   expect(row.textContent).toContain("185.00 EGP");
   expect(row.innerHTML).toContain("admin-badge-draft");
   expect(row.innerHTML).toContain("admin-table-action");
-  // No stock read was granted here, so the quantity says nothing rather than zero.
+  // No stock read was granted here, so the quantity says nothing rather than zero, and the read never ran: a dash
+  // that only means the loader returned nothing would look the same with the grant in place.
   expect(row.textContent).toContain("—");
+  expect(loadAvailability).not.toHaveBeenCalled();
 
   const noPrice = (await screen.findByText("SEALER-2ML")).closest(
     "tr",
@@ -3192,4 +3196,87 @@ it("lists products as rows with a status badge, a price and an action, and opens
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   await waitFor(() => expect(screen.queryByLabelText("SKU code")).toBeNull());
   expect(screen.getByRole("button", { name: "New draft SKU" })).toBeTruthy();
+});
+
+it("shows the quantity the server reports when the stock read is granted, and reads it once", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  const product = {
+    id: "01M9SEPKPFFJH6S75693X2BAAA",
+    sku_code: "GLV-NIT-M-100",
+    category_id: "1",
+    product_group_id: null,
+    option_values: [],
+    name_ar: "قفازات نيترا مقاس M",
+    name_en: "Nitrile gloves, medium",
+    description_ar: null,
+    description_en: null,
+    brand: null,
+    shade: null,
+    pack_variant: "100 glove box",
+    pack_units: 1,
+    tracking_mode: "batch",
+    expiry_required: true,
+    min_remaining_days: 90,
+    low_stock_threshold: 3,
+    near_expiry_days: 2,
+    publication_status: "draft",
+    current_price: "185.00",
+    currency: "EGP",
+    version: 1,
+    images: [],
+    documents: [],
+  };
+  server.use(
+    http.get("*/api/v1/admin/categories", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [],
+        pagination: { ...pagination, total: 0 },
+      }),
+    ),
+    http.get("*/api/v1/admin/skus", ({ request }) => {
+      const status = new URL(request.url).searchParams.get(
+        "publication_status",
+      );
+      const rows =
+        status === null || status === product.publication_status
+          ? [product]
+          : [];
+      return HttpResponse.json({
+        status: true,
+        message: "",
+        data: rows,
+        pagination: { ...pagination, total: rows.length },
+      });
+    }),
+  );
+  const loadAvailability = vi.fn(async () => new Map([[product.id, 8]]));
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <DraftCatalog
+        access={{
+          read_operations: ["F02-API-007", "F02-API-011", "F02-API-012"],
+          write_operations: [],
+        }}
+        scope="rows:stock"
+        stockRead
+        loadAvailability={loadAvailability}
+      />
+    </QueryClientProvider>,
+  );
+
+  const row = (await screen.findByText("GLV-NIT-M-100")).closest(
+    "tr",
+  ) as HTMLElement;
+  // The quantity column is the fifth cell, and it carries the server's number rather than a dash.
+  await waitFor(() =>
+    expect(row.querySelectorAll("td")[4].textContent).toBe("8"),
+  );
+  expect(loadAvailability).toHaveBeenCalledTimes(1);
+  expect(row.textContent).not.toContain("—");
 });

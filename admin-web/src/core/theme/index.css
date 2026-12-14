@@ -370,8 +370,8 @@ textarea:focus-visible {
 .admin-table-wide {
   min-width: 46rem;
 }
-/* A table cell's min-width is not a floor in the automatic table layout: the name column has to be given a width, or a
-   long Arabic name folds into a nine-line tower beside its code. */
+/* The name column is given a width so the five columns after it cannot squeeze a long Arabic name to a few characters
+   a line. The table's own min-width is what leaves the room; this fixes the share the name gets of it. */
 .admin-table-wide .admin-table-name {
   width: 16rem;
 }
