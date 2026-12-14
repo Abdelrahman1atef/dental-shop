@@ -45,6 +45,9 @@ const lot = z
           scope: z.enum(["lot", "consignment"]),
           reason: z.string().max(500),
           created_at: z.iso.datetime(),
+          // How many lots this hold covers, from the rule the unblock lifts by: the read reports it, so the
+          // panel never has to count a receipt it may not be allowed to open.
+          lot_count: z.int().min(1),
         }),
       )
       .optional(),
