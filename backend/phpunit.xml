@@ -54,6 +54,7 @@
             <file>tests/Feature/F10BundleMySqlTest.php</file>
             <file>tests/Feature/F07F10OwnerGrantMySqlTest.php</file>
             <file>tests/Feature/F02PublishMySqlTest.php</file>
+            <file>tests/Feature/F02ProductGroupFilterMySqlTest.php</file>
         </testsuite>
     </testsuites>
     <source>

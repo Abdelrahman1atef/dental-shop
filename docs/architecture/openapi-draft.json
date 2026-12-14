@@ -4356,6 +4356,15 @@
             }
           },
           {
+            "name": "product_group_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Filters the list to one product group. A value that is not an id is 422; a well-formed id for a group that does not exist, or whose rows the caller may not see, answers an empty list. Added by DR-F02-GROUP-FILTER-001."
+            }
+          },
+          {
             "name": "publication_status",
             "in": "query",
             "required": false,
