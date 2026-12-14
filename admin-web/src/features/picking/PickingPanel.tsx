@@ -534,8 +534,8 @@ export function PickingPanel({
             <div className="admin-field">
               <p className="admin-hint">
                 {t(
-                  "Packing takes the whole order: every hold has to be allocated in full, and a line with a problem on it has to be given up first. The server refuses the rest, and the order moves to packed.",
-                  "التغليف يشمل الطلب كله: يجب تخصيص كل حجز بالكامل، وأي سطر عليه مشكلة يجب التخلي عنه أولًا. يرفض الخادم غير ذلك، وينتقل الطلب إلى مُغلَّف.",
+                  "Packing takes the whole order. Every hold has to be allocated in full, and a line with a problem on it has to be given up first. The server refuses anything else.",
+                  "التغليف يشمل الطلب كله. كل حجز يجب أن يكون مخصصًا بالكامل، وأي سطر عليه مشكلة يجب التخلي عنه أولًا. يرفض الخادم غير ذلك.",
                 )}
               </p>
               <button
@@ -553,8 +553,8 @@ export function PickingPanel({
             <div className="admin-field">
               <p className="admin-hint">
                 {t(
-                  "Validation is a decision, so it is recorded with a reason. The order stays packed until the handover, which is not on this screen.",
-                  "التحقق قرار، فيُسجَّل بسببه. يبقى الطلب مُغلَّفًا حتى التسليم، وهو ليس على هذه الشاشة.",
+                  "Validation is a decision, so it is recorded with a reason. The order stays packed after it. The handover is not on this screen.",
+                  "التحقق قرار يُسجَّل بسببه. بعد التحقق يبقى الطلب مُغلَّفًا. التسليم ليس على هذه الشاشة.",
                 )}
               </p>
               <label htmlFor="picking-validation-reason">
