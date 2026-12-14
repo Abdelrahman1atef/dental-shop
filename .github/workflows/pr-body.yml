@@ -39,4 +39,4 @@ jobs:
           jq -r '.pull_request.body // ""' "$GITHUB_EVENT_PATH" > /tmp/pr-body.md
           git diff --name-only "$BASE_SHA...$HEAD_SHA" > /tmp/changed-files.txt
           git show "$BASE_SHA:.github/pull_request_template.md" > /tmp/base-template.md
-          python scripts/architecture/check_pr_body.py --body-file /tmp/pr-body.md --changed-files-file /tmp/changed-files.txt --head-sha "$HEAD_SHA" --base-template /tmp/base-template.md
+          python scripts/architecture/check_pr_body.py --body-file /tmp/pr-body.md --changed-files-file /tmp/changed-files.txt --head-sha "$HEAD_SHA" --base-template /tmp/base-template.md --repo-root .

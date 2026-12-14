@@ -1,26 +1,38 @@
 """Check a pull request body against `.github/pull_request_template.md`.
 
 The template says what a reviewable pull request has to contain. This turns the
-parts of that sentence a program can decide into a gate, so a body that skipped a
+parts of a sentence a program can decide into a gate, so a body that skipped a
 section, pasted the template back, wrote a mutation with no runner output, or
 claimed no decisions while touching a contract path fails CI instead of reaching
 a reviewer.
 
-Three of the rules are keyed to data the workflow already holds, not to the
-author's prose: the head sha from the event payload, which the body has to name
-in the task and CI result sections; the changed-file list, which decides whether
-a test changed; and the template itself, read twice.
+Most rules are keyed to data the workflow already holds, not to the author's
+prose: the head sha from the event payload, the changed-file list, the template
+read at the base commit and at the head, and the tree itself.
 
-Why twice: the body is checked against the template at the base commit and at the
-head, and both have to pass. A head-only read lets a pull request rename or delete
-the section it does not want to fill. The cost is that the template can then only
-grow: adding a section takes effect in its own pull request, and deleting or
-renaming one fails until a separate pull request has removed it from the base.
+The test-proof rule resolves the name in a runner line against the tests that
+exist in the checkout. That closes the gap where a plausible-looking name proved
+nothing, and it has an honest ceiling: it proves the test exists, not that it
+covers the diff. Whether the named test exercises the change stays the
+reviewer's job, and no body check can take it.
+
+The grammar covers the runners this repository uses: unittest (`FAIL: name`,
+`ERROR: name`), pytest, vitest and jest (`FAIL path > name`, `x name`, `N failed`
+with the file or the test's name), flutter test and gotest (`--- FAIL: Name`),
+and PHPUnit's failure list (`1) Tests\\X::test_y`). A runner that prints
+something else needs its own branch here, not a looser name rule.
+
+Why the template is read twice: the body is checked against the template at the
+base commit and at the head, and both have to pass. A head-only read lets a pull
+request rename or delete the section it does not want to fill. The cost is that
+the template can then only grow: adding a section takes effect in its own pull
+request, and deleting or renaming one fails until a separate pull request has
+removed it from the base.
 
 What it does not decide: whether a sentence is true. It decides that the sha is
 the one being built, that a section carries something other than the template's
-own words, that a test-proof entry shows a runner line naming a test, and that a
-diff touching a contract path points at a record.
+own words, that a test-proof entry shows a runner line naming a test that exists,
+and that a diff touching a contract path points at a record.
 
 Rule ids:
   PR-BODY-001 the body is empty
@@ -34,10 +46,13 @@ Rule ids:
   PR-BODY-009 the template has no sections to check against
   PR-BODY-010 the body does not name the head sha being built
   PR-BODY-011 the diff changes a test file and the test proof says there are no new tests
+  PR-BODY-012 a runner line names a test or a path that does not exist in the tree
+  PR-BODY-013 the executed validation section gives no command with a result
 """
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import sys
 from pathlib import Path
@@ -47,7 +62,8 @@ TEMPLATE = ROOT / ".github" / "pull_request_template.md"
 
 SECTION_RE = re.compile(r"^##\s+(.+?)\s*$")
 COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
-LIST_START_RE = re.compile(r"^\s*(?:[-*+]\s+|\d+[.)]\s+|\|)")
+LIST_START_RE = re.compile(r"^(?:[-*+]\s+|\d+[.)]\s+|\|)")
+RUNNER_PREFIX_RE = re.compile(r"^\s*(?:[-*+]\s+)?")
 LIST_PREFIX_RE = re.compile(r"^\s*(?:[-*+]\s+|\d+[.)]\s+|\|\s*)")
 TABLE_SEPARATOR_RE = re.compile(r"^\s*\|(?:\s*:?-{2,}:?\s*\|)+\s*$")
 
@@ -55,12 +71,13 @@ TABLE_SEPARATOR_RE = re.compile(r"^\s*\|(?:\s*:?-{2,}:?\s*\|)+\s*$")
 # it. The marker has to start the line, or the cell of a table, so "the earlier
 # draft failed to import x" is prose and not evidence.
 RUNNER_START_RE = re.compile(
-    r"^(?:---\s*)?(?:FAIL|FAILED|ERROR|\u2717|\u00d7|not ok)\b[:.]?\s*(?P<rest>.*)$",
+    r"^(?:---\s*)?(?:(?:FAIL|FAILED|ERROR|not ok)\b|[\u2717\u00d7])[:.]?\s*(?P<rest>.*)$",
     re.I | re.S,
 )
 RUNNER_COUNT_RE = re.compile(r"^\d+\s+failed\b(?P<rest>.*)$", re.I | re.S)
-# What makes a name look like a test rather than a word: a name the author marked,
-# a snake_case identifier, a path, a dotted name, or a Test-prefixed/suffixed token.
+RUNNER_LIST_RE = re.compile(r"^\d+\)\s+(?P<rest>.*)$", re.S)
+# What makes a token look like a test name: a name the author marked, a
+# snake_case identifier, a path, a dotted name, or a Test-prefixed/suffixed token.
 TEST_NAME_RE = re.compile(
     r"`[^`]{3,}`"
     r"|[A-Za-z0-9_.\\/-]*_[A-Za-z0-9_.\\/-]+"
@@ -90,6 +107,10 @@ REJECTED_ANSWERS = {
 CONTRACT_PATHS = ("api-operation-index.json", "backend/database/migrations/", "docs/governance/approvals/")
 
 NO_NEW_TESTS = "no new tests, because"
+SKIP_DIRS = {".git", "node_modules", "vendor", "build", "dist", "coverage", ".dart_tool", ".venv", "__pycache__", ".architecture-runs"}
+SHA_RE = re.compile(r"^[0-9a-f]{40}$")
+
+TEST_INDEX_CACHE: dict[str, tuple[set[str], set[str], list[str]]] = {}
 
 
 def normalize_line(line: str) -> str:
@@ -159,21 +180,78 @@ def names_a_test(text: str) -> bool:
     return bool(TEST_NAME_RE.search(text))
 
 
-def is_runner_line(line: str) -> bool:
-    """True when the line opens with a runner's failure marker and names a test."""
-    candidates = [LIST_PREFIX_RE.sub("", line).strip()]
+def test_index(root: Path) -> tuple[set[str], set[str], list[str]]:
+    """Every test name and test file path in the tree, so a runner line can resolve."""
+    key = str(root)
+    if key in TEST_INDEX_CACHE:
+        return TEST_INDEX_CACHE[key]
+    names: set[str] = set()
+    paths: set[str] = set()
+    descriptions: list[str] = []
+    for directory, subdirectories, files in os.walk(root):
+        subdirectories[:] = [name for name in subdirectories if name not in SKIP_DIRS]
+        for filename in files:
+            full = Path(directory) / filename
+            relative = full.relative_to(root).as_posix()
+            if not TEST_FILE_RE.search(relative):
+                continue
+            paths.add(relative)
+            names.add(filename)
+            try:
+                text = full.read_text(encoding="utf-8", errors="ignore")
+            except OSError:
+                continue
+            names.update(re.findall(r"\b(?:def|function|fun|void)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(", text))
+            names.update(re.findall(r"\b(?:class|module)\s+([A-Za-z_][A-Za-z0-9_]*)", text))
+            descriptions.extend(re.findall(r"\b(?:it|test|testWidgets|describe|group)\s*\(\s*[\"'`]([^\"'`]{4,})[\"'`]", text))
+    index = ({name.lower() for name in names}, paths, descriptions)
+    TEST_INDEX_CACHE[key] = index
+    return index
+
+
+def resolves_against_the_tree(line: str, index: tuple[set[str], set[str], list[str]]) -> bool:
+    names, paths, descriptions = index
+    tokens = re.findall(r"`([^`]+)`", line) + re.findall(r"[A-Za-z0-9_./\\-]+", line)
+    for token in tokens:
+        token = token.strip().strip("`'\"")
+        if not token:
+            continue
+        if token.lower() in names:
+            return True
+        if ("/" in token or "." in token) and any(path == token or path.endswith("/" + token) for path in paths):
+            return True
+    lowered = line.lower()
+    return any(description.lower() in lowered for description in descriptions)
+
+
+def runner_paths(rest: str) -> list[str]:
+    """The test-file paths a runner line names, which have to exist in the tree."""
+    return [token for token in re.findall(r"[A-Za-z0-9_./\\-]+", rest) if TEST_FILE_RE.search(token)]
+
+
+def runner_line_resolves(rest: str, index: tuple[set[str], set[str], list[str]]) -> bool:
+    _, paths, _ = index
+    for token in runner_paths(rest):
+        if not any(path == token or path.endswith("/" + token) for path in paths):
+            return False
+    return resolves_against_the_tree(rest, index)
+
+
+def runner_rest(line: str) -> str | None:
+    """The text after a runner's failure marker, when the line opens with one."""
+    candidates = [RUNNER_PREFIX_RE.sub("", line).strip()]
     if "|" in line:
         candidates.extend(cell.strip() for cell in line.strip().strip("|").split("|"))
     candidates.extend(match.group(1) for match in re.finditer(r"`([^`]+)`", line))
     for candidate in candidates:
         candidate = candidate.strip().strip("`").strip()
-        match = RUNNER_START_RE.match(candidate) or RUNNER_COUNT_RE.match(candidate)
-        if match and names_a_test(match.group("rest")):
-            return True
-    return False
+        match = RUNNER_START_RE.match(candidate) or RUNNER_COUNT_RE.match(candidate) or RUNNER_LIST_RE.match(candidate)
+        if match:
+            return match.group("rest")
+    return None
 
 
-def check_test_proof(section: str, guidance: set[str], changed: list[str]) -> list[str]:
+def check_test_proof(section: str, guidance: set[str], changed: list[str], index: tuple[set[str], set[str], list[str]]) -> list[str]:
     errors: list[str] = []
     content = normalize_block(section)
     if content.lower().startswith(NO_NEW_TESTS):
@@ -192,14 +270,22 @@ def check_test_proof(section: str, guidance: set[str], changed: list[str]) -> li
             )
         return errors
     for entry in entries(section, guidance):
-        if any(is_runner_line(line) for line in entry.splitlines()):
+        lines = entry.splitlines()
+        rests = [rest for rest in (runner_rest(line) for line in lines) if rest is not None]
+        if any(names_a_test(rest) and runner_line_resolves(rest, index) for rest in rests):
             continue
-        first = normalize_line(entry.splitlines()[0])[:90]
-        errors.append(
-            f"PR-BODY-006 the Test proof entry '{first}' has no runner line naming a test: "
-            "start a line, or a table cell, with the runner's own failure output, for example "
-            "`FAIL: test_name` or `1 failed` with the test's name beside it"
-        )
+        first = normalize_line(lines[0])[:90]
+        if any(names_a_test(rest) for rest in rests):
+            errors.append(
+                f"PR-BODY-012 the Test proof entry '{first}' names a test that does not exist in the tree: "
+                "paste the runner's own line for a test this checkout has"
+            )
+        else:
+            errors.append(
+                f"PR-BODY-006 the Test proof entry '{first}' has no runner line naming a test: "
+                "start a line, or a table cell, with the runner's own failure output, for example "
+                "`FAIL: test_name` or `1 failed` with the test's name beside it"
+            )
     return errors
 
 
@@ -236,14 +322,24 @@ def section_errors(body: str, template: str, suffix: str) -> list[str]:
                 f"PR-BODY-005{suffix} the '{heading}' section holds the bare answer '{normalize_block(bare[0])}', "
                 "which the template says does not pass: give the evidence the section asks for"
             )
+            continue
+        if heading == "executed validation" and not suffix:
+            ran = [entry for entry in entries(section, guidance) if re.search(r"`[^`]+`", entry) and re.search(r"\d", entry)]
+            if not ran:
+                errors.append(
+                    "PR-BODY-013 the 'executed validation' section gives no command with a result: "
+                    "put the command in backticks and its number beside it, for example `npm test` 74 passed"
+                )
     return errors
 
 
-def data_errors(body: str, changed: list[str], head_sha: str) -> list[str]:
+def data_errors(body: str, changed: list[str], head_sha: str, template: str) -> list[str]:
     errors: list[str] = []
     body_sections = parse_sections(body)
     sha = head_sha.strip().lower()
-    if sha:
+    if not SHA_RE.match(sha):
+        errors.append(f"PR-BODY-010 the head sha passed to this check is '{head_sha}', not a full 40-character sha: the workflow must pass the sha it is building")
+    else:
         for heading in ("task and approved scope", "ci result"):
             section = body_sections.get(heading, "")
             if sha not in section.lower():
@@ -251,11 +347,10 @@ def data_errors(body: str, changed: list[str], head_sha: str) -> list[str]:
                     f"PR-BODY-010 the '{heading}' section does not name the head sha {sha} this check is running on: "
                     "name it, so a body written before the last push cannot pass"
                 )
-    guidance: set[str] = set()
     decisions = body_sections.get("decisions made without owner approval", "")
     touched = contract_paths_touched(changed)
     if touched and decisions.strip():
-        if not any(RECORD_RE.search(entry) for entry in entries(decisions, guidance)):
+        if not any(RECORD_RE.search(entry) for entry in entries(decisions, template_lines(template))):
             errors.append(
                 "PR-BODY-008 the diff touches " + ", ".join(touched) + " and the decisions section points at no record: "
                 "name the decision and where it is recorded, a file, a delta record or a pull request comment"
@@ -263,16 +358,25 @@ def data_errors(body: str, changed: list[str], head_sha: str) -> list[str]:
     return errors
 
 
-def check(body: str, changed: list[str], template: str, head_sha: str = "", base_template: str | None = None) -> list[str]:
+def check(
+    body: str,
+    changed: list[str],
+    template: str,
+    head_sha: str = "",
+    base_template: str | None = None,
+    repo_root: Path | None = None,
+) -> list[str]:
     if not body.strip():
         return ["PR-BODY-001 the pull request body is empty: fill in every section of .github/pull_request_template.md"]
     errors: list[str] = []
     errors.extend(section_errors(body, template, ""))
     if base_template and base_template.strip() and base_template != template:
         errors.extend(section_errors(body, base_template, " (base template)"))
-    errors.extend(data_errors(body, changed, head_sha))
-    if "test proof" in parse_sections(body):
-        errors.extend(check_test_proof(parse_sections(body)["test proof"], template_lines(template), changed))
+    errors.extend(data_errors(body, changed, head_sha, template))
+    body_sections = parse_sections(body)
+    if "test proof" in body_sections:
+        index = test_index(repo_root or ROOT)
+        errors.extend(check_test_proof(body_sections["test proof"], template_lines(template), changed, index))
     seen: set[str] = set()
     unique = []
     for error in errors:
@@ -289,12 +393,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--head-sha", required=True)
     parser.add_argument("--template", default=str(TEMPLATE))
     parser.add_argument("--base-template", default=None)
+    parser.add_argument("--repo-root", default=str(ROOT))
     args = parser.parse_args(argv)
     body = Path(args.body_file).read_text(encoding="utf-8")
     changed = [line.strip() for line in Path(args.changed_files_file).read_text(encoding="utf-8").splitlines() if line.strip()]
     template = Path(args.template).read_text(encoding="utf-8")
     base_template = Path(args.base_template).read_text(encoding="utf-8") if args.base_template else None
-    errors = check(body, changed, template, args.head_sha, base_template)
+    errors = check(body, changed, template, args.head_sha, base_template, Path(args.repo_root))
     if errors:
         print("The pull request body does not meet .github/pull_request_template.md:", file=sys.stderr)
         for error in errors:

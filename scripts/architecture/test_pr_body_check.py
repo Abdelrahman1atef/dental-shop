@@ -70,8 +70,11 @@ class PrBodyCheckTests(unittest.TestCase):
             "`FAIL: test_an_empty_section_fails`",
             "FAIL  src/features/catalog/DraftCatalog.test.tsx > disables the panel",
             "1 failed | 326 passed (327) `DraftCatalog.test.tsx`",
-            "--- FAIL: TestCheckPrBody (0.01s)",
-            "not ok 1 - test_the_gate_reads_the_template",
+            "--- FAIL: PrBodyCheckTests (0.01s)",
+            "not ok 1 - test_a_filled_body_passes",
+            "\u00d7 `test_a_filled_body_passes`",
+            "\u2717 `test_a_filled_body_passes`",
+            "1) Tests\\Feature\\PrBodyCheckTests::test_a_filled_body_passes",
         ):
             self.assertEqual(self.check(body_with(**{"test proof": f"- one case, mutation at line 88\n  {line}"})), [], line)
 
@@ -91,6 +94,26 @@ class PrBodyCheckTests(unittest.TestCase):
             "| `test_a_filled_body_passes` | line 30 | `FAIL: test_a_filled_body_passes` |\n"
         )
         self.assertEqual(self.check(body_with(**{"test proof": proof})), [])
+
+    def test_a_runner_line_naming_a_test_the_tree_does_not_have_fails(self):
+        self.assertCode("PR-BODY-012", body_with(**{"test proof": "- 1 failed, catalog_refactor"}))
+        self.assertCode("PR-BODY-012", body_with(**{"test proof": "- FAIL  src/features/catalog/Missing.test.tsx > renders the panel"}))
+
+    def test_executed_validation_needs_a_command_and_a_result(self):
+        self.assertCode("PR-BODY-013", body_with(**{"executed validation": "- done"}))
+        self.assertCode("PR-BODY-013", body_with(**{"executed validation": "- the suite passed, 82 tests"}))
+        self.assertEqual(self.check(body_with(**{"executed validation": "- `npm test` 74 passed"})), [])
+
+    def test_the_head_sha_is_required_and_must_be_a_full_sha(self):
+        self.assertIn("PR-BODY-010", "\n".join(gate.check(body_with(), [], TEMPLATE, "")))
+        self.assertIn("PR-BODY-010", "\n".join(gate.check(body_with(), [], TEMPLATE, "abc123")))
+
+    def test_a_template_bullet_left_in_the_decisions_section_is_not_a_record(self):
+        decisions = (
+            "- List every decision you made that the owner did not approve, and where each is recorded (file, delta record or PR comment), and state plainly that the owner has not approved them.\n"
+            "- Nothing to declare."
+        )
+        self.assertCode("PR-BODY-008", body_with(**{"decisions made without owner approval": decisions}), ["backend/database/migrations/2026_12_14_000000_add_flag.php"])
 
     def test_no_new_tests_needs_the_existing_test_that_would_fail(self):
         proof = "no new tests, because `test_a_filled_body_passes` fails if the gate stops reading the template"
