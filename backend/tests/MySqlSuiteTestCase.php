@@ -20,19 +20,26 @@ use Illuminate\Support\Facades\DB;
  * not from a hand-kept literal, so a table added by a later migration is watched without anyone
  * remembering to add it.
  *
+ * Four tables are the exception, and it matters: `admin_sessions`, `audit_events`,
+ * `idempotency_records` and `identity_audit_holds` are cleared before the after-count is taken,
+ * so their delta is erased rather than reported. They are the tables that produced almost every
+ * delta when this guard was first pointed at the whole schema, because the application appends to
+ * them on any request at all - see the paragraph below for why they are handled here and not in
+ * each file. A leak into one of those four is not caught by the count; what it would break in a
+ * later file is a row whose subject or actor no longer exists, and that is not checked here.
+ *
  * The comparison also runs at the start of the next test, against the counts the previous test
  * ended with. PHPUnit does not call tearDown() when setUp() throws, so a leak written by a setUp
  * that then failed would otherwise be invisible until it tripped somebody else's assertion.
  *
- * Three tables are cleared centrally rather than left to each file: `admin_sessions`,
- * `audit_events` and `idempotency_records`. The application appends to them on any request - a
- * CSRF cookie mints a transport-stage session whose admin_user_id is NULL, and every mutating
- * call writes an audit row and an idempotency receipt - so no cleanup keyed on the owner a test
- * created can reach all of them, and thirty-odd files each growing their own predicate is how a
- * cleanup starts eating rows it did not write. They are cleared by the window this test occupied:
- * the highest id at the start, and for `admin_sessions`, which has no numeric id, the set of
- * session handles that existed before the test ran. `identity_audit_holds` goes first because it
- * holds a foreign key into `audit_events`.
+ * Those four are cleared centrally rather than left to each file because the application appends
+ * to them on any request at all - a CSRF cookie mints a transport-stage session whose
+ * admin_user_id is NULL, and every mutating call writes an audit row and an idempotency receipt -
+ * so no cleanup keyed on the owner a test created can reach all of them, and thirty-odd files each
+ * growing their own predicate is how a cleanup starts eating rows it did not write. They go by the
+ * window the test occupied: the highest id at the start, and for `admin_sessions`, which has no
+ * numeric id, the set of session handles that existed before the test ran. `identity_audit_holds`
+ * goes first because it holds a foreign key into `audit_events`.
  *
  * What this cannot see: a swap. One row deleted and a different row inserted leaves every count
  * the same, and the guard says nothing. It proves nothing was added, not that nothing was taken -
@@ -47,6 +54,11 @@ abstract class MySqlSuiteTestCase extends TestCase
      * Tables the application appends to as a side effect of any request, with the key the window
      * is taken on. Cleared in this order: the holds first, because they hold a foreign key into
      * `audit_events`.
+     *
+     * The window is only safe because this suite runs in one process, sequentially: phpunit.xml
+     * fixes the file order and ci-backend.yml runs `php artisan test --testsuite=...` with no
+     * `--parallel`. Under parallel workers the "rows past the high-water mark" rule becomes a
+     * delete across workers, and this constant is the first thing to revisit if that ever changes.
      *
      * @var array<string, string>
      */
@@ -67,6 +79,12 @@ abstract class MySqlSuiteTestCase extends TestCase
 
     /** @var array<string, int>|null the counts the last test ended with */
     private static ?array $countsAfterLastTest = null;
+
+    /** @var array<string, int> the high-water marks the last test started from */
+    private static array $windowStartOfLastTest = [];
+
+    /** @var list<string> the session handles that existed before the last test */
+    private static array $sessionsOfLastTest = [];
 
     /** The test that ended with those counts, for the message when the next one starts wrong. */
     private static ?string $lastTestName = null;
@@ -89,6 +107,10 @@ abstract class MySqlSuiteTestCase extends TestCase
         self::$lastTestName = null;
 
         if ($previous !== null && $now !== $previous) {
+            // The throw comes from setUp, so tearDown never runs for this test and the rows the
+            // previous one left would otherwise poison every file after it. The run is red either
+            // way; clearing them keeps the rest of it meaningful.
+            $this->clearSideEffects(self::$windowStartOfLastTest, self::$sessionsOfLastTest);
             $this->fail($this->betweenTestsMessage((string) $previousName, $previous, $now));
         }
 
@@ -104,11 +126,13 @@ abstract class MySqlSuiteTestCase extends TestCase
 
         try {
             if ($before !== null && $this->guardApplies()) {
-                $this->clearSideEffects();
+                $this->clearSideEffects($this->windowStart, $this->sessionsBefore);
 
                 $after = $this->rowCounts();
                 self::$countsAfterLastTest = $after;
                 self::$lastTestName = static::class.'::'.$this->name();
+                self::$windowStartOfLastTest = $this->windowStart;
+                self::$sessionsOfLastTest = $this->sessionsBefore;
 
                 if ($after !== $before) {
                     $this->fail($this->leakMessage($before, $after));
@@ -125,8 +149,12 @@ abstract class MySqlSuiteTestCase extends TestCase
      */
     private function guardApplies(): bool
     {
+        // The environment check is the belt that survives a database rename: no development or
+        // production run carries APP_ENV=testing, and the rows cleared below are deleted, not
+        // restored, so this must never be true anywhere but a test run.
         return isset($this->app)
             && getenv('DENTAL_MYSQL_TEST') === '1'
+            && app()->environment('testing')
             && DB::getDriverName() === 'mysql';
     }
 
@@ -162,22 +190,27 @@ abstract class MySqlSuiteTestCase extends TestCase
         return $keys;
     }
 
-    /** Remove the rows the application wrote on this test's behalf, by the window it occupied. */
-    private function clearSideEffects(): void
+    /**
+     * Remove the rows the application wrote on a test's behalf, by the window that test occupied.
+     *
+     * @param  array<string, int>  $windowStart  highest key per windowed table when the test began
+     * @param  list<string>  $sessionsBefore  session handles that existed when the test began
+     */
+    private function clearSideEffects(array $windowStart, array $sessionsBefore): void
     {
         foreach (self::WINDOWED_TABLES as $table => $column) {
-            DB::table($table)->where($column, '>', $this->windowStart[$table] ?? 0)->delete();
+            DB::table($table)->where($column, '>', $windowStart[$table] ?? 0)->delete();
         }
 
         // admin_sessions is keyed by a binary handle hash rather than a numeric id, so its window is
         // the set of handles that existed before this test: anything else in the table was minted
         // while it ran. Compared as hex so the binary key never has to survive a binding.
-        if ($this->sessionsBefore === []) {
+        if ($sessionsBefore === []) {
             DB::table('admin_sessions')->delete();
         } else {
             DB::table('admin_sessions')->whereRaw(
-                'hex(handle_hash) not in ('.implode(',', array_fill(0, count($this->sessionsBefore), '?')).')',
-                $this->sessionsBefore
+                'hex(handle_hash) not in ('.implode(',', array_fill(0, count($sessionsBefore), '?')).')',
+                $sessionsBefore
             )->delete();
         }
     }
