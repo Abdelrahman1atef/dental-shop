@@ -702,6 +702,8 @@ it("does not offer the line's two controls on a pick that is already packed", as
   expect(
     screen.getByRole("button", { name: "Validate the pick" }),
   ).toBeTruthy();
+  // Allocating is the same hole as a give-up: the server takes it on a packed pick, and validation would still pass.
+  expect(screen.queryByLabelText("Hold")).toBeNull();
 });
 
 it("says a released hold in words when the allocation is refused", async () => {

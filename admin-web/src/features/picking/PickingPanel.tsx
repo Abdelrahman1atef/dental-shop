@@ -511,7 +511,7 @@ export function PickingPanel({
             </div>
           )}
 
-          {canAllocate && detail.row.status !== "validated" && (
+          {canAllocate && onBench && (
             <div className="admin-field">
               <span>
                 {t("Allocate a hold to this pick", "خصّص حجزًا لهذا التجهيز")}
