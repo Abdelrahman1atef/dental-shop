@@ -85,9 +85,7 @@ final class F02ProductGroupFilterMySqlTest extends TestCase
         $group = $this->product('Group C');
         $id = $this->sku($group, 'draft');
         $this->image($id);
-        // Evidence is not created here: linking a document needs the evidence tables, and the point of this case is
-        // that the projection the operation already applies is unchanged. The media half proves it, because both
-        // arrays are built from the same two permission flags.
+        $this->document($id);
 
         $unfiltered = array_values(array_filter($this->listing()['data'], fn (array $row): bool => $row['id'] === $id));
         self::assertCount(1, $unfiltered);
@@ -100,7 +98,7 @@ final class F02ProductGroupFilterMySqlTest extends TestCase
         ));
         self::assertCount(1, $filtered);
         self::assertSame([], $filtered[0]['images'], 'the filter does not surface media the caller may not see');
-        self::assertSame($unfiltered[0]['documents'], $filtered[0]['documents']);
+        self::assertSame([], $filtered[0]['documents'], 'the filter does not surface evidence the caller may not see');
     }
 
     public function test_the_filter_does_not_escape_the_grant(): void
@@ -213,6 +211,25 @@ final class F02ProductGroupFilterMySqlTest extends TestCase
         DB::table('sku_media')->insert(['sku_id' => (string) DB::table('skus')->where('public_id', $publicId)->value('id'),
             'storage_key' => 'catalog-private/'.Str::uuid().'.jpg', 'alt_ar' => null, 'alt_en' => 'Product',
             'sort_order' => 0, 'created_at' => $now, 'updated_at' => $now]);
+    }
+
+    /** A document linked to the SKU, in the two tables the catalogue actually writes (2026_12_07_000002). */
+    private function document(string $publicId): void
+    {
+        $now = now();
+        $evidence = (string) DB::table('document_evidence')->insertGetId([
+            'created_at' => $now, 'storage_key' => 'evidence/'.Str::uuid().'.pdf',
+            'sha256' => hash('sha256', 'synthetic evidence'), 'mime_type' => 'application/pdf',
+            'byte_size' => 12, 'document_type' => 'catalog_product_evidence',
+            'original_name' => 'synthetic.pdf', 'provided_by_admin_id' => null,
+            'provided_by_customer_id' => null, 'source_label' => 'synthetic',
+        ]);
+        DB::table('product_documents')->insert([
+            'created_at' => $now, 'updated_at' => $now,
+            'sku_id' => (string) DB::table('skus')->where('public_id', $publicId)->value('id'),
+            'document_id' => $evidence, 'approval_state' => 'pending',
+            'reviewed_by' => null, 'reviewed_at' => null,
+        ]);
     }
 
     private function exchange(string $method, string $path, array $body = [], array $extra = []): TestResponse
