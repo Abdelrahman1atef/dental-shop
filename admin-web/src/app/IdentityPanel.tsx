@@ -138,16 +138,11 @@ export function IdentityPanel() {
                 staff_recovery: false,
                 staff_security_management: false,
               },
-              // A stale fresh proof is not a lost grant. Blanking the write operations here made a
-              // verification step read as a permission the reader does not have: the row's Edit vanished and
-              // the panels showed no control at all. The grants stay as the server returned them and the
-              // panels disable on the proof instead, so the screen says "verify again" rather than nothing.
-              catalog_draft_access: mfaExpired
-                ? { read_operations: [], write_operations: [] }
-                : response.catalog_draft_access,
-              purchasing_access: mfaExpired
-                ? { read_operations: [], write_operations: [] }
-                : response.purchasing_access,
+              // Nothing is blanked here. An expired MFA rewrites the stage to mfa_required above and clears
+              // mfa_verified, so no catalogue panel renders in that state; and a stale fresh proof is not a lost
+              // grant, so the grants stay as the server returned them and the panels disable on the flag.
+              catalog_draft_access: response.catalog_draft_access,
+              purchasing_access: response.purchasing_access,
             }
           : response;
       if (mfaExpired || freshMfaExpired) clearProtected();

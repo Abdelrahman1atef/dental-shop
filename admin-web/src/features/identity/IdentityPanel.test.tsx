@@ -1040,8 +1040,9 @@ it("keeps the draft's write grants and names what waiting costs when only the fr
   renderCatalogIdentity();
   await screen.findByText("Owner 8801");
   await screen.findByText(/IDENTITY-STAGE-B/);
-  // The grant is still there, so the row still offers its way in.
-  expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
+  // The grant is still there, so the row still offers its way in, but it opens a read-only panel and says so.
+  expect(screen.getByRole("button", { name: "View" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
   const banner = await screen.findByRole("status");
   expect(banner.textContent).toContain("read-only");
   expect(banner.textContent).toContain("wait");
@@ -1087,7 +1088,7 @@ it("disables a write under a stale proof instead of fencing it", async () => {
   renderCatalogIdentity();
   await screen.findByText("Owner 8801");
   await screen.findByText(/IDENTITY-STAGE-B/);
-  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  fireEvent.click(screen.getByRole("button", { name: "View" }));
   const upload = await screen.findByRole("button", { name: "Upload image" });
   expect((upload as HTMLButtonElement).disabled).toBe(true);
   // The price form is a write too, and it is the one the reader is most likely to reach for first. A valid
@@ -1099,6 +1100,29 @@ it("disables a write under a stale proof instead of fencing it", async () => {
     (screen.getByRole("button", { name: "Save price" }) as HTMLButtonElement)
       .disabled,
   ).toBe(true);
+  // The reason sits next to the controls it disables, not only in the banner a screen away.
+  expect(screen.getByText(/Verification expired, so this price/)).toBeTruthy();
+  // The axes panel is the third write surface; it gets the same flag and the same guard as the price form.
+  fireEvent.click(screen.getByRole("button", { name: "Add an axis" }));
+  for (const [label, value] of [
+    ["option_code 0", "SHADE"],
+    ["option_name_ar 0", "الدرجة"],
+    ["option_name_en 0", "Shade"],
+    ["value_ar 0", "A2"],
+    ["value_en 0", "A2"],
+  ] as const) {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  }
+  expect(
+    (screen.getByRole("button", { name: "Save axes" }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+  const saveSku = screen.getAllByRole("button", { name: /^Save SKU/ });
+  expect(saveSku.length).toBeGreaterThan(0);
+  expect(
+    saveSku.every((button) => (button as HTMLButtonElement).disabled),
+  ).toBe(true);
+  expect(screen.getByText(/this draft cannot be saved/)).toBeTruthy();
   expect(screen.queryByText(/revalidated/i)).toBeNull();
 });
 
@@ -1110,9 +1134,13 @@ it("answers a write the server calls MFA_REQUIRED with a stale-proof message, no
     value: "__Host-dental-admin-csrf=csrf-fixture",
   });
   let uploadCalls = 0;
+  let meCalls = 0;
   server.use(
     // The client's clock still reads the proof as fresh; the server is the one that decides it is not.
-    http.get("*/api/v1/admin/me", () => catalogSuccess(catalogSession())),
+    http.get("*/api/v1/admin/me", () => {
+      meCalls++;
+      return catalogSuccess(catalogSession());
+    }),
     ...catalogListHandlers(() =>
       HttpResponse.json({
         status: true,
@@ -1161,4 +1189,8 @@ it("answers a write the server calls MFA_REQUIRED with a stale-proof message, no
     expect(screen.queryByText(/Access needs to be revalidated/i)).toBeNull(),
   );
   expect(screen.getByRole("button", { name: "Upload image" })).toBeTruthy();
+  // The panel does not reconcile this itself: it asks the shell to re-read the session, which is what turns the
+  // flag off and shows the banner. The message says verify again rather than nothing.
+  await waitFor(() => expect(meCalls).toBe(2));
+  expect(screen.getByText(/Verification expired. Verify again/)).toBeTruthy();
 });

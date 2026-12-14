@@ -104,6 +104,7 @@ export function CatalogEvidencePanel({
   scope,
   onUpdated,
   onAuthorizationFailure,
+  onProofStale,
   freshProof = true,
 }: {
   sku: Sku;
@@ -112,6 +113,9 @@ export function CatalogEvidencePanel({
   scope: string;
   onUpdated: () => Promise<void>;
   onAuthorizationFailure?: (error: ApiError) => Promise<boolean>;
+  // The shell's own session read. A stale proof asks for this, not for the fence: blocking here would close the
+  // panel the reader is working in.
+  onProofStale?: () => Promise<boolean>;
   freshProof?: boolean;
 }) {
   const { i18n } = useTranslation();
@@ -232,10 +236,23 @@ export function CatalogEvidencePanel({
     );
   };
   const denied = async (error: unknown) => {
+    if (error instanceof ApiError && error.code === "MFA_REQUIRED") {
+      // The proof went stale while the panel was open. That is not a lost grant and not a fence: the panel stays
+      // readable, and the shell re-reads the session, which turns the flag off, disables the controls and shows
+      // the banner. Without that read the flag stayed stale-positive and the control stayed enabled.
+      lastDenial.current = error;
+      setMessage(
+        tr(
+          "Verification expired. Verify again to continue.",
+          "انتهت صلاحية التحقق. تحقق مرة أخرى للمتابعة.",
+        ),
+      );
+      void onProofStale?.();
+      return true;
+    }
     if (
       error instanceof ApiError &&
-      (error.status === 401 || error.status === 403) &&
-      error.code !== "MFA_REQUIRED"
+      (error.status === 401 || error.status === 403)
     ) {
       // Every denied read shares one revalidation: three rows denying at once ask the reader once, not three times.
       if (fenceRef.current) return true;
@@ -784,6 +801,17 @@ export function CatalogEvidencePanel({
           ))}
         </ul>
       )}
+      {!freshProof &&
+        (attachEvidence || writeEvidence || writeMedia || unlinkMedia) && (
+          // The controls below are disabled by the stale proof, so the reason sits with them rather than only
+          // in the banner above the catalogue.
+          <p role="status">
+            {tr(
+              "Verification expired, so evidence and images cannot be changed. Verify again to change them.",
+              "انتهت صلاحية التحقق، فلا يمكن تغيير المستندات والصور. تحقق مرة أخرى لتغييرها.",
+            )}
+          </p>
+        )}
       {attachEvidence && (
         <form
           className="admin-actions"

@@ -1133,6 +1133,8 @@ export function DraftCatalog({
   // rather than two copies that agree today.
   const skuSaveDisabled =
     busy ||
+    // A stale proof cannot save a draft, so the control says so instead of accepting the click and failing.
+    !freshProof ||
     parentsQuery.isLoading ||
     (selectedSku !== undefined && selectedSkuCategoryQuery.isLoading) ||
     (!selectedSku && !!pendingIntent("sku"));
@@ -1430,7 +1432,7 @@ export function DraftCatalog({
                             className="admin-table-action"
                             onClick={() => void readDetail("category", row.id)}
                           >
-                            {canEditCategory
+                            {canEditCategory && freshProof
                               ? tr("Edit", "تعديل")
                               : tr("View", "عرض")}
                           </button>
@@ -1606,6 +1608,7 @@ export function DraftCatalog({
                 <button
                   disabled={
                     busy ||
+                    !freshProof ||
                     (!!parentSelection &&
                       (selectedParentQuery.isLoading ||
                         selectedParentQuery.isError)) ||
@@ -1831,7 +1834,9 @@ export function DraftCatalog({
                             className="admin-table-action"
                             onClick={() => void readDetail("sku", row.id)}
                           >
-                            {canEditSku && row.publication_status === "draft"
+                            {canEditSku &&
+                            row.publication_status === "draft" &&
+                            freshProof
                               ? tr("Edit", "تعديل")
                               : tr("View", "عرض")}
                           </button>
@@ -1943,10 +1948,15 @@ export function DraftCatalog({
                       )}
                 </span>
                 <span className="admin-sticky-bar-note admin-sticky-bar-note-full">
-                  {tr(
-                    "Saves the product fields only. The axes, documents and images sections save with their own buttons.",
-                    "يحفظ بيانات الصنف فقط. المحاور والمستندات والصور تُحفظ بأزرارها الخاصة.",
-                  )}
+                  {!freshProof
+                    ? tr(
+                        "Verification expired, so this draft cannot be saved. Verify again to save it.",
+                        "انتهت صلاحية التحقق، فلا يمكن حفظ المسودة. تحقق مرة أخرى لحفظها.",
+                      )
+                    : tr(
+                        "Saves the product fields only. The axes, documents and images sections save with their own buttons.",
+                        "يحفظ بيانات الصنف فقط. المحاور والمستندات والصور تُحفظ بأزرارها الخاصة.",
+                      )}
                 </span>
                 <span className="admin-sticky-bar-note admin-sticky-bar-note-short">
                   {tr(
@@ -2236,6 +2246,14 @@ export function DraftCatalog({
                     }}
                   />
                 )}
+                {!freshProof && (
+                  <p className="md:col-span-2" role="status">
+                    {tr(
+                      "Verification expired, so this draft cannot be saved. Verify again to save it.",
+                      "انتهت صلاحية التحقق، فلا يمكن حفظ المسودة. تحقق مرة أخرى لحفظها.",
+                    )}
+                  </p>
+                )}
                 <div className="flex gap-2" ref={attachInlineSave}>
                   {conflicted === "sku" && (
                     <button
@@ -2283,6 +2301,9 @@ export function DraftCatalog({
                 scope={scope}
                 freshProof={freshProof}
                 onAuthorizationFailure={(error) => blockAndRevalidate(error)}
+                onProofStale={() =>
+                  onAuthorizationFailure?.() ?? Promise.resolve(false)
+                }
                 onUpdated={async () => {
                   const currentId = selectedSkuRef.current?.row.id;
                   const stamp = currentAuthStamp.current;
