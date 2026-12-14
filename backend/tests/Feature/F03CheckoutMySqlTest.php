@@ -15,7 +15,7 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Mockery;
 use PHPUnit\Framework\Attributes\Group;
-use Tests\TestCase;
+use Tests\MySqlSuiteTestCase;
 
 /**
  * The checkout preview (F03-API-007) against the isolated MySQL 8.4 profile.
@@ -26,7 +26,7 @@ use Tests\TestCase;
  * page is refused instead of repriced, and a place we do not deliver to gets no
  * quote at all.
  */
-final class F03CheckoutMySqlTest extends TestCase
+final class F03CheckoutMySqlTest extends MySqlSuiteTestCase
 {
     private string $handle;
 

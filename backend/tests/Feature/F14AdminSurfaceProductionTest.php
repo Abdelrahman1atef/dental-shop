@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use Tests\TestCase;
+use Tests\MySqlSuiteTestCase;
 
 /**
  * The admin surface in a production environment.
@@ -12,7 +12,7 @@ use Tests\TestCase;
  * separate process, twice: once with admin identity configured, and once without it, which is the deployment that would
  * otherwise look like a broken address.
  */
-final class F14AdminSurfaceProductionTest extends TestCase
+final class F14AdminSurfaceProductionTest extends MySqlSuiteTestCase
 {
     public function test_a_configured_deployment_serves_the_admin_surface_in_production(): void
     {

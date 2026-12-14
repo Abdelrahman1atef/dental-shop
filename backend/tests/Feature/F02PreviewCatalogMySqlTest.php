@@ -6,7 +6,7 @@ use App\Catalog\CatalogPrivateStorage;
 use App\Catalog\PreviewCatalog;
 use App\Catalog\PreviewProductImage;
 use Illuminate\Support\Facades\DB;
-use Tests\TestCase;
+use Tests\MySqlSuiteTestCase;
 
 /**
  * The preview catalogue, and the rule it must not bypass.
@@ -16,7 +16,7 @@ use Tests\TestCase;
  * the second run proves the seed is idempotent, and they check the purchasability
  * predicate on every row it wrote.
  */
-final class F02PreviewCatalogMySqlTest extends TestCase
+final class F02PreviewCatalogMySqlTest extends MySqlSuiteTestCase
 {
     protected function setUp(): void
     {

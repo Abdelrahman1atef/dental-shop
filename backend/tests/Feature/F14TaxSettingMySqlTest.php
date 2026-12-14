@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\Group;
-use Tests\TestCase;
+use Tests\MySqlSuiteTestCase;
 
 /**
  * The single admin tax setting (F14-API-037/038) against the isolated MySQL 8.4
@@ -18,7 +18,7 @@ use Tests\TestCase;
  * It is recorded by hand and used by nothing: the tests hold that as hard as
  * they hold the update path.
  */
-final class F14TaxSettingMySqlTest extends TestCase
+final class F14TaxSettingMySqlTest extends MySqlSuiteTestCase
 {
     private const BASE = '/api/v1/admin';
 

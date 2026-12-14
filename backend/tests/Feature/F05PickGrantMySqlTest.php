@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
-use Tests\TestCase;
+use Tests\MySqlSuiteTestCase;
 
 /**
  * The codes picking needs, on both paths a grant can take.
@@ -18,7 +18,7 @@ use Tests\TestCase;
  * gets them from the migration. Both are asserted against `AdminIdentity::PICKING`, the one list both paths read, so the
  * two cannot drift apart without this failing.
  */
-final class F05PickGrantMySqlTest extends TestCase
+final class F05PickGrantMySqlTest extends MySqlSuiteTestCase
 {
     private const BASE = '/api/v1/admin';
 

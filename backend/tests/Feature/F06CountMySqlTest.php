@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\Group;
-use Tests\TestCase;
+use Tests\MySqlSuiteTestCase;
 
 /**
  * F06 Stage 3 maker commands against the isolated MySQL 8.4 profile.
@@ -17,7 +17,7 @@ use Tests\TestCase;
  * Every test runs inside its own transaction so the fixtures never leak into
  * the next case, and each one asserts the persisted rows, not just the DTO.
  */
-final class F06CountMySqlTest extends TestCase
+final class F06CountMySqlTest extends MySqlSuiteTestCase
 {
     private const BASE = '/api/v1/admin';
 

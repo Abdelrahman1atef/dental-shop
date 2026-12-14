@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
-use Tests\TestCase;
+use Tests\MySqlSuiteTestCase;
 
 /**
  * F06-API-003, the movement ledger, against the isolated MySQL 8.4 profile.
@@ -16,7 +16,7 @@ use Tests\TestCase;
  * from their id order, so a sort that ignores the requested column cannot pass. Every test runs in its own
  * transaction.
  */
-final class F06StockMovementsReadMySqlTest extends TestCase
+final class F06StockMovementsReadMySqlTest extends MySqlSuiteTestCase
 {
     private const BASE = '/api/v1/admin';
 
