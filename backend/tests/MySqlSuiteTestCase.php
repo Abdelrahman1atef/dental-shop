@@ -24,6 +24,16 @@ use Illuminate\Support\Facades\DB;
  * ended with. PHPUnit does not call tearDown() when setUp() throws, so a leak written by a setUp
  * that then failed would otherwise be invisible until it tripped somebody else's assertion.
  *
+ * Three tables are cleared centrally rather than left to each file: `admin_sessions`,
+ * `audit_events` and `idempotency_records`. The application appends to them on any request - a
+ * CSRF cookie mints a transport-stage session whose admin_user_id is NULL, and every mutating
+ * call writes an audit row and an idempotency receipt - so no cleanup keyed on the owner a test
+ * created can reach all of them, and thirty-odd files each growing their own predicate is how a
+ * cleanup starts eating rows it did not write. They are cleared by the window this test occupied:
+ * the highest id at the start, and for `admin_sessions`, which has no numeric id, the issue time
+ * the test began at. `identity_audit_holds` goes first because it holds a foreign key into
+ * `audit_events`.
+ *
  * What this cannot see: a swap. One row deleted and a different row inserted leaves every count
  * the same, and the guard says nothing. It proves nothing was added, not that nothing was taken -
  * which is the reason the cleanups in this suite are keyed on the ids, prefixes or owners a test
@@ -33,8 +43,27 @@ use Illuminate\Support\Facades\DB;
  */
 abstract class MySqlSuiteTestCase extends TestCase
 {
+    /**
+     * Tables the application appends to as a side effect of any request, with the key the window
+     * is taken on. Cleared in this order: the holds first, because they hold a foreign key into
+     * `audit_events`.
+     *
+     * @var array<string, string>
+     */
+    private const WINDOWED_TABLES = [
+        'identity_audit_holds' => 'id',
+        'audit_events' => 'id',
+        'idempotency_records' => 'id',
+    ];
+
     /** @var array<string, int>|null */
     private ?array $countsBefore = null;
+
+    /** @var array<string, int> highest key per windowed table, taken in setUp */
+    private array $windowStart = [];
+
+    /** @var string|null the issue time this test began at, for the table with no numeric id */
+    private ?string $sessionWindowStart = null;
 
     /** @var array<string, int>|null the counts the last test ended with */
     private static ?array $countsAfterLastTest = null;
@@ -64,6 +93,8 @@ abstract class MySqlSuiteTestCase extends TestCase
         }
 
         $this->countsBefore = $now;
+        $this->windowStart = $this->highestKeys();
+        $this->sessionWindowStart = now()->format('Y-m-d H:i:s.u');
     }
 
     protected function tearDown(): void
@@ -73,6 +104,8 @@ abstract class MySqlSuiteTestCase extends TestCase
 
         try {
             if ($before !== null && $this->guardApplies()) {
+                $this->clearSideEffects();
+
                 $after = $this->rowCounts();
                 self::$countsAfterLastTest = $after;
                 self::$lastTestName = static::class.'::'.$this->name();
@@ -118,17 +151,40 @@ abstract class MySqlSuiteTestCase extends TestCase
         return $counts;
     }
 
+    /** @return array<string, int> */
+    private function highestKeys(): array
+    {
+        $keys = [];
+        foreach (self::WINDOWED_TABLES as $table => $column) {
+            $keys[$table] = (int) (DB::table($table)->max($column) ?? 0);
+        }
+
+        return $keys;
+    }
+
+    /** Remove the rows the application wrote on this test's behalf, by the window it occupied. */
+    private function clearSideEffects(): void
+    {
+        foreach (self::WINDOWED_TABLES as $table => $column) {
+            DB::table($table)->where($column, '>', $this->windowStart[$table] ?? 0)->delete();
+        }
+
+        if ($this->sessionWindowStart !== null) {
+            DB::table('admin_sessions')->where('issued_at', '>=', $this->sessionWindowStart)->delete();
+        }
+    }
+
     /**
      * @param  array<string, int>  $before
      * @param  array<string, int>  $after
      */
     private function leakMessage(array $before, array $after): string
     {
-        return "This test changed the row count of the database it shares with the rest of the suite:\n  "
-            .implode("\n  ", $this->delta($before, $after))
+        return 'This test changed the row count of the database it shares with the rest of the suite:'
+            ."\n  ".implode("\n  ", $this->delta($before, $after))
             ."\nEvery test here must leave the database as it found it, because later files count "
-            ."these tables whole. Delete the rows this test wrote - keyed on the ids, prefixes or "
-            ."owner it created - rather than loosening another test's count.";
+            .'these tables whole. Delete the rows this test wrote - keyed on the ids, prefixes or '
+            .'owner it created - rather than loosening the count another test relies on.';
     }
 
     /**
@@ -138,11 +194,11 @@ abstract class MySqlSuiteTestCase extends TestCase
     private function betweenTestsMessage(string $previousTest, array $before, array $after): string
     {
         return "The database changed between the end of {$previousTest} and the start of "
-            .static::class.'::'.$this->name().":\n  "
-            .implode("\n  ", $this->delta($before, $after))
+            .static::class.'::'.$this->name().':'
+            ."\n  ".implode("\n  ", $this->delta($before, $after))
             ."\nThat is what a setUp() that throws leaves behind: PHPUnit does not call tearDown() "
-            ."after it, so the rows it wrote are never cleaned. The message names the test before "
-            ."this one; check that its setUp() and its cleanup agree.";
+            .'after it, so the rows it wrote are never cleaned. The message names the test before '
+            .'this one; check that its setUp() and its cleanup agree.';
     }
 
     /**
