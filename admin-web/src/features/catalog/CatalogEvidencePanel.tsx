@@ -51,8 +51,20 @@ export function clearCatalogEvidenceIntents(principal: string): void {
  * The list is the only place in the admin where the picture is the content, so a row without one asks the reader to
  * trust a filename. A failed fetch leaves the placeholder rather than an empty frame.
  */
-function ImageThumb({ skuId, mediaId }: { skuId: string; mediaId: string }) {
+function ImageThumb({
+  skuId,
+  mediaId,
+  onDenied,
+}: {
+  skuId: string;
+  mediaId: string;
+  onDenied?: (error: unknown) => void;
+}) {
   const [url, setUrl] = useState<string>();
+  const deniedRef = useRef(onDenied);
+  useEffect(() => {
+    deniedRef.current = onDenied;
+  }, [onDenied]);
   useEffect(() => {
     let objectUrl: string | undefined;
     let cancelled = false;
@@ -63,7 +75,11 @@ function ImageThumb({ skuId, mediaId }: { skuId: string; mediaId: string }) {
         objectUrl = URL.createObjectURL(result.body);
         setUrl(objectUrl);
       })
-      .catch(() => undefined);
+      .catch((error: unknown) => {
+        // The row's picture is the same protected read as the Preview button's, so a denial reaches the same fence
+        // rather than leaving the row blank with no word to the reader.
+        void deniedRef.current?.(error);
+      });
     return () => {
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
@@ -141,6 +157,7 @@ export function CatalogEvidencePanel({
   const previewController = useRef<AbortController | undefined>(undefined);
   const busyRef = useRef<object | null>(null);
   const previewGeneration = useRef(0);
+  const fenceRef = useRef(false);
   const context = `${scope}|${sku.id}|${access.read_operations.slice().sort()}|${access.write_operations.slice().sort()}`;
   const current = useRef(context);
   current.current = context;
@@ -191,6 +208,9 @@ export function CatalogEvidencePanel({
         error.status === 403 ||
         error.code === "MFA_REQUIRED")
     ) {
+      // Every denied read shares one revalidation: three rows denying at once ask the reader once, not three times.
+      if (fenceRef.current) return true;
+      fenceRef.current = true;
       setMessage(
         tr("Access needs to be revalidated.", "يلزم إعادة التحقق من الصلاحية."),
       );
@@ -208,6 +228,7 @@ export function CatalogEvidencePanel({
           ? error
           : new ApiError("contract", "GET", 403),
       );
+      fenceRef.current = false;
       if (valid && current.current === context && epoch.current === fence)
         setAuthBlocked(false);
       return true;
@@ -845,7 +866,13 @@ export function CatalogEvidencePanel({
         >
           {sku.images.map((image) => (
             <li key={image.id} className="admin-image-row">
-              {previewMedia && <ImageThumb skuId={sku.id} mediaId={image.id} />}
+              {previewMedia && (
+                <ImageThumb
+                  skuId={sku.id}
+                  mediaId={image.id}
+                  onDenied={denied}
+                />
+              )}
               <span className="admin-image-order">
                 {tr(
                   `Image ${image.sort_order + 1}`,

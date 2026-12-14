@@ -532,7 +532,9 @@ it("blocks evidence projections synchronously on preview denial until one shared
   server.use(
     http.get(`*/api/v1/admin/skus/${id}/media/92/preview`, () => {
       requests++;
-      if (requests === 1) {
+      // The row's own thumbnail takes the first request on mount; the denial this test is about is the Preview
+      // button's, which is the second.
+      if (requests === 2) {
         return HttpResponse.json(
           { status: false, message: "Denied", code: "FORBIDDEN", data: null },
           { status: 403 },
@@ -570,7 +572,8 @@ it("blocks evidence projections synchronously on preview denial until one shared
     ).toBeNull();
     expect(revalidations).toBe(1);
     await new Promise((resolve) => setTimeout(resolve, 25));
-    expect(requests).toBe(1);
+    // The denied click was the last request: the fence stops the panel asking again while it revalidates.
+    expect(requests).toBe(2);
 
     releaseRevalidation(true);
     await waitFor(() =>
@@ -580,7 +583,9 @@ it("blocks evidence projections synchronously on preview denial until one shared
     );
     fireEvent.click(screen.getByRole("button", { name: "Preview" }));
     await screen.findByRole("img", { name: "Private catalog image preview" });
-    expect(requests).toBe(2);
+    // Four: the row's thumbnail on mount, the denied click, the row asking again when the panel comes back, and
+    // this click.
+    expect(requests).toBe(4);
     expect(revalidations).toBe(1);
   } finally {
     Object.defineProperty(URL, "createObjectURL", {
@@ -588,6 +593,111 @@ it("blocks evidence projections synchronously on preview denial until one shared
       value: originalCreate,
     });
   }
+});
+
+it("fences the panel once when several rows' own thumbnails are denied", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  const id = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+  const scope = `stageb-thumb-${crypto.randomUUID()}:session-a`;
+  const image = (mediaId: string, order: number) => ({
+    id: mediaId,
+    alt_ar: null,
+    alt_en: `Existing ${order}`,
+    sort_order: order,
+    url: "private",
+  });
+  const sku = {
+    id,
+    sku_code: "MEDIA-THUMB-DENIED",
+    category_id: "1",
+    product_group_id: null,
+    option_values: [],
+    name_ar: "صنف",
+    name_en: "SKU",
+    description_ar: null,
+    description_en: null,
+    brand: null,
+    shade: null,
+    pack_variant: "Single",
+    pack_units: null,
+    tracking_mode: "batch" as const,
+    expiry_required: true,
+    min_remaining_days: null,
+    low_stock_threshold: null,
+    near_expiry_days: null,
+    publication_status: "draft" as const,
+    current_price: null,
+    currency: "EGP" as const,
+    version: 1,
+    images: [image("92", 0), image("93", 1), image("94", 2)],
+    documents: [
+      {
+        id: "51",
+        sku_id: id,
+        document_id: "41",
+        approval_state: "pending" as const,
+        reviewed_at: null,
+      },
+    ],
+  };
+  let releaseRevalidation!: (value: boolean) => void;
+  const revalidation = new Promise<boolean>(
+    (resolve) => (releaseRevalidation = resolve),
+  );
+  let revalidations = 0;
+  let requests = 0;
+  server.use(
+    http.get(`*/api/v1/admin/skus/${id}/media/:mediaId/preview`, () => {
+      requests++;
+      // Every row asks on mount and is denied; once the grant is revalidated the rows are answered.
+      if (requests <= 3)
+        return HttpResponse.json(
+          { status: false, message: "Denied", code: "FORBIDDEN", data: null },
+          { status: 403 },
+        );
+      return new HttpResponse(new Uint8Array([137, 80, 78, 71]), {
+        headers: { "Content-Type": "image/png" },
+      });
+    }),
+  );
+  render(
+    <CatalogEvidencePanel
+      sku={sku}
+      etag={`"sku-${id}-v1"`}
+      access={{
+        read_operations: ["F02-API-026", "F14-API-023", "F14-API-024"],
+        write_operations: [],
+      }}
+      scope={scope}
+      onUpdated={async () => undefined}
+      onAuthorizationFailure={async (error) => {
+        revalidations++;
+        expect(error.status).toBe(403);
+        return revalidation;
+      }}
+    />,
+  );
+  await waitFor(() => expect(requests).toBe(3));
+  await screen.findByText("Catalog access is being revalidated.");
+  // Three rows denied, one revalidation for all of them.
+  expect(revalidations).toBe(1);
+  // Nothing is projected while it revalidates: no rows, no preview, no download.
+  expect(screen.queryByText("Image 1")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Preview" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Download" })).toBeNull();
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  expect(requests).toBe(3);
+
+  releaseRevalidation(true);
+  await waitFor(() =>
+    expect(
+      screen.queryByText("Catalog access is being revalidated."),
+    ).toBeNull(),
+  );
+  // The rows come back and each asks again, and a revalidation that says the grant is good is not asked twice.
+  await waitFor(() => expect(requests).toBe(6));
+  expect(revalidations).toBe(1);
 });
 
 it("uses shared transport for private evidence, pending attachment, media upload and scoped preview", async () => {
