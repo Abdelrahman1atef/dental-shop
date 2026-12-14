@@ -105,6 +105,27 @@ final class F05PickGrantMySqlTest extends MySqlSuiteTestCase
         self::assertSame(1, DB::table('audit_events')->where('event_type', 'picking.command_grants_removed')->count());
     }
 
+    public function test_the_handover_evidence_type_is_offered_to_the_dispatch_grant_and_to_nobody_else(): void
+    {
+        // The owner holds the picking write permission, so the session offers the handover type for staging, metadata
+        // and content. Without it the console has no evidence id to send and every dispatch it could send is a 422.
+        $this->login([], true);
+        $owner = $this->exchange('GET', self::BASE.'/me')->assertOk();
+        foreach (['F14-API-034', 'F14-API-035', 'F14-API-036'] as $operation) {
+            self::assertContains('dispatch_handover',
+                $owner->json('data.procurement_evidence_types.'.$operation), $operation);
+        }
+
+        // A staff session with the order read and nothing that can dispatch: the type is not offered, which is what
+        // keeps the widening to the admins who could already hand an order over.
+        $this->login(['PERM-F04-ORDER-READ', 'F04-API-010', 'F04-API-011']);
+        $staff = $this->exchange('GET', self::BASE.'/me')->assertOk();
+        foreach (['F14-API-034', 'F14-API-035', 'F14-API-036'] as $operation) {
+            self::assertNotContains('dispatch_handover',
+                $staff->json('data.procurement_evidence_types.'.$operation), $operation);
+        }
+    }
+
     public function test_a_staff_account_without_the_write_code_is_refused_by_the_endpoint(): void
     {
         // The read code and the read operation, and nothing that lets it create a pick: the endpoint carries the

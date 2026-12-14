@@ -416,6 +416,26 @@ final class F04AdminOrderMySqlTest extends MySqlSuiteTestCase
         self::assertSame([$own], array_column($detail->json('data.reservations'), 'id'));
     }
 
+    public function test_the_detail_carries_the_pick_and_its_state(): void
+    {
+        $orderId = $this->order();
+        $this->login(['PERM-F04-ORDER-READ', 'F04-API-010', 'F04-API-011'], true);
+
+        // No pick yet: present and null, so a reader never has to tell "no pick" from "not loaded".
+        $before = $this->exchange('GET', self::BASE.'/orders/'.$orderId)->assertOk();
+        self::assertTrue(array_key_exists('pick', $before->json('data')));
+        self::assertNull($before->json('data.pick'));
+
+        DB::table('picks')->insert(['created_at' => now(), 'order_id' => $orderId, 'status' => 'validated',
+            'revision' => 1, 'version' => 1, 'packed_at' => now(), 'validated_at' => now(), 'updated_at' => now()]);
+        $pickId = (string) DB::table('picks')->where('order_id', $orderId)->value('id');
+
+        // Dispatch refuses until the pick is validated while the order is already `packed`, so the order's own state
+        // cannot tell the screen where its pick got to.
+        $after = $this->exchange('GET', self::BASE.'/orders/'.$orderId)->assertOk();
+        self::assertSame(['id' => $pickId, 'status' => 'validated'], $after->json('data.pick'));
+    }
+
     public function test_the_order_list_does_not_carry_holds(): void
     {
         $orderId = $this->order();
