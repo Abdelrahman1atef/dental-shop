@@ -305,7 +305,7 @@ export function SecurityReviewPanel({
         )}
       </p>
 
-      <label>
+      <label className="admin-field">
         {t("Status", "الحالة")}
         <select
           value={status}
@@ -363,7 +363,7 @@ export function SecurityReviewPanel({
       )}
 
       <form onSubmit={(submit) => void record(submit)} className="grid gap-2">
-        <label>
+        <label className="admin-field">
           {t("Review date", "تاريخ المراجعة")}
           <input
             type="date"
@@ -373,7 +373,7 @@ export function SecurityReviewPanel({
             onChange={(change) => setDate(change.target.value)}
           />
         </label>
-        <label>
+        <label className="admin-field">
           {t("Notes", "ملاحظات")}
           <textarea
             value={notes}
@@ -421,7 +421,7 @@ export function SecurityReviewPanel({
             </ul>
           </fieldset>
         )}
-        <label>
+        <label className="admin-field">
           {t("Suspicious event id (optional)", "معرّف الحدث المشتبه (اختياري)")}
           <input
             value={eventId}
@@ -504,7 +504,7 @@ export function SecurityReviewPanel({
               }}
               className="grid gap-2"
             >
-              <label>
+              <label className="admin-field">
                 {t("Closing notes", "ملاحظات الإغلاق")}
                 <textarea
                   value={completion}
