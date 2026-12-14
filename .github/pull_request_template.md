@@ -38,7 +38,7 @@ If there are no new or changed tests: "no new tests, because" followed by the na
 ## CI result
 
 - The checks that ran, their conclusions, and the full head sha they were read at. Read them from the commit, not from the PR tab.
-- Accepted reds, if any: the check, why it is red, and who accepted it: the owner, or the independent reviewer by name, and never the author. A red with no such acceptance is a blocker.
+- Accepted reds, if any: the check, why it is red, and who accepted it: the owner, or the independent reviewer by name, and never the author. Link the PR comment or quote the owner's message where the acceptance was given. A named acceptor with no link cannot be checked and does not pass. A red with no such acceptance is a blocker.
 - If none: "no reds"
 
 ## Visual claims
