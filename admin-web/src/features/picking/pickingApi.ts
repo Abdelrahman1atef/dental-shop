@@ -102,11 +102,16 @@ export const pickingApi = {
     ifMatch: string,
     key: string,
   ) =>
-    api.mutate("POST", `/admin/picks/${id.parse(pickId)}/exceptions`, success(detail), {
-      body: input,
-      ifMatch,
-      idempotencyKey: key,
-    }),
+    api.mutate(
+      "POST",
+      `/admin/picks/${id.parse(pickId)}/exceptions`,
+      success(detail),
+      {
+        body: input,
+        ifMatch,
+        idempotencyKey: key,
+      },
+    ),
   /** F05-API-005: give up one allocation before handover. The line stays as history, marked reversed. */
   reverse: (
     pickId: string,
@@ -114,11 +119,16 @@ export const pickingApi = {
     ifMatch: string,
     key: string,
   ) =>
-    api.mutate("POST", `/admin/picks/${id.parse(pickId)}/reversals`, success(detail), {
-      body: input,
-      ifMatch,
-      idempotencyKey: key,
-    }),
+    api.mutate(
+      "POST",
+      `/admin/picks/${id.parse(pickId)}/reversals`,
+      success(detail),
+      {
+        body: input,
+        ifMatch,
+        idempotencyKey: key,
+      },
+    ),
   /**
    * F05-API-006: allocate against a hold the order already has. The quantity is the caller's, not the hold's - a pick
    * of part of a hold is a real pick - and the server refuses more than the hold still has.
@@ -129,11 +139,16 @@ export const pickingApi = {
     ifMatch: string,
     key: string,
   ) =>
-    api.mutate("POST", `/admin/picks/${id.parse(pickId)}/allocations`, success(detail), {
-      body: input,
-      ifMatch,
-      idempotencyKey: key,
-    }),
+    api.mutate(
+      "POST",
+      `/admin/picks/${id.parse(pickId)}/allocations`,
+      success(detail),
+      {
+        body: input,
+        ifMatch,
+        idempotencyKey: key,
+      },
+    ),
   create: (
     input: {
       order_id: string;
