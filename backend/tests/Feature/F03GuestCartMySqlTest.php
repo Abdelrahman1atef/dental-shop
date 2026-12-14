@@ -11,8 +11,8 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Mockery;
 use Symfony\Component\HttpFoundation\Cookie;
-use Tests\Support\FakeDevSignIn;
 use Tests\MySqlCatalogSuiteTestCase;
+use Tests\Support\FakeDevSignIn;
 
 /**
  * The cart before there is an account, and what happens to it when one appears.

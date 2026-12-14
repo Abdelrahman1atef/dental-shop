@@ -25,6 +25,8 @@ final class F02CatalogPriceMySqlTest extends MySqlCatalogSuiteTestCase
 
     private array $skuIds = [];
 
+    private array $categoryIds = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -39,13 +41,22 @@ final class F02CatalogPriceMySqlTest extends MySqlCatalogSuiteTestCase
 
     protected function tearDown(): void
     {
-        if ($this->ownerId !== null && isset($this->app)) {
+        if (isset($this->app)) {
             DB::transaction(function (): void {
+                // The seeded fixtures go whether or not this test logged in. A test that seeds a SKU
+                // and never signs in used to leave both the SKU and its category behind, and the
+                // suite's next whole-table count then failed in a file that did nothing wrong.
                 if ($this->skuIds !== []) {
                     DB::table('audit_events')->where('subject_type', 'sku')
                         ->whereIn('subject_id', array_map('strval', $this->skuIds))->delete();
                     DB::table('idempotency_records')->where('operation', 'F02-API-031')->delete();
                     DB::table('skus')->whereIn('id', $this->skuIds)->delete();
+                }
+                if ($this->categoryIds !== []) {
+                    DB::table('categories')->whereIn('id', $this->categoryIds)->delete();
+                }
+                if ($this->ownerId === null) {
+                    return;
                 }
                 if ($this->staffIds !== []) {
                     DB::table('admin_security_proofs')->whereIn('admin_user_id', $this->staffIds)->delete();
@@ -214,6 +225,7 @@ final class F02CatalogPriceMySqlTest extends MySqlCatalogSuiteTestCase
         $categoryId = DB::table('categories')->insertGetId(['parent_id' => null, 'name_ar' => 'فئة',
             'name_en' => 'Synthetic category', 'regulatory_class' => null, 'active' => true, 'version' => 1,
             'created_at' => $now, 'updated_at' => $now]);
+        $this->categoryIds[] = (string) $categoryId;
         $publicId = (string) Str::ulid();
         $this->skuIds[] = (string) DB::table('skus')->insertGetId(['public_id' => $publicId,
             'sku_code' => 'SEED-'.Str::upper(Str::random(6)), 'category_id' => $categoryId,
