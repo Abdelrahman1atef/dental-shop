@@ -59,11 +59,10 @@ final class F02ProductGroupFilterMySqlTest extends TestCase
         $ungrouped = $this->sku(null, 'draft');
 
         $all = $this->listing();
-        self::assertSame(
-            [$ungrouped, $inGroup, $alsoInGroup, $outside],
-            $this->sortedIds($all),
-            'the unfiltered list is the four rows, whatever their group'
-        );
+        $expected = [$ungrouped, $inGroup, $alsoInGroup, $outside];
+        sort($expected);
+        self::assertSame($expected, $this->sortedIds($all),
+            'the unfiltered list is the four rows, whatever their group');
 
         $filtered = $this->listing(['product_group_id' => $group]);
         self::assertSame([$inGroup, $alsoInGroup], $this->sortedIds($filtered));
@@ -124,7 +123,7 @@ final class F02ProductGroupFilterMySqlTest extends TestCase
 
         // A well-formed id for a group that does not exist, and for one the caller cannot see, answer the same
         // empty list: a filter that tells them apart would be a way to probe which groups exist.
-        self::assertSame([], $this->listing(['product_group_id' => '999999999']));
+        self::assertSame([], $this->listing(['product_group_id' => '999999999'])['data']);
     }
 
     private function listing(array $query = []): array
