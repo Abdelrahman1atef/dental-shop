@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
@@ -13,6 +14,50 @@ import {
 import { CatalogEvidencePanel } from "./CatalogEvidencePanel";
 import { CatalogPricePanel } from "./CatalogPricePanel";
 import { SkuAxesPanel } from "./SkuAxesPanel";
+
+/**
+ * A table wide enough to scroll on a phone, with the edge saying there is more.
+ *
+ * The catalogue rows carry six columns; on a 390px screen the last ones sat past the frame with nothing to say so, and
+ * a table that ends exactly at the screen edge reads as the whole table. The first column is pinned, so the code stays
+ * with its row while the rest moves.
+ */
+function ScrollTable({
+  direction,
+  children,
+}: {
+  direction: "rtl" | "ltr";
+  children: ReactNode;
+}) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const [edgeHint, setEdgeHint] = useState(false);
+  const measureEdge = useCallback(() => {
+    const element = scroller.current;
+    if (!element) return;
+    const hidden = element.scrollWidth - element.clientWidth;
+    setEdgeHint(hidden > 1 && Math.abs(element.scrollLeft) < hidden - 1);
+  }, []);
+  useEffect(() => {
+    measureEdge();
+    window.addEventListener("resize", measureEdge);
+    return () => window.removeEventListener("resize", measureEdge);
+  }, [measureEdge, children]);
+  return (
+    <div className="admin-table-scroll">
+      <div className="admin-table-wrap" ref={scroller} onScroll={measureEdge}>
+        {children}
+      </div>
+      {edgeHint ? (
+        <div
+          aria-hidden="true"
+          className={`admin-table-fade admin-table-fade-${
+            direction === "rtl" ? "left" : "right"
+          }`}
+        />
+      ) : null}
+    </div>
+  );
+}
 
 type Access = { read_operations: string[]; write_operations: string[] };
 type Intent = {
@@ -39,11 +84,20 @@ export function DraftCatalog({
   id,
   access,
   scope = "unknown",
+  stockRead = false,
+  loadAvailability,
   onAuthorizationFailure,
 }: {
   id?: string;
   access: Access;
   scope?: string;
+  /** Whether the session also holds the per-SKU stock read (F06-API-025), which is where the quantity comes from. */
+  stockRead?: boolean;
+  /**
+   * Reads every SKU's available quantity. Passed in by the shell rather than imported, because a catalogue screen
+   * must not depend on the stock feature's module to show a number the stock feature owns.
+   */
+  loadAvailability?: (signal?: AbortSignal) => Promise<Map<string, number>>;
   onAuthorizationFailure?: () => Promise<boolean>;
 }) {
   const { i18n } = useTranslation();
@@ -70,6 +124,14 @@ export function DraftCatalog({
   const [skuPublicationStatus, setSkuPublicationStatus] = useState("");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
   const [pageSize, setPageSize] = useState(20);
+  // The create form opens on request: it used to be open on every visit, which put ten fields between the reader and
+  // the list they came for.
+  const [creating, setCreating] = useState<{ category: boolean; sku: boolean }>(
+    {
+      category: false,
+      sku: false,
+    },
+  );
   const [categoryOptionSearch, setCategoryOptionSearch] = useState("");
   const [parentSelection, setParentSelection] = useState("");
   const [skuCategorySelection, setSkuCategorySelection] = useState("");
@@ -146,6 +208,43 @@ export function DraftCatalog({
       throw error;
     });
   }
+  // The three numbers he needs before choosing what to work on: one read per state, counting only.
+  const countsQuery = useQuery({
+    queryKey: ["catalog", scope, "counts", permissionScope],
+    enabled: canReadSkus && !accessBlocked,
+    queryFn: async ({ signal }: { signal: AbortSignal }) => {
+      const [draft, review, published] = await Promise.all(
+        (["draft", "review", "published"] as const).map((status) =>
+          catalogApi.skus(
+            { publication_status: status, page: 1, per_page: 1 },
+            signal,
+          ),
+        ),
+      );
+      return {
+        draft: draft.body.pagination.total,
+        review: review.body.pagination.total,
+        published: published.body.pagination.total,
+      };
+    },
+    retry: false,
+  });
+
+  // The quantity in each row is the server's, from the same read the stock screen shows. Without that grant the
+  // column says nothing rather than zero.
+  const stockQuery = useQuery({
+    queryKey: ["catalog", scope, "stock", permissionScope],
+    enabled:
+      canReadSkus &&
+      stockRead &&
+      !accessBlocked &&
+      loadAvailability !== undefined,
+    queryFn: ({ signal }: { signal: AbortSignal }) => loadAvailability!(signal),
+    retry: false,
+  });
+
+  const availableFor = (skuId: string) => stockQuery.data?.get(skuId);
+
   const categoriesQuery = useQuery({
     queryKey: [
       "catalog",
@@ -890,6 +989,7 @@ export function DraftCatalog({
       setSelectedSku(undefined);
       setParentSelection("");
       setSkuCategorySelectionCurrent("");
+      setCreating({ category: false, sku: false });
       setMessage(
         tr(
           "Create confirmed. Refreshing the list…",
@@ -1204,27 +1304,54 @@ export function DraftCatalog({
           ) : categories.length === 0 ? (
             <p>{tr("No categories found.", "لا توجد فئات.")}</p>
           ) : (
-            <ul>
-              {categories.map((row) => (
-                <li key={row.id}>
-                  <span>{ar ? row.name_ar : row.name_en}</span> ·{" "}
-                  {row.active
-                    ? tr("Internal active", "نشطة داخليًا")
-                    : tr("Inactive", "غير نشطة")}{" "}
-                  {canReadCategoryDetail && (
-                    <button
-                      type="button"
-                      className="underline"
-                      onClick={() => void readDetail("category", row.id)}
-                    >
-                      {canEditCategory
-                        ? tr("Edit", "تعديل")
-                        : tr("View", "عرض")}
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
+            <ScrollTable direction={ar ? "rtl" : "ltr"}>
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th scope="col" className="admin-table-sticky-start">
+                      {tr("Category name", "اسم الفئة")}
+                    </th>
+                    <th scope="col">{tr("State", "الحالة")}</th>
+                    <th scope="col">{tr("Actions", "إجراءات")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {categories.map((row) => (
+                    <tr key={row.id}>
+                      <td className="admin-table-sticky-start admin-table-name">
+                        {ar ? row.name_ar : row.name_en}
+                      </td>
+                      <td>
+                        <span
+                          className={`admin-badge ${
+                            row.active
+                              ? "admin-badge-published"
+                              : "admin-badge-disabled"
+                          }`}
+                        >
+                          {row.active
+                            ? tr("Internal active", "نشطة داخليًا")
+                            : tr("Inactive", "غير نشطة")}
+                        </span>
+                      </td>
+                      <td>
+                        {canReadCategoryDetail && (
+                          <button
+                            type="button"
+                            className="admin-table-action"
+                            onClick={() => void readDetail("category", row.id)}
+                          >
+                            {canEditCategory
+                              ? tr("Edit", "تعديل")
+                              : tr("View", "عرض")}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </ScrollTable>
           )}
           {selectedCategory && !canEditCategory && (
             <dl className="rounded border p-3">
@@ -1255,9 +1382,20 @@ export function DraftCatalog({
               categoriesQuery.data.body.pagination.last_page,
               setCategoryPage,
             )}
+          {!selectedCategory && canCreateCategory && !creating.category && (
+            <button
+              type="button"
+              className="admin-table-action mt-3"
+              onClick={() =>
+                setCreating((current) => ({ ...current, category: true }))
+              }
+            >
+              {tr("New category", "فئة جديدة")}
+            </button>
+          )}
           {(selectedCategory
             ? canEditCategory && canReadCategoryDetail
-            : canCreateCategory) && (
+            : canCreateCategory && creating.category) && (
             <form
               ref={categoryForm}
               key={
@@ -1388,7 +1526,7 @@ export function DraftCatalog({
                 >
                   {tr("Save category", "حفظ الفئة")}
                 </button>
-                {selectedCategory && (
+                {(selectedCategory || creating.category) && (
                   <button
                     type="button"
                     disabled={busy}
@@ -1396,6 +1534,10 @@ export function DraftCatalog({
                       setSelectedCategory(undefined);
                       setParentSelection("");
                       setRebasedDraft(undefined);
+                      setCreating((current) => ({
+                        ...current,
+                        category: false,
+                      }));
                     }}
                   >
                     {tr("Cancel", "إلغاء")}
@@ -1501,6 +1643,22 @@ export function DraftCatalog({
               <option value={100}>100</option>
             </select>
           </div>
+          {countsQuery.data ? (
+            <p className="admin-summary">
+              <span>
+                {tr("Drafts", "مسودات")}:{" "}
+                <strong>{countsQuery.data.draft}</strong>
+              </span>
+              <span>
+                {tr("In review", "قيد المراجعة")}:{" "}
+                <strong>{countsQuery.data.review}</strong>
+              </span>
+              <span>
+                {tr("Published", "منشور")}:{" "}
+                <strong>{countsQuery.data.published}</strong>
+              </span>
+            </p>
+          ) : null}
           {skusQuery.isLoading ? (
             <p>{tr("Loading…", "جارٍ التحميل…")}</p>
           ) : skusQuery.isError ? (
@@ -1513,37 +1671,73 @@ export function DraftCatalog({
           ) : skus.length === 0 ? (
             <p>{tr("No SKUs found.", "لا توجد أصناف.")}</p>
           ) : (
-            <ul>
-              {skus.map((row) => (
-                <li key={row.id}>
-                  <span>
-                    {row.sku_code} · {ar ? row.name_ar : row.name_en} ·{" "}
-                    {statusText(row.publication_status)}
-                    {row.expiry_required && row.min_remaining_days === null && (
-                      <>
-                        {" "}
-                        ·{" "}
-                        {tr(
-                          "Not sellable: minimum shelf life is missing",
-                          "غير متاح للبيع: الحد الأدنى للصلاحية غير محدد",
+            <ScrollTable direction={ar ? "rtl" : "ltr"}>
+              <table className="admin-table admin-table-wide">
+                <thead>
+                  <tr>
+                    <th scope="col" className="admin-table-sticky-start">
+                      {tr("SKU code", "رمز الصنف")}
+                    </th>
+                    <th scope="col" className="admin-table-name">
+                      {tr("Name", "الاسم")}
+                    </th>
+                    <th scope="col">{tr("Status", "الحالة")}</th>
+                    <th scope="col">{tr("Price", "السعر")}</th>
+                    <th scope="col">{tr("Available", "متاح")}</th>
+                    <th scope="col">{tr("Actions", "إجراءات")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {skus.map((row) => (
+                    <tr key={row.id}>
+                      <td className="admin-table-sticky-start whitespace-nowrap">
+                        <span dir="ltr">{row.sku_code}</span>
+                      </td>
+                      <td className="admin-table-name">
+                        {ar ? row.name_ar : row.name_en}
+                        {row.expiry_required &&
+                          row.min_remaining_days === null && (
+                            <span className="block text-xs text-amber-700">
+                              {tr(
+                                "Not sellable: minimum shelf life is missing",
+                                "غير متاح للبيع: الحد الأدنى للصلاحية غير محدد",
+                              )}
+                            </span>
+                          )}
+                      </td>
+                      <td>
+                        <span
+                          className={`admin-badge admin-badge-${row.publication_status}`}
+                        >
+                          {statusText(row.publication_status)}
+                        </span>
+                      </td>
+                      <td className="tabular-nums whitespace-nowrap">
+                        {row.current_price === null
+                          ? tr("No price", "بلا سعر")
+                          : `${row.current_price} ${row.currency}`}
+                      </td>
+                      <td className="tabular-nums">
+                        {availableFor(row.id) ?? "—"}
+                      </td>
+                      <td>
+                        {canReadSkuDetail && (
+                          <button
+                            type="button"
+                            className="admin-table-action"
+                            onClick={() => void readDetail("sku", row.id)}
+                          >
+                            {canEditSku && row.publication_status === "draft"
+                              ? tr("Edit", "تعديل")
+                              : tr("View", "عرض")}
+                          </button>
                         )}
-                      </>
-                    )}
-                  </span>{" "}
-                  {canReadSkuDetail && (
-                    <button
-                      type="button"
-                      className="underline"
-                      onClick={() => void readDetail("sku", row.id)}
-                    >
-                      {canEditSku && row.publication_status === "draft"
-                        ? tr("Edit", "تعديل")
-                        : tr("View", "عرض")}
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </ScrollTable>
           )}
           {selectedSku?.row.expiry_required &&
             selectedSku.row.min_remaining_days === null && (
@@ -1614,10 +1808,21 @@ export function DraftCatalog({
               skusQuery.data.body.pagination.last_page,
               setSkuPage,
             )}
+          {!selectedSku && canCreateSku && !creating.sku && (
+            <button
+              type="button"
+              className="admin-table-action mt-3"
+              onClick={() =>
+                setCreating((current) => ({ ...current, sku: true }))
+              }
+            >
+              {tr("New draft SKU", "مسودة صنف جديدة")}
+            </button>
+          )}
           {((selectedSku?.row.publication_status === "draft" &&
             canEditSku &&
             canReadSkuDetail) ||
-            (!selectedSku && canCreateSku)) && (
+            (!selectedSku && canCreateSku && creating.sku)) && (
             <form
               ref={skuForm}
               key={
@@ -1878,7 +2083,7 @@ export function DraftCatalog({
                 >
                   {tr("Save SKU", "حفظ الصنف")}
                 </button>
-                {selectedSku && (
+                {(selectedSku || creating.sku) && (
                   <button
                     type="button"
                     disabled={busy}
@@ -1886,6 +2091,7 @@ export function DraftCatalog({
                       setSelectedSku(undefined);
                       setSkuCategorySelectionCurrent("");
                       setRebasedDraft(undefined);
+                      setCreating((current) => ({ ...current, sku: false }));
                     }}
                   >
                     {tr("Cancel", "إلغاء")}

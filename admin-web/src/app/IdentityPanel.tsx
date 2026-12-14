@@ -20,6 +20,7 @@ import { ReceivingPanel } from "@/features/receiving/ReceivingPanel";
 import { CountsPanel } from "@/features/counts/CountsPanel";
 import { BundlesPanel } from "@/features/bundles/BundlesPanel";
 import { StockPanel } from "@/features/stock/StockPanel";
+import { availableBySku } from "@/features/stock/stockApi";
 import { DeliveryCoveragePanel } from "@/features/settings/DeliveryCoveragePanel";
 import { AuditEventsPanel } from "@/features/identity/AuditEventsPanel";
 import { SecurityReviewPanel } from "@/features/identity/SecurityReviewPanel";
@@ -1271,6 +1272,12 @@ export function IdentityPanel() {
                 id="catalog-drafts"
                 access={session.catalog_draft_access}
                 scope={`${session.user.id}:${session.session_context}`}
+                stockRead={
+                  session.purchasing_access.receiving_access?.read_operations.includes(
+                    "F06-API-025",
+                  ) ?? false
+                }
+                loadAvailability={availableBySku}
                 onAuthorizationFailure={refresh}
               />
             )}

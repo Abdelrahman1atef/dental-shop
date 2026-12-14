@@ -271,8 +271,18 @@ it("fences a pending Stage B upload when a protected read is denied during unres
       );
     }),
     ...catalogListHandlers((request) => {
+      const params = new URL(request.url).searchParams;
+      // The summary line above the list counts each publication state, and each count is its own read of the
+      // same endpoint. This fence counts list reads, so the counts are answered without being counted.
+      if (params.get("publication_status"))
+        return HttpResponse.json({
+          status: true,
+          message: "",
+          data: [],
+          pagination: catalogPagination,
+        });
       skuListCalls++;
-      if (new URL(request.url).searchParams.get("search"))
+      if (params.get("search"))
         return HttpResponse.json(
           { status: false, message: "Revoked", code: "FORBIDDEN", data: null },
           { status: 403 },
@@ -727,6 +737,7 @@ it("fences an old pending catalog create across IdentityPanel logout and differe
       <IdentityPanel />
     </QueryClientProvider>,
   );
+  fireEvent.click(await screen.findByRole("button", { name: "New category" }));
   fireEvent.change(await screen.findByLabelText("English name"), {
     target: { value: "Old pending" },
   });
@@ -744,8 +755,8 @@ it("fences an old pending catalog create across IdentityPanel logout and differe
     target: { value: "synthetic-password" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-  await screen.findByLabelText("English name");
-  fireEvent.change(screen.getByLabelText("English name"), {
+  fireEvent.click(await screen.findByRole("button", { name: "New category" }));
+  fireEvent.change(await screen.findByLabelText("English name"), {
     target: { value: "New pending" },
   });
   fireEvent.change(screen.getByLabelText("Arabic name"), {

@@ -16,6 +16,13 @@ import {
   clearCatalogEvidenceIntents,
 } from "./CatalogEvidencePanel";
 
+// The create forms open on request now, so a test that fills one says so first. A test that opened an existing row
+// has no create button to press, and this is a no-op there.
+async function openCreateForm(name: "New category" | "New draft SKU") {
+  const button = screen.queryByRole("button", { name });
+  if (button) fireEvent.click(button);
+}
+
 const pagination = {
   current_page: 1,
   per_page: 20,
@@ -1016,6 +1023,7 @@ it("releases the old pending UI operation on pagehide and ignores its late succe
       />
     </QueryClientProvider>,
   );
+  await openCreateForm("New category");
   fireEvent.change(await screen.findByLabelText("Arabic name"), {
     target: { value: "فئة" },
   });
@@ -1038,6 +1046,7 @@ it("releases the old pending UI operation on pagehide and ignores its late succe
       ).disabled,
     ).toBe(false),
   );
+  await openCreateForm("New category");
   fireEvent.change(screen.getByLabelText("Arabic name"), {
     target: { value: "فئة" },
   });
@@ -1142,6 +1151,7 @@ it("omits empty initial and cleared search values on list and parent-option tran
       categoryQueries.filter((query) => !query.has("search")).length,
     ).toBeGreaterThanOrEqual(3),
   );
+  await openCreateForm("New category");
   const optionSearch = screen.getByRole("textbox", {
     name: "Search parent categories",
   });
@@ -1168,6 +1178,7 @@ it("omits empty initial and cleared search values on list and parent-option tran
       true,
     ),
   );
+  await openCreateForm("New category");
   fireEvent.change(screen.getByLabelText("Search parent categories"), {
     target: { value: "legacy" },
   });
@@ -1260,6 +1271,7 @@ it("recovers an ambiguous create using the frozen body and same idempotency key"
       />
     </QueryClientProvider>,
   );
+  await openCreateForm("New category");
   fireEvent.change(screen.getByLabelText("Arabic name"), {
     target: { value: "فئة" },
   });
@@ -1286,9 +1298,9 @@ it("recovers an ambiguous create using the frozen body and same idempotency key"
   expect(
     await screen.findByText(/Created, but the list could not refresh/i),
   ).toBeTruthy();
-  expect(
-    (screen.getByLabelText("English name") as HTMLInputElement).value,
-  ).toBe("");
+  // The form closed on the save, so the field it was typed into is gone rather than blank.
+  expect(screen.queryByLabelText("English name")).toBeNull();
+  expect(screen.getByRole("button", { name: "New category" })).toBeTruthy();
   allowReadRetry = true;
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
   await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
@@ -1361,6 +1373,7 @@ it("releases a definitive validation rejection so corrected fields can start a n
       />
     </QueryClientProvider>,
   );
+  await openCreateForm("New category");
   fireEvent.change(screen.getByLabelText("Arabic name"), {
     target: { value: "فئة" },
   });
@@ -1465,6 +1478,7 @@ it("does not let a late pre-logout create response delete the new same-principal
       <DraftCatalog access={access} scope="late-owner:session-a" />
     </QueryClientProvider>,
   );
+  await openCreateForm("New category");
   fireEvent.change(screen.getByLabelText("Arabic name"), {
     target: { value: "فئة" },
   });
@@ -1479,6 +1493,7 @@ it("does not let a late pre-logout create response delete the new same-principal
       <DraftCatalog access={access} scope="late-owner:session-b" />
     </QueryClientProvider>,
   );
+  await openCreateForm("New category");
   fireEvent.change(screen.getByLabelText("Arabic name"), {
     target: { value: "فئة" },
   });
@@ -1703,7 +1718,7 @@ it("ignores an older category detail response after a faster selection", async (
       />
     </QueryClientProvider>,
   );
-  await screen.findByText("First", { selector: "li span" });
+  await screen.findByText("First", { selector: "tbody td" });
   const editButtons = screen.getAllByRole("button", { name: "Edit" });
   fireEvent.click(editButtons[0]);
   await waitFor(() => expect(olderStarted).toBe(true));
@@ -1869,7 +1884,7 @@ it("clears a pending edit when write capability drops while retaining normal-MFA
       <DraftCatalog access={initialAccess} scope="mfa-test:session" />
     </QueryClientProvider>,
   );
-  await screen.findByText("Readable", { selector: "li span" });
+  await screen.findByText("Readable", { selector: "tbody td" });
   fireEvent.click(screen.getByRole("button", { name: "Edit" }));
   await waitFor(() => expect(detailStarted).toBe(true));
   view.rerender(
@@ -2005,6 +2020,7 @@ it("creates an SKU once through the shared transport with a strict normalized bo
       />
     </QueryClientProvider>,
   );
+  await openCreateForm("New draft SKU");
   await waitFor(() =>
     expect(
       screen.getByLabelText("SKU category").querySelector('option[value="1"]'),
@@ -2016,6 +2032,7 @@ it("creates an SKU once through the shared transport with a strict normalized bo
   fireEvent.change(screen.getByRole("combobox", { name: "SKU category" }), {
     target: { value: "1" },
   });
+  await openCreateForm("New category");
   fireEvent.change(screen.getByLabelText("Arabic name"), {
     target: { value: "أداة" },
   });
@@ -2180,6 +2197,7 @@ it("edits only a draft SKU with the detail ETag through the shared PATCH transpo
   fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
   await waitFor(() => expect(detailRequestCount).toBe(1));
   expect(await screen.findByText("Edit draft SKU")).toBeTruthy();
+  await openCreateForm("New draft SKU");
   await waitFor(() =>
     expect(
       (screen.getByLabelText("SKU category") as HTMLSelectElement).value,
@@ -2551,6 +2569,7 @@ it("rebases SKU dirty category and text edits over the latest draft and sends on
   fireEvent.change(await screen.findByLabelText("English name"), {
     target: { value: "User edit" },
   });
+  await openCreateForm("New draft SKU");
   fireEvent.change(screen.getByLabelText("SKU category"), {
     target: { value: "2" },
   });
@@ -2980,6 +2999,7 @@ it("fences a committed create after list denial until revalidation, then isolate
       />
     </QueryClientProvider>,
   );
+  await openCreateForm("New category");
   fireEvent.change(await screen.findByLabelText("Arabic name"), {
     target: { value: "فئة" },
   });
@@ -3017,4 +3037,159 @@ it("fences a committed create after list denial until revalidation, then isolate
     expect(screen.getAllByText("Recovered session").length).toBeGreaterThan(0),
   );
   expect(posts).toBe(1);
+});
+
+it("lists products as rows with a status badge, a price and an action, and opens the create form on request", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  const longName =
+    "قفازات نيترا مقاس متوسط معقمة للاستخدام مرة واحدة في العيادات";
+  const products = [
+    {
+      id: "01M9SEPKPFFJH6S75693X2BAAA",
+      sku_code: "GLV-NIT-M-100",
+      category_id: "1",
+      product_group_id: null,
+      option_values: [],
+      name_ar: longName,
+      name_en: "Nitrile gloves, medium",
+      description_ar: null,
+      description_en: null,
+      brand: null,
+      shade: null,
+      pack_variant: "100 glove box",
+      pack_units: 1,
+      tracking_mode: "batch",
+      expiry_required: true,
+      min_remaining_days: 90,
+      low_stock_threshold: 3,
+      near_expiry_days: 2,
+      publication_status: "draft",
+      current_price: "185.00",
+      currency: "EGP",
+      version: 1,
+      images: [],
+      documents: [],
+    },
+    {
+      id: "01M9SEPKPFFJH6S75693X2BAAB",
+      sku_code: "SEALER-2ML",
+      category_id: "1",
+      product_group_id: null,
+      option_values: [],
+      name_ar: "سيلر قنوات",
+      name_en: "Root canal sealer",
+      description_ar: null,
+      description_en: null,
+      brand: null,
+      shade: null,
+      pack_variant: "2 ml tube",
+      pack_units: 1,
+      tracking_mode: "untracked",
+      expiry_required: false,
+      min_remaining_days: null,
+      low_stock_threshold: null,
+      near_expiry_days: null,
+      publication_status: "published",
+      current_price: null,
+      currency: "EGP",
+      version: 1,
+      images: [],
+      documents: [],
+    },
+  ];
+  server.use(
+    http.get("*/api/v1/admin/categories", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [
+          {
+            id: "1",
+            parent_id: null,
+            name_ar: "مستهلكات",
+            name_en: "Consumables",
+            regulatory_class: null,
+            active: true,
+            version: 1,
+          },
+        ],
+        pagination: { ...pagination, total: 1 },
+      }),
+    ),
+    http.get("*/api/v1/admin/skus", ({ request }) => {
+      const params = new URL(request.url).searchParams;
+      const status = params.get("publication_status");
+      const rows = status
+        ? products.filter((row) => row.publication_status === status)
+        : products;
+      return HttpResponse.json({
+        status: true,
+        message: "",
+        data: rows,
+        pagination: { ...pagination, total: rows.length },
+      });
+    }),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <DraftCatalog
+        access={{
+          read_operations: ["F02-API-007", "F02-API-011", "F02-API-012"],
+          write_operations: ["F02-API-009", "F02-API-013"],
+        }}
+        scope="rows:session"
+      />
+    </QueryClientProvider>,
+  );
+
+  await screen.findByText("GLV-NIT-M-100");
+  // The three counts, from three counting reads rather than from the page of rows.
+  await waitFor(() =>
+    expect(document.querySelector(".admin-summary")?.textContent).toContain(
+      "Drafts",
+    ),
+  );
+  const summary = document.querySelector(".admin-summary") as HTMLElement;
+  expect(summary.textContent).toContain("Drafts: 1");
+  expect(summary.textContent).toContain("In review: 0");
+  expect(summary.textContent).toContain("Published: 1");
+
+  // A row carries the code, the name, a badge, the price and an action.
+  const row = (await screen.findByText("GLV-NIT-M-100")).closest(
+    "tr",
+  ) as HTMLElement;
+  expect(row.querySelectorAll("td")).toHaveLength(6);
+  expect(row.textContent).toContain("Nitrile gloves, medium");
+  expect(row.textContent).toContain("Draft");
+  expect(row.textContent).toContain("185.00 EGP");
+  expect(row.innerHTML).toContain("admin-badge-draft");
+  expect(row.innerHTML).toContain("admin-table-action");
+  // No stock read was granted here, so the quantity says nothing rather than zero.
+  expect(row.textContent).toContain("—");
+
+  const noPrice = (await screen.findByText("SEALER-2ML")).closest(
+    "tr",
+  ) as HTMLElement;
+  expect(noPrice.textContent).toContain("No price");
+
+  // The same row in Arabic, which is the language a long name has to fit in.
+  await localization.changeLanguage("ar");
+  const arabicRow = (await screen.findByText(longName)).closest(
+    "tr",
+  ) as HTMLElement;
+  expect(arabicRow.querySelectorAll("td")).toHaveLength(6);
+  expect(arabicRow.textContent).toContain("مسودة");
+  await localization.changeLanguage("en");
+
+  // The create form is behind a button, and the button comes back when it closes.
+  expect(screen.queryByLabelText("SKU code")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "New draft SKU" }));
+  expect(await screen.findByLabelText("SKU code")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(screen.queryByLabelText("SKU code")).toBeNull());
+  expect(screen.getByRole("button", { name: "New draft SKU" })).toBeTruthy();
 });

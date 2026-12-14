@@ -359,6 +359,73 @@ textarea:focus-visible {
   z-index: 2;
   background: #f8fafb;
 }
+/* A fieldset is a grid item, so its automatic minimum is its content's minimum: the widest table inside it made the
+   panel wider than the screen and pushed the page sideways instead of scrolling the table. */
+.admin-main fieldset,
+.admin-main fieldset > * {
+  min-width: 0;
+}
+/* Six columns squeezed into a phone put a long Arabic name on three lines and still hid the price. A floor keeps the
+   table readable and lets it scroll inside its box, with the code pinned and the edge hint saying there is more. */
+.admin-table-wide {
+  min-width: 46rem;
+}
+/* A table cell's min-width is not a floor in the automatic table layout: the name column has to be given a width, or a
+   long Arabic name folds into a nine-line tower beside its code. */
+.admin-table-wide .admin-table-name {
+  width: 16rem;
+}
+/* A status is a badge, not a word in a sentence: the list is scanned for it. */
+.admin-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.admin-badge-draft {
+  background: #eef2f4;
+  color: #3d5159;
+}
+.admin-badge-review {
+  background: #fdf3e3;
+  color: #8f5b0c;
+}
+.admin-badge-published {
+  background: #e7f3f4;
+  color: #075b63;
+}
+.admin-badge-disabled {
+  background: #f6e9e8;
+  color: #b3342c;
+}
+/* A row action is a control with a target worth pressing, not an underlined word at the end of a line. */
+.admin-table-action {
+  min-height: 40px;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--ui-control-border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ui-ink);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.admin-table-action:disabled {
+  opacity: 0.55;
+}
+/* The three counts above the list: what is in each state, before choosing what to work on. */
+.admin-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.25rem;
+  margin: 0.5rem 0 0.75rem;
+  color: var(--ui-secondary);
+}
+.admin-summary strong {
+  color: var(--ui-ink);
+}
 .admin-table-fade {
   position: absolute;
   inset-block: 0;
