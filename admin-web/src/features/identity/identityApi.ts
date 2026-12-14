@@ -149,13 +149,17 @@ const securityReview = z.object({
   suspicious_event_id: identifier.nullable(),
   // The event the review is about, named rather than numbered: the id alone says nothing to the
   // person reading the escalation.
+  // The web bundle is served separately from the API, so a bundle can meet a server that predates
+  // this key. Tolerant rather than required: the card then shows no event line instead of failing
+  // the whole parse and taking the screen down with it.
   suspicious_event: z
     .object({
       id: identifier,
       event_type: z.string().min(1),
       occurred_at: z.iso.datetime(),
     })
-    .nullable(),
+    .nullish()
+    .transform((value) => value ?? null),
   escalation: z
     .object({ target_admin_id: identifier, delivery_state: z.string() })
     .nullable(),

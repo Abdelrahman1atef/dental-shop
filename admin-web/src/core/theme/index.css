@@ -748,3 +748,17 @@ textarea:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* One field per line, each its own box. Three sibling LTR runs in an RTL line break at their own
+   hyphens, which is how a timestamp ended up split through the middle with the event type inside
+   the break. */
+.admin-stack {
+  display: grid;
+  gap: 0.15rem;
+  justify-items: start;
+}
+.admin-token {
+  display: inline-block;
+  max-width: 100%;
+  white-space: nowrap;
+}

@@ -1167,6 +1167,11 @@ final class AdminIdentityMySqlTest extends TestCase
             ->assertJsonPath('data.escalation.delivery_state', 'queued')
             // The detail read carries the same event, so an escalation opened later still says what it is about.
             ->assertJsonPath('data.suspicious_event.event_type', 'identity.login_failed');
+        // The list is the path with its own query: a page of rows must carry the same event, or every
+        // row silently loses it while create and detail still look right.
+        $this->exchange('GET', $path.'?status=escalated')->assertOk()
+            ->assertJsonPath('data.0.suspicious_event.event_type', 'identity.login_failed')
+            ->assertJsonPath('data.0.suspicious_event.id', $event);
         self::assertNotNull(DB::table('security_reviews')->where('id', $id)->value('escalated_at'));
         self::assertSame(1, DB::table('audit_events')->where('event_type', 'security.review_escalated')
             ->where('subject_id', $id)->count());

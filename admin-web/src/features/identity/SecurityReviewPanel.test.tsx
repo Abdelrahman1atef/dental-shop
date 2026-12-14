@@ -87,7 +87,8 @@ it("lists the reviews the server returned, and opens one by its id", async () =>
   render(<SecurityReviewPanel />);
   fireEvent.click(screen.getByRole("button", { name: "Load the reviews" }));
 
-  expect((await screen.findAllByText(/2026-12-13/)).length).toBeGreaterThan(0);
+  // The date reads the way a person writes it, not as the stored ISO date.
+  expect((await screen.findAllByText(/13 Dec 2026/)).length).toBeGreaterThan(0);
   expect(screen.getAllByText(/escalated/).length).toBeGreaterThan(0);
   expect(screen.getAllByRole("button", { name: "Open review" })).toHaveLength(
     2,
@@ -96,6 +97,8 @@ it("lists the reviews the server returned, and opens one by its id", async () =>
 
   // The detail is asked for by the id the list returned, and nothing else.
   expect(await screen.findByText(/identity\.login_failed/)).toBeTruthy();
+  // The id is one of the things being made readable, so it is pinned as well as the type.
+  expect(screen.getByText("#41")).toBeTruthy();
   expect(asked[0]).toContain("/admin/security-reviews/32");
 });
 
@@ -115,17 +118,11 @@ it("says an escalation is queued and not delivered, because nothing delivers it"
   fireEvent.click(screen.getByRole("button", { name: "Load the reviews" }));
   fireEvent.click(await screen.findByRole("button", { name: "Open review" }));
 
-  // "escalated" alone would read as "somebody was told"; the delivery state and the sentence say otherwise.
+  // One sentence says it: escalated, not sent, and why. The state is neither printed as an enum
+  // nor said three times in three paragraphs.
   expect(
-    await screen.findByText(/Escalated to you, and recorded as queued/),
-  ).toBeTruthy();
-  expect(
-    screen.getByText(/Alerts are recorded but not delivered yet/),
-  ).toBeTruthy();
-  // The state is words, not the enum: "queued" on its own is a word a reader has to interpret.
-  expect(
-    screen.getByText(
-      /Delivery: recorded and waiting\. Nothing has been sent\./,
+    await screen.findByText(
+      /Escalated to you, and not sent: delivery is recorded and waiting/,
     ),
   ).toBeTruthy();
   expect(screen.queryByText("queued")).toBeNull();

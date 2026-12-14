@@ -109,7 +109,7 @@ test("the escalation names its event and says nothing was sent", async ({
   await expect(card.getByText("identity.login_failed")).toBeVisible();
   await expect(
     card.getByText(
-      /Delivery: recorded and waiting\. Nothing has been sent\.|الإرسال: مسجّل وبانتظار\. لم يُرسل شيء\./,
+      /Escalated to you, and not sent: delivery is recorded and waiting|صُعّدت إليك ولم تُرسل: الإرسال مسجّل وبانتظار/,
     ),
   ).toBeVisible();
   await expect(card.getByText("queued")).toHaveCount(0);

@@ -41,6 +41,20 @@ export function SecurityReviewPanel({
     [t],
   );
 
+  // Times are written the way a person writes them. An ISO string with fractional seconds on a
+  // card about a security alert is the leak this screen exists to remove, not a detail.
+  const stamp = useCallback(
+    (value: string, dateOnly = false) => {
+      const date = new Date(value.length === 10 ? `${value}T00:00:00` : value);
+      if (Number.isNaN(date.getTime())) return value;
+      return new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", {
+        dateStyle: "medium",
+        ...(dateOnly ? {} : { timeStyle: "short" as const }),
+      }).format(date);
+    },
+    [ar],
+  );
+
   const [reviews, setReviews] = useState<SecurityReview[] | null>(null);
   // The entries he is reviewing, so the suspicious event is chosen from what happened rather than
   // typed in as a number. Only the events this session may read come back, which is the server's call.
@@ -324,7 +338,7 @@ export function SecurityReviewPanel({
         <ul>
           {reviews.map((review) => (
             <li key={review.id}>
-              <span dir="ltr">{review.review_date}</span>{" "}
+              <span>{stamp(review.review_date, true)}</span>{" "}
               {statusWord(review.status)}
               <button
                 type="button"
@@ -429,7 +443,7 @@ export function SecurityReviewPanel({
         >
           <h3 className="admin-section-title">
             {t("Security review", "المراجعة الأمنية")}{" "}
-            <span dir="ltr">{detail.review.review_date}</span>
+            <span>{stamp(detail.review.review_date, true)}</span>
           </h3>
           <dl className="grid gap-1">
             <dt>{t("Status", "الحالة")}</dt>
@@ -441,46 +455,42 @@ export function SecurityReviewPanel({
               {detail.review.suspicious_event === null ? (
                 "—"
               ) : (
-                <>
-                  <span dir="ltr">
+                // One box per field, each its own line. Siblings in a shared line break at their
+                // own hyphens, which is what put the type inside the timestamp.
+                <span className="admin-stack">
+                  <span className="admin-token">
                     {detail.review.suspicious_event.event_type}
-                  </span>{" "}
-                  <span dir="ltr">
-                    {detail.review.suspicious_event.occurred_at}
-                  </span>{" "}
-                  <span dir="ltr">#{detail.review.suspicious_event.id}</span>
-                </>
+                  </span>
+                  <span className="admin-token" dir="ltr">
+                    {stamp(detail.review.suspicious_event.occurred_at)}
+                  </span>
+                  <span className="admin-token" dir="ltr">
+                    {`#${detail.review.suspicious_event.id}`}
+                  </span>
+                </span>
               )}
             </dd>
             <dt>{t("Completed", "أُكملت")}</dt>
-            <dd dir="ltr">{detail.review.completed_at ?? "—"}</dd>
+            <dd>
+              {detail.review.completed_at === null
+                ? "—"
+                : stamp(detail.review.completed_at)}
+            </dd>
           </dl>
 
           {detail.review.escalation !== null && (
             <div role="status">
               <p>
-                {t(
-                  "Escalated to you, and recorded as queued.",
-                  "صُعّدت إليك، ومسجّلة كقيد الانتظار.",
-                )}
-              </p>
-              <p>
-                {t(
-                  "Alerts are recorded but not delivered yet: there is no notification transport, so nothing has been sent anywhere. This screen is the record, and you are its only recipient.",
-                  "التنبيهات تُسجّل ولا تُرسل بعد: لا توجد وسيلة إشعار، لذا لم يُرسل شيء إلى أي جهة. هذه الشاشة هي السجل، وأنت مستقبلها الوحيد.",
-                )}
-              </p>
-              <p>
                 {detail.review.escalation.delivery_state === "queued"
                   ? t(
-                      "Delivery: recorded and waiting. Nothing has been sent.",
-                      "الإرسال: مسجّل وبانتظار. لم يُرسل شيء.",
+                      "Escalated to you, and not sent: delivery is recorded and waiting, because there is no notification transport yet. This screen is the record, and you are its only recipient.",
+                      "صُعّدت إليك ولم تُرسل: الإرسال مسجّل وبانتظار، فلا توجد وسيلة إشعار بعد. هذه الشاشة هي السجل، وأنت مستقبلها الوحيد.",
                     )
                   : detail.review.escalation.delivery_state === "delivered"
-                    ? t("Delivery: sent to you.", "الإرسال: أُرسل إليك.")
+                    ? t("Escalated to you, and sent.", "صُعّدت إليك وأُرسلت.")
                     : t(
-                        "Delivery: the attempt to send it failed.",
-                        "الإرسال: فشلت محاولة إرساله.",
+                        "Escalated to you, and the attempt to send it failed.",
+                        "صُعّدت إليك وفشلت محاولة إرسالها.",
                       )}
               </p>
             </div>
