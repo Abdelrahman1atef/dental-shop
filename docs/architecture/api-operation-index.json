@@ -374,9 +374,9 @@
       "method": "GET",
       "path": "/admin/skus",
       "flags": "A; L",
-      "request": "`{category_id?:id,publication_status?:enum(draft,review,published,disabled),search?:s100,sort_by?:enum(id,sku_code,name_ar)}`",
+      "request": "`{category_id?:id,product_group_id?:id,publication_status?:enum(draft,review,published,disabled),search?:s100,sort_by?:enum(id,sku_code,name_ar)}`",
       "response": "`L(AdminSku)` — 200",
-      "guardsAndTraceability": "authorized projection and filters only; FR-CAT-001/003",
+      "guardsAndTraceability": "authorized projection and filters only; `product_group_id` is added by the recorded delta DR-F02-GROUP-FILTER-001, which keeps the row S02's and amends one filter rather than restating the operation; FR-CAT-001/003",
       "sourceLine": 293
     },
     {

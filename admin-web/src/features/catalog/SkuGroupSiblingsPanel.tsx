@@ -70,37 +70,39 @@ export function SkuGroupSiblingsPanel({
             : tr("The group could not be read.", "تعذر قراءة المجموعة.")}
         </p>
       )}
-      {query.isSuccess &&
-        (rows.length === 0 ? (
-          <p>
-            {tr(
-              "No other product is in this group yet.",
-              "لا يوجد صنف آخر في هذه المجموعة بعد.",
-            )}
-          </p>
-        ) : (
-          <ul
-            aria-label={tr("Group siblings", "أصناف المجموعة")}
-            className="mt-3 space-y-2"
-          >
-            {rows.map((row) => (
-              <li key={row.id} className="admin-image-row">
-                <span className="admin-image-order">{row.sku_code}</span>
-                <span className="admin-image-alt">
-                  {(i18n.resolvedLanguage === "en"
-                    ? row.name_en
-                    : row.name_ar
-                  )?.trim() || tr("No name", "بلا اسم")}
+      {query.isSuccess && rows.length > 0 && (
+        <ul
+          aria-label={tr("Group siblings", "أصناف المجموعة")}
+          className="mt-3 space-y-2"
+        >
+          {rows.map((row) => (
+            <li key={row.id} className="admin-image-row">
+              <span className="admin-image-order">{row.sku_code}</span>
+              <span className="admin-image-alt">
+                {(i18n.resolvedLanguage === "en"
+                  ? row.name_en
+                  : row.name_ar
+                )?.trim() || tr("No name", "بلا اسم")}
+              </span>
+              {row.id === sku.id && (
+                <span className="admin-image-order">
+                  {tr("This one", "هذا الصنف")}
                 </span>
-                {row.id === sku.id && (
-                  <span className="admin-image-order">
-                    {tr("This one", "هذا الصنف")}
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        ))}
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {/* A group of one is the normal case right after a SKU is put in a group: the list would show that SKU
+          alone, and saying there is nothing else yet is the thing the reader needs to know. */}
+      {query.isSuccess && rows.length <= 1 && (
+        <p>
+          {tr(
+            "No other product is in this group yet.",
+            "لا يوجد صنف آخر في هذه المجموعة بعد.",
+          )}
+        </p>
+      )}
     </section>
   );
 }

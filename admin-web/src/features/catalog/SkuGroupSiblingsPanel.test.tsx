@@ -87,6 +87,34 @@ it("lists the group's other SKUs through the filter, and marks the one on screen
   expect(screen.getAllByText("This one")).toHaveLength(1);
 });
 
+it("says a group of one has nothing else in it, and keeps the SKU itself as the anchor", async () => {
+  await localization.changeLanguage("en");
+  server.use(
+    http.get("*/api/v1/admin/skus", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [{ ...sku(), id: ID, sku_code: "GROUP-ME" }],
+        pagination: {
+          current_page: 1,
+          per_page: 20,
+          last_page: 1,
+          total: 1,
+          has_more: false,
+        },
+      }),
+    ),
+  );
+  renderPanel(sku());
+  await screen.findByText("GROUP-ME");
+  // A filter that returns only the SKU on screen cannot render an empty list, so the sentence has to come from
+  // the group being this small.
+  expect(
+    screen.getByText("No other product is in this group yet."),
+  ).not.toBeNull();
+  expect(screen.getAllByText("This one")).toHaveLength(1);
+});
+
 it("says a product is in no group without asking for one", async () => {
   await localization.changeLanguage("en");
   let requests = 0;
