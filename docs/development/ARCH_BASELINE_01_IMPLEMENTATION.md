@@ -1,5 +1,7 @@
 # ARCH-BASELINE-01 — implementation brief (v3)
 
+> **Superseded workflow note:** this document predates the owner's 2026-12-11 and 2026-12-12 workflow decisions, see the [2026-12-12 register entry](../governance/foundation-registers.md#controlled-override--2026-12-12--pull-request-review-workflow). Its instructions to work or push directly on main, or to avoid branches and pull requests, do not apply: every change goes through a branch and a reviewed pull request. The text below is unchanged as a record of how the task was run.
+
 **Authorized task:** implement the local architecture regression, test-checker and workflow guard baseline and reconcile all engineering instructions against existing approved architecture. This repository brief supersedes prior standalone architecture prompts (v1/v2); preserves all PO-IMP-R01..R06 obligations. Read [Testing standard](TESTING_AND_ARCHITECTURE_STANDARD.md), [source inventory](TEST_VERIFICATION_SOURCE_INVENTORY.md), [ARCH-G01..06](../../.agents/rules/global/10-architecture-regression.md), root/scoped AGENTS and all current source authority. Start with actual current main, not an assumed SHA. Preserve in-progress PO fixes, user changes and storage. Independent task evidence separate from PO.
 
 ## Deliverables (implement, not just propose)

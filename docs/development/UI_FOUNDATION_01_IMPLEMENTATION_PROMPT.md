@@ -1,4 +1,7 @@
 # UI-FOUNDATION-01 — Shared visual foundation and existing journeys
+
+> **Superseded workflow note:** this document predates the owner's 2026-12-11 and 2026-12-12 workflow decisions, see the [2026-12-12 register entry](../governance/foundation-registers.md#controlled-override--2026-12-12--pull-request-review-workflow). Its instructions to work or push directly on main, or to avoid branches and pull requests, do not apply: every change goes through a branch and a reviewed pull request. The text below is unchanged as a record of how the task was run.
+
 Date: 2026-12-08. Accepted code baseline: e738270a2175602dd88a3df70d0182a2d6d1c608.
 Authority: DR-UI-FOUNDATION-001/002 and DR-F02-DRAFT-004.
 

@@ -1,5 +1,7 @@
 # F02-DRAFT-01 — Consolidated synthetic implementation prompt
 
+> **Superseded workflow note:** this document predates the owner's 2026-12-11 and 2026-12-12 workflow decisions, see the [2026-12-12 register entry](../governance/foundation-registers.md#controlled-override--2026-12-12--pull-request-review-workflow). Its instructions to work or push directly on main, or to avoid branches and pull requests, do not apply: every change goes through a branch and a reviewed pull request. The text below is unchanged as a record of how the task was run.
+
 ## Mission and authority
 
 Act as the senior Laravel/MySQL and React implementation engineer for the Dental Shop single-seller Pilot. Implement the approved F02-DRAFT-01 vertical slice in one consolidated local-first cycle, not another design proposal. Owner decisions DR-F02-DRAFT-001 and DR-F02-DRAFT-002 are approved on 2026-12-07. The accepted design baseline is 444308da38c7bfc0484ee346f995e7d4d7d0e9e4; the subsequent approval commit on main contains this prompt. Start from the latest verified origin/main containing that approval. Preserve the independently accepted IDENTITY-03 baseline c1c3a4e5fdd60f4ffce2865665c579571a68eec2 and all F13 planning. No application implementation is claimed by the authorization commit.
