@@ -243,11 +243,6 @@ it("retains the same idempotency key and multipart body for a multi-line receipt
       },
     ],
   });
-  // The upload reaches the wire as a real multipart request: browser-set content
-  // type with a boundary, a non-empty body and the intent's idempotency key.
-  expect(stagings).toHaveLength(1);
-  expect(stagings[0].contentType).toMatch(/^multipart\/form-data; boundary=/);
-  expect(stagings[0].key).not.toBe("");
   // The FormData the real api call received carries the file part and the type,
   // so dropping either from receivingApi.stage fails here as well as on the wire.
   // The intent can replay the staging call, and the counter it pushes to is recorded at a different moment from the
@@ -273,6 +268,13 @@ it("retains the same idempotency key and multipart body for a multi-line receipt
       sessionStorage.getItem("dental.admin.receiving.pending.staff:session"),
     ).toBeNull(),
   );
+  // Counted only now: a staging call that lands after the retry settles is still counted, so a duplicate cannot hide
+  // behind the last read.
+  // The upload reaches the wire as a real multipart request: browser-set content type with a boundary, a non-empty
+  // body and the intent's idempotency key.
+  expect(stagings).toHaveLength(1);
+  expect(stagings[0].contentType).toMatch(/^multipart\/form-data; boundary=/);
+  expect(stagings[0].key).not.toBe("");
   expect(onAuthorizationFailure).not.toHaveBeenCalled();
 });
 
@@ -473,7 +475,9 @@ it("retries optional-proof QC block with the original reason, quantity, key and 
   expect(screen.queryByLabelText("Evidence file")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Retry saved request" }));
   await screen.findByText("Saved.");
-  expect(requests).toHaveLength(2);
+  // Awaited like the other capture list in this file: the read waits for the retry's two attempts rather than
+  // assuming they are both there the moment "Saved." renders.
+  await waitFor(() => expect(requests).toHaveLength(2));
   expect(requests[0].key).not.toBe("");
   expect(requests[1].key).toBe(requests[0].key);
   expect(requests.map((request) => request.etag)).toEqual([
