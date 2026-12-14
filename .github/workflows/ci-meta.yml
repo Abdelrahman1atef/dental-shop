@@ -62,3 +62,6 @@ jobs:
 
       - name: Validate the decision-citation rule itself
         run: python docs/audit/test_decision_citations.py
+
+      - name: Validate the decision-record shape rule itself
+        run: python docs/audit/test_decision_records.py

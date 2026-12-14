@@ -6,6 +6,7 @@ import re
 from urllib.parse import unquote, urlsplit
 
 from decision_citations import findings as decision_citation_findings
+from decision_records import findings as decision_record_findings
 from operation_grants import violations as grant_violations
 from source_lines import UNCHECKED_DELTAS, rows_missing_from_delta, contract_drift, deltas_without_contract_table, stale, unreferenced
 from validate_openapi_coverage import unique_keys, validate_coverage
@@ -128,6 +129,15 @@ approval_documents = {name: text for name, text in governance_documents.items() 
 citation_violations, citation_counts = decision_citation_findings(
     records, governance_documents, approval_documents)
 assert citation_violations == [], "\n".join(citation_violations)
+# A decision record that names no operation cannot be checked against the rows that cite it, so
+# each one is written into decision_records.PROSE_RECORDS with its reason. This keeps that set
+# from growing by accident, and fails in both directions: a prose record with no entry, an entry
+# with no record, and an entry whose record now names operations are all findings.
+approvals_root = ROOT / "docs/governance/approvals"
+approval_records = {path.relative_to(approvals_root).as_posix(): path.read_text(encoding="utf-8", errors="ignore")
+                    for path in approvals_root.rglob("*.md")}
+record_violations, record_counts = decision_record_findings(approval_records)
+assert record_violations == [], "\n".join(record_violations)
 requirements = json.loads((ROOT / "docs/audit/requirements-traceability.json").read_text(encoding="utf-8"))
 requirement_ids = {row["id"] for row in requirements}
 assert len(requirements) == len(requirement_ids) == 144
@@ -166,4 +176,6 @@ print(f"Decision citations: {citation_counts['citations']} citations from "
       f"{citation_counts['recorded_exceptions']} recorded exception(s), {citation_counts['declared_only']} declared "
       f"by the governance record and carried by no approvals record, {citation_counts['cross_references']} "
       f"cross-reference pass(es); {citation_counts['rows_without']} rows cite none and are not checked")
+print(f"Decision records: {record_counts['records']} under docs/governance/approvals, {record_counts['checked']} name "
+      f"the operations they authorize, {record_counts['excepted']} recorded as prose with their reason")
 print("PASS: 279 source operations, 144 requirements and rules, 90 test references, agent catalog, foundation navigation, draft JSON")

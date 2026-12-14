@@ -273,7 +273,7 @@
       "flags": "P; -",
       "request": "`{}`",
       "response": "`binary image/jpeg or image/png` — 200",
-      "guardsAndTraceability": "the photograph of a published SKU, for a visitor with no account; bytes come from the same private objects the admin preview serves, sniffed and bounded the same way; a draft, a SKU under review and a disabled SKU all answer 404 rather than 403; the response carries a validator and a public cache directive; PERM-01; FR-CAT-001",
+      "guardsAndTraceability": "the photograph of a published SKU, for a visitor with no account; bytes come from the same private objects the admin preview serves, sniffed and bounded the same way; a draft, a SKU under review and a disabled SKU all answer 404 rather than 403; the response carries a validator and a public cache directive; PERM-01; FR-CAT-001; DR-F02-MEDIA-001",
       "sourceLine": 284,
       "disposition": "controlled",
       "controlledSource": "development/F02_PUBLIC_MEDIA_CONTROLLED_DELTA_PROPOSED.md"

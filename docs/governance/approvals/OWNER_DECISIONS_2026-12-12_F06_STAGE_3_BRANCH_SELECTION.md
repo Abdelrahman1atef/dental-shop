@@ -6,6 +6,11 @@
 
 ## Verbatim owner instruction
 
+> **Provenance note, added 2026-12-14.** The text below is an Instinct message relaying the owner's
+> choice — its own words say "وهو اللي صاحب المشروع اختاره", the project owner chose it — not a message
+> the owner wrote in his own words. The heading above was written before that distinction was checked and
+> overstates what this file holds. The decision the file records stands; only the attribution is corrected.
+
 > [3:40 am, 12/12/2026] Instinct:
 > انت شغال على ريبو Abdelrahman1atef/dental-shop. فيه سيشن تانية شغالة على نفس الريبو، وحصل تعارض: انت بنيت Stage 3 على branch اسمه feat/f06-stage3-implementation، وهي بنت Stage 3 على branch اسمه feat/f06-stage3-count-adjustment (PR #3).
 >
