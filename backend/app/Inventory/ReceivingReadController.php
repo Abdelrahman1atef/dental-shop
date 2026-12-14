@@ -123,14 +123,16 @@ final class ReceivingReadController
 
         return DB::transaction(function () use ($request, $input): Response {
             $this->authorization->authorize($request, 'F06-API-025');
-            $query = DB::table('lots as l')->join('skus as s', 's.id', '=', 'l.sku_id')
+            // One row per SKU: the page is a derived table of the distinct SKUs that have a lot, so the count
+            // `paginate` runs is the number of SKUs rather than the number of their lots.
+            $skus = DB::table('lots as l')->join('skus as s', 's.id', '=', 'l.sku_id')
                 ->distinct()->select(['s.id', 's.public_id', 's.sku_code']);
             if (isset($input['search'])) {
                 $needle = addcslashes($input['search'], '%_\\');
-                $query->where('s.sku_code', 'like', '%'.$needle.'%');
+                $skus->where('s.sku_code', 'like', '%'.$needle.'%');
             }
-            $query->orderBy('s.sku_code')->orderBy('s.id');
-            $page = $query->paginate($input['per_page'], ['s.id', 's.public_id', 's.sku_code'], 'page', $input['page']);
+            $page = DB::query()->fromSub($skus, 'stock')->orderBy('stock.sku_code')->orderBy('stock.id')
+                ->paginate($input['per_page'], ['*'], 'page', $input['page']);
             $totals = $this->projection->skuStock(array_map(
                 static fn (object $row): string => (string) $row->id, $page->items()));
             $rows = array_map(static fn (object $row): array => ['sku_id' => (string) $row->public_id,
