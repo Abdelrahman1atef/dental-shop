@@ -464,14 +464,15 @@ textarea:focus-visible {
 .admin-table tr:last-child td {
   border-bottom: 0;
 }
-/* The row is the control: the action column is a scroll away on a phone. */
-.admin-table-row {
+/* The row is the control: the action column is a scroll away on a phone. The pointer and the hover belong only to
+   the rows whose click does something, so a session without the detail read is not offered a row that does nothing. */
+.admin-table-row-open {
   cursor: pointer;
 }
-.admin-table-row:hover td {
+.admin-table-row-open:hover td {
   background: #f4f8fa;
 }
-.admin-table-row:hover td.admin-table-sticky-start {
+.admin-table-row-open:hover td.admin-table-sticky-start {
   background: #f4f8fa;
 }
 .admin-details {

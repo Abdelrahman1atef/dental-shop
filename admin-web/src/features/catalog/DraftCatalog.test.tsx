@@ -10,6 +10,7 @@ import { expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { localization } from "@/core/localization";
 import { server } from "@/test/setup";
+import { catalogApi } from "./catalogApi";
 import { clearDraftCatalogIntents, DraftCatalog } from "./DraftCatalog";
 import {
   CatalogEvidencePanel,
@@ -3206,51 +3207,61 @@ it("lists products as rows with a status badge, a price and an action, and opens
   await waitFor(() => expect(screen.queryByLabelText("SKU code")).toBeNull());
   expect(screen.getByRole("button", { name: "New draft SKU" })).toBeTruthy();
 
-  // The row itself opens the product, because on a phone the action column is a scroll away.
-  expect(detailReads).toBe(0);
+  // The row itself opens the product, because on a phone the action column is a scroll away. The spy is on the read
+  // rather than on the requests reaching msw: without the guard the row's second read aborts the button's request
+  // before it dispatches, so a request counter still sees one and the test could not fail.
+  const skuReads = vi.spyOn(catalogApi, "sku");
   fireEvent.click(
     (await screen.findByText("GLV-NIT-M-100")).closest("tr") as HTMLElement,
   );
-  await waitFor(() => expect(detailReads).toBe(1));
+  await waitFor(() => expect(skuReads).toHaveBeenCalledTimes(1));
   // This grant reads details without editing them, so the product opens read-only.
   expect(await screen.findByText("SKU details")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Close details" }));
   await waitFor(() => expect(screen.queryByText("SKU details")).toBeNull());
+  // Settled: a second read from the row would have been called by now.
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  expect(skuReads).toHaveBeenCalledTimes(1);
 
   // The action button still opens it, and the row under it does not open it a second time.
   fireEvent.click(screen.getAllByRole("button", { name: "View" })[0]);
-  await waitFor(() => expect(detailReads).toBe(2));
+  await waitFor(() => expect(skuReads).toHaveBeenCalledTimes(2));
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  expect(skuReads).toHaveBeenCalledTimes(2);
+  skuReads.mockRestore();
 });
+
+const rowProduct = {
+  id: "01M9SEPKPFFJH6S75693X2BAAA",
+  sku_code: "GLV-NIT-M-100",
+  category_id: "1",
+  product_group_id: null,
+  option_values: [],
+  name_ar: "قفازات نيترا مقاس M",
+  name_en: "Nitrile gloves, medium",
+  description_ar: null,
+  description_en: null,
+  brand: null,
+  shade: null,
+  pack_variant: "100 glove box",
+  pack_units: 1,
+  tracking_mode: "batch",
+  expiry_required: true,
+  min_remaining_days: 90,
+  low_stock_threshold: 3,
+  near_expiry_days: 2,
+  publication_status: "draft",
+  current_price: "185.00",
+  currency: "EGP",
+  version: 1,
+  images: [],
+  documents: [],
+};
 
 it("shows the quantity the server reports when the stock read is granted, and reads it once", async () => {
   cleanup();
   await localization.changeLanguage("en");
-  const product = {
-    id: "01M9SEPKPFFJH6S75693X2BAAA",
-    sku_code: "GLV-NIT-M-100",
-    category_id: "1",
-    product_group_id: null,
-    option_values: [],
-    name_ar: "قفازات نيترا مقاس M",
-    name_en: "Nitrile gloves, medium",
-    description_ar: null,
-    description_en: null,
-    brand: null,
-    shade: null,
-    pack_variant: "100 glove box",
-    pack_units: 1,
-    tracking_mode: "batch",
-    expiry_required: true,
-    min_remaining_days: 90,
-    low_stock_threshold: 3,
-    near_expiry_days: 2,
-    publication_status: "draft",
-    current_price: "185.00",
-    currency: "EGP",
-    version: 1,
-    images: [],
-    documents: [],
-  };
+  const product = rowProduct;
   server.use(
     http.get("*/api/v1/admin/categories", () =>
       HttpResponse.json({
@@ -3303,4 +3314,56 @@ it("shows the quantity the server reports when the stock read is granted, and re
   );
   expect(loadAvailability).toHaveBeenCalledTimes(1);
   expect(row.textContent).not.toContain("—");
+});
+
+it("does not offer a click on a row the session cannot open", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  server.use(
+    http.get("*/api/v1/admin/categories", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [],
+        pagination: { ...pagination, total: 0 },
+      }),
+    ),
+    http.get("*/api/v1/admin/skus", ({ request }) => {
+      const status = new URL(request.url).searchParams.get(
+        "publication_status",
+      );
+      const rows =
+        status === null || status === rowProduct.publication_status
+          ? [rowProduct]
+          : [];
+      return HttpResponse.json({
+        status: true,
+        message: "",
+        data: rows,
+        pagination: { ...pagination, total: rows.length },
+      });
+    }),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <DraftCatalog
+        // The list read without the detail read: the rows are readable and cannot be opened.
+        access={{
+          read_operations: ["F02-API-007", "F02-API-011"],
+          write_operations: [],
+        }}
+        scope="rows:no-detail"
+      />
+    </QueryClientProvider>,
+  );
+
+  const row = (await screen.findByText("GLV-NIT-M-100")).closest(
+    "tr",
+  ) as HTMLElement;
+  // A pointer over a row whose click does nothing promises something that is not there.
+  expect(row.className).not.toContain("admin-table-row-open");
+  expect(row.querySelector(".admin-table-action")).toBeNull();
 });

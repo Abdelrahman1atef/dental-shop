@@ -1694,9 +1694,14 @@ export function DraftCatalog({
                     // keyboard and for the widths where the column is in view.
                     <tr
                       key={row.id}
-                      className="admin-table-row"
+                      className={
+                        canReadSkuDetail
+                          ? "admin-table-row admin-table-row-open"
+                          : "admin-table-row"
+                      }
                       onClick={(event) => {
-                        if ((event.target as HTMLElement).closest("button")) return;
+                        if ((event.target as HTMLElement).closest("button"))
+                          return;
                         if (canReadSkuDetail) void readDetail("sku", row.id);
                       }}
                     >
