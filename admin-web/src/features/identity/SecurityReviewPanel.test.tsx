@@ -135,8 +135,10 @@ it("says an escalation is queued and not delivered, because nothing delivers it"
 it("does not read a delivery state it does not know as a failed send", async () => {
   await english();
   // delivery_state is a plain VARCHAR the backend writes only "queued" into. Anything else is a
-  // state this screen has not been taught, and saying the send failed would describe a state that
-  // may be on its way as a failure. The column's domain is the schema's call, not the client's.
+  // state this screen has not been taught, so it says what it knows - escalated - and that it
+  // cannot describe the delivery. Claiming a send happened reads as a dispatch that went out;
+  // claiming it failed describes a state that may be on its way as a failure. Neither is true, and
+  // in Arabic "الإرسال مسجّل" reads as a dispatch that happened unless something qualifies it.
   const sending = review({
     id: "33",
     status: "escalated",
@@ -165,7 +167,7 @@ it("does not read a delivery state it does not know as a failed send", async () 
 
   expect(
     await screen.findByText(
-      /Escalated to you\. Delivery is recorded, and this screen is the record\./,
+      /Escalated to you\. This screen does not show the delivery state for this escalation\./,
     ),
   ).toBeTruthy();
   expect(screen.queryByText(/the attempt to send it failed/)).toBeNull();
