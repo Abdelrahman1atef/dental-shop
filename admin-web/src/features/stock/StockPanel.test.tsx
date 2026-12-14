@@ -9,7 +9,7 @@ import { http, HttpResponse } from "msw";
 import { afterEach, expect, it, vi } from "vitest";
 import { localization } from "@/core/localization";
 import { server } from "@/test/setup";
-import { StockPanel } from "./StockPanel";
+import { StockPanel, edgeHintVisible } from "./StockPanel";
 
 afterEach(() => {
   cleanup();
@@ -152,4 +152,23 @@ it("reaches past the first page", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Next page" }));
   await waitFor(() => expect(screen.getByText("SKU-PAGE-2")).toBeTruthy());
   expect(pages).toEqual(["1", "2"]);
+});
+
+it("shows the edge hint only while columns are still hidden", () => {
+  const rtl = { scrollWidth: 452, clientWidth: 369 };
+  expect(edgeHintVisible({ ...rtl, scrollLeft: 0 })).toBe(true);
+  // A scroller's offset is negative in RTL, and the reader is part way in.
+  expect(edgeHintVisible({ ...rtl, scrollLeft: -40 })).toBe(true);
+  // At the end there is nothing left to reveal.
+  expect(edgeHintVisible({ ...rtl, scrollLeft: -83 })).toBe(false);
+  // Nothing hidden: the table fits, so the hint would be claiming content that is not there.
+  expect(
+    edgeHintVisible({ scrollWidth: 369, clientWidth: 369, scrollLeft: 0 }),
+  ).toBe(false);
+  expect(
+    edgeHintVisible({ scrollWidth: 452, clientWidth: 369, scrollLeft: 0 }),
+  ).toBe(true);
+  expect(
+    edgeHintVisible({ scrollWidth: 452, clientWidth: 369, scrollLeft: 83 }),
+  ).toBe(false);
 });

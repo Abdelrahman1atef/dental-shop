@@ -342,6 +342,45 @@ textarea:focus-visible {
   border-collapse: collapse;
   text-align: start;
 }
+/* A seven-column table on a phone: the code stays put and the edge says there is more.
+   The pinned cell needs its own opaque background, or the columns scrolling under it show through. */
+.admin-table-scroll {
+  position: relative;
+}
+.admin-table-sticky-start {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  /* The surface the table sits on, not white: an opaque white cell painted a stripe down the pinned column on the
+     pale page, visible at every width, including where nothing scrolls. */
+  background: var(--ui-background);
+}
+.admin-table th.admin-table-sticky-start {
+  z-index: 2;
+  background: #f8fafb;
+}
+.admin-table-fade {
+  position: absolute;
+  inset-block: 0;
+  width: 2.5rem;
+  pointer-events: none;
+  /* A shadow rather than a wash: the page is pale, so a pale gradient over white cells was invisible. */
+  background: linear-gradient(
+    to var(--admin-table-fade-direction),
+    rgb(18 38 46 / 14%),
+    rgb(18 38 46 / 0%)
+  );
+}
+/* Physical sides on purpose: the panel picks the class from the reading direction, so a logical inset here would
+   flip a second time and put the shadow over the pinned column instead of the columns still hidden. */
+.admin-table-fade-left {
+  left: 0;
+  --admin-table-fade-direction: right;
+}
+.admin-table-fade-right {
+  right: 0;
+  --admin-table-fade-direction: left;
+}
 .admin-table th,
 .admin-table td {
   padding: 0.75rem 0.85rem;
