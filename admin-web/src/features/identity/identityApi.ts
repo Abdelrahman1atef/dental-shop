@@ -147,6 +147,15 @@ const securityReview = z.object({
   status: z.enum(["open", "completed", "escalated"]),
   notes: z.string().nullable(),
   suspicious_event_id: identifier.nullable(),
+  // The event the review is about, named rather than numbered: the id alone says nothing to the
+  // person reading the escalation.
+  suspicious_event: z
+    .object({
+      id: identifier,
+      event_type: z.string().min(1),
+      occurred_at: z.iso.datetime(),
+    })
+    .nullable(),
   escalation: z
     .object({ target_admin_id: identifier, delivery_state: z.string() })
     .nullable(),

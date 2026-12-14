@@ -2,7 +2,11 @@ import { useCallback, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
-import { identityApi, type SecurityReview } from "./identityApi";
+import {
+  identityApi,
+  type AuditEvent,
+  type SecurityReview,
+} from "./identityApi";
 
 /**
  * The daily security review: record today's, read back what was recorded, and close one.
@@ -25,7 +29,22 @@ export function SecurityReviewPanel({
     [ar],
   );
 
+  // The status is an enum on the wire and words on the screen: "escalated" alone reads as a fact
+  // about the alert, not as "this one is waiting for you".
+  const statusWord = useCallback(
+    (status: string) =>
+      status === "open"
+        ? t("Open", "مفتوحة")
+        : status === "completed"
+          ? t("Completed", "مكتملة")
+          : t("Escalated", "مصعّدة"),
+    [t],
+  );
+
   const [reviews, setReviews] = useState<SecurityReview[] | null>(null);
+  // The entries he is reviewing, so the suspicious event is chosen from what happened rather than
+  // typed in as a number. Only the events this session may read come back, which is the server's call.
+  const [events, setEvents] = useState<AuditEvent[] | null>(null);
   const [shown, setShown] = useState({ page: 0, total: 0, more: false });
   const [status, setStatus] = useState("all");
   const [detail, setDetail] = useState<{
@@ -121,6 +140,22 @@ export function SecurityReviewPanel({
       await failure(cause, [
         "The reviews could not be loaded.",
         "تعذر تحميل المراجعات.",
+      ]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function loadEvents() {
+    setBusy(true);
+    setError(null);
+    try {
+      const { body } = await identityApi.audit(1);
+      setEvents(body.data);
+    } catch (cause) {
+      await failure(cause, [
+        "The audit entries could not be loaded.",
+        "تعذر تحميل سجلات التدقيق.",
       ]);
     } finally {
       setBusy(false);
@@ -289,7 +324,8 @@ export function SecurityReviewPanel({
         <ul>
           {reviews.map((review) => (
             <li key={review.id}>
-              <span dir="ltr">{review.review_date}</span> {review.status}
+              <span dir="ltr">{review.review_date}</span>{" "}
+              {statusWord(review.status)}
               <button
                 type="button"
                 disabled={busy}
@@ -332,6 +368,45 @@ export function SecurityReviewPanel({
             onChange={(change) => setNotes(change.target.value)}
           />
         </label>
+        <button type="button" disabled={busy} onClick={() => void loadEvents()}>
+          {t("Show the recent entries", "اعرض السجلات الأخيرة")}
+        </button>
+        {events !== null && (
+          <fieldset>
+            <legend>
+              {t(
+                "Pick the suspicious event (optional)",
+                "اختر الحدث المشتبه (اختياري)",
+              )}
+            </legend>
+            {events.length === 0 && (
+              <p>
+                {t(
+                  "No entries are readable from this session.",
+                  "لا توجد سجلات يمكن قراءتها من هذه الجلسة.",
+                )}
+              </p>
+            )}
+            <ul>
+              {events.map((event) => (
+                <li key={event.id}>
+                  <label>
+                    <input
+                      type="radio"
+                      name="suspicious-event"
+                      value={event.id}
+                      checked={eventId === event.id}
+                      disabled={busy}
+                      onChange={() => setEventId(event.id)}
+                    />
+                    <span dir="ltr">{event.event_type}</span>{" "}
+                    <span dir="ltr">{event.occurred_at}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </fieldset>
+        )}
         <label>
           {t("Suspicious event id (optional)", "معرّف الحدث المشتبه (اختياري)")}
           <input
@@ -358,11 +433,25 @@ export function SecurityReviewPanel({
           </h3>
           <dl className="grid gap-1">
             <dt>{t("Status", "الحالة")}</dt>
-            <dd>{detail.review.status}</dd>
+            <dd>{statusWord(detail.review.status)}</dd>
             <dt>{t("Notes", "ملاحظات")}</dt>
             <dd>{detail.review.notes ?? "—"}</dd>
             <dt>{t("Suspicious event", "الحدث المشتبه")}</dt>
-            <dd dir="ltr">{detail.review.suspicious_event_id ?? "—"}</dd>
+            <dd>
+              {detail.review.suspicious_event === null ? (
+                "—"
+              ) : (
+                <>
+                  <span dir="ltr">
+                    {detail.review.suspicious_event.event_type}
+                  </span>{" "}
+                  <span dir="ltr">
+                    {detail.review.suspicious_event.occurred_at}
+                  </span>{" "}
+                  <span dir="ltr">#{detail.review.suspicious_event.id}</span>
+                </>
+              )}
+            </dd>
             <dt>{t("Completed", "أُكملت")}</dt>
             <dd dir="ltr">{detail.review.completed_at ?? "—"}</dd>
           </dl>
@@ -381,7 +470,19 @@ export function SecurityReviewPanel({
                   "التنبيهات تُسجّل ولا تُرسل بعد: لا توجد وسيلة إشعار، لذا لم يُرسل شيء إلى أي جهة. هذه الشاشة هي السجل، وأنت مستقبلها الوحيد.",
                 )}
               </p>
-              <p dir="ltr">{detail.review.escalation.delivery_state}</p>
+              <p>
+                {detail.review.escalation.delivery_state === "queued"
+                  ? t(
+                      "Delivery: recorded and waiting. Nothing has been sent.",
+                      "الإرسال: مسجّل وبانتظار. لم يُرسل شيء.",
+                    )
+                  : detail.review.escalation.delivery_state === "delivered"
+                    ? t("Delivery: sent to you.", "الإرسال: أُرسل إليك.")
+                    : t(
+                        "Delivery: the attempt to send it failed.",
+                        "الإرسال: فشلت محاولة إرساله.",
+                      )}
+              </p>
             </div>
           )}
 

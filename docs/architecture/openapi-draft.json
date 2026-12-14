@@ -20192,6 +20192,31 @@
             ],
             "pattern": "^[1-9][0-9]{0,19}$"
           },
+          "suspicious_event": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,19}$"
+              },
+              "event_type": {
+                "type": "string"
+              },
+              "occurred_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "id",
+              "event_type",
+              "occurred_at"
+            ],
+            "additionalProperties": false
+          },
           "escalation": {
             "type": [
               "object",
@@ -20245,6 +20270,7 @@
           "status",
           "notes",
           "suspicious_event_id",
+          "suspicious_event",
           "escalation",
           "escalated_at",
           "completed_at",

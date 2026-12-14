@@ -493,7 +493,9 @@ final class AdminIdentityController
         $page = $query->orderBy($data['sort_by'] ?? 'review_date')->orderBy('id')
             ->paginate((int) ($data['per_page'] ?? 20), page: (int) ($data['page'] ?? 1));
 
-        return $this->paginated($page, fn (stdClass $row): array => $this->securityReviewProjection($row));
+        $events = $this->suspiciousEvents($page->items());
+
+        return $this->paginated($page, fn (stdClass $row): array => $this->securityReviewProjection($row, $events));
     }
 
     public function securityReviewDetail(Request $request, string $id): Response
@@ -808,12 +810,17 @@ final class AdminIdentityController
             json_encode($this->securityReviewProjection($review), JSON_THROW_ON_ERROR)), 0, 24).'"';
     }
 
-    private function securityReviewProjection(stdClass $review): array
+    private function securityReviewProjection(stdClass $review, array $events = []): array
     {
+        $eventId = $review->suspicious_event_id === null ? null : (string) $review->suspicious_event_id;
+
         return ['id' => (string) $review->id, 'reviewer_id' => (string) $review->reviewer_id,
             'version' => (int) $review->version,
             'review_date' => (string) $review->review_date, 'status' => $review->status, 'notes' => $review->notes,
-            'suspicious_event_id' => $review->suspicious_event_id === null ? null : (string) $review->suspicious_event_id,
+            'suspicious_event_id' => $eventId,
+            // The id alone is a number he cannot read. What a notification would carry is the event's type
+            // and when it happened, so the record carries them beside the id, which stays where it was.
+            'suspicious_event' => $eventId === null ? null : ($events[$eventId] ?? $this->suspiciousEvent($eventId)),
             'escalation' => $review->status === 'escalated' ? [
                 'target_admin_id' => (string) $review->escalation_target_admin_id,
                 // Queued means recorded and waiting: F13 has no transport yet, so nothing has been delivered.
@@ -822,6 +829,45 @@ final class AdminIdentityController
             'escalated_at' => $review->escalated_at === null ? null : Carbon::parse($review->escalated_at)->toISOString(),
             'completed_at' => $review->completed_at === null ? null : Carbon::parse($review->completed_at)->toISOString(),
             'created_at' => Carbon::parse($review->created_at)->toISOString()];
+    }
+
+    /**
+     * The events the reviews on one page point at, read in a single query rather than once per row.
+     *
+     * @param  iterable<int,stdClass>  $reviews
+     * @return array<string,array{id:string,event_type:string,occurred_at:string}>
+     */
+    private function suspiciousEvents(iterable $reviews): array
+    {
+        $ids = [];
+        foreach ($reviews as $review) {
+            if ($review->suspicious_event_id !== null) {
+                $ids[] = $review->suspicious_event_id;
+            }
+        }
+        if ($ids === []) {
+            return [];
+        }
+        $events = [];
+        foreach (DB::table('audit_events')->whereIn('id', $ids)->get(['id', 'event_type', 'occurred_at']) as $event) {
+            $events[(string) $event->id] = ['id' => (string) $event->id,
+                'event_type' => (string) $event->event_type,
+                'occurred_at' => Carbon::parse($event->occurred_at)->toISOString()];
+        }
+
+        return $events;
+    }
+
+    /** @return array{id:string,event_type:string,occurred_at:string}|null */
+    private function suspiciousEvent(string $id): ?array
+    {
+        $event = DB::table('audit_events')->where('id', $this->id($id))->first(['id', 'event_type', 'occurred_at']);
+        if ($event === null) {
+            return null;
+        }
+
+        return ['id' => (string) $event->id, 'event_type' => (string) $event->event_type,
+            'occurred_at' => Carbon::parse($event->occurred_at)->toISOString()];
     }
 
     private function auditSecurityReview(string $event, stdClass $actor, string $reviewId, Request $request): void

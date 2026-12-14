@@ -1127,7 +1127,7 @@ final class AdminIdentityMySqlTest extends TestCase
         $done = $this->exchange('POST', $path.'/'.$id.'/complete', ['notes' => 'Every entry read.'],
             ['HTTP_IF_MATCH' => $etag, 'HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertOk()
             ->assertJsonPath('data.status', 'completed')->assertJsonPath('data.version', 2)
-            ->assertJsonPath('data.escalation', null);
+            ->assertJsonPath('data.escalation', null)->assertJsonPath('data.suspicious_event', null);
         $this->exchange('POST', $path.'/'.$id.'/complete', ['notes' => 'Rewriting history.'],
             ['HTTP_IF_MATCH' => $etag, 'HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertStatus(412);
         $current = $this->exchange('GET', $path.'/'.$id)->assertOk()->headers->get('ETag');
@@ -1149,7 +1149,12 @@ final class AdminIdentityMySqlTest extends TestCase
             'occurred_at' => now(), 'created_at' => now(), 'correlation_id' => (string) Str::uuid()]);
         $path = self::BASE.'/security-reviews';
         $created = $this->exchange('POST', $path, ['review_date' => '2026-12-12', 'suspicious_event_id' => $event],
-            ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertCreated();
+            ['HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertCreated()
+            // The id alone is a number he cannot read: the record names the event it is about, and the
+            // id stays where it was so nothing that reads it today has to change.
+            ->assertJsonPath('data.suspicious_event.id', $event)
+            ->assertJsonPath('data.suspicious_event.event_type', 'identity.login_failed');
+        self::assertNotNull($created->json('data.suspicious_event.occurred_at'));
         $id = (string) $created->json('data.id');
         $etag = $this->exchange('GET', $path.'/'.$id)->assertOk()->headers->get('ETag');
         $ownerId = (string) DB::table('admin_owner_bootstrap')->where('marker', 1)->value('owner_id');
@@ -1159,7 +1164,9 @@ final class AdminIdentityMySqlTest extends TestCase
             ['HTTP_IF_MATCH' => $etag, 'HTTP_IDEMPOTENCY_KEY' => Str::uuid()->toString()])->assertOk()
             ->assertJsonPath('data.status', 'escalated')
             ->assertJsonPath('data.escalation.target_admin_id', $ownerId)
-            ->assertJsonPath('data.escalation.delivery_state', 'queued');
+            ->assertJsonPath('data.escalation.delivery_state', 'queued')
+            // The detail read carries the same event, so an escalation opened later still says what it is about.
+            ->assertJsonPath('data.suspicious_event.event_type', 'identity.login_failed');
         self::assertNotNull(DB::table('security_reviews')->where('id', $id)->value('escalated_at'));
         self::assertSame(1, DB::table('audit_events')->where('event_type', 'security.review_escalated')
             ->where('subject_id', $id)->count());

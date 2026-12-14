@@ -28,6 +28,7 @@ const review = (over: Record<string, unknown> = {}) => ({
   status: "open",
   notes: "Quiet day.",
   suspicious_event_id: null,
+  suspicious_event: null,
   escalation: null,
   escalated_at: null,
   completed_at: null,
@@ -40,6 +41,11 @@ const escalated = review({
   version: 2,
   status: "escalated",
   suspicious_event_id: "41",
+  suspicious_event: {
+    id: "41",
+    event_type: "identity.login_failed",
+    occurred_at: "2026-12-13T05:30:00.000000Z",
+  },
   escalation: { target_admin_id: "8801", delivery_state: "queued" },
   escalated_at: "2026-12-13T06:00:00.000000Z",
   completed_at: "2026-12-13T06:00:00.000000Z",
@@ -89,7 +95,7 @@ it("lists the reviews the server returned, and opens one by its id", async () =>
   fireEvent.click(screen.getAllByRole("button", { name: "Open review" })[1]!);
 
   // The detail is asked for by the id the list returned, and nothing else.
-  expect(await screen.findByText("41")).toBeTruthy();
+  expect(await screen.findByText(/identity\.login_failed/)).toBeTruthy();
   expect(asked[0]).toContain("/admin/security-reviews/32");
 });
 
@@ -116,7 +122,13 @@ it("says an escalation is queued and not delivered, because nothing delivers it"
   expect(
     screen.getByText(/Alerts are recorded but not delivered yet/),
   ).toBeTruthy();
-  expect(screen.getByText("queued")).toBeTruthy();
+  // The state is words, not the enum: "queued" on its own is a word a reader has to interpret.
+  expect(
+    screen.getByText(
+      /Delivery: recorded and waiting\. Nothing has been sent\./,
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText("queued")).toBeNull();
   // Nothing offers to complete a review the server already escalated.
   expect(
     screen.queryByRole("button", { name: "Mark the review complete" }),
@@ -391,4 +403,52 @@ it("reports a refused field for a 422 instead of a general failure", async () =>
       ) as HTMLInputElement
     ).value,
   ).toBe("999");
+});
+
+it("offers the entries he is reviewing instead of asking him for a number", async () => {
+  await english();
+  let posted: Record<string, unknown> | null = null;
+  server.use(
+    http.get(/\/api\/v1\/admin\/audit-events(?:\?.*)?$/, () =>
+      HttpResponse.json(
+        page([
+          {
+            id: "41",
+            actor_admin_id: null,
+            event_type: "identity.login_failed",
+            subject_id: null,
+            occurred_at: "2026-12-13T05:30:00.000000Z",
+            correlation_id: null,
+            outcome: "denied",
+            reason_code: null,
+          },
+        ]),
+      ),
+    ),
+    http.post(listPath, async ({ request }) => {
+      posted = (await request.json()) as Record<string, unknown>;
+      return HttpResponse.json(
+        { status: true, message: "", data: review() },
+        { status: 201 },
+      );
+    }),
+  );
+
+  render(<SecurityReviewPanel />);
+  fireEvent.click(
+    screen.getByRole("button", { name: "Show the recent entries" }),
+  );
+
+  // The entry is named by what it was and when, not by an id he would have to look up elsewhere.
+  const choice = await screen.findByRole("radio", {
+    name: /identity\.login_failed/,
+  });
+  fireEvent.click(choice);
+  fireEvent.change(screen.getByLabelText("Review date"), {
+    target: { value: "2026-12-13" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Record the review" }));
+
+  await screen.findByRole("button", { name: "Record the review" });
+  expect(posted).toMatchObject({ suspicious_event_id: "41" });
 });
