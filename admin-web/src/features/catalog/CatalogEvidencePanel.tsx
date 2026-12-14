@@ -143,6 +143,7 @@ export function CatalogEvidencePanel({
   // Where focus goes when the control it was on unmounts.
   const imagesListRef = useRef<HTMLUListElement>(null);
   const confirmButtonRef = useRef<HTMLButtonElement>(null);
+  const retryButtonRef = useRef<HTMLButtonElement>(null);
   const removeButtons = useRef(new Map<string, HTMLButtonElement>());
   const refocusImage = useRef<string | null>(null);
   const [altEn, setAltEn] = useState("");
@@ -178,6 +179,12 @@ export function CatalogEvidencePanel({
     },
     [],
   );
+
+  useEffect(() => {
+    // The failed state is the only thing on the screen, and it holds one control: it takes focus rather than
+    // leaving the reader on the body.
+    if (revalidationFailed) retryButtonRef.current?.focus();
+  }, [revalidationFailed]);
 
   useEffect(() => {
     if (confirmUnlink) {
@@ -683,16 +690,16 @@ export function CatalogEvidencePanel({
 
   if (authBlocked)
     return revalidationFailed ? (
-      <section role="status">
-        <p>
-          {tr(
-            "Revalidating access failed. Try again.",
-            "تعذر إعادة التحقق من الصلاحية. حاول مرة أخرى.",
-          )}
+      // The sentence is the live region and the control sits outside it: a live region that contains a button is
+      // announced as one thing, and the button is the thing the reader has to reach.
+      <section>
+        <p role="status">
+          {tr("Revalidating access failed.", "تعذر إعادة التحقق من الصلاحية.")}
         </p>
         {onAuthorizationFailure && (
           <button
             type="button"
+            ref={retryButtonRef}
             className="admin-button-secondary"
             onClick={() => void retryRevalidation()}
           >

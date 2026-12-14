@@ -1271,6 +1271,10 @@ export function IdentityPanel() {
               <DraftCatalog
                 id="catalog-drafts"
                 access={session.catalog_draft_access}
+                freshProof={
+                  !!session.fresh_mfa_expires_at &&
+                  Date.parse(session.fresh_mfa_expires_at) > Date.now()
+                }
                 scope={`${session.user.id}:${session.session_context}`}
                 stockRead={
                   session.purchasing_access.receiving_access?.read_operations.includes(
