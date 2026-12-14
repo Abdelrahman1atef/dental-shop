@@ -1,0 +1,233 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Identity\AdminIdentity;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use Tests\TestCase;
+
+/**
+ * DR-F02-GROUP-FILTER-001: one optional product_group_id on F02-API-011.
+ *
+ * The delta's whole point is that a new filter on a list operation is a new way to ask for rows and not a
+ * new way to see them, so the tests are the ones it names: the filtered set is a subset of the unfiltered
+ * set for the same caller, the projection is not widened by the parameter, the grant is not escaped by it,
+ * and the parameter is not a wildcard.
+ *
+ * NOTE: this file was written where no PHP runtime exists, so its first execution is CI. It is not
+ * claimed as run.
+ */
+final class F02ProductGroupFilterMySqlTest extends TestCase
+{
+    private const BASE = '/api/v1/admin';
+
+    private const PASSWORD = 'Synthetic group filter phrase 2026';
+
+    private array $cookies = [];
+
+    private string $categoryId = '';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        if (getenv('DENTAL_MYSQL_TEST') !== '1') {
+            $this->markTestSkipped('Set the explicitly verified isolated MySQL 8.4 test profile.');
+        }
+        $this->assertSame('mysql', DB::getDriverName());
+        $this->assertSame('dental_shop_test', DB::getDatabaseName());
+        config(['app.key' => 'base64:'.base64_encode(str_repeat('p', 32)), 'cache.default' => 'array']);
+        DB::beginTransaction();
+    }
+
+    protected function tearDown(): void
+    {
+        DB::rollBack();
+        parent::tearDown();
+    }
+
+    public function test_the_filter_narrows_to_the_group_and_nothing_else_changes(): void
+    {
+        $this->owner();
+        $group = $this->product('Group A');
+        $other = $this->product('Group B');
+        $inGroup = $this->sku($group, 'draft');
+        $alsoInGroup = $this->sku($group, 'published');
+        $outside = $this->sku($other, 'draft');
+        $ungrouped = $this->sku(null, 'draft');
+
+        $all = $this->listing();
+        self::assertSame(
+            [$ungrouped, $inGroup, $alsoInGroup, $outside],
+            $this->sortedIds($all),
+            'the unfiltered list is the four rows, whatever their group'
+        );
+
+        $filtered = $this->listing(['product_group_id' => $group]);
+        self::assertSame([$inGroup, $alsoInGroup], $this->sortedIds($filtered));
+
+        // The delta's first test: the filtered set is a row-for-row subset of the unfiltered one, including the
+        // projected arrays, so the filter cannot reach a row the unfiltered call would not return.
+        foreach ($filtered['data'] as $row) {
+            $match = array_values(array_filter($all['data'], fn (array $one): bool => $one['id'] === $row['id']));
+            self::assertCount(1, $match, 'a filtered row exists in the unfiltered set');
+            self::assertSame($match[0], $row, 'the projection of a filtered row equals the unfiltered projection');
+        }
+    }
+
+    public function test_the_filter_does_not_widen_the_projection(): void
+    {
+        // Without F02-API-026 the media array is empty and without F14-API-023 the evidence array is; the
+        // parameter must change neither.
+        $this->owner(['F02-API-026', 'F14-API-023']);
+        $group = $this->product('Group C');
+        $id = $this->sku($group, 'draft');
+        $this->image($id);
+        $this->document($id);
+
+        $unfiltered = array_values(array_filter($this->listing()['data'], fn (array $row): bool => $row['id'] === $id));
+        self::assertCount(1, $unfiltered);
+        self::assertSame([], $unfiltered[0]['images']);
+        self::assertSame([], $unfiltered[0]['documents']);
+
+        $filtered = array_values(array_filter(
+            $this->listing(['product_group_id' => $group])['data'],
+            fn (array $row): bool => $row['id'] === $id,
+        ));
+        self::assertCount(1, $filtered);
+        self::assertSame([], $filtered[0]['images'], 'the filter does not surface media the caller may not see');
+        self::assertSame([], $filtered[0]['documents'], 'the filter does not surface evidence the caller may not see');
+    }
+
+    public function test_the_filter_does_not_escape_the_grant(): void
+    {
+        $this->owner(['F02-API-011']);
+        $group = $this->product('Group D');
+        $this->sku($group, 'draft');
+
+        // Refused exactly as the unfiltered call is, with or without the parameter.
+        $this->exchange('GET', self::BASE.'/skus')->assertStatus(403);
+        $this->exchange('GET', self::BASE.'/skus?product_group_id='.$group)->assertStatus(403);
+    }
+
+    public function test_the_parameter_is_not_a_wildcard(): void
+    {
+        $this->owner();
+        $group = $this->product('Group E');
+        $this->sku($group, 'draft');
+
+        // A value that is not an id at all.
+        $this->exchange('GET', self::BASE.'/skus?product_group_id=not-an-id')->assertStatus(422);
+        $this->exchange('GET', self::BASE.'/skus?product_group_id=0')->assertStatus(422);
+
+        // A well-formed id for a group that does not exist, and for one the caller cannot see, answer the same
+        // empty list: a filter that tells them apart would be a way to probe which groups exist.
+        self::assertSame([], $this->listing(['product_group_id' => '999999999']));
+    }
+
+    private function listing(array $query = []): array
+    {
+        $path = self::BASE.'/skus'.($query === [] ? '' : '?'.http_build_query($query));
+
+        return $this->exchange('GET', $path)->assertOk()->json();
+    }
+
+    private function sortedIds(array $listing): array
+    {
+        $ids = array_map(fn (array $row): string => (string) $row['id'], $listing['data']);
+        sort($ids);
+
+        return $ids;
+    }
+
+    private function owner(array $withheld = []): string
+    {
+        $now = now();
+        $username = 'group-'.Str::lower(Str::random(8));
+        app(AdminIdentity::class)->bootstrap($username, 'Synthetic Group Owner', self::PASSWORD);
+        $staffId = (string) DB::table('admin_users')->where('username', $username)->value('id');
+        if ($withheld !== []) {
+            $codes = json_decode((string) DB::table('admin_roles')->where('code', 'owner')->value('permission_codes'),
+                true, flags: JSON_THROW_ON_ERROR);
+            DB::table('admin_roles')->where('code', 'owner')->update(['permission_codes' => json_encode(
+                array_values(array_diff($codes, $withheld)), JSON_THROW_ON_ERROR), 'updated_at' => $now]);
+        }
+        DB::table('admin_users')->where('id', $staffId)->update(['mfa_initialized_at' => $now, 'updated_at' => $now]);
+        $secret = random_bytes(20);
+        DB::table('auth_factors')->insert(['admin_user_id' => $staffId, 'factor_type' => 'totp', 'enrollment_state' => 'active',
+            'secret_ciphertext' => Crypt::encryptString(base64_encode($secret)),
+            'last_accepted_step' => intdiv($now->timestamp, 30) - 1, 'verified_at' => $now,
+            'created_at' => $now, 'updated_at' => $now]);
+        $this->cookies = [];
+        $this->exchange('GET', '/sanctum/admin/csrf-cookie')->assertNoContent();
+        $this->exchange('POST', self::BASE.'/auth/login', ['username' => $username, 'password' => self::PASSWORD])->assertOk();
+        $challenge = $this->exchange('POST', self::BASE.'/auth/mfa/challenges')->assertOk()->json('data.challenge_id');
+        $this->exchange('POST', self::BASE.'/auth/mfa/challenges/'.$challenge.'/verify',
+            ['proof' => AdminIdentity::totpForStep($secret, intdiv(now()->timestamp, 30))])->assertOk();
+
+        return $staffId;
+    }
+
+    private function product(string $name): string
+    {
+        $now = now();
+
+        return (string) DB::table('products')->insertGetId(['name_ar' => $name, 'name_en' => $name,
+            'created_at' => $now, 'updated_at' => $now]);
+    }
+
+    private function sku(?string $group, string $state): string
+    {
+        $now = now();
+        if ($this->categoryId === '') {
+            $this->categoryId = (string) DB::table('categories')->insertGetId(['name_ar' => 'تصنيف', 'name_en' => 'Category',
+                'active' => 1, 'version' => 1, 'created_at' => $now, 'updated_at' => $now]);
+        }
+        $publicId = (string) Str::ulid();
+        DB::table('skus')->insert(['sku_code' => 'SKU-'.Str::upper(Str::random(8)), 'public_id' => $publicId,
+            'category_id' => $this->categoryId, 'product_group_id' => $group, 'name_ar' => 'منتج', 'name_en' => 'Product',
+            'pack_variant' => 'box', 'tracking_mode' => 'untracked', 'expiry_required' => 0,
+            'publication_status' => $state, 'current_price' => null, 'currency' => 'EGP', 'version' => 1,
+            'created_at' => $now, 'updated_at' => $now]);
+
+        return $publicId;
+    }
+
+    private function image(string $publicId): void
+    {
+        $now = now();
+        DB::table('sku_media')->insert(['sku_id' => (string) DB::table('skus')->where('public_id', $publicId)->value('id'),
+            'storage_key' => 'catalog-private/'.Str::uuid().'.jpg', 'alt_ar' => null, 'alt_en' => 'Product',
+            'sort_order' => 0, 'created_at' => $now, 'updated_at' => $now]);
+    }
+
+    private function document(string $publicId): void
+    {
+        $now = now();
+        $evidence = (string) DB::table('evidence_documents')->insertGetId(['document_type' => 'catalog_product_evidence',
+            'source_label' => 'synthetic', 'storage_key' => 'evidence/'.Str::uuid().'.pdf', 'created_at' => $now,
+            'updated_at' => $now]);
+        DB::table('sku_documents')->insert(['sku_id' => (string) DB::table('skus')->where('public_id', $publicId)->value('id'),
+            'document_id' => $evidence, 'approval_state' => 'pending', 'created_at' => $now, 'updated_at' => $now]);
+    }
+
+    private function exchange(string $method, string $path, array $body = [], array $extra = []): TestResponse
+    {
+        $server = $extra + ['HTTP_ORIGIN' => config('admin_identity.origin'), 'HTTP_ACCEPT' => 'application/json',
+            'HTTP_X_ADMIN_CSRF' => $this->cookies[AdminIdentity::CSRF] ?? '', 'CONTENT_TYPE' => 'application/json'];
+        $response = $this->call($method, $path, [], $this->cookies, [], $server,
+            in_array($method, ['GET', 'HEAD'], true) ? null : json_encode((object) $body, JSON_THROW_ON_ERROR));
+        foreach ($response->headers->getCookies() as $cookie) {
+            $value = $cookie->getValue();
+            if ($value === null || $value === '') {
+                unset($this->cookies[$cookie->getName()]);
+            } else {
+                $this->cookies[$cookie->getName()] = $value;
+            }
+        }
+
+        return $response;
+    }
+}

@@ -108,10 +108,16 @@ final class DraftCatalogController
         return $this->read($request, 'F02-API-011', function (stdClass $user) use ($request): Response {
             $includeMedia = $this->identity->currentOwnerPermission($user, 'F02-API-026');
             $includeEvidence = $this->identity->currentOwnerPermission($user, 'F14-API-023');
-            $filters = $this->query($request, ['category_id', 'publication_status', 'search', 'sort_by', 'sort_direction', 'page', 'per_page']);
+            $filters = $this->query($request, ['category_id', 'product_group_id', 'publication_status', 'search', 'sort_by', 'sort_direction', 'page', 'per_page']);
             $query = DB::table('skus');
             if (isset($filters['category_id'])) {
                 $query->where('category_id', $filters['category_id']);
+            }
+            // DR-F02-GROUP-FILTER-001: a filter on this list is a new way to ask for rows, not a new way to see
+            // them. It narrows the rows this operation already lists under the caller's grant, and it is applied
+            // before the projection, so the media and evidence gates below are untouched by it.
+            if (isset($filters['product_group_id'])) {
+                $query->where('product_group_id', $filters['product_group_id']);
             }
             if (isset($filters['publication_status'])) {
                 $query->where('publication_status', $filters['publication_status']);
@@ -570,7 +576,7 @@ final class DraftCatalogController
         $rules = ['active' => 'sometimes|in:true,false', 'publication_status' => 'sometimes|in:draft,review,published,disabled',
             'search' => 'sometimes|string|min:1|max:100', 'sort_by' => 'sometimes|string', 'sort_direction' => 'sometimes|in:asc,desc'];
         $validated = validator($data, array_intersect_key($rules, array_flip($allowed)))->validate();
-        foreach (['parent_id', 'category_id'] as $field) {
+        foreach (['parent_id', 'category_id', 'product_group_id'] as $field) {
             if (array_key_exists($field, $data)) {
                 $validated[$field] = $this->inputId($data[$field], $field);
             }
