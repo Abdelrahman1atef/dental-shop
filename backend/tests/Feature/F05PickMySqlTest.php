@@ -304,7 +304,7 @@ final class F05PickMySqlTest extends MySqlSuiteTestCase
     public function test_a_pick_paused_after_packing_can_be_packed_again(): void
     {
         [$orderId, $reservationId, $orderVersion] = $this->order(3);
-        $pick = $this->create($orderId, [['reservation_id' => $reservationId, 'quantity' => 2]], $orderVersion);
+        $pick = $this->create($orderId, [['reservation_id' => $reservationId, 'quantity' => 3]], $orderVersion);
         $pickId = $pick['body']['data']['id'];
 
         $packed = app(PickCommandService::class)->pack(['pick_id' => $pickId], $pick['etag'],
@@ -324,7 +324,7 @@ final class F05PickMySqlTest extends MySqlSuiteTestCase
         self::assertSame('picking', $lifted['body']['data']['status']);
 
         $reallocated = app(PickCommandService::class)->allocate(['pick_id' => $pickId,
-            'items' => [['reservation_id' => $reservationId, 'quantity' => 2]]], $lifted['etag'],
+            'items' => [['reservation_id' => $reservationId, 'quantity' => 3]]], $lifted['etag'],
             (string) Str::uuid(), $this->ownerId, '');
         $again = app(PickCommandService::class)->pack(['pick_id' => $pickId], $reallocated['etag'],
             (string) Str::uuid(), $this->ownerId, '');
@@ -337,7 +337,7 @@ final class F05PickMySqlTest extends MySqlSuiteTestCase
     public function test_validation_refuses_a_packed_pick_whose_line_was_given_up(): void
     {
         [$orderId, $reservationId, $orderVersion] = $this->order(3);
-        $pick = $this->create($orderId, [['reservation_id' => $reservationId, 'quantity' => 2]], $orderVersion);
+        $pick = $this->create($orderId, [['reservation_id' => $reservationId, 'quantity' => 3]], $orderVersion);
         $pickId = $pick['body']['data']['id'];
         $packed = app(PickCommandService::class)->pack(['pick_id' => $pickId], $pick['etag'],
             (string) Str::uuid(), $this->ownerId, '');
