@@ -475,6 +475,11 @@ textarea:focus-visible {
 .admin-table-row-open:hover td.admin-table-sticky-start {
   background: #f4f8fa;
 }
+/* The wrapper the save bar and the form share: it is the sticky container, so it has to be a grid item that can
+   shrink rather than one that grows to its widest child. */
+.admin-product-editor {
+  min-width: 0;
+}
 /* The save bar stays with the reader while a long product form scrolls under it. It sits at the top rather than the
    bottom so it never covers the field being typed into on a phone. */
 .admin-sticky-bar {
@@ -486,7 +491,9 @@ textarea:focus-visible {
   align-items: center;
   gap: 0.4rem 0.75rem;
   padding: 0.5rem 0.6rem;
-  border-bottom: 1px solid var(--ui-border);
+  border-bottom: 2px solid var(--ui-border);
+  /* Content passing under the bar has to look like it is under it: a hairline alone let the fields read as one block. */
+  box-shadow: 0 8px 14px rgb(18 38 46 / 12%);
   background: var(--ui-background);
 }
 .admin-sticky-bar-state {
@@ -495,6 +502,23 @@ textarea:focus-visible {
 .admin-sticky-bar-note {
   color: var(--ui-muted);
   font-size: 0.85rem;
+}
+/* The full sentence names the sections that save themselves; the short one keeps the promise in the width a phone
+   has, so the bar costs two rows instead of three while it is doing its job. */
+.admin-sticky-bar-note-short {
+  display: none;
+}
+@media (max-width: 600px) {
+  .admin-sticky-bar-note-full {
+    display: none;
+  }
+  .admin-sticky-bar-note-short {
+    display: inline;
+  }
+  .admin-sticky-bar {
+    gap: 0.3rem 0.5rem;
+    padding: 0.3rem 0.5rem;
+  }
 }
 .admin-details {
   display: grid;

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -183,6 +183,11 @@ export function DraftCatalog({
   const revalidationPromise = useRef<Promise<boolean> | undefined>(undefined);
   const categoryForm = useRef<HTMLFormElement>(null);
   const skuForm = useRef<HTMLFormElement>(null);
+  // The bar stands outside the form so it can outlive the form's box; it names the form it submits.
+  const skuFormId = useId();
+  // The bar exists only while the pair at the end of the form is off-screen: two identical save pairs on one
+  // screen is the ambiguity the bar was meant to remove.
+  const [barVisible, setBarVisible] = useState(false);
   // The bar says whether this form holds edits the bar would save. It compares the form to the row it was loaded
   // from, so "no changes" is a fact about the fields rather than a guess from the last keystroke.
   const [skuDirty, setSkuDirty] = useState(false);
@@ -201,6 +206,45 @@ export function DraftCatalog({
     });
     setSkuDirty(dirty);
   }, [selectedSku]);
+  // A callback ref, not an effect: the form is committed in a later render than the state change that opens it, so an
+  // effect keyed on that state can run before the pair exists and never run again.
+  const detachInlineSave = useRef<(() => void) | undefined>(undefined);
+  const attachInlineSave = useCallback((node: HTMLDivElement | null) => {
+    detachInlineSave.current?.();
+    detachInlineSave.current = undefined;
+    if (!node) return;
+    // Only once the reader has scrolled past the pair: a bar for an action that is still below them is a second save
+    // on the same screen, which is the ambiguity this bar exists to remove.
+    const update = (bottom: number) => setBarVisible(bottom <= 0);
+    const measure = () => update(node.getBoundingClientRect().bottom);
+    const observer =
+      typeof IntersectionObserver === "undefined"
+        ? undefined
+        : new IntersectionObserver(
+            ([entry]) => update(entry.boundingClientRect.bottom),
+            { rootMargin: "0px" },
+          );
+    // The observer delivers its first entry on observe, so nothing here measures eagerly: in jsdom every rect is
+    // zero, and an eager measure would mount the bar in a test that is asserting it stays away.
+    observer?.observe(node);
+    // The observer is not the load-bearing path here, and this says so rather than pretending otherwise. Measured in
+    // Chromium: it attaches twice (React StrictMode) and delivers exactly one callback, the initial entry taken while
+    // the pair was still below the viewport, then nothing when the pair crossed above it (takeRecords stayed empty).
+    // With the observer alone the bar never appears. The listener below measures the same element and writes the same
+    // boolean, so the two cannot disagree about the value; it is what makes the bar appear at all. The observer is
+    // therefore redundant rather than wrong: it differs from the listener in latency, not in answer.
+    window.addEventListener("scroll", measure, { passive: true });
+    window.addEventListener("resize", measure);
+    detachInlineSave.current = () => {
+      observer?.disconnect();
+      window.removeEventListener("scroll", measure);
+      window.removeEventListener("resize", measure);
+      // The pair is gone, so nothing is known about where it was: leaving the bar up over a form that is no longer
+      // there offered a Save for nothing. An observer entry for a node with no layout reports bottom 0, and 0 <= 0
+      // reads as "scrolled past", which is the same trap from the other side.
+      setBarVisible(false);
+    };
+  }, []);
   const canReadCategories = access.read_operations.includes("F02-API-007");
   const canReadCategoryDetail = access.read_operations.includes("F02-API-008");
   const canReadSkus = access.read_operations.includes("F02-API-011");
@@ -1866,27 +1910,8 @@ export function DraftCatalog({
               {tr("New draft SKU", "مسودة صنف جديدة")}
             </button>
           )}
-          {((selectedSku?.row.publication_status === "draft" &&
-            canEditSku &&
-            canReadSkuDetail) ||
-            (!selectedSku && canCreateSku && creating.sku)) && (
-            <form
-              ref={skuForm}
-              key={
-                selectedSku
-                  ? `${selectedSku.row.id}:${selectedSku.row.version}`
-                  : "new-sku"
-              }
-              className="mt-3 grid gap-2 md:grid-cols-2"
-              onSubmit={(e) => void save(e, "sku")}
-              onInput={checkSkuDirty}
-              onChange={checkSkuDirty}
-            >
-              <h4 className="md:col-span-2">
-                {selectedSku
-                  ? tr("Edit draft SKU", "تعديل مسودة الصنف")
-                  : tr("New draft SKU", "مسودة صنف جديدة")}
-              </h4>
+          <div className="admin-product-editor">
+            {barVisible && (selectedSku || creating.sku) && (
               <div
                 className="admin-sticky-bar md:col-span-2"
                 role="group"
@@ -1899,24 +1924,32 @@ export function DraftCatalog({
                         "تغييرات غير محفوظة في هذا النموذج",
                       )
                     : tr(
-                        "No unsaved changes in this form",
-                        "لا تغييرات غير محفوظة في هذا النموذج",
+                        "Every change in this form is saved",
+                        "كل التغييرات محفوظة في هذا النموذج",
                       )}
                 </span>
-                <span className="admin-sticky-bar-note">
+                <span className="admin-sticky-bar-note admin-sticky-bar-note-full">
                   {tr(
                     "Saves the product fields only. The axes, documents and images sections save with their own buttons.",
                     "يحفظ بيانات الصنف فقط. المحاور والمستندات والصور تُحفظ بأزرارها الخاصة.",
                   )}
                 </span>
+                <span className="admin-sticky-bar-note admin-sticky-bar-note-short">
+                  {tr(
+                    "Saves the product fields only.",
+                    "يحفظ بيانات الصنف فقط.",
+                  )}
+                </span>
                 <button
                   type="submit"
+                  form={skuFormId}
                   disabled={skuSaveDisabled}
                   // The same words as the pair at the end of the form, and a name that says which one this is.
                   aria-label={tr(
                     "Save SKU from the bar",
                     "حفظ الصنف من الشريط",
                   )}
+                  // The pair's own class, so the same action looks the same in both places.
                   className="rounded bg-blue-700 px-3 py-2 text-white"
                 >
                   {tr("Save SKU", "حفظ الصنف")}
@@ -1932,365 +1965,393 @@ export function DraftCatalog({
                   </button>
                 )}
               </div>
-              {textField(
-                "sku_code",
-                tr("SKU code", "رمز الصنف"),
-                editValue(
-                  "sku",
-                  selectedSku?.row.id,
+            )}
+            {((selectedSku?.row.publication_status === "draft" &&
+              canEditSku &&
+              canReadSkuDetail) ||
+              (!selectedSku && canCreateSku && creating.sku)) && (
+              <form
+                id={skuFormId}
+                ref={skuForm}
+                key={
+                  selectedSku
+                    ? `${selectedSku.row.id}:${selectedSku.row.version}`
+                    : "new-sku"
+                }
+                className="mt-3 grid gap-2 md:grid-cols-2"
+                onSubmit={(e) => void save(e, "sku")}
+                onInput={checkSkuDirty}
+                onChange={checkSkuDirty}
+              >
+                <h4 className="md:col-span-2">
+                  {selectedSku
+                    ? tr("Edit draft SKU", "تعديل مسودة الصنف")
+                    : tr("New draft SKU", "مسودة صنف جديدة")}
+                </h4>
+                {textField(
                   "sku_code",
-                  selectedSku?.row.sku_code,
-                ),
-                true,
-              )}
-              <label>
-                {tr("Search categories", "البحث في الفئات")}
-                <input
-                  aria-label={tr(
-                    "Search category options",
-                    "البحث في خيارات الفئات",
-                  )}
-                  value={categoryOptionSearch}
-                  onChange={(e) => setCategoryOptionSearch(e.target.value)}
-                />
-                <select
-                  aria-label={tr("SKU category", "فئة الصنف")}
-                  required
-                  name="category_id"
-                  value={skuCategorySelection}
-                  onChange={(event) =>
-                    setSkuCategorySelectionCurrent(event.target.value)
-                  }
-                  className="mt-1 block w-full rounded border p-2"
-                >
-                  {selectedSku?.row.category_id &&
-                    !skuCategoryOptions.some(
-                      (row) => row.id === selectedSku.row.category_id,
-                    ) && (
-                      <option value={selectedSku.row.category_id}>
-                        {loadedSelectedSkuCategory
-                          ? ar
-                            ? loadedSelectedSkuCategory.name_ar
-                            : loadedSelectedSkuCategory.name_en
-                          : selectedSkuCategoryQuery.isError
-                            ? tr(
-                                "Selected category unavailable",
-                                "فئة الصنف المحددة غير متاحة",
-                              )
-                            : tr(
-                                "Loading selected category…",
-                                "جارٍ تحميل فئة الصنف…",
-                              )}
-                      </option>
-                    )}
-                  {skuCategoryOptions.map((row) => (
-                    <option key={row.id} value={row.id}>
-                      {ar ? row.name_ar : row.name_en}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {textField(
-                "name_ar",
-                tr("Arabic name", "الاسم بالعربية"),
-                editValue(
-                  "sku",
-                  selectedSku?.row.id,
-                  "name_ar",
-                  selectedSku?.row.name_ar,
-                ),
-                true,
-              )}
-              {textField(
-                "name_en",
-                tr("English name", "الاسم بالإنجليزية"),
-                editValue(
-                  "sku",
-                  selectedSku?.row.id,
-                  "name_en",
-                  selectedSku?.row.name_en,
-                ),
-                true,
-              )}
-              {textField(
-                "description_ar",
-                tr("Arabic description", "الوصف بالعربية"),
-                editValue(
-                  "sku",
-                  selectedSku?.row.id,
-                  "description_ar",
-                  selectedSku?.row.description_ar,
-                ),
-              )}
-              {textField(
-                "description_en",
-                tr("English description", "الوصف بالإنجليزية"),
-                editValue(
-                  "sku",
-                  selectedSku?.row.id,
-                  "description_en",
-                  selectedSku?.row.description_en,
-                ),
-              )}
-              {textField(
-                "brand",
-                tr("Brand", "العلامة التجارية"),
-                editValue(
-                  "sku",
-                  selectedSku?.row.id,
-                  "brand",
-                  selectedSku?.row.brand,
-                ),
-              )}
-              {textField(
-                "shade",
-                tr("Shade", "الدرجة"),
-                editValue(
-                  "sku",
-                  selectedSku?.row.id,
-                  "shade",
-                  selectedSku?.row.shade,
-                ),
-              )}
-              {textField(
-                "pack_variant",
-                tr("Pack variant", "نوع العبوة"),
-                editValue(
-                  "sku",
-                  selectedSku?.row.id,
-                  "pack_variant",
-                  selectedSku?.row.pack_variant,
-                ),
-                true,
-              )}
-              {textField(
-                "pack_units",
-                tr("Pack units", "عدد الوحدات"),
-                editValue(
-                  "sku",
-                  selectedSku?.row.id,
-                  "pack_units",
-                  selectedSku?.row.pack_units?.toString(),
-                ),
-              )}
-              <label>
-                {tr("Tracking", "التتبع")}
-                <select
-                  name="tracking_mode"
-                  defaultValue={String(
-                    editValue(
-                      "sku",
-                      selectedSku?.row.id,
-                      "tracking_mode",
-                      selectedSku?.row.tracking_mode ?? "batch",
-                    ),
-                  )}
-                >
-                  <option value="batch">{tr("Batch", "دفعات")}</option>
-                  <option value="untracked">
-                    {tr("Untracked", "غير متتبع")}
-                  </option>
-                </select>
-              </label>
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  name="expiry_required"
-                  defaultChecked={Boolean(
-                    editValue(
-                      "sku",
-                      selectedSku?.row.id,
-                      "expiry_required",
-                      selectedSku?.row.expiry_required ?? true,
-                    ),
-                  )}
-                />
-                {tr("Expiry required", "يتطلب تاريخ انتهاء")}
-              </label>
-              {textField(
-                "min_remaining_days",
-                tr("Minimum remaining days", "الحد الأدنى للأيام المتبقية"),
-                editValue(
-                  "sku",
-                  selectedSku?.row.id,
-                  "min_remaining_days",
-                  selectedSku?.row.min_remaining_days?.toString(),
-                ),
-              )}
-              {textField(
-                "low_stock_threshold",
-                tr("Low stock threshold", "حد انخفاض المخزون"),
-                editValue(
-                  "sku",
-                  selectedSku?.row.id,
-                  "low_stock_threshold",
-                  selectedSku?.row.low_stock_threshold?.toString(),
-                ),
-              )}
-              {textField(
-                "near_expiry_days",
-                tr("Near expiry days", "أيام قرب الانتهاء"),
-                editValue(
-                  "sku",
-                  selectedSku?.row.id,
-                  "near_expiry_days",
-                  selectedSku?.row.near_expiry_days?.toString(),
-                ),
-              )}
-              <p className="md:col-span-2">
-                {tr(
-                  "Draft only; no publication or stock controls.",
-                  "مسودة فقط؛ لا توجد أدوات نشر أو مخزون.",
+                  tr("SKU code", "رمز الصنف"),
+                  editValue(
+                    "sku",
+                    selectedSku?.row.id,
+                    "sku_code",
+                    selectedSku?.row.sku_code,
+                  ),
+                  true,
                 )}
-              </p>
-              {selectedSku !== undefined && (
-                <SkuAxesPanel
-                  key={`axes-${selectedSku.row.id}-${selectedSku.etag}`}
-                  sku={selectedSku.row}
-                  etag={selectedSku.etag}
-                  onSaved={async () => {
+                <label>
+                  {tr("Search categories", "البحث في الفئات")}
+                  <input
+                    aria-label={tr(
+                      "Search category options",
+                      "البحث في خيارات الفئات",
+                    )}
+                    value={categoryOptionSearch}
+                    onChange={(e) => setCategoryOptionSearch(e.target.value)}
+                  />
+                  <select
+                    aria-label={tr("SKU category", "فئة الصنف")}
+                    required
+                    name="category_id"
+                    value={skuCategorySelection}
+                    onChange={(event) =>
+                      setSkuCategorySelectionCurrent(event.target.value)
+                    }
+                    className="mt-1 block w-full rounded border p-2"
+                  >
+                    {selectedSku?.row.category_id &&
+                      !skuCategoryOptions.some(
+                        (row) => row.id === selectedSku.row.category_id,
+                      ) && (
+                        <option value={selectedSku.row.category_id}>
+                          {loadedSelectedSkuCategory
+                            ? ar
+                              ? loadedSelectedSkuCategory.name_ar
+                              : loadedSelectedSkuCategory.name_en
+                            : selectedSkuCategoryQuery.isError
+                              ? tr(
+                                  "Selected category unavailable",
+                                  "فئة الصنف المحددة غير متاحة",
+                                )
+                              : tr(
+                                  "Loading selected category…",
+                                  "جارٍ تحميل فئة الصنف…",
+                                )}
+                        </option>
+                      )}
+                    {skuCategoryOptions.map((row) => (
+                      <option key={row.id} value={row.id}>
+                        {ar ? row.name_ar : row.name_en}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {textField(
+                  "name_ar",
+                  tr("Arabic name", "الاسم بالعربية"),
+                  editValue(
+                    "sku",
+                    selectedSku?.row.id,
+                    "name_ar",
+                    selectedSku?.row.name_ar,
+                  ),
+                  true,
+                )}
+                {textField(
+                  "name_en",
+                  tr("English name", "الاسم بالإنجليزية"),
+                  editValue(
+                    "sku",
+                    selectedSku?.row.id,
+                    "name_en",
+                    selectedSku?.row.name_en,
+                  ),
+                  true,
+                )}
+                {textField(
+                  "description_ar",
+                  tr("Arabic description", "الوصف بالعربية"),
+                  editValue(
+                    "sku",
+                    selectedSku?.row.id,
+                    "description_ar",
+                    selectedSku?.row.description_ar,
+                  ),
+                )}
+                {textField(
+                  "description_en",
+                  tr("English description", "الوصف بالإنجليزية"),
+                  editValue(
+                    "sku",
+                    selectedSku?.row.id,
+                    "description_en",
+                    selectedSku?.row.description_en,
+                  ),
+                )}
+                {textField(
+                  "brand",
+                  tr("Brand", "العلامة التجارية"),
+                  editValue(
+                    "sku",
+                    selectedSku?.row.id,
+                    "brand",
+                    selectedSku?.row.brand,
+                  ),
+                )}
+                {textField(
+                  "shade",
+                  tr("Shade", "الدرجة"),
+                  editValue(
+                    "sku",
+                    selectedSku?.row.id,
+                    "shade",
+                    selectedSku?.row.shade,
+                  ),
+                )}
+                {textField(
+                  "pack_variant",
+                  tr("Pack variant", "نوع العبوة"),
+                  editValue(
+                    "sku",
+                    selectedSku?.row.id,
+                    "pack_variant",
+                    selectedSku?.row.pack_variant,
+                  ),
+                  true,
+                )}
+                {textField(
+                  "pack_units",
+                  tr("Pack units", "عدد الوحدات"),
+                  editValue(
+                    "sku",
+                    selectedSku?.row.id,
+                    "pack_units",
+                    selectedSku?.row.pack_units?.toString(),
+                  ),
+                )}
+                <label>
+                  {tr("Tracking", "التتبع")}
+                  <select
+                    name="tracking_mode"
+                    defaultValue={String(
+                      editValue(
+                        "sku",
+                        selectedSku?.row.id,
+                        "tracking_mode",
+                        selectedSku?.row.tracking_mode ?? "batch",
+                      ),
+                    )}
+                  >
+                    <option value="batch">{tr("Batch", "دفعات")}</option>
+                    <option value="untracked">
+                      {tr("Untracked", "غير متتبع")}
+                    </option>
+                  </select>
+                </label>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    name="expiry_required"
+                    defaultChecked={Boolean(
+                      editValue(
+                        "sku",
+                        selectedSku?.row.id,
+                        "expiry_required",
+                        selectedSku?.row.expiry_required ?? true,
+                      ),
+                    )}
+                  />
+                  {tr("Expiry required", "يتطلب تاريخ انتهاء")}
+                </label>
+                {textField(
+                  "min_remaining_days",
+                  tr("Minimum remaining days", "الحد الأدنى للأيام المتبقية"),
+                  editValue(
+                    "sku",
+                    selectedSku?.row.id,
+                    "min_remaining_days",
+                    selectedSku?.row.min_remaining_days?.toString(),
+                  ),
+                )}
+                {textField(
+                  "low_stock_threshold",
+                  tr("Low stock threshold", "حد انخفاض المخزون"),
+                  editValue(
+                    "sku",
+                    selectedSku?.row.id,
+                    "low_stock_threshold",
+                    selectedSku?.row.low_stock_threshold?.toString(),
+                  ),
+                )}
+                {textField(
+                  "near_expiry_days",
+                  tr("Near expiry days", "أيام قرب الانتهاء"),
+                  editValue(
+                    "sku",
+                    selectedSku?.row.id,
+                    "near_expiry_days",
+                    selectedSku?.row.near_expiry_days?.toString(),
+                  ),
+                )}
+                <p className="md:col-span-2">
+                  {tr(
+                    "Draft only; no publication or stock controls.",
+                    "مسودة فقط؛ لا توجد أدوات نشر أو مخزون.",
+                  )}
+                </p>
+                {selectedSku !== undefined && (
+                  <SkuAxesPanel
+                    key={`axes-${selectedSku.row.id}-${selectedSku.etag}`}
+                    sku={selectedSku.row}
+                    etag={selectedSku.etag}
+                    onSaved={async () => {
+                      await queryClient.invalidateQueries({
+                        queryKey: ["catalog", scope],
+                      });
+                    }}
+                  />
+                )}
+                <div className="flex gap-2" ref={attachInlineSave}>
+                  {conflicted === "sku" && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void reloadConflict()}
+                    >
+                      {tr("Reload latest version", "تحميل أحدث نسخة")}
+                    </button>
+                  )}
+                  <button
+                    disabled={skuSaveDisabled}
+                    className="rounded bg-blue-700 px-3 py-2 text-white"
+                  >
+                    {tr("Save SKU", "حفظ الصنف")}
+                  </button>
+                  {(selectedSku || creating.sku) && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={cancelSkuDraft}
+                    >
+                      {tr("Cancel", "إلغاء")}
+                    </button>
+                  )}
+                  {!selectedSku &&
+                    intents.has(`${scope.split(":", 1)[0]}:sku`) && (
+                      <button
+                        type="button"
+                        disabled={busy || !skuForm.current}
+                        onClick={() => void retryCreate("sku")}
+                      >
+                        {tr(
+                          "Retry exact create",
+                          "إعادة محاولة طلب الإنشاء المحفوظ",
+                        )}
+                      </button>
+                    )}
+                </div>
+              </form>
+            )}
+            {selectedSku && canReadSkuDetail && (
+              <CatalogEvidencePanel
+                key={`${scope}:${selectedSku.row.id}:${permissionScope}`}
+                sku={selectedSku.row}
+                etag={selectedSku.etag}
+                access={access}
+                scope={scope}
+                onAuthorizationFailure={(error) => blockAndRevalidate(error)}
+                onUpdated={async () => {
+                  const currentId = selectedSkuRef.current?.row.id;
+                  const stamp = currentAuthStamp.current;
+                  const contextEpoch = authorizationEpoch.current;
+                  if (
+                    !currentId ||
+                    !access.read_operations.includes("F02-API-012") ||
+                    blockedStampRef.current === stamp
+                  )
+                    return;
+                  const generation = (skuRefresh.current?.generation ?? 0) + 1;
+                  skuRefresh.current?.controller.abort();
+                  const controller = new AbortController();
+                  skuRefresh.current = { controller, generation };
+                  const isCurrent = () =>
+                    !controller.signal.aborted &&
+                    currentAuthStamp.current === stamp &&
+                    authorizationEpoch.current === contextEpoch &&
+                    blockedStampRef.current !== stamp &&
+                    selectedSkuRef.current?.row.id === currentId &&
+                    skuRefresh.current?.generation === generation;
+                  try {
+                    const result = await catalogApi.sku(
+                      currentId,
+                      controller.signal,
+                    );
+                    if (!isCurrent()) return;
+                    if (!result.etag)
+                      throw new ApiError("contract", "GET", 200);
+                    if (result.body.data.publication_status !== "draft") {
+                      setRebasedDraft(undefined);
+                      setSelectedSku({
+                        row: result.body.data,
+                        etag: result.etag,
+                      });
+                    } else {
+                      // Read the form only after GET resolves so edits made while it was in flight survive.
+                      const latest = selectedSkuRef.current;
+                      const form = skuForm.current;
+                      const currentValues =
+                        latest && form
+                          ? normalizedFormBody(
+                              "sku",
+                              form,
+                              latest.row,
+                              skuCategorySelectionRef.current,
+                            )
+                          : {};
+                      const dirty = latest
+                        ? Object.fromEntries(
+                            Object.entries(currentValues).filter(
+                              ([key, value]) =>
+                                value !==
+                                (
+                                  latest.row as unknown as Record<
+                                    string,
+                                    unknown
+                                  >
+                                )[key],
+                            ),
+                          )
+                        : {};
+                      const rebased = mergeServerAndDirty(
+                        "sku",
+                        result.body.data,
+                        dirty,
+                      );
+                      setRebasedDraft(
+                        Object.keys(dirty).length
+                          ? { kind: "sku", id: currentId, values: rebased }
+                          : undefined,
+                      );
+                      const selectedCategoryId = String(
+                        rebased.category_id ?? result.body.data.category_id,
+                      );
+                      setSkuCategorySelectionCurrent(selectedCategoryId);
+                      setSelectedSku({
+                        row: result.body.data,
+                        etag: result.etag,
+                      });
+                    }
                     await queryClient.invalidateQueries({
                       queryKey: ["catalog", scope],
                     });
-                  }}
-                />
-              )}
-              <div className="flex gap-2">
-                {conflicted === "sku" && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void reloadConflict()}
-                  >
-                    {tr("Reload latest version", "تحميل أحدث نسخة")}
-                  </button>
-                )}
-                <button
-                  disabled={skuSaveDisabled}
-                  className="rounded bg-blue-700 px-3 py-2 text-white"
-                >
-                  {tr("Save SKU", "حفظ الصنف")}
-                </button>
-                {(selectedSku || creating.sku) && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={cancelSkuDraft}
-                  >
-                    {tr("Cancel", "إلغاء")}
-                  </button>
-                )}
-                {!selectedSku &&
-                  intents.has(`${scope.split(":", 1)[0]}:sku`) && (
-                    <button
-                      type="button"
-                      disabled={busy || !skuForm.current}
-                      onClick={() => void retryCreate("sku")}
-                    >
-                      {tr(
-                        "Retry exact create",
-                        "إعادة محاولة طلب الإنشاء المحفوظ",
-                      )}
-                    </button>
-                  )}
-              </div>
-            </form>
-          )}
-          {selectedSku && canReadSkuDetail && (
-            <CatalogEvidencePanel
-              key={`${scope}:${selectedSku.row.id}:${permissionScope}`}
-              sku={selectedSku.row}
-              etag={selectedSku.etag}
-              access={access}
-              scope={scope}
-              onAuthorizationFailure={(error) => blockAndRevalidate(error)}
-              onUpdated={async () => {
-                const currentId = selectedSkuRef.current?.row.id;
-                const stamp = currentAuthStamp.current;
-                const contextEpoch = authorizationEpoch.current;
-                if (
-                  !currentId ||
-                  !access.read_operations.includes("F02-API-012") ||
-                  blockedStampRef.current === stamp
-                )
-                  return;
-                const generation = (skuRefresh.current?.generation ?? 0) + 1;
-                skuRefresh.current?.controller.abort();
-                const controller = new AbortController();
-                skuRefresh.current = { controller, generation };
-                const isCurrent = () =>
-                  !controller.signal.aborted &&
-                  currentAuthStamp.current === stamp &&
-                  authorizationEpoch.current === contextEpoch &&
-                  blockedStampRef.current !== stamp &&
-                  selectedSkuRef.current?.row.id === currentId &&
-                  skuRefresh.current?.generation === generation;
-                try {
-                  const result = await catalogApi.sku(
-                    currentId,
-                    controller.signal,
-                  );
-                  if (!isCurrent()) return;
-                  if (!result.etag) throw new ApiError("contract", "GET", 200);
-                  if (result.body.data.publication_status !== "draft") {
-                    setRebasedDraft(undefined);
-                    setSelectedSku({
-                      row: result.body.data,
-                      etag: result.etag,
-                    });
-                  } else {
-                    // Read the form only after GET resolves so edits made while it was in flight survive.
-                    const latest = selectedSkuRef.current;
-                    const form = skuForm.current;
-                    const currentValues =
-                      latest && form
-                        ? normalizedFormBody(
-                            "sku",
-                            form,
-                            latest.row,
-                            skuCategorySelectionRef.current,
-                          )
-                        : {};
-                    const dirty = latest
-                      ? Object.fromEntries(
-                          Object.entries(currentValues).filter(
-                            ([key, value]) =>
-                              value !==
-                              (
-                                latest.row as unknown as Record<string, unknown>
-                              )[key],
-                          ),
-                        )
-                      : {};
-                    const rebased = mergeServerAndDirty(
-                      "sku",
-                      result.body.data,
-                      dirty,
-                    );
-                    setRebasedDraft(
-                      Object.keys(dirty).length
-                        ? { kind: "sku", id: currentId, values: rebased }
-                        : undefined,
-                    );
-                    const selectedCategoryId = String(
-                      rebased.category_id ?? result.body.data.category_id,
-                    );
-                    setSkuCategorySelectionCurrent(selectedCategoryId);
-                    setSelectedSku({
-                      row: result.body.data,
-                      etag: result.etag,
-                    });
+                    if (!isCurrent()) return;
+                  } catch (error) {
+                    if (isCurrent()) throw error;
                   }
-                  await queryClient.invalidateQueries({
-                    queryKey: ["catalog", scope],
-                  });
-                  if (!isCurrent()) return;
-                } catch (error) {
-                  if (isCurrent()) throw error;
-                }
-              }}
-            />
-          )}
+                }}
+              />
+            )}
+          </div>
         </div>
       )}
     </section>
