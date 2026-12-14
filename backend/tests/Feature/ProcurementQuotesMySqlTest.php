@@ -1736,7 +1736,9 @@ final class ProcurementQuotesMySqlTest extends TestCase
     public function test_f06_unblock_leaves_a_lot_blocked_when_another_hold_survives(): void
     {
         [$receiptId, $first] = $this->systemicallyHeldReceipt();
-        $this->loginStaff(['PERM-08', 'PERM-09', 'F06-API-001', 'F06-API-002', 'F06-API-009']);
+        // The QC operation is what places the second hold, and the receipt read is what carries its tag.
+        $this->loginStaff(['PERM-08', 'PERM-09', 'F06-API-001', 'F06-API-002', 'F06-API-005', 'F06-API-007',
+            'F06-API-009']);
         // A second QC record covers the same lots, so each lot is held twice: lifting one group has to leave the
         // other holding, or the stock would be freed while a hold is still on it.
         $receiptRead = $this->exchange('GET', self::BASE.'/receipts/'.$receiptId)->assertOk();
@@ -1781,8 +1783,10 @@ final class ProcurementQuotesMySqlTest extends TestCase
     public function test_f06_unblock_consumes_the_typed_evidence_once_and_refuses_a_dead_stage(): void
     {
         [$receiptId, $first] = $this->systemicallyHeldReceipt();
+        // A QC inspection record is staged under the QC operation's grant (F06-API-007), which is the operation
+        // that produces one; the unblock only reads the evidence it is handed.
         $this->loginStaff(['PERM-08', 'PERM-09', 'PERM-F06-EVIDENCE-STAGE', 'F06-API-001', 'F06-API-002',
-            'F06-API-009', 'F14-API-034']);
+            'F06-API-007', 'F06-API-009', 'F14-API-034']);
         $stage = fn (): string => (string) $this->multipart('POST', self::BASE.'/procurement-evidence/staging',
             ['document_type' => 'qc_inspection_record'],
             UploadedFile::fake()->createWithContent('unblock-proof.pdf', self::validPdf()),
