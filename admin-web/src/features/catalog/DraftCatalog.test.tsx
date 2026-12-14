@@ -222,10 +222,12 @@ it("keeps one exact media intent across grant loss and hides retry until the gra
   fireEvent.click(screen.getByRole("button", { name: "Retry exact upload" }));
   await refreshSignal;
   expect(
-    (screen.getByRole("button", { name: "Unlink" }) as HTMLButtonElement)
+    (screen.getByRole("button", { name: "Remove" }) as HTMLButtonElement)
       .disabled,
   ).toBe(true);
-  fireEvent.click(screen.getByRole("button", { name: "Unlink" }));
+  // Disabled while the upload's outcome is unknown, so the click opens no confirmation and nothing is unlinked.
+  fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+  expect(screen.queryByRole("button", { name: "Remove it" })).toBeNull();
   expect(unlinkRequests).toBe(0);
   releaseRefresh();
   await screen.findByText("Saved.");
@@ -305,7 +307,8 @@ it("retries an unknown unlink with its original key and ETag before allowing a n
     />
   );
   const view = render(renderPanel(`"sku-${id}-v1"`));
-  fireEvent.click(screen.getByRole("button", { name: "Unlink" }));
+  fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+  fireEvent.click(screen.getByRole("button", { name: "Remove it" }));
   const retry = await screen.findByRole("button", {
     name: "Retry exact request",
   });
@@ -318,7 +321,8 @@ it("retries an unknown unlink with its original key and ETag before allowing a n
   expect(requests[1]).toEqual(original);
 
   view.rerender(renderPanel(`"sku-${id}-v2"`));
-  fireEvent.click(screen.getByRole("button", { name: "Unlink" }));
+  fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+  fireEvent.click(screen.getByRole("button", { name: "Remove it" }));
   await waitFor(() => expect(requests).toHaveLength(3));
   expect(requests[2].key).not.toBe(original.key);
   expect(requests[2].etag).toBe(`"sku-${id}-v2"`);
@@ -3290,7 +3294,7 @@ const rowProduct = {
   shade: null,
   pack_variant: "100 glove box",
   pack_units: 1,
-  tracking_mode: "batch",
+  tracking_mode: "batch" as const,
   expiry_required: true,
   min_remaining_days: 90,
   low_stock_threshold: 3,
@@ -3736,4 +3740,79 @@ it("takes the bar away with the form it belonged to", async () => {
       screen.queryByRole("group", { name: "Product save bar" }),
     ).toBeNull(),
   );
+});
+
+it("numbers each image, asks before a remove costs an upload, and states a document's review in Arabic", async () => {
+  cleanup();
+  await localization.changeLanguage("ar");
+  const image = {
+    id: "100",
+    alt_ar: "سرنجة الكومبوزيت",
+    alt_en: "Composite syringe",
+    sort_order: 0,
+    url: "/media/synthetic-0.png",
+  };
+  const withCard = {
+    ...rowProduct,
+    images: [image, { ...image, id: "101", alt_ar: "العلبة", sort_order: 1 }],
+    documents: [
+      {
+        id: "200",
+        sku_id: rowProduct.id,
+        document_id: "77",
+        approval_state: "pending" as const,
+        reviewed_at: null,
+      },
+    ],
+  };
+  server.use(
+    http.get(`*/api/v1/admin/skus/${rowProduct.id}`, () =>
+      HttpResponse.json(
+        { status: true, message: "", data: withCard },
+        { headers: { ETag: '"sku-card-1"' } },
+      ),
+    ),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <CatalogEvidencePanel
+        sku={
+          withCard as unknown as Parameters<
+            typeof CatalogEvidencePanel
+          >[0]["sku"]
+        }
+        etag={'"sku-card-1"'}
+        access={{
+          read_operations: ["F02-API-026", "F14-API-023"],
+          write_operations: ["F02-API-021"],
+        }}
+        scope="rows:card"
+        onAuthorizationFailure={async () => false}
+        onUpdated={async () => {}}
+      />
+    </QueryClientProvider>,
+  );
+
+  // The place in the order is on the row, because delete-and-upload is the only way to change it.
+  expect(await screen.findByText("الصورة 1")).toBeTruthy();
+  expect(screen.getByText("الصورة 2")).toBeTruthy();
+  // The state of a document is Arabic, not the raw enum.
+  expect(screen.getByText("قيد المراجعة")).toBeTruthy();
+
+  // A remove says what it costs before it does it.
+  fireEvent.click(screen.getAllByRole("button", { name: "حذف" })[0]);
+  expect(
+    screen.getByText(
+      "تُحذف هذه الصورة، والطريقة الوحيدة لإرجاعها هي رفعها من جديد.",
+    ),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "أبقها" }));
+  expect(
+    screen.queryByText(
+      "تُحذف هذه الصورة، والطريقة الوحيدة لإرجاعها هي رفعها من جديد.",
+    ),
+  ).toBeNull();
 });

@@ -86,6 +86,8 @@ export function CatalogEvidencePanel({
   const [sourceLabel, setSourceLabel] = useState("");
   const [documentId, setDocumentId] = useState("");
   const [altAr, setAltAr] = useState("");
+  // Remove is the only way to change an image's order (delete and upload again), so it asks before it costs that.
+  const [confirmUnlink, setConfirmUnlink] = useState<string>();
   const [altEn, setAltEn] = useState("");
   const [pending, setPending] = useState<PendingUpload | undefined>(
     priorIntent,
@@ -557,8 +559,14 @@ export function CatalogEvidencePanel({
           {sku.documents.map((doc) => (
             <li key={doc.id} className="flex items-center gap-2">
               <span>
-                {tr("Evidence", "مستند")} {doc.document_id} ·{" "}
-                {doc.approval_state}
+                {tr("Evidence", "مستند")} {doc.document_id}
+              </span>
+              <span className={`admin-badge admin-badge-${doc.approval_state}`}>
+                {doc.approval_state === "pending"
+                  ? tr("Pending review", "قيد المراجعة")
+                  : doc.approval_state === "approved"
+                    ? tr("Approved", "معتمد")
+                    : tr("Rejected", "مرفوض")}
               </span>
               {downloadEvidence && (
                 <button
@@ -615,12 +623,23 @@ export function CatalogEvidencePanel({
               });
           }}
         >
-          <label>
-            {tr("Private evidence PDF or image", "مستند خاص PDF أو صورة")}
+          <label className="admin-file">
+            <span className="admin-file-label">
+              {tr("Private evidence PDF or image", "مستند خاص PDF أو صورة")}
+            </span>
+            <span className="admin-file-control">
+              <span className="admin-file-button">
+                {tr("Choose a file", "اختر ملفًا")}
+              </span>
+              <span className="admin-file-name">
+                {evidenceFile?.name ?? tr("No file chosen", "لم يُختر ملف")}
+              </span>
+            </span>
             <input
               aria-label={tr("Evidence file", "ملف المستند")}
               ref={evidenceInput}
               type="file"
+              className="admin-file-input"
               accept="application/pdf,image/jpeg,image/png"
               onChange={(event) => setEvidenceFile(event.target.files?.[0])}
             />
@@ -676,12 +695,23 @@ export function CatalogEvidencePanel({
               });
           }}
         >
-          <label>
-            {tr("Catalog image JPEG or PNG", "صورة كتالوج JPEG أو PNG")}
+          <label className="admin-file">
+            <span className="admin-file-label">
+              {tr("Catalog image JPEG or PNG", "صورة كتالوج JPEG أو PNG")}
+            </span>
+            <span className="admin-file-control">
+              <span className="admin-file-button">
+                {tr("Choose a file", "اختر ملفًا")}
+              </span>
+              <span className="admin-file-name">
+                {mediaFile?.name ?? tr("No file chosen", "لم يُختر ملف")}
+              </span>
+            </span>
             <input
               aria-label={tr("Image file", "ملف الصورة")}
               ref={mediaInput}
               type="file"
+              className="admin-file-input"
               accept="image/jpeg,image/png"
               onChange={(event) => setMediaFile(event.target.files?.[0])}
             />
@@ -712,40 +742,84 @@ export function CatalogEvidencePanel({
           </button>
         </form>
       )}
-      {sku.images.length > 0 && (
+      {sku.images.length > 0 ? (
         <ul
           aria-label={tr("Catalog images", "صور الكتالوج")}
           className="mt-3 space-y-2"
         >
           {sku.images.map((image) => (
-            <li key={image.id} className="flex items-center gap-2">
-              <span>
+            <li key={image.id} className="admin-image-row">
+              <span className="admin-image-order">
+                {tr(
+                  `Image ${image.sort_order + 1}`,
+                  `الصورة ${image.sort_order + 1}`,
+                )}
+              </span>
+              <span className="admin-image-alt">
                 {ar
-                  ? (image.alt_ar ?? tr("Catalog image", "صورة كتالوج"))
-                  : (image.alt_en ?? tr("Catalog image", "صورة كتالوج"))}
+                  ? (image.alt_ar ??
+                    tr("No Arabic alt text", "بلا نص بديل عربي"))
+                  : (image.alt_en ??
+                    tr("No English alt text", "بلا نص بديل إنجليزي"))}
               </span>
               {previewMedia && (
                 <button
                   type="button"
-                  className="underline"
+                  className="admin-table-action"
                   onClick={() => void showPreview(image.id)}
                 >
                   {tr("Preview", "معاينة")}
                 </button>
               )}
-              {unlinkMedia && canWrite && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  className="underline"
-                  onClick={() => void startAction("unlink", image.id)}
-                >
-                  {tr("Unlink", "إلغاء الربط")}
-                </button>
-              )}
+              {unlinkMedia &&
+                canWrite &&
+                (confirmUnlink === image.id ? (
+                  <span className="admin-image-confirm">
+                    <span>
+                      {tr(
+                        "This image goes, and the only way back is uploading it again.",
+                        "تُحذف هذه الصورة، والطريقة الوحيدة لإرجاعها هي رفعها من جديد.",
+                      )}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      className="admin-table-action"
+                      onClick={() => {
+                        setConfirmUnlink(undefined);
+                        void startAction("unlink", image.id);
+                      }}
+                    >
+                      {tr("Remove it", "احذفها")}
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-table-action"
+                      onClick={() => setConfirmUnlink(undefined)}
+                    >
+                      {tr("Keep it", "أبقها")}
+                    </button>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    className="admin-table-action"
+                    onClick={() => setConfirmUnlink(image.id)}
+                  >
+                    {tr("Remove", "حذف")}
+                  </button>
+                ))}
             </li>
           ))}
         </ul>
+      ) : (
+        <p className="mt-3">
+          {tr(
+            "No images yet. Upload a JPEG or PNG, and the order is the order you upload them in.",
+            "لا توجد صور بعد. ارفع صورة JPEG أو PNG، والترتيب هو ترتيب الرفع.",
+          )}
+        </p>
       )}
       {previewUrl && (
         <img
