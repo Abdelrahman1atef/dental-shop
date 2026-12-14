@@ -1560,8 +1560,12 @@ final class AdminIdentityMySqlTest extends MySqlSuiteTestCase
             'created_at' => now()->subDays(181), 'occurred_at' => now()->subDays(181),
             'actor_type' => 'system', 'event_type' => 'identity.login_attempt', 'correlation_id' => Str::uuid()->toString(),
         ]);
-        DB::connection()->beforeExecuting(function (string $query): void {
-            if (str_starts_with($query, 'select') && str_contains($query, 'identity_audit_holds')) {
+        // Disarmed once the disposal under test has run. A beforeExecuting hook cannot be removed, and
+        // one left armed throws for every later read of the table - including the suite's own teardown,
+        // which reads every table to prove the test left the database as it found it.
+        $poisoned = true;
+        DB::connection()->beforeExecuting(function (string $query) use (&$poisoned): void {
+            if ($poisoned && str_starts_with($query, 'select') && str_contains($query, 'identity_audit_holds')) {
                 throw new RuntimeException('Synthetic hold store failure');
             }
         });
@@ -1570,6 +1574,8 @@ final class AdminIdentityMySqlTest extends MySqlSuiteTestCase
             $this->fail('Expected disposal to fail closed.');
         } catch (RuntimeException $exception) {
             $this->assertSame('Synthetic hold store failure', $exception->getMessage());
+        } finally {
+            $poisoned = false;
         }
         $this->assertDatabaseHas('audit_events', ['id' => $id]);
     }
