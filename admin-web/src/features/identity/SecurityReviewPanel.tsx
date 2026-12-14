@@ -404,7 +404,7 @@ export function SecurityReviewPanel({
             <ul>
               {events.map((event) => (
                 <li key={event.id}>
-                  <label>
+                  <label className="admin-choice">
                     <input
                       type="radio"
                       name="suspicious-event"
@@ -414,7 +414,7 @@ export function SecurityReviewPanel({
                       onChange={() => setEventId(event.id)}
                     />
                     <span dir="ltr">{event.event_type}</span>{" "}
-                    <span dir="ltr">{event.occurred_at}</span>
+                    <span dir="ltr">{stamp(event.occurred_at)}</span>
                   </label>
                 </li>
               ))}

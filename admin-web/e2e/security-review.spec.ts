@@ -81,6 +81,33 @@ test("the escalation names its event and says nothing was sent", async ({
       },
     }),
   );
+  await page.route("**/api/v1/admin/audit-events?**", (route) =>
+    route.fulfill({
+      json: {
+        status: true,
+        message: "",
+        data: [
+          {
+            id: "41",
+            actor_admin_id: null,
+            event_type: "identity.login_failed",
+            subject_id: null,
+            occurred_at: "2026-12-13T05:30:00.000000Z",
+            correlation_id: null,
+            outcome: "denied",
+            reason_code: null,
+          },
+        ],
+        pagination: {
+          current_page: 1,
+          per_page: 20,
+          last_page: 1,
+          total: 1,
+          has_more: false,
+        },
+      },
+    }),
+  );
   await page.route("**/api/v1/admin/security-reviews/32", (route) =>
     route.fulfill({
       json: { status: true, message: "", data: escalatedReview },
@@ -113,6 +140,16 @@ test("the escalation names its event and says nothing was sent", async ({
     ),
   ).toBeVisible();
   await expect(card.getByText("queued")).toHaveCount(0);
+
+  // The picker is part of the record he reads: its entries have to be as legible as the detail.
+  await card
+    .getByRole("button", {
+      name: /Show the recent entries|اعرض السجلات الأخيرة/,
+    })
+    .click();
+  await expect(
+    card.getByRole("radio", { name: /identity\.login_failed/ }),
+  ).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 900 });
   await page.screenshot({

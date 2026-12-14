@@ -762,3 +762,16 @@ textarea:focus-visible {
   max-width: 100%;
   white-space: nowrap;
 }
+
+/* A radio is a choice, not a field: the console's field rule gives every input a 48px height,
+   which pushed the circle onto a line of its own above the entry it selects. */
+/* Scoped above the card's own label rule, which is a grid: a choice is one row, not a stack. */
+.admin-card .admin-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block: 0.25rem;
+}
+.admin-content .admin-card .admin-choice input {
+  min-height: 0;
+}
