@@ -5,6 +5,12 @@ checks that each cited id is a decision the governance record declares, and that
 record under `docs/governance/approvals` carries the id in its file name, that record names
 an operation the row is or points at.
 
+It fails closed. A row that cites a record printing no operation fails with "no recorded
+exception covers this citation" until that pair and its reason are written into
+`UNCHECKED_CITATIONS`, and an entry the rows no longer cite fails too. Meeting that wall is the
+rule working: an unchecked citation is a decision nobody has made yet, and the dict is where it
+gets made, in writing, with its reason beside it.
+
 What it decides, and what it cannot:
 
 - A cited id the governance record does not declare is a dangling citation, and fails. Ids
