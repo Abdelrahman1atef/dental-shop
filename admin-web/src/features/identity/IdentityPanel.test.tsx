@@ -8,11 +8,15 @@ import {
   within,
 } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { IdentityPanel } from "@/app/IdentityPanel";
 import { localization } from "@/core/localization";
 import { server } from "@/test/setup";
+
+// This file used to clean up at the end of each case, which leaves the tree mounted whenever a case ends early. The
+// next case then finds two of everything. Cleanup after every case does not depend on which case ran before it.
+afterEach(cleanup);
 
 const catalogSession = (principal = "8801", context = "a") => ({
   stage: "active",
@@ -782,6 +786,7 @@ it("fences an old pending catalog create across IdentityPanel logout and differe
 });
 
 it("edits a display name and reads roles only with their grants", async () => {
+  await localization.changeLanguage("en");
   cleanup();
   const directorySession = (access: {
     staff_name_edit: boolean;
@@ -903,6 +908,7 @@ it("edits a display name and reads roles only with their grants", async () => {
 });
 
 it("hides the display-name form and the role list without their grants", async () => {
+  await localization.changeLanguage("en");
   cleanup();
   const row = {
     id: "9901",
