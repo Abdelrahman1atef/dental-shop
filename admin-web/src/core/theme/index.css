@@ -443,9 +443,13 @@ textarea:focus-visible {
 .admin-image-order {
   font-weight: 650;
 }
-/* The two controls are one unit: separate flex items drift apart as the alt text grows and the width shrinks. */
+/* The two controls are one unit: separate flex items drift apart as the alt text grows and the width shrinks. The
+   group keeps its own height rather than stretching to the row, so a tall row (a wrapped alt, or an open
+   confirmation) does not pull the Preview button into a column. */
 .admin-image-actions {
   display: inline-flex;
+  align-items: center;
+  align-self: center;
   gap: 0.4rem;
   margin-inline-start: auto;
 }
@@ -457,6 +461,7 @@ textarea:focus-visible {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
+  align-self: center;
   gap: 0.4rem 0.6rem;
   color: var(--ui-ink);
   font-size: 0.9rem;

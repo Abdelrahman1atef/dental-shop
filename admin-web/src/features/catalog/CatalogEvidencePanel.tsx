@@ -312,17 +312,25 @@ export function CatalogEvidencePanel({
         pendingUploads.delete(uploadKey(principal, sku.id, intent.kind));
         // onUpdated directly, not refresh: refresh ends by saying "Saved.", which would overwrite the only sentence
         // that tells the reader nothing was saved and the product moved.
+        // A failed reload must not claim the latest version arrived: the reader would be looking at a stale row and
+        // told it was fresh.
+        let reloaded = true;
         try {
           await onUpdated();
         } catch {
-          // The warning below still tells the truth about what happened.
+          reloaded = false;
         }
         if (authorized(captured, generation))
           setMessage(
-            tr(
-              "The product changed while you were working. The latest version is loaded; try again on it.",
-              "تغيّر الصنف أثناء عملك. تم تحميل أحدث نسخة؛ أعد المحاولة عليها.",
-            ),
+            reloaded
+              ? tr(
+                  "The product changed while you were working. The latest version is loaded; try again on it.",
+                  "تغيّر الصنف أثناء عملك. تم تحميل أحدث نسخة؛ أعد المحاولة عليها.",
+                )
+              : tr(
+                  "The product changed while you were working and the latest version could not be loaded. What you see may be stale; reload the product.",
+                  "تغيّر الصنف أثناء عملك وتعذر تحميل أحدث نسخة. قد تكون البيانات المعروضة قديمة؛ أعد تحميل الصنف.",
+                ),
           );
         return;
       }
@@ -457,17 +465,23 @@ export function CatalogEvidencePanel({
         if (pendingActions.get(mapKey) === intent)
           pendingActions.delete(mapKey);
         // Nothing was removed, and the screen has to say so after the reload rather than "Saved." over the top of it.
+        let reloaded = true;
         try {
           await onUpdated();
         } catch {
-          // The warning below still tells the truth about what happened.
+          reloaded = false;
         }
         if (authorized(captured, generation))
           setMessage(
-            tr(
-              "The product changed while you were working. The latest version is loaded; try again on it.",
-              "تغيّر الصنف أثناء عملك. تم تحميل أحدث نسخة؛ أعد المحاولة عليها.",
-            ),
+            reloaded
+              ? tr(
+                  "The product changed while you were working. The latest version is loaded; try again on it.",
+                  "تغيّر الصنف أثناء عملك. تم تحميل أحدث نسخة؛ أعد المحاولة عليها.",
+                )
+              : tr(
+                  "The product changed while you were working and the latest version could not be loaded. What you see may be stale; reload the product.",
+                  "تغيّر الصنف أثناء عملك وتعذر تحميل أحدث نسخة. قد تكون البيانات المعروضة قديمة؛ أعد تحميل الصنف.",
+                ),
           );
         return;
       }
@@ -844,7 +858,8 @@ export function CatalogEvidencePanel({
                   tr("No alternative text", "بلا نص بديل")}
               </span>
               <span className="admin-image-actions">
-                {previewMedia && (
+                {/* While the row is asking a question, the preview does not compete with it for the line. */}
+                {previewMedia && confirmUnlink !== image.id && (
                   <button
                     type="button"
                     className="admin-table-action"

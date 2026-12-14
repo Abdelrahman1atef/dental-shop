@@ -3835,3 +3835,71 @@ it("numbers each image, asks before a remove costs an upload, and states a docum
     ),
   ).toBeNull();
 });
+
+it("says a remove did not happen when the product moved, and says so differently if the reload fails", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  let deletes = 0;
+  const image = {
+    id: "100",
+    alt_ar: "سرنجة الكومبوزيت",
+    alt_en: "Composite syringe",
+    sort_order: 0,
+    url: "/media/synthetic-0.png",
+  };
+  const card = { ...rowProduct, images: [image], documents: [] };
+  server.use(
+    http.delete(
+      `*/api/v1/admin/skus/${rowProduct.id}/media/${image.id}`,
+      () => {
+        deletes++;
+        return HttpResponse.json(
+          {
+            status: false,
+            message: "Stale",
+            code: "VERSION_CONFLICT",
+            data: null,
+          },
+          { status: 412 },
+        );
+      },
+    ),
+  );
+  const reloads: (() => void)[] = [];
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const view = render(
+    <QueryClientProvider client={client}>
+      <CatalogEvidencePanel
+        sku={
+          card as unknown as Parameters<typeof CatalogEvidencePanel>[0]["sku"]
+        }
+        etag={'"sku-412-1"'}
+        access={{
+          read_operations: ["F02-API-026", "F14-API-023"],
+          write_operations: ["F02-API-021"],
+        }}
+        scope="rows:412"
+        onAuthorizationFailure={async () => false}
+        onUpdated={async () => {
+          reloads.push(() => undefined);
+          throw new Error("reload failed");
+        }}
+      />
+    </QueryClientProvider>,
+  );
+
+  fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+  fireEvent.click(screen.getByRole("button", { name: "Remove it" }));
+  await waitFor(() => expect(deletes).toBe(1));
+  // The remove did not happen, and the reload that would have refreshed the row did not either: the message has to
+  // say both, because "Saved." here would be a lie and "the latest version is loaded" would be a second one.
+  expect(
+    await screen.findByText(
+      "The product changed while you were working and the latest version could not be loaded. What you see may be stale; reload the product.",
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText("Saved.")).toBeNull();
+  view.unmount();
+});
