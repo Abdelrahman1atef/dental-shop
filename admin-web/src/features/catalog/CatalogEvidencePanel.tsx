@@ -45,6 +45,58 @@ export function clearCatalogEvidenceIntents(principal: string): void {
   }
 }
 
+/**
+ * One image's own picture, fetched under the same grant that allows the preview.
+ *
+ * The list is the only place in the admin where the picture is the content, so a row without one asks the reader to
+ * trust a filename. A failed fetch leaves the placeholder rather than an empty frame.
+ */
+function ImageThumb({
+  skuId,
+  mediaId,
+  onDenied,
+}: {
+  skuId: string;
+  mediaId: string;
+  onDenied?: (error: unknown) => void;
+}) {
+  const [url, setUrl] = useState<string>();
+  const deniedRef = useRef(onDenied);
+  useEffect(() => {
+    deniedRef.current = onDenied;
+  }, [onDenied]);
+  useEffect(() => {
+    let objectUrl: string | undefined;
+    let cancelled = false;
+    catalogApi
+      .previewMedia(skuId, mediaId)
+      .then((result) => {
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(result.body);
+        setUrl(objectUrl);
+      })
+      .catch((error: unknown) => {
+        // The row's picture is the same protected read as the Preview button's, so a denial reaches the same fence
+        // rather than leaving the row blank with no word to the reader.
+        void deniedRef.current?.(error);
+      });
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [skuId, mediaId]);
+  // Bounded but uncached: each row fetches its own preview on mount, and the Preview button fetches the same bytes
+  // again. A shared cache is its own slice; this note is so the duplication is a decision, not a surprise.
+  return url ? (
+    <img className="admin-image-thumb" src={url} alt="" />
+  ) : (
+    <span
+      className="admin-image-thumb admin-image-thumb-empty"
+      aria-hidden="true"
+    />
+  );
+}
+
 export function CatalogEvidencePanel({
   sku,
   etag,
@@ -86,6 +138,10 @@ export function CatalogEvidencePanel({
   const [sourceLabel, setSourceLabel] = useState("");
   const [documentId, setDocumentId] = useState("");
   const [altAr, setAltAr] = useState("");
+  // Remove is the only way to change an image's order (delete and upload again), so it asks before it costs that.
+  const [confirmUnlink, setConfirmUnlink] = useState<string>();
+  // Where focus goes when the control it was on unmounts.
+  const imagesListRef = useRef<HTMLUListElement>(null);
   const [altEn, setAltEn] = useState("");
   const [pending, setPending] = useState<PendingUpload | undefined>(
     priorIntent,
@@ -101,6 +157,7 @@ export function CatalogEvidencePanel({
   const previewController = useRef<AbortController | undefined>(undefined);
   const busyRef = useRef<object | null>(null);
   const previewGeneration = useRef(0);
+  const fenceRef = useRef(false);
   const context = `${scope}|${sku.id}|${access.read_operations.slice().sort()}|${access.write_operations.slice().sort()}`;
   const current = useRef(context);
   current.current = context;
@@ -151,6 +208,9 @@ export function CatalogEvidencePanel({
         error.status === 403 ||
         error.code === "MFA_REQUIRED")
     ) {
+      // Every denied read shares one revalidation: three rows denying at once ask the reader once, not three times.
+      if (fenceRef.current) return true;
+      fenceRef.current = true;
       setMessage(
         tr("Access needs to be revalidated.", "يلزم إعادة التحقق من الصلاحية."),
       );
@@ -163,13 +223,23 @@ export function CatalogEvidencePanel({
       busyRef.current = null;
       setAuthBlocked(true);
       previewController.current?.abort();
-      const valid = await onAuthorizationFailure?.(
-        error instanceof ApiError
-          ? error
-          : new ApiError("contract", "GET", 403),
-      );
-      if (valid && current.current === context && epoch.current === fence)
-        setAuthBlocked(false);
+      try {
+        const valid = await onAuthorizationFailure?.(
+          error instanceof ApiError
+            ? error
+            : new ApiError("contract", "GET", 403),
+        );
+        if (valid && current.current === context && epoch.current === fence) {
+          // The blocked view hid this notice; the panel is back, so it goes with it.
+          setMessage("");
+          setAuthBlocked(false);
+        }
+      } catch {
+        // A revalidation that throws leaves the panel blocked, but the fence still releases, so a later denial can
+        // ask again rather than the panel sitting on this notice for the rest of its life.
+      } finally {
+        fenceRef.current = false;
+      }
       return true;
     }
     return false;
@@ -263,6 +333,34 @@ export function CatalogEvidencePanel({
               "Access was denied; the earlier upload outcome remains unknown. Revalidate access before retrying this exact upload.",
               "رُفض الوصول؛ وما زالت نتيجة الرفع السابق غير مؤكدة. أعد التحقق من الصلاحية قبل إعادة الطلب نفسه.",
             ),
+          );
+        return;
+      }
+      if (error instanceof ApiError && error.status === 412) {
+        // Not the reader's mistake: the product moved. Reloading gives a fresh ETag, and a second attempt on it is
+        // the only way out of a tag that will 412 for ever.
+        pendingUploads.delete(uploadKey(principal, sku.id, intent.kind));
+        // onUpdated directly, not refresh: refresh ends by saying "Saved.", which would overwrite the only sentence
+        // that tells the reader nothing was saved and the product moved.
+        // A failed reload must not claim the latest version arrived: the reader would be looking at a stale row and
+        // told it was fresh.
+        let reloaded = true;
+        try {
+          await onUpdated();
+        } catch {
+          reloaded = false;
+        }
+        if (authorized(captured, generation))
+          setMessage(
+            reloaded
+              ? tr(
+                  "The product changed while you were working. The latest version is loaded; try again on it.",
+                  "تغيّر الصنف أثناء عملك. تم تحميل أحدث نسخة؛ أعد المحاولة عليها.",
+                )
+              : tr(
+                  "The product changed while you were working and the latest version could not be loaded. What you see may be stale; reload the product.",
+                  "تغيّر الصنف أثناء عملك وتعذر تحميل أحدث نسخة. قد تكون البيانات المعروضة قديمة؛ أعد تحميل الصنف.",
+                ),
           );
         return;
       }
@@ -390,6 +488,33 @@ export function CatalogEvidencePanel({
         error.kind === "contract" ||
         (error.status ?? 0) >= 500 ||
         error.code === "REQUEST_IN_PROGRESS";
+      if (error instanceof ApiError && error.status === 412) {
+        // A remove that answers 412 has not happened: the product moved under the reader. Reloading gives a fresh
+        // ETag, and a second attempt on it is the only way out of a tag that would 412 for ever.
+        const mapKey = `${principal}:${sku.id}:${intent.operation}`;
+        if (pendingActions.get(mapKey) === intent)
+          pendingActions.delete(mapKey);
+        // Nothing was removed, and the screen has to say so after the reload rather than "Saved." over the top of it.
+        let reloaded = true;
+        try {
+          await onUpdated();
+        } catch {
+          reloaded = false;
+        }
+        if (authorized(captured, generation))
+          setMessage(
+            reloaded
+              ? tr(
+                  "The product changed while you were working. The latest version is loaded; try again on it.",
+                  "تغيّر الصنف أثناء عملك. تم تحميل أحدث نسخة؛ أعد المحاولة عليها.",
+                )
+              : tr(
+                  "The product changed while you were working and the latest version could not be loaded. What you see may be stale; reload the product.",
+                  "تغيّر الصنف أثناء عملك وتعذر تحميل أحدث نسخة. قد تكون البيانات المعروضة قديمة؛ أعد تحميل الصنف.",
+                ),
+          );
+        return;
+      }
       if (ambiguous) intent.uncertain = true;
       if (!ambiguous && !intent.uncertain) {
         const mapKey = `${principal}:${sku.id}:${intent.operation}`;
@@ -557,8 +682,15 @@ export function CatalogEvidencePanel({
           {sku.documents.map((doc) => (
             <li key={doc.id} className="flex items-center gap-2">
               <span>
-                {tr("Evidence", "مستند")} {doc.document_id} ·{" "}
-                {doc.approval_state}
+                {tr("Evidence", "مستند")} {doc.document_id}
+              </span>
+              <span className={`admin-badge admin-badge-${doc.approval_state}`}>
+                {/* The schema allows exactly pending, approved and rejected, so this has no fallback to guess at. */}
+                {doc.approval_state === "pending"
+                  ? tr("Pending review", "قيد المراجعة")
+                  : doc.approval_state === "approved"
+                    ? tr("Approved", "معتمد")
+                    : tr("Rejected", "مرفوض")}
               </span>
               {downloadEvidence && (
                 <button
@@ -615,12 +747,23 @@ export function CatalogEvidencePanel({
               });
           }}
         >
-          <label>
-            {tr("Private evidence PDF or image", "مستند خاص PDF أو صورة")}
+          <label className="admin-file">
+            <span className="admin-file-label">
+              {tr("Private evidence PDF or image", "مستند خاص PDF أو صورة")}
+            </span>
+            <span className="admin-file-control">
+              <span className="admin-file-button">
+                {tr("Choose a file", "اختر ملفًا")}
+              </span>
+              <span className="admin-file-name">
+                {evidenceFile?.name ?? tr("No file chosen", "لم يُختر ملف")}
+              </span>
+            </span>
             <input
               aria-label={tr("Evidence file", "ملف المستند")}
               ref={evidenceInput}
               type="file"
+              className="admin-file-input"
               accept="application/pdf,image/jpeg,image/png"
               onChange={(event) => setEvidenceFile(event.target.files?.[0])}
             />
@@ -676,12 +819,23 @@ export function CatalogEvidencePanel({
               });
           }}
         >
-          <label>
-            {tr("Catalog image JPEG or PNG", "صورة كتالوج JPEG أو PNG")}
+          <label className="admin-file">
+            <span className="admin-file-label">
+              {tr("Catalog image JPEG or PNG", "صورة كتالوج JPEG أو PNG")}
+            </span>
+            <span className="admin-file-control">
+              <span className="admin-file-button">
+                {tr("Choose a file", "اختر ملفًا")}
+              </span>
+              <span className="admin-file-name">
+                {mediaFile?.name ?? tr("No file chosen", "لم يُختر ملف")}
+              </span>
+            </span>
             <input
               aria-label={tr("Image file", "ملف الصورة")}
               ref={mediaInput}
               type="file"
+              className="admin-file-input"
               accept="image/jpeg,image/png"
               onChange={(event) => setMediaFile(event.target.files?.[0])}
             />
@@ -712,40 +866,95 @@ export function CatalogEvidencePanel({
           </button>
         </form>
       )}
-      {sku.images.length > 0 && (
+      {sku.images.length > 0 ? (
         <ul
           aria-label={tr("Catalog images", "صور الكتالوج")}
           className="mt-3 space-y-2"
+          tabIndex={-1}
+          ref={imagesListRef}
         >
           {sku.images.map((image) => (
-            <li key={image.id} className="flex items-center gap-2">
-              <span>
-                {ar
-                  ? (image.alt_ar ?? tr("Catalog image", "صورة كتالوج"))
-                  : (image.alt_en ?? tr("Catalog image", "صورة كتالوج"))}
-              </span>
+            <li key={image.id} className="admin-image-row">
               {previewMedia && (
-                <button
-                  type="button"
-                  className="underline"
-                  onClick={() => void showPreview(image.id)}
-                >
-                  {tr("Preview", "معاينة")}
-                </button>
+                <ImageThumb
+                  skuId={sku.id}
+                  mediaId={image.id}
+                  onDenied={denied}
+                />
               )}
-              {unlinkMedia && canWrite && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  className="underline"
-                  onClick={() => void startAction("unlink", image.id)}
-                >
-                  {tr("Unlink", "إلغاء الربط")}
-                </button>
-              )}
+              <span className="admin-image-order">
+                {tr(
+                  `Image ${image.sort_order + 1}`,
+                  `الصورة ${image.sort_order + 1}`,
+                )}
+              </span>
+              <span className="admin-image-alt">
+                {/* An empty string is as absent as a null here: a row with no alt text still has to read as one. */}
+                {(ar ? image.alt_ar : image.alt_en)?.trim() ||
+                  tr("No alternative text", "بلا نص بديل")}
+              </span>
+              <span className="admin-image-actions">
+                {/* While the row is asking a question, the preview does not compete with it for the line. */}
+                {previewMedia && confirmUnlink !== image.id && (
+                  <button
+                    type="button"
+                    className="admin-table-action"
+                    onClick={() => void showPreview(image.id)}
+                  >
+                    {tr("Preview", "معاينة")}
+                  </button>
+                )}
+                {unlinkMedia &&
+                  canWrite &&
+                  (confirmUnlink === image.id ? (
+                    <span className="admin-image-confirm">
+                      <span>
+                        {tr(
+                          "This image goes, and the only way back is uploading it again.",
+                          "تُحذف هذه الصورة، والطريقة الوحيدة لإرجاعها هي رفعها من جديد.",
+                        )}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        className="admin-table-action"
+                        onClick={() => {
+                          setConfirmUnlink(undefined);
+                          void startAction("unlink", image.id);
+                          imagesListRef.current?.focus();
+                        }}
+                      >
+                        {tr("Remove it", "احذفها")}
+                      </button>
+                      <button
+                        type="button"
+                        className="admin-table-action"
+                        onClick={() => setConfirmUnlink(undefined)}
+                      >
+                        {tr("Keep it", "أبقها")}
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      className="admin-table-action"
+                      onClick={() => setConfirmUnlink(image.id)}
+                    >
+                      {tr("Remove", "حذف")}
+                    </button>
+                  ))}
+              </span>
             </li>
           ))}
         </ul>
+      ) : (
+        <p className="mt-3">
+          {tr(
+            "No images yet. Upload a JPEG or PNG, and the order is the order you upload them in.",
+            "لا توجد صور بعد. ارفع صورة JPEG أو PNG، والترتيب هو ترتيب الرفع.",
+          )}
+        </p>
       )}
       {previewUrl && (
         <img

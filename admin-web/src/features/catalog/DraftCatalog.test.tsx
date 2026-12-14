@@ -222,10 +222,12 @@ it("keeps one exact media intent across grant loss and hides retry until the gra
   fireEvent.click(screen.getByRole("button", { name: "Retry exact upload" }));
   await refreshSignal;
   expect(
-    (screen.getByRole("button", { name: "Unlink" }) as HTMLButtonElement)
+    (screen.getByRole("button", { name: "Remove" }) as HTMLButtonElement)
       .disabled,
   ).toBe(true);
-  fireEvent.click(screen.getByRole("button", { name: "Unlink" }));
+  // Disabled while the upload's outcome is unknown, so the click opens no confirmation and nothing is unlinked.
+  fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+  expect(screen.queryByRole("button", { name: "Remove it" })).toBeNull();
   expect(unlinkRequests).toBe(0);
   releaseRefresh();
   await screen.findByText("Saved.");
@@ -305,7 +307,8 @@ it("retries an unknown unlink with its original key and ETag before allowing a n
     />
   );
   const view = render(renderPanel(`"sku-${id}-v1"`));
-  fireEvent.click(screen.getByRole("button", { name: "Unlink" }));
+  fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+  fireEvent.click(screen.getByRole("button", { name: "Remove it" }));
   const retry = await screen.findByRole("button", {
     name: "Retry exact request",
   });
@@ -318,7 +321,8 @@ it("retries an unknown unlink with its original key and ETag before allowing a n
   expect(requests[1]).toEqual(original);
 
   view.rerender(renderPanel(`"sku-${id}-v2"`));
-  fireEvent.click(screen.getByRole("button", { name: "Unlink" }));
+  fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+  fireEvent.click(screen.getByRole("button", { name: "Remove it" }));
   await waitFor(() => expect(requests).toHaveLength(3));
   expect(requests[2].key).not.toBe(original.key);
   expect(requests[2].etag).toBe(`"sku-${id}-v2"`);
@@ -385,24 +389,35 @@ it("discards delayed preview and download responses after principal or grant cha
   const downloadGate = new Promise<void>(
     (resolve) => (downloadRelease = resolve),
   );
-  let previewRequests = 0;
-  let downloadRequests = 0;
-  server.use(
-    http.get(`*/api/v1/admin/skus/${id}/media/92/preview`, async () => {
-      previewRequests++;
-      await previewGate;
-      return new HttpResponse(new Uint8Array([137, 80, 78, 71]), {
-        headers: { "Content-Type": "image/png" },
-      });
-    }),
-    http.get("*/api/v1/admin/documents/41/download", async () => {
-      downloadRequests++;
-      await downloadGate;
-      return new HttpResponse(new Uint8Array([37, 80, 68, 70]), {
-        headers: { "Content-Type": "application/pdf" },
-      });
-    }),
-  );
+  // The transport refuses a mocked body it cannot turn into a Blob, so the read itself is spied: the gate then holds
+  // the answer the reader is waiting for, which is the only way this test can reach the fence it is about.
+  let previewCalls = 0;
+  let downloadCalls = 0;
+  vi.spyOn(catalogApi, "previewMedia").mockImplementation(async () => {
+    previewCalls++;
+    // The row's own thumbnail asks first and is answered at once; the delayed answer is the Preview button's.
+    if (previewCalls === 1)
+      return {
+        body: new Blob(["thumb"], { type: "image/png" }),
+        mimeType: "image/png",
+        requestId: "thumb",
+      } as never;
+    await previewGate;
+    return {
+      body: new Blob(["preview"], { type: "image/png" }),
+      mimeType: "image/png",
+      requestId: "preview",
+    } as never;
+  });
+  vi.spyOn(catalogApi, "downloadEvidence").mockImplementation(async () => {
+    downloadCalls++;
+    await downloadGate;
+    return {
+      body: new Blob(["%PDF"], { type: "application/pdf" }),
+      mimeType: "application/pdf",
+      requestId: "download",
+    } as never;
+  });
   const originalCreate = URL.createObjectURL;
   const originalRevoke = URL.revokeObjectURL;
   const originalClick = HTMLAnchorElement.prototype.click;
@@ -432,21 +447,25 @@ it("discards delayed preview and download responses after principal or grant cha
   try {
     const view = render(renderPanel(scope, access));
     fireEvent.click(screen.getByRole("button", { name: "Preview" }));
-    await waitFor(() => expect(previewRequests).toBe(1));
+    // Two: the row's own thumbnail asks on mount, then the Preview button asks for the delayed one.
+    await waitFor(() => expect(previewCalls).toBe(2));
     view.rerender(
       renderPanel(`different-principal:${crypto.randomUUID()}`, noAccess),
     );
+    // The thumbnail has already made one object URL of its own; what must not grow is the count after the release.
+    const beforePreview = createObjectURL.mock.calls.length;
     previewRelease();
     await new Promise((resolve) => setTimeout(resolve, 25));
-    expect(createObjectURL).not.toHaveBeenCalled();
+    expect(createObjectURL.mock.calls.length).toBe(beforePreview);
 
     view.rerender(renderPanel(scope, access));
     fireEvent.click(screen.getByRole("button", { name: "Download" }));
-    await waitFor(() => expect(downloadRequests).toBe(1));
+    await waitFor(() => expect(downloadCalls).toBe(1));
     view.rerender(renderPanel(scope, noAccess));
+    const beforeDownload = createObjectURL.mock.calls.length;
     downloadRelease();
     await new Promise((resolve) => setTimeout(resolve, 25));
-    expect(createObjectURL).not.toHaveBeenCalled();
+    expect(createObjectURL.mock.calls.length).toBe(beforeDownload);
     expect(anchorClick).not.toHaveBeenCalled();
   } finally {
     Object.defineProperty(URL, "createObjectURL", {
@@ -513,7 +532,9 @@ it("blocks evidence projections synchronously on preview denial until one shared
   server.use(
     http.get(`*/api/v1/admin/skus/${id}/media/92/preview`, () => {
       requests++;
-      if (requests === 1) {
+      // The row's own thumbnail takes the first request on mount; the denial this test is about is the Preview
+      // button's, which is the second.
+      if (requests === 2) {
         return HttpResponse.json(
           { status: false, message: "Denied", code: "FORBIDDEN", data: null },
           { status: 403 },
@@ -551,7 +572,8 @@ it("blocks evidence projections synchronously on preview denial until one shared
     ).toBeNull();
     expect(revalidations).toBe(1);
     await new Promise((resolve) => setTimeout(resolve, 25));
-    expect(requests).toBe(1);
+    // The denied click was the last request: the fence stops the panel asking again while it revalidates.
+    expect(requests).toBe(2);
 
     releaseRevalidation(true);
     await waitFor(() =>
@@ -561,7 +583,9 @@ it("blocks evidence projections synchronously on preview denial until one shared
     );
     fireEvent.click(screen.getByRole("button", { name: "Preview" }));
     await screen.findByRole("img", { name: "Private catalog image preview" });
-    expect(requests).toBe(2);
+    // Four: the row's thumbnail on mount, the denied click, the row asking again when the panel comes back, and
+    // this click.
+    expect(requests).toBe(4);
     expect(revalidations).toBe(1);
   } finally {
     Object.defineProperty(URL, "createObjectURL", {
@@ -569,6 +593,190 @@ it("blocks evidence projections synchronously on preview denial until one shared
       value: originalCreate,
     });
   }
+});
+
+it("fences the panel once when several rows' own thumbnails are denied", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  const id = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+  const scope = `stageb-thumb-${crypto.randomUUID()}:session-a`;
+  const image = (mediaId: string, order: number) => ({
+    id: mediaId,
+    alt_ar: null,
+    alt_en: `Existing ${order}`,
+    sort_order: order,
+    url: "private",
+  });
+  const sku = {
+    id,
+    sku_code: "MEDIA-THUMB-DENIED",
+    category_id: "1",
+    product_group_id: null,
+    option_values: [],
+    name_ar: "صنف",
+    name_en: "SKU",
+    description_ar: null,
+    description_en: null,
+    brand: null,
+    shade: null,
+    pack_variant: "Single",
+    pack_units: null,
+    tracking_mode: "batch" as const,
+    expiry_required: true,
+    min_remaining_days: null,
+    low_stock_threshold: null,
+    near_expiry_days: null,
+    publication_status: "draft" as const,
+    current_price: null,
+    currency: "EGP" as const,
+    version: 1,
+    images: [image("92", 0), image("93", 1), image("94", 2)],
+    documents: [
+      {
+        id: "51",
+        sku_id: id,
+        document_id: "41",
+        approval_state: "pending" as const,
+        reviewed_at: null,
+      },
+    ],
+  };
+  let releaseRevalidation!: (value: boolean) => void;
+  const revalidation = new Promise<boolean>(
+    (resolve) => (releaseRevalidation = resolve),
+  );
+  let revalidations = 0;
+  let requests = 0;
+  server.use(
+    http.get(`*/api/v1/admin/skus/${id}/media/:mediaId/preview`, () => {
+      requests++;
+      // Every row asks on mount and is denied; once the grant is revalidated the rows are answered.
+      if (requests <= 3)
+        return HttpResponse.json(
+          { status: false, message: "Denied", code: "FORBIDDEN", data: null },
+          { status: 403 },
+        );
+      return new HttpResponse(new Uint8Array([137, 80, 78, 71]), {
+        headers: { "Content-Type": "image/png" },
+      });
+    }),
+  );
+  render(
+    <CatalogEvidencePanel
+      sku={sku}
+      etag={`"sku-${id}-v1"`}
+      access={{
+        read_operations: ["F02-API-026", "F14-API-023", "F14-API-024"],
+        write_operations: [],
+      }}
+      scope={scope}
+      onUpdated={async () => undefined}
+      onAuthorizationFailure={async (error) => {
+        revalidations++;
+        expect(error.status).toBe(403);
+        return revalidation;
+      }}
+    />,
+  );
+  await waitFor(() => expect(requests).toBe(3));
+  await screen.findByText("Catalog access is being revalidated.");
+  // Three rows denied, one revalidation for all of them.
+  expect(revalidations).toBe(1);
+  // Nothing is projected while it revalidates: no rows, no preview, no download.
+  expect(screen.queryByText("Image 1")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Preview" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Download" })).toBeNull();
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  expect(requests).toBe(3);
+
+  releaseRevalidation(true);
+  await waitFor(() =>
+    expect(
+      screen.queryByText("Catalog access is being revalidated."),
+    ).toBeNull(),
+  );
+  // The rows come back and each asks again, and a revalidation that says the grant is good is not asked twice.
+  await waitFor(() => expect(requests).toBe(6));
+  expect(revalidations).toBe(1);
+  // And the notice the blocked view was hiding goes with it.
+  expect(screen.queryByText("Access needs to be revalidated.")).toBeNull();
+});
+
+it("releases the fence when a revalidation throws, so a later denial asks again", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  const id = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+  const scope = `stageb-thumb-reject-${crypto.randomUUID()}:session-a`;
+  const image = (mediaId: string, order: number) => ({
+    id: mediaId,
+    alt_ar: null,
+    alt_en: `Existing ${order}`,
+    sort_order: order,
+    url: "private",
+  });
+  const sku = {
+    id,
+    sku_code: "MEDIA-THUMB-REJECTED",
+    category_id: "1",
+    product_group_id: null,
+    option_values: [],
+    name_ar: "صنف",
+    name_en: "SKU",
+    description_ar: null,
+    description_en: null,
+    brand: null,
+    shade: null,
+    pack_variant: "Single",
+    pack_units: null,
+    tracking_mode: "batch" as const,
+    expiry_required: true,
+    min_remaining_days: null,
+    low_stock_threshold: null,
+    near_expiry_days: null,
+    publication_status: "draft" as const,
+    current_price: null,
+    currency: "EGP" as const,
+    version: 1,
+    images: [image("92", 0), image("93", 1)],
+    documents: [],
+  };
+  let revalidations = 0;
+  server.use(
+    http.get(
+      `*/api/v1/admin/skus/${id}/media/:mediaId/preview`,
+      async ({ params }) => {
+        // The first row's denial lands at once; the second lands after the thrown revalidation has settled.
+        if (params.mediaId === "93")
+          await new Promise((resolve) => setTimeout(resolve, 75));
+        return HttpResponse.json(
+          { status: false, message: "Denied", code: "FORBIDDEN", data: null },
+          { status: 403 },
+        );
+      },
+    ),
+  );
+  render(
+    <CatalogEvidencePanel
+      sku={sku}
+      etag={`"sku-${id}-v1"`}
+      access={{ read_operations: ["F02-API-026"], write_operations: [] }}
+      scope={scope}
+      onUpdated={async () => undefined}
+      onAuthorizationFailure={async () => {
+        revalidations++;
+        if (revalidations === 1)
+          throw new Error("revalidation transport failed");
+        return false;
+      }}
+    />,
+  );
+  // The first revalidation throws. The second denial is only asked at all if that throw released the fence.
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  expect(revalidations).toBe(2);
+  // The second revalidation said the grant is not restored, so the panel stays blocked and asks nothing further.
+  await screen.findByText("Catalog access is being revalidated.");
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(revalidations).toBe(2);
 });
 
 it("uses shared transport for private evidence, pending attachment, media upload and scoped preview", async () => {
@@ -3290,7 +3498,7 @@ const rowProduct = {
   shade: null,
   pack_variant: "100 glove box",
   pack_units: 1,
-  tracking_mode: "batch",
+  tracking_mode: "batch" as const,
   expiry_required: true,
   min_remaining_days: 90,
   low_stock_threshold: 3,
@@ -3736,4 +3944,147 @@ it("takes the bar away with the form it belonged to", async () => {
       screen.queryByRole("group", { name: "Product save bar" }),
     ).toBeNull(),
   );
+});
+
+it("numbers each image, asks before a remove costs an upload, and states a document's review in Arabic", async () => {
+  cleanup();
+  await localization.changeLanguage("ar");
+  const image = {
+    id: "100",
+    alt_ar: "سرنجة الكومبوزيت",
+    alt_en: "Composite syringe",
+    sort_order: 0,
+    url: "/media/synthetic-0.png",
+  };
+  const withCard = {
+    ...rowProduct,
+    images: [image, { ...image, id: "101", alt_ar: "العلبة", sort_order: 1 }],
+    documents: [
+      {
+        id: "200",
+        sku_id: rowProduct.id,
+        document_id: "77",
+        approval_state: "pending" as const,
+        reviewed_at: null,
+      },
+    ],
+  };
+  server.use(
+    http.get(`*/api/v1/admin/skus/${rowProduct.id}`, () =>
+      HttpResponse.json(
+        { status: true, message: "", data: withCard },
+        { headers: { ETag: '"sku-card-1"' } },
+      ),
+    ),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <CatalogEvidencePanel
+        sku={
+          withCard as unknown as Parameters<
+            typeof CatalogEvidencePanel
+          >[0]["sku"]
+        }
+        etag={'"sku-card-1"'}
+        access={{
+          read_operations: ["F02-API-026", "F14-API-023"],
+          write_operations: ["F02-API-021"],
+        }}
+        scope="rows:card"
+        onAuthorizationFailure={async () => false}
+        onUpdated={async () => {}}
+      />
+    </QueryClientProvider>,
+  );
+
+  // The place in the order is on the row, because delete-and-upload is the only way to change it.
+  expect(await screen.findByText("الصورة 1")).toBeTruthy();
+  expect(screen.getByText("الصورة 2")).toBeTruthy();
+  // The state of a document is Arabic, not the raw enum.
+  expect(screen.getByText("قيد المراجعة")).toBeTruthy();
+
+  // A remove says what it costs before it does it.
+  fireEvent.click(screen.getAllByRole("button", { name: "حذف" })[0]);
+  expect(
+    screen.getByText(
+      "تُحذف هذه الصورة، والطريقة الوحيدة لإرجاعها هي رفعها من جديد.",
+    ),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "أبقها" }));
+  expect(
+    screen.queryByText(
+      "تُحذف هذه الصورة، والطريقة الوحيدة لإرجاعها هي رفعها من جديد.",
+    ),
+  ).toBeNull();
+});
+
+it("says a remove did not happen when the product moved, and says so differently if the reload fails", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  let deletes = 0;
+  const image = {
+    id: "100",
+    alt_ar: "سرنجة الكومبوزيت",
+    alt_en: "Composite syringe",
+    sort_order: 0,
+    url: "/media/synthetic-0.png",
+  };
+  const card = { ...rowProduct, images: [image], documents: [] };
+  server.use(
+    http.delete(
+      `*/api/v1/admin/skus/${rowProduct.id}/media/${image.id}`,
+      () => {
+        deletes++;
+        return HttpResponse.json(
+          {
+            status: false,
+            message: "Stale",
+            code: "VERSION_CONFLICT",
+            data: null,
+          },
+          { status: 412 },
+        );
+      },
+    ),
+  );
+  const reloads: (() => void)[] = [];
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const view = render(
+    <QueryClientProvider client={client}>
+      <CatalogEvidencePanel
+        sku={
+          card as unknown as Parameters<typeof CatalogEvidencePanel>[0]["sku"]
+        }
+        etag={'"sku-412-1"'}
+        access={{
+          read_operations: ["F02-API-026", "F14-API-023"],
+          write_operations: ["F02-API-021"],
+        }}
+        scope="rows:412"
+        onAuthorizationFailure={async () => false}
+        onUpdated={async () => {
+          reloads.push(() => undefined);
+          throw new Error("reload failed");
+        }}
+      />
+    </QueryClientProvider>,
+  );
+
+  fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+  fireEvent.click(screen.getByRole("button", { name: "Remove it" }));
+  await waitFor(() => expect(deletes).toBe(1));
+  // The remove did not happen, and the reload that would have refreshed the row did not either: the message has to
+  // say both, because "Saved." here would be a lie and "the latest version is loaded" would be a second one.
+  expect(
+    await screen.findByText(
+      "The product changed while you were working and the latest version could not be loaded. What you see may be stale; reload the product.",
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText("Saved.")).toBeNull();
+  view.unmount();
 });
