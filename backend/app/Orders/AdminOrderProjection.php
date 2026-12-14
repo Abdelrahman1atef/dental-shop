@@ -74,6 +74,35 @@ final class AdminOrderProjection
         ];
     }
 
+    /**
+     * The detail read: the same order the list shows, plus the holds it is standing on.
+     *
+     * `F05-API-003` names a reservation per line, and nothing else the console can read carries a reservation id,
+     * so a picking screen without this field could describe a pick and never start one. It is detail-only: the list
+     * projection is untouched, so a page of orders costs the queries it cost before.
+     *
+     * What a reservation id exposes to a caller who holds the order read and nothing else: which lot the order's
+     * hold sits on, how many units of it, and whether the hold is still held. It exposes no cost, no supplier, no
+     * price and no other order - the lot id is the only identifier that is not already in the order's own lines, and
+     * a lot carries no money. The field cannot widen the projection: it is added here, after the authorization the
+     * controller already applies, and an order with no holds carries an empty array rather than a missing key, so a
+     * reader never has to tell "no holds" from "not loaded".
+     */
+    public static function detail(object $row): array
+    {
+        $holds = DB::table('reservations')->where('order_id', $row->id)->orderBy('id')->get();
+
+        return self::order($row) + ['reservations' => $holds->map(static fn (object $hold): array => [
+            'id' => (string) $hold->id,
+            'order_line_id' => (string) $hold->order_line_id,
+            'sku_id' => (string) $hold->sku_id,
+            'lot_id' => $hold->lot_id === null ? null : (string) $hold->lot_id,
+            'quantity' => (int) $hold->quantity,
+            'status' => (string) $hold->status,
+            'expires_at' => self::moment($hold->expires_at),
+        ])->all()];
+    }
+
     public static function etag(object $row): string
     {
         return '"order-'.$row->id.'-v'.(int) $row->version.'"';
