@@ -115,18 +115,18 @@ assert len(list((ROOT / ".agents/workflows").glob("*.md"))) == 15
 # or listed in the ungranted file with the reason and the slice it waits on.
 grant_findings = grant_violations()
 assert grant_findings == [], "\n".join(grant_findings)
-# A row cites the decisions that authorize it. Each cited id has to be a decision that is
-# actually recorded, and where an approvals record carries the id, that record has to name an
-# operation the row is or points at: a decision id copied from the row above and never edited
-# is the case this catches. A row that cites no decision is not checked, because most rows
-# trace to an approved requirement instead and demanding a decision for each would invent one.
-decision_documents = {}
-for folder in (ROOT / "docs/governance", ROOT / "docs/development"):
-    for path in folder.rglob("*.md"):
-        decision_documents[path.relative_to(ROOT).as_posix()] = path.read_text(encoding="utf-8", errors="ignore")
-approval_documents = {name: text for name, text in decision_documents.items() if "/approvals/" in name}
-citation_violations, citation_unchecked, rows_without_a_decision = decision_citation_findings(
-    records, decision_documents, approval_documents)
+# A row cites the decisions that authorize it. Each cited id has to be one the governance record
+# declares, and where an approvals record carries the id, that record has to name an operation the
+# row is or points at in the clause that carries the decision. A decision id copied from the row
+# above is the case this catches. A record that names no operation is written into
+# decision_citations.UNCHECKED_CITATIONS with its reason, or it fails. A row that cites no decision
+# is not checked: most rows trace to an approved requirement id, and demanding a decision for each
+# would invent one.
+governance_documents = {path.relative_to(ROOT).as_posix(): path.read_text(encoding="utf-8", errors="ignore")
+                        for path in (ROOT / "docs/governance").rglob("*.md")}
+approval_documents = {name: text for name, text in governance_documents.items() if "/approvals/" in name}
+citation_violations, citation_counts = decision_citation_findings(
+    records, governance_documents, approval_documents)
 assert citation_violations == [], "\n".join(citation_violations)
 requirements = json.loads((ROOT / "docs/audit/requirements-traceability.json").read_text(encoding="utf-8"))
 requirement_ids = {row["id"] for row in requirements}
@@ -161,7 +161,9 @@ print(f"OpenAPI design coverage: {len(defined)}/{len(records)} defined, {len(mis
 for operation_id, release_gates in sorted(defined.items()):
     if release_gates:
         print(f"BLOCKED release {operation_id}: {', '.join(release_gates)}")
-print(f"Decision citations: {len(records) - rows_without_a_decision} rows cite a decision, {len(citation_unchecked)} "
-      f"record(s) name no operation and are reported rather than checked, {rows_without_a_decision} rows cite none "
-      f"and are not checked")
+print(f"Decision citations: {citation_counts['citations']} citations from "
+      f"{len(records) - citation_counts['rows_without']} rows: {citation_counts['cross_checked']} cross-checked, "
+      f"{citation_counts['recorded_exceptions']} recorded exception(s), {citation_counts['declared_only']} declared "
+      f"by the governance record and carried by no approvals record, {citation_counts['cross_references']} "
+      f"cross-reference pass(es); {citation_counts['rows_without']} rows cite none and are not checked")
 print("PASS: 279 source operations, 144 requirements and rules, 90 test references, agent catalog, foundation navigation, draft JSON")
