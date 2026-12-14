@@ -124,8 +124,9 @@ const order = (
  * about the fields it does send.
  */
 const summary = (row: ReturnType<typeof order>) => {
-  const { reservations: _holds, ...rest } = row;
-  return rest;
+  const copy: Record<string, unknown> = { ...row };
+  delete copy.reservations;
+  return copy;
 };
 
 const pick = (overrides: Record<string, unknown> = {}) => ({
