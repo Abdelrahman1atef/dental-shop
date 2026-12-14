@@ -26,7 +26,11 @@ const fullAccess = {
   write_operations: ["F05-API-003"],
 };
 
-const hold = (id: string, quantity: number, status = "held") => ({
+const hold = (
+  id: string,
+  quantity: number,
+  status: AdminOrderDetail["reservations"][number]["status"] = "held",
+) => ({
   id,
   order_line_id: "11",
   sku_id: "41",
