@@ -214,6 +214,16 @@ final class AdminIdentity
     public const OWNER_INVENTORY_READ = ['F06-API-001', 'F06-API-002', 'F06-API-003'];
 
     /**
+     * Lifting a protective hold, which the owner does himself.
+     *
+     * His answer of 2026-12-14 (message ingressevent-01M9RSMQGGNVQFXF01GXBJ6FHT) is the authority: no second
+     * person is required, and the audit row says who did it, when and why. `PERM-09` is the permission the
+     * contract names and he already holds it through the QC release grant; the operation is a write, so it is
+     * its own constant rather than part of OWNER_INVENTORY_READ, which is reads only.
+     */
+    public const OWNER_LOT_UNBLOCK = ['PERM-09', 'F06-API-009'];
+
+    /**
      * The cost records the reports are built from: shipment costs and operating expenses.
      *
      * `PERM-19` is the code the four operation rows name. The four report reads (`F11-API-001` to `004`) are deliberately
@@ -266,6 +276,7 @@ final class AdminIdentity
         'F06-API-006' => ['PERM-08'],
         'F06-API-007' => ['PERM-09'],
         'F06-API-008' => ['PERM-09'],
+        'F06-API-009' => ['PERM-09'],
         'F06-API-023' => ['PERM-F06-RECEIVING-PO-READ'],
         'F06-API-010' => ['PERM-F06-COUNT-READ'],
         'F06-API-011' => ['PERM-F06-COUNT-READ'],
@@ -729,6 +740,7 @@ final class AdminIdentity
                     self::OWNER_ADMIN_DIRECTORY,
                     self::OWNER_ROLE_CODES,
                     self::OWNER_INVENTORY_READ,
+                    self::OWNER_LOT_UNBLOCK,
                     Schema::hasTable('security_reviews') ? self::OWNER_SECURITY_REVIEW : [],
                     Schema::hasTable('cod_collections') ? self::COD : [],
                     Schema::hasTable('shipment_costs') ? self::REPORTING : [],

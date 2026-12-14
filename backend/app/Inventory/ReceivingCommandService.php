@@ -421,6 +421,200 @@ final class ReceivingCommandService
         $this->error(409, 'POLICY_NOT_APPROVED');
     }
 
+    /**
+     * F06-API-009: lift a protective hold and return what it held to quarantine.
+     *
+     * A hold written by F06-007's systemic block covers every lot of that receipt, so the removal covers the same
+     * group in one transaction: lifting one lot of a consignment block lifts the group, because the alternative -
+     * refusing until each lot's hold is the only one left - can never be satisfied by any lot. The quantity
+     * returns to quarantine, never to released: the hold said the stock was suspect, and lifting it does not say
+     * the stock is saleable.
+     */
+    public function unblockLot(string $lotId, array $input, string $etag, string $key, string $actorId,
+        callable $reauthorize, string $requestId): array
+    {
+        $scope = 'admin:'.$actorId;
+        $hash = hash('sha256', $this->canonical(['F06-API-009', '/api/v1/admin/inventory/lots/'.$lotId.'/unblock', $input, $etag]));
+        $evidenceType = $input['evidence_id'] === null ? [] : ['qc_inspection_record'];
+        $replay = $this->replayIfPresent($scope, 'F06-API-009', $key, $hash, $actorId, $reauthorize, false, $evidenceType);
+        if ($replay !== null) {
+            return $replay;
+        }
+        $fingerprint = null;
+        if ($input['evidence_id'] !== null) {
+            try {
+                $fingerprint = $this->preflightEvidence($input['evidence_id'], 'qc_inspection_record', $reauthorize);
+            } catch (\Throwable $failure) {
+                if (! $this->isReplayRelevantEvidenceFailure($failure)) {
+                    throw $failure;
+                }
+                $replay = $this->replayIfPresent($scope, 'F06-API-009', $key, $hash, $actorId, $reauthorize, false,
+                    ['qc_inspection_record'], completedOnly: true);
+                if ($replay !== null) {
+                    return $replay;
+                }
+                throw $failure;
+            }
+        }
+
+        return DB::transaction(function () use ($lotId, $input, $etag, $key, $scope, $hash, $actorId, $reauthorize,
+            $requestId, $fingerprint): array {
+            $inserted = DB::table('idempotency_records')->insertOrIgnore(['actor_scope' => $scope, 'operation' => 'F06-API-009',
+                'request_key' => $key, 'request_hash' => $hash, 'state' => 'processing', 'created_at' => now(), 'updated_at' => now()]);
+            $idem = DB::table('idempotency_records')->where('actor_scope', $scope)->where('operation', 'F06-API-009')
+                ->where('request_key', $key)->lockForUpdate()->first();
+            [$user, $session] = $reauthorize();
+            abort_unless($idem && (string) $user->id === $actorId, 401);
+            if ($fingerprint !== null) {
+                [$typedUser, $typedSession] = $reauthorize('qc_inspection_record');
+                abort_unless((string) $typedUser->id === (string) $user->id
+                    && hash_equals($typedSession->handle_hash, (string) $reauthorize()[1]->handle_hash), 401);
+            }
+            if (! hash_equals((string) $idem->request_hash, $hash)) {
+                $this->error(409, 'IDEMPOTENCY_CONFLICT');
+            }
+            if ($idem->state === 'completed') {
+                $saved = json_decode((string) $idem->safe_result, true, flags: JSON_THROW_ON_ERROR);
+
+                return $this->mutation($saved['data'], (int) $idem->response_status, $saved['etag'], null);
+            }
+            if ($idem->state !== 'processing' || (int) $inserted !== 1) {
+                $this->error(409, 'REQUEST_IN_PROGRESS');
+            }
+
+            // The row the caller was looking at is locked and checked first: a stale tag answers 412 whatever the
+            // hold state is, and the hold state only matters to a caller holding the current row.
+            $requestedLot = DB::table('lots')->where('id', $lotId)->lockForUpdate()->first();
+            abort_unless($requestedLot !== null, 404);
+            $requestedBalance = DB::table('stock_balances')->where('lot_id', $lotId)->lockForUpdate()->first();
+            abort_unless($requestedBalance !== null, 409);
+            $currentEtag = '"v'.(int) $requestedLot->version.'-s'.(int) $requestedBalance->version.'-lot-'.$lotId.'-inventory-v1"';
+            if (! hash_equals($currentEtag, $etag)) {
+                $this->error(412, 'VERSION_CONFLICT');
+            }
+
+            // The hold being lifted decides the group: a consignment hold covers every lot of its receipt, and the
+            // removal covers the same group, because refusing until one lot is left can never be satisfied.
+            $hold = DB::table('lot_active_holds')->where('lot_id', $lotId)->orderBy('hold_event_id')->first();
+            if ($hold === null) {
+                $this->error(409, 'INVALID_STATE_TRANSITION');
+            }
+            $group = $hold->scope === 'consignment'
+                ? DB::table('lot_active_holds')->where('goods_receipt_id', $hold->goods_receipt_id)
+                    ->where('source_qc_record_id', $hold->source_qc_record_id)->orderBy('lot_id')->get()
+                : collect([$hold]);
+            $groupByLot = $group->keyBy(fn ($row): string => (string) $row->lot_id);
+            $lotIds = $group->pluck('lot_id')->map(fn ($id): string => (string) $id)->unique()->values()->all();
+            usort($lotIds, fn (string $a, string $b): int => strlen($a) <=> strlen($b) ?: strcmp($a, $b));
+
+            $others = array_values(array_diff($lotIds, [$lotId]));
+            $lots = $others === [] ? collect() : DB::table('lots')->whereIn('id', $others)->orderBy('id')
+                ->lockForUpdate()->get()->keyBy(fn ($lot): string => (string) $lot->id);
+            $balances = $others === [] ? collect() : DB::table('stock_balances')->whereIn('lot_id', $others)
+                ->orderBy('lot_id')->lockForUpdate()->get()->keyBy(fn ($balance): string => (string) $balance->lot_id);
+            abort_unless($lots->count() === count($others) && $balances->count() === count($others), 409);
+            $lots->put($lotId, $requestedLot);
+            $balances->put($lotId, $requestedBalance);
+            $skuIds = $lots->pluck('sku_id')->map(fn ($id): string => (string) $id)->unique()->values()->all();
+            usort($skuIds, fn (string $a, string $b): int => strlen($a) <=> strlen($b) ?: strcmp($a, $b));
+            $skus = DB::table('skus')->whereIn('id', $skuIds)->orderBy('id')->lockForUpdate()
+                ->get(['id', 'expiry_required', 'min_remaining_days'])->keyBy(fn ($sku): string => (string) $sku->id);
+
+            if ($input['evidence_id'] !== null) {
+                $stage = DB::table('procurement_evidence_staging')->where('evidence_id', $input['evidence_id'])->lockForUpdate()->first();
+                $evidence = DB::table('document_evidence')->where('id', $input['evidence_id'])->lockForUpdate()->first();
+                abort_unless($stage && $evidence && $stage->document_type === 'qc_inspection_record'
+                    && $evidence->document_type === 'qc_inspection_record' && $stage->state === 'staged'
+                    && (string) $stage->actor_admin_id === (string) $user->id
+                    && hash_equals((string) $stage->session_binding, (string) $session->handle_hash)
+                    && Carbon::parse($stage->expires_at)->gt(now())
+                    && $fingerprint !== null && $this->sameStage($stage, $fingerprint['stage'])
+                    && $this->sameEvidence($evidence, $fingerprint['evidence']), 404);
+            }
+
+            $today = CarbonImmutable::now('UTC');
+            $moved = [];
+            $holdEventIds = [];
+            foreach ($lotIds as $memberLotId) {
+                $member = $groupByLot->get($memberLotId);
+                abort_unless($member !== null, 409);
+                $memberLot = $lots->get($memberLotId);
+                $sku = $skus->get((string) $memberLot->sku_id);
+                abort_unless($sku !== null, 409);
+                // One shelf-life rule for release, availability and unblock: the same call, not a second copy. A
+                // lot past its shelf-life eligibility cannot be unblocked, and the refusal is the hold standing.
+                if (! LotShelfLife::allows($memberLot->expiry_date, (bool) $sku->expiry_required,
+                    $sku->min_remaining_days === null ? null : (int) $sku->min_remaining_days, $today)) {
+                    $this->error(409, 'QUALITY_HOLD');
+                }
+                $moved[$memberLotId] = $member;
+            }
+
+            $memberBalanceTotals = [];
+            foreach ($lotIds as $memberLotId) {
+                $member = $moved[$memberLotId];
+                $memberLot = $lots->get($memberLotId);
+                $memberBalance = $balances->get($memberLotId);
+                $version = (int) $memberLot->version + 1;
+                $holdEventIds[] = (string) $member->hold_event_id;
+                $eventId = (string) DB::table('lot_hold_events')->insertGetId(['lot_id' => $memberLotId,
+                    'source_qc_record_id' => (string) $member->source_qc_record_id,
+                    'goods_receipt_id' => (string) $member->goods_receipt_id, 'scope' => $member->scope,
+                    'action' => 'unblock', 'target_action' => 'block',
+                    'target_hold_event_id' => (string) $member->hold_event_id, 'reason' => $input['reason'],
+                    'evidence_id' => $input['evidence_id'], 'actor_admin_id' => $actorId, 'lot_version' => $version,
+                    'operation_key' => 'F06-009:unblock:'.$key.':'.$memberLotId, 'created_at' => now()]);
+                DB::table('lot_active_holds')->where('hold_event_id', (string) $member->hold_event_id)->delete();
+                $remaining = DB::table('lot_active_holds')->where('lot_id', $memberLotId)->orderBy('hold_event_id')->get();
+                $stillBlocked = $remaining->isNotEmpty();
+                $blockReason = null;
+                if ($stillBlocked) {
+                    $blockReason = DB::table('lot_hold_events')->where('id', (string) $remaining->first()->hold_event_id)->value('reason');
+                }
+                $quantity = $stillBlocked ? 0 : (int) $memberBalance->blocked_qty;
+                if ($quantity > 0) {
+                    DB::table('stock_balances')->where('id', $memberBalance->id)->update(['blocked_qty' => 0,
+                        'quarantine_qty' => DB::raw('quarantine_qty + '.$quantity), 'version' => DB::raw('version + 1'),
+                        'updated_at' => now()]);
+                    DB::table('stock_movements')->insert(['created_at' => now(), 'lot_id' => $memberLotId,
+                        'sku_id' => (string) $memberLot->sku_id, 'movement_type' => 'unblock', 'released_delta' => 0,
+                        'quarantine_delta' => $quantity, 'blocked_delta' => -$quantity, 'source_type' => 'lot_hold_event',
+                        'source_id' => $eventId, 'operation_key' => 'F06-009:movement:'.$key.':'.$memberLotId,
+                        'actor_admin_id' => $actorId, 'occurred_at' => now(), 'reason' => $input['reason']]);
+                }
+                DB::table('lots')->where('id', $memberLotId)->update(['blocked' => $stillBlocked ? 1 : 0,
+                    'block_reason' => $stillBlocked ? $blockReason : null, 'version' => $version, 'updated_at' => now()]);
+                $memberBalanceTotals[$memberLotId] = $quantity;
+            }
+
+            if ($input['evidence_id'] !== null) {
+                DB::table('procurement_evidence_staging')->where('evidence_id', $input['evidence_id'])
+                    ->where('state', 'staged')->update(['state' => 'consumed', 'consumed_at' => now()]);
+            }
+
+            $row = DB::table('lots as l')->join('skus as s', 's.id', '=', 'l.sku_id')
+                ->join('stock_balances as b', 'b.lot_id', '=', 'l.id')->where('l.id', $lotId)
+                ->first(['l.*', 's.public_id', 'b.id as balance_id', 'b.released_qty', 'b.quarantine_qty',
+                    'b.blocked_qty', 'b.reserved_qty', 'b.version as balance_version']);
+            abort_unless($row !== null, 500);
+            $dto = $this->projection->lot($row);
+            $dto['active_holds'] = $this->projection->activeHolds($lotId);
+            // What was lifted, so a screen can say how big the group it just changed was.
+            $dto['hold_group'] = ['scope' => $hold->scope, 'lot_count' => count($lotIds)];
+            $newEtag = $this->projection->lotEtag($row);
+            $this->audit($user, 'inventory.lot_unblocked', 'goods_receipt', (string) $hold->goods_receipt_id, $requestId,
+                ['operation' => 'F06-API-009', 'scope' => $hold->scope, 'lot_ids' => $lotIds, 'lot_count' => count($lotIds),
+                    'hold_event_ids' => $holdEventIds, 'source_qc_record_id' => (string) $hold->source_qc_record_id,
+                    'reason' => $input['reason'], 'quarantined_qty' => $memberBalanceTotals]);
+            DB::table('idempotency_records')->where('actor_scope', $scope)->where('operation', 'F06-API-009')
+                ->where('request_key', $key)->update(['state' => 'completed', 'result_type' => 'lot', 'result_id' => $lotId,
+                    'response_status' => 200, 'safe_result' => json_encode(['data' => $dto, 'etag' => $newEtag],
+                        JSON_THROW_ON_ERROR), 'updated_at' => now()]);
+
+            return $this->mutation($dto, 200, $newEtag, null);
+        }, 3);
+    }
+
     private function updateReceiptState(string $receiptId, object $receipt): void
     {
         $lines = DB::table('receipt_lines')->where('goods_receipt_id', $receiptId)->get();

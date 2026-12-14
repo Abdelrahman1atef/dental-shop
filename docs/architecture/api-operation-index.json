@@ -1139,8 +1139,8 @@
       "path": "/admin/inventory/lots/{id}/unblock",
       "flags": "A; I,V,G",
       "request": "`DecisionInput`",
-      "response": "`Lot` — 200",
-      "guardsAndTraceability": "QC evidence and legal shelf-life eligibility; cannot release blocked/quarantine stock merely by unblocking; FR-INV-002/005; PERM-09; DEP-012",
+      "response": "`Lot + hold_group{scope,lot_count}` — 200",
+      "guardsAndTraceability": "QC evidence and legal shelf-life eligibility; cannot release blocked/quarantine stock merely by unblocking; the hold is group-scoped, so removing it covers every lot of that consignment in one transaction and what it held returns to quarantine; response amended by DR-F06-UNBLOCK-001; FR-INV-002/005; PERM-09; DEP-012",
       "sourceLine": 383
     },
     {

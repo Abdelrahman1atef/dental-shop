@@ -16015,6 +16015,166 @@
         },
         "description": "The movement ledger: every change to a balance, with what caused it. The rows are written by receiving, QC, stock counts, adjustments and picking, and are never rewritten, so this reads what happened rather than recomputing it. `from` and `to` bound `occurred_at` inclusively."
       }
+    },
+    "/admin/inventory/lots/{id}/unblock": {
+      "post": {
+        "operationId": "F06-API-009",
+        "summary": "POST /admin/inventory/lots/{id}/unblock",
+        "security": [
+          {
+            "AdminWebSession": []
+          }
+        ],
+        "x-release-gates": [
+          "DEP-018",
+          "S03-G03",
+          "S04-G03"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^([1-9][0-9]{0,19})$"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"v[1-9][0-9]*-s[1-9][0-9]*-lot-[1-9][0-9]*-inventory-v1\"$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Admin-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "evidence_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^[1-9][0-9]{0,19}$"
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The lot after the hold was lifted, with the group that was lifted",
+            "headers": {
+              "X-Request-ID": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "ETag": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"v[1-9][0-9]*-s[1-9][0-9]*-lot-[1-9][0-9]*-inventory-v1\"$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": true
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Lot"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Admin400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Admin401Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Admin403Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Admin404ResourceNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Admin409IdempotencyConflictRequestInProgressInvalidStateTransition"
+          },
+          "412": {
+            "$ref": "#/components/responses/Admin412VersionConflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/Admin422ValidationError"
+          },
+          "428": {
+            "$ref": "#/components/responses/Admin428PreconditionRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/Admin429RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Admin500InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Admin503ServiceUnavailable"
+          }
+        },
+        "description": "Lifts the protective hold on a lot and returns what it held to quarantine, never to released: lifting a hold says the stock is no longer suspect, not that it is saleable. A hold written by the QC systemic block covers every lot of that receipt, and the removal covers the same group in one transaction; `hold_group` reports the scope and how many lots the group covered. A lot past its shelf-life eligibility cannot be unblocked."
+      }
     }
   },
   "components": {
@@ -18366,6 +18526,28 @@
                 }
               }
             }
+          },
+          "hold_group": {
+            "type": "object",
+            "description": "Present on F06-API-009, which lifts a hold group: the scope of the hold it lifted and how many lots that group covered.",
+            "properties": {
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "lot",
+                  "consignment"
+                ]
+              },
+              "lot_count": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "scope",
+              "lot_count"
+            ],
+            "additionalProperties": false
           }
         }
       },

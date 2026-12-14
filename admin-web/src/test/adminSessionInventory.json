@@ -71,7 +71,8 @@
     "F07-API-019",
     "F10-API-010",
     "F10-API-011",
-    "F14-API-038"
+    "F14-API-038",
+    "F06-API-009"
   ],
   "evidence_types": [
     "distributor_terms",

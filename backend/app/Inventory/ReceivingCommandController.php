@@ -117,6 +117,61 @@ final class ReceivingCommandController
             $reauthorize, (string) ($request->attributes->get('requestId') ?? '')));
     }
 
+    /**
+     * F06-API-009: the owner lifts a protective hold.
+     *
+     * Authorize before revealing a missing or malformed precondition, as the other commands here do, and take the
+     * tag of the lot the caller was looking at: the hold's own group is what the service lifts, but the row the
+     * screen showed is the one whose version this request was made against.
+     */
+    public function unblockLot(Request $request, string $id): Response
+    {
+        $this->identity()->ensureReachable();
+        $id = $this->id($id);
+        $this->jsonBoundary($request);
+        $this->noQuery($request);
+        $input = $this->unblockInput(IdentityInput::read($request, 16384));
+        $key = $this->key($request);
+        [$user] = $this->authorization->authorize($request, 'F06-API-009');
+        $etagValues = $request->headers->all('If-Match');
+        if ($etagValues === []) {
+            $this->error(428, 'PRECONDITION_REQUIRED');
+        }
+        if (count($etagValues) !== 1 || ! is_string($etagValues[0])
+            || ! preg_match('/\A"v[1-9][0-9]*-s[1-9][0-9]*-lot-[1-9][0-9]*-inventory-v1"\z/', $etagValues[0])) {
+            $this->error(400, 'BAD_REQUEST');
+        }
+
+        $reauthorize = function (?string $evidenceType = null) use ($request): array {
+            $principal = $this->authorization->authorize($request, 'F06-API-009');
+            if ($evidenceType !== null) {
+                $typed = $this->typedEvidenceAuthorization($request, $evidenceType, 'F06-API-009');
+                abort_unless((string) $typed[0]->id === (string) $principal[0]->id
+                    && hash_equals($typed[1]->handle_hash, $principal[1]->handle_hash), 401);
+            }
+
+            return $principal;
+        };
+
+        return $this->respond($this->commands->unblockLot($id, $input, $etagValues[0], $key, (string) $user->id,
+            $reauthorize, (string) ($request->attributes->get('requestId') ?? '')));
+    }
+
+    /** The contract's `DecisionInput`: a reason that is required, and the evidence when one is supplied. */
+    private function unblockInput(array $input): array
+    {
+        $required = ['reason'];
+        $allowed = array_merge($required, ['evidence_id']);
+        abort_unless(array_diff($required, array_keys($input)) === [] && array_diff(array_keys($input), $allowed) === [], 422);
+        abort_unless(is_string($input['reason']) && trim($input['reason']) !== '' && mb_strlen($input['reason']) <= 500, 422);
+        $evidence = $input['evidence_id'] ?? null;
+        if ($evidence !== null) {
+            $evidence = $this->id($evidence);
+        }
+
+        return ['reason' => $input['reason'], 'evidence_id' => $evidence];
+    }
+
     private function receiptInput(array $input): array
     {
         $allowed = ['purchase_order_id', 'source_document_id', 'received_at', 'items'];

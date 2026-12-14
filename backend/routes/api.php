@@ -226,6 +226,7 @@ if (config('admin_identity.enabled')) {
         Route::post('receipts', 'receive')->name('F06-API-006');
         Route::post('receipts/{id}/qc', 'inspect')->whereNumber('id')->name('F06-API-007');
         Route::post('inventory/lots/{id}/block', 'blockLot')->whereNumber('id')->name('F06-API-008');
+        Route::post('inventory/lots/{id}/unblock', 'unblockLot')->whereNumber('id')->name('F06-API-009');
     });
     Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(CountCommandController::class)->group(function (): void {
         Route::post('stock-counts', 'create')->name('F06-API-012');

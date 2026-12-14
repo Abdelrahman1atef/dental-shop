@@ -94,6 +94,23 @@ final class InventoryProjection
         return $row;
     }
 
+    /**
+     * The holds on one lot, as both the lot read and the unblock response state them.
+     *
+     * One place, because a second copy of this mapping would drift from the contract in one of the two
+     * responses and nothing would notice.
+     */
+    public function activeHolds(string $lotId): array
+    {
+        return DB::table('lot_active_holds as active')->join('lot_hold_events as event', 'event.id', '=', 'active.hold_event_id')
+            ->where('active.lot_id', $lotId)->orderBy('active.hold_event_id')->get()
+            ->map(fn ($hold): array => ['hold_event_id' => (string) $hold->hold_event_id,
+                'source_qc_record_id' => (string) $hold->source_qc_record_id,
+                'goods_receipt_id' => (string) $hold->goods_receipt_id, 'scope' => $hold->scope,
+                'reason' => $hold->reason,
+                'created_at' => Carbon::parse($hold->created_at, 'UTC')->format('Y-m-d\TH:i:s.u\Z')])->all();
+    }
+
     public function lotEtag(object $row): string
     {
         return '"v'.(int) $row->version.'-s'.(int) $row->balance_version.'-lot-'.$row->id.'-inventory-v1"';
