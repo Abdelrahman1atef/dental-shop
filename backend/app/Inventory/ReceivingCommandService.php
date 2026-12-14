@@ -562,7 +562,11 @@ final class ReceivingCommandService
                     'goods_receipt_id' => (string) $member->goods_receipt_id, 'scope' => $member->scope,
                     'action' => 'unblock', 'target_action' => 'block',
                     'target_hold_event_id' => (string) $member->hold_event_id, 'reason' => $input['reason'],
-                    'evidence_id' => $input['evidence_id'], 'actor_admin_id' => $actorId, 'lot_version' => $version,
+                    // One evidence document can be attached to one hold event - the table has a unique key on it -
+                    // and the group writes one event per lot. The document belongs to the request, so it rides on
+                    // the event of the lot the request named, and the audit row names it for the whole group.
+                    'evidence_id' => $memberLotId === $lotId ? $input['evidence_id'] : null,
+                    'actor_admin_id' => $actorId, 'lot_version' => $version,
                     'operation_key' => 'F06-009:unblock:'.$key.':'.$memberLotId, 'created_at' => now()]);
                 DB::table('lot_active_holds')->where('hold_event_id', (string) $member->hold_event_id)->delete();
                 $remaining = DB::table('lot_active_holds')->where('lot_id', $memberLotId)->orderBy('hold_event_id')->get();
@@ -605,7 +609,8 @@ final class ReceivingCommandService
             $this->audit($user, 'inventory.lot_unblocked', 'goods_receipt', (string) $hold->goods_receipt_id, $requestId,
                 ['operation' => 'F06-API-009', 'scope' => $hold->scope, 'lot_ids' => $lotIds, 'lot_count' => count($lotIds),
                     'hold_event_ids' => $holdEventIds, 'source_qc_record_id' => (string) $hold->source_qc_record_id,
-                    'reason' => $input['reason'], 'quarantined_qty' => $memberBalanceTotals]);
+                    'reason' => $input['reason'], 'quarantined_qty' => $memberBalanceTotals,
+                    'evidence_id' => $input['evidence_id']]);
             DB::table('idempotency_records')->where('actor_scope', $scope)->where('operation', 'F06-API-009')
                 ->where('request_key', $key)->update(['state' => 'completed', 'result_type' => 'lot', 'result_id' => $lotId,
                     'response_status' => 200, 'safe_result' => json_encode(['data' => $dto, 'etag' => $newEtag],

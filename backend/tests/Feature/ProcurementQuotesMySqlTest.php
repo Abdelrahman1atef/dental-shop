@@ -1813,6 +1813,15 @@ final class ProcurementQuotesMySqlTest extends TestCase
             ['HTTP_IF_MATCH' => $etag, 'HTTP_IDEMPOTENCY_KEY' => $key])->assertOk();
         self::assertSame('consumed', DB::table('procurement_evidence_staging')->where('evidence_id', $proof)->value('state'));
         self::assertSame(0, DB::table('lot_active_holds')->count());
+        // The document attaches to one hold event - the table allows one per document - so it rides on the lot the
+        // request named, and the audit row names it for the group.
+        self::assertSame([$proof], DB::table('lot_hold_events')->where('action', 'unblock')->whereNotNull('evidence_id')
+            ->pluck('evidence_id')->map(fn ($id): string => (string) $id)->all());
+        self::assertSame((string) $first['lot_id'], (string) DB::table('lot_hold_events')->where('action', 'unblock')
+            ->whereNotNull('evidence_id')->value('lot_id'));
+        $metadata = json_decode((string) DB::table('audit_events')->where('event_type', 'inventory.lot_unblocked')
+            ->value('safe_metadata'), true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame($proof, $metadata['evidence_id']);
         $replay = $this->exchange('POST', self::BASE.'/inventory/lots/'.$first['lot_id'].'/unblock', $body,
             ['HTTP_IF_MATCH' => $etag, 'HTTP_IDEMPOTENCY_KEY' => $key])->assertOk();
         self::assertEquals($lifted->json(), $replay->json());

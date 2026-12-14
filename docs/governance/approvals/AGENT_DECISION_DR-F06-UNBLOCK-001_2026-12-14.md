@@ -33,7 +33,9 @@ action is.
   does not say the stock is saleable. A released bucket would let a lot that was blocked on suspicion become
   sellable without a fresh inspection. The owner was told this default and can change it.
 - **A reason is required and audited**, the way the role-code write requires one. The input is the contract's
-  `DecisionInput={reason:s500, evidence_id?:evidence|null}`.
+  `DecisionInput={reason:s500, evidence_id?:evidence|null}`. `lot_hold_events` allows one evidence document per
+  event, and a group writes one event per lot, so a supplied document rides on the event of the lot the request
+  named and the audit row names it for the whole group.
 - **Shelf-life eligibility is the one rule the codebase already has.** The comparison is
   `App\Inventory\LotShelfLife::allows`, the same call QC release and stock availability make; a lot past its
   shelf-life eligibility cannot be unblocked. This record does not add a second, stricter rule: a lot that is
