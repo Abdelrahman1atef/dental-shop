@@ -6,7 +6,7 @@ use App\Identity\AdminIdentity;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Tests\TestCase;
+use Tests\MySqlSuiteTestCase;
 
 /**
  * Two dispatches of one order, in flight at the same time.
@@ -19,7 +19,7 @@ use Tests\TestCase;
  * The order is committed rather than wrapped in a transaction, because the workers are separate PHP processes and would
  * not see an uncommitted fixture.
  */
-final class F05DispatchConcurrencyMySqlTest extends TestCase
+final class F05DispatchConcurrencyMySqlTest extends MySqlSuiteTestCase
 {
     private const PASSWORD = 'Synthetic dispatch owner phrase 2026';
 

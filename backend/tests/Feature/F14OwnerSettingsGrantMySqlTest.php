@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
-use Tests\TestCase;
+use Tests\MySqlSuiteTestCase;
 
 /**
  * The settings the owner writes himself: the storefront text, the delivery areas
@@ -19,7 +19,7 @@ use Tests\TestCase;
  * the real authorization chain, so a code that stops being granted fails here
  * rather than in his browser.
  */
-final class F14OwnerSettingsGrantMySqlTest extends TestCase
+final class F14OwnerSettingsGrantMySqlTest extends MySqlSuiteTestCase
 {
     private const BASE = '/api/v1/admin';
 

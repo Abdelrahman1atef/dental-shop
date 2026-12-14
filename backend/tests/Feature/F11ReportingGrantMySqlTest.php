@@ -5,7 +5,7 @@ namespace Tests\Feature;
 use App\Identity\AdminIdentity;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Tests\TestCase;
+use Tests\MySqlSuiteTestCase;
 
 /**
  * The codes the cost records need, on both paths a grant can take.
@@ -16,7 +16,7 @@ use Tests\TestCase;
  * gets them from the migration. Both are asserted against `AdminIdentity::REPORTING`, the one list both paths read, so
  * the two cannot drift apart without this failing.
  */
-final class F11ReportingGrantMySqlTest extends TestCase
+final class F11ReportingGrantMySqlTest extends MySqlSuiteTestCase
 {
     private const PASSWORD = 'Synthetic reporting owner phrase 2026';
 

@@ -10,7 +10,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
-use Tests\TestCase;
+use Tests\MySqlSuiteTestCase;
 
 /**
  * F05-API-003: creating a pick from an order's holds.
@@ -20,7 +20,7 @@ use Tests\TestCase;
  * asserts the order's state and version move with the pick, because a pick that leaves the order confirmed would let a
  * second pick be created for it.
  */
-final class F05PickMySqlTest extends TestCase
+final class F05PickMySqlTest extends MySqlSuiteTestCase
 {
     private const PASSWORD = 'Synthetic picking owner phrase 2026';
 

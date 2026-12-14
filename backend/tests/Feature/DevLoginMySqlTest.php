@@ -10,9 +10,9 @@ use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\Group;
 use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Tests\MySqlSuiteTestCase;
 use Tests\Support\DevLoginFirebaseAuth;
 use Tests\Support\FakeDevSignIn;
-use Tests\TestCase;
 
 /**
  * The one-click local sign-in, and the wall around it.
@@ -21,7 +21,7 @@ use Tests\TestCase;
  * 404 in production whatever the flag says, and must not leave a session behind.
  * The success cases exist so the refusal is not passing by accident.
  */
-final class DevLoginMySqlTest extends TestCase
+final class DevLoginMySqlTest extends MySqlSuiteTestCase
 {
     protected function setUp(): void
     {

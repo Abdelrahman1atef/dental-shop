@@ -6,9 +6,9 @@ use App\Identity\AdminIdentity;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Tests\TestCase;
+use Tests\MySqlSuiteTestCase;
 
-final class DistributorConcurrencyMySqlTest extends TestCase
+final class DistributorConcurrencyMySqlTest extends MySqlSuiteTestCase
 {
     private ?string $actorId = null;
 

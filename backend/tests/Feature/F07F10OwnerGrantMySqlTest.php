@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
-use Tests\MySqlCatalogSuiteTestCase;
+use Tests\MySqlSuiteTestCase;
 
 /**
  * The distributor register and the bundle drafts, the two admin surfaces a shipped screen calls and
@@ -20,7 +20,7 @@ use Tests\MySqlCatalogSuiteTestCase;
  * gap stayed invisible; these tests start from a freshly bootstrapped owner and go through the real
  * authorization chain.
  */
-final class F07F10OwnerGrantMySqlTest extends MySqlCatalogSuiteTestCase
+final class F07F10OwnerGrantMySqlTest extends MySqlSuiteTestCase
 {
     private const BASE = '/api/v1/admin';
 

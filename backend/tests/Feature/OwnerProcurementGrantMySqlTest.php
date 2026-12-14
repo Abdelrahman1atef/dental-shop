@@ -4,9 +4,9 @@ namespace Tests\Feature;
 
 use App\Identity\AdminIdentity;
 use Illuminate\Support\Facades\DB;
-use Tests\TestCase;
+use Tests\MySqlSuiteTestCase;
 
-final class OwnerProcurementGrantMySqlTest extends TestCase
+final class OwnerProcurementGrantMySqlTest extends MySqlSuiteTestCase
 {
     public function test_provisioning_and_upgrades_grant_only_the_procurement_slice(): void
     {

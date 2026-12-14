@@ -5,7 +5,7 @@ namespace Tests\Feature;
 use App\Identity\AdminIdentity;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Tests\TestCase;
+use Tests\MySqlSuiteTestCase;
 
 /**
  * The codes cash on delivery needs, on both paths a grant can take.
@@ -16,7 +16,7 @@ use Tests\TestCase;
  * gets them from the migration. Both are asserted against `AdminIdentity::PICKING`, the one list both paths read, so the
  * two cannot drift apart without this failing.
  */
-final class F08CodGrantMySqlTest extends TestCase
+final class F08CodGrantMySqlTest extends MySqlSuiteTestCase
 {
     private const BASE = '/api/v1/admin';
 

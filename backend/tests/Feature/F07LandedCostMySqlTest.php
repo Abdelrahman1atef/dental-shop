@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\Group;
-use Tests\MySqlCatalogSuiteTestCase;
+use Tests\MySqlSuiteTestCase;
 
 /**
  * F07 landed cost capture (DEP-013) against the isolated MySQL 8.4 profile.
@@ -18,7 +18,7 @@ use Tests\MySqlCatalogSuiteTestCase;
  * derived figure is accepted, a correction is single, and the evidence must be
  * staged by the same session that captures the cost.
  */
-final class F07LandedCostMySqlTest extends MySqlCatalogSuiteTestCase
+final class F07LandedCostMySqlTest extends MySqlSuiteTestCase
 {
     private const BASE = '/api/v1/admin';
 

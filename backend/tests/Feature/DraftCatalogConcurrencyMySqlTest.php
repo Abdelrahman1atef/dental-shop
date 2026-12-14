@@ -10,9 +10,9 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpKernel\Exception\HttpException;
-use Tests\MySqlCatalogSuiteTestCase;
+use Tests\MySqlSuiteTestCase;
 
-final class DraftCatalogConcurrencyMySqlTest extends MySqlCatalogSuiteTestCase
+final class DraftCatalogConcurrencyMySqlTest extends MySqlSuiteTestCase
 {
     private const BASE = '/api/v1/admin';
 

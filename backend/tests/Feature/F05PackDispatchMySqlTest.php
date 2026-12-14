@@ -10,7 +10,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
-use Tests\TestCase;
+use Tests\MySqlSuiteTestCase;
 
 /**
  * F05-API-007, 008 and 009: pack, validate, and dispatch that takes the units off the shelf.
@@ -19,7 +19,7 @@ use Tests\TestCase;
  * order handed over after its hold window still dispatches, and one proves that a hold the sweep released is refused
  * rather than consumed twice.
  */
-final class F05PackDispatchMySqlTest extends TestCase
+final class F05PackDispatchMySqlTest extends MySqlSuiteTestCase
 {
     private const PASSWORD = 'Synthetic picking owner phrase 2026';
 

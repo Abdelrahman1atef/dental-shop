@@ -1,0 +1,172 @@
+<?php
+
+namespace Tests;
+
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Base case for the MySQL suites (MySqlIdentity and MySqlCatalog).
+ *
+ * Both suites run sequentially in one process against one MySQL database, and many of their
+ * assertions count a whole table - ProcurementQuotesMySqlTest:1881 asserts that `skus` holds
+ * exactly one row. Nothing isolates one file's rows from the next file's count, so a row one
+ * test leaves behind fails a later file's assertion and reads like a product failure in a test
+ * that did nothing wrong. It also passes on a rerun whenever the offending row happens not to be
+ * written that time, which is how a real regression could hide behind "probably a flake".
+ *
+ * This case makes a leak fail where it happens instead: the row count of every table in the
+ * schema is taken before a test runs and compared after it, so the failure names the test that
+ * left the row rather than the test that noticed it. The list of tables comes from the schema,
+ * not from a hand-kept literal, so a table added by a later migration is watched without anyone
+ * remembering to add it.
+ *
+ * The comparison also runs at the start of the next test, against the counts the previous test
+ * ended with. PHPUnit does not call tearDown() when setUp() throws, so a leak written by a setUp
+ * that then failed would otherwise be invisible until it tripped somebody else's assertion.
+ *
+ * What this cannot see: a swap. One row deleted and a different row inserted leaves every count
+ * the same, and the guard says nothing. It proves nothing was added, not that nothing was taken -
+ * which is the reason the cleanups in this suite are keyed on the ids, prefixes or owners a test
+ * created rather than on a broad predicate that could take another test's rows with it.
+ *
+ * Test hygiene only; no product rule lives here.
+ */
+abstract class MySqlSuiteTestCase extends TestCase
+{
+    /** @var array<string, int>|null */
+    private ?array $countsBefore = null;
+
+    /** @var array<string, int>|null the counts the last test ended with */
+    private static ?array $countsAfterLastTest = null;
+
+    /** The test that ended with those counts, for the message when the next one starts wrong. */
+    private static ?string $lastTestName = null;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        if (! $this->guardApplies()) {
+            self::$countsAfterLastTest = null;
+            self::$lastTestName = null;
+
+            return;
+        }
+
+        $now = $this->rowCounts();
+        $previous = self::$countsAfterLastTest;
+        $previousName = self::$lastTestName;
+        self::$countsAfterLastTest = null;
+        self::$lastTestName = null;
+
+        if ($previous !== null && $now !== $previous) {
+            $this->fail($this->betweenTestsMessage((string) $previousName, $previous, $now));
+        }
+
+        $this->countsBefore = $now;
+    }
+
+    protected function tearDown(): void
+    {
+        $before = $this->countsBefore;
+        $this->countsBefore = null;
+
+        try {
+            if ($before !== null && $this->guardApplies()) {
+                $after = $this->rowCounts();
+                self::$countsAfterLastTest = $after;
+                self::$lastTestName = static::class.'::'.$this->name();
+
+                if ($after !== $before) {
+                    $this->fail($this->leakMessage($before, $after));
+                }
+            }
+        } finally {
+            parent::tearDown();
+        }
+    }
+
+    /**
+     * The same profile flag the suite files gate themselves on. Keyed on the flag rather than on a
+     * database name so a rename in CI cannot quietly switch the guard off.
+     */
+    private function guardApplies(): bool
+    {
+        return isset($this->app)
+            && getenv('DENTAL_MYSQL_TEST') === '1'
+            && DB::getDriverName() === 'mysql';
+    }
+
+    /**
+     * The row count of every base table in the schema under test.
+     *
+     * @return array<string, int>
+     */
+    private function rowCounts(): array
+    {
+        $tables = array_column(DB::select(
+            'select table_name as name from information_schema.tables '
+            .'where table_schema = database() and table_type = ? order by table_name',
+            ['BASE TABLE']
+        ), 'name');
+
+        $counts = [];
+        foreach ($tables as $table) {
+            $counts[$table] = (int) DB::table($table)->count();
+        }
+
+        return $counts;
+    }
+
+    /**
+     * @param  array<string, int>  $before
+     * @param  array<string, int>  $after
+     */
+    private function leakMessage(array $before, array $after): string
+    {
+        return "This test changed the row count of the database it shares with the rest of the suite:\n  "
+            .implode("\n  ", $this->delta($before, $after))
+            ."\nEvery test here must leave the database as it found it, because later files count "
+            ."these tables whole. Delete the rows this test wrote - keyed on the ids, prefixes or "
+            ."owner it created - rather than loosening another test's count.";
+    }
+
+    /**
+     * @param  array<string, int>  $before
+     * @param  array<string, int>  $after
+     */
+    private function betweenTestsMessage(string $previousTest, array $before, array $after): string
+    {
+        return "The database changed between the end of {$previousTest} and the start of "
+            .static::class.'::'.$this->name().":\n  "
+            .implode("\n  ", $this->delta($before, $after))
+            ."\nThat is what a setUp() that throws leaves behind: PHPUnit does not call tearDown() "
+            ."after it, so the rows it wrote are never cleaned. The message names the test before "
+            ."this one; check that its setUp() and its cleanup agree.";
+    }
+
+    /**
+     * @param  array<string, int>  $before
+     * @param  array<string, int>  $after
+     * @return list<string>
+     */
+    private function delta(array $before, array $after): array
+    {
+        $lines = [];
+        foreach ($after as $table => $count) {
+            $was = $before[$table] ?? null;
+            if ($was !== $count) {
+                $lines[] = $was === null
+                    ? sprintf('%s: did not exist before, %d after', $table, $count)
+                    : sprintf('%s: %d before, %d after', $table, $was, $count);
+            }
+        }
+        foreach ($before as $table => $count) {
+            if (! array_key_exists($table, $after)) {
+                $lines[] = sprintf('%s: %d before, table gone after', $table, $count);
+            }
+        }
+
+        return $lines === [] ? ['no table changed'] : $lines;
+    }
+}

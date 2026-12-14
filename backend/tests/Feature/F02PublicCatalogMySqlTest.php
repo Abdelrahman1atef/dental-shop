@@ -7,7 +7,7 @@ use App\Catalog\PublicCatalogProjection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Tests\MySqlCatalogSuiteTestCase;
+use Tests\MySqlSuiteTestCase;
 
 /**
  * The public catalogue: what a visitor sees before they have an account.
@@ -17,7 +17,7 @@ use Tests\MySqlCatalogSuiteTestCase;
  * nothing else. An unpublished SKU answers 404 on its own detail rather than
  * 403, because a visitor has no business learning that it exists.
  */
-final class F02PublicCatalogMySqlTest extends MySqlCatalogSuiteTestCase
+final class F02PublicCatalogMySqlTest extends MySqlSuiteTestCase
 {
     private const BASE = '/api/v1/catalog';
 

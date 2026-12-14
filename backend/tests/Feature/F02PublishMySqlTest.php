@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
-use Tests\MySqlCatalogSuiteTestCase;
+use Tests\MySqlSuiteTestCase;
 
 /**
  * F02-API-015 and F02-API-016, the edge that puts a product in front of a buyer.
@@ -20,7 +20,7 @@ use Tests\MySqlCatalogSuiteTestCase;
  * owner, and legal/QC document approval and DG-06 eligibility are written into the audit row as not
  * assessed because no operation exists to satisfy them yet.
  */
-final class F02PublishMySqlTest extends MySqlCatalogSuiteTestCase
+final class F02PublishMySqlTest extends MySqlSuiteTestCase
 {
     private const BASE = '/api/v1/admin';
 

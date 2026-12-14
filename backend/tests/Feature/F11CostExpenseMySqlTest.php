@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
-use Tests\TestCase;
+use Tests\MySqlSuiteTestCase;
 
 /**
  * F11-API-005 to 008: what delivery cost and what running the shop costs.
@@ -16,7 +16,7 @@ use Tests\TestCase;
  * admin, and a retry that would double a month's costs. The null amount is asserted as a null, because "we do not know"
  * is the fact the reports have to be able to read.
  */
-final class F11CostExpenseMySqlTest extends TestCase
+final class F11CostExpenseMySqlTest extends MySqlSuiteTestCase
 {
     private const BASE = '/api/v1/admin';
 

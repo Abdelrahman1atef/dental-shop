@@ -9,9 +9,9 @@ use PDO;
 use PDOException;
 use ReflectionClass;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use Tests\TestCase;
+use Tests\MySqlSuiteTestCase;
 
-final class MySqlFoundationTest extends TestCase
+final class MySqlFoundationTest extends MySqlSuiteTestCase
 {
     public function test_admin_synthetic_profile_guard_rejects_non_test_and_preview_mismatches(): void
     {

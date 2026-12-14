@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Mockery;
-use Tests\MySqlCatalogSuiteTestCase;
+use Tests\MySqlSuiteTestCase;
 
 /**
  * F04-API-001 and F04-API-002: a buyer reads their own orders and nobody else's.
@@ -18,7 +18,7 @@ use Tests\MySqlCatalogSuiteTestCase;
  * rows, and another buyer's order id answers the same 404 as one that does not
  * exist, so the read cannot be used to learn which ids are real.
  */
-final class F04CustomerOrderReadMySqlTest extends MySqlCatalogSuiteTestCase
+final class F04CustomerOrderReadMySqlTest extends MySqlSuiteTestCase
 {
     private const BASE = '/api/v1';
 

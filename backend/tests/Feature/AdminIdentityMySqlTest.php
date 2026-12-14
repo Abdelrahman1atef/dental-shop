@@ -17,10 +17,10 @@ use PDO;
 use PDOException;
 use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
+use Tests\MySqlSuiteTestCase;
 use Tests\Support\FakeCustomerFirebaseAuth;
-use Tests\TestCase;
 
-final class AdminIdentityMySqlTest extends TestCase
+final class AdminIdentityMySqlTest extends MySqlSuiteTestCase
 {
     private const BASE = '/api/v1/admin';
 

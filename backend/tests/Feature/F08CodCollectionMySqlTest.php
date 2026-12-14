@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
-use Tests\TestCase;
+use Tests\MySqlSuiteTestCase;
 
 /**
  * F08-API-004, 005 and 006: cash on delivery, recorded once per handover.
@@ -16,7 +16,7 @@ use Tests\TestCase;
  * supplies the inputs that must be refused - a second collection for the same shipment, and a receipt that belongs to
  * another admin - and asserts that a refusal leaves nothing behind.
  */
-final class F08CodCollectionMySqlTest extends TestCase
+final class F08CodCollectionMySqlTest extends MySqlSuiteTestCase
 {
     private const BASE = '/api/v1/admin';
 
