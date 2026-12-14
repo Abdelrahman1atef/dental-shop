@@ -18489,12 +18489,13 @@
               "type": "object",
               "additionalProperties": false,
               "required": [
-                "hold_event_id",
-                "source_qc_record_id",
+                "created_at",
                 "goods_receipt_id",
-                "scope",
+                "hold_event_id",
+                "lot_count",
                 "reason",
-                "created_at"
+                "scope",
+                "source_qc_record_id"
               ],
               "properties": {
                 "hold_event_id": {
@@ -18523,6 +18524,11 @@
                 "created_at": {
                   "type": "string",
                   "format": "date-time"
+                },
+                "lot_count": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "How many lots this hold covers: every lot of its receipt for a consignment hold, one for a lot-scoped hold."
                 }
               }
             }

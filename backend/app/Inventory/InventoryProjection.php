@@ -108,7 +108,26 @@ final class InventoryProjection
                 'source_qc_record_id' => (string) $hold->source_qc_record_id,
                 'goods_receipt_id' => (string) $hold->goods_receipt_id, 'scope' => $hold->scope,
                 'reason' => $hold->reason,
-                'created_at' => Carbon::parse($hold->created_at, 'UTC')->format('Y-m-d\TH:i:s.u\Z')])->all();
+                'created_at' => Carbon::parse($hold->created_at, 'UTC')->format('Y-m-d\TH:i:s.u\Z'),
+                'lot_count' => $this->holdGroupLotCount((string) $hold->goods_receipt_id,
+                    (string) $hold->source_qc_record_id, (string) $hold->scope)])->all();
+    }
+
+    /**
+     * How many lots one hold covers.
+     *
+     * A consignment hold covers every lot of its receipt for that QC record, which is the same predicate the
+     * unblock's removal selects by; a lot-scoped hold covers one. The read reports it so a screen never has to
+     * re-derive the rule from a receipt it may not be allowed to read.
+     */
+    public function holdGroupLotCount(string $goodsReceiptId, string $sourceQcRecordId, string $scope): int
+    {
+        if ($scope !== 'consignment') {
+            return 1;
+        }
+
+        return DB::table('lot_active_holds')->where('goods_receipt_id', $goodsReceiptId)
+            ->where('source_qc_record_id', $sourceQcRecordId)->count();
     }
 
     public function lotEtag(object $row): string

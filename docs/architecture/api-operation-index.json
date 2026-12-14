@@ -1052,7 +1052,7 @@
       "flags": "A; -",
       "request": "`{}`",
       "response": "`Lot` — 200",
-      "guardsAndTraceability": "safe lot/stock detail with opaque SKU public ID, active hold identities and composite ETag `v{lots.version}-s{stock_balances.version}-lot-{lot_id}-inventory-v1`; PERM-08; FR-INV-001; D-F06-HOLD-01",
+      "guardsAndTraceability": "safe lot/stock detail with opaque SKU public ID, active hold identities each carrying the number of lots the hold covers (`lot_count`, the same predicate the unblock removes by) and composite ETag `v{lots.version}-s{stock_balances.version}-lot-{lot_id}-inventory-v1`; PERM-08; FR-INV-001; D-F06-HOLD-01",
       "sourceLine": 375
     },
     {

@@ -1761,6 +1761,11 @@ final class ProcurementQuotesMySqlTest extends TestCase
         self::assertCount(1, $lifted->json('data.active_holds'));
         self::assertSame('Second finding on the same lot', $lifted->json('data.active_holds.0.reason'));
         self::assertSame('consignment', $lifted->json('data.active_holds.0.scope'));
+        // The hold says how many lots it covers, from the same predicate the removal selects by: this consignment
+        // hold covers both lots of the receipt, so a screen can warn with 2 without reading the receipt.
+        self::assertSame(2, $lifted->json('data.active_holds.0.lot_count'));
+        self::assertSame(2, DB::table('lot_active_holds')->where('goods_receipt_id', $lifted->json('data.active_holds.0.goods_receipt_id'))
+            ->where('source_qc_record_id', $lifted->json('data.active_holds.0.source_qc_record_id'))->count());
         self::assertMatchesRegularExpression('/\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{6}Z\z/',
             (string) $lifted->json('data.active_holds.0.created_at'));
         self::assertSame(1, DB::table('lot_active_holds')->where('lot_id', $first['lot_id'])->count());
