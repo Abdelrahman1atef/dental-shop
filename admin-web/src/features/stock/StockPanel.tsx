@@ -102,7 +102,12 @@ export function StockPanel({
           }}
         />
       </label>
-      <button type="button" disabled={busy} onClick={() => void load(1)}>
+      <button
+        type="button"
+        className="admin-button"
+        disabled={busy}
+        onClick={() => void load(1)}
+      >
         {busy ? t("Loading", "جارٍ التحميل") : t("Load", "تحميل")}
       </button>
       {loaded && rows.length === 0 ? (
@@ -115,42 +120,48 @@ export function StockPanel({
       ) : null}
       {rows.length > 0 ? (
         <>
-          <table>
-            <caption>
-              {t(
-                `Showing ${rows.length} of ${total} products, page ${page} of ${lastPage}`,
-                `عرض ${rows.length} من ${total} صنف، صفحة ${page} من ${lastPage}`,
-              )}
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col">{t("SKU code", "كود الصنف")}</th>
-                <th scope="col">{t("Lots", "الدفعات")}</th>
-                <th scope="col">{t("Available", "متاح")}</th>
-                <th scope="col">{t("Reserved", "محجوز")}</th>
-                <th scope="col">{t("Quarantine", "حجر")}</th>
-                <th scope="col">{t("Blocked", "محظور")}</th>
-                <th scope="col">{t("Physical", "فعلي")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.sku_id}>
-                  <td dir="ltr">{row.sku_code}</td>
-                  <td>{row.lot_count}</td>
-                  <td>{row.available_qty}</td>
-                  <td>{row.reserved_qty}</td>
-                  <td>{row.quarantine_qty}</td>
-                  <td>{row.blocked_qty}</td>
-                  <td>{row.physical_qty}</td>
+          {/* The count sits outside the scrolling table: inside it, a phone clipped the end of the line. */}
+          <p>
+            {t(
+              `Showing ${rows.length} of ${total} products, page ${page} of ${lastPage}`,
+              `عرض ${rows.length} من ${total} صنف، صفحة ${page} من ${lastPage}`,
+            )}
+          </p>
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th scope="col">{t("SKU code", "كود الصنف")}</th>
+                  <th scope="col">{t("Lots", "الدفعات")}</th>
+                  <th scope="col">{t("Available", "متاح")}</th>
+                  <th scope="col">{t("Reserved", "محجوز")}</th>
+                  <th scope="col">{t("Quarantine", "حجر")}</th>
+                  <th scope="col">{t("Blocked", "محظور")}</th>
+                  <th scope="col">{t("Physical", "فعلي")}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={row.sku_id}>
+                    <td className="whitespace-nowrap">
+                      <span dir="ltr">{row.sku_code}</span>
+                    </td>
+                    <td className="tabular-nums">{row.lot_count}</td>
+                    <td className="tabular-nums">{row.available_qty}</td>
+                    <td className="tabular-nums">{row.reserved_qty}</td>
+                    <td className="tabular-nums">{row.quarantine_qty}</td>
+                    <td className="tabular-nums">{row.blocked_qty}</td>
+                    <td className="tabular-nums">{row.physical_qty}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           {/* A shop passes fifty SKUs, so the table has to reach the rest of them. */}
-          <div>
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
+              className="admin-button-secondary"
               disabled={busy || page <= 1}
               onClick={() => void load(page - 1)}
             >
@@ -158,6 +169,7 @@ export function StockPanel({
             </button>
             <button
               type="button"
+              className="admin-button-secondary"
               disabled={busy || page >= lastPage}
               onClick={() => void load(page + 1)}
             >
