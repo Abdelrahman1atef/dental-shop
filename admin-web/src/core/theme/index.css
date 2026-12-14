@@ -302,6 +302,14 @@ textarea:focus-visible {
 .admin-button:hover:not(:disabled) {
   background: var(--ui-primary-hover);
 }
+/* A disabled primary kept the brand fill at 0.6 opacity, which reads as a live button that happens to be faded.
+   The muted fill says "not now" without relying on the reader noticing a shade. */
+.admin-button:disabled,
+.admin-button-secondary:disabled {
+  border-color: var(--ui-control-border);
+  background: #e8edef;
+  color: #5c6b70;
+}
 .admin-button-secondary {
   border-color: var(--ui-control-border);
   background: #fff;

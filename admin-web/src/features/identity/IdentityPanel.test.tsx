@@ -1117,6 +1117,7 @@ it("disables a write under a stale proof instead of fencing it", async () => {
     (screen.getByRole("button", { name: "Save axes" }) as HTMLButtonElement)
       .disabled,
   ).toBe(true);
+  expect(screen.getByText(/axes cannot be saved/)).toBeTruthy();
   const saveSku = screen.getAllByRole("button", { name: /^Save SKU/ });
   expect(saveSku.length).toBeGreaterThan(0);
   expect(

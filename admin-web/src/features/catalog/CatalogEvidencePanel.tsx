@@ -112,9 +112,9 @@ export function CatalogEvidencePanel({
   access: Access;
   scope: string;
   onUpdated: () => Promise<void>;
+  // Fences: blocks the projection, clears it, then revalidates the session.
   onAuthorizationFailure?: (error: ApiError) => Promise<boolean>;
-  // The shell's own session read. A stale proof asks for this, not for the fence: blocking here would close the
-  // panel the reader is working in.
+  // Refreshes the session only, with no fence: the panel stays readable and the flag turns off.
   onProofStale?: () => Promise<boolean>;
   freshProof?: boolean;
 }) {
@@ -235,7 +235,10 @@ export function CatalogEvidencePanel({
       )
     );
   };
-  const denied = async (error: unknown) => {
+  // "fence" blocks and revalidates the projection; "stale" asks the shell for a session read and leaves the
+  // panel readable. They are different causes with different effects, so they get different answers: a caller
+  // that only sees "denied" writes the wrong sentence over the right one.
+  const denied = async (error: unknown): Promise<"fence" | "stale" | null> => {
     if (error instanceof ApiError && error.code === "MFA_REQUIRED") {
       // The proof went stale while the panel was open. That is not a lost grant and not a fence: the panel stays
       // readable, and the shell re-reads the session, which turns the flag off, disables the controls and shows
@@ -248,14 +251,14 @@ export function CatalogEvidencePanel({
         ),
       );
       void onProofStale?.();
-      return true;
+      return "stale";
     }
     if (
       error instanceof ApiError &&
       (error.status === 401 || error.status === 403)
     ) {
       // Every denied read shares one revalidation: three rows denying at once ask the reader once, not three times.
-      if (fenceRef.current) return true;
+      if (fenceRef.current) return "fence";
       fenceRef.current = true;
       lastDenial.current =
         error instanceof ApiError
@@ -300,9 +303,9 @@ export function CatalogEvidencePanel({
       } finally {
         fenceRef.current = false;
       }
-      return true;
+      return "fence";
     }
-    return false;
+    return null;
   };
   const retryRevalidation = async () => {
     if (fenceRef.current || !onAuthorizationFailure) return;
@@ -402,9 +405,19 @@ export function CatalogEvidencePanel({
       if (intent.kind === "media") await refresh(captured, generation);
     } catch (error) {
       if (!authorized(captured, generation)) return;
-      const accessDenied = await denied(error);
+      const denial = await denied(error);
       if (!authorized(captured, generation)) return;
-      if (accessDenied) {
+      if (denial === "stale") {
+        if (intent.uncertain)
+          setMessage(
+            tr(
+              "Verification expired; the earlier upload outcome remains unknown. Verify again before retrying this exact upload.",
+              "انتهت صلاحية التحقق؛ وما زالت نتيجة الرفع السابق غير مؤكدة. تحقق مرة أخرى قبل إعادة الطلب نفسه.",
+            ),
+          );
+        return;
+      }
+      if (denial === "fence") {
         if (intent.uncertain)
           setMessage(
             tr(
@@ -547,9 +560,19 @@ export function CatalogEvidencePanel({
       await refresh(captured, generation);
     } catch (error) {
       if (!authorized(captured, generation)) return;
-      const accessDenied = await denied(error);
+      const denial = await denied(error);
       if (!authorized(captured, generation)) return;
-      if (accessDenied) {
+      if (denial === "stale") {
+        if (intent.uncertain)
+          setMessage(
+            tr(
+              "Verification expired; the earlier request outcome remains unknown. Verify again before retrying this exact request.",
+              "انتهت صلاحية التحقق؛ وما زالت نتيجة الطلب السابق غير مؤكدة. تحقق مرة أخرى قبل إعادة الطلب نفسه.",
+            ),
+          );
+        return;
+      }
+      if (denial === "fence") {
         if (intent.uncertain)
           setMessage(
             tr(

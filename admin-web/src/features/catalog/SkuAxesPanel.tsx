@@ -211,6 +211,15 @@ export function SkuAxesPanel({
         >
           {t("Add an axis", "أضف محورًا")}
         </button>
+        {!freshProof && (
+          // The draft's own reason sits below this card, so the axes carry theirs next to the control.
+          <p className="text-sm text-gray-700" role="status">
+            {t(
+              "Verification expired, so the axes cannot be saved. Verify again to save them.",
+              "انتهت صلاحية التحقق، فلا يمكن حفظ المحاور. تحقق مرة أخرى لحفظها.",
+            )}
+          </p>
+        )}
         <button
           type="button"
           disabled={busy || !freshProof || !changed || !complete || !unique}
