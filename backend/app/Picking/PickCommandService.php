@@ -299,7 +299,10 @@ final class PickCommandService
         // an order to pack.
         $order = DB::table('orders')->where('id', $pick->order_id)->lockForUpdate()->first();
         abort_unless($order !== null, 404);
-        if ((string) $order->order_state !== 'picking') {
+        // An order that is already `packed` is accepted when its pick has come back to `picking`: re-packing after a
+        // pause is a real flow, and refusing it would make the pause a one-way door - the order could never be packed,
+        // never validated and never dispatched. Any other state is still a refusal.
+        if (! in_array((string) $order->order_state, ['picking', 'packed'], true)) {
             $this->error(409, 'INVALID_STATE_TRANSITION');
         }
         $this->assertComplete($pick);
@@ -337,6 +340,10 @@ final class PickCommandService
         if ((string) $pick->status !== 'packed') {
             $this->error(409, 'INVALID_STATE_TRANSITION');
         }
+        // Validation is the last gate before the handover, so it re-checks what packing checked: a packed pick whose
+        // allocation was given up afterwards is no longer complete, and validating it would send dispatch a pick whose
+        // quantities do not match its holds.
+        $this->assertComplete($pick);
         $this->assertEvidence($input['evidence_id']);
         DB::table('picks')->where('id', $pick->id)->update(['status' => 'validated', 'validated_at' => now(),
             'version' => (int) $pick->version + 1, 'updated_at' => now()]);
