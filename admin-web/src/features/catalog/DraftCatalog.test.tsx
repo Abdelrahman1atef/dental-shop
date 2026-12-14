@@ -389,30 +389,39 @@ it("discards delayed preview and download responses after principal or grant cha
   const downloadGate = new Promise<void>(
     (resolve) => (downloadRelease = resolve),
   );
-  let previewRequests = 0;
-  let downloadRequests = 0;
-  server.use(
-    http.get(`*/api/v1/admin/skus/${id}/media/92/preview`, async () => {
-      previewRequests++;
-      // The row's own thumbnail asks first and is answered at once; the delayed response this test is about is the
-      // one the Preview button asks for.
-      if (previewRequests === 1)
-        return new HttpResponse(new Uint8Array([137, 80, 78, 71]), {
-          headers: { "Content-Type": "image/png" },
-        });
+  // The transport refuses a mocked body it cannot turn into a Blob, so the read itself is spied: the gate then holds
+  // the answer the reader is waiting for, which is the only way this test can reach the fence it is about.
+  let previewCalls = 0;
+  let downloadCalls = 0;
+  const previewSpy = vi
+    .spyOn(catalogApi, "previewMedia")
+    .mockImplementation(async () => {
+      previewCalls++;
+      // The row's own thumbnail asks first and is answered at once; the delayed answer is the Preview button's.
+      if (previewCalls === 1)
+        return {
+          body: new Blob(["thumb"], { type: "image/png" }),
+          mimeType: "image/png",
+          requestId: "thumb",
+        } as never;
       await previewGate;
-      return new HttpResponse(new Uint8Array([137, 80, 78, 71]), {
-        headers: { "Content-Type": "image/png" },
-      });
-    }),
-    http.get("*/api/v1/admin/documents/41/download", async () => {
-      downloadRequests++;
+      return {
+        body: new Blob(["preview"], { type: "image/png" }),
+        mimeType: "image/png",
+        requestId: "preview",
+      } as never;
+    });
+  const downloadSpy = vi
+    .spyOn(catalogApi, "downloadEvidence")
+    .mockImplementation(async () => {
+      downloadCalls++;
       await downloadGate;
-      return new HttpResponse(new Uint8Array([37, 80, 68, 70]), {
-        headers: { "Content-Type": "application/pdf" },
-      });
-    }),
-  );
+      return {
+        body: new Blob(["%PDF"], { type: "application/pdf" }),
+        mimeType: "application/pdf",
+        requestId: "download",
+      } as never;
+    });
   const originalCreate = URL.createObjectURL;
   const originalRevoke = URL.revokeObjectURL;
   const originalClick = HTMLAnchorElement.prototype.click;
@@ -443,21 +452,24 @@ it("discards delayed preview and download responses after principal or grant cha
     const view = render(renderPanel(scope, access));
     fireEvent.click(screen.getByRole("button", { name: "Preview" }));
     // Two: the row's own thumbnail asks on mount, then the Preview button asks for the delayed one.
-    await waitFor(() => expect(previewRequests).toBe(2));
+    await waitFor(() => expect(previewCalls).toBe(2));
     view.rerender(
       renderPanel(`different-principal:${crypto.randomUUID()}`, noAccess),
     );
+    // The thumbnail has already made one object URL of its own; what must not grow is the count after the release.
+    const beforePreview = createObjectURL.mock.calls.length;
     previewRelease();
     await new Promise((resolve) => setTimeout(resolve, 25));
-    expect(createObjectURL).not.toHaveBeenCalled();
+    expect(createObjectURL.mock.calls.length).toBe(beforePreview);
 
     view.rerender(renderPanel(scope, access));
     fireEvent.click(screen.getByRole("button", { name: "Download" }));
-    await waitFor(() => expect(downloadRequests).toBe(1));
+    await waitFor(() => expect(downloadCalls).toBe(1));
     view.rerender(renderPanel(scope, noAccess));
+    const beforeDownload = createObjectURL.mock.calls.length;
     downloadRelease();
     await new Promise((resolve) => setTimeout(resolve, 25));
-    expect(createObjectURL).not.toHaveBeenCalled();
+    expect(createObjectURL.mock.calls.length).toBe(beforeDownload);
     expect(anchorClick).not.toHaveBeenCalled();
   } finally {
     Object.defineProperty(URL, "createObjectURL", {

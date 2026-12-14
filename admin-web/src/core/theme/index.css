@@ -443,6 +443,12 @@ textarea:focus-visible {
 .admin-image-order {
   font-weight: 650;
 }
+/* The two controls are one unit: separate flex items drift apart as the alt text grows and the width shrinks. */
+.admin-image-actions {
+  display: inline-flex;
+  gap: 0.4rem;
+  margin-inline-start: auto;
+}
 .admin-image-alt {
   flex: 1 1 12rem;
   color: var(--ui-secondary);

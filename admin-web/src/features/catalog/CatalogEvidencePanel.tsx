@@ -69,6 +69,8 @@ function ImageThumb({ skuId, mediaId }: { skuId: string; mediaId: string }) {
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [skuId, mediaId]);
+  // Bounded but uncached: each row fetches its own preview on mount, and the Preview button fetches the same bytes
+  // again. A shared cache is its own slice; this note is so the duplication is a decision, not a surprise.
   return url ? (
     <img className="admin-image-thumb" src={url} alt="" />
   ) : (
@@ -308,13 +310,20 @@ export function CatalogEvidencePanel({
         // Not the reader's mistake: the product moved. Reloading gives a fresh ETag, and a second attempt on it is
         // the only way out of a tag that will 412 for ever.
         pendingUploads.delete(uploadKey(principal, sku.id, intent.kind));
-        setMessage(
-          tr(
-            "The product changed while you were working. Loading the latest version; try again on it.",
-            "تغيّر الصنف أثناء عملك. يتم تحميل أحدث نسخة؛ أعد المحاولة عليها.",
-          ),
-        );
-        await refresh(captured, generation);
+        // onUpdated directly, not refresh: refresh ends by saying "Saved.", which would overwrite the only sentence
+        // that tells the reader nothing was saved and the product moved.
+        try {
+          await onUpdated();
+        } catch {
+          // The warning below still tells the truth about what happened.
+        }
+        if (authorized(captured, generation))
+          setMessage(
+            tr(
+              "The product changed while you were working. The latest version is loaded; try again on it.",
+              "تغيّر الصنف أثناء عملك. تم تحميل أحدث نسخة؛ أعد المحاولة عليها.",
+            ),
+          );
         return;
       }
       const ambiguous =
@@ -447,13 +456,19 @@ export function CatalogEvidencePanel({
         const mapKey = `${principal}:${sku.id}:${intent.operation}`;
         if (pendingActions.get(mapKey) === intent)
           pendingActions.delete(mapKey);
-        setMessage(
-          tr(
-            "The product changed while you were working. Loading the latest version; try again on it.",
-            "تغيّر الصنف أثناء عملك. يتم تحميل أحدث نسخة؛ أعد المحاولة عليها.",
-          ),
-        );
-        await refresh(captured, generation);
+        // Nothing was removed, and the screen has to say so after the reload rather than "Saved." over the top of it.
+        try {
+          await onUpdated();
+        } catch {
+          // The warning below still tells the truth about what happened.
+        }
+        if (authorized(captured, generation))
+          setMessage(
+            tr(
+              "The product changed while you were working. The latest version is loaded; try again on it.",
+              "تغيّر الصنف أثناء عملك. تم تحميل أحدث نسخة؛ أعد المحاولة عليها.",
+            ),
+          );
         return;
       }
       if (ambiguous) intent.uncertain = true;
@@ -828,55 +843,57 @@ export function CatalogEvidencePanel({
                 {(ar ? image.alt_ar : image.alt_en)?.trim() ||
                   tr("No alternative text", "بلا نص بديل")}
               </span>
-              {previewMedia && (
-                <button
-                  type="button"
-                  className="admin-table-action"
-                  onClick={() => void showPreview(image.id)}
-                >
-                  {tr("Preview", "معاينة")}
-                </button>
-              )}
-              {unlinkMedia &&
-                canWrite &&
-                (confirmUnlink === image.id ? (
-                  <span className="admin-image-confirm">
-                    <span>
-                      {tr(
-                        "This image goes, and the only way back is uploading it again.",
-                        "تُحذف هذه الصورة، والطريقة الوحيدة لإرجاعها هي رفعها من جديد.",
-                      )}
+              <span className="admin-image-actions">
+                {previewMedia && (
+                  <button
+                    type="button"
+                    className="admin-table-action"
+                    onClick={() => void showPreview(image.id)}
+                  >
+                    {tr("Preview", "معاينة")}
+                  </button>
+                )}
+                {unlinkMedia &&
+                  canWrite &&
+                  (confirmUnlink === image.id ? (
+                    <span className="admin-image-confirm">
+                      <span>
+                        {tr(
+                          "This image goes, and the only way back is uploading it again.",
+                          "تُحذف هذه الصورة، والطريقة الوحيدة لإرجاعها هي رفعها من جديد.",
+                        )}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        className="admin-table-action"
+                        onClick={() => {
+                          setConfirmUnlink(undefined);
+                          void startAction("unlink", image.id);
+                          imagesListRef.current?.focus();
+                        }}
+                      >
+                        {tr("Remove it", "احذفها")}
+                      </button>
+                      <button
+                        type="button"
+                        className="admin-table-action"
+                        onClick={() => setConfirmUnlink(undefined)}
+                      >
+                        {tr("Keep it", "أبقها")}
+                      </button>
                     </span>
+                  ) : (
                     <button
                       type="button"
                       disabled={busy}
                       className="admin-table-action"
-                      onClick={() => {
-                        setConfirmUnlink(undefined);
-                        void startAction("unlink", image.id);
-                        imagesListRef.current?.focus();
-                      }}
+                      onClick={() => setConfirmUnlink(image.id)}
                     >
-                      {tr("Remove it", "احذفها")}
+                      {tr("Remove", "حذف")}
                     </button>
-                    <button
-                      type="button"
-                      className="admin-table-action"
-                      onClick={() => setConfirmUnlink(undefined)}
-                    >
-                      {tr("Keep it", "أبقها")}
-                    </button>
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    className="admin-table-action"
-                    onClick={() => setConfirmUnlink(image.id)}
-                  >
-                    {tr("Remove", "حذف")}
-                  </button>
-                ))}
+                  ))}
+              </span>
             </li>
           ))}
         </ul>
