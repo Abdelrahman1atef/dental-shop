@@ -3,14 +3,15 @@ import unittest
 from scripts.architecture import check_pr_body as gate
 
 TEMPLATE = gate.TEMPLATE.read_text(encoding="utf-8")
+HEAD = "a0f056a8bcf5bcb60e50c7447d3a92153892a315"
 
 FILLED = {
-    "task and approved scope": "- Task: the pull request body gate, base 5f2c0bafafd836dffe00d8896bc66bb3fec1b5b3, head abc1234",
+    "task and approved scope": f"- Task: the pull request body gate, base 5f2c0bafafd836dffe00d8896bc66bb3fec1b5b3, head {HEAD}",
     "changes": "- Adds `scripts/architecture/check_pr_body.py` and the workflow that runs it.",
     "fixtures": "- No fixtures: the check reads a body and a path list given on the command line.",
-    "executed validation": "- `python -m unittest scripts.architecture.test_pr_body_check` 12 tests OK",
-    "test proof": "- `test_an_empty_section_fails` (scripts/architecture/test_pr_body_check.py): delete the body under `## Changes` at line 88 -> `FAIL: test_an_empty_section_fails`",
-    "ci result": "- PR Body green at abc1234.",
+    "executed validation": "- `python -m unittest scripts.architecture.test_pr_body_check` 24 tests OK",
+    "test proof": "- `test_an_empty_section_fails` (scripts/architecture/test_pr_body_check.py): delete the body under `## Changes` -> `FAIL: test_an_empty_section_fails`",
+    "ci result": f"- Head {HEAD}: the checks are read from the commit.",
     "visual claims": "- No visual claims: nothing rendered changed.",
     "decisions made without owner approval": "- A new automatic workflow, recorded in this pull request. The owner has not approved it.",
     "independent review": "- `scripts/architecture/check_pr_body.py` line 1: read the rule list.",
@@ -24,38 +25,45 @@ def body_with(**overrides: str) -> str:
 
 
 class PrBodyCheckTests(unittest.TestCase):
-    def check(self, body: str, changed: list[str] | None = None) -> list[str]:
-        return gate.check(body, changed or [], TEMPLATE)
+    def check(self, body: str, changed: list[str] | None = None, template: str = TEMPLATE, base: str | None = None) -> list[str]:
+        return gate.check(body, changed or [], template, HEAD, base)
+
+    def assertCode(self, code: str, body: str, changed: list[str] | None = None, template: str = TEMPLATE, base: str | None = None) -> None:
+        self.assertIn(code, "\n".join(self.check(body, changed, template, base)))
 
     def test_a_filled_body_passes(self):
         self.assertEqual(self.check(body_with()), [])
 
     def test_an_empty_body_fails(self):
-        self.assertIn("PR-BODY-001", "\n".join(self.check("   \n")))
+        self.assertCode("PR-BODY-001", "   \n")
 
     def test_a_missing_section_fails(self):
         body = body_with().split("## Fixtures")[0] + "## Executed validation\n\n- ran\n"
-        self.assertIn("PR-BODY-002", "\n".join(self.check(body)))
+        self.assertCode("PR-BODY-002", body)
 
     def test_a_section_left_as_the_template_fails(self):
-        # The unedited template is the case a copy-paste author produces.
-        self.assertIn("PR-BODY-004", "\n".join(self.check(TEMPLATE)))
+        self.assertCode("PR-BODY-004", TEMPLATE)
 
     def test_an_empty_section_fails(self):
-        self.assertIn("PR-BODY-003", "\n".join(self.check(body_with(fixtures="- "))))
+        self.assertCode("PR-BODY-003", body_with(fixtures="- "))
 
     def test_a_bare_answer_fails(self):
         for answer in ("n/a", "TBD", "see description", "no unapproved decisions"):
-            errors = "\n".join(self.check(body_with(visual_claims=answer)))
-            self.assertIn("PR-BODY-005", errors, answer)
+            self.assertCode("PR-BODY-005", body_with(visual_claims=answer))
+
+    def test_a_bare_answer_entry_fails_beside_a_real_one(self):
+        self.assertCode("PR-BODY-005", body_with(fixtures="- n/a\n- nothing added"))
 
     def test_a_test_proof_entry_without_a_runner_line_fails(self):
-        proof = "- `test_an_empty_section_fails`: delete the body under `## Changes` at line 88"
-        self.assertIn("PR-BODY-006", "\n".join(self.check(body_with(**{"test proof": proof}))))
+        proof = "- `test_an_empty_section_fails`: delete the body under `## Changes`"
+        self.assertCode("PR-BODY-006", body_with(**{"test proof": proof}))
 
-    def test_a_runner_line_without_a_test_name_fails(self):
-        proof = "- the empty section case: the runner printed 1 failed"
-        self.assertIn("PR-BODY-006", "\n".join(self.check(body_with(**{"test proof": proof}))))
+    def test_a_runner_line_whose_name_is_an_english_word_fails(self):
+        self.assertCode("PR-BODY-006", body_with(**{"test proof": "- FAIL inspect the specific case"}))
+
+    def test_prose_that_mentions_a_failure_is_not_runner_output(self):
+        proof = "- the earlier draft failed to import `docs/spec.md`, so this line is prose, not runner output"
+        self.assertCode("PR-BODY-006", body_with(**{"test proof": proof}))
 
     def test_runner_lines_from_each_runner_pass(self):
         for line in (
@@ -63,9 +71,9 @@ class PrBodyCheckTests(unittest.TestCase):
             "FAIL  src/features/catalog/DraftCatalog.test.tsx > disables the panel",
             "1 failed | 326 passed (327) `DraftCatalog.test.tsx`",
             "--- FAIL: TestCheckPrBody (0.01s)",
+            "not ok 1 - test_the_gate_reads_the_template",
         ):
-            proof = f"- one case, mutation at line 88 -> {line}"
-            self.assertEqual(self.check(body_with(**{"test proof": proof})), [], line)
+            self.assertEqual(self.check(body_with(**{"test proof": f"- one case, mutation at line 88\n  {line}"})), [], line)
 
     def test_a_table_of_test_proof_rows_is_one_entry_per_row(self):
         proof = (
@@ -74,7 +82,7 @@ class PrBodyCheckTests(unittest.TestCase):
             "| `test_a_filled_body_passes` | line 30 | `FAIL: test_a_filled_body_passes` |\n"
             "| `test_an_empty_body_fails` | line 34 | |\n"
         )
-        self.assertIn("PR-BODY-006", "\n".join(self.check(body_with(**{"test proof": proof}))))
+        self.assertCode("PR-BODY-006", body_with(**{"test proof": proof}))
 
     def test_a_table_header_and_its_rule_row_are_not_entries(self):
         proof = (
@@ -85,30 +93,72 @@ class PrBodyCheckTests(unittest.TestCase):
         self.assertEqual(self.check(body_with(**{"test proof": proof})), [])
 
     def test_no_new_tests_needs_the_existing_test_that_would_fail(self):
-        self.assertEqual(self.check(body_with(**{"test proof": "no new tests, because `test_a_filled_body_passes` fails if the gate stops reading the template"})), [])
-        self.assertIn("PR-BODY-007", "\n".join(self.check(body_with(**{"test proof": "no new tests, because nothing changed in the gate"}))))
+        proof = "no new tests, because `test_a_filled_body_passes` fails if the gate stops reading the template"
+        self.assertEqual(self.check(body_with(**{"test proof": proof})), [])
+        self.assertCode("PR-BODY-007", body_with(**{"test proof": "no new tests, because nothing changed in the gate"}))
 
-    def test_a_contract_path_and_changed_none_fails(self):
-        body = body_with(**{"decisions made without owner approval": "I checked contract rows, schema, state names, permissions and policy text and changed none."})
-        self.assertIn("PR-BODY-008", "\n".join(self.check(body, ["docs/governance/approvals/AGENT_DECISION_DR-F02-MEDIA-001_2026-12-13.md"])))
+    def test_no_new_tests_fails_when_the_diff_changes_a_test(self):
+        proof = "no new tests, because `test_a_filled_body_passes` fails if the gate stops reading the template"
+        self.assertCode("PR-BODY-011", body_with(**{"test proof": proof}), ["admin-web/src/features/catalog/DraftCatalog.test.tsx"])
+        self.assertCode("PR-BODY-011", body_with(**{"test proof": proof}), ["scripts/architecture/test_pr_body_check.py"])
+
+    def test_the_task_section_must_name_the_head_sha(self):
+        self.assertCode("PR-BODY-010", body_with(**{"task and approved scope": "- T-12."}))
+
+    def test_the_ci_result_section_must_name_the_head_sha(self):
+        self.assertCode("PR-BODY-010", body_with(**{"ci result": "- Pending: will fill in after the run."}))
+
+    def test_the_hollow_body_from_review_fails(self):
+        body = (
+            "## Task and approved scope\n\n- T-12.\n\n## Changes\n\n- Small refactor.\n\n## Fixtures\n\n"
+            "- no fixtures, because the check reads two texts given on the command line.\n\n## Executed validation\n\n"
+            "- done\n\n## Test proof\n\n- the earlier draft failed to import `docs/spec.md`, so this line is prose, not runner output\n\n"
+            "## CI result\n\n- Pending: will fill in after the run.\n\n## Visual claims\n\n- No UI change.\n\n"
+            "## Decisions made without owner approval\n\n- Checked contract rows, schema, state names, permissions and policy text; changed nothing.\n\n"
+            "## Independent review\n\n- Review the diff.\n"
+        )
+        errors = "\n".join(self.check(body, ["admin-web/src/app/IdentityPanel.tsx"]))
+        self.assertIn("PR-BODY-006", errors)
+        self.assertIn("PR-BODY-010", errors)
+
+    def test_a_contract_path_and_no_record_fails(self):
+        body = body_with(**{"decisions made without owner approval": "- Nothing to declare."})
+        self.assertCode("PR-BODY-008", body, ["docs/governance/approvals/AGENT_DECISION_DR-F02-MEDIA-001_2026-12-13.md"])
         self.assertEqual(self.check(body), [])
 
     def test_each_contract_path_is_matched(self):
-        body = body_with(**{"decisions made without owner approval": "I checked contract rows, schema, state names, permissions and policy text and changed none."})
+        body = body_with(**{"decisions made without owner approval": "- No decisions were needed; everything followed the existing contract."})
         for path in (
             "docs/architecture/api-operation-index.json",
             "backend/database/migrations/2026_12_14_000000_add_flag.php",
             "docs/governance/approvals/AGENT_DECISION_DR-F02-PUBLISH-001_2026-12-13.md",
         ):
-            self.assertIn("PR-BODY-008", "\n".join(self.check(body, [path])), path)
+            self.assertCode("PR-BODY-008", body, [path])
         self.assertEqual(self.check(body, ["admin-web/src/app/IdentityPanel.tsx"]), [])
 
-    def test_a_listed_decision_passes_while_a_contract_path_is_touched(self):
-        body = body_with(**{"decisions made without owner approval": "- A new migration, recorded in `docs/governance/approvals/AGENT_DECISION_X.md`. The owner has not approved it."})
+    def test_an_honest_listing_that_also_says_changed_none_passes(self):
+        body = body_with(**{"decisions made without owner approval": "- One migration, recorded in `docs/governance/approvals/AGENT_DECISION_X.md`. The owner has not approved it; I changed none of the other contract rows."})
         self.assertEqual(self.check(body, ["backend/database/migrations/2026_12_14_000000_add_flag.php"]), [])
 
     def test_a_template_with_no_sections_fails_closed(self):
-        self.assertIn("PR-BODY-009", "\n".join(gate.check(body_with(), [], "no sections here")))
+        self.assertIn("PR-BODY-009", "\n".join(self.check(body_with(), [], "no sections here")))
+
+    def test_the_base_template_is_checked_too(self):
+        # A head template that renames a section lets a body drop it; the base read is
+        # what notices, so this passes head-only and fails base+head.
+        head = TEMPLATE.replace("## Visual claims", "## Visual evidence")
+        sections = dict(FILLED)
+        sections["visual evidence"] = sections.pop("visual claims")
+        body = "\n\n".join(f"## {heading.title()}\n\n{sections[heading.lower()]}" for heading in gate.parse_sections(head)) + "\n"
+        self.assertEqual(self.check(body, template=head), [])
+        self.assertCode("PR-BODY-002", body, template=head, base=TEMPLATE)
+        self.assertEqual(self.check(body_with(), template=TEMPLATE, base=TEMPLATE), [])
+
+    def test_a_template_that_grows_takes_effect_in_its_own_pull_request(self):
+        head = TEMPLATE + "\n## Risk\n\n- What could go wrong and how it is contained.\n"
+        body = body_with() + "\n## Risk\n\n- The gate reads prose it cannot verify; the PR says so.\n"
+        self.assertEqual(self.check(body, template=head, base=TEMPLATE), [])
+        self.assertCode("PR-BODY-002", body_with(), template=head, base=TEMPLATE)
 
 
 if __name__ == "__main__":
