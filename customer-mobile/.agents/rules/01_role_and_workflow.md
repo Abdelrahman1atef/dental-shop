@@ -35,10 +35,10 @@ Follow these mandatory phases for any task involving logic changes or new UI ele
 ---
 
 ## 4. Git and Delivery
-Follow the [approved solo Git workflow](../../../docs/governance/foundation-registers.md#controlled-override--2026-12-05)
+Follow the [approved Git workflow](../../../docs/governance/foundation-registers.md#controlled-override--2026-12-12--pull-request-review-workflow)
 and [Local-first Testing policy](../../../docs/governance/foundation-registers.md#controlled-override--2026-12-06).
-Work directly on main and run applicable local checks before committing.
-Use an imperative commit message. Create a branch or PR only when the owner explicitly requests it.
+Work on a branch, deliver a reviewed pull request, and run applicable local checks before pushing.
+Use an imperative commit message. Every change goes on its task branch as a pull request; do not push to main.
 Preserve history and report the submitted SHA and actual check results for independent review.
 
 ---

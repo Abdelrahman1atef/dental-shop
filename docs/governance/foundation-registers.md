@@ -117,4 +117,13 @@ The owner authorized a branch-based workflow with affected-area automatic CI whi
 
 ## Controlled override — 2026-12-12 — pull-request review workflow
 
-The owner directed that work be limited to one phase and one branch per phase; before work, fetch and inspect open pull requests and branches; never push directly to or merge into `main`; and submit each change through a pull request for review before merge. This supersedes the 2026-12-11 instruction to merge after CI without review, only for the branch/merge/review steps. The 2026-12-11 affected-area automatic CI authorization remains effective. Foundation, browser, provider, deployment, and operational checks remain gated. Do not begin a successor phase without the owner's explicit instruction. The exact Stage 3 branch-selection instruction is preserved in [the 2026-12-12 owner decision](approvals/OWNER_DECISIONS_2026-12-12_F06_STAGE_3_BRANCH_SELECTION.md).
+The owner directed the working rules that follow, verbatim in substance and carried in full. He did not authorize merging without review at any point: the 2026-12-11 record preserves independent business implementation review and its Phase E stops at READY_FOR_REVIEW without self-approval. An earlier repository summary that read the 2026-12-11 authorization as merge-after-CI-without-review contradicted that record and is withdrawn; this direction states the branch, merge and review steps plainly.
+
+1. One phase at a time, and one branch per phase.
+2. Before any work, fetch and inspect the open pull requests and branches, and confirm nobody else is working on the same thing.
+3. No merge and no direct push to `main`. All work through a pull request, and review before merge.
+4. Any product decision - payment gateway, policy, schema - goes to the project owner; do not build on a guess.
+5. Work inside `dental-shop` only; the other repository is neither touched nor read.
+6. What is worth keeping from a retired branch moves to a new branch off `main` as its own pull request, saying it came from the old branch; the old branch and its pull request are left alone.
+
+The 2026-12-11 affected-area automatic CI authorization remains effective. Foundation, browser, provider, deployment, and operational checks remain gated. Do not begin a successor phase without the owner's explicit instruction. The exact instruction is preserved in [the 2026-12-12 owner decision](approvals/OWNER_DECISIONS_2026-12-12_F06_STAGE_3_BRANCH_SELECTION.md).

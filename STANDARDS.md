@@ -65,9 +65,10 @@ Example: `ci(web): run lint, typecheck, tests and build on every push`
 
 Owner instruction of 12 December 2026: fetch and inspect open pull requests and branches before work;
 use one branch per phase; submit every change as a pull request; and wait for review before merge.
-Never push directly to or merge into `main`. This supersedes the 11 December merge-without-review
-instruction. The 11 December authorization of affected-area automatic CI remains in force, while
-Foundation stays manual-only.
+Never push directly to or merge into `main`. The 11 December record already preserved independent
+business implementation review; the earlier summary here that read it as merge-without-review
+contradicted that record and is withdrawn. The 11 December authorization of affected-area automatic CI
+remains in force, while Foundation stays manual-only.
 
 Never merge with a red check, and never disable, skip or delete a failing check to get a green run.
 A check that cannot pass needs a written reason in the pull request or commit body.
