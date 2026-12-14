@@ -1875,11 +1875,11 @@ final class ProcurementQuotesMySqlTest extends TestCase
         DB::table('stock_balances')->where('lot_id', $second['lot_id'])->update(['released_qty' => 0,
             'quarantine_qty' => 2, 'blocked_qty' => 0, 'reserved_qty' => 0, 'version' => DB::raw('version + 1')]);
 
-        $page = $this->exchange('GET', self::BASE.'/inventory/stock?search='.$skuCode)->assertOk();
-        self::assertSame(1, $page->json('pagination.total'));
+        $page = $this->exchange('GET', self::BASE.'/inventory/stock')->assertOk();
+        self::assertSame(1, $page->json('pagination.total'), $page->getContent());
         $row = $page->json('data.0');
-        self::assertSame($skuPublicId, $row['sku_id']);
-        self::assertSame($skuCode, $row['sku_code']);
+        self::assertSame($skuPublicId, $row['sku_id'], $page->getContent());
+        self::assertSame($skuCode, $row['sku_code'], $page->getContent());
         $quantities = ['released_qty' => 2, 'quarantine_qty' => 2, 'blocked_qty' => 0, 'reserved_qty' => 1,
             'physical_qty' => 4, 'available_qty' => 1];
         self::assertSame($quantities, array_intersect_key($row, $quantities));
@@ -1894,8 +1894,10 @@ final class ProcurementQuotesMySqlTest extends TestCase
         }
         self::assertSame(count($lots), $row['lot_count']);
 
-        // A search that matches nothing is an empty page rather than every SKU, and a sort the row does not state is
-        // refused rather than ignored.
+        // The code the read itself states narrows the page to it, a search that matches nothing is an empty page
+        // rather than every SKU, and a sort the row does not state is refused rather than ignored.
+        self::assertSame(1, $this->exchange('GET', self::BASE.'/inventory/stock?search='.$row['sku_code'])
+            ->assertOk()->json('pagination.total'));
         self::assertSame([], $this->exchange('GET', self::BASE.'/inventory/stock?search=NO-SUCH-SKU')
             ->assertOk()->json('data'));
         $this->exchange('GET', self::BASE.'/inventory/stock?sort_by=available_qty')->assertStatus(400);
