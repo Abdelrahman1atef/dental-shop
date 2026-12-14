@@ -223,14 +223,23 @@ export function CatalogEvidencePanel({
       busyRef.current = null;
       setAuthBlocked(true);
       previewController.current?.abort();
-      const valid = await onAuthorizationFailure?.(
-        error instanceof ApiError
-          ? error
-          : new ApiError("contract", "GET", 403),
-      );
-      fenceRef.current = false;
-      if (valid && current.current === context && epoch.current === fence)
-        setAuthBlocked(false);
+      try {
+        const valid = await onAuthorizationFailure?.(
+          error instanceof ApiError
+            ? error
+            : new ApiError("contract", "GET", 403),
+        );
+        if (valid && current.current === context && epoch.current === fence) {
+          // The blocked view hid this notice; the panel is back, so it goes with it.
+          setMessage("");
+          setAuthBlocked(false);
+        }
+      } catch {
+        // A revalidation that throws leaves the panel blocked, but the fence still releases, so a later denial can
+        // ask again rather than the panel sitting on this notice for the rest of its life.
+      } finally {
+        fenceRef.current = false;
+      }
       return true;
     }
     return false;

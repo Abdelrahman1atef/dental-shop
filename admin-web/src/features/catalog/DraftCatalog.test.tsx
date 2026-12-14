@@ -698,6 +698,85 @@ it("fences the panel once when several rows' own thumbnails are denied", async (
   // The rows come back and each asks again, and a revalidation that says the grant is good is not asked twice.
   await waitFor(() => expect(requests).toBe(6));
   expect(revalidations).toBe(1);
+  // And the notice the blocked view was hiding goes with it.
+  expect(screen.queryByText("Access needs to be revalidated.")).toBeNull();
+});
+
+it("releases the fence when a revalidation throws, so a later denial asks again", async () => {
+  cleanup();
+  await localization.changeLanguage("en");
+  const id = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+  const scope = `stageb-thumb-reject-${crypto.randomUUID()}:session-a`;
+  const image = (mediaId: string, order: number) => ({
+    id: mediaId,
+    alt_ar: null,
+    alt_en: `Existing ${order}`,
+    sort_order: order,
+    url: "private",
+  });
+  const sku = {
+    id,
+    sku_code: "MEDIA-THUMB-REJECTED",
+    category_id: "1",
+    product_group_id: null,
+    option_values: [],
+    name_ar: "صنف",
+    name_en: "SKU",
+    description_ar: null,
+    description_en: null,
+    brand: null,
+    shade: null,
+    pack_variant: "Single",
+    pack_units: null,
+    tracking_mode: "batch" as const,
+    expiry_required: true,
+    min_remaining_days: null,
+    low_stock_threshold: null,
+    near_expiry_days: null,
+    publication_status: "draft" as const,
+    current_price: null,
+    currency: "EGP" as const,
+    version: 1,
+    images: [image("92", 0), image("93", 1)],
+    documents: [],
+  };
+  let revalidations = 0;
+  server.use(
+    http.get(
+      `*/api/v1/admin/skus/${id}/media/:mediaId/preview`,
+      async ({ params }) => {
+        // The first row's denial lands at once; the second lands after the thrown revalidation has settled.
+        if (params.mediaId === "93")
+          await new Promise((resolve) => setTimeout(resolve, 75));
+        return HttpResponse.json(
+          { status: false, message: "Denied", code: "FORBIDDEN", data: null },
+          { status: 403 },
+        );
+      },
+    ),
+  );
+  render(
+    <CatalogEvidencePanel
+      sku={sku}
+      etag={`"sku-${id}-v1"`}
+      access={{ read_operations: ["F02-API-026"], write_operations: [] }}
+      scope={scope}
+      onUpdated={async () => undefined}
+      onAuthorizationFailure={async () => {
+        revalidations++;
+        if (revalidations === 1)
+          throw new Error("revalidation transport failed");
+        return false;
+      }}
+    />,
+  );
+  // The first revalidation throws. The second denial is only asked at all if that throw released the fence.
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  expect(revalidations).toBe(2);
+  // The second revalidation said the grant is not restored, so the panel stays blocked and asks nothing further.
+  await screen.findByText("Catalog access is being revalidated.");
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(revalidations).toBe(2);
 });
 
 it("uses shared transport for private evidence, pending attachment, media upload and scoped preview", async () => {
