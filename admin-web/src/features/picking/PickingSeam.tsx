@@ -1,13 +1,26 @@
 import { useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
-import type {
-  AdminOrderDetail,
-  Reservation,
-} from "@/features/orders/ordersApi";
 import { pickingApi } from "./pickingApi";
 
 type Access = { read_operations: string[]; write_operations: string[] };
+
+/**
+ * The shape this seam needs from an order, declared here rather than imported from the orders feature: ARCH-WEB-003
+ * keeps features from importing each other, and the seam reads only these fields of the order it is handed.
+ */
+export type SeamHold = {
+  id: string;
+  quantity: number;
+  lot_id: string | null;
+  status: "held" | "committed" | "consumed" | "released" | "exception";
+};
+
+export type SeamOrder = {
+  id: string;
+  order_state: string;
+  reservations?: SeamHold[];
+};
 
 const refusals: Record<string, [string, string]> = {
   ALLOCATION_EXCEEDED: [
@@ -53,7 +66,7 @@ export function PickingSeam({
   onStarted,
   onAuthorizationFailure,
 }: {
-  order: AdminOrderDetail;
+  order: SeamOrder;
   etag: string;
   access: Access;
   onStarted: () => void | Promise<void>;
@@ -73,7 +86,7 @@ export function PickingSeam({
   // The wire schema requires the field, so an undefined here is a broken read rather than an empty order; the
   // reader still shows its other sections instead of taking the whole panel down with it.
   const holds = (order.reservations ?? []).filter(
-    (hold: Reservation) => hold.status === "held",
+    (hold: SeamHold) => hold.status === "held",
   );
   const canStart = access.write_operations.includes("F05-API-003");
 

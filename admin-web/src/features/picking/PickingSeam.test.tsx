@@ -9,7 +9,7 @@ import { http, HttpResponse } from "msw";
 import { afterEach, expect, it, vi } from "vitest";
 import { localization } from "@/core/localization";
 import { server } from "@/test/setup";
-import type { AdminOrderDetail } from "@/features/orders/ordersApi";
+import type { SeamHold, SeamOrder } from "./PickingSeam";
 import { PickingSeam } from "./PickingSeam";
 
 afterEach(() => {
@@ -29,7 +29,7 @@ const fullAccess = {
 const hold = (
   id: string,
   quantity: number,
-  status: AdminOrderDetail["reservations"][number]["status"] = "held",
+  status: SeamHold["status"] = "held",
 ) => ({
   id,
   order_line_id: "11",
@@ -40,7 +40,7 @@ const hold = (
   expires_at: "2026-12-14T10:15:00.000000Z",
 });
 
-function order(overrides: Partial<AdminOrderDetail> = {}): AdminOrderDetail {
+function order(overrides: Partial<SeamOrder> = {}): SeamOrder {
   return {
     id: "7",
     order_number: "DS-0007",
@@ -66,7 +66,7 @@ function order(overrides: Partial<AdminOrderDetail> = {}): AdminOrderDetail {
     address: null,
     reservations: [hold("91", 2), hold("92", 1)],
     ...overrides,
-  } as AdminOrderDetail;
+  } as SeamOrder;
 }
 
 it("starts a pick with every held reservation, against the order's own tag", async () => {
