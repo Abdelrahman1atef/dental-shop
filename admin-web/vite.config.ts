@@ -23,5 +23,8 @@ export default defineConfig(({ mode }) => ({
     environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}"],
     setupFiles: ["src/test/setup.ts"],
+    // A spy left in place by one test used to be visible to the next. Restoring after every test makes a leak fail in
+    // the test that caused it rather than in whichever case reads the call list first.
+    restoreMocks: true,
   },
 }));
