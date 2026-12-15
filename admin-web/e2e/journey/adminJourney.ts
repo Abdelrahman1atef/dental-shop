@@ -176,6 +176,10 @@ const STEPS: Record<StepName, (journey: Journey) => Promise<void>> = {
     // The console opens in Arabic and every assertion below is written in English, so the language is chosen here
     // rather than assumed. Nothing persists it, which is why the reload in the next step sets it again.
     await page.selectOption("#admin-language", "en");
+    // One screen per address (#222): the shipments panel is at /shipments and the index is the identity screen, so
+    // the sidebar item is the way in. Going through the link rather than the address is what proves the item leads to
+    // a screen, which is the defect the table was written to end.
+    await page.getByRole("link", { name: "Shipments", exact: true }).click();
     const panel = page.getByRole("region", { name: "Shipments" });
     await expect(panel).toBeVisible();
     await expect(
