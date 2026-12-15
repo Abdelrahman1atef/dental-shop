@@ -9,6 +9,7 @@ import {
 } from "@/features/settings/settingsApi";
 import { count } from "@/features/counts/countsApi";
 import { landedCost } from "@/features/landedCosts/landedCostsApi";
+import { pick, pickDetail } from "@/features/picking/pickingApi";
 import { adminOrder, adminOrderDetail } from "@/features/orders/ordersApi";
 import { skuStock } from "@/features/stock/stockApi";
 
@@ -42,6 +43,8 @@ const covered = [
   "stock_count_detail",
   "landed_costs",
   "landed_costs_by_line",
+  "picks",
+  "picks_detail",
 ];
 
 it("every seeded shape in the inventory has a decoder test here", () => {
@@ -116,4 +119,11 @@ it(
 it(
   "decodes every landed_costs_by_line body the seeded server sends",
   decode("landed_costs_by_line", landedCost),
+);
+
+it("decodes every picks body the seeded server sends", decode("picks", pick));
+
+it(
+  "decodes every picks_detail body the seeded server sends",
+  decode("picks_detail", pickDetail),
 );

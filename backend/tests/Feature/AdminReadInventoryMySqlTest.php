@@ -337,6 +337,58 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
                 ->assertOk()->json('data');
             self::assertIsArray($costsByLine, 'The filtered landed cost list did not answer the data array this shape is.');
 
+            // The pick read: the list is the page a picker chooses from, and the detail carries the lines and the
+            // exceptions, so both are pinned. Pick 1 already exists for order 3 and is `packed`; the second pick goes on
+            // order 2 rather than order 1 because the order detail carries `pick` (AdminOrderProjection:98-109), so a
+            // new pick on order 1 would move the committed `admin_orders_detail` body as a side effect of a picks
+            // slice, and order 1 is the row that pins the null `pick`.
+            //
+            // The two picks between them cover both ends of every nullable in the projection: a line allocated and a
+            // line reversed (and the table's CHECK ties `reversed_at` to the reversed status, so neither is a state the
+            // schema could reach the other way), `lot_id` null on two lines and set on one, one pick with no exception
+            // and one with an exception naming its line. `validated_at` stays null on both: it is the same
+            // nullable-moment shape as `packed_at`, which pick 1 does carry, and setting it would need a third pick,
+            // which needs a third order, and the three orders here are the ones the orders shape already pins.
+            DB::table('picks')->where('id', 1)->update(['status' => 'packed', 'revision' => 1, 'version' => 1,
+                'packed_at' => '2026-12-11 09:00:00.000000', 'validated_at' => null]);
+            DB::table('picks')->insert(['id' => 2, 'created_at' => '2026-12-11 14:30:00.000000',
+                'updated_at' => '2026-12-11 15:05:00.000000', 'order_id' => 2, 'status' => 'exception',
+                'revision' => 2, 'version' => 2, 'packed_at' => null, 'validated_at' => null]);
+            $hold = static function (int $id, int $orderId, int $orderLineId, ?int $lotId, int $quantity,
+                string $key) use ($at): void {
+                DB::table('reservations')->insert(['id' => $id, 'created_at' => $at, 'updated_at' => $at,
+                    'order_id' => $orderId, 'order_line_id' => $orderLineId, 'sku_id' => 1, 'lot_id' => $lotId,
+                    'quantity' => $quantity, 'status' => 'held', 'operation_key' => $key]);
+            };
+            $hold(730120, 2, 2, null, 3, 'read-inventory-pick-hold-a');
+            $hold(730121, 2, 2, 2, 2, 'read-inventory-pick-hold-b');
+            DB::table('pick_pack_lines')->insert(['id' => 730101, 'created_at' => $at, 'updated_at' => $at,
+                'pick_id' => 1, 'reservation_id' => 1, 'lot_id' => null, 'quantity' => 1, 'status' => 'allocated',
+                'reversed_at' => null, 'reversal_reason' => null]);
+            DB::table('pick_pack_lines')->insert(['id' => 730102, 'created_at' => '2026-12-11 14:35:00.000000',
+                'updated_at' => '2026-12-11 15:00:00.000000', 'pick_id' => 2, 'reservation_id' => 730120,
+                'lot_id' => null, 'quantity' => 3, 'status' => 'reversed',
+                'reversed_at' => '2026-12-11 15:00:00.000000', 'reversal_reason' => 'wrong shelf, one unit short']);
+            DB::table('pick_pack_lines')->insert(['id' => 730103, 'created_at' => '2026-12-11 14:35:00.000000',
+                'updated_at' => '2026-12-11 14:35:00.000000', 'pick_id' => 2, 'reservation_id' => 730121,
+                'lot_id' => 2, 'quantity' => 2, 'status' => 'allocated', 'reversed_at' => null,
+                'reversal_reason' => null]);
+            DB::table('pick_exceptions')->insert(['id' => 730110, 'created_at' => '2026-12-11 15:05:00.000000',
+                'pick_id' => 2, 'pick_pack_line_id' => 730102, 'reservation_id' => 730120,
+                'reason' => 'wrong shelf, one unit short', 'evidence_id' => null, 'recorded_by' => 424242,
+                'operation_key' => 'F05-API-003:read-inventory-pick-exception']);
+
+            // The pick reads are staff reads: the owner's `OWNER_INVENTORY_READ` does not name F05-API-001 or 002. The
+            // role carries the operation codes as well as the permission, because the authorization reads the
+            // operation and the permission alone is a 403.
+            $this->staff(['PERM-10', 'PERM-F05-PICK-READ', 'F05-API-001', 'F05-API-002']);
+            $picks = $this->exchange('GET', self::BASE.'/picks?per_page=30')->assertOk()->json('data');
+            self::assertIsArray($picks, 'The picks list did not answer the data array this shape is.');
+            $pickDetail = [];
+            foreach ([1, 2] as $pickId) {
+                $pickDetail[] = $this->exchange('GET', self::BASE.'/picks/'.$pickId)->assertOk()->json('data');
+            }
+
             $inventory = [
                 'tax_setting' => [TaxSettingProjection::row($tax)],
                 'storefront_text' => [$withOptions, $withoutOptions],
@@ -348,6 +400,8 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
                 'stock_count_detail' => $countDetail,
                 'landed_costs' => $costs,
                 'landed_costs_by_line' => $costsByLine,
+                'picks' => $picks,
+                'picks_detail' => $pickDetail,
             ];
             $generated = json_encode($inventory, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n";
             $path = base_path('../admin-web/src/test/adminReadInventorySeeded.json');
