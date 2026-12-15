@@ -270,7 +270,14 @@ export function OrdersPanel({
             return;
           }
         }
-        setError(t("Could not open that order.", "تعذر فتح هذا الطلب."));
+        setError(
+          failureSentence(
+            failure,
+            t,
+            "Could not open that order.",
+            "تعذر فتح هذا الطلب.",
+          ),
+        );
       }
     },
     [onAuthorizationFailure, releaseProof, t],

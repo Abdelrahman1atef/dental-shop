@@ -50,29 +50,52 @@ function sources(directory: string): string[] {
  * passes for the wrong reason: the scan would pass with a helper that always returns the generic sentence, and the
  * unit test would pass with a panel that never calls it.
  */
-it("renders no generic load sentence without the helper", () => {
+/**
+ * The string has to sit inside the parentheses of a `failureSentence(` call.
+ *
+ * The parenthesis matching is the whole mechanism: from the `failureSentence(` before the string, walk forward
+ * counting brackets, and the string must fall before that call closes. A comparison of offsets - "is the helper the
+ * last thing before the string" - passes for `setError(cond ? failureSentence(...) : t("Could not load X."))` and for
+ * a helper call followed by `const message = t("Could not load X."); setError(message);`, and both of those are panels
+ * that lie. This reads the call's own extent instead.
+ *
+ * What it does not read: whether the sentence a panel computes elsewhere is the helper's, and whether the helper's
+ * branch is right - that is the unit test above. A scan and a unit test, each pinning what the other cannot.
+ */
+function insideHelper(text: string, at: number): boolean {
+  const call = text.lastIndexOf("failureSentence(", at);
+  if (call === -1) return false;
+  let depth = 0;
+  for (
+    let index = call + "failureSentence".length;
+    index < text.length;
+    index += 1
+  ) {
+    const character = text[index];
+    if (character === "(") depth += 1;
+    else if (character === ")") {
+      depth -= 1;
+      if (depth === 0) return at < index;
+    }
+  }
+  return false;
+}
+
+it("renders no generic failure sentence without the helper", () => {
   const found: string[] = [];
   for (const path of sources(root)) {
     const text = readFileSync(path, "utf8");
-    for (const match of text.matchAll(/"Could not load/g)) {
+    for (const match of text.matchAll(
+      /"Could not (?:load|open|read|verify)/g,
+    )) {
       const at = match.index ?? 0;
-      // The call this string is an argument to: the nearest setter before it, and whether the helper sits inside that
-      // same call. Reading the enclosing call rather than a line window is what stops a helper call in the previous
-      // statement from excusing a bare sentence here.
-      const setter = Math.max(
-        text.lastIndexOf("setError(", at),
-        text.lastIndexOf("setMessage(", at),
-        text.lastIndexOf("setFeedback(", at),
-      );
-      const helper = text.lastIndexOf("failureSentence(", at);
       const line = text.slice(0, at).split("\n").length;
-      if (setter === -1 || helper < setter) {
+      if (!insideHelper(text, at))
         found.push(`${path.slice(root.length)}:${line}`);
-      }
     }
   }
   expect(
     found,
-    "these panels say a read could not load without asking the helper why it failed",
+    "these panels say a read failed without asking the helper why it failed",
   ).toEqual([]);
 });

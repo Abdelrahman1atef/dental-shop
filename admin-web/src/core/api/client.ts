@@ -225,6 +225,13 @@ async function send<T>(
   const result = schema.safeParse(response.data);
   const accepted = method === "GET" ? [200] : [200, 201, 202];
   if (!accepted.includes(response.status) || !result.success) {
+    // The parse failure is the one fact a screenshot cannot show: the screen will say the answer did not match what
+    // it can read, and this line says what about it did not, with the status, where a trace or a console can find it.
+    if (!result.success) {
+      console.warn(
+        `[api] contract rejection on ${method} ${path} (${response.status}): ${JSON.stringify(result.error.issues)}`,
+      );
+    }
     throw new ApiError(
       "contract",
       method,

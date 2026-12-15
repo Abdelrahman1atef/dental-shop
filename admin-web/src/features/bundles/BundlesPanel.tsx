@@ -147,8 +147,15 @@ export function BundlesPanel({
           quantity: String(item.quantity),
         })),
       );
-    } catch {
-      setError(t("Could not open that bundle.", "تعذر فتح هذه الحزمة."));
+    } catch (failure) {
+      setError(
+        failureSentence(
+          failure,
+          t,
+          "Could not open that bundle.",
+          "تعذر فتح هذه الحزمة.",
+        ),
+      );
     }
   };
 
