@@ -827,7 +827,7 @@ final class DraftCatalogController
             ->whereIn('sku_id', $internalIds)->whereNull('unlinked_at')->groupBy('sku_id')->get()->keyBy('sku_id') : collect();
         $documentCounts = $includeEvidence ? DB::table('product_documents as pd')->join('document_evidence as de', 'de.id', '=', 'pd.document_id')
             ->select('pd.sku_id', DB::raw('COUNT(*) AS child_count'))->whereIn('pd.sku_id', $internalIds)
-            ->where('de.document_type', 'catalog_product_evidence')->groupBy('pd.sku_id')->get()->keyBy('sku_id') : collect();
+            ->where('de.document_type', AdminIdentity::CATALOG_EVIDENCE)->groupBy('pd.sku_id')->get()->keyBy('sku_id') : collect();
         foreach ($rows as $row) {
             abort_if((int) ($imageCounts->get((string) $row->id)->child_count ?? 0) > 20
                 || (int) ($documentCounts->get((string) $row->id)->child_count ?? 0) > 20, 503);
@@ -835,7 +835,7 @@ final class DraftCatalogController
         $images = $includeMedia ? DB::table('sku_media')->whereIn('sku_id', $internalIds)->whereNull('unlinked_at')
             ->orderBy('sku_id')->orderBy('sort_order')->orderBy('id')->get()->groupBy('sku_id') : collect();
         $documents = $includeEvidence ? DB::table('product_documents as pd')->join('document_evidence as de', 'de.id', '=', 'pd.document_id')
-            ->whereIn('pd.sku_id', $internalIds)->where('de.document_type', 'catalog_product_evidence')->orderBy('pd.sku_id')->orderBy('pd.id')->get([
+            ->whereIn('pd.sku_id', $internalIds)->where('de.document_type', AdminIdentity::CATALOG_EVIDENCE)->orderBy('pd.sku_id')->orderBy('pd.id')->get([
                 'pd.sku_id', 'pd.id', 'pd.document_id', 'pd.approval_state', 'pd.reviewed_at',
             ])->groupBy('sku_id') : collect();
         $options = DB::table('sku_option_values')->whereIn('sku_id', $internalIds)
@@ -863,7 +863,7 @@ final class DraftCatalogController
             : collect($projectedImages);
         $documents = $projectedDocuments === null
             ? ($includeEvidence ? DB::table('product_documents as pd')->join('document_evidence as de', 'de.id', '=', 'pd.document_id')
-                ->where('pd.sku_id', $internalId)->where('de.document_type', 'catalog_product_evidence')->orderBy('pd.id')->limit(21)->get([
+                ->where('pd.sku_id', $internalId)->where('de.document_type', AdminIdentity::CATALOG_EVIDENCE)->orderBy('pd.id')->limit(21)->get([
                     'pd.id', 'pd.document_id', 'pd.approval_state', 'pd.reviewed_at',
                 ]) : collect())
             : collect($projectedDocuments);

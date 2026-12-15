@@ -115,7 +115,7 @@ final class CodCollectionController
         $evidence = DB::table('document_evidence')->where('id', $input['evidence_id'])->first();
         // The receipt is what makes the figure a record rather than a claim: it has to be a COD receipt, and this
         // admin's own upload. A product photo with an id would otherwise be attachable as proof that cash came back.
-        if ($evidence === null || (string) $evidence->document_type !== 'cod_collection_receipt'
+        if ($evidence === null || (string) $evidence->document_type !== AdminIdentity::COD_COLLECTION_RECEIPT
             || (string) $evidence->provided_by_admin_id !== $actorId) {
             $this->error(422, 'VALIDATION_ERROR');
         }

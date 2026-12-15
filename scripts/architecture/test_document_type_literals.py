@@ -13,9 +13,10 @@ DECLARED = {"dispatch_handover", "expense_evidence"}
 
 class LiteralScanTests(unittest.TestCase):
     def test_a_literal_compared_on_the_left_fails(self):
+        # Declared set without this type: the comparison names something no list carries.
         text = "abort_unless((string) $stage->document_type !== 'dispatch_handover', 422);"
         self.assertEqual(
-            findings_in(text, DECLARED, "A.php"),
+            findings_in(text, {"expense_evidence"}, "A.php"),
             ["A.php:1 compares document_type to 'dispatch_handover'"],
         )
 

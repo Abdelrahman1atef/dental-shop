@@ -29,6 +29,18 @@ final class AdminIdentity
     public const EXPENSE_EVIDENCE = 'expense_evidence';
 
     /**
+     * The two document types that are not procurement evidence, and so appear in neither offered list.
+     *
+     * They are named here anyway. A consumer comparing a row to the string is a copy of the value with nothing binding
+     * it, and the scanner that reads these lists has to find every type somewhere. The catalogue stages its own
+     * evidence and a COD collection's receipt arrives with the collection, so neither belongs in a picker that offers
+     * procurement evidence.
+     */
+    public const CATALOG_EVIDENCE = 'catalog_product_evidence';
+
+    public const COD_COLLECTION_RECEIPT = 'cod_collection_receipt';
+
+    /**
      * Every procurement evidence type the projection can offer, in the order it reports them.
      *
      * The projection iterates this list and looks each type's grant rule up in EVIDENCE_GRANT_RULES, so a
