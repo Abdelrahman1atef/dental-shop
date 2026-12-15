@@ -289,7 +289,8 @@ if (! config('admin_identity.enabled')) {
     })->where('any', '.*');
 }
 
-// The dev login mints a session without a password, so it stays behind the test runner and nowhere else.
+// The dev login mints a session without a password, so it is registered for the test runner and nowhere else: a local
+// run has no admin dev-login route at all. The handler repeats the gate, which is what a second call site inherits.
 if (app()->environment('testing') && config('admin_identity.enabled')) {
     Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(AdminIdentityController::class)->group(function (): void {
         Route::post('auth/dev-login', 'devLogin')->name('admin.dev-login');
