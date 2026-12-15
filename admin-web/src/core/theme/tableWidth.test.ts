@@ -61,8 +61,11 @@ it("an admin table keeps its own width so its cells are not squeezed into broken
     rule.selectors.includes(".admin-table"),
   );
 
+  // The last matching rule is the one the cascade uses, so it is the one worth asserting. A later
+  // `.admin-table { min-width: auto }` would leave this declaration in the file and take the floor
+  // away, and a check that only asked whether the string appears anywhere stays green through that.
   expect(
-    tableRules.map((rule) => rule.declarations.get("min-width")),
-    "no top-level rule gives an admin table the width of its content",
-  ).toContain("max-content");
+    tableRules.at(-1)?.declarations.get("min-width"),
+    "the last .admin-table rule in the cascade does not give the table the width of its content",
+  ).toBe("max-content");
 });
