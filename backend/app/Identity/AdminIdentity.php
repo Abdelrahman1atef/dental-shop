@@ -20,6 +20,15 @@ final class AdminIdentity
     private const CATALOG_STAGE_B_READ = ['F02-API-026', 'F14-API-023', 'F14-API-024'];
 
     /**
+     * The receipt behind a cost or an expense (F11-API-006 and 008).
+     *
+     * One name for one value. The staging endpoint, the session's offered list, the write's own type check and the
+     * test that binds them all read this constant, so a rename cannot leave a consumer comparing against a string
+     * that no list declares any more.
+     */
+    public const EXPENSE_EVIDENCE = 'expense_evidence';
+
+    /**
      * Every procurement evidence type the projection can offer, in the order it reports them.
      *
      * The projection iterates this list and looks each type's grant rule up in EVIDENCE_GRANT_RULES, so a
@@ -29,7 +38,7 @@ final class AdminIdentity
     public const PROCUREMENT_EVIDENCE_TYPES = ['distributor_terms', 'quote_terms', 'quote_quality',
         'po_line_source', 'po_owner_decision', 'po_commitment', 'landed_cost_document',
         'receipt_pricing_cost', 'receipt_source_document', 'qc_inspection_record', 'lot_hold_reason',
-        'dispatch_handover', 'expense_evidence'];
+        'dispatch_handover', self::EXPENSE_EVIDENCE];
 
     /**
      * The grant behind each evidence type: `[operation, source permissions, parent operations, owner only,

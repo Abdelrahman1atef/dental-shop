@@ -47,7 +47,9 @@
     "F14-API-036",
     "F14-API-037",
     "F05-API-001",
-    "F05-API-002"
+    "F05-API-002",
+    "F11-API-005",
+    "F11-API-007"
   ],
   "purchasing_write_operations": [
     "F06-API-006",
@@ -82,7 +84,9 @@
     "F05-API-006",
     "F05-API-007",
     "F05-API-008",
-    "F05-API-009"
+    "F05-API-009",
+    "F11-API-006",
+    "F11-API-008"
   ],
   "evidence_types": [
     "distributor_terms",
@@ -96,6 +100,7 @@
     "receipt_source_document",
     "qc_inspection_record",
     "lot_hold_reason",
-    "dispatch_handover"
+    "dispatch_handover",
+    "expense_evidence"
   ]
 }

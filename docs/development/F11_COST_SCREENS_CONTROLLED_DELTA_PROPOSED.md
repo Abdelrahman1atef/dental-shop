@@ -3,16 +3,21 @@
 **Status:** proposed, implemented.
 **Authority:** the four operation rows in `docs/02_API_Design_and_Rules_APPROVED.md` (lines 539 to 542) and the API slice
 already merged (`docs/development/F11_COSTS_AND_EXPENSES_CONTROLLED_DELTA_PROPOSED.md`). This document records the
-console slice only: what the admin sees, the session projection it needs, and the one dependency it could not close.
+console slice, the session projection it needs, the receipt it had to make stageable, and the places a document-type
+name is copied.
 
 ## 1. What it adds
 
 - `admin-web/src/features/costs/`: `ShipmentCostsPanel` (list + record), `OperatingExpensesPanel` (list + record) and
-  `costsApi`, which is the typed client for the four operations.
+  `costsApi`, the typed client for the four operations.
 - `reporting_access` in `AdminIdentity::purchasingProjection`, mirrored in the `identityApi` session schema and mounted
-  in `IdentityPanel` next to the shipment read screens.
+  in `IdentityPanel` beside the shipment read screens.
 - `F11-API-005` and `007` in `PURCHASING_READ`; all four operations in `PURCHASING_SOURCE_PERMISSIONS` behind `PERM-19`
   and in the two finance lists (`PurchasingAuthorization` and the projection's own).
+- `AdminIdentity::EXPENSE_EVIDENCE`, one name for the receipt type, used by the staging endpoint's list, the session's
+  offered list, `CostController::assertEvidence` and the test that binds them.
+- `expense_evidence` in `admin-web/src/core/api/evidenceTypes.ts` and in `admin-web/src/test/adminSessionInventory.json`.
+- `docs/development/F11_COST_SCREENS_CONTROLLED_DELTA_PROPOSED.md` (this file).
 
 ## 2. Decisions
 
@@ -25,44 +30,91 @@ console slice only: what the admin sees, the session projection it needs, and th
 | The expense date defaults to and is capped at the **server's** today (`serverClock`) | The write refuses a day after today, and a laptop clock a few minutes fast would otherwise be refused at midnight. |
 | The record forms take an `evidence_id` as a number | The sibling landed-costs form does the same, and it is the shape the contract describes (`evidence_id:evidence`). |
 
+### 2.1 Who the finance-class change affects, precisely
+
+The projection skips a finance-class operation unless the session carries a live MFA proof, and
+`PurchasingAuthorization::authorize` refuses it with `MFA_REQUIRED`. That requirement is raised by the finance list **or**
+by the account: `($finance || mfa_initialized_at !== null || owner)`.
+
+So the narrowing is: a **non-owner staff account** that holds the reporting codes and has **no MFA initialized** could
+read and record costs before this change and cannot now. An **owner** session without a live proof is refused on these
+four operations exactly as it already is on `F07` and `F10`; his sign-in mints a proof, so nothing visible changes for
+him, and the panels re-prompt through `onAuthorizationFailure` on a `403`. This is a narrowing, not a widening, and it
+is pinned by `test_both_cost_operations_demand_a_current_mfa_proof`, which runs as a non-owner staff account with
+`mfa_initialized_at` null so that the requirement can only come from the list.
+
 ## 3. The receipt a cost needs, and why it was missing
 
-Both writes require a `document_evidence` row of type `expense_evidence` staged by the same admin
-(`CostController::assertEvidence`). When this branch first went up, **no route could produce one**: the type was in
-neither `ProcurementEvidenceController::TYPES` nor `AdminIdentity::PROCUREMENT_EVIDENCE_TYPES` / `EVIDENCE_GRANT_RULES`,
-and `authorizeType` had no arm for it. The record forms were complete against the contract and could not be completed
-from the console.
+Both writes require a `document_evidence` row of type `expense_evidence` **provided by the same admin**.
+`CostController::assertEvidence` compares `document_type` and `provided_by_admin_id`; it never reads
+`procurement_evidence_staging`, so a cost's receipt is a document row and **no stage has to be spent or consumed** —
+unlike `PickCommandService::assertHandoverEvidence`, which consumes the handover stage it names.
 
-That is closed here, and nothing else changed in that module:
+When this branch first went up, no route could produce that document row: the type was in neither
+`ProcurementEvidenceController::TYPES` nor `AdminIdentity::PROCUREMENT_EVIDENCE_TYPES` / `EVIDENCE_GRANT_RULES`, and
+`authorizeType` had no arm for it. The record forms were complete against the contract and could not be completed from
+the console.
+
+That is closed here, and nothing else in that module changed:
 
 - `expense_evidence` added to `ProcurementEvidenceController::TYPES`.
 - `expense_evidence` added to `AdminIdentity::PROCUREMENT_EVIDENCE_TYPES` and to `EVIDENCE_GRANT_RULES`, with a staging
-  rule only — `[F14-API-034, [PERM-19], []]`. The cost screens show the figure and the document id, never the document,
-  so `F14-API-035` and `036` are deliberately absent and the type is never offered for either.
-- One `authorizeType` arm, `'expense_evidence' => ['PERM-19']`, so staging is authorized by the same permission that
-  authorizes recording a cost.
+  rule only — `[F14-API-034, [PERM-19], []]`. No screen reads the document today, so `F14-API-035` and `036` are
+  absent and the type is never offered for either. A preview would need `036` and a parent binding in
+  `authorizeContentScope`, which is a later change with its own decision; until then the screens show the figure and
+  the document id and nothing else.
+- One `authorizeType` arm, `AdminIdentity::EXPENSE_EVIDENCE => ['PERM-19']`, so staging is authorized by the same
+  permission that authorizes recording a cost.
 - No new route, no new operation id, no contract change.
 
 **Why the gap never showed.** `F11CostExpenseMySqlTest` inserts the `document_evidence` row directly, so every API test
-passed while the console had no way to obtain that id. The assertion that catches it is now
+passed while the console had no way to obtain that id. The assertion that catches it is
 `test_the_receipt_a_cost_needs_is_a_type_the_console_can_stage`: the type the two writes demand must be a type the
 staging endpoint accepts and the session offers, and its grant rule must be staging only. The existing
 `F03StorefrontTextMySqlTest` loop (every declared type reaches authentication, not the unhandled-type 404) and
 `AdminSessionInventoryTest` (the rule table and the offered list agree, in the same order) now cover this type too,
 because both read the lists rather than naming their members.
 
-## 4. Not built
+## 4. Where a document-type name is copied, and what binds each copy
+
+A new type touches four places on the server and two on the client. Every one of them is now held by something that
+fails when it drifts:
+
+| Copy | Bound by |
+|---|---|
+| `AdminIdentity::EXPENSE_EVIDENCE` (the one constant) | `CostController::assertEvidence`, `ProcurementEvidenceController::TYPES`, `PROCUREMENT_EVIDENCE_TYPES`, and the assertions in `F11CostExpenseMySqlTest` all read it. |
+| the `EVIDENCE_GRANT_RULES` key | `AdminSessionInventoryTest::test_every_evidence_type_has_a_grant_rule_in_the_same_order` compares the keys to `PROCUREMENT_EVIDENCE_TYPES`, in order. |
+| `ProcurementEvidenceController::TYPES` | `AdminSessionInventoryTest::test_every_evidence_type_the_session_offers_is_one_the_staging_endpoint_stages`, and `F03StorefrontTextMySqlTest`'s loop over every declared type. |
+| `admin-web/src/test/adminSessionInventory.json` | `AdminSessionInventoryTest::test_the_committed_inventory_matches_the_projection` compares it to `sessionInventory()`; the file is generated by `backend/tests/Support/export_session_inventory.php`. |
+| `admin-web/src/core/api/evidenceTypes.ts` | `identity.test.ts`'s "offers only the evidence types the picker knows" asserts `knownEvidenceTypes(inventory.evidence_types)` equals the inventory, so a type the client cannot name fails there. |
+| the literal in a consumer's `document_type` comparison | this change binds the one consumer it touches; the rest are listed below and are not bound by anything. |
+
+**Still unbound, and out of this slice.** A document-type string literal is compared in production code at ten further
+call sites across seven files — `PickCommandService::assertHandoverEvidence` (and
+`ShipmentReadProjection::HANDOVER_TYPE` as a second copy in the same module), `LandedCostService` (`:68`, `:69`),
+`ReceivingCommandService` (`:91`, `:92`, `:276`, `:277`, `:524`, `:525`), `PurchaseOrderController` (`:518`, `:522`,
+`:542`, `:543`), `DistributorController` (`:239`, `:244`), `PurchaseOrderSubmissionService` (`:24`) and
+`PurchaseOrderRevisionService` (`:18`). Rename or mistype one and the gate refuses legitimate uploads, or matches the
+wrong type, and nothing goes red. Closing that class is one constant per type plus a scanner that walks `app/` for these
+literals; it is a separate slice, queued behind this one.
+
+## 5. Not built
 
 - No allocation and no tax (`DEP-013`): the screens show and record, they do not compute a share of a cost.
 - No correction action. Both records are append-only and a correction is another row, but no F11 operation exists for
   entering one, so the screen offers none rather than inventing a route.
 - No report (`F11-API-001` to `004`): their inputs are still missing, as the API delta records.
+- No document preview for a receipt: see §3.
 
-## 5. Tests
+## 6. Tests
 
-- admin-web, 18: `ShipmentCostsPanel` (9) and `OperatingExpensesPanel` (6) cover the read gate, the read-only control
-  set, the filters actually sent, the next page, the null amount, the receipt gate, the `409` duplicate and the `403`
-  revalidation; `costsApi` (3) pins the null amount, a drifted row and the idempotency key.
-- backend, 3 in `F11CostExpenseMySqlTest`: the projection's read/write split, the MFA requirement on a non-owner staff
-  account that holds the reporting codes with no MFA initialized, and the receipt type the writes need being one the
-  console can stage.
+- admin-web, 18 added: `ShipmentCostsPanel` (9) and `OperatingExpensesPanel` (6) cover the read gate, the read-only
+  control set, the filters actually sent, the next page, the null amount, the receipt gate, the `409` duplicate and the
+  `403` revalidation; `costsApi` (3) pins the null amount, a drifted row and the idempotency key. The inventory and the
+  picker list are covered by the existing `identity.test.ts` assertions named in §4.
+- backend, 3 added in `F11CostExpenseMySqlTest`: the receipt type the two writes need being one the console can stage,
+  the projection's read/write split, and the MFA requirement on a non-owner staff account holding the reporting codes
+  with no MFA initialized.
+- **The three backend tests have never been executed.** PHP and MySQL are not available in the container this branch was
+  written in, so the CI Backend job is their first run, and they are checked by name rather than by the job's colour.
+  If one fails it is fixed on this branch before merge.

@@ -204,13 +204,13 @@ final class F11CostExpenseMySqlTest extends MySqlSuiteTestCase
         // insert the document row themselves, which is why the assertion has to be about the two type lists.
         $accepted = (new \ReflectionClass(ProcurementEvidenceController::class))->getConstant('TYPES');
         self::assertIsArray($accepted);
-        self::assertContains('expense_evidence', $accepted,
+        self::assertContains(AdminIdentity::EXPENSE_EVIDENCE, $accepted,
             'F14-API-034 has to accept the receipt type, or the record form cannot be submitted.');
-        self::assertContains('expense_evidence', AdminIdentity::PROCUREMENT_EVIDENCE_TYPES,
+        self::assertContains(AdminIdentity::EXPENSE_EVIDENCE, AdminIdentity::PROCUREMENT_EVIDENCE_TYPES,
             'A type the staging endpoint accepts and the session does not offer is a type nobody can pick.');
         $rules = (new \ReflectionClass(AdminIdentity::class))->getReflectionConstant('EVIDENCE_GRANT_RULES');
         self::assertNotFalse($rules);
-        self::assertSame([['F14-API-034', ['PERM-19'], []]], $rules->getValue()['expense_evidence'],
+        self::assertSame([['F14-API-034', ['PERM-19'], []]], $rules->getValue()[AdminIdentity::EXPENSE_EVIDENCE],
             'Staging only: the cost screens show the document id, never the document, so there is no read to grant.');
     }
 

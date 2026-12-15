@@ -25,7 +25,7 @@ final class ProcurementEvidenceController
      */
     private const TYPES = ['distributor_terms', 'quote_terms', 'quote_quality', 'po_line_source', 'po_owner_decision', 'po_commitment',
         'receipt_source_document', 'qc_inspection_record', 'lot_hold_reason', 'landed_cost_document', 'payment_qr',
-        'receipt_pricing_cost', 'dispatch_handover', 'expense_evidence'];
+        'receipt_pricing_cost', 'dispatch_handover', AdminIdentity::EXPENSE_EVIDENCE];
 
     /** The two types a phone camera reads. Anything else is not a QR, whatever it is called. */
     private const QR_MIMES = ['image/png', 'image/jpeg'];
@@ -302,7 +302,7 @@ final class ProcurementEvidenceController
             // The receipt behind a cost or an expense (F11-API-006 and 008). Staged by whoever may record one, and
             // offered for staging only: the cost screens show the figure and the document id, never the document, so
             // there is no read of it to grant.
-            'expense_evidence' => ['PERM-19'],
+            AdminIdentity::EXPENSE_EVIDENCE => ['PERM-19'],
             'landed_cost_document' => $operation === 'F14-API-034'
                 ? ['PERM-F07-LANDED-COST-WRITE'] : ['PERM-F07-LANDED-COST-READ'],
             default => abort(404),
