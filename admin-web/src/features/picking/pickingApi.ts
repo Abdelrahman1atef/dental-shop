@@ -76,6 +76,13 @@ const shipment = z.strictObject({
   dispatched_at: moment.nullable(),
 });
 
+/**
+ * The two shapes the seeded read inventory decodes. They are the panel's own schemas rather than copies written for
+ * the test, so the fixture is checked against what the screen actually parses.
+ */
+export const pick = summary;
+export const pickDetail = detail;
+
 export type Pick = z.infer<typeof summary>;
 export type Shipment = z.infer<typeof shipment>;
 export type PickDetail = z.infer<typeof detail>;

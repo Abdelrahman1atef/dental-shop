@@ -723,5 +723,86 @@
             "evidence_id": "730010",
             "original_allocation_id": null
         }
+    ],
+    "picks": [
+        {
+            "id": "2",
+            "order_id": "2",
+            "status": "exception",
+            "revision": 2,
+            "created_at": "2026-12-11T14:30:00Z",
+            "packed_at": null,
+            "validated_at": null
+        },
+        {
+            "id": "1",
+            "order_id": "3",
+            "status": "packed",
+            "revision": 1,
+            "created_at": "2026-12-10T09:00:00Z",
+            "packed_at": "2026-12-11T09:00:00Z",
+            "validated_at": null
+        }
+    ],
+    "picks_detail": [
+        {
+            "id": "1",
+            "order_id": "3",
+            "status": "packed",
+            "revision": 1,
+            "created_at": "2026-12-10T09:00:00Z",
+            "packed_at": "2026-12-11T09:00:00Z",
+            "validated_at": null,
+            "lines": [
+                {
+                    "pick_pack_line_id": "730101",
+                    "reservation_id": "1",
+                    "lot_id": null,
+                    "quantity": 1,
+                    "status": "allocated",
+                    "reversed_at": null,
+                    "reversal_reason": null
+                }
+            ],
+            "exceptions": []
+        },
+        {
+            "id": "2",
+            "order_id": "2",
+            "status": "exception",
+            "revision": 2,
+            "created_at": "2026-12-11T14:30:00Z",
+            "packed_at": null,
+            "validated_at": null,
+            "lines": [
+                {
+                    "pick_pack_line_id": "730102",
+                    "reservation_id": "730120",
+                    "lot_id": null,
+                    "quantity": 3,
+                    "status": "reversed",
+                    "reversed_at": "2026-12-11T15:00:00Z",
+                    "reversal_reason": "wrong shelf, one unit short"
+                },
+                {
+                    "pick_pack_line_id": "730103",
+                    "reservation_id": "730121",
+                    "lot_id": "2",
+                    "quantity": 2,
+                    "status": "allocated",
+                    "reversed_at": null,
+                    "reversal_reason": null
+                }
+            ],
+            "exceptions": [
+                {
+                    "id": "730110",
+                    "pick_pack_line_id": "730102",
+                    "reservation_id": "730120",
+                    "reason": "wrong shelf, one unit short",
+                    "recorded_at": "2026-12-11T15:05:00Z"
+                }
+            ]
+        }
     ]
 }
