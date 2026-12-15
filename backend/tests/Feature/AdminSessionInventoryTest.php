@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Identity\AdminIdentity;
+use App\Purchasing\ProcurementEvidenceController;
 use Tests\TestCase;
 
 /**
@@ -68,7 +69,7 @@ final class AdminSessionInventoryTest extends TestCase
         // Two lists name the document types: the session projection offers them, and F14-API-034 accepts them. A type
         // in the first and not the second is offered and then refused, which is how `dispatch_handover` was found
         // after the migration added it: the console could build a handover form whose every upload answered 422.
-        $accepted = (new \ReflectionClass(\App\Purchasing\ProcurementEvidenceController::class))
+        $accepted = (new \ReflectionClass(ProcurementEvidenceController::class))
             ->getReflectionConstant('TYPES')?->getValue();
         self::assertIsArray($accepted, 'The staging endpoint must name its types for this test to mean anything.');
         self::assertSame([], array_values(array_diff(AdminIdentity::PROCUREMENT_EVIDENCE_TYPES, $accepted)),
