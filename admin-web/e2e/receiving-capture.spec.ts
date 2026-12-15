@@ -30,12 +30,21 @@ test("the receiving screen renders, at both widths", async ({ page }) => {
     page.getByRole("heading", { name: /^Receipts$|^الإيصالات$/ }),
   ).toBeVisible();
 
-  // The reads answered. This panel gives an empty list no sentence of its own, so a list with nothing in it and a
-  // successful read look identical in the DOM; the one thing a failed read adds is its notice. `:893` renders it as
-  // `{notice && <p role="status">}`, and the load path's catch calls `showError` -> `setNotice` (`:254-266`, `:302-309`),
-  // so a failed read produces exactly one status and this count fails. That is the assertion that would have caught the
-  // picking 500, and it is the one carrying the weight here.
+  // A failed read renders its notice as `{notice && <p role="status">}`, and the load path's catch calls `showError` ->
+  // `setNotice`, so a failed read produces exactly one status and this count fails. That is the assertion that would
+  // have caught the picking 500.
   await expect(page.getByRole("status")).toHaveCount(0);
+
+  // Wait for the lists to answer before the shutter. The first frame taken at this screen photographed
+  // "جارٍ التحميل…" in both boxes, because a capture fires whenever the page happens to be ready - and that is the
+  // ambiguity #278 is about: before the sentences, an empty list, a loading list and a failed list all photographed
+  // identically. Waiting for the sentence makes the frame evidence of the state it names.
+  await expect(
+    page.getByText(/Nothing has been received yet|لم يُستلم شيء بعد/),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/No receipt has been recorded yet|لم يُسجّل أي إيصال بعد/),
+  ).toBeVisible();
 
   // The ledger's form is wired: a labelled input that accepts typing, and a submit that will take the click. The
   // input is the assertion that can fail - `toBeEditable()` is false for a disabled *or* a readonly input - and it is
