@@ -47,6 +47,8 @@ final class F05DispatchConcurrencyMySqlTest extends MySqlSuiteTestCase
 
     private string $evidenceId = '';
 
+    private string $sessionHash = '';
+
     private string $orderLineId = '';
 
     private string $roleId = '';
@@ -79,7 +81,8 @@ final class F05DispatchConcurrencyMySqlTest extends MySqlSuiteTestCase
             'created_at' => $now, 'updated_at' => $now]);
         $handle = app(AdminIdentity::class)->secret();
         $csrf = app(AdminIdentity::class)->secret();
-        DB::table('admin_sessions')->insert(['handle_hash' => app(AdminIdentity::class)->digest('session', $handle),
+        $this->sessionHash = app(AdminIdentity::class)->digest('session', $handle);
+        DB::table('admin_sessions')->insert(['handle_hash' => $this->sessionHash,
             'admin_user_id' => $this->actorId, 'auth_version' => 1, 'stage' => 'active', 'issued_at' => $now,
             'last_activity_at' => $now, 'absolute_expires_at' => $now->copy()->addHours(8), 'mfa_verified_at' => $now,
             'revoked_at' => null, 'csrf_state' => Crypt::encryptString($csrf)]);
@@ -103,6 +106,9 @@ final class F05DispatchConcurrencyMySqlTest extends MySqlSuiteTestCase
                 DB::table('reservations')->where('order_id', $this->orderId)->delete();
                 DB::table('order_lines')->where('order_id', $this->orderId)->delete();
                 DB::table('orders')->where('id', $this->orderId)->delete();
+                // The stage references the document, and the fixture now stages it: the stage goes first or the
+                // foreign key refuses the delete.
+                DB::table('procurement_evidence_staging')->where('evidence_id', $this->evidenceId)->delete();
                 DB::table('document_evidence')->where('id', $this->evidenceId)->delete();
                 DB::table('stock_balances')->where('id', $this->balanceId)->delete();
                 DB::table('skus')->where('id', $this->skuId)->delete();
@@ -289,5 +295,11 @@ final class F05DispatchConcurrencyMySqlTest extends MySqlSuiteTestCase
             'provided_by_admin_id' => $this->actorId, 'provided_by_customer_id' => null, 'source_label' => 'synthetic']);
         $this->evidenceId = (string) DB::table('document_evidence')->where('provided_by_admin_id', $this->actorId)
             ->orderByDesc('id')->value('id');
+        // The handover document is staged in this session: F05-API-009 now requires the stage and consumes it, so a
+        // document row on its own is what a finished handover leaves behind, not something to dispatch with.
+        DB::table('procurement_evidence_staging')->insert(['created_at' => $now, 'evidence_id' => $this->evidenceId,
+            'handle_hash' => hash('sha256', 'handle-'.$this->evidenceId, true), 'actor_admin_id' => $this->actorId,
+            'session_binding' => $this->sessionHash, 'document_type' => 'dispatch_handover',
+            'expires_at' => $now->copy()->addHour(), 'state' => 'staged', 'consumed_at' => null]);
     }
 }

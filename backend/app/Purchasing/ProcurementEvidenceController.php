@@ -16,8 +16,16 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class ProcurementEvidenceController
 {
+    /**
+     * The document types this endpoint stages, and the second list of types in the system.
+     *
+     * `AdminIdentity::PROCUREMENT_EVIDENCE_TYPES` is what the session offers a picker; this is what the endpoint
+     * accepts. A type in the first and not the second is offered and then refused, which is a form nobody can submit,
+     * so `F05PickGrantMySqlTest` asserts the offered list is a subset of this one.
+     */
     private const TYPES = ['distributor_terms', 'quote_terms', 'quote_quality', 'po_line_source', 'po_owner_decision', 'po_commitment',
-        'receipt_source_document', 'qc_inspection_record', 'lot_hold_reason', 'landed_cost_document', 'payment_qr', 'receipt_pricing_cost'];
+        'receipt_source_document', 'qc_inspection_record', 'lot_hold_reason', 'landed_cost_document', 'payment_qr',
+        'receipt_pricing_cost', 'dispatch_handover'];
 
     /** The two types a phone camera reads. Anything else is not a QR, whatever it is called. */
     private const QR_MIMES = ['image/png', 'image/jpeg'];
@@ -286,6 +294,11 @@ final class ProcurementEvidenceController
             'po_owner_decision' => ['PERM-07'],
             'po_commitment' => ['PERM-06', 'PERM-07'],
             'receipt_source_document','qc_inspection_record','lot_hold_reason' => $this->f06EvidencePermissions($operation, $type),
+            // The handover document F05-API-009 requires, staged and read back by the admin who may dispatch. Without
+            // this arm the type reaches the `default` below and every upload of it answers 404, which is the state
+            // `test_every_declared_upload_type_reaches_authentication_not_the_default_refusal` exists to catch: a type
+            // in TYPES and not in this match is offered and then refused as though it were not a type at all.
+            'dispatch_handover' => ['PERM-F05-PICK-WRITE'],
             'landed_cost_document' => $operation === 'F14-API-034'
                 ? ['PERM-F07-LANDED-COST-WRITE'] : ['PERM-F07-LANDED-COST-READ'],
             default => abort(404),
@@ -320,6 +333,12 @@ final class ProcurementEvidenceController
             'po_owner_decision' => ['PERM-07'],
             'po_commitment' => ['PERM-06', 'PERM-07'],
             'receipt_source_document', 'qc_inspection_record', 'lot_hold_reason' => ['PERM-F06-EVIDENCE-READ', 'PERM-08'],
+            // `dispatch_handover` is deliberately absent. Reading a handover document back needs a parent binding, and
+            // its parent is the shipment that names it, which `parentReadOperation` and `boundParent` do not define:
+            // they would fall to the quote-read default and a binding that does not exist. F14-API-036 is therefore not
+            // offered for the type either (see `EVIDENCE_GRANT_RULES`), and this arm stays missing on purpose until
+            // the shipment binding is written. Adding one without the other puts a type in the session's read list
+            // that answers 404 here.
             default => abort(404),
         };
         $ownerOnly = $type === 'po_owner_decision';

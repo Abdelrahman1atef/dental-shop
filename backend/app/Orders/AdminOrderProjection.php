@@ -91,6 +91,11 @@ final class AdminOrderProjection
     public static function detail(object $row): array
     {
         $holds = DB::table('reservations')->where('order_id', $row->id)->orderBy('id')->get();
+        // The pick, because dispatch needs to know more than the order's own state: an order is `packed` from the pack
+        // move, and F05-API-009 refuses until its pick is `validated`. Without this the screen could only infer the
+        // pick's state from the order's and offer a handover the server would refuse. Additive, and detail-only: the
+        // list projection is untouched, and an order with no pick carries null rather than a missing key.
+        $pick = DB::table('picks')->where('order_id', $row->id)->first();
 
         return self::order($row) + ['reservations' => $holds->map(static fn (object $hold): array => [
             'id' => (string) $hold->id,
@@ -100,7 +105,8 @@ final class AdminOrderProjection
             'quantity' => (int) $hold->quantity,
             'status' => (string) $hold->status,
             'expires_at' => self::moment($hold->expires_at),
-        ])->all()];
+        ])->all(),
+            'pick' => $pick === null ? null : ['id' => (string) $pick->id, 'status' => (string) $pick->status]];
     }
 
     public static function etag(object $row): string

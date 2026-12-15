@@ -5,6 +5,7 @@ namespace App\Picking;
 use App\Idempotency\IdempotencyGuard;
 use App\Orders\AdminOrderProjection;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -397,18 +398,20 @@ final class PickCommandService
      * @param  array{order_id: string, carrier_code: string, carrier_reference: string, handover_at: string, evidence_id: string}  $input
      * @return array{body: array, status: int, etag: string, result_id: string}
      */
-    public function dispatch(array $input, string $etag, string $key, string $actorId, string $requestId): array
+    public function dispatch(array $input, string $etag, string $key, string $actorId, string $requestId,
+        string $sessionHandle): array
     {
         return app(IdempotencyGuard::class)->run('admin:'.$actorId, 'F05-API-009', $key,
             ['input' => $input, 'etag' => $etag], 'shipment',
-            fn (): array => $this->writeDispatch($input, $etag, $actorId, $requestId));
+            fn (): array => $this->writeDispatch($input, $etag, $actorId, $requestId, $sessionHandle));
     }
 
     /**
      * @param  array{order_id: string, carrier_code: string, carrier_reference: string, handover_at: string, evidence_id: string}  $input
      * @return array{body: array, status: int, etag: string, result_id: string}
      */
-    private function writeDispatch(array $input, string $etag, string $actorId, string $requestId): array
+    private function writeDispatch(array $input, string $etag, string $actorId, string $requestId,
+        string $sessionHandle): array
     {
         $order = DB::table('orders')->where('id', $input['order_id'])->lockForUpdate()->first();
         abort_unless($order, 404);
@@ -424,7 +427,9 @@ final class PickCommandService
         if ($pick === null || (string) $pick->status !== 'validated') {
             $this->error(409, 'INVALID_STATE_TRANSITION');
         }
-        $this->assertHandoverEvidence($input['evidence_id'], $actorId);
+        // The document has to be staged in this session by this admin, and the stage is consumed by the shipment below:
+        // an evidence row on its own is what an earlier handover leaves behind, and one paper cannot back two parcels.
+        $stageId = $this->assertHandoverEvidence($input['evidence_id'], $actorId, $sessionHandle);
 
         $reservations = DB::table('reservations')->where('order_id', $order->id)->orderBy('id')->lockForUpdate()->get();
         if ($reservations->isEmpty()) {
@@ -454,6 +459,8 @@ final class PickCommandService
             'handover_at' => $input['handover_at'], 'evidence_id' => $input['evidence_id'],
             'dispatched_by' => $actorId, 'operation_key' => 'F05-009:'.$order->id]);
         $shipmentId = (string) DB::scalar('SELECT CAST(LAST_INSERT_ID() AS CHAR)');
+        DB::table('procurement_evidence_staging')->where('id', $stageId)->where('state', 'staged')
+            ->update(['state' => 'consumed', 'consumed_at' => now()]);
 
         foreach ($reservations as $reservation) {
             $this->consume($reservation, $balances, $shipmentId, $actorId);
@@ -557,13 +564,28 @@ final class PickCommandService
      * have been staged by this admin, and it must still be there. A product photo that happens to have an id would
      * otherwise be attachable as proof of a handover that never happened.
      */
-    private function assertHandoverEvidence(string $evidenceId, string $actorId): void
+    private function assertHandoverEvidence(string $evidenceId, string $actorId, string $sessionHandle): string
     {
         $evidence = DB::table('document_evidence')->where('id', $evidenceId)->first();
         if ($evidence === null || (string) $evidence->document_type !== 'dispatch_handover'
             || (string) $evidence->provided_by_admin_id !== $actorId) {
             $this->error(422, 'VALIDATION_ERROR');
         }
+        // And it has to be staged, in this session, by this admin, and not yet spent. Without the stage a document row
+        // is enough, and a row is exactly what a finished handover leaves behind: the same paper would back every
+        // shipment from then on. The stage is locked here, before the business roots below, and consumed once the
+        // shipment exists.
+        $stage = DB::table('procurement_evidence_staging')->where('evidence_id', $evidenceId)
+            ->orderBy('id')->lockForUpdate()->first();
+        if ($stage === null || (string) $stage->document_type !== 'dispatch_handover'
+            || (string) $stage->state !== 'staged'
+            || (string) $stage->actor_admin_id !== $actorId
+            || ! hash_equals((string) $stage->session_binding, $sessionHandle)
+            || ! Carbon::parse($stage->expires_at)->gt(now())) {
+            $this->error(422, 'VALIDATION_ERROR');
+        }
+
+        return (string) $stage->id;
     }
 
     /**

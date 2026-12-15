@@ -56,7 +56,26 @@ const detail = summary.extend({
   exceptions: z.array(exception).max(200),
 });
 
+/**
+ * The one shipment row F05-API-009 answers with (`App\Picking\ShipmentProjection`).
+ *
+ * The carrier fields and the handover moment are what the record exists for: they are the shop's only evidence that the
+ * box left with somebody, so the answer carries them rather than an id the caller has to resolve. The order itself is
+ * not in the answer, because the command moved it and the screen re-reads it.
+ */
+const shipment = z.strictObject({
+  id,
+  order_id: id,
+  carrier_code: z.string().min(1).max(60),
+  carrier_reference: z.string().min(1).max(150),
+  handover_at: moment.nullable(),
+  evidence_id: id,
+  dispatched_by: id,
+  dispatched_at: moment.nullable(),
+});
+
 export type Pick = z.infer<typeof summary>;
+export type Shipment = z.infer<typeof shipment>;
 export type PickDetail = z.infer<typeof detail>;
 export type PickStatus = (typeof pickStatuses)[number];
 
@@ -197,4 +216,40 @@ export const pickingApi = {
       ifMatch,
       idempotencyKey: key,
     }),
+  /**
+   * F05-API-009: hand the order over. The path is the order's because the order is what the command locks and moves,
+   * and the precondition is the *order's* tag rather than the pick's: a handover against a stale read could consume
+   * holds the buyer has since cancelled.
+   *
+   * The handover document is required by the contract and by this client: the server refuses an id that is not a
+   * `dispatch_handover` staged by this admin, so a form that could send anything else would be offering a 422.
+   */
+  dispatch: (
+    orderId: string,
+    input: {
+      carrier_code: string;
+      carrier_reference: string;
+      handover_at: string;
+      evidence_id: string;
+    },
+    ifMatch: string,
+    key: string,
+  ) =>
+    api.mutate(
+      "POST",
+      `/admin/orders/${id.parse(orderId)}/dispatch`,
+      success(shipment),
+      {
+        body: z
+          .strictObject({
+            carrier_code: z.string().trim().min(1).max(60),
+            carrier_reference: z.string().trim().min(1).max(150),
+            handover_at: moment,
+            evidence_id: id,
+          })
+          .parse(input),
+        ifMatch,
+        idempotencyKey: key,
+      },
+    ),
 };

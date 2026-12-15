@@ -95,6 +95,7 @@
     "receipt_pricing_cost",
     "receipt_source_document",
     "qc_inspection_record",
-    "lot_hold_reason"
+    "lot_hold_reason",
+    "dispatch_handover"
   ]
 }

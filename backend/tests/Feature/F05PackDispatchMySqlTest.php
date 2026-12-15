@@ -5,8 +5,10 @@ namespace Tests\Feature;
 use App\Identity\AdminIdentity;
 use App\Inventory\StockReservationService;
 use App\Picking\PickCommandService;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
@@ -99,9 +101,11 @@ final class F05PackDispatchMySqlTest extends MySqlSuiteTestCase
         [$pickId, $orderTag] = $this->packedAndValidated($orderId, $reservationId, $orderVersion);
         $before = (int) DB::table('stock_balances')->where('sku_id', DB::table('reservations')->where('id', $reservationId)->value('sku_id'))->value('released_qty');
 
+        $session = $this->adminSession($this->ownerId);
         $result = app(PickCommandService::class)->dispatch(['order_id' => $orderId, 'carrier_code' => 'aramex',
             'carrier_reference' => 'AWB-1', 'handover_at' => now()->subMinute()->format('Y-m-d H:i:s.u'),
-            'evidence_id' => $this->evidence($this->ownerId)], $orderTag, (string) Str::uuid(), $this->ownerId, '');
+            'evidence_id' => $this->staged($this->ownerId, $session)], $orderTag, (string) Str::uuid(), $this->ownerId,
+            '', $session);
 
         self::assertSame(200, $result['status']);
         self::assertSame('aramex', $result['body']['data']['carrier_code']);
@@ -124,9 +128,11 @@ final class F05PackDispatchMySqlTest extends MySqlSuiteTestCase
         // would refuse the most ordinary handover there is.
         DB::table('reservations')->where('id', $reservationId)->update(['expires_at' => now()->subMinutes(5)]);
 
+        $session = $this->adminSession($this->ownerId);
         $result = app(PickCommandService::class)->dispatch(['order_id' => $orderId, 'carrier_code' => 'aramex',
             'carrier_reference' => 'AWB-2', 'handover_at' => now()->subMinute()->format('Y-m-d H:i:s.u'),
-            'evidence_id' => $this->evidence($this->ownerId)], $orderTag, (string) Str::uuid(), $this->ownerId, '');
+            'evidence_id' => $this->staged($this->ownerId, $session)], $orderTag, (string) Str::uuid(), $this->ownerId,
+            '', $session);
 
         self::assertSame(200, $result['status']);
         self::assertSame('consumed', DB::table('reservations')->where('id', $reservationId)->value('status'));
@@ -137,11 +143,13 @@ final class F05PackDispatchMySqlTest extends MySqlSuiteTestCase
         [$orderId, $reservationId, $orderVersion] = $this->order(3);
         [, $orderTag] = $this->packedAndValidated($orderId, $reservationId, $orderVersion);
         app(StockReservationService::class)->release($orderId);
+        $session = $this->adminSession($this->ownerId);
 
         try {
             app(PickCommandService::class)->dispatch(['order_id' => $orderId, 'carrier_code' => 'aramex',
                 'carrier_reference' => 'AWB-3', 'handover_at' => now()->subMinute()->format('Y-m-d H:i:s.u'),
-                'evidence_id' => $this->evidence($this->ownerId)], $orderTag, (string) Str::uuid(), $this->ownerId, '');
+                'evidence_id' => $this->staged($this->ownerId, $session)], $orderTag, (string) Str::uuid(),
+                $this->ownerId, '', $session);
             self::fail('A released hold must not be consumed.');
         } catch (HttpResponseException|HttpExceptionInterface $refusal) {
             self::assertInstanceOf(HttpResponseException::class, $refusal);
@@ -161,10 +169,13 @@ final class F05PackDispatchMySqlTest extends MySqlSuiteTestCase
         $balanceBefore = (int) DB::table('stock_balances')->where('sku_id',
             DB::table('reservations')->where('id', $reservationId)->value('sku_id'))->value('released_qty');
 
+        $session = $this->adminSession($this->ownerId);
+
         try {
             app(PickCommandService::class)->dispatch(['order_id' => $orderId, 'carrier_code' => 'aramex',
                 'carrier_reference' => 'AWB-PART', 'handover_at' => now()->subMinute()->format('Y-m-d H:i:s.u'),
-                'evidence_id' => $this->evidence($this->ownerId)], $orderTag, (string) Str::uuid(), $this->ownerId, '');
+                'evidence_id' => $this->staged($this->ownerId, $session)], $orderTag, (string) Str::uuid(),
+                $this->ownerId, '', $session);
             self::fail('A handover that carries less than the order must be refused.');
         } catch (HttpResponseException|HttpExceptionInterface $refusal) {
             self::assertInstanceOf(HttpResponseException::class, $refusal);
@@ -189,11 +200,13 @@ final class F05PackDispatchMySqlTest extends MySqlSuiteTestCase
             'original_name' => 'photo.png', 'provided_by_admin_id' => $this->ownerId, 'provided_by_customer_id' => null,
             'source_label' => 'synthetic']);
 
+        $session = $this->adminSession($this->ownerId);
+
         foreach ([$photo, '999999999'] as $bad) {
             try {
                 app(PickCommandService::class)->dispatch(['order_id' => $orderId, 'carrier_code' => 'aramex',
                     'carrier_reference' => 'AWB-NOEV', 'handover_at' => now()->subMinute()->format('Y-m-d H:i:s.u'),
-                    'evidence_id' => $bad], $orderTag, (string) Str::uuid(), $this->ownerId, '');
+                    'evidence_id' => $bad], $orderTag, (string) Str::uuid(), $this->ownerId, '', $session);
                 self::fail('Dispatch must not accept '.$bad.' as handover evidence.');
             } catch (HttpResponseException|HttpExceptionInterface $refusal) {
                 self::assertInstanceOf(HttpResponseException::class, $refusal);
@@ -204,6 +217,108 @@ final class F05PackDispatchMySqlTest extends MySqlSuiteTestCase
         self::assertSame(0, DB::table('shipments')->count());
         self::assertSame(0, DB::table('stock_movements')->count());
         self::assertSame('held', DB::table('reservations')->where('id', $reservationId)->value('status'));
+    }
+
+    public function test_a_handover_document_that_was_never_staged_is_refused(): void
+    {
+        [$orderId, $reservationId, $orderVersion] = $this->order(3);
+        [, $orderTag] = $this->packedAndValidated($orderId, $reservationId, $orderVersion);
+        $session = $this->adminSession($this->ownerId);
+        // A document row with no stage behind it: nothing records that a person chose this paper in this session, and
+        // the row alone is what a previous handover would have left behind.
+        $documentOnly = $this->evidence($this->ownerId);
+
+        try {
+            app(PickCommandService::class)->dispatch(['order_id' => $orderId, 'carrier_code' => 'aramex',
+                'carrier_reference' => 'AWB-NOSTAGE', 'handover_at' => now()->subMinute()->format('Y-m-d H:i:s.u'),
+                'evidence_id' => $documentOnly], $orderTag, (string) Str::uuid(), $this->ownerId, '', $session);
+            self::fail('A handover document with no live stage must not record a shipment.');
+        } catch (HttpResponseException|HttpExceptionInterface $refusal) {
+            self::assertInstanceOf(HttpResponseException::class, $refusal);
+            self::assertSame(422, $refusal->getResponse()->getStatusCode());
+            self::assertSame('VALIDATION_ERROR', $refusal->getResponse()->getData(true)['code'] ?? null);
+        }
+        self::assertSame(0, DB::table('shipments')->count());
+        self::assertSame('packed', DB::table('orders')->where('id', $orderId)->value('order_state'));
+    }
+
+    public function test_one_handover_document_cannot_back_a_second_shipment(): void
+    {
+        $session = $this->adminSession($this->ownerId);
+        [$firstOrder, $firstReservation, $firstVersion] = $this->order(3);
+        [, $firstTag] = $this->packedAndValidated($firstOrder, $firstReservation, $firstVersion);
+        $evidence = $this->staged($this->ownerId, $session);
+
+        $first = app(PickCommandService::class)->dispatch(['order_id' => $firstOrder, 'carrier_code' => 'aramex',
+            'carrier_reference' => 'AWB-ONE', 'handover_at' => now()->subMinute()->format('Y-m-d H:i:s.u'),
+            'evidence_id' => $evidence], $firstTag, (string) Str::uuid(), $this->ownerId, '', $session);
+        self::assertSame(200, $first['status']);
+        self::assertSame('consumed',
+            DB::table('procurement_evidence_staging')->where('evidence_id', $evidence)->value('state'),
+            'The stage has to be consumed by the handover that used it, or the same paper backs every shipment.');
+
+        [$secondOrder, $secondReservation, $secondVersion] = $this->order(3);
+        [, $secondTag] = $this->packedAndValidated($secondOrder, $secondReservation, $secondVersion);
+        try {
+            app(PickCommandService::class)->dispatch(['order_id' => $secondOrder, 'carrier_code' => 'aramex',
+                'carrier_reference' => 'AWB-TWO', 'handover_at' => now()->subMinute()->format('Y-m-d H:i:s.u'),
+                'evidence_id' => $evidence], $secondTag, (string) Str::uuid(), $this->ownerId, '', $session);
+            self::fail('A consumed handover document must not back a second shipment.');
+        } catch (HttpResponseException|HttpExceptionInterface $refusal) {
+            self::assertInstanceOf(HttpResponseException::class, $refusal);
+            self::assertSame(422, $refusal->getResponse()->getStatusCode());
+        }
+        self::assertSame(1, DB::table('shipments')->count());
+        self::assertSame('packed', DB::table('orders')->where('id', $secondOrder)->value('order_state'));
+    }
+
+    public function test_the_schema_refuses_two_shipments_on_one_handover_document(): void
+    {
+        // The layer under the command: a future consumer that forgets the stage check still cannot point two shipments
+        // at one document, which is the shape the evidence table's other consumers already have.
+        [$firstOrder] = $this->order(1);
+        [$secondOrder] = $this->order(1);
+        $evidence = $this->evidence($this->ownerId);
+        $row = ['created_at' => now(), 'carrier_code' => 'aramex', 'carrier_reference' => 'AWB-UNIQUE',
+            'handover_at' => now(), 'evidence_id' => $evidence, 'dispatched_by' => $this->ownerId];
+        DB::table('shipments')->insert($row + ['order_id' => $firstOrder, 'operation_key' => 'F05-009:'.$firstOrder]);
+
+        try {
+            DB::table('shipments')->insert($row + ['order_id' => $secondOrder, 'operation_key' => 'F05-009:'.$secondOrder]);
+            self::fail('Two shipments on one handover document must be refused by the schema.');
+        } catch (QueryException $refusal) {
+            self::assertStringContainsString('shipments_evidence_id_unique', (string) $refusal->getMessage());
+        }
+    }
+
+    /**
+     * The handle hash of a live session for this admin, as `admin_sessions` stores it.
+     *
+     * Named `adminSession` rather than `session`: Laravel's TestCase already has a public `session()`, and a private
+     * method of that name is a fatal error at class load, which is how CI refused the previous commit.
+     */
+    private function adminSession(string $adminId): string
+    {
+        $handle = app(AdminIdentity::class)->secret();
+        $hash = app(AdminIdentity::class)->digest('session', $handle);
+        DB::table('admin_sessions')->insert(['handle_hash' => $hash, 'admin_user_id' => $adminId,
+            'auth_version' => 1, 'stage' => 'active', 'issued_at' => now(), 'last_activity_at' => now(),
+            'absolute_expires_at' => now()->addHours(8), 'mfa_verified_at' => now(), 'revoked_at' => null,
+            'csrf_state' => Crypt::encryptString(app(AdminIdentity::class)->secret())]);
+
+        return $hash;
+    }
+
+    /** A handover document with the live stage F14-API-034 leaves behind. */
+    private function staged(string $adminId, string $sessionBinding): string
+    {
+        $id = $this->evidence($adminId);
+        DB::table('procurement_evidence_staging')->insert(['created_at' => now(), 'evidence_id' => $id,
+            'handle_hash' => hash('sha256', 'handle-'.$id, true), 'actor_admin_id' => $adminId,
+            'session_binding' => $sessionBinding, 'document_type' => 'dispatch_handover',
+            'expires_at' => now()->addHour(), 'state' => 'staged', 'consumed_at' => null]);
+
+        return $id;
     }
 
     /** @return array{0: string, 1: string} the pick id and the order's current tag */

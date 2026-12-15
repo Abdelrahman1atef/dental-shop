@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Identity\AdminIdentity;
+use App\Purchasing\ProcurementEvidenceController;
 use Tests\TestCase;
 
 /**
@@ -61,6 +62,18 @@ final class AdminSessionInventoryTest extends TestCase
         // The projection iterates the type list and looks each rule up, so the two must agree in both
         // directions: a type without a rule is never offered, and a rule without a type is never read.
         self::assertSame(AdminIdentity::PROCUREMENT_EVIDENCE_TYPES, array_keys($rules->getValue()));
+    }
+
+    public function test_every_evidence_type_the_session_offers_is_one_the_staging_endpoint_stages(): void
+    {
+        // Two lists name the document types: the session projection offers them, and F14-API-034 accepts them. A type
+        // in the first and not the second is offered and then refused, which is how `dispatch_handover` was found
+        // after the migration added it: the console could build a handover form whose every upload answered 422.
+        $accepted = (new \ReflectionClass(ProcurementEvidenceController::class))
+            ->getReflectionConstant('TYPES')?->getValue();
+        self::assertIsArray($accepted, 'The staging endpoint must name its types for this test to mean anything.');
+        self::assertSame([], array_values(array_diff(AdminIdentity::PROCUREMENT_EVIDENCE_TYPES, $accepted)),
+            'a type the session offers has to be a type the staging endpoint accepts, or the picker builds a form it cannot submit');
     }
 
     public function test_no_operation_is_both_a_read_and_a_write(): void

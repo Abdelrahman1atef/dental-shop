@@ -28,7 +28,8 @@ final class AdminIdentity
      */
     public const PROCUREMENT_EVIDENCE_TYPES = ['distributor_terms', 'quote_terms', 'quote_quality',
         'po_line_source', 'po_owner_decision', 'po_commitment', 'landed_cost_document',
-        'receipt_pricing_cost', 'receipt_source_document', 'qc_inspection_record', 'lot_hold_reason'];
+        'receipt_pricing_cost', 'receipt_source_document', 'qc_inspection_record', 'lot_hold_reason',
+        'dispatch_handover'];
 
     /**
      * The grant behind each evidence type: `[operation, source permissions, parent operations, owner only,
@@ -92,6 +93,17 @@ final class AdminIdentity
         'lot_hold_reason' => [
             ['F14-API-034', ['PERM-F06-EVIDENCE-STAGE', 'PERM-09'], ['F06-API-008'], false, true],
             ['F14-API-035', ['PERM-F06-EVIDENCE-READ', 'PERM-08'], ['F06-API-002'], false, true],
+        ],
+        // The handover document F05-API-009 requires. Its source permission is the pick write permission, so the type
+        // is offered to exactly the admins who can dispatch an order and to nobody else.
+        // It sits here, after `lot_hold_reason`, because the projection reads this table in the order
+        // PROCUREMENT_EVIDENCE_TYPES names and AdminSessionInventoryTest asserts the two orders agree.
+        // Staged and read back, and no content rule: reading the bytes (036) needs a parent binding, and a handover
+        // document's parent is the shipment that names it, which `parentReadOperation` and `boundParent` do not define
+        // yet. Offering 036 here would put a type in the session's read list that the endpoint answers 404 for.
+        'dispatch_handover' => [
+            ['F14-API-034', ['PERM-F05-PICK-WRITE'], []],
+            ['F14-API-035', ['PERM-F05-PICK-WRITE'], []],
         ],
     ];
 

@@ -105,6 +105,40 @@ final class F05PickGrantMySqlTest extends MySqlSuiteTestCase
         self::assertSame(1, DB::table('audit_events')->where('event_type', 'picking.command_grants_removed')->count());
     }
 
+    public function test_the_handover_evidence_type_is_offered_to_the_dispatch_grant_and_to_nobody_else(): void
+    {
+        // A role carrying the staging operations and the pick write: the type is offered to stage and to read back
+        // the staging metadata. It is not offered for the content read, because that read needs a parent binding this
+        // type does not have yet, and offering it would list a type the endpoint answers 404 for.
+        $this->login(['PERM-F05-PICK-WRITE', 'F05-API-009', 'F14-API-034', 'F14-API-035', 'F14-API-036']);
+        $granted = $this->exchange('GET', self::BASE.'/me')->assertOk();
+        foreach (['F14-API-034', 'F14-API-035'] as $operation) {
+            self::assertContains('dispatch_handover',
+                $granted->json('data.purchasing_access.procurement_evidence_types.'.$operation), $operation);
+        }
+        self::assertNotContains('dispatch_handover',
+            $granted->json('data.purchasing_access.procurement_evidence_types.F14-API-036'));
+
+        // The same role without the pick write: the operations are held and the type is still withheld, which is the
+        // widening this rule was written not to make. The role is the one thing that changed.
+        $this->login(['F05-API-009', 'F14-API-034', 'F14-API-035', 'F14-API-036']);
+        $without = $this->exchange('GET', self::BASE.'/me')->assertOk();
+        foreach (['F14-API-034', 'F14-API-035'] as $operation) {
+            self::assertNotContains('dispatch_handover',
+                $without->json('data.purchasing_access.procurement_evidence_types.'.$operation), $operation);
+        }
+
+        // The owner, from bootstrap: staging only. He holds F14-API-034 through OWNER_RECEIPT_INTAKE and holds
+        // neither 035 nor 036 for any evidence type, so 034 is the whole claim here. Reading a handover document
+        // back needs a role that carries 036, exactly as reading any other document back does.
+        $this->login([], true);
+        $owner = $this->exchange('GET', self::BASE.'/me')->assertOk();
+        self::assertContains('dispatch_handover',
+            $owner->json('data.purchasing_access.procurement_evidence_types.F14-API-034'));
+        self::assertNotContains('dispatch_handover',
+            $owner->json('data.purchasing_access.procurement_evidence_types.F14-API-035'));
+    }
+
     public function test_a_staff_account_without_the_write_code_is_refused_by_the_endpoint(): void
     {
         // The read code and the read operation, and nothing that lets it create a pick: the endpoint carries the

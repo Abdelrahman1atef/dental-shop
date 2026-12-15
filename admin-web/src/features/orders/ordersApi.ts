@@ -128,14 +128,26 @@ const adminOrder = z.strictObject({
  * The detail carries the holds; the list does not, and the two are separate
  * schemas so a field the list never sends cannot be read as missing there.
  */
+/**
+ * The pick this order has, as F04-API-011 now returns it (DR-F04-ORDER-PICK-STATUS-001). Dispatch needs the pick's
+ * status, not the order's: an order is `packed` before validation, and F05-API-009 refuses until the pick is
+ * `validated`.
+ */
+const pick = z.strictObject({
+  id,
+  status: z.enum(["picking", "exception", "packed", "validated"]),
+});
+
 const adminOrderDetail = adminOrder.extend({
   reservations: z.array(reservation).max(200),
+  pick: pick.nullable(),
 });
 const order = z.strictObject({ ...orderFields, address });
 
 export type AdminOrder = z.infer<typeof adminOrder>;
 export type AdminOrderDetail = z.infer<typeof adminOrderDetail>;
 export type Reservation = z.infer<typeof reservation>;
+export type OrderPick = z.infer<typeof pick>;
 export type Order = z.infer<typeof order>;
 export type OrderLine = z.infer<typeof line>;
 export type OrderAddress = z.infer<typeof address>;
