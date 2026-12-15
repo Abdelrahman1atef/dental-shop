@@ -284,7 +284,10 @@ final class AdminIdentity
         'F07-API-001', 'F07-API-002', 'F07-API-006', 'F07-API-007', 'F07-API-009',
         'F07-API-010', 'F07-API-011', 'F07-API-018', 'F10-API-008', 'F10-API-009',
         'F14-API-016', 'F14-API-017', 'F14-API-035', 'F14-API-036', 'F14-API-037',
-        'F05-API-001', 'F05-API-002'];
+        'F05-API-001', 'F05-API-002',
+        // The two cost lists. A read that is missing here lands in the write
+        // branch below and the panel is offered a record button instead of a list.
+        'F11-API-005', 'F11-API-007'];
 
     /** Owner disposition 2026-12-11 defers F06-API-008, so it is granted but never projected. */
     private const PURCHASING_SKIPPED = ['F06-API-008'];
@@ -352,6 +355,10 @@ final class AdminIdentity
         'F05-API-007' => ['PERM-F05-PICK-WRITE'],
         'F05-API-008' => ['PERM-F05-PICK-WRITE'],
         'F05-API-009' => ['PERM-F05-PICK-WRITE'],
+        'F11-API-005' => ['PERM-19'],
+        'F11-API-006' => ['PERM-19'],
+        'F11-API-007' => ['PERM-19'],
+        'F11-API-008' => ['PERM-19'],
     ];
 
     public const COOKIE = '__Host-dental-admin';
@@ -617,6 +624,7 @@ final class AdminIdentity
                     'F07-API-010', 'F07-API-011', 'F07-API-012', 'F07-API-013', 'F07-API-014',
                     'F07-API-015', 'F07-API-016', 'F07-API-017', 'F07-API-018', 'F07-API-019',
                     'F10-API-008', 'F10-API-009', 'F10-API-010', 'F10-API-011',
+                    'F11-API-005', 'F11-API-006', 'F11-API-007', 'F11-API-008',
                     'F14-API-016', 'F14-API-017', 'F14-API-034', 'F14-API-035', 'F14-API-036'], true);
                 if ($financeClass && ! $mfaValid) {
                     continue;
@@ -688,6 +696,14 @@ final class AdminIdentity
             'tax_setting_access' => [
                 'read_operations' => array_values(array_intersect($read, ['F14-API-037'])),
                 'write_operations' => array_values(array_intersect($write, ['F14-API-038'])),
+            ],
+            // The two cost screens read and record what the shop spent. The
+            // four report reads (F11-API-001 to 004) are not here because they
+            // are not built: a key for a screen that does not exist is an
+            // invitation to build one behind a permission nobody granted.
+            'reporting_access' => [
+                'read_operations' => array_values(array_intersect($read, ['F11-API-005', 'F11-API-007'])),
+                'write_operations' => array_values(array_intersect($write, ['F11-API-006', 'F11-API-008'])),
             ]];
     }
 
