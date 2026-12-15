@@ -7,27 +7,29 @@ repository already, on a branch whose only change was a byte in `admin-web/` whi
 `CI Backend` for the answer.
 
 This table is the source of truth for the filters, and `scripts/architecture/test_ci_trigger_paths.py`
-fails when a workflow's `paths` and its row here disagree, naming the line in this file to update. Change
-one, change the other in the same pull request. The one file the check leaves alone is `ci.yml`, for the
-reason below.
+fails when a workflow's `paths`, `branches` or a row here disagree, naming the line in this file to update.
+Change one, change the other in the same pull request. The one file the check leaves alone is `ci.yml`, for
+the reason below.
 
-| Workflow | Event | Paths |
-| --- | --- | --- |
-| ci-backend.yml | push | `backend/**`, `docs/**`, `compose.foundation.yml`, `.github/workflows/ci-backend.yml` |
-| ci-backend.yml | pull_request | `backend/**`, `docs/**`, `compose.foundation.yml`, `.github/workflows/ci-backend.yml` |
-| ci-admin-web.yml | push | `admin-web/**`, `tools/architecture/**`, `scripts/architecture/check_conflict_markers.sh`, `.github/workflows/ci-admin-web.yml` |
-| ci-admin-web.yml | pull_request | `admin-web/**`, `tools/architecture/**`, `scripts/architecture/check_conflict_markers.sh`, `.github/workflows/ci-admin-web.yml` |
-| ci-customer-web.yml | push | `customer-web/**`, `tools/architecture/**`, `scripts/architecture/check_conflict_markers.sh`, `.github/workflows/ci-customer-web.yml` |
-| ci-customer-web.yml | pull_request | `customer-web/**`, `tools/architecture/**`, `scripts/architecture/check_conflict_markers.sh`, `.github/workflows/ci-customer-web.yml` |
-| ci-meta.yml | push | `.agents/rules/global/**`, `.agents/workflows/**`, `AGENTS.md`, `STANDARDS.md`, `scripts/architecture/**`, `.github/workflows/**`, `docs/**` |
-| ci-meta.yml | pull_request | `.agents/rules/global/**`, `.agents/workflows/**`, `AGENTS.md`, `STANDARDS.md`, `scripts/architecture/**`, `.github/workflows/**`, `docs/**` |
-| ci-mobile.yml | push | `customer-mobile/**`, `.github/workflows/ci-mobile.yml` |
-| ci-mobile.yml | pull_request | `customer-mobile/**`, `.github/workflows/ci-mobile.yml` |
-| e2e-purchase.yml | push | `backend/**`, `customer-web/**`, `.github/workflows/e2e-purchase.yml` |
-| e2e-purchase.yml | pull_request | every change |
-| local-start.yml | push | `scripts/**`, `.github/workflows/local-start.yml` |
-| local-start.yml | pull_request | `scripts/**`, `START_LOCAL.bat`, `compose.owner-preview.yml`, `backend/routes/console.php`, `backend/app/Catalog/PreviewCatalog.php`, `backend/app/Catalog/PreviewProductImage.php`, `.github/workflows/local-start.yml` |
-| pr-body.yml | pull_request | every change |
+| Workflow | Event | Branches | Paths |
+| --- | --- | --- | --- |
+| ci-backend.yml | push | `main` | `backend/**`, `docs/**`, `compose.foundation.yml`, `.github/workflows/ci-backend.yml` |
+| ci-backend.yml | pull_request | every branch | `backend/**`, `docs/**`, `compose.foundation.yml`, `.github/workflows/ci-backend.yml` |
+| ci-admin-web.yml | push | `main` | `admin-web/**`, `tools/architecture/**`, `scripts/architecture/check_conflict_markers.sh`, `.github/workflows/ci-admin-web.yml` |
+| ci-admin-web.yml | pull_request | `**` | `admin-web/**`, `tools/architecture/**`, `scripts/architecture/check_conflict_markers.sh`, `.github/workflows/ci-admin-web.yml` |
+| ci-customer-web.yml | push | `main` | `customer-web/**`, `tools/architecture/**`, `scripts/architecture/check_conflict_markers.sh`, `.github/workflows/ci-customer-web.yml` |
+| ci-customer-web.yml | pull_request | `**` | `customer-web/**`, `tools/architecture/**`, `scripts/architecture/check_conflict_markers.sh`, `.github/workflows/ci-customer-web.yml` |
+| ci-meta.yml | push | `main` | `.agents/rules/global/**`, `.agents/workflows/**`, `AGENTS.md`, `STANDARDS.md`, `scripts/architecture/**`, `.github/workflows/**`, `docs/**` |
+| ci-meta.yml | pull_request | `**` | `.agents/rules/global/**`, `.agents/workflows/**`, `AGENTS.md`, `STANDARDS.md`, `scripts/architecture/**`, `.github/workflows/**`, `docs/**` |
+| ci-mobile.yml | push | `main` | `customer-mobile/**`, `.github/workflows/ci-mobile.yml` |
+| ci-mobile.yml | pull_request | every branch | `customer-mobile/**`, `.github/workflows/ci-mobile.yml` |
+| e2e-purchase.yml | push | `main` | `backend/**`, `customer-web/**`, `.github/workflows/e2e-purchase.yml` |
+| e2e-purchase.yml | pull_request | every branch | every change |
+| local-start.yml | push | `main` | `scripts/**`, `.github/workflows/local-start.yml` |
+| local-start.yml | pull_request | every branch | `scripts/**`, `START_LOCAL.bat`, `compose.owner-preview.yml`, `backend/routes/console.php`, `backend/app/Catalog/PreviewCatalog.php`, `backend/app/Catalog/PreviewProductImage.php`, `.github/workflows/local-start.yml` |
+| pr-body.yml | pull_request | `**` | every change |
+
+`**` in the Branches column means every branch; `every branch` means the workflow carries no `branches` key at all.
 
 `foundation.yml` has no push or pull request trigger: it is `workflow_dispatch` only, and it runs when a
 person starts it.
@@ -39,30 +41,43 @@ repository.
 
 ## What the table means in practice
 
-- A branch that only touches `admin-web/` starts `CI Admin Web` and nothing else **on a push**. `CI Backend`
-  does not fire, so a backend result has to be asked for another way: put the change on a branch that also
-  touches `backend/`, or start `CI Backend` with `workflow_dispatch`.
-- A branch that only touches `docs/` starts `CI Backend` and `CI Architecture Meta` on a push. That is why a
-  documentation change can show a full backend run.
-- Every pull request also starts `PR Body`, which has no path filter, and `E2E purchase`, whose
-  `pull_request:` trigger is bare. So the web-only branch above shows three checks on a pull request and one
-  on a push, and a `docs/` change shows four. This page's own pull request is the demonstration: a `docs/`
-  plus `scripts/` diff fired `CI Backend`, `CI Architecture Meta`, `Local start`, `PR Body` and
-  `E2E purchase`, and no web workflow.
-- `scripts/architecture/**` starts `CI Architecture Meta`, which is the job that runs the scanners' own
-  tests. A scanner change with no `scripts/` path in it is a scanner change nobody ran.
+- A push runs on `main` only, in every workflow that has a push trigger. A feature branch is verified once,
+  by its pull request, instead of twice. **The cost is real: a branch pushed with no open pull request gets
+  no CI at all.** Every head we relay today is a pull request head, so nothing waits on a run that will not
+  come; a branch pushed first and opened as a pull request later sits with no checks until it is opened.
 - A pull request that touches `.github/workflows/**`, `docs/**` or `scripts/architecture/**` runs the check
   below, and it fails when the table here is stale. The repair is to update the table in the same pull
   request. No new status check appears: the check is one more test inside "Architecture workflow and runner
   checks", so a repository where that job is required already gates these paths.
-- Each workflow lists its own file among its paths, so editing a workflow runs that workflow. `e2e-purchase.yml`
-  carries a note about why its pull request trigger has no filter at all: the file that decides whether the
-  gate runs is the one thing a filter cannot be trusted to catch.
+- A branch that only touches `admin-web/` starts `CI Admin Web` and nothing else once its pull request
+  exists. `CI Backend` does not fire for it, so a backend result has to be asked for another way: put the
+  change on a branch that also touches `backend/`, or start `CI Backend` with `workflow_dispatch`.
+- A branch that only touches `docs/` starts `CI Backend` and `CI Architecture Meta` once its pull request
+  exists, which is why a documentation change can show a full backend run.
+- Every pull request also starts `PR Body`, which has no path filter, and `E2E purchase`, whose
+  `pull_request:` trigger is bare. So the web-only branch above shows three checks on a pull request, and a
+  `docs/` change shows four. This page's own pull request is the demonstration: a `docs/` plus
+  `scripts/` diff fired `CI Backend`, `CI Architecture Meta`, `Local start`, `PR Body` and `E2E purchase`,
+  and no web workflow.
+- `scripts/architecture/**` starts `CI Architecture Meta`, which is the job that runs the scanners' own
+  tests. A scanner change with no `scripts/` path in it is a scanner change nobody ran.
+- Each workflow lists its own file among its paths, so editing a workflow runs that workflow on the pull
+  request that carries it. `e2e-purchase.yml` carries a note about why its pull request trigger has no
+  filter at all: the file that decides whether the gate runs is the one thing a filter cannot be trusted to
+  catch.
 - `push` and `pull_request` are two events with two refs, `refs/heads/<branch>` and `refs/pull/<n>/merge`.
   Each workflow's concurrency group is keyed on the ref, so a branch with an open pull request has two runs
-  of the same workflow and they do not cancel each other. On one ref the newer run cancels the older, which
-  is why a superseded run can read `cancelled` rather than `failure` and why a queued run beside a finished
-  one is expected rather than a sign that something is wrong.
+  of the same workflow and they do not cancel each other. Both can be green: on #221 the same sha was built
+  by run 49553156006 for the pull request and 49553143040 for the push, and both concluded success. A
+  second green run on one sha is expected, not a sign that something ran twice by mistake.
+- Two runs on the *same* ref do cancel each other, and that is the other shape. Two merges landing on `main`
+  minutes apart put two runs in one group, the newer cancels the older, and the cancelled run reads
+  `cancelled` rather than `failure`. A cancelled run is not evidence about the code: it never finished, so
+  read the run that superseded it.
+- A push to `main` compares the tip before with the tip after, so its changed-file set is everything the
+  merge brought in, not the last commit. That is why a merge can start workflows for files the merge commit
+  does not itself mention. A force-push to a branch starts no push workflow at all now that pushes are
+  `main`-only, which also means a force-push costs no Actions minutes on this repository.
 
 ## Reading a run
 

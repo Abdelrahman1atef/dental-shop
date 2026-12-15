@@ -28,8 +28,8 @@ EVENTS = ("push", "pull_request")
 NOT_OURS = {"ci.yml": "the user's own machine agent"}
 
 
-def triggers(text: str, name: str = "workflow") -> dict[str, list[str] | None]:
-    """What each event fires on: `None` when the event carries no path filter at all."""
+def triggers(text: str, name: str = "workflow") -> dict[str, tuple[list[str] | None, list[str] | None]]:
+    """What each event fires on: `(branches, paths)`, and `(None, None)` when it carries no path filter."""
     try:
         document = yaml.safe_load(text)
     except yaml.YAMLError as failure:
@@ -41,42 +41,61 @@ def triggers(text: str, name: str = "workflow") -> dict[str, list[str] | None]:
     if block is None:
         raise AssertionError(f"{name}: no `on:` block, so this check cannot tell when it fires")
     if isinstance(block, str):
-        return {block: None} if block in EVENTS else {}
+        return {block: (None, None)} if block in EVENTS else {}
     if isinstance(block, list):
-        return {event: None for event in block if event in EVENTS}
+        return {event: (None, None) for event in block if event in EVENTS}
     if not isinstance(block, dict):
         raise AssertionError(f"{name}: the `on:` block is a {type(block).__name__}, which this check cannot read")
 
-    out: dict[str, list[str] | None] = {}
+    out: dict[str, tuple[list[str] | None, list[str] | None]] = {}
     for event, settings in block.items():
         if event not in EVENTS:
             continue
         if settings is None:
-            out[event] = None
+            out[event] = (None, None)
             continue
         if not isinstance(settings, dict):
             raise AssertionError(f"{name}: `{event}` is a {type(settings).__name__}, which this check cannot read")
+        for key in ("branches", "branches-ignore", "paths", "paths-ignore"):
+            if key.endswith("-ignore") and key in settings:
+                # `paths-ignore` alone means "every change except these", which this check cannot express and
+                # must not read as "every change": that is the shape that passes while the page says the
+                # opposite of the truth.
+                raise AssertionError(f"{name}: `{event}.{key}` is an ignore list, which this check cannot read")
+        branches = settings.get("branches")
+        if branches is not None and not (
+            isinstance(branches, list) and all(isinstance(branch, str) for branch in branches)
+        ):
+            raise AssertionError(f"{name}: `{event}.branches` is not a list of strings")
         paths = settings.get("paths")
         if paths is None:
-            out[event] = None
+            out[event] = (branches, None)
         elif isinstance(paths, list) and all(isinstance(path, str) for path in paths):
-            out[event] = paths
+            out[event] = (branches, paths)
         else:
             raise AssertionError(f"{name}: `{event}.paths` is not a list of strings")
     return out
 
 
-def doc_rows(text: str) -> dict[tuple[str, str], tuple[list[str] | None, int]]:
-    """The table: `(workflow, event)` to its paths and the line it sits on, `None` for `every change`."""
-    rows: dict[tuple[str, str], tuple[list[str] | None, int]] = {}
+def doc_rows(text: str) -> dict[tuple[str, str], tuple[list[str] | None, list[str] | None, int]]:
+    """The table: `(workflow, event)` to its branches, its paths and the line it sits on.
+
+    `every branch` and `every change` read as `None`, which is what the workflow says when it carries no
+    `branches` or no `paths` key at all.
+    """
+    rows: dict[tuple[str, str], tuple[list[str] | None, list[str] | None, int]] = {}
     for number, line in enumerate(text.splitlines(), start=1):
         if not line.startswith("|"):
             continue
         cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
-        if len(cells) != 3 or not cells[0].endswith(".yml") or cells[1] not in EVENTS:
+        if len(cells) != 4 or not cells[0].endswith(".yml") or cells[1] not in EVENTS:
             continue
-        workflow, event, cell = cells
-        rows[(workflow, event)] = (None if cell == "every change" else _code(cell), number)
+        workflow, event, branches, paths = cells
+        rows[(workflow, event)] = (
+            None if branches == "every branch" else _code(branches),
+            None if paths == "every change" else _code(paths),
+            number,
+        )
     return rows
 
 
@@ -106,27 +125,33 @@ class TriggerPathTests(unittest.TestCase):
         missing = [path.name for path in workflow_files() if path.name not in page]
         self.assertEqual(missing, [], "a workflow no line of the page mentions, including the one it excludes")
 
-    def test_every_filtered_event_has_a_row_with_the_same_paths(self):
+    def test_every_filtered_event_has_a_row_with_the_same_branches_and_paths(self):
         rows = doc_rows(DOC.read_text(encoding="utf-8"))
         for path in checked_files():
-            for event, paths in triggers(path.read_text(encoding="utf-8"), path.name).items():
+            for event, (branches, paths) in triggers(path.read_text(encoding="utf-8"), path.name).items():
                 with self.subTest(workflow=path.name, event=event):
                     self.assertIn(
                         (path.name, event),
                         rows,
                         f"{path.name} fires on `{event}` and {DOC.name} has no row for it",
                     )
-                    recorded, line = rows[(path.name, event)]
+                    recorded_branches, recorded_paths, line = rows[(path.name, event)]
                     self.assertEqual(
-                        recorded,
+                        recorded_paths,
                         paths,
                         f"{path.name} fires on different paths from the row at {DOC.name}:{line}; "
+                        "update that row to match the workflow",
+                    )
+                    self.assertEqual(
+                        recorded_branches,
+                        branches,
+                        f"{path.name} fires on different branches from the row at {DOC.name}:{line}; "
                         "update that row to match the workflow",
                     )
 
     def test_no_row_describes_a_workflow_or_event_that_does_not_exist(self):
         rows = doc_rows(DOC.read_text(encoding="utf-8"))
-        for (workflow, event), (_, line) in rows.items():
+        for (workflow, event), (_, _, line) in rows.items():
             path = WORKFLOWS / workflow
             self.assertTrue(path.exists(), f"{DOC.name}:{line} describes {workflow}, which is not in .github/workflows")
             self.assertIn(
@@ -146,15 +171,29 @@ class TriggerPathTests(unittest.TestCase):
 
     def test_an_event_with_no_filter_is_read_as_no_filter(self):
         text = "on:\n  pull_request:\n  push:\n    paths:\n      - 'backend/**'\n"
-        self.assertEqual(triggers(text), {"pull_request": None, "push": ["backend/**"]})
+        self.assertEqual(triggers(text), {"pull_request": (None, None), "push": (None, ["backend/**"])})
 
     def test_a_nested_key_before_paths_does_not_swallow_them(self):
         text = "on:\n  push:\n    branches: [main]\n    paths:\n      - 'scripts/**'\n      - '.github/workflows/x.yml'\n"
-        self.assertEqual(triggers(text), {"push": ["scripts/**", ".github/workflows/x.yml"]})
+        self.assertEqual(triggers(text), {"push": (["main"], ["scripts/**", ".github/workflows/x.yml"])})
 
     def test_an_event_the_page_does_not_cover_is_not_invented(self):
         text = "on:\n  workflow_dispatch:\n    inputs:\n      scope:\n        type: choice\n"
         self.assertEqual(triggers(text), {})
+
+    def test_an_ignore_list_fails_instead_of_reading_as_unfiltered(self):
+        # `paths-ignore` alone is "every change except these". Reading it as "every change" is how a page
+        # ends up telling an agent a workflow will fire when it will not.
+        for text, expected in (
+            ("on:\n  pull_request:\n    paths-ignore:\n      - 'docs/**'\n", "`pull_request.paths-ignore`"),
+            ("on:\n  push:\n    branches-ignore:\n      - 'release/**'\n    paths:\n      - 'backend/**'\n",
+             "`push.branches-ignore`"),
+        ):
+            with self.subTest(text=text):
+                with self.assertRaises(AssertionError) as failure:
+                    triggers(text, "probe.yml")
+                self.assertIn(expected, str(failure.exception))
+                self.assertIn("cannot read", str(failure.exception))
 
     def test_a_shape_this_check_cannot_read_fails_instead_of_passing(self):
         for text, expected in (

@@ -2,7 +2,7 @@ name: CI Architecture Meta
 
 on:
   push:
-    branches: ['**']
+    branches: [main]
     paths:
       - '.agents/rules/global/**'
       - '.agents/workflows/**'
