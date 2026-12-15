@@ -1,4 +1,4 @@
-# Controlled delta — the two cost screens (F11-API-005 to F11-API-008)
+# Controlled delta: the two cost screens (F11-API-005 to F11-API-008)
 
 **Status:** proposed, implemented.
 **Authority:** the four operation rows in `docs/02_API_Design_and_Rules_APPROVED.md` (lines 539 to 542) and the API slice
@@ -47,8 +47,7 @@ is pinned by `test_both_cost_operations_demand_a_current_mfa_proof`, which runs 
 
 Both writes require a `document_evidence` row of type `expense_evidence` **provided by the same admin**.
 `CostController::assertEvidence` compares `document_type` and `provided_by_admin_id`; it never reads
-`procurement_evidence_staging`, so a cost's receipt is a document row and **no stage has to be spent or consumed** —
-unlike `PickCommandService::assertHandoverEvidence`, which consumes the handover stage it names.
+`procurement_evidence_staging`, so a cost's receipt is a document row and **no stage has to be spent or consumed**, unlike `PickCommandService::assertHandoverEvidence`, which consumes the handover stage it names.
 
 When this branch first went up, no route could produce that document row: the type was in neither
 `ProcurementEvidenceController::TYPES` nor `AdminIdentity::PROCUREMENT_EVIDENCE_TYPES` / `EVIDENCE_GRANT_RULES`, and
@@ -59,7 +58,7 @@ That is closed here, and nothing else in that module changed:
 
 - `expense_evidence` added to `ProcurementEvidenceController::TYPES`.
 - `expense_evidence` added to `AdminIdentity::PROCUREMENT_EVIDENCE_TYPES` and to `EVIDENCE_GRANT_RULES`, with a staging
-  rule only — `[F14-API-034, [PERM-19], []]`. No screen reads the document today, so `F14-API-035` and `036` are
+  rule only, `[F14-API-034, [PERM-19], []]`. No screen reads the document today, so `F14-API-035` and `036` are
   absent and the type is never offered for either. A preview would need `036` and a parent binding in
   `authorizeContentScope`, which is a later change with its own decision; until then the screens show the figure and
   the document id and nothing else.
@@ -90,12 +89,14 @@ A new type touches seven places. Each one is now held by something that fails wh
 
 ### 4.1 Still unbound
 
-Twelve files compare a document-type name against a literal, twenty-two comparisons in all; two more copy a name into a
-private constant.
+Eleven files compare a document-type name against a literal, twenty-three comparisons in all; two more copy a name into a
+constant, which makes thirteen files. `ProcurementEvidenceController.php:184` shows the shape to spread,
+`in_array($evidence->document_type, self::TYPES, true)`, because a gate that reads the declared list cannot go stale the
+way a gate that names one type can.
 
 | File | Lines | Type | Shape |
 |---|---|---|---|
-| `Picking/PickCommandService.php` | 570 | `dispatch_handover` | `!==` |
+| `Picking/PickCommandService.php` | 570, 580 | `dispatch_handover` | `!==` |
 | `Inventory/LandedCostService.php` | 68, 69 | `landed_cost_document` | `===` |
 | `Inventory/ReceivingCommandService.php` | 91, 92 | `receipt_source_document` | `===` |
 | `Inventory/ReceivingCommandService.php` | 276, 277, 524, 525 | `qc_inspection_record` | `===` |
@@ -108,8 +109,8 @@ private constant.
 | `Settings/StorefrontTextProjection.php` | 349 | `payment_qr` | SQL `->where('document_type', …)` |
 | `Settings/StorefrontTextService.php` | 45 | `payment_qr` | SQL `->where('document_type', …)` |
 | `Purchasing/ProcurementEvidenceController.php` | 236 | `po_line_source` | SQL `->where('evidence.document_type', …)` |
-| `Picking/ShipmentReadProjection.php` | 18 (used at 68) | `dispatch_handover` | private const `HANDOVER_TYPE` |
-| `Catalog/CatalogEvidenceController.php` | 23 (used at 33, 82, 93, 131) | `catalog_product_evidence` | private const `EVIDENCE_TYPE` |
+| `Picking/ShipmentReadProjection.php` | 18 (used at 68) | `dispatch_handover` | `public const HANDOVER_TYPE` |
+| `Catalog/CatalogEvidenceController.php` | 23 (read at 33, 47, 60, 82, 93, 131, 597) | `catalog_product_evidence` | private const `EVIDENCE_TYPE` |
 
 Two of those values have **no declared home** anywhere: `cod_collection_receipt` is in neither `TYPES` nor
 `PROCUREMENT_EVIDENCE_TYPES` (its only other appearance is a private `TYPE` constant inside the migration that added
