@@ -92,17 +92,28 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
             // are legal but unusual shapes a fixture of one happy SKU would miss: a SKU whose second lot is blocked,
             // so its quantities are still summed and its available is zero while its physical is not, and a SKU whose
             // whole receipt is still quarantined, so its available is zero while its physical is seven.
-            $categoryId = (string) DB::table('categories')->insertGetId(['name_ar' => 'فئة',
-                'name_en' => 'Read inventory', 'active' => 1, 'version' => 1, 'created_at' => now(), 'updated_at' => now()]);
+            // Every id below is read back from the row rather than taken from `insertGetId`. Another suite inserts a
+            // category at an explicit id above the signed range and AUTO_INCREMENT is not rolled back with its
+            // transaction, so the next generated category id saturates in `insertGetId`'s cast and every SKU insert
+            // then fails the foreign key. `F14OwnerSettingsGrantMySqlTest::category()` carries the same note; the
+            // first run of this test walked into it anyway.
+            $categoryName = 'Read inventory '.strtoupper(bin2hex(random_bytes(4)));
+            DB::table('categories')->insert(['name_ar' => 'فئة', 'name_en' => $categoryName, 'parent_id' => null,
+                'active' => 1, 'version' => 1, 'created_at' => now(), 'updated_at' => now()]);
+            $categoryId = (string) DB::table('categories')->where('name_en', $categoryName)->value('id');
             $sku = static function (string $code) use ($categoryId): string {
-                return (string) DB::table('skus')->insertGetId(['sku_code' => $code,
-                    'public_id' => strtoupper(Str::random(26)), 'category_id' => $categoryId,
-                    'name_ar' => 'منتج', 'name_en' => 'Product', 'pack_variant' => 'box',
-                    'tracking_mode' => 'batch', 'expiry_required' => 1, 'created_at' => now(), 'updated_at' => now()]);
+                $publicId = strtoupper(Str::random(26));
+                DB::table('skus')->insert(['sku_code' => $code, 'public_id' => $publicId,
+                    'category_id' => $categoryId, 'name_ar' => 'منتج', 'name_en' => 'Product',
+                    'pack_variant' => 'box', 'tracking_mode' => 'batch', 'expiry_required' => 1,
+                    'created_at' => now(), 'updated_at' => now()]);
+
+                return (string) DB::table('skus')->where('public_id', $publicId)->value('id');
             };
             $lot = static function (string $skuId, string $code, bool $blocked, array $quantities): void {
-                $lotId = (string) DB::table('lots')->insertGetId(['created_at' => now(), 'updated_at' => now(),
-                    'sku_id' => $skuId, 'internal_code' => $code, 'blocked' => $blocked ? 1 : 0, 'version' => 1]);
+                DB::table('lots')->insert(['created_at' => now(), 'updated_at' => now(), 'sku_id' => $skuId,
+                    'internal_code' => $code, 'blocked' => $blocked ? 1 : 0, 'version' => 1]);
+                $lotId = (string) DB::table('lots')->where('internal_code', $code)->value('id');
                 DB::table('stock_balances')->insert(['created_at' => now(), 'updated_at' => now(),
                     'lot_id' => $lotId, 'sku_id' => $skuId, 'version' => 1] + $quantities);
             };
