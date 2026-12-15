@@ -160,10 +160,9 @@ const STEPS: Record<StepName, (journey: Journey) => Promise<void>> = {
       {
         carrier_code: "aramex",
         carrier_reference: "JOURNEY-1",
-        handover_at: new Date()
-          .toISOString()
-          .replace("T", " ")
-          .replace("Z", ""),
+        // F05-API-009 reads the moment with its zone on it: a local-looking "YYYY-MM-DD HH:MM:SS" is refused before the
+        // carrier is looked at, and a moment in the future is refused too.
+        handover_at: new Date().toISOString(),
         evidence_id: state.evidenceId,
       },
       { "If-Match": detail.etag ?? "" },

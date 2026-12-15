@@ -87,6 +87,13 @@ jobs:
       CUSTOMER_WEB_ORIGIN: http://127.0.0.1:5175
       CATALOG_PRIVATE_ROOT: /tmp/catalog-private
       PROCUREMENT_TEST_PRIVATE_ROOT: /tmp/procurement-private
+      # The evidence pipeline hands every upload to a scanner, and with none configured it refuses all of them, which is
+      # the right default: a document nobody scanned does not reach the shop's evidence table. This job has no scanner to
+      # talk to, so it turns on the synthetic fixture the suite uses. The fixture is gated on APP_ENV=testing inside
+      # SyntheticCatalogScanner, which re-checks it on every call, and CatalogScannerBindingTest holds the other half:
+      # with the flag unset, or outside testing, the container hands out the scanner that refuses everything.
+      CATALOG_SYNTHETIC_SCANNER: 'true'
+      CATALOG_SYNTHETIC_SCANNER_OUTCOME: 'clean'
       SESSION_DRIVER: array
       CACHE_STORE: array
     steps:

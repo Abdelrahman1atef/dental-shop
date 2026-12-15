@@ -1,9 +1,26 @@
+import { mkdirSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 import {
   adminJourney,
   expectEveryStepCalled,
   unconsumedStage,
 } from "./journey/adminJourney";
+
+/**
+ * Where a frame is written. Playwright runs from `admin-web`, and the frames belong with the other evidence at the repo
+ * root, so the path is resolved once here rather than typed into four calls that could drift apart.
+ */
+function evidenceFrame(name: string): string {
+  const file = resolve(
+    process.cwd(),
+    "..",
+    "docs/evidence/f05-shipments",
+    name,
+  );
+  mkdirSync(dirname(file), { recursive: true });
+  return file;
+}
 
 /**
  * The admin journey: a real order, driven through the real API, landing on a real screen.
@@ -40,7 +57,7 @@ test("an order becomes a shipment the console can read, and a document its hando
     await page.setViewportSize({ width, height: 900 });
     await expect(detail).toBeVisible();
     await page.screenshot({
-      path: `docs/evidence/f05-shipments/shipment-detail-${width}.png`,
+      path: evidenceFrame(`shipment-detail-${width}.png`),
       fullPage: true,
     });
   }
@@ -58,7 +75,7 @@ test("an order becomes a shipment the console can read, and a document its hando
     await page.setViewportSize({ width, height: 900 });
     await expect(refusal).toBeVisible();
     await page.screenshot({
-      path: `docs/evidence/f05-shipments/shipment-refused-${width}.png`,
+      path: evidenceFrame(`shipment-refused-${width}.png`),
       fullPage: true,
     });
   }
