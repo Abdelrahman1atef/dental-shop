@@ -48,6 +48,11 @@ test("the receiving screen renders, at both widths", async ({ page }) => {
     page.getByRole("button", { name: /حمّل السجل|Load the ledger/ }),
   ).toBeEnabled();
 
+  // The three assertions above are not equal, and the file should not read as if they were: only the status count can
+  // fail today (any read error makes it one); the input's editability guards a plausible regression and fails when a
+  // busy or readonly state arrives; the submit's enabled state cannot fail until that button gains a `disabled`, and is
+  // a marker for #279 rather than coverage.
+
   // Named for the state: this stack has received nothing, so both lists are empty and the frame says so in its name
   // rather than presenting an empty screen as the whole of receiving.
   await capture(page, "admin-receiving-empty");
