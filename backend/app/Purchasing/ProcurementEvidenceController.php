@@ -333,6 +333,12 @@ final class ProcurementEvidenceController
             'po_owner_decision' => ['PERM-07'],
             'po_commitment' => ['PERM-06', 'PERM-07'],
             'receipt_source_document', 'qc_inspection_record', 'lot_hold_reason' => ['PERM-F06-EVIDENCE-READ', 'PERM-08'],
+            // `dispatch_handover` is deliberately absent. Reading a handover document back needs a parent binding, and
+            // its parent is the shipment that names it, which `parentReadOperation` and `boundParent` do not define:
+            // they would fall to the quote-read default and a binding that does not exist. F14-API-036 is therefore not
+            // offered for the type either (see `EVIDENCE_GRANT_RULES`), and this arm stays missing on purpose until
+            // the shipment binding is written. Adding one without the other puts a type in the session's read list
+            // that answers 404 here.
             default => abort(404),
         };
         $ownerOnly = $type === 'po_owner_decision';

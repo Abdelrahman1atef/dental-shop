@@ -2792,7 +2792,9 @@ final class ProcurementQuotesMySqlTest extends MySqlSuiteTestCase
 
         // A session holding the order read and not the pick write: the same upload is refused by the grant, and no
         // second row is written.
-        $this->loginStaff(['PERM-F04-ORDER-READ', 'F04-API-010', 'F04-API-011']);
+        // The operation and not the permission: this is the isolated shape, because a role holding neither would be
+        // refused for the wrong reason and prove nothing about the rule.
+        $this->loginStaff(['PERM-F04-ORDER-READ', 'F04-API-010', 'F04-API-011', 'F14-API-034']);
         $this->multipart('POST', self::BASE.'/procurement-evidence/staging',
             ['document_type' => 'dispatch_handover'],
             UploadedFile::fake()->createWithContent('handover.pdf', self::validPdf()),

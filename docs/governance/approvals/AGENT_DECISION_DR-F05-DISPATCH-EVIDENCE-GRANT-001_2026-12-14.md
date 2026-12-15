@@ -73,20 +73,27 @@ The grant list is what the session *offers*; `ProcurementEvidenceController::TYP
 after the first two lists moved the third had not: staging a `dispatch_handover` answered 422 `VALIDATION_ERROR` on the
 type alone, so the console could offer a document it could never upload. The type joins that list in this slice.
 
-Two tests carry it in `F05PickGrantMySqlTest`. The first stages a handover document as an owner and asserts the row is
-written with that type, then asks for the same type from a session holding only the order read and asserts 403 with no
-second row: the grant is enforced where the bytes are written, not only in the menu. The second reflects the endpoint's
-list and asserts `PROCUREMENT_EVIDENCE_TYPES` is a subset of it, which is the check that would have caught this gap and
-the one that keeps the two lists from drifting again. The endpoint may name more types than the session offers
-(`payment_qr` is staged by the storefront path), so the assertion is one-directional.
+Two tests carry it. The staging test lives in `ProcurementQuotesMySqlTest`, because that class already has the owner
+login, the multipart helper and the synthetic PDF that stage a document successfully: it stages a handover document as a
+staff role holding `PERM-F05-PICK-WRITE` and `F14-API-034`, asserts the row is written with that type, then asks for the
+same type from a role holding `F14-API-034` and the order read but not the pick write, and asserts 403 with no second
+row. That second role is the isolated shape: a role holding neither code would be refused for the wrong reason.
+
+The structural test lives in `AdminSessionInventoryTest`, where the other list-agreement tests are and where it needs no
+session: it reflects the endpoint's list and asserts `PROCUREMENT_EVIDENCE_TYPES` is a subset of it, which is the check
+that would have caught this gap and the one that keeps the two lists from drifting again. The endpoint may name more
+types than the session offers (`payment_qr` is staged by the storefront path), so the assertion is one-directional.
 
 ## Acceptance
 
 - `AdminSessionInventoryTest` passes against the regenerated export: the committed file and `sessionInventory()` agree.
-- An owner session reports `dispatch_handover` under `F14-API-034`, `035` and `036`.
+- A staff session holding `PERM-F05-PICK-WRITE` with `F14-API-034` and `035` reports `dispatch_handover` under both,
+  and not under `036`. The owner, from `bootstrap()`, reports it under `034` only: he holds neither `035` nor `036` for
+  any evidence type, which is stated above and is what the test asserts.
 - A session without `PERM-F05-PICK-WRITE` reports it under none of them, and every dispatch it makes still answers 403.
-- The type stages: an owner's `dispatch_handover` upload is 201 with the row written as that type, and the same upload
-  from a session without the pick write is 403 with nothing written.
+- The type stages: a staff role holding the pick write and `F14-API-034` uploads a `dispatch_handover` and gets 201 with
+  the row written as that type, and the same upload from a role holding `F14-API-034` and not the pick write is 403 with
+  nothing written.
 - Every type the session offers is one the staging endpoint accepts.
 - The proof rule is unchanged: the rows are omitted when the caller is an owner or MFA-initialized user without a live
   MFA proof, exactly as the other evidence types are.

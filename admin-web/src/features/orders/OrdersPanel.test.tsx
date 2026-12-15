@@ -6,6 +6,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { useEffect, useRef } from "react";
 import { http, HttpResponse } from "msw";
 import { afterEach, expect, it, vi } from "vitest";
 import { ApiError } from "@/core/api/client";
@@ -912,4 +913,49 @@ it("refuses a detail that leaves out the pick rather than reading it as an order
   );
 
   await screen.findByText(/Could not open that order/);
+});
+
+it("remounts the dispatch seam when another order is opened, so a staged document does not travel with it", async () => {
+  await english();
+  vi.spyOn(ordersApi, "list").mockImplementation(endpoint(all) as never);
+  vi.spyOn(ordersApi, "order").mockImplementation(((id: string) =>
+    Promise.resolve({
+      status: 200,
+      body: {
+        status: true,
+        message: "",
+        data: detail(order({ id, order_state: "packed" }), [], {
+          id: "5",
+          status: "validated",
+        }),
+      },
+      etag: `"order-${id}-v1"`,
+    })) as never);
+  // Mounts, not renders: the render prop runs on every render, and what matters is whether the seam is thrown away
+  // and rebuilt when the panel shows a different order.
+  const mounts: string[] = [];
+  function Probe({ order: seamOrder }: { order: AdminOrderDetail }) {
+    const first = useRef(seamOrder.id);
+    useEffect(() => {
+      mounts.push(first.current);
+    }, []);
+    return <p>handover seam</p>;
+  }
+  const seam = ({ order: seamOrder }: { order: AdminOrderDetail }) => (
+    <Probe order={seamOrder} />
+  );
+
+  render(<OrdersPanel owner dispatchSeam={seam} />);
+  fireEvent.click(
+    (await screen.findAllByRole("button", { name: /open order/i }))[2]!,
+  );
+  await screen.findByText("handover seam");
+  fireEvent.click(
+    (await screen.findAllByRole("button", { name: /open order/i }))[0]!,
+  );
+  await waitFor(() => expect(mounts).toHaveLength(2));
+
+  // Two mounts for two orders: the seam holds a staged document in its own state, and `open()` does not clear the
+  // detail while it fetches, so a seam that stayed mounted would hand the first order's document over with the second.
+  expect(mounts[0]).not.toBe(mounts[1]);
 });

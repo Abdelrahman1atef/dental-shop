@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
@@ -775,15 +775,22 @@ export function OrdersPanel({
             },
           })}
 
-          {dispatchSeam?.({
-            order: detail.row,
-            etag: detail.etag,
-            onDispatched: async () => {
-              // A handover moves the order to `handed_to_carrier` and consumes its holds, so the detail is re-read
-              // for the same reason: the seam's own gate then reads the state the server recorded.
-              await open(detail.row.id);
-            },
-          })}
+          {dispatchSeam === undefined ? null : (
+            // Keyed by the order: the seam holds a staged document in its own state, and `open()` does not clear the
+            // detail while it fetches, so without this an order opened after another keeps the first one's document and
+            // would hand it over with the second order's shipment.
+            <Fragment key={detail.row.id}>
+              {dispatchSeam({
+                order: detail.row,
+                etag: detail.etag,
+                onDispatched: async () => {
+                  // A handover moves the order to `handed_to_carrier` and consumes its holds, so the detail is
+                  // re-read for the same reason: the seam's own gate then reads the state the server recorded.
+                  await open(detail.row.id);
+                },
+              })}
+            </Fragment>
+          )}
 
           <div className="admin-table-wrap">
             <table className="admin-table">

@@ -95,8 +95,7 @@ final class AdminIdentity
             ['F14-API-035', ['PERM-F06-EVIDENCE-READ', 'PERM-08'], ['F06-API-002'], false, true],
         ],
         // The handover document F05-API-009 requires. Its source permission is the pick write permission, so the type
-        // is offered to exactly the admins who can dispatch an order and to nobody else; the content operation also
-        // names F05-API-009 as a required parent, so reading a handover document needs the dispatch grant as well.
+        // is offered to exactly the admins who can dispatch an order and to nobody else.
         // It sits here, after `lot_hold_reason`, because the projection reads this table in the order
         // PROCUREMENT_EVIDENCE_TYPES names and AdminSessionInventoryTest asserts the two orders agree.
         // Staged and read back, and no content rule: reading the bytes (036) needs a parent binding, and a handover
