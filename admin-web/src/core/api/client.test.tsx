@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
   api,
   ApiError,
+  isBlob,
   paginated,
   shouldRetryRead,
   success,
@@ -185,4 +186,15 @@ it.each([
   ).rejects.toMatchObject({
     kind: "contract",
   });
+});
+
+it("treats a Blob from another realm as a Blob, at both call sites", () => {
+  // A value whose tag says Blob but whose constructor is not this realm's: the shape axios produces under jsdom, and
+  // what a worker or an iframe would hand back. `instanceof` is false for it and it is still a Blob.
+  const foreign = { [Symbol.toStringTag]: "Blob", type: "image/png" };
+  expect(foreign instanceof Blob).toBe(false);
+  expect(isBlob(foreign)).toBe(true);
+  expect(isBlob(new Blob(["x"], { type: "image/png" }))).toBe(true);
+  expect(isBlob({ type: "image/png" })).toBe(false);
+  expect(isBlob(null)).toBe(false);
 });
