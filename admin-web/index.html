@@ -19,6 +19,23 @@
     />
     <link rel="icon" href="/brand/favicon.ico" sizes="any" />
     <link rel="apple-touch-icon" href="/brand/apple-touch-icon-180.png" />
+    <!--
+      The document's language and direction, before anything renders.
+
+      `lang="ar" dir="rtl"` on the html element was the whole story, so a reader who left the console in English got an
+      Arabic RTL document for the first paint and only had it corrected once React had mounted. This reads the same
+      stored value the app reads, so the two cannot disagree, and it does nothing if the browser refuses storage.
+    -->
+    <script>
+      try {
+        var stored = window.localStorage.getItem("kelancare.language");
+        var english = stored === "en";
+        document.documentElement.lang = english ? "en" : "ar";
+        document.documentElement.dir = english ? "ltr" : "rtl";
+      } catch (error) {
+        // No storage: the Arabic defaults on the html element stay, which is what the console showed before this.
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
