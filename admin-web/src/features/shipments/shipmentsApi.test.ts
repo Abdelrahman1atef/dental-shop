@@ -16,7 +16,7 @@ const summary = (index: number) => ({
 
 const detail = {
   ...summary(1),
-  dispatched_by: "7",
+  dispatched_by: "Preview Owner",
   evidence: {
     id: "9",
     document_type: "dispatch_handover",
@@ -84,7 +84,11 @@ it("refuses a detail that still hands over a bare evidence id", async () => {
       HttpResponse.json({
         status: true,
         message: "",
-        data: { ...summary(1), dispatched_by: "7", evidence_id: "9" },
+        data: {
+          ...summary(1),
+          dispatched_by: "Preview Owner",
+          evidence_id: "9",
+        },
       }),
     ),
   );

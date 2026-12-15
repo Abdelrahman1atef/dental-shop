@@ -42,7 +42,9 @@ export const shipmentEvidence = z.object({
 });
 
 export const shipmentDetail = shipmentSummary.extend({
-  dispatched_by: id,
+  // The person who handed the parcel over, by name: the read joins the account, so this is the account's display name
+  // (VARCHAR(150), NOT NULL) and never the id. A schema that demanded an id here would reject every real answer.
+  dispatched_by: z.string().min(1).max(150),
   evidence: shipmentEvidence,
 });
 

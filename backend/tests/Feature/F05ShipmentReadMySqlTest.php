@@ -70,8 +70,36 @@ final class F05ShipmentReadMySqlTest extends MySqlSuiteTestCase
         self::assertSame('consumed', $detail->json('data.evidence.state'));
         self::assertNotNull($detail->json('data.evidence.staged_at'));
         self::assertNotNull($detail->json('data.evidence.consumed_at'));
+        // The dispatcher is a person, so the field carries the account's name. The id it used to carry is not something
+        // an operator can act on, and the screen printed it verbatim.
+        self::assertSame((string) DB::table('admin_users')->orderBy('id')->value('display_name'),
+            $detail->json('data.dispatched_by'), 'The detail must name the dispatcher rather than send the account id.');
         self::assertArrayNotHasKey('evidence_id', $detail->json('data'),
             'The bare id is what the split looked like; the object replaces it.');
+    }
+
+    public function test_each_shipment_names_its_own_dispatcher(): void
+    {
+        $this->login(['PERM-F05-PICK-READ', 'F05-API-010', 'F05-API-011']);
+        $now = now();
+        $firstId = (string) DB::table('admin_users')->orderBy('id')->value('id');
+        $firstName = (string) DB::table('admin_users')->where('id', $firstId)->value('display_name');
+        $secondId = (string) DB::table('admin_users')->insertGetId(['username' => 'second-'.Str::lower(Str::random(8)),
+            'display_name' => 'Second Dispatcher', 'password_hash' => null, 'status' => 'active', 'version' => 1,
+            'auth_version' => 1, 'created_at' => $now, 'updated_at' => $now]);
+
+        $mine = $this->shipment('aramex', 'AWB-NAME-1', Carbon::parse('2026-12-10 09:00:00'), dispatchedBy: $firstId);
+        $theirs = $this->shipment('bosta', 'AWB-NAME-2', Carbon::parse('2026-12-11 09:00:00'), dispatchedBy: $secondId);
+
+        $mineDetail = $this->exchange('GET', self::BASE.'/shipments/'.$mine['id'])->assertOk();
+        $theirsDetail = $this->exchange('GET', self::BASE.'/shipments/'.$theirs['id'])->assertOk();
+
+        // One shipment would pass an assertion that read a single account for every row, which is the shape the panel's
+        // fixture and the old projection both had. Two rows with two dispatchers is what makes the join per row.
+        self::assertSame($firstName, $mineDetail->json('data.dispatched_by'));
+        self::assertSame('Second Dispatcher', $theirsDetail->json('data.dispatched_by'));
+        self::assertNotSame($secondId, $theirsDetail->json('data.dispatched_by'),
+            'The account id is what the screen used to print, and an id is not a name.');
     }
 
     public function test_a_shipment_whose_stage_was_never_consumed_is_refused(): void
@@ -225,7 +253,7 @@ final class F05ShipmentReadMySqlTest extends MySqlSuiteTestCase
      * @return array{id: string, order_id: string, order_number: string, evidence_id: string}
      */
     private function shipment(string $carrier, string $reference, Carbon $handoverAt, string $stageState = 'consumed',
-        string $documentType = 'dispatch_handover'): array
+        string $documentType = 'dispatch_handover', ?string $dispatchedBy = null): array
     {
         [$orderId, $orderNumber] = $this->order();
         $evidenceId = (string) DB::table('document_evidence')->insertGetId(['created_at' => now(),
@@ -247,7 +275,7 @@ final class F05ShipmentReadMySqlTest extends MySqlSuiteTestCase
         $shipmentId = (string) DB::table('shipments')->insertGetId(['created_at' => $handoverAt,
             'order_id' => $orderId, 'carrier_code' => $carrier, 'carrier_reference' => $reference,
             'handover_at' => $handoverAt, 'evidence_id' => $evidenceId,
-            'dispatched_by' => (string) DB::table('admin_users')->value('id'),
+            'dispatched_by' => $dispatchedBy ?? (string) DB::table('admin_users')->orderBy('id')->value('id'),
             'operation_key' => 'F05-009:'.$orderId]);
 
         return ['id' => $shipmentId, 'order_id' => $orderId, 'order_number' => $orderNumber,

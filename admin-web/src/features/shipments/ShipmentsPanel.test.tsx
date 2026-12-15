@@ -38,7 +38,7 @@ const summary = (index = 1) => ({
 
 const detail = {
   ...summary(1),
-  dispatched_by: "7",
+  dispatched_by: "Preview Owner",
   evidence: {
     id: "9",
     document_type: "dispatch_handover" as const,
@@ -182,6 +182,9 @@ it("shows the document the handover consumed, with its staging before its consum
   // The document named in the block is the one the handover consumed, not just
   // any document: the id is the same id the stage was consumed under.
   expect(article.textContent).toContain("handover.png");
+  // The dispatcher is named, not numbered. "Dispatched by 1" is what this screen printed before the read joined the
+  // account, and it is not something an operator can act on.
+  expect(article.textContent).toContain("Preview Owner");
   const terms = Array.from(article.querySelectorAll("dd")).map(
     (element) => element.textContent ?? "",
   );

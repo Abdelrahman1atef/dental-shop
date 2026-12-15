@@ -47,7 +47,9 @@ final class ShipmentReadProjection
         }
 
         return self::summary($shipment) + [
-            'dispatched_by' => (string) $shipment->dispatched_by,
+            // The name, not the id: "Dispatched by 1" is not something an operator can act on. The controller joins
+            // the account, so this field carries the person and the screen needs no second read to name them.
+            'dispatched_by' => (string) $shipment->dispatched_by_name,
             'evidence' => [
                 'id' => (string) $document->id,
                 'document_type' => (string) $document->document_type,
