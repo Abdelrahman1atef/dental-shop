@@ -44,10 +44,12 @@ test("the tax setting renders, at both widths", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: /^Tax$|^الضريبة$/ }),
   ).toBeVisible();
-  // Enabled, not merely visible: the button renders either way and is `disabled` until the read returned an ETag.
+  // Disabled, and disabled is the stronger assertion here: the panel returns null without a document, so a
+  // rendered button already means the read landed, and the save then stays shut because the seeded label is
+  // empty and `canSave` requires a non-empty one. Typing a label first would photograph text nobody approved.
   await expect(
     page.getByRole("button", { name: /Save tax setting|حفظ إعداد الضريبة/ }),
-  ).toBeEnabled();
+  ).toBeDisabled();
 
   await capture(page, "admin-tax-setting");
 });
