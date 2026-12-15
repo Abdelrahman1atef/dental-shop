@@ -124,7 +124,7 @@ export const deliveryCoveragePatch = z.strictObject({
  * shop shows them. The computed-tax keys (`tax_amount`, `tax_rate_applied`, ...)
  * are refused by the API, so this schema has no place to put them.
  */
-const taxSetting = z.object({
+export const taxSetting = z.object({
   // The read carries whatever is stored, and the migration seeds the row with an empty label on purpose: "a
   // placeholder rate would be a number nobody approved". Requiring a non-empty label here made the panel refuse
   // the server's own seeded state - the read answered 200, the parse threw, and the screen rendered an error
