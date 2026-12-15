@@ -1,0 +1,55 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { expect, it } from "vitest";
+import type { z } from "zod";
+import { taxSetting } from "@/features/settings/settingsApi";
+
+/**
+ * The seeded half of the read inventory: the reads whose body only exists once the database holds rows.
+ *
+ * `adminReadInventory.json` covers the reads a projection can answer from a row the script builds. This file covers
+ * the ones it cannot, and it is checked on the other side by `AdminReadInventoryMySqlTest`, which re-runs the same
+ * projections against the seeded profile in the MySQL job and fails on any difference. So the two files are produced
+ * by different jobs and each names its own evidence.
+ *
+ * The bodies here are the seed's, not a happy row written for the test. The tax setting ships with an empty label on
+ * purpose, and that empty label is the shape a fixture written for the test would have missed.
+ */
+const inventory = JSON.parse(
+  readFileSync(
+    join(process.cwd(), "src/test/adminReadInventorySeeded.json"),
+    "utf8",
+  ),
+) as Record<string, unknown[]>;
+
+/** The shapes this file decodes, in the order the cases below name them. */
+const covered = ["tax_setting"];
+
+it("every seeded shape in the inventory has a decoder test here", () => {
+  expect(
+    Object.keys(inventory).sort(),
+    "a shape was added to adminReadInventorySeeded.json and no panel schema is tested against it",
+  ).toEqual([...covered].sort());
+});
+
+function decode(shape: string, schema: z.ZodType) {
+  return () => {
+    const bodies = inventory[shape];
+    expect(bodies.length, `${shape} has no body to decode`).toBeGreaterThan(0);
+
+    for (const [index, body] of bodies.entries()) {
+      const parsed = schema.safeParse(body);
+      expect(
+        parsed.success,
+        `${shape} body ${index} is one the panel cannot decode: ${JSON.stringify(
+          parsed.success ? [] : parsed.error.issues,
+        )}`,
+      ).toBe(true);
+    }
+  };
+}
+
+it(
+  "decodes every tax_setting body the seeded server sends",
+  decode("tax_setting", taxSetting),
+);
