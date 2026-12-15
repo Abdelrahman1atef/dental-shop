@@ -43,7 +43,9 @@ void localization.use(initReactI18next).init({
 
 localization.on("languageChanged", (language) => {
   try {
-    window.localStorage.setItem(STORAGE_KEY, language === "en" ? "en" : "ar");
+    // Written as asked rather than narrowed to the two languages that exist today: the allowlist belongs to the read,
+    // which decides what the console can boot into, not to the write, which only records what was chosen.
+    window.localStorage.setItem(STORAGE_KEY, language);
   } catch {
     // The choice is a convenience; a browser that will not keep it still gets the switch for this page.
   }

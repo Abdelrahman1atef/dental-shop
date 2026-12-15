@@ -26,6 +26,55 @@ it("starts in Arabic when nothing has been chosen", async () => {
   expect(localization.resolvedLanguage).toBe("ar");
 });
 
+/** A browser that refuses storage: every method throws, which is what a blocked origin does. */
+function blockedStorage() {
+  const original = Object.getOwnPropertyDescriptor(window, "localStorage");
+  Object.defineProperty(window, "localStorage", {
+    configurable: true,
+    get: () => ({
+      getItem: () => {
+        throw new Error("storage is blocked");
+      },
+      setItem: () => {
+        throw new Error("storage is blocked");
+      },
+      clear: () => undefined,
+    }),
+  });
+  return () => Object.defineProperty(window, "localStorage", original!);
+}
+
+it("boots Arabic when the browser refuses to read storage", async () => {
+  const restore = blockedStorage();
+  vi.resetModules();
+  try {
+    const { localization } = await import("./index");
+    expect(localization.resolvedLanguage).toBe("ar");
+  } finally {
+    restore();
+  }
+});
+
+it("boots Arabic for a stored language the console does not have", async () => {
+  window.localStorage.setItem("kelancare.language", "fr");
+  vi.resetModules();
+  const { localization } = await import("./index");
+
+  expect(localization.resolvedLanguage).toBe("ar");
+});
+
+it("still switches when the browser refuses to write storage", async () => {
+  const restore = blockedStorage();
+  vi.resetModules();
+  try {
+    const { localization } = await import("./index");
+    await localization.changeLanguage("en");
+    expect(localization.resolvedLanguage).toBe("en");
+  } finally {
+    restore();
+  }
+});
+
 it("remembers the language it is switched to", async () => {
   vi.resetModules();
   const { localization } = await import("./index");
