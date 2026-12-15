@@ -913,7 +913,9 @@ it("refuses a detail that leaves out the pick rather than reading it as an order
     (await screen.findAllByRole("button", { name: /open order/i }))[2]!,
   );
 
-  await screen.findByText(/Could not open that order/);
+  // The sentence is the contract one now: this response is a 200 whose body the panel cannot read, and "could not
+  // open that order" invited a retry that could not help. #257 is the reason the assertion changed.
+  await screen.findByText(/could not read what the server sent/);
 });
 
 it("remounts the dispatch seam when another order is opened, so a staged document does not travel with it", async () => {

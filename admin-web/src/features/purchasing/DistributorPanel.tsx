@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { failureSentence } from "@/core/api/failureSentence";
 import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
@@ -159,7 +160,12 @@ export function DistributorPanel({
       }
       setListError(true);
       setFeedback(
-        t("Could not load distributor records.", "تعذر تحميل سجلات الموزعين."),
+        failureSentence(
+          error,
+          t,
+          "Could not load distributor records.",
+          "تعذر تحميل سجلات الموزعين.",
+        ),
       );
     } finally {
       if (isCurrent(expected, expectedContext)) setBusy(false);
@@ -268,7 +274,14 @@ export function DistributorPanel({
         await onAuthorizationFailure?.();
         if (!isCurrent(expected, expectedContext)) return false;
       }
-      setFeedback(t("Could not open this record.", "تعذر فتح هذا السجل."));
+      setFeedback(
+        failureSentence(
+          error,
+          t,
+          "Could not open this record.",
+          "تعذر فتح هذا السجل.",
+        ),
+      );
       return false;
     } finally {
       if (isCurrent(expected, expectedContext)) setBusy(false);
@@ -481,15 +494,15 @@ export function DistributorPanel({
     expected: number,
     expectedContext: string,
     values: DistributorInput,
-  ): Promise<boolean> {
+  ): Promise<{ ok: true } | { ok: false; error?: unknown }> {
     if (!accessRef.current.read_operations.includes("F07-API-002")) {
       setPatchReconciliation("failed");
-      return false;
+      return { ok: false };
     }
     const id = selected?.value.id;
     if (!id) {
       setPatchReconciliation("failed");
-      return false;
+      return { ok: false };
     }
     setSelected((currentSelected) =>
       currentSelected ? { ...currentSelected, etag: "" } : currentSelected,
@@ -497,10 +510,10 @@ export function DistributorPanel({
     setPatchReconciliation("needed");
     try {
       const refreshed = await distributorApi.detail(id);
-      if (!isCurrent(expected, expectedContext)) return false;
+      if (!isCurrent(expected, expectedContext)) return { ok: false };
       if (!refreshed.etag) {
         setPatchReconciliation("failed");
-        return false;
+        return { ok: false };
       }
       setSelected({ value: refreshed.body.data, etag: refreshed.etag });
       setDraft({
@@ -515,17 +528,17 @@ export function DistributorPanel({
       }
       setMode("edit");
       setPatchReconciliation("review");
-      return true;
+      return { ok: true };
     } catch (error) {
-      if (!isCurrent(expected, expectedContext)) return false;
+      if (!isCurrent(expected, expectedContext)) return { ok: false };
       if (error instanceof ApiError && [401, 403].includes(error.status ?? 0)) {
         await onAuthorizationFailure?.();
-        if (!isCurrent(expected, expectedContext)) return false;
+        if (!isCurrent(expected, expectedContext)) return { ok: false };
       }
       setDraft(values);
       setMode("edit");
       setPatchReconciliation("failed");
-      return false;
+      return { ok: false, error };
     }
   }
 
@@ -535,18 +548,20 @@ export function DistributorPanel({
     const expected = ++generation.current;
     setBusy(true);
     setFeedback("");
-    const refreshed = await reconcilePatch(expected, expectedContext, {
+    const reconciled = await reconcilePatch(expected, expectedContext, {
       ...draft,
       ...(termsEvidenceId ? { terms_document_id: termsEvidenceId } : {}),
     });
     if (!isCurrent(expected, expectedContext)) return;
     setFeedback(
-      refreshed
+      reconciled.ok
         ? t(
             "Current server values were refreshed. Review them and your draft before saving.",
             "تم تحديث القيم الحالية. راجعها مع المسودة قبل الحفظ.",
           )
-        : t(
+        : failureSentence(
+            reconciled.error,
+            t,
             "Could not verify the current record. Saving remains disabled; retry the status check.",
             "تعذر التحقق من السجل الحالي. سيظل الحفظ معطّلًا؛ أعد فحص الحالة.",
           ),
@@ -695,19 +710,21 @@ export function DistributorPanel({
             return;
           }
           if (uncertain) {
-            const refreshed = await reconcilePatch(
+            const reconciled = await reconcilePatch(
               expected,
               expectedContext,
               body,
             );
             if (!isCurrent(expected, expectedContext)) return;
             setFeedback(
-              refreshed
+              reconciled.ok
                 ? t(
                     "Current server values were refreshed. Review them and your draft before saving.",
                     "تم تحديث القيم الحالية. راجعها مع المسودة قبل الحفظ.",
                   )
-                : t(
+                : failureSentence(
+                    reconciled.error,
+                    t,
                     "Could not verify the current record. Saving remains disabled; retry the status check.",
                     "تعذر التحقق من السجل الحالي. سيظل الحفظ معطّلًا؛ أعد فحص الحالة.",
                   ),

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { failureSentence } from "@/core/api/failureSentence";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
 import { commandRefusalFor, refusalFor } from "@/core/api/readRefusal";
@@ -62,7 +63,14 @@ export function BundlesPanel({
         await onAuthorizationFailure?.();
         return;
       }
-      setError(t("Could not load bundles.", "تعذر تحميل الحزم."));
+      setError(
+        failureSentence(
+          failure,
+          t,
+          "Could not load bundles.",
+          "تعذر تحميل الحزم.",
+        ),
+      );
     }
   }, [canList, onAuthorizationFailure, t]);
 
@@ -139,8 +147,15 @@ export function BundlesPanel({
           quantity: String(item.quantity),
         })),
       );
-    } catch {
-      setError(t("Could not open that bundle.", "تعذر فتح هذه الحزمة."));
+    } catch (failure) {
+      setError(
+        failureSentence(
+          failure,
+          t,
+          "Could not open that bundle.",
+          "تعذر فتح هذه الحزمة.",
+        ),
+      );
     }
   };
 

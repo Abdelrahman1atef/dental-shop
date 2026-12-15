@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { failureSentence } from "@/core/api/failureSentence";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
 import { commandRefusalFor, refusalFor } from "@/core/api/readRefusal";
@@ -64,7 +65,12 @@ export function TaxSettingPanel({
         }
       }
       setError(
-        t("Could not load the tax setting.", "تعذر تحميل إعداد الضريبة."),
+        failureSentence(
+          failure,
+          t,
+          "Could not load the tax setting.",
+          "تعذر تحميل إعداد الضريبة.",
+        ),
       );
     }
   }, [onAuthorizationFailure, t]);

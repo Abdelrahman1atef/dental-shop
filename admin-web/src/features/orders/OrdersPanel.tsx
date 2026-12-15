@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { failureSentence } from "@/core/api/failureSentence";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
@@ -223,7 +224,14 @@ export function OrdersPanel({
         }
         setRows([]);
         setPagination(null);
-        setError(t("Could not load the orders.", "تعذر تحميل الطلبات."));
+        setError(
+          failureSentence(
+            failure,
+            t,
+            "Could not load the orders.",
+            "تعذر تحميل الطلبات.",
+          ),
+        );
       }
     },
     [onAuthorizationFailure, query, t],
@@ -262,7 +270,14 @@ export function OrdersPanel({
             return;
           }
         }
-        setError(t("Could not open that order.", "تعذر فتح هذا الطلب."));
+        setError(
+          failureSentence(
+            failure,
+            t,
+            "Could not open that order.",
+            "تعذر فتح هذا الطلب.",
+          ),
+        );
       }
     },
     [onAuthorizationFailure, releaseProof, t],
@@ -471,7 +486,12 @@ export function OrdersPanel({
         return;
       }
       setError(
-        t("Could not load the payment screenshot.", "تعذر تحميل إيصال الدفع."),
+        failureSentence(
+          failure,
+          t,
+          "Could not load the payment screenshot.",
+          "تعذر تحميل إيصال الدفع.",
+        ),
       );
     }
   }, [detail, onAuthorizationFailure, releaseProof, t]);

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { failureSentence } from "@/core/api/failureSentence";
 import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
@@ -248,7 +249,12 @@ export function DistributorQuotePanel({
         expectedContext === contextRef.current
       ) {
         setFeedback(
-          t("Could not load quotations.", "تعذر تحميل عروض الأسعار."),
+          failureSentence(
+            error,
+            t,
+            "Could not load quotations.",
+            "تعذر تحميل عروض الأسعار.",
+          ),
         );
         setLoadFailed(true);
       }

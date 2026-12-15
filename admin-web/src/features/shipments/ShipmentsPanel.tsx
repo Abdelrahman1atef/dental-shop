@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { failureSentence } from "@/core/api/failureSentence";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
 import { formatMoment } from "@/core/format/moment";
@@ -88,7 +89,14 @@ export function ShipmentsPanel({
           await onAuthorizationFailure?.();
           return;
         }
-        setError(t("Could not load shipments.", "تعذر تحميل الشحنات."));
+        setError(
+          failureSentence(
+            failure,
+            t,
+            "Could not load shipments.",
+            "تعذر تحميل الشحنات.",
+          ),
+        );
       }
     },
     [canList, onAuthorizationFailure, query, t],
@@ -144,7 +152,14 @@ export function ShipmentsPanel({
         setUnbacked(true);
         return;
       }
-      setError(t("Could not load the shipment.", "تعذر تحميل الشحنة."));
+      setError(
+        failureSentence(
+          failure,
+          t,
+          "Could not load the shipment.",
+          "تعذر تحميل الشحنة.",
+        ),
+      );
     }
   };
 

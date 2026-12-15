@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { failureSentence } from "@/core/api/failureSentence";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
 import { commandRefusalFor, refusalFor } from "@/core/api/readRefusal";
@@ -329,7 +330,12 @@ export function StorefrontContentPanel({
         }
       }
       setError(
-        t("Could not load the storefront content.", "تعذر تحميل محتوى المتجر."),
+        failureSentence(
+          failure,
+          t,
+          "Could not load the storefront content.",
+          "تعذر تحميل محتوى المتجر.",
+        ),
       );
     }
   }, [locale, onAuthorizationFailure, t, transport]);
