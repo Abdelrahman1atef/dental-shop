@@ -436,6 +436,60 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
                 $bundleDetail[] = $this->exchange('GET', self::BASE.'/bundles/'.$bundleId)->assertOk()->json('data');
             }
 
+            // The SKU detail read (F02-API-012) is the biggest shape in this inventory and the only one with two
+            // legitimate bodies from one URL: the media, the documents and `cost_basis` are each gated by their own
+            // permission, so the same SKU answers with and without them. Both are pinned, because a conditional field
+            // that only ever appears in a fixture is a field nobody has watched disappear.
+            //
+            // Its own category and SKU rather than the stock block's, because this body carries `category_id` and the
+            // stock block's category id is generated, which would put a run-time value in the committed file.
+            DB::table('categories')->insert(['id' => 730400, 'name_ar' => 'فئة القراءة', 'name_en' => 'Read inventory category',
+                'parent_id' => null, 'active' => 1, 'version' => 1, 'created_at' => $at, 'updated_at' => $at]);
+            DB::table('skus')->insert(['id' => 730401, 'created_at' => $at, 'updated_at' => $at,
+                'sku_code' => 'READINV-SKU', 'public_id' => '01JQZ8N4R2SKV000000000000S', 'category_id' => 730400,
+                'product_group_id' => null, 'name_ar' => 'منتج للقراءة', 'name_en' => 'Read inventory product',
+                'description_ar' => 'وصف', 'description_en' => null, 'brand' => 'Read Brand', 'shade' => 'A2',
+                'pack_variant' => 'box', 'pack_units' => 12, 'tracking_mode' => 'batch', 'expiry_required' => 1,
+                'min_remaining_days' => 90, 'low_stock_threshold' => null, 'near_expiry_days' => 30,
+                'publication_status' => 'draft', 'current_price' => '199.50', 'compare_at_price' => '249.00',
+                'currency' => 'EGP', 'version' => 2]);
+            // Two media rows whose sort order is the opposite of their ids, so the fixture shows the read's
+            // `sort_order` ordering, and a third row that is unlinked: the read filters on `unlinked_at`, so a fixture
+            // without one could not tell the filter from a plain select.
+            DB::table('sku_media')->insert(['id' => 730301, 'created_at' => $at, 'updated_at' => $at,
+                'sku_id' => 730401, 'storage_key' => 'media/read-inventory-second.png', 'alt_ar' => 'صورة',
+                'alt_en' => 'Second image', 'sort_order' => 2, 'unlinked_at' => null]);
+            DB::table('sku_media')->insert(['id' => 730302, 'created_at' => $at, 'updated_at' => $at,
+                'sku_id' => 730401, 'storage_key' => 'media/read-inventory-first.png', 'alt_ar' => null,
+                'alt_en' => null, 'sort_order' => 1, 'unlinked_at' => null]);
+            DB::table('sku_media')->insert(['id' => 730303, 'created_at' => $at, 'updated_at' => $at,
+                'sku_id' => 730401, 'storage_key' => 'media/read-inventory-unlinked.png', 'alt_ar' => null,
+                'alt_en' => 'Unlinked', 'sort_order' => 3, 'unlinked_at' => $at]);
+            foreach ([730310 => 'pdf', 730311 => 'png'] as $evidenceId => $kind) {
+                DB::table('document_evidence')->insert(['id' => $evidenceId, 'created_at' => $at,
+                    'storage_key' => 'evidence/read-inventory-sku-'.$kind,
+                    'sha256' => str_repeat($kind === 'pdf' ? 'c' : 'd', 64),
+                    'mime_type' => $kind === 'pdf' ? 'application/pdf' : 'image/png', 'byte_size' => 4096,
+                    'document_type' => 'catalog_product_evidence', 'provided_by_admin_id' => 424242]);
+            }
+            // One document reviewed and one pending, so `reviewed_at` is pinned at both ends.
+            DB::table('product_documents')->insert(['id' => 730320, 'created_at' => $at, 'updated_at' => $at,
+                'sku_id' => 730401, 'document_id' => 730310, 'approval_state' => 'approved',
+                'reviewed_by' => 424242, 'reviewed_at' => '2026-12-12 11:00:00.000000']);
+            DB::table('product_documents')->insert(['id' => 730321, 'created_at' => $at, 'updated_at' => $at,
+                'sku_id' => 730401, 'document_id' => 730311, 'approval_state' => 'pending',
+                'reviewed_by' => null, 'reviewed_at' => null]);
+
+            // The same URL, twice, with different grants. The operation code is the permission for this controller:
+            // `read()` calls `currentOwnerPermission($user, $operation)`. The full body needs F02-API-026 for the media
+            // and F14-API-023 for the documents, and `cost_basis` needs BOTH PERM-F02-CATALOG-PRICE and F02-API-031.
+            $this->staff(['PERM-10', 'F02-API-012', 'F02-API-026', 'F14-API-023', 'PERM-F02-CATALOG-PRICE', 'F02-API-031']);
+            $skuFull = $this->exchange('GET', self::BASE.'/skus/01JQZ8N4R2SKV000000000000S')->assertOk()->json('data');
+            self::assertIsArray($skuFull, 'The SKU detail did not answer the object this shape is.');
+            $this->staff(['PERM-10', 'F02-API-012']);
+            $skuNarrow = $this->exchange('GET', self::BASE.'/skus/01JQZ8N4R2SKV000000000000S')->assertOk()->json('data');
+            self::assertIsArray($skuNarrow, 'The narrow SKU detail did not answer the object this shape is.');
+
             $inventory = [
                 'tax_setting' => [TaxSettingProjection::row($tax)],
                 'storefront_text' => [$withOptions, $withoutOptions],
@@ -451,6 +505,7 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
                 'picks_detail' => $pickDetail,
                 'bundles' => $bundles,
                 'bundles_detail' => $bundleDetail,
+                'sku_detail' => [$skuFull, $skuNarrow],
             ];
             $generated = json_encode($inventory, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n";
             $path = base_path('../admin-web/src/test/adminReadInventorySeeded.json');

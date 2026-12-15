@@ -57,7 +57,7 @@ const costBasis = z.strictObject({
   below_cost: z.boolean(),
 });
 
-const sku = z.strictObject({
+export const sku = z.strictObject({
   id: publicSkuId,
   sku_code: z.string().min(1).max(80),
   category_id: id,
