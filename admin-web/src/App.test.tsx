@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { http, HttpResponse } from "msw";
@@ -113,14 +114,16 @@ const storedBlock = {
   footer: { note: null, address: null },
 };
 
-it("keeps the sidebar and the page in agreement for a signed-in session", async () => {
+/**
+ * The console as a signed-in session sees it, with the two screens that render nothing until their read answers
+ * given an empty document each and one handler answering every other screen.
+ */
+async function signedInConsole(session: unknown) {
   await localization.changeLanguage("en");
   server.use(
     http.get("*/api/v1/admin/me", () =>
-      HttpResponse.json({ status: true, message: "", data: signedIn }),
+      HttpResponse.json({ status: true, message: "", data: session }),
     ),
-    // The storefront panel renders its section only once its read has answered, so this is the one payload the test
-    // needs: an empty document, which is what a shop that has stored nothing yet reads as.
     http.get("*/api/v1/admin/settings/storefront-text*", () =>
       HttpResponse.json({
         status: true,
@@ -135,17 +138,11 @@ it("keeps the sidebar and the page in agreement for a signed-in session", async 
         },
       }),
     ),
-    // Same for the delivery screen: an empty coverage list is a shop that delivers nowhere yet, and the section is
-    // rendered from the read rather than before it.
     http.get("*/api/v1/admin/delivery-coverage", () =>
-      HttpResponse.json({
-        status: true,
-        message: "",
-        data: { countries: [] },
-      }),
+      HttpResponse.json({ status: true, message: "", data: { countries: [] } }),
     ),
-    // Every other screen this session opens fetches its own data. This test is about which sections are on the page,
-    // so one handler answers them all: nothing here asserts what a panel holds.
+    // Every other screen fetches its own data. This test is about which sections are on the page, so nothing here
+    // asserts what a panel holds.
     http.all("*/api/v1/*", () =>
       HttpResponse.json({ status: true, message: "", data: null }),
     ),
@@ -155,16 +152,23 @@ it("keeps the sidebar and the page in agreement for a signed-in session", async 
       <App />
     </AppProviders>,
   );
-
   await screen.findByRole("region", { name: /admin identity/i });
+  const nav = await screen.findByRole("navigation", {
+    name: /primary navigation/i,
+  });
+  // The panel nav inside the identity screen is a second, one-item list that routing replaces; this asks the sidebar.
   await waitFor(() =>
-    expect(screen.getAllByRole("link").length).toBeGreaterThan(1),
+    expect(within(nav).getAllByRole("link").length).toBeGreaterThan(0),
   );
+  return nav;
+}
 
-  // The signed-out case above cannot catch the defect this pins: a sidebar that keeps offering a section the page no
-  // longer renders. Every item must still land somewhere.
-  const links = screen.getAllByRole("link");
-  expect(links.length).toBe(6);
+/**
+ * Every item the sidebar offers must land somewhere. The signed-out case cannot catch this: there the sections are
+ * simply absent, which is the state the defect cannot happen in.
+ */
+function expectEveryItemLands(nav: HTMLElement) {
+  const links = within(nav).getAllByRole("link");
   for (const link of links) {
     const target = link.getAttribute("href")?.slice(1) ?? "";
     expect(
@@ -172,6 +176,35 @@ it("keeps the sidebar and the page in agreement for a signed-in session", async 
       link.textContent ?? "",
     ).not.toBeNull();
   }
+  return links;
+}
+
+it("keeps the sidebar and the page in agreement for a signed-in session", async () => {
+  const nav = await signedInConsole(signedIn);
+
+  // Five items: identity, products, orders, storefront text, delivery areas. The sixth link on the page is the
+  // duplicate one-item nav inside the identity screen, which is deferred to routing and is not the sidebar.
+  expect(expectEveryItemLands(nav)).toHaveLength(5);
+});
+
+it("does not offer the products screen to a session that cannot list a category or a SKU", async () => {
+  const nav = await signedInConsole({
+    ...signedIn,
+    catalog_draft_access: {
+      // A catalog read that is neither of the two the panel needs, which is the case a count of operations gets
+      // wrong: the count is not zero, and `DraftCatalog.tsx:695` still returns nothing.
+      read_operations: ["F02-API-012"],
+      write_operations: ["F02-API-013"],
+    },
+  });
+
+  // An item here would be a dead link.
+  expect(
+    within(nav)
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href")),
+  ).not.toContain("#catalog-drafts");
+  expect(expectEveryItemLands(nav)).toHaveLength(4);
 });
 
 it("renders the workspace without the build-time flag, and only asks a visitor to sign in", async () => {
