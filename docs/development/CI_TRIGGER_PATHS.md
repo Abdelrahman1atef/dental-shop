@@ -46,6 +46,10 @@ repository.
   documentation pull request can show a full backend run.
 - `scripts/architecture/**` starts `CI Architecture Meta`, which is the job that runs the scanners' own
   tests. A scanner change with no `scripts/` path in it is a scanner change nobody ran.
+- A pull request that touches `.github/workflows/**`, `docs/**` or `scripts/architecture/**` runs the check
+  below, and it fails when the table here is stale. The repair is to update the table in the same pull
+  request. No new status check appears: the check is one more test inside "Architecture workflow and runner
+  checks", so a repository where that job is required already gates these paths.
 - Each workflow lists its own file among its paths, so editing a workflow runs that workflow. `e2e-purchase.yml`
   carries a note about why its pull request trigger has no filter at all: the file that decides whether the
   gate runs is the one thing a filter cannot be trusted to catch.
