@@ -1135,7 +1135,7 @@ export function ReceivingPanel({
               required
             />
           </label>
-          <button className="admin-button" disabled={!file || busy}>
+          <button className="admin-button-secondary" disabled={!file || busy}>
             {t("Stage file", "تجهيز الملف")}
           </button>
           {stagedEvidence[stageType] && (
@@ -1379,7 +1379,7 @@ export function ReceivingPanel({
                 </button>
                 {canRelease ? (
                   <button
-                    className="admin-button"
+                    className="admin-button-secondary"
                     type="button"
                     disabled={
                       busy ||
@@ -1481,7 +1481,7 @@ export function ReceivingPanel({
                 />
               </label>
               <button
-                className="admin-button"
+                className="admin-button-secondary"
                 type="submit"
                 disabled={release.busy}
               >

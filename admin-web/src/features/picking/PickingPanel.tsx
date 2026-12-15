@@ -541,7 +541,7 @@ export function PickingPanel({
               />
               <button
                 type="button"
-                className="admin-button"
+                className="admin-button-secondary"
                 disabled={busy || quantity === "" || reservationId === ""}
                 onClick={() => submitAllocation()}
               >

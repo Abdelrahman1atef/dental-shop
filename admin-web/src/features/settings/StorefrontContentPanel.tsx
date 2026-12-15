@@ -895,7 +895,7 @@ export function StorefrontContentPanel({
                 <div className="admin-list-actions">
                   <button
                     type="button"
-                    className="admin-button"
+                    className="admin-button-secondary"
                     disabled={busy || etag === ""}
                     onClick={() => void saveOption(option)}
                   >
@@ -932,7 +932,7 @@ export function StorefrontContentPanel({
         </label>
         <button
           type="button"
-          className="admin-button"
+          className="admin-button-secondary"
           disabled={busy || etag === "" || problems.length > 0}
           onClick={() => void saveRefund()}
         >
@@ -993,7 +993,7 @@ export function StorefrontContentPanel({
               <div className="admin-list-actions">
                 <button
                   type="button"
-                  className="admin-button"
+                  className="admin-button-secondary"
                   aria-label={t(
                     `Move picked item ${index + 1} up`,
                     `حرّك العنصر ${index + 1} لأعلى`,
@@ -1012,7 +1012,7 @@ export function StorefrontContentPanel({
                 </button>
                 <button
                   type="button"
-                  className="admin-button"
+                  className="admin-button-secondary"
                   aria-label={t(
                     `Move picked item ${index + 1} down`,
                     `حرّك العنصر ${index + 1} لأسفل`,
@@ -1031,7 +1031,7 @@ export function StorefrontContentPanel({
                 </button>
                 <button
                   type="button"
-                  className="admin-button"
+                  className="admin-button-secondary"
                   aria-label={t(
                     `Remove picked item ${index + 1}`,
                     `احذف العنصر ${index + 1}`,
@@ -1084,7 +1084,7 @@ export function StorefrontContentPanel({
 
       <button
         type="button"
-        className="admin-button"
+        className="admin-button-secondary"
         disabled={!canSave}
         onClick={() => void save()}
       >
