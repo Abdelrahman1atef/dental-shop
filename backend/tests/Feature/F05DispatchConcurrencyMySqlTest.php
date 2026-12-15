@@ -106,6 +106,9 @@ final class F05DispatchConcurrencyMySqlTest extends MySqlSuiteTestCase
                 DB::table('reservations')->where('order_id', $this->orderId)->delete();
                 DB::table('order_lines')->where('order_id', $this->orderId)->delete();
                 DB::table('orders')->where('id', $this->orderId)->delete();
+                // The stage references the document, and the fixture now stages it: the stage goes first or the
+                // foreign key refuses the delete.
+                DB::table('procurement_evidence_staging')->where('evidence_id', $this->evidenceId)->delete();
                 DB::table('document_evidence')->where('id', $this->evidenceId)->delete();
                 DB::table('stock_balances')->where('id', $this->balanceId)->delete();
                 DB::table('skus')->where('id', $this->skuId)->delete();
