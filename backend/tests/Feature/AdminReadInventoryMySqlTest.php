@@ -343,12 +343,19 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
             // new pick on order 1 would move the committed `admin_orders_detail` body as a side effect of a picks
             // slice, and order 1 is the row that pins the null `pick`.
             //
-            // The two picks between them cover both ends of every nullable in the projection: a line allocated and a
-            // line reversed (and the table's CHECK ties `reversed_at` to the reversed status, so neither is a state the
-            // schema could reach the other way), `lot_id` null on two lines and set on one, one pick with no exception
-            // and one with an exception naming its line. `validated_at` stays null on both: it is the same
-            // nullable-moment shape as `packed_at`, which pick 1 does carry, and setting it would need a third pick,
-            // which needs a third order, and the three orders here are the ones the orders shape already pins.
+            // What the two picks actually reach, rather than "every nullable": `packed_at` at both ends, `validated_at`
+            // only null, `lot_id` null on two lines and set on one, `reversed_at` and `reversal_reason` both (null on
+            // the allocated lines, set on the reversed one, and the table's CHECK ties `reversed_at` to the reversed
+            // status so neither line is a state the schema could reach the other way), one pick with no exception and
+            // one with an exception naming its line, and that exception's `pick_pack_line_id` only set.
+            //
+            // Two ends are missing, and they are not the same distance away. `validated_at` set needs a third pick,
+            // which needs an order with no pick yet: `picks_order_unique` allows one pick per order, there are three
+            // orders, and the free one is order 1, which is the row that pins the null `pick` in the committed orders
+            // detail, so taking it would trade one uncovered branch for another. The exception's null
+            // `pick_pack_line_id` is one row away instead: `pick_exceptions` has no uniqueness on `pick_id`,
+            // `pick_pack_line_id` is nullable and the only unique key is `operation_key`, so a second exception on
+            // pick 2 with its own `operation_key` covers that end and needs no third pick and no third order.
             DB::table('picks')->where('id', 1)->update(['status' => 'packed', 'revision' => 1, 'version' => 1,
                 'packed_at' => '2026-12-11 09:00:00.000000', 'validated_at' => null]);
             DB::table('picks')->insert(['id' => 2, 'created_at' => '2026-12-11 14:30:00.000000',
@@ -382,6 +389,12 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
             // role carries the operation codes as well as the permission, because the authorization reads the
             // operation and the permission alone is a 403.
             $this->staff(['PERM-10', 'PERM-F05-PICK-READ', 'F05-API-001', 'F05-API-002']);
+            // The list is read unfiltered, and that is the endpoint rather than a choice: its allowlist is
+            // `order_id`, `status`, `sort_by`, `sort_direction`, `page` and `per_page`, and neither `order_id` nor
+            // `status` would select both rows. So this shape carries an assumption about the seed - that no other pick
+            // exists - and the assumption is about the seed and not about the read, which is why the read does not grow
+            // a date filter for it. The failure mode is a loud one: another row changes the page, and the byte
+            // comparison below prints the difference rather than passing quietly.
             $picks = $this->exchange('GET', self::BASE.'/picks?per_page=30')->assertOk()->json('data');
             self::assertIsArray($picks, 'The picks list did not answer the data array this shape is.');
             $pickDetail = [];
