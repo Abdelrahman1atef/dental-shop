@@ -75,6 +75,7 @@ function order(overrides: Partial<AdminOrder> & { id: string }): AdminOrder {
     customer_id: "5",
     order_state: "created",
     payment_method: "online",
+    payment_option: null,
     confirmed_at: null,
     self_cancel_until: "2026-12-12T10:30:00.000000Z",
     subtotal: "185.00",
