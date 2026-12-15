@@ -80,6 +80,13 @@ const orderFields = {
   order_number: z.string().min(1).max(40),
   order_state: z.enum(orderStates),
   payment_method: z.enum(["cod", "online"]),
+  // The rail the order was placed with, as `orders.payment_option_code` stores it: the code of a
+  // row in `payment_options`, or null for an order placed before the rails existed. The server
+  // sends it on every row; this schema did not declare it, so a strict parse refused the server's
+  // own response, which is what the seeded inventory found (admin_orders body 0, key
+  // "payment_option"). Declared rather than dropped: the projection sends it deliberately, and a
+  // screen that never shows it is a different question from a contract that cannot read it.
+  payment_option: z.string().max(40).nullable(),
   confirmed_at: moment.nullable(),
   self_cancel_until: moment.nullable(),
   subtotal: money,
@@ -118,7 +125,7 @@ const reservation = z.strictObject({
   expires_at: moment.nullable(),
 });
 
-const adminOrder = z.strictObject({
+export const adminOrder = z.strictObject({
   ...orderFields,
   customer_id: id,
   address: address.nullable(),
@@ -138,7 +145,7 @@ const pick = z.strictObject({
   status: z.enum(["picking", "exception", "packed", "validated"]),
 });
 
-const adminOrderDetail = adminOrder.extend({
+export const adminOrderDetail = adminOrder.extend({
   reservations: z.array(reservation).max(200),
   pick: pick.nullable(),
 });
