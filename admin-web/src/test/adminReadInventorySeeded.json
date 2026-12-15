@@ -804,5 +804,81 @@
                 }
             ]
         }
+    ],
+    "bundles": [
+        {
+            "id": "730202",
+            "code": "READINV-BUNDLE-B",
+            "name_ar": "\u062d\u0632\u0645\u0629 \u0628",
+            "name_en": "Read inventory bundle B",
+            "status": "draft",
+            "version": 3,
+            "items": [
+                {
+                    "sku_id": "1",
+                    "quantity": 5
+                },
+                {
+                    "sku_id": "2",
+                    "quantity": 2
+                }
+            ]
+        },
+        {
+            "id": "730201",
+            "code": "READINV-BUNDLE-A",
+            "name_ar": "\u062d\u0632\u0645\u0629 \u0623",
+            "name_en": "Read inventory bundle A",
+            "status": "draft",
+            "version": 1,
+            "items": [
+                {
+                    "sku_id": "1",
+                    "quantity": 1
+                },
+                {
+                    "sku_id": "2",
+                    "quantity": 3
+                }
+            ]
+        }
+    ],
+    "bundles_detail": [
+        {
+            "id": "730201",
+            "code": "READINV-BUNDLE-A",
+            "name_ar": "\u062d\u0632\u0645\u0629 \u0623",
+            "name_en": "Read inventory bundle A",
+            "status": "draft",
+            "version": 1,
+            "items": [
+                {
+                    "sku_id": "1",
+                    "quantity": 1
+                },
+                {
+                    "sku_id": "2",
+                    "quantity": 3
+                }
+            ]
+        },
+        {
+            "id": "730202",
+            "code": "READINV-BUNDLE-B",
+            "name_ar": "\u062d\u0632\u0645\u0629 \u0628",
+            "name_en": "Read inventory bundle B",
+            "status": "draft",
+            "version": 3,
+            "items": [
+                {
+                    "sku_id": "1",
+                    "quantity": 5
+                },
+                {
+                    "sku_id": "2",
+                    "quantity": 2
+                }
+            ]
+        }
     ]
 }

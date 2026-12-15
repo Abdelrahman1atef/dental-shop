@@ -402,6 +402,40 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
                 $pickDetail[] = $this->exchange('GET', self::BASE.'/picks/'.$pickId)->assertOk()->json('data');
             }
 
+            // The bundle reads: the list and the detail answer the same body, because the controller fetches the page's
+            // lines and the detail fetches one bundle's, both through `BundleProjection::row`. Two bundles, each with
+            // two lines, so the shape carries an `items` array rather than one element, and bundle A's lines are
+            // inserted in the opposite order to the one the read answers: both reads order by `sku_id` and then `id`,
+            // so the fixture shows the read's order rather than the insertion's. `version` 3 on bundle B is legal and
+            // is the state a replaced composition leaves behind.
+            //
+            // No bundle here has an empty `items`, because the write path cannot produce one: `composition` requires
+            // at least one item. The list's `status` filter accepts five values and only `draft` is writable, so a
+            // filter for the other four answers an empty page and nothing about a decoder.
+            DB::table('bundles')->insert(['id' => 730201, 'created_at' => $at, 'updated_at' => $at,
+                'code' => 'READINV-BUNDLE-A', 'name_ar' => 'حزمة أ', 'name_en' => 'Read inventory bundle A',
+                'status' => 'draft', 'version' => 1, 'created_by' => 424242]);
+            DB::table('bundles')->insert(['id' => 730202, 'created_at' => $at, 'updated_at' => $at,
+                'code' => 'READINV-BUNDLE-B', 'name_ar' => 'حزمة ب', 'name_en' => 'Read inventory bundle B',
+                'status' => 'draft', 'version' => 3, 'created_by' => 424242]);
+            DB::table('bundle_lines')->insert(['id' => 730211, 'created_at' => $at, 'updated_at' => $at,
+                'bundle_id' => 730201, 'sku_id' => 2, 'quantity' => 3]);
+            DB::table('bundle_lines')->insert(['id' => 730212, 'created_at' => $at, 'updated_at' => $at,
+                'bundle_id' => 730201, 'sku_id' => 1, 'quantity' => 1]);
+            DB::table('bundle_lines')->insert(['id' => 730213, 'created_at' => $at, 'updated_at' => $at,
+                'bundle_id' => 730202, 'sku_id' => 1, 'quantity' => 5]);
+            DB::table('bundle_lines')->insert(['id' => 730214, 'created_at' => $at, 'updated_at' => $at,
+                'bundle_id' => 730202, 'sku_id' => 2, 'quantity' => 2]);
+
+            // Staff again, with the operation codes beside the permission: the authorization reads the operation.
+            $this->staff(['PERM-10', 'PERM-F10-BUNDLE-DRAFT-READ', 'F10-API-008', 'F10-API-009']);
+            $bundles = $this->exchange('GET', self::BASE.'/bundles?per_page=30')->assertOk()->json('data');
+            self::assertIsArray($bundles, 'The bundles list did not answer the data array this shape is.');
+            $bundleDetail = [];
+            foreach ([730201, 730202] as $bundleId) {
+                $bundleDetail[] = $this->exchange('GET', self::BASE.'/bundles/'.$bundleId)->assertOk()->json('data');
+            }
+
             $inventory = [
                 'tax_setting' => [TaxSettingProjection::row($tax)],
                 'storefront_text' => [$withOptions, $withoutOptions],
@@ -415,6 +449,8 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
                 'landed_costs_by_line' => $costsByLine,
                 'picks' => $picks,
                 'picks_detail' => $pickDetail,
+                'bundles' => $bundles,
+                'bundles_detail' => $bundleDetail,
             ];
             $generated = json_encode($inventory, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n";
             $path = base_path('../admin-web/src/test/adminReadInventorySeeded.json');
