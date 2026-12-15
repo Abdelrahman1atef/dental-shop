@@ -91,7 +91,8 @@ const STEPS: Record<StepName, (journey: Journey) => Promise<void>> = {
       },
       { "If-Match": detail.etag ?? "" },
     );
-    expect(created.status, "the pick must be created").toBe(200);
+    // F05-API-003 answers 201 for a new pick and 200 for a replay, so both are a created pick.
+    expect([200, 201], "the pick must be created").toContain(created.status);
     state.pickId = (created.data as { data: { id: string } }).data.id;
 
     const packed = await call(
