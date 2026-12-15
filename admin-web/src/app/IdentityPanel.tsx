@@ -567,10 +567,8 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
       id={onIdentity ? "identity-workspace" : undefined}
       // Named only on the identity screen. Every other route used to announce itself inside a region called "Admin
       // identity", which is a lie a screen reader read on every page; naming the wrapper after the screen instead
-      // would give two elements one name, because every panel already names itself. `data-screen` is what the route
-      // test asks for.
+      // would give two elements one name, because every panel already names itself.
       aria-label={onIdentity ? t("Admin identity", "هوية الإدارة") : undefined}
-      data-screen={section.id}
     >
       {feedback && (
         <p role="alert" className="admin-notice">

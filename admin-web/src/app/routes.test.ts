@@ -121,6 +121,29 @@ it("opens the screens the session's own gates open", () => {
   expect(granted).toContain("security-review");
 });
 
+it("opens the two owner settings screens on their own flag, not on an active session", () => {
+  // `IdentityPanel.tsx:1282-1284` renders both panels on the flag alone, and the active-session gate belongs to the
+  // screen they sit in. A table that asked for an active session as well would hide a screen the panel renders, which
+  // is the defect this pair had: `audit` was fixed and its sibling was left requiring a session.
+  const visible = SECTIONS.filter((section) =>
+    section.visible(
+      session({
+        stage: "mfa_required",
+        owner_security_access: {
+          staff_onboarding: false,
+          staff_recovery: false,
+          staff_security_management: true,
+          security_review: true,
+          role_list: false,
+          staff_name_edit: false,
+        },
+      }),
+    ),
+  ).map((section) => section.id);
+  expect(visible).toContain("audit");
+  expect(visible).toContain("security-review");
+});
+
 it("keeps only the screens that need nothing but a session when the session is not active", () => {
   // The identity screen is the page; the two owner settings screens and the tax screen are rendered for any session,
   // which is what `IdentityPanel.tsx:822` does. Everything else needs an active session.

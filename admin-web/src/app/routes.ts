@@ -10,7 +10,9 @@ import type { AdminSession } from "@/features/identity/identityApi";
  *
  * `path` is the address the browser shows. `id` is the id the screen's own section carries, kept because the anchors
  * that pointed at these sections still exist in links people may have saved. `visible` is the exact predicate the
- * screen is rendered under: an entry whose predicate is false is neither routed nor listed.
+ * screen is rendered under. The router serves every entry and the sidebar lists the entries whose predicate is true,
+ * so the panel is what enforces the predicate: an address whose predicate is false opens the console with that screen
+ * absent rather than a 404.
  *
  * Labels are the headings the screens already print, not new copy.
  */
@@ -196,8 +198,9 @@ export const SECTIONS: ConsoleSection[] = [
     path: "/security-review",
     icon: "❖",
     label: ["Daily security review", "المراجعة الأمنية اليومية"],
+    // Same shape as `audit` above: the panel is rendered on the owner flag alone, and the active-session gate belongs
+    // to the screen it sits in.
     visible: (session) =>
-      active(session) &&
-      (session?.owner_security_access.security_review ?? false),
+      session?.owner_security_access.security_review ?? false,
   },
 ];

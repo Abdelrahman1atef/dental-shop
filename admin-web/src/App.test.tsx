@@ -408,6 +408,58 @@ it("renders each screen on its own address, and only for a session that may see 
     closed.unmount();
     cleanup();
   }
+
+  // The signed-out pass above cannot see the defect this table was written for. Every one of those screens is hidden
+  // by the session gate inside its own panel as well, so a table that hid a screen an active session could see would
+  // still pass it. This asks the harder direction: one grant short of `allGrants`, at the screen that grant opens.
+  // One grant short, and short by absence rather than by null: the client refuses a session whose reporting block is
+  // null and treats it as signed out, which would make this pass for the wrong reason.
+  const purchasing: Record<string, unknown> = {
+    ...allGrants.purchasing_access,
+  };
+  delete purchasing.reporting_access;
+  const withoutReporting = { ...allGrants, purchasing_access: purchasing };
+  server.use(
+    http.get("*/api/v1/admin/me", () =>
+      HttpResponse.json({ status: true, message: "", data: withoutReporting }),
+    ),
+  );
+
+  const costs = SECTIONS.find((section) => section.path === "/costs");
+  expect(costs, "no /costs section").toBeDefined();
+  expect(costs!.visible(withoutReporting as never), "costs predicate").toBe(
+    false,
+  );
+  const shut = render(
+    <AppProviders>
+      <MemoryRouter initialEntries={["/costs"]}>
+        <App section={costs!} />
+      </MemoryRouter>
+    </AppProviders>,
+  );
+  // The console itself has to be up before an absence means anything: the sidebar is what proves the session loaded.
+  await screen.findByRole("navigation", { name: "Primary navigation" });
+  expect(SCREEN["shipment-costs"](), "costs must not render").toBeNull();
+  shut.unmount();
+  cleanup();
+
+  // The same session, at a screen its predicates do open: the absence above is the missing grant and not a page that
+  // failed to load.
+  const picking = SECTIONS.find((section) => section.id === "picking");
+  expect(picking, "no picking section").toBeDefined();
+  expect(picking!.visible(withoutReporting as never), "picking predicate").toBe(
+    true,
+  );
+  const open = render(
+    <AppProviders>
+      <MemoryRouter initialEntries={[picking!.path]}>
+        <App section={picking!} />
+      </MemoryRouter>
+    </AppProviders>,
+  );
+  await waitFor(() => expect(SCREEN["picking"]()).not.toBeNull());
+  open.unmount();
+  cleanup();
 });
 
 it("renders the workspace without the build-time flag, and only asks a visitor to sign in", async () => {
