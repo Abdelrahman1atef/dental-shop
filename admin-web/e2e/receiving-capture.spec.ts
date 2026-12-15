@@ -36,6 +36,14 @@ test("the receiving screen renders, at both widths", async ({ page }) => {
   // errors - which is how the picking capture caught a 500 that no test could see.
   await expect(page.getByRole("status")).toHaveCount(0);
 
+  // The panel's actions are live, not shut. The ledger's submit is the one action a fresh shop can use without a row,
+  // so asserting it is enabled says the form is wired - and it is the assertion #279 needs to keep: today that button
+  // carries no class and renders as bare text, so a disabled state and an enabled one look the same in the frame. The
+  // enabled state is what the DOM can still prove.
+  await expect(
+    page.getByRole("button", { name: /حمّل السجل|Load the ledger/ }),
+  ).toBeEnabled();
+
   // Named for the state: this stack has received nothing, so both lists are empty and the frame says so in its name
   // rather than presenting an empty screen as the whole of receiving.
   await capture(page, "admin-receiving-empty");
