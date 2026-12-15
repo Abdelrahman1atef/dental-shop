@@ -94,6 +94,27 @@ it("refuses a detail that still hands over a bare evidence id", async () => {
   });
 });
 
+it("refuses a detail whose document is not recorded as consumed", async () => {
+  // The client's own half of the rule: a stage the handover never took is not
+  // a shipment this screen may draw, whatever the server says about it.
+  server.use(
+    http.get("*/api/v1/admin/shipments/1", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: {
+          ...detail,
+          evidence: { ...detail.evidence, state: "staged" },
+        },
+      }),
+    ),
+  );
+
+  await expect(shipmentsApi.detail("1")).rejects.toMatchObject({
+    kind: "contract",
+  });
+});
+
 it("surfaces the server's refusal of a shipment its handover did not consume", async () => {
   server.use(
     http.get("*/api/v1/admin/shipments/1", () =>
