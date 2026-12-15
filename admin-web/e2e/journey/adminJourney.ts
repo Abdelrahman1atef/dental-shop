@@ -240,7 +240,7 @@ export function unconsumedStage(evidenceId: string): void {
       "tinker",
       "--execute",
       `DB::table('procurement_evidence_staging')->where('evidence_id', ${Number(evidenceId)})` +
-        `.update(['state' => 'staged', 'consumed_at' => null]);`,
+        `->update(['state' => 'staged', 'consumed_at' => null]);`,
     ],
     { cwd: "../backend", stdio: "inherit" },
   );
