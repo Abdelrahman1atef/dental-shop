@@ -74,6 +74,12 @@ final class ArchitectureRules
                                 $this->violations[] = 'ARCH-BE-004 '.$this->relative.':'.$node->getStartLine().' business service depends on HTTP/controller concerns ('.$name.')';
                             }
                         }
+                        // A controller holds $authorization, so the identity behind the request is provided, not written:
+                        // nineteen copies in two shapes are how PickReadController came to have none and answer 500.
+                        if ($node instanceof ClassMethod && strtolower($node->name->toString()) === 'identity'
+                            && str_ends_with(str_replace('\\', '/', $this->relative), 'Controller.php')) {
+                            $this->violations[] = 'ARCH-BE-007 '.$this->relative.':'.$node->getStartLine().' defines identity(); use ProvidesAdminIdentity instead of a copy';
+                        }
                         if (ArchitectureRules::isHttpController($this->relative,
                             isset($this->routedControllers[str_replace('\\', '/', $this->relative)]))
                             && $node instanceof ClassMethod && $node->isPublic() && $node->stmts !== null) {

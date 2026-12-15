@@ -2,7 +2,7 @@
 
 namespace App\Inventory;
 
-use App\Identity\AdminIdentity;
+use App\Identity\ProvidesAdminIdentity;
 use App\Pricing\ReceiptPricingCostService;
 use App\Purchasing\PurchasingAuthorization;
 use Illuminate\Http\Request;
@@ -12,6 +12,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class ReceivingReadController
 {
+    use ProvidesAdminIdentity;
+
     public function __construct(private readonly PurchasingAuthorization $authorization,
         private readonly InventoryProjection $projection) {}
 
@@ -345,10 +347,5 @@ final class ReceivingReadController
     private function utc(string $value): string
     {
         return Carbon::parse($value, 'UTC')->format('Y-m-d\\TH:i:s.u\\Z');
-    }
-
-    private function identity(): AdminIdentity
-    {
-        return $this->authorization->identity();
     }
 }

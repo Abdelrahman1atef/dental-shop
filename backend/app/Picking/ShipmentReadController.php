@@ -2,7 +2,6 @@
 
 namespace App\Picking;
 
-use App\Identity\AdminIdentity;
 use App\Inventory\AdminReadBoundary;
 use App\Purchasing\PurchasingAuthorization;
 use Illuminate\Http\Request;
@@ -103,10 +102,5 @@ final class ShipmentReadController
     {
         abort(response()->json(['status' => false, 'message' => __('api.'.$code), 'code' => $code,
             'data' => null], $status)->header('Cache-Control', 'no-store'));
-    }
-
-    private function identity(): AdminIdentity
-    {
-        return app(AdminIdentity::class);
     }
 }

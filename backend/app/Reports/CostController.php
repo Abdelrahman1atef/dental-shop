@@ -279,11 +279,6 @@ final class CostController
             && preg_match('/\Aapplication\/json(?:\s*;\s*charset=utf-8)?\z/i', (string) $request->header('Content-Type')), 415);
     }
 
-    private function identity(): AdminIdentity
-    {
-        return $this->authorization->identity();
-    }
-
     private function error(int $status, string $code): never
     {
         abort(response()->json(['status' => false, 'message' => __('api.'.$code), 'code' => $code, 'data' => null], $status)

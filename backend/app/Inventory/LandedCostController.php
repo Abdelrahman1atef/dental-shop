@@ -2,7 +2,6 @@
 
 namespace App\Inventory;
 
-use App\Identity\AdminIdentity;
 use App\Identity\IdentityInput;
 use App\Purchasing\PurchasingAuthorization;
 use Illuminate\Http\Request;
@@ -132,11 +131,6 @@ final class LandedCostController
     private function noQuery(Request $request): void
     {
         abort_unless($request->query->all() === [], 400);
-    }
-
-    private function identity(): AdminIdentity
-    {
-        return $this->authorization->identity();
     }
 
     private function respond(array $result): Response

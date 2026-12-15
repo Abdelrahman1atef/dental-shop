@@ -2,8 +2,8 @@
 
 namespace App\Inventory;
 
-use App\Identity\AdminIdentity;
 use App\Identity\IdentityInput;
+use App\Identity\ProvidesAdminIdentity;
 use App\Purchasing\PurchasingAuthorization;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -14,6 +14,8 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class CountCommandController
 {
+    use ProvidesAdminIdentity;
+
     private const MAKER = ['PERM-10'];
 
     private const CHECKER = ['PERM-11'];
@@ -263,11 +265,6 @@ final class CountCommandController
     private function noQuery(Request $request): void
     {
         abort_unless($request->query->all() === [], 400);
-    }
-
-    private function identity(): AdminIdentity
-    {
-        return $this->authorization->identity();
     }
 
     private function respond(array $result): Response

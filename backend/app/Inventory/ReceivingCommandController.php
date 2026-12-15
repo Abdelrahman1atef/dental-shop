@@ -4,6 +4,7 @@ namespace App\Inventory;
 
 use App\Identity\AdminIdentity;
 use App\Identity\IdentityInput;
+use App\Identity\ProvidesAdminIdentity;
 use App\Purchasing\PurchasingAuthorization;
 use DateTimeImmutable;
 use Illuminate\Http\Request;
@@ -12,6 +13,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class ReceivingCommandController
 {
+    use ProvidesAdminIdentity;
+
     public function __construct(private readonly PurchasingAuthorization $authorization,
         private readonly ReceivingCommandService $commands) {}
 
@@ -293,11 +296,6 @@ final class ReceivingCommandController
     private function noQuery(Request $request): void
     {
         abort_unless($request->query->all() === [], 400);
-    }
-
-    private function identity(): AdminIdentity
-    {
-        return $this->authorization->identity();
     }
 
     private function typedEvidenceAuthorization(Request $request, string $type, string $parentOperation): array

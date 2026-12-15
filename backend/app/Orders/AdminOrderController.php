@@ -2,7 +2,6 @@
 
 namespace App\Orders;
 
-use App\Identity\AdminIdentity;
 use App\Inventory\AdminReadBoundary;
 use App\Purchasing\PurchasingAuthorization;
 use Illuminate\Http\Request;
@@ -243,10 +242,5 @@ final class AdminOrderController
             && preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/i', $key), 400);
 
         return strtolower($key);
-    }
-
-    private function identity(): AdminIdentity
-    {
-        return $this->authorization->identity();
     }
 }

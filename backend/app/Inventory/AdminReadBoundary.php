@@ -2,6 +2,7 @@
 
 namespace App\Inventory;
 
+use App\Identity\ProvidesAdminIdentity;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Symfony\Component\HttpFoundation\Response;
@@ -13,6 +14,8 @@ use Symfony\Component\HttpFoundation\Response;
  */
 trait AdminReadBoundary
 {
+    use ProvidesAdminIdentity;
+
     private function filters(Request $request, array $allowed, array $enum = []): array
     {
         $input = $request->query->all();

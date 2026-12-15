@@ -2,8 +2,8 @@
 
 namespace App\Picking;
 
-use App\Identity\AdminIdentity;
 use App\Identity\IdentityInput;
+use App\Identity\ProvidesAdminIdentity;
 use App\Purchasing\PurchasingAuthorization;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -17,6 +17,8 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class PickCommandController
 {
+    use ProvidesAdminIdentity;
+
     private const PICK_WRITE = ['PERM-F05-PICK-WRITE'];
 
     public function __construct(private readonly PurchasingAuthorization $authorization,
@@ -279,11 +281,6 @@ final class PickCommandController
     private function noQuery(Request $request): void
     {
         abort_unless($request->query->all() === [], 400);
-    }
-
-    private function identity(): AdminIdentity
-    {
-        return $this->authorization->identity();
     }
 
     private function error(int $status, string $code): never

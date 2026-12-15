@@ -2,7 +2,6 @@
 
 namespace App\Pricing;
 
-use App\Identity\AdminIdentity;
 use App\Identity\IdentityInput;
 use App\Inventory\AdminReadBoundary;
 use App\Purchasing\PurchasingAuthorization;
@@ -66,11 +65,6 @@ final class CatalogPriceController
     private static function money(string $value): bool
     {
         return preg_match('/\A(?:0|[1-9][0-9]{0,11})\.[0-9]{2}\z/', $value) === 1;
-    }
-
-    private function identity(): AdminIdentity
-    {
-        return $this->authorization->identity();
     }
 
     private function jsonBoundary(Request $request): void
