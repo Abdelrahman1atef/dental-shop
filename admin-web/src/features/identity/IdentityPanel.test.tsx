@@ -13,6 +13,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { IdentityPanel } from "@/app/IdentityPanel";
 import { localization } from "@/core/localization";
 import { server } from "@/test/setup";
+import { AdminSessionProvider } from "@/app/providers/AdminSessionProvider";
 
 // This file used to clean up at the end of each case, which leaves the tree mounted whenever a case ends early. The
 // next case then finds two of everything. Cleanup after every case does not depend on which case ran before it.
@@ -114,7 +115,9 @@ function renderCatalogIdentity() {
   });
   return render(
     <QueryClientProvider client={client}>
-      <IdentityPanel />
+      <AdminSessionProvider>
+        <IdentityPanel />
+      </AdminSessionProvider>
     </QueryClientProvider>,
   );
 }
@@ -218,7 +221,11 @@ it("limits a recovery session to enrollment", async () => {
     ),
   );
 
-  render(<IdentityPanel />);
+  render(
+    <AdminSessionProvider>
+      <IdentityPanel />
+    </AdminSessionProvider>,
+  );
   expect(
     await screen.findByRole("button", { name: "Set up authenticator" }),
   ).toBeTruthy();
@@ -738,7 +745,9 @@ it("fences an old pending catalog create across IdentityPanel logout and differe
   });
   render(
     <QueryClientProvider client={client}>
-      <IdentityPanel />
+      <AdminSessionProvider>
+        <IdentityPanel />
+      </AdminSessionProvider>
     </QueryClientProvider>,
   );
   fireEvent.click(await screen.findByRole("button", { name: "New category" }));

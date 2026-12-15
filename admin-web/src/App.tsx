@@ -1,9 +1,12 @@
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { AdminNav } from "@/app/AdminNav";
 import { IdentityPanel } from "@/app/IdentityPanel";
+import { useAdminSession } from "@/app/providers/AdminSessionContext";
 
 export default function App() {
   const { t, i18n } = useTranslation();
+  const { session } = useAdminSession();
   const language = i18n.resolvedLanguage ?? "ar";
   useEffect(() => {
     document.documentElement.lang = language;
@@ -53,41 +56,7 @@ export default function App() {
           <p className="admin-sidebar-heading">
             {language === "ar" ? "مساحة العمل" : "Workspace"}
           </p>
-          <nav
-            aria-label={
-              language === "ar" ? "التنقل الرئيسي" : "Primary navigation"
-            }
-            className="admin-nav"
-          >
-            <a
-              className="admin-nav-item"
-              aria-current="page"
-              href="#identity-workspace"
-            >
-              <span aria-hidden="true">◈</span>
-              {language === "ar" ? "الهوية والأمان" : "Identity & security"}
-            </a>
-            <a className="admin-nav-item" href="#catalog-drafts">
-              <span aria-hidden="true">▤</span>
-              {language === "ar" ? "المنتجات" : "Products"}
-            </a>
-            <a className="admin-nav-item" href="#orders">
-              <span aria-hidden="true">▦</span>
-              {language === "ar" ? "الطلبات" : "Orders"}
-            </a>
-            <a className="admin-nav-item" href="#stock-levels">
-              <span aria-hidden="true">▣</span>
-              {language === "ar" ? "المخزون" : "Stock"}
-            </a>
-            <a className="admin-nav-item" href="#storefront-text">
-              <span aria-hidden="true">✎</span>
-              {language === "ar" ? "نصوص المتجر" : "Storefront text"}
-            </a>
-            <a className="admin-nav-item" href="#delivery-coverage">
-              <span aria-hidden="true">⌖</span>
-              {language === "ar" ? "مناطق التوصيل" : "Delivery areas"}
-            </a>
-          </nav>
+          <AdminNav session={session} />
         </aside>
         <main className="admin-main">
           <div className="admin-content">

@@ -54,6 +54,26 @@ it("starts in Arabic and switches to English with LTR layout", async () => {
   );
 });
 
+it("offers only sidebar destinations this session can actually reach", async () => {
+  signedOut();
+  render(
+    <AppProviders>
+      <App />
+    </AppProviders>,
+  );
+
+  // Every item is an anchor into a section of the page. A signed-out session renders one of those sections, so the
+  // sidebar must offer one item: five dead links read as a broken console, and clicking one did nothing at all.
+  const links = screen.getAllByRole("link");
+  expect(links.map((link) => link.getAttribute("href"))).toEqual([
+    "#identity-workspace",
+  ]);
+  for (const link of links) {
+    const target = link.getAttribute("href")?.slice(1) ?? "";
+    expect(document.getElementById(target)).not.toBeNull();
+  }
+});
+
 it("renders the workspace without the build-time flag, and only asks a visitor to sign in", async () => {
   signedOut();
   render(

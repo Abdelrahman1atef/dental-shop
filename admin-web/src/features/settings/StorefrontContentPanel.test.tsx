@@ -83,6 +83,18 @@ function renderPanel(over: Partial<ContentTransport> = {}) {
   return port;
 }
 
+it("carries the id the sidebar links to", async () => {
+  await english();
+  renderPanel();
+
+  // The sidebar's "Storefront text" item is an anchor into this section. It had no id, so that click did nothing for
+  // everyone, signed in or not.
+  const section = await screen.findByRole("region", {
+    name: "Storefront content",
+  });
+  expect(section.id).toBe("storefront-text");
+});
+
 it("shows the QR the read returned as the picture, and clears it through the save", async () => {
   await english();
   const withQr = {
