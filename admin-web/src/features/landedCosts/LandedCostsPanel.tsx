@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
-import { refusalFor } from "@/core/api/readRefusal";
+import { commandRefusalFor, refusalFor } from "@/core/api/readRefusal";
 
 import {
   costType,
@@ -95,8 +95,12 @@ export function LandedCostsPanel({
       await load();
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 403) {
-        await onAuthorizationFailure?.();
-        return;
+        const refusal = commandRefusalFor(failure, t);
+        if (refusal !== null) {
+          setError(refusal);
+          await onAuthorizationFailure?.();
+          return;
+        }
       }
       setError(
         t(

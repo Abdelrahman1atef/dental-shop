@@ -23,3 +23,23 @@ export function refusalFor(
     "رفض الخادم هذه القراءة، فهذه ليست قائمة فارغة. حدّث الجلسة وحاول مرة أخرى.",
   );
 }
+
+/**
+ * The sentence a refused command gets, or null when this failure is something else.
+ *
+ * The same rule as `refusalFor`, one step worse: a read that says nothing shows an empty list, but a save that says
+ * nothing leaves the operator believing the change may have gone through, and the next thing a careful person does is
+ * press the button again. A refused save must say that nothing was saved.
+ */
+export function commandRefusalFor(
+  failure: unknown,
+  t: (english: string, arabic: string) => string,
+): string | null {
+  if (!(failure instanceof ApiError) || failure.status !== 403) {
+    return null;
+  }
+  return t(
+    "The server refused this change, so nothing was saved. Refresh the session and try again.",
+    "رفض الخادم هذا التغيير، فلم يُحفظ شيء. حدّث الجلسة وحاول مرة أخرى.",
+  );
+}

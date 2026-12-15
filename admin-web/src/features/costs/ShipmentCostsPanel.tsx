@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
+import { commandRefusalFor } from "@/core/api/readRefusal";
 import { costsApi, type ShipmentCost } from "./costsApi";
 
 type Access = { read_operations: string[]; write_operations: string[] };
@@ -161,8 +162,12 @@ export function ShipmentCostsPanel({
       await load(new AbortController().signal, 1);
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 403) {
-        await onAuthorizationFailure?.();
-        return;
+        const refusal = commandRefusalFor(failure, t);
+        if (refusal !== null) {
+          setError(refusal);
+          await onAuthorizationFailure?.();
+          return;
+        }
       }
       // One cost of a type per shipment is the identity of the fact, so a
       // second one is refused rather than merged: the row already there is the

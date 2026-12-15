@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
+import { refusalFor } from "@/core/api/readRefusal";
 import { identityApi, type AuditEvent } from "./identityApi";
 
 /**
@@ -33,8 +34,12 @@ export function AuditEventsPanel({
   const failure = useCallback(
     async (cause: unknown, message: [string, string]) => {
       if (cause instanceof ApiError && cause.status === 403) {
-        await onAuthorizationFailure?.();
-        return;
+        const refusal = refusalFor(cause, t);
+        if (refusal !== null) {
+          setError(refusal);
+          await onAuthorizationFailure?.();
+          return;
+        }
       }
       setError(t(message[0], message[1]));
     },

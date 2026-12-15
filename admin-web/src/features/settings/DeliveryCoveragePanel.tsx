@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
+import { commandRefusalFor, refusalFor } from "@/core/api/readRefusal";
 import { settingsApi, type DeliveryCountry } from "./settingsApi";
 
 const newKey = () => crypto.randomUUID();
@@ -39,8 +40,12 @@ export function DeliveryCoveragePanel({
       setEtag(result.etag ?? "");
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 403) {
-        await onAuthorizationFailure?.();
-        return;
+        const refusal = refusalFor(failure, t);
+        if (refusal !== null) {
+          setError(refusal);
+          await onAuthorizationFailure?.();
+          return;
+        }
       }
       setError(
         t("Could not load the delivery areas.", "تعذر تحميل مناطق التوصيل."),
@@ -84,8 +89,12 @@ export function DeliveryCoveragePanel({
       setStatus(t("Delivery areas saved.", "تم حفظ مناطق التوصيل."));
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 403) {
-        await onAuthorizationFailure?.();
-        return;
+        const refusal = commandRefusalFor(failure, t);
+        if (refusal !== null) {
+          setError(refusal);
+          await onAuthorizationFailure?.();
+          return;
+        }
       }
       // A stale ETag is 412 VERSION_CONFLICT here: these endpoints write no
       // idempotency record, so 409 never reaches them.

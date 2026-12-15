@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
-import { refusalFor } from "@/core/api/readRefusal";
+import { commandRefusalFor, refusalFor } from "@/core/api/readRefusal";
 
 import type { Pagination } from "@/core/api/client";
 import {
@@ -254,8 +254,12 @@ export function OrdersPanel({
         )
           return;
         if (failure instanceof ApiError && failure.status === 403) {
-          await onAuthorizationFailure?.();
-          return;
+          const refusal = refusalFor(failure, t);
+          if (refusal !== null) {
+            setError(refusal);
+            await onAuthorizationFailure?.();
+            return;
+          }
         }
         setError(t("Could not open that order.", "تعذر فتح هذا الطلب."));
       }
@@ -351,8 +355,12 @@ export function OrdersPanel({
         setNotice(t(success[0], success[1]));
       } catch (failure) {
         if (failure instanceof ApiError && failure.status === 403) {
-          await onAuthorizationFailure?.();
-          return;
+          const refusal = commandRefusalFor(failure, t);
+          if (refusal !== null) {
+            setError(refusal);
+            await onAuthorizationFailure?.();
+            return;
+          }
         }
         refuse(failure, t(fallback[0], fallback[1]));
       } finally {
@@ -391,8 +399,12 @@ export function OrdersPanel({
       setNotice(t("Order cancelled.", "تم إلغاء الطلب."));
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 403) {
-        await onAuthorizationFailure?.();
-        return;
+        const refusal = commandRefusalFor(failure, t);
+        if (refusal !== null) {
+          setError(refusal);
+          await onAuthorizationFailure?.();
+          return;
+        }
       }
       if (failure instanceof ApiError && failure.status === 412) {
         setError(
@@ -441,8 +453,12 @@ export function OrdersPanel({
       )
         return;
       if (failure instanceof ApiError && failure.status === 403) {
-        await onAuthorizationFailure?.();
-        return;
+        const refusal = refusalFor(failure, t);
+        if (refusal !== null) {
+          setError(refusal);
+          await onAuthorizationFailure?.();
+          return;
+        }
       }
       if (failure instanceof ApiError && failure.status === 404) {
         setNotice(
