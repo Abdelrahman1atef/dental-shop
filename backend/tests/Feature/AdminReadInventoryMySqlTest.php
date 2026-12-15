@@ -49,12 +49,12 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
             DB::table('payment_options')->insert([
                 // No link: the state that made every admin read fail its own contract, because the key was omitted
                 // rather than sent as null.
-                ['code' => 'instapay', 'name_ar' => 'انستاباي', 'name_en' => 'InstaPay', 'destination' => null,
+                ['code' => 'instapay', 'settlement_class' => 'online', 'name_ar' => 'انستاباي', 'name_en' => 'InstaPay', 'destination' => null,
                     'instructions' => null, 'link' => null, 'requires_destination' => false, 'is_enabled' => true,
                     'sort_order' => 1, 'version' => 1, 'updated_by' => null, 'created_at' => $now, 'updated_at' => $now],
                 // Disabled, and one that requires a destination with one filled: the admin document carries both, and
                 // a screen that hid them would be editing a row it could not see.
-                ['code' => 'wallet', 'name_ar' => 'محفظة', 'name_en' => 'Wallet', 'destination' => '01022322742',
+                ['code' => 'wallet', 'settlement_class' => 'online', 'name_ar' => 'محفظة', 'name_en' => 'Wallet', 'destination' => '01022322742',
                     'instructions' => 'Send the receipt', 'link' => 'https://example.test/pay',
                     'requires_destination' => true, 'is_enabled' => false, 'sort_order' => 2, 'version' => 1,
                     'updated_by' => null, 'created_at' => $now, 'updated_at' => $now],
