@@ -1417,6 +1417,9 @@ it("does not say a list is empty when the read that fills it failed", async () =
     />,
   );
   expect(await screen.findByRole("status")).toBeTruthy();
+  // The failed list says so itself: without this line, deleting the failed branch and falling back to "Loading…"
+  // passes, because that state also has no sentence and does have the notice.
+  expect(screen.getByText(/This list could not be read/)).toBeTruthy();
   // The lots read never answered, so the screen must not say there are no lots; the receipts read did answer.
   expect(screen.queryByText(/Nothing has been received yet/)).toBeNull();
   expect(screen.getByText(/No receipt has been recorded yet/)).toBeTruthy();
