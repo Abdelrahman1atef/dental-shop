@@ -78,7 +78,11 @@ function classesIn(text: string): string[] {
  * `admin-` names - and it is why `admin-button-primary` is deleted rather than given a rule: a fourth variant is a
  * design decision, not something a call site gets to invent.
  */
-const BUTTON_VARIANTS = ["admin-button", "admin-button-secondary", "admin-table-action"];
+const BUTTON_VARIANTS = [
+  "admin-button",
+  "admin-button-secondary",
+  "admin-table-action",
+];
 
 /** The whole opening tag, so a multi-line element is read once rather than per line. */
 function buttonTags(text: string): string[] {
@@ -111,7 +115,8 @@ it("gives every button one of the three variants", () => {
   for (const path of sources(root)) {
     const text = readFileSync(path, "utf8");
     for (const tag of buttonTags(text)) {
-      const className = /className=("([^"]*)"|\{`([^`]*)`\}|\{"([^"]*)"\})/.exec(tag);
+      const className =
+        /className=("([^"]*)"|\{`([^`]*)`\}|\{"([^"]*)"\})/.exec(tag);
       const literal = className?.[2] ?? className?.[3] ?? className?.[4] ?? "";
       const tokens = literal.split(/\s+/).filter((token) => token !== "");
       const variant = tokens.find((token) => BUTTON_VARIANTS.includes(token));
