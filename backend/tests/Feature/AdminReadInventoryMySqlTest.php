@@ -101,8 +101,10 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
             DB::table('categories')->insert(['name_ar' => 'فئة', 'name_en' => $categoryName, 'parent_id' => null,
                 'active' => 1, 'version' => 1, 'created_at' => now(), 'updated_at' => now()]);
             $categoryId = (string) DB::table('categories')->where('name_en', $categoryName)->value('id');
-            $sku = static function (string $code) use ($categoryId): string {
-                $publicId = strtoupper(Str::random(26));
+            // The public id is fixed rather than generated, because it is the row's `sku_id` in the fixture: a random
+            // one would make the committed file match itself exactly once. The values are 26 characters of the
+            // alphabet the panel's schema accepts, and the transaction rolls the rows back after each run.
+            $sku = static function (string $code, string $publicId) use ($categoryId): string {
                 DB::table('skus')->insert(['sku_code' => $code, 'public_id' => $publicId,
                     'category_id' => $categoryId, 'name_ar' => 'منتج', 'name_en' => 'Product',
                     'pack_variant' => 'box', 'tracking_mode' => 'batch', 'expiry_required' => 1,
@@ -118,9 +120,9 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
                     'lot_id' => $lotId, 'sku_id' => $skuId, 'version' => 1] + $quantities);
             };
             // BETA is inserted first, so the page's order by `sku_code` rather than by id is what the fixture pins.
-            $lot($sku('READINV-BETA'), 'READINV-BETA-L1', false,
+            $lot($sku('READINV-BETA', '01JQZ8N4R2BBBB0000000000BB'), 'READINV-BETA-L1', false,
                 ['released_qty' => 0, 'quarantine_qty' => 7, 'blocked_qty' => 0, 'reserved_qty' => 0]);
-            $alpha = $sku('READINV-ALPHA');
+            $alpha = $sku('READINV-ALPHA', '01JQZ8N4R2AAAA0000000000AA');
             $lot($alpha, 'READINV-ALPHA-L1', false,
                 ['released_qty' => 10, 'quarantine_qty' => 2, 'blocked_qty' => 0, 'reserved_qty' => 4]);
             $lot($alpha, 'READINV-ALPHA-L2', true,
