@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
+import { refusalFor } from "@/core/api/readRefusal";
+
 import { bundlesApi, type Bundle, type BundleLine } from "./bundlesApi";
 
 type Access = { read_operations: string[]; write_operations: string[] };
@@ -54,7 +56,9 @@ export function BundlesPanel({
       const page = await bundlesApi.list(query);
       setRows(page.body.data);
     } catch (failure) {
-      if (failure instanceof ApiError && failure.status === 403) {
+      const refusal = refusalFor(failure, t);
+      if (refusal !== null) {
+        setError(refusal);
         await onAuthorizationFailure?.();
         return;
       }
@@ -155,7 +159,7 @@ export function BundlesPanel({
           <button type="button" onClick={() => void load()}>
             {t("Load", "تحميل")}
           </button>
-          {rows.length === 0 ? (
+          {error === null && rows.length === 0 ? (
             <p>{t("No bundle drafts yet.", "لا توجد مسودات حزم بعد.")}</p>
           ) : (
             <table>

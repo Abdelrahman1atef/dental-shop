@@ -2,6 +2,8 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
+import { refusalFor } from "@/core/api/readRefusal";
+
 import type { Pagination } from "@/core/api/client";
 import {
   deliveryStates,
@@ -208,7 +210,13 @@ export function OrdersPanel({
           (failure instanceof ApiError && failure.kind === "cancelled")
         )
           return;
-        if (failure instanceof ApiError && failure.status === 403) {
+        const refusal = refusalFor(failure, t);
+        if (refusal !== null) {
+          // A refused read is not an empty order book: the rows are cleared so nothing stale stands, and the empty
+          // sentence is gated on there being no error.
+          setRows([]);
+          setPagination(null);
+          setError(refusal);
           await onAuthorizationFailure?.();
           return;
         }
@@ -639,7 +647,7 @@ export function OrdersPanel({
       {rows === null && error === null && (
         <p>{t("Loading…", "جارٍ التحميل…")}</p>
       )}
-      {rows !== null && rows.length === 0 && (
+      {error === null && rows !== null && rows.length === 0 && (
         <p>
           {filtered
             ? t("No orders match these filters.", "لا توجد طلبات بهذه التصفية.")

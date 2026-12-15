@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
+import { refusalFor } from "@/core/api/readRefusal";
+
 import {
   costType,
   landedCostsApi,
@@ -54,7 +56,9 @@ export function LandedCostsPanel({
       const page = await landedCostsApi.list(query);
       setRows(page.body.data);
     } catch (failure) {
-      if (failure instanceof ApiError && failure.status === 403) {
+      const refusal = refusalFor(failure, t);
+      if (refusal !== null) {
+        setError(refusal);
         await onAuthorizationFailure?.();
         return;
       }
@@ -122,7 +126,7 @@ export function LandedCostsPanel({
           <button type="button" onClick={() => void load()}>
             {t("Load", "تحميل")}
           </button>
-          {rows.length === 0 ? (
+          {error === null && rows.length === 0 ? (
             <p>
               {t(
                 "No cost recorded for this line.",

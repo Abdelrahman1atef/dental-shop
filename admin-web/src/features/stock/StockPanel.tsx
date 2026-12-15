@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
+import { refusalFor } from "@/core/api/readRefusal";
+
 import { stockApi, type SkuStock } from "./stockApi";
 
 type Access = { read_operations: string[] };
@@ -46,7 +48,12 @@ export function StockPanel({
 }) {
   const { i18n } = useTranslation();
   const ar = i18n.resolvedLanguage !== "en";
-  const t = (en: string, arabic: string) => (ar ? arabic : en);
+  // Memoised because the load callback reads it: a plain closure here makes that callback's dependency list change on
+  // every render, which the lint rule rightly refuses.
+  const t = useCallback(
+    (en: string, arabic: string) => (ar ? arabic : en),
+    [ar],
+  );
   const canRead = access.read_operations.includes("F06-API-025");
   const [rows, setRows] = useState<SkuStock[]>([]);
   const [total, setTotal] = useState(0);
@@ -84,7 +91,9 @@ export function StockPanel({
         setLoaded(true);
       } catch (failure) {
         if (owner !== generation.current) return;
-        if (failure instanceof ApiError && failure.status === 403) {
+        const refusal = refusalFor(failure, t);
+        if (refusal !== null) {
+          setError(refusal);
           await onAuthorizationFailure?.();
           return;
         }
@@ -99,7 +108,7 @@ export function StockPanel({
         if (owner === generation.current) setBusy(false);
       }
     },
-    [canRead, onAuthorizationFailure, ar],
+    [canRead, onAuthorizationFailure, ar, t],
   );
 
   useEffect(() => {
@@ -158,7 +167,7 @@ export function StockPanel({
       >
         {busy ? t("Loading", "جارٍ التحميل") : t("Load", "تحميل")}
       </button>
-      {loaded && rows.length === 0 ? (
+      {error === null && loaded && rows.length === 0 ? (
         <p>
           {t(
             "No stock has been received for this search.",

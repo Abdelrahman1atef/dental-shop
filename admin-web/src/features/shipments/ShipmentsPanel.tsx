@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
+import { refusalFor } from "@/core/api/readRefusal";
 import {
   shipmentsApi,
   type ShipmentDetail,
@@ -85,7 +86,11 @@ export function ShipmentsPanel({
           (failure instanceof ApiError && failure.kind === "cancelled")
         )
           return;
-        if (failure instanceof ApiError && failure.status === 403) {
+        const refusal = refusalFor(failure, t);
+        if (refusal !== null) {
+          // A refusal is not an empty list. The refresh may restore the session, but the reader is told what happened
+          // meanwhile, and the sentence comes from the one helper so two screens cannot drift apart.
+          setError(refusal);
           await onAuthorizationFailure?.();
           return;
         }
@@ -132,7 +137,9 @@ export function ShipmentsPanel({
         (failure instanceof ApiError && failure.kind === "cancelled")
       )
         return;
-      if (failure instanceof ApiError && failure.status === 403) {
+      const refusal = refusalFor(failure, t);
+      if (refusal !== null) {
+        setError(refusal);
         await onAuthorizationFailure?.();
         return;
       }
@@ -185,7 +192,7 @@ export function ShipmentsPanel({
           onChange={(event) => setQuery({ ...query, to: event.target.value })}
         />
       </label>
-      {rows.length === 0 ? (
+      {error ? null : rows.length === 0 ? (
         <p>{t("No shipment matches.", "لا توجد شحنة مطابقة.")}</p>
       ) : (
         <div className="admin-table-wrap">
