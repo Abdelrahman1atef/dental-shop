@@ -120,6 +120,9 @@ const STEPS: Record<StepName, (journey: Journey) => Promise<void>> = {
       {
         headers: {
           ...csrfHeaders(await cookie(api, "__Host-dental-admin-csrf")),
+          // The staging route refuses with 400 unless this is exactly one v4 uuid, and the JSON calls carry one
+          // through `call()`. The multipart call has to carry its own.
+          "Idempotency-Key": crypto.randomUUID(),
         },
         multipart: {
           document_type: "dispatch_handover",
