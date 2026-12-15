@@ -64,6 +64,10 @@ jobs:
       DENTAL_MYSQL_TEST_PORT: '3306'
       ADMIN_IDENTITY_ENABLED: 'true'
       ADMIN_IDENTITY_OWNER_PREVIEW: 'false'
+      # The admin journey signs in with the local one-click sign-in, which is a bypass. It is enabled here and in no
+      # other job, and AdminDevLoginGateTest fails the backend suite if the route answers with the flag off or outside
+      # local and testing, so the door cannot be left open by a copied env file.
+      ADMIN_IDENTITY_DEV_LOGIN: 'true'
       CUSTOMER_IDENTITY_ENABLED: 'true'
       CUSTOMER_IDENTITY_DEV_LOGIN: 'true'
       # The local sign-in mints its session from a token the Auth emulator issues, so the
@@ -145,7 +149,9 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-          cache-dependency-path: customer-web/package-lock.json
+          cache-dependency-path: |
+            customer-web/package-lock.json
+            admin-web/package-lock.json
 
       - name: Install the storefront
         working-directory: customer-web
@@ -172,6 +178,29 @@ jobs:
           done
           echo "The storefront did not answer"; tail -50 /tmp/storefront.log; exit 1
 
+      - name: Provision the seeded owner for the admin journey
+        working-directory: backend
+        run: php artisan identity:reset-owner --unattended
+
+      - name: Install the admin app
+        working-directory: admin-web
+        run: npm ci
+
+      - name: Start the admin app
+        working-directory: admin-web
+        env:
+          API_PROXY_TARGET: http://127.0.0.1:8000
+        run: |
+          nohup npm run dev > /tmp/admin.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:5174/ > /dev/null; then
+              echo "Admin app ready after ${attempt}s"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "The admin app did not answer"; tail -50 /tmp/admin.log; exit 1
+
       - name: Install the browser
         working-directory: customer-web
         run: npx playwright install --with-deps chromium
@@ -179,6 +208,12 @@ jobs:
       - name: Buy a product
         working-directory: customer-web
         run: npx playwright test --config=playwright.ci.config.ts
+
+      # The admin journey: the same order the purchase just created, driven through the real admin API and left on a
+      # real screen. The stub admin specs keep running in the admin job; this is the only place a server answers.
+      - name: Walk the admin journey
+        working-directory: admin-web
+        run: npx playwright test --config=playwright.journey.config.ts
 
       # `if: always()` on a step that runs no command: ARCH-WF-005 forbids a condition
       # only where there is an exit code to mask, and without it the upload is skipped
@@ -195,4 +230,8 @@ jobs:
             customer-web/test-results
             /tmp/api.log
             /tmp/storefront.log
+            /tmp/admin.log
+            admin-web/playwright-report
+            admin-web/test-results
+            docs/evidence/f05-shipments
           retention-days: 7
