@@ -929,7 +929,7 @@
       "method": "GET",
       "path": "/admin/shipments",
       "flags": "A; L",
-      "request": "`{order_id?:id,order_number?:s40,carrier_code?:s60,from?:date,to?:date,sort_by?:enum(id,handover_at)}`",
+      "request": "`{order_id?:id,order_number?:s50,carrier_code?:s60,from?:date,to?:date,sort_by?:enum(id,handover_at)}`",
       "response": "`L(Shipment)` — 200",
       "guardsAndTraceability": "authorized projection and filters only; no status filter until attempts and return receipt exist, recorded in DR-F05-SHIPMENT-READ-001; FR-ORD-003; PERM-13",
       "sourceLine": 359

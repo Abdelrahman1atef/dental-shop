@@ -38,7 +38,7 @@ export function ShipmentsPanel({
   const canRead = access.read_operations.includes("F05-API-011");
 
   const [query, setQuery] = useState(filters);
-  const [page, setPage] = useState(1);
+  const pageRef = useRef(1);
   const [hasMore, setHasMore] = useState(false);
   const [rows, setRows] = useState<ShipmentSummary[]>([]);
   const [selected, setSelected] = useState<ShipmentDetail | null>(null);
@@ -99,16 +99,17 @@ export function ShipmentsPanel({
     // A keystroke in a filter replaces the request rather than queueing behind
     // it: the answer to a query nobody is looking at any more is not an answer.
     const controller = new AbortController();
-    setPage(1);
+    pageRef.current = 1;
     void load(controller.signal, 1);
     return () => controller.abort();
   }, [load]);
 
   const more = () => {
-    const controller = new AbortController();
-    const next = page + 1;
-    setPage(next);
-    void load(controller.signal, next);
+    // The ref is what makes a double click safe: the second click reads the page the first one already asked for and
+    // moves past it, rather than sending the same page twice and appending it twice.
+    const next = pageRef.current + 1;
+    pageRef.current = next;
+    void load(new AbortController().signal, next);
   };
 
   if (!canList) return null;
@@ -224,7 +225,7 @@ export function ShipmentsPanel({
         </button>
       ) : null}
       {unbacked ? (
-        <p role="alert" className="admin-status">
+        <p role="alert" className="admin-notice">
           {t(
             "This shipment's handover document was not consumed by its own handover, so the record cannot be shown.",
             "مستند التسليم لهذه الشحنة لم يستهلكه تسليمها، لذلك لا يمكن عرض السجل.",
@@ -232,12 +233,9 @@ export function ShipmentsPanel({
         </p>
       ) : null}
       {selected ? (
-        <article
-          className="admin-details"
-          aria-label={t("Shipment detail", "تفاصيل الشحنة")}
-        >
+        <article aria-label={t("Shipment detail", "تفاصيل الشحنة")}>
           <h3>{selected.order_number}</h3>
-          <dl>
+          <dl className="admin-details">
             <dt>{t("Carrier", "شركة التوصيل")}</dt>
             <dd>{selected.carrier_code}</dd>
             <dt>{t("Reference", "المرجع")}</dt>
