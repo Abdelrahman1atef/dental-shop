@@ -87,6 +87,35 @@ it("renders nothing without the shipment read operation", async () => {
   expect(container.innerHTML).toBe("");
 });
 
+it("says the read was refused rather than that no shipment matches", async () => {
+  await english();
+  server.use(
+    http.get("*/api/v1/admin/shipments", () =>
+      HttpResponse.json(
+        {
+          status: false,
+          message: "The request could not be verified.",
+          code: "CSRF_FAILED",
+          data: null,
+        },
+        { status: 403 },
+      ),
+    ),
+  );
+  const refreshed = vi.fn().mockResolvedValue(undefined);
+
+  render(<ShipmentsPanel access={read} onAuthorizationFailure={refreshed} />);
+
+  // A refused read is a refusal, not an empty list: "No shipment matches." would be a false statement about the
+  // shop's own data, and it is what the console said while a real server was answering 403 in 0.04ms.
+  await screen.findByRole("alert");
+  expect(screen.getByRole("alert").textContent).toContain(
+    "The server refused this read",
+  );
+  expect(screen.queryByText("No shipment matches.")).toBeNull();
+  await waitFor(() => expect(refreshed).toHaveBeenCalled());
+});
+
 it("offers exactly the controls a read has, and makes no request that writes", async () => {
   await english();
   const log = recordRequests();

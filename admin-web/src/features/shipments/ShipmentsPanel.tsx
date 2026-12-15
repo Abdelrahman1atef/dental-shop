@@ -86,6 +86,14 @@ export function ShipmentsPanel({
         )
           return;
         if (failure instanceof ApiError && failure.status === 403) {
+          // A refusal is not an empty list. The refresh may restore the session, but the reader is told what happened
+          // meanwhile: "No shipment matches." for a refused read is a false statement about their own data.
+          setError(
+            t(
+              "The server refused this read, so this is not an empty list. Refresh the session and try again.",
+              "رفض الخادم هذه القراءة، فهذه ليست قائمة فارغة. حدّث الجلسة وحاول مرة أخرى.",
+            ),
+          );
           await onAuthorizationFailure?.();
           return;
         }
@@ -133,6 +141,12 @@ export function ShipmentsPanel({
       )
         return;
       if (failure instanceof ApiError && failure.status === 403) {
+        setError(
+          t(
+            "The server refused this read, so nothing is shown for this shipment.",
+            "رفض الخادم هذه القراءة، فلا يُعرض شيء عن هذه الشحنة.",
+          ),
+        );
         await onAuthorizationFailure?.();
         return;
       }
@@ -185,7 +199,7 @@ export function ShipmentsPanel({
           onChange={(event) => setQuery({ ...query, to: event.target.value })}
         />
       </label>
-      {rows.length === 0 ? (
+      {error ? null : rows.length === 0 ? (
         <p>{t("No shipment matches.", "لا توجد شحنة مطابقة.")}</p>
       ) : (
         <div className="admin-table-wrap">
