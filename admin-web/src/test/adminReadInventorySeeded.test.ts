@@ -124,6 +124,82 @@ it(
   decode("landed_costs_by_line", landedCost),
 );
 
+/**
+ * The keys a recorded body carries that the schema does not declare, at every level.
+ *
+ * This is what replaced the `z.strictObject` these shapes used to be. Strictness at runtime turned an added server
+ * field into a visible contract rejection - a screen broken by a backend change that widened the contract rather than
+ * broke it - so the detection moved here, where it fails the build instead of the shop. The walk reads the schema's
+ * own shape, so it stays correct when the shape changes, and it names the path (`lines.0.added`) so the failure says
+ * which field is undeclared rather than only that one is. #306.
+ */
+function undeclaredKeys(
+  schema: z.ZodType,
+  value: unknown,
+  path = "",
+): string[] {
+  const node = schema as unknown as {
+    def: { type: string };
+    unwrap?: () => z.ZodType;
+    element?: z.ZodType;
+    shape?: Record<string, z.ZodType>;
+  };
+  if (node.def.type === "nullable" || node.def.type === "optional")
+    return undeclaredKeys(node.unwrap!(), value, path);
+  if (node.def.type === "array") {
+    if (!Array.isArray(value)) return [];
+    return value.flatMap((item, index) =>
+      undeclaredKeys(node.element!, item, `${path}.${index}`),
+    );
+  }
+  if (
+    node.def.type !== "object" ||
+    value === null ||
+    typeof value !== "object" ||
+    Array.isArray(value)
+  )
+    return [];
+  const shape = node.shape ?? {};
+  const found: string[] = [];
+  for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
+    const at = path ? `${path}.${key}` : key;
+    if (!(key in shape)) {
+      found.push(at);
+      continue;
+    }
+    found.push(...undeclaredKeys(shape[key], child, at));
+  }
+  return found;
+}
+
+it("fails when the seeded picks bodies carry a key their schema does not declare", () => {
+  for (const [shape, schema] of [
+    ["picks", pick],
+    ["picks_detail", pickDetail],
+  ] as const) {
+    for (const body of inventory[shape])
+      expect(
+        undeclaredKeys(schema, body),
+        `the server sends a key ${shape} does not declare, and the screen would drop it`,
+      ).toEqual([]);
+  }
+});
+
+it("sees an added key at the top level and inside a line", () => {
+  const summaryBody = inventory.picks[0] as Record<string, unknown>;
+  expect(undeclaredKeys(pick, { ...summaryBody, added: 1 })).toEqual(["added"]);
+
+  const detailBody = inventory.picks_detail[1] as {
+    lines: Record<string, unknown>[];
+  } & Record<string, unknown>;
+  expect(
+    undeclaredKeys(pickDetail, {
+      ...detailBody,
+      lines: [{ ...detailBody.lines[0], added: 1 }],
+    }),
+  ).toEqual(["lines.0.added"]);
+});
+
 it("decodes every picks body the seeded server sends", decode("picks", pick));
 
 it(
