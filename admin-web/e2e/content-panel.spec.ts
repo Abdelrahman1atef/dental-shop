@@ -60,16 +60,22 @@ test("the owner's content panel renders, at both widths", async ({ page }) => {
     }
   });
 
-  await page.goto("/");
-  // The panel is the proof: it only renders once the session is active and the
-  // document has loaded, so waiting for its own heading waits for the real screen.
+  // The panel has its own address: the router builds one route per section, and the storefront content
+  // screen is "storefront-text". "/" is the identity workspace, where this region does not exist - the
+  // sign-in above lands on "/", which is why the wait for it stays there and the navigation comes after.
+  await page.goto("/storefront-text");
+  // The panel is the proof: it only renders once the session is active and the document has loaded, so
+  // waiting for its own heading waits for the real screen. `StorefrontContentPanel` returns null while
+  // `draft` is null, so a refused session or an empty shell leaves no region at all.
   const panel = page.getByRole("region", {
     name: /Storefront content|محتوى المتجر/,
   });
   await expect(panel).toBeVisible();
+  // Enabled, not merely visible: the save button renders either way and is `disabled` until the read
+  // returned an ETag, so a visible button is not proof the document loaded.
   await expect(
     panel.getByRole("button", { name: /Save the content|احفظ المحتوى/ }),
-  ).toBeVisible();
+  ).toBeEnabled();
 
   await panel.scrollIntoViewIfNeeded();
   await capture(page, "admin-content");
