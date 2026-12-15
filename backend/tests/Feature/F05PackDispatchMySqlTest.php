@@ -5,8 +5,10 @@ namespace Tests\Feature;
 use App\Identity\AdminIdentity;
 use App\Inventory\StockReservationService;
 use App\Picking\PickCommandService;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
@@ -284,7 +286,7 @@ final class F05PackDispatchMySqlTest extends MySqlSuiteTestCase
         try {
             DB::table('shipments')->insert($row + ['order_id' => $secondOrder, 'operation_key' => 'F05-009:'.$secondOrder]);
             self::fail('Two shipments on one handover document must be refused by the schema.');
-        } catch (\Illuminate\Database\QueryException $refusal) {
+        } catch (QueryException $refusal) {
             self::assertStringContainsString('shipments_evidence_id_unique', (string) $refusal->getMessage());
         }
     }
@@ -302,7 +304,7 @@ final class F05PackDispatchMySqlTest extends MySqlSuiteTestCase
         DB::table('admin_sessions')->insert(['handle_hash' => $hash, 'admin_user_id' => $adminId,
             'auth_version' => 1, 'stage' => 'active', 'issued_at' => now(), 'last_activity_at' => now(),
             'absolute_expires_at' => now()->addHours(8), 'mfa_verified_at' => now(), 'revoked_at' => null,
-            'csrf_state' => \Illuminate\Support\Facades\Crypt::encryptString(app(AdminIdentity::class)->secret())]);
+            'csrf_state' => Crypt::encryptString(app(AdminIdentity::class)->secret())]);
 
         return $hash;
     }
