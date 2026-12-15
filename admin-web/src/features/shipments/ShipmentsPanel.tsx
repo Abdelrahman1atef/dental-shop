@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
+import { formatMoment } from "@/core/format/moment";
 import { refusalFor } from "@/core/api/readRefusal";
 import {
   shipmentsApi,
@@ -49,14 +50,7 @@ export function ShipmentsPanel({
 
   // The console's own locale and zone, so a moment reads the way every other
   // surface in the shell reads it rather than as a raw ISO string.
-  const moment = useCallback(
-    (iso: string) =>
-      new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", {
-        dateStyle: "medium",
-        timeStyle: "short",
-      }).format(new Date(iso)),
-    [ar],
-  );
+  const moment = useCallback((iso: string) => formatMoment(iso, ar), [ar]);
 
   const load = useCallback(
     async (signal: AbortSignal, requested: number) => {

@@ -780,8 +780,9 @@ export function DistributorQuotePanel({
             {formatMoment(detail.quote_date, ar, { dateOnly: true })}
             <br />
             {t("Valid until", "صالح حتى")}:{" "}
-            {detail.valid_until ?? t("Unknown", "غير معروف")} ·{" "}
-            {t("Pack basis", "أساس العبوة")}: {detail.pack_basis}
+            {formatMoment(detail.valid_until, ar, { dateOnly: true }) ??
+              t("Unknown", "غير معروف")}{" "}
+            · {t("Pack basis", "أساس العبوة")}: {detail.pack_basis}
           </dd>
           {canDownload && detail.terms_document_id && (
             <dd>

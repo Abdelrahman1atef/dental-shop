@@ -6,26 +6,29 @@ import { expect, it } from "vitest";
  * No component renders a moment without going through `formatMoment`.
  *
  * The API sends ISO 8601 and the console must not print it: `2026-12-15T21:14:42.000000Z` is a serial number in a
- * sentence, and four screens did exactly that while three others each built their own formatter (#285). The buttons
- * in #279 had the same shape - a treatment written inline in a few places and skipped in the next file - so this is
- * the same kind of check, applied to a value rather than to a class.
+ * sentence. Four screens did exactly that and seven others each built their own `Intl.DateTimeFormat`, which is the
+ * shape #279 found in the buttons - a treatment written inline in a few places, copied, and then skipped in the next
+ * file.
  *
- * Two scans, because there are two ways it recurs:
+ * Three scans, and this is what each one actually covers rather than what it would be nice for them to cover:
  *
- * 1. **A hardcoded moment**: an ISO-8601-shaped string literal in a component. Someone writing an example, a
- *    placeholder or a default and leaving it in the render.
- * 2. **A field that names itself as a datetime**: a JSX expression that is an identifier or member access ending in
- *    `_at`, `_date`, `_time`, `At`, `Date` or `Time`, not wrapped in `formatMoment`. That is `{setting.updated_at}`
- *    and `{row.occurred_at}`, which no literal scan can see because the value arrives at runtime.
+ * 1. **A hardcoded moment**: an ISO-8601-shaped string literal in a component, outside a comment and outside an
+ *    attribute value. Catches a placeholder or default left in the render. Does **not** catch a template literal
+ *    built from parts, or a date written in another shape.
+ * 2. **A datetime field printed by itself**: a child expression whose whole expression is an identifier or member
+ *    access ending in `_at`, `_date`, `_time`, `At`, `Date` or `Time`. Catches `{setting.updated_at}` and
+ *    `{session.expires_at}`. Does **not** catch a field inside a larger expression (`{a.b_at ?? t(...)}`), a field
+ *    passed to some other call (`{String(a.b_at)}`), or a field whose name says nothing about being a datetime
+ *    (`{row.stamp}`). Those are the edges this scan leaves open, and scan 3 is what keeps them from being reached
+ *    through a formatter of the panel's own.
+ * 3. **A local formatter**: `new Intl.DateTimeFormat(` anywhere in a component file. This is the one that matters
+ *    most, because a panel with its own formatter passes scans 1 and 2 completely - the call site reads
+ *    `{moment(row.recorded_at)}`, which looks exactly like the correct code.
  *
- * Both scans look at **JSX text only**, not at attribute values. `value={draft.expiryDate}` is an input carrying a
- * date for the browser's own date control, and `placeholder="2026-12-09T10:20:30Z"` is a placeholder teaching the
- * format to type - neither is a moment printed into a sentence. That exclusion is the one judgement in this file,
- * and it is stated because a guard that silently skips half its population is the sweep mistake from #279.
- *
- * The second scan has a false-positive class worth naming: a field called `expires_at` rendered as a relative phrase
- * ("in 3 days") would be flagged, and the answer is a short allowlist with the reason at each entry. There are none
- * today, so there is no list - and one entry with a reason is cheaper than a guard nobody trusts.
+ * **The attribute exclusion is narrow on purpose.** A moment handed to a control as a value - `value`,
+ * `defaultValue`, `min`, `max`, `step` - is plumbing, and a `placeholder` teaching a format to type is a hint rather
+ * than output. Everything else, including `title` and `aria-label`, carries text a person reads, so a moment there
+ * is a moment printed. A blanket exclusion of every attribute is what would hide the next one.
  */
 const root = join(process.cwd(), "src");
 
@@ -49,13 +52,35 @@ const ALLOWED: Array<{ file: string; field: string; why: string }> = [
 ];
 
 const ISO_LITERAL = /["'`]\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
-const MOMENT_FIELD = /\{\s*([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\s*\}/g;
+/** A member access, which is the shape a datetime field arrives in: `setting.updated_at`, `session.expires_at`. */
+const MOMENT_ACCESS = /\b([A-Za-z_$][\w$]*\.[A-Za-z_$][\w$]*)\b/g;
 
-/** True when the match is a JSX child rather than an attribute value, which is where a moment is printed. */
+/** Attributes that carry a value for a control rather than text for a person. */
+const VALUE_ATTRIBUTES = new Set([
+  "value",
+  "defaultValue",
+  "min",
+  "max",
+  "step",
+  "placeholder",
+  "form",
+]);
+
+/**
+ * True when the match is text a person reads rather than a value handed to a control.
+ *
+ * `title` and `aria-label` are deliberately not in the list: a tooltip and a screen-reader label are read, so a
+ * moment in either is a moment printed. Only the attributes above pass a value through.
+ */
 function isJsxText(line: string, index: number): boolean {
   let i = index - 1;
   while (i >= 0 && line[i] === " ") i -= 1;
-  return line[i] !== "=";
+  if (line[i] !== "=") return true;
+  // Walk back over `attr=` to the attribute's name.
+  let j = i - 1;
+  while (j >= 0 && /[A-Za-z]/.test(line[j])) j -= 1;
+  const attribute = line.slice(j + 1, i);
+  return !VALUE_ATTRIBUTES.has(attribute);
 }
 
 /** True when the line is a comment: a moment named in prose is documentation, not output. */
@@ -87,18 +112,44 @@ it("renders no hardcoded ISO timestamp", () => {
   ).toEqual([]);
 });
 
+it("builds no formatter of its own", () => {
+  const found: string[] = [];
+  for (const path of sources(root)) {
+    const text = readFileSync(path, "utf8");
+    text.split("\n").forEach((line, index) => {
+      if (isComment(line)) return;
+      if (line.includes("new Intl.DateTimeFormat(")) {
+        found.push(`${path.slice(root.length)}:${index + 1}`);
+      }
+    });
+  }
+  expect(
+    found,
+    "these components build their own DateTimeFormat; a local formatter passes both other scans, so this is the one that keeps the helper the only one",
+  ).toEqual([]);
+});
+
 it("renders no datetime field without formatMoment", () => {
   const found: string[] = [];
   for (const path of sources(root)) {
     const text = readFileSync(path, "utf8");
-    const lines = text.split("\n");
-    lines.forEach((line, index) => {
+    text.split("\n").forEach((line, index) => {
       if (isComment(line)) return;
-      for (const match of line.matchAll(MOMENT_FIELD)) {
-        if (!isJsxText(line, match.index)) continue;
+      for (const match of line.matchAll(MOMENT_ACCESS)) {
         const field = match[1];
         const leaf = field.split(".").pop() ?? field;
         if (!NAMES_A_MOMENT.test(leaf)) continue;
+        const start = match.index ?? 0;
+        // The expression container this access sits in: `{` before it, and nothing but `}` after it.
+        const open = line.lastIndexOf("{", start);
+        if (open === -1 || !isJsxText(line, open)) continue;
+        // A JSX child container opens right after a tag; `{` after anything else is an object literal or a block.
+        if (!line.slice(0, open).trimEnd().endsWith(">")) continue;
+        const before = line.slice(open + 1, start);
+        const after = line.slice(start + field.length).trimStart();
+        // Anything but a bare expression - an argument to a call, half of a `??`, a template literal - is not
+        // this scan's business: the call or the expression decides what it prints.
+        if (/[=(`]/.test(before) || !after.startsWith("}")) continue;
         if (
           ALLOWED.some(
             (entry) => path.endsWith(entry.file) && entry.field === field,
