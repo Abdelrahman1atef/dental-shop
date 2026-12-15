@@ -129,9 +129,11 @@ const STEPS: Record<StepName, (journey: Journey) => Promise<void>> = {
           file: {
             name: "handover.png",
             mimeType: "image/png",
+            // A real 1x1 PNG. The first version of this was hand-typed hex that passed the magic-byte check and
+            // failed the decoder, which is how the route's own `file` refusal was discovered.
             buffer: Buffer.from(
-              "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c6360000002000154a24f7b0000000049454e44ae426082",
-              "hex",
+              "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+              "base64",
             ),
           },
         },
