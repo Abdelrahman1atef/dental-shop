@@ -192,9 +192,7 @@ final class F03StorefrontTextMySqlTest extends MySqlSuiteTestCase
         $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041',
             'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
 
-        $admin = array_values(array_filter(
-            $this->getJson(self::BASE.'/settings/storefront-text?locale=ar')->assertOk()->json('data.payment_options'),
-            static fn (array $option): bool => $option['code'] === 'instapay'))[0] ?? [];
+        $admin = $this->adminOption('instapay');
 
         self::assertArrayHasKey('link', $admin, 'The admin read must carry the link key.');
         self::assertNull($admin['link']);
@@ -202,10 +200,7 @@ final class F03StorefrontTextMySqlTest extends MySqlSuiteTestCase
         $this->writeText(['payment_option' => ['code' => 'instapay', 'destination' => 'atef@instapay',
             'is_enabled' => true, 'sort_order' => 1, 'link' => 'https://ipn.eg/S/atef/instapay/1']])->assertOk();
 
-        $admin = array_values(array_filter(
-            $this->getJson(self::BASE.'/settings/storefront-text?locale=ar')->assertOk()->json('data.payment_options'),
-            static fn (array $option): bool => $option['code'] === 'instapay'))[0] ?? [];
-        self::assertSame('https://ipn.eg/S/atef/instapay/1', $admin['link'] ?? null);
+        self::assertSame('https://ipn.eg/S/atef/instapay/1', $this->adminOption('instapay')['link'] ?? null);
         // The buyer's answer is unchanged and is covered by test_a_link_renders_only_when_it_is_set: absent when
         // cleared, present when set.
     }
@@ -616,6 +611,22 @@ final class F03StorefrontTextMySqlTest extends MySqlSuiteTestCase
     private function customer(): array
     {
         return $this->getJson('/api/v1/checkout/storefront-text')->assertOk()->json('data');
+    }
+
+    /**
+     * One payment option as the admin screen reads it.
+     *
+     * Through `exchange`, not `getJson`: the admin read is cookie and CSRF-header authenticated, and a bare JSON request
+     * is refused before it reaches the projection - which is what the first draft of this test did, and CI said 400.
+     *
+     * @return array<string,mixed>
+     */
+    private function adminOption(string $code): array
+    {
+        $options = $this->exchange('GET', self::BASE.'/settings/storefront-text?locale=ar')
+            ->assertOk()->json('data.payment_options');
+
+        return array_values(array_filter($options, static fn (array $option): bool => $option['code'] === $code))[0] ?? [];
     }
 
     /** @return array<string,string> */
