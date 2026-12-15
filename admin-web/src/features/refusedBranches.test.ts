@@ -11,19 +11,20 @@ import { expect, it } from "vitest";
  * statement beyond the refresh and the return, including a `set…` call, a message rendered inside the branch, a
  * `refuse(…)`, or a `throw`.
  *
- * The numbers are why this exists rather than a per-panel test: measured with an eight-line window the shape looked
- * like twelve sites, and measured exactly it was twenty-seven. A heuristic under-counted by more than half, and four of
- * the twelve it did find were already correct in three different ways.
+ * The shape is why this exists rather than a per-panel test, and the definition is the pattern in the loop below rather
+ * than a number: `rg -n 'status === 403|refusal !== null|commandRefusal !== null' src --glob '!*.test.tsx'` lists every
+ * site this scan will look at, so a reader can re-derive the set instead of trusting a count. An earlier draft of this
+ * comment quoted a measurement taken with a looser window; it was neither the same set nor reproducible, which is why it
+ * is gone. Issue #239 is where the work that closes this scan's blind spots is tracked.
  *
  * What it cannot see, stated so nobody reads it as wider than it is:
  * - a 403 handled in a shared helper the branch calls (the branch speaks, the helper may not);
  * - a refusal reached through a different status constant or a computed status;
  * - a branch that sets state which is never rendered - it speaks, and the operator still sees nothing;
  * - anything outside `admin-web/src`, and any file whose name marks it a test;
- * - a screen whose read is behind a button, because no behavioural row mounts it and this scan only sees the branch.
- *   Five such screens exist today: `identity/AuditEventsPanel.tsx`, `identity/SecurityReviewPanel.tsx`,
- *   `settings/DeliveryCoveragePanel.tsx`, `settings/StorefrontContentPanel.tsx` and `settings/TaxSettingPanel.tsx`. The
- *   scan covers their branches; nothing covers their rendering.
+ * - a screen whose read is behind a button, because this scan only sees the branch and not what renders. The five screens
+ *   that were in this position are named in issue #239 and now have rendering rows in `readRefusal.test.tsx`; this scan
+ *   still cannot tell you that what they set is displayed, so the row is what holds that, not this file.
  *
  * When it fails it names the file and the line, which is where the fix goes.
  */
