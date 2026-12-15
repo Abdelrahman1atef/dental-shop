@@ -327,8 +327,10 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
             $cost(730055, 730041, 'insurance', '99.999999', 'annual policy premium', 730011, null);
 
             // The landed cost read is not owner-only either: `OWNER_INVENTORY_READ` names the F06 codes and not
-            // F07-API-018, so an owner is refused and a staff account holding the F07 read code is who it is for.
-            $this->staff(['PERM-10', 'PERM-F07-LANDED-COST-READ']);
+            // F07-API-018, so an owner is refused and a staff account is who it is for. The role needs the operation
+            // code as well as the permission code: `AdminIdentity` maps F07-API-018 to PERM-F07-LANDED-COST-READ and
+            // the authorization reads the operation, so the permission alone is a 403 rather than a narrow answer.
+            $this->staff(['PERM-10', 'PERM-F07-LANDED-COST-READ', 'F07-API-018']);
             $costs = $this->exchange('GET', self::BASE.'/landed-costs?per_page=30')->assertOk()->json('data');
             self::assertIsArray($costs, 'The landed cost list did not answer the data array this shape is.');
             $costsByLine = $this->exchange('GET', self::BASE.'/landed-costs?receipt_line_id=730040&per_page=30')
