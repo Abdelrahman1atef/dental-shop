@@ -6,7 +6,7 @@ import { SECTIONS } from "./routes";
 /**
  * The console's sidebar: generated from the route table, never written out here.
  *
- * A second hand-written list is how this nav drifted from the pages it pointed at: six anchors beside eighteen panels,
+ * A second hand-written list is how this nav drifted from the pages it pointed at: six anchors beside twenty panels,
  * five of them offered to a session that rendered none of those sections. The list lives in `routes.ts` and this reads
  * it, so a screen and its item are added in one place and the item cannot point at a screen that is not routed.
  *

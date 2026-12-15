@@ -244,6 +244,172 @@ it("renders the screen the address asks for, and no other", async () => {
   expect(document.getElementById("catalog-drafts")).toBeNull();
 });
 
+/** Every grant the table reads, so each section's predicate is true for this session. */
+const allGrants = {
+  ...signedIn,
+  catalog_draft_access: {
+    read_operations: ["F02-API-007", "F02-API-011"],
+    write_operations: [],
+  },
+  purchasing_access: {
+    read_operations: [
+      "F05-API-010",
+      "F05-API-011",
+      "F06-API-001",
+      "F06-API-023",
+      "F07-API-001",
+      "F07-API-002",
+      "F07-API-009",
+      "F07-API-010",
+      "F10-API-008",
+    ],
+    write_operations: ["F07-API-003"],
+    receiving_access: {
+      read_operations: ["F06-API-025"],
+      write_operations: ["F06-API-006"],
+    },
+    count_access: { read_operations: ["F06-API-010"], write_operations: [] },
+    landed_cost_access: {
+      read_operations: ["F07-API-018"],
+      write_operations: [],
+    },
+    bundle_access: { read_operations: ["F10-API-008"], write_operations: [] },
+    reporting_access: {
+      read_operations: ["F11-API-005", "F11-API-007"],
+      write_operations: [],
+    },
+  },
+  owner_security_access: {
+    staff_onboarding: true,
+    staff_recovery: true,
+    staff_security_management: true,
+    security_review: true,
+    role_list: true,
+    staff_name_edit: true,
+  },
+};
+
+/** How each screen announces itself, so the table can be held to what is on the page. */
+const SCREEN: Record<string, () => HTMLElement | null> = {
+  "identity-workspace": () => document.getElementById("identity-workspace"),
+  "catalog-drafts": () => document.getElementById("catalog-drafts"),
+  orders: () => document.getElementById("orders"),
+  picking: () => screen.queryByRole("region", { name: "Picking" }),
+  shipments: () => screen.queryByRole("region", { name: "Shipments" }),
+  distributors: () =>
+    screen.queryByRole("region", { name: "Distributor records" }),
+  quotes: () =>
+    screen.queryByRole("region", { name: "Distributor quotations" }),
+  "purchase-orders": () =>
+    screen.queryByRole("region", { name: "Purchase orders" }),
+  receiving: () =>
+    screen.queryByRole("region", { name: "Receiving, QC & lots" }),
+  "stock-levels": () => document.getElementById("stock-levels"),
+  counts: () => screen.queryByRole("region", { name: "Stock counts" }),
+  "landed-costs": () => screen.queryByRole("region", { name: "Landed costs" }),
+  bundles: () => screen.queryByRole("region", { name: "Bundle drafts" }),
+  "storefront-text": () => document.getElementById("storefront-text"),
+  "delivery-coverage": () => document.getElementById("delivery-coverage"),
+  tax: () => screen.queryByRole("region", { name: "Tax setting" }),
+  audit: () => screen.queryByRole("region", { name: "Identity audit" }),
+  "security-review": () =>
+    screen.queryByRole("region", { name: "Daily security review" }),
+  "shipment-costs": () =>
+    screen.queryByRole("region", { name: "Shipment costs" }),
+  "operating-expenses": () =>
+    screen.queryByRole("region", { name: "Operating expenses" }),
+};
+
+/**
+ * The table is held to the screens, in both directions.
+ *
+ * `expectEveryItemIsARoute` checks addresses against the same array the sidebar is built from, so it agrees with
+ * itself; it cannot see a screen that is not there. This asks the page: every section whose predicate is true is on
+ * its own address, and every section a signed-out visitor cannot have is not.
+ */
+it("renders each screen on its own address, and only for a session that may see it", async () => {
+  await localization.changeLanguage("en");
+  server.use(
+    http.get("*/api/v1/admin/me", () =>
+      HttpResponse.json({ status: true, message: "", data: allGrants }),
+    ),
+    http.get("*/api/v1/admin/settings/storefront-text*", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: {
+          content: storedBlock,
+          defaults: storedBlock,
+          public_cache_seconds: 60,
+          refund_policy: { body: "", version: 1 },
+          payment_options: [],
+          popular: { mode: "auto", skus: [] },
+        },
+      }),
+    ),
+    http.get("*/api/v1/admin/delivery-coverage", () =>
+      HttpResponse.json({ status: true, message: "", data: { countries: [] } }),
+    ),
+    http.get("*/api/v1/admin/settings/tax", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: {
+          label: "VAT",
+          rate_percent: "14.00",
+          note: null,
+          recorded_manually: true,
+          version: 1,
+          updated_at: null,
+        },
+      }),
+    ),
+    http.all("*/api/v1/*", () =>
+      HttpResponse.json({ status: true, message: "", data: null }),
+    ),
+  );
+
+  for (const section of SECTIONS) {
+    const find = SCREEN[section.id];
+    expect(find, `no probe for ${section.id}`).toBeDefined();
+    expect(section.visible(allGrants as never), `${section.id} predicate`).toBe(
+      true,
+    );
+
+    const open = render(
+      <AppProviders>
+        <MemoryRouter initialEntries={[section.path]}>
+          <App section={section} />
+        </MemoryRouter>
+      </AppProviders>,
+    );
+    await waitFor(() => expect(find(), section.id).not.toBeNull());
+    open.unmount();
+    cleanup();
+  }
+
+  // The other direction: a section a signed-out visitor cannot have is not on the page. The four that need only a
+  // session are the exception, and they are asked for with no session at all.
+  for (const section of SECTIONS.filter((entry) => !entry.visible(null))) {
+    const find = SCREEN[section.id];
+    signedOut();
+    const closed = render(
+      <AppProviders>
+        <MemoryRouter initialEntries={[section.path]}>
+          <App section={section} />
+        </MemoryRouter>
+      </AppProviders>,
+    );
+    await screen.findByRole("textbox", { name: "Username" });
+    expect(
+      find(),
+      `${section.id} must not render without a session`,
+    ).toBeNull();
+    closed.unmount();
+    cleanup();
+  }
+});
+
 it("renders the workspace without the build-time flag, and only asks a visitor to sign in", async () => {
   signedOut();
   render(

@@ -5,7 +5,7 @@ import type { AdminSession } from "@/features/identity/identityApi";
  *
  * The router builds a route from every entry and the sidebar is generated from the same entries, so a screen cannot
  * exist without a way to reach it and an item cannot point at a screen that is not there. That is the defect this list
- * replaces: six hand-written anchors beside eighteen hand-written panels, five of which pointed at sections a
+ * replaces: six hand-written anchors beside twenty hand-written panels, five of which pointed at sections a
  * signed-out session never rendered.
  *
  * `path` is the address the browser shows. `id` is the id the screen's own section carries, kept because the anchors
@@ -187,9 +187,9 @@ export const SECTIONS: ConsoleSection[] = [
     path: "/audit",
     icon: "❑",
     label: ["Identity audit", "سجل تدقيق الهوية"],
+    // The panel is rendered on the owner flag alone; the active-session gate belongs to the screen it sits in.
     visible: (session) =>
-      active(session) &&
-      (session?.owner_security_access.staff_security_management ?? false),
+      session?.owner_security_access.staff_security_management ?? false,
   },
   {
     id: "security-review",
