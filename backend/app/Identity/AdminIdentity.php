@@ -29,7 +29,7 @@ final class AdminIdentity
     public const PROCUREMENT_EVIDENCE_TYPES = ['distributor_terms', 'quote_terms', 'quote_quality',
         'po_line_source', 'po_owner_decision', 'po_commitment', 'landed_cost_document',
         'receipt_pricing_cost', 'receipt_source_document', 'qc_inspection_record', 'lot_hold_reason',
-        'dispatch_handover'];
+        'dispatch_handover', 'expense_evidence'];
 
     /**
      * The grant behind each evidence type: `[operation, source permissions, parent operations, owner only,
@@ -104,6 +104,11 @@ final class AdminIdentity
         'dispatch_handover' => [
             ['F14-API-034', ['PERM-F05-PICK-WRITE'], []],
             ['F14-API-035', ['PERM-F05-PICK-WRITE'], []],
+        ],
+        // The receipt F11-API-006 and 008 require. Staging only: the cost screens show the figure and the document id,
+        // not the document, so 035 and 036 are deliberately absent and the type is never offered for either.
+        'expense_evidence' => [
+            ['F14-API-034', ['PERM-19'], []],
         ],
     ];
 

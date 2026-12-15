@@ -25,23 +25,31 @@ console slice only: what the admin sees, the session projection it needs, and th
 | The expense date defaults to and is capped at the **server's** today (`serverClock`) | The write refuses a day after today, and a laptop clock a few minutes fast would otherwise be refused at midnight. |
 | The record forms take an `evidence_id` as a number | The sibling landed-costs form does the same, and it is the shape the contract describes (`evidence_id:evidence`). |
 
-## 3. The gap this slice does not close: nothing stages `expense_evidence`
+## 3. The receipt a cost needs, and why it was missing
 
 Both writes require a `document_evidence` row of type `expense_evidence` staged by the same admin
-(`CostController::assertEvidence`). No route can produce one:
+(`CostController::assertEvidence`). When this branch first went up, **no route could produce one**: the type was in
+neither `ProcurementEvidenceController::TYPES` nor `AdminIdentity::PROCUREMENT_EVIDENCE_TYPES` / `EVIDENCE_GRANT_RULES`,
+and `authorizeType` had no arm for it. The record forms were complete against the contract and could not be completed
+from the console.
 
-- `ProcurementEvidenceController::TYPES` (the endpoint that accepts a document) does not list `expense_evidence`.
-- `AdminIdentity::PROCUREMENT_EVIDENCE_TYPES` and `EVIDENCE_GRANT_RULES` do not list it either, so the session does not
-  offer it and `authorizeType` has no arm for it.
-- `F11CostExpenseMySqlTest` creates the row by inserting into the table directly, which is why the API tests pass.
+That is closed here, and nothing else changed in that module:
 
-So the two record forms can be filled in but not completed from the console: the admin has no way to obtain the receipt
-id they ask for. This is not a business rule and not a decision this slice may take — a second staging route would be a
-new operation id and a contract change. The fix is one value in the three lists above plus one `authorizeType` arm and
-the assertions `F05PickGrantMySqlTest` already makes about offered types. It belongs to the procurement evidence module,
-which this slice was instructed not to touch while another branch owns it, so it is reported rather than implemented.
+- `expense_evidence` added to `ProcurementEvidenceController::TYPES`.
+- `expense_evidence` added to `AdminIdentity::PROCUREMENT_EVIDENCE_TYPES` and to `EVIDENCE_GRANT_RULES`, with a staging
+  rule only — `[F14-API-034, [PERM-19], []]`. The cost screens show the figure and the document id, never the document,
+  so `F14-API-035` and `036` are deliberately absent and the type is never offered for either.
+- One `authorizeType` arm, `'expense_evidence' => ['PERM-19']`, so staging is authorized by the same permission that
+  authorizes recording a cost.
+- No new route, no new operation id, no contract change.
 
-Until it lands, the screens are complete against the contract and the write path is blocked on that one arm.
+**Why the gap never showed.** `F11CostExpenseMySqlTest` inserts the `document_evidence` row directly, so every API test
+passed while the console had no way to obtain that id. The assertion that catches it is now
+`test_the_receipt_a_cost_needs_is_a_type_the_console_can_stage`: the type the two writes demand must be a type the
+staging endpoint accepts and the session offers, and its grant rule must be staging only. The existing
+`F03StorefrontTextMySqlTest` loop (every declared type reaches authentication, not the unhandled-type 404) and
+`AdminSessionInventoryTest` (the rule table and the offered list agree, in the same order) now cover this type too,
+because both read the lists rather than naming their members.
 
 ## 4. Not built
 
@@ -55,5 +63,6 @@ Until it lands, the screens are complete against the contract and the write path
 - admin-web, 18: `ShipmentCostsPanel` (9) and `OperatingExpensesPanel` (6) cover the read gate, the read-only control
   set, the filters actually sent, the next page, the null amount, the receipt gate, the `409` duplicate and the `403`
   revalidation; `costsApi` (3) pins the null amount, a drifted row and the idempotency key.
-- backend, 2 in `F11CostExpenseMySqlTest`: the projection's read/write split, and the MFA requirement on a non-owner
-  staff account that holds the reporting codes with no MFA initialized.
+- backend, 3 in `F11CostExpenseMySqlTest`: the projection's read/write split, the MFA requirement on a non-owner staff
+  account that holds the reporting codes with no MFA initialized, and the receipt type the writes need being one the
+  console can stage.

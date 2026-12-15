@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Identity\AdminIdentity;
+use App\Purchasing\ProcurementEvidenceController;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -194,6 +195,23 @@ final class F11CostExpenseMySqlTest extends MySqlSuiteTestCase
         $this->exchange('POST', self::BASE.'/operating-expenses', ['expense_type' => 'rent'] + $body,
             ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertStatus(409);
         self::assertSame(1, DB::table('operating_expenses')->count());
+    }
+
+    public function test_the_receipt_a_cost_needs_is_a_type_the_console_can_stage(): void
+    {
+        // Both writes demand a document of type `expense_evidence`, and for a while no route staged one: the console
+        // could build a record form whose evidence id nobody could produce. These tests passed anyway because they
+        // insert the document row themselves, which is why the assertion has to be about the two type lists.
+        $accepted = (new \ReflectionClass(ProcurementEvidenceController::class))->getConstant('TYPES');
+        self::assertIsArray($accepted);
+        self::assertContains('expense_evidence', $accepted,
+            'F14-API-034 has to accept the receipt type, or the record form cannot be submitted.');
+        self::assertContains('expense_evidence', AdminIdentity::PROCUREMENT_EVIDENCE_TYPES,
+            'A type the staging endpoint accepts and the session does not offer is a type nobody can pick.');
+        $rules = (new \ReflectionClass(AdminIdentity::class))->getReflectionConstant('EVIDENCE_GRANT_RULES');
+        self::assertNotFalse($rules);
+        self::assertSame([['F14-API-034', ['PERM-19'], []]], $rules->getValue()['expense_evidence'],
+            'Staging only: the cost screens show the document id, never the document, so there is no read to grant.');
     }
 
     public function test_the_two_cost_screens_are_projected_from_the_codes_that_reach_them(): void
