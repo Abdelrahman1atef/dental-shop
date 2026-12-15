@@ -99,7 +99,7 @@ final class F05PackDispatchMySqlTest extends MySqlSuiteTestCase
         [$pickId, $orderTag] = $this->packedAndValidated($orderId, $reservationId, $orderVersion);
         $before = (int) DB::table('stock_balances')->where('sku_id', DB::table('reservations')->where('id', $reservationId)->value('sku_id'))->value('released_qty');
 
-        $session = $this->session($this->ownerId);
+        $session = $this->adminSession($this->ownerId);
         $result = app(PickCommandService::class)->dispatch(['order_id' => $orderId, 'carrier_code' => 'aramex',
             'carrier_reference' => 'AWB-1', 'handover_at' => now()->subMinute()->format('Y-m-d H:i:s.u'),
             'evidence_id' => $this->staged($this->ownerId, $session)], $orderTag, (string) Str::uuid(), $this->ownerId,
@@ -126,7 +126,7 @@ final class F05PackDispatchMySqlTest extends MySqlSuiteTestCase
         // would refuse the most ordinary handover there is.
         DB::table('reservations')->where('id', $reservationId)->update(['expires_at' => now()->subMinutes(5)]);
 
-        $session = $this->session($this->ownerId);
+        $session = $this->adminSession($this->ownerId);
         $result = app(PickCommandService::class)->dispatch(['order_id' => $orderId, 'carrier_code' => 'aramex',
             'carrier_reference' => 'AWB-2', 'handover_at' => now()->subMinute()->format('Y-m-d H:i:s.u'),
             'evidence_id' => $this->staged($this->ownerId, $session)], $orderTag, (string) Str::uuid(), $this->ownerId,
@@ -141,7 +141,7 @@ final class F05PackDispatchMySqlTest extends MySqlSuiteTestCase
         [$orderId, $reservationId, $orderVersion] = $this->order(3);
         [, $orderTag] = $this->packedAndValidated($orderId, $reservationId, $orderVersion);
         app(StockReservationService::class)->release($orderId);
-        $session = $this->session($this->ownerId);
+        $session = $this->adminSession($this->ownerId);
 
         try {
             app(PickCommandService::class)->dispatch(['order_id' => $orderId, 'carrier_code' => 'aramex',
@@ -167,7 +167,7 @@ final class F05PackDispatchMySqlTest extends MySqlSuiteTestCase
         $balanceBefore = (int) DB::table('stock_balances')->where('sku_id',
             DB::table('reservations')->where('id', $reservationId)->value('sku_id'))->value('released_qty');
 
-        $session = $this->session($this->ownerId);
+        $session = $this->adminSession($this->ownerId);
 
         try {
             app(PickCommandService::class)->dispatch(['order_id' => $orderId, 'carrier_code' => 'aramex',
@@ -198,7 +198,7 @@ final class F05PackDispatchMySqlTest extends MySqlSuiteTestCase
             'original_name' => 'photo.png', 'provided_by_admin_id' => $this->ownerId, 'provided_by_customer_id' => null,
             'source_label' => 'synthetic']);
 
-        $session = $this->session($this->ownerId);
+        $session = $this->adminSession($this->ownerId);
 
         foreach ([$photo, '999999999'] as $bad) {
             try {
@@ -221,7 +221,7 @@ final class F05PackDispatchMySqlTest extends MySqlSuiteTestCase
     {
         [$orderId, $reservationId, $orderVersion] = $this->order(3);
         [, $orderTag] = $this->packedAndValidated($orderId, $reservationId, $orderVersion);
-        $session = $this->session($this->ownerId);
+        $session = $this->adminSession($this->ownerId);
         // A document row with no stage behind it: nothing records that a person chose this paper in this session, and
         // the row alone is what a previous handover would have left behind.
         $documentOnly = $this->evidence($this->ownerId);
@@ -242,7 +242,7 @@ final class F05PackDispatchMySqlTest extends MySqlSuiteTestCase
 
     public function test_one_handover_document_cannot_back_a_second_shipment(): void
     {
-        $session = $this->session($this->ownerId);
+        $session = $this->adminSession($this->ownerId);
         [$firstOrder, $firstReservation, $firstVersion] = $this->order(3);
         [, $firstTag] = $this->packedAndValidated($firstOrder, $firstReservation, $firstVersion);
         $evidence = $this->staged($this->ownerId, $session);
@@ -289,8 +289,13 @@ final class F05PackDispatchMySqlTest extends MySqlSuiteTestCase
         }
     }
 
-    /** The handle hash of a live session for this admin, as `admin_sessions` stores it. */
-    private function session(string $adminId): string
+    /**
+     * The handle hash of a live session for this admin, as `admin_sessions` stores it.
+     *
+     * Named `adminSession` rather than `session`: Laravel's TestCase already has a public `session()`, and a private
+     * method of that name is a fatal error at class load, which is how CI refused the previous commit.
+     */
+    private function adminSession(string $adminId): string
     {
         $handle = app(AdminIdentity::class)->secret();
         $hash = app(AdminIdentity::class)->digest('session', $handle);
