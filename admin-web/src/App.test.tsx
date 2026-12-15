@@ -74,6 +74,106 @@ it("offers only sidebar destinations this session can actually reach", async () 
   }
 });
 
+/** A signed-in, verified session with the catalog reads its panel needs and no purchasing grants. */
+const signedIn = {
+  stage: "active",
+  mfa_required: true,
+  mfa_verified: true,
+  session_context: "a".repeat(64),
+  expires_at: "2099-01-01T00:00:00Z",
+  mfa_expires_at: "2098-12-31T00:00:00Z",
+  fresh_mfa_expires_at: "2098-12-31T00:00:00Z",
+  owner_security_access: {
+    staff_onboarding: false,
+    staff_recovery: false,
+    staff_security_management: false,
+    security_review: false,
+    role_list: false,
+    staff_name_edit: false,
+  },
+  catalog_draft_access: {
+    read_operations: ["F02-API-007", "F02-API-011"],
+    write_operations: [],
+  },
+  purchasing_access: { read_operations: [], write_operations: [] },
+  user: {
+    id: "8801",
+    username: "owner-8801",
+    display_name: "Owner",
+    status: "active",
+    version: 1,
+    role_codes: ["owner"],
+  },
+};
+
+const storedBlock = {
+  hero: { title: null, subtitle: null, cta_label: null },
+  trust: null,
+  topbar: { phone: null, hours: null, notice: null },
+  footer: { note: null, address: null },
+};
+
+it("keeps the sidebar and the page in agreement for a signed-in session", async () => {
+  await localization.changeLanguage("en");
+  server.use(
+    http.get("*/api/v1/admin/me", () =>
+      HttpResponse.json({ status: true, message: "", data: signedIn }),
+    ),
+    // The storefront panel renders its section only once its read has answered, so this is the one payload the test
+    // needs: an empty document, which is what a shop that has stored nothing yet reads as.
+    http.get("*/api/v1/admin/settings/storefront-text*", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: {
+          content: storedBlock,
+          defaults: storedBlock,
+          public_cache_seconds: 60,
+          refund_policy: { body: "", version: 1 },
+          payment_options: [],
+          popular: { mode: "auto", skus: [] },
+        },
+      }),
+    ),
+    // Same for the delivery screen: an empty coverage list is a shop that delivers nowhere yet, and the section is
+    // rendered from the read rather than before it.
+    http.get("*/api/v1/admin/delivery-coverage", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: { countries: [] },
+      }),
+    ),
+    // Every other screen this session opens fetches its own data. This test is about which sections are on the page,
+    // so one handler answers them all: nothing here asserts what a panel holds.
+    http.all("*/api/v1/*", () =>
+      HttpResponse.json({ status: true, message: "", data: null }),
+    ),
+  );
+  render(
+    <AppProviders>
+      <App />
+    </AppProviders>,
+  );
+
+  await screen.findByRole("region", { name: /admin identity/i });
+  await waitFor(() =>
+    expect(screen.getAllByRole("link").length).toBeGreaterThan(1),
+  );
+
+  // The signed-out case above cannot catch the defect this pins: a sidebar that keeps offering a section the page no
+  // longer renders. Every item must still land somewhere.
+  const links = screen.getAllByRole("link");
+  expect(links.length).toBe(6);
+  for (const link of links) {
+    const target = link.getAttribute("href")?.slice(1) ?? "";
+    expect(
+      document.getElementById(target),
+      link.textContent ?? "",
+    ).not.toBeNull();
+  }
+});
+
 it("renders the workspace without the build-time flag, and only asks a visitor to sign in", async () => {
   signedOut();
   render(

@@ -111,6 +111,12 @@ it("falls back to a section that is still there when the highlighted one leaves"
     />,
   );
 
-  expect(screen.getAllByRole("link")).toHaveLength(1);
-  expect(screen.getByRole("link").getAttribute("aria-current")).toBe("page");
+  // The two owner settings panels are rendered for any session at all, so their items stay; the order screen is not,
+  // and the highlight cannot stay on a section that left the page.
+  expect(screen.getAllByRole("link")).toHaveLength(3);
+  expect(
+    screen
+      .getByRole("link", { name: /identity/i })
+      .getAttribute("aria-current"),
+  ).toBe("page");
 });

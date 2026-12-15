@@ -36,10 +36,16 @@ export const SECTIONS: Section[] = [
     id: "catalog-drafts",
     icon: "▤",
     label: ["Products", "المنتجات"],
+    // The panel is rendered for an active, verified session and returns nothing at all unless it can read a category or
+    // a SKU, so this is its own condition rather than a count of operations: `DraftCatalog.tsx:695` is the line.
     visible: (session) =>
       session?.stage === "active" &&
       session.mfa_verified &&
-      session.catalog_draft_access.read_operations.length > 0,
+      (session.catalog_draft_access.read_operations.some(
+        (operation) =>
+          operation === "F02-API-007" || operation === "F02-API-011",
+      ) ??
+        false),
   },
   {
     id: "orders",
@@ -62,13 +68,14 @@ export const SECTIONS: Section[] = [
     id: "storefront-text",
     icon: "✎",
     label: ["Storefront text", "نصوص المتجر"],
-    visible: (session) => session?.stage === "active",
+    // `IdentityPanel.tsx:822` renders this panel for any session at all, not only an active one.
+    visible: (session) => session !== null,
   },
   {
     id: "delivery-coverage",
     icon: "⌖",
     label: ["Delivery areas", "مناطق التوصيل"],
-    visible: (session) => session?.stage === "active",
+    visible: (session) => session !== null,
   },
 ];
 
