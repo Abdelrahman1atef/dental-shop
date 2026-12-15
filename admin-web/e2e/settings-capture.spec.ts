@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { signIn } from "./adminSignIn";
 import { capture } from "./capture";
 
 /**
@@ -11,29 +12,9 @@ import { capture } from "./capture";
  *
  * One file, one test per screen: a red names the screen rather than "the settings capture".
  *
- * Both sign in the same way the content capture does - through the launcher's one-click page - because that is
- * the only sign-in the local stack has, and it lands on "/" before either screen is opened.
+ * Both sign in through the shared `signIn` helper, which is the launcher's one-click page - the only sign-in the
+ * local stack has - and it lands on "/" before either screen is opened.
  */
-async function signIn(page: import("@playwright/test").Page) {
-  await page.goto("/api/v1/dev/login");
-  await page
-    .getByRole("button", {
-      name: /Sign in to the admin|تسجيل الدخول إلى الإدارة/,
-    })
-    .click();
-  await page
-    .waitForURL((url) => url.pathname === "/", { timeout: 15_000 })
-    .catch(async () => {
-      const message = await page
-        .locator("#message")
-        .textContent()
-        .catch(() => "");
-      throw new Error(
-        `the one-click page did not sign in: ${message ?? "no message"}`,
-      );
-    });
-}
-
 test("the tax setting renders, at both widths", async ({ page }) => {
   await signIn(page);
   // The screen has its own address: the router builds one route per section.
