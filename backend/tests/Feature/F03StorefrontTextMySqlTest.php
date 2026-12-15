@@ -616,8 +616,10 @@ final class F03StorefrontTextMySqlTest extends MySqlSuiteTestCase
     /**
      * One payment option as the admin screen reads it.
      *
-     * Through `exchange`, not `getJson`: the admin read is cookie and CSRF-header authenticated, and a bare JSON request
-     * is refused before it reaches the projection - which is what the first draft of this test did, and CI said 400.
+     * Through `exchange`, not `getJson`: `AdminReadBoundary::readBoundary()` refuses a read that carries a body, and
+     * Laravel's `getJson` JSON-encodes its payload even when it is empty, so the first draft of this test went out with
+     * `[]` and was refused there - before the projection, and before the cookie or the CSRF header was even looked at.
+     * `exchange` sends null content on GET and HEAD, which is what the boundary asks for.
      *
      * @return array<string,mixed>
      */
