@@ -317,7 +317,13 @@ final class StorefrontTextProjection
         // A link appears only when there is one: an empty string would render an anchor with no destination, and the
         // buyer would tap it. The QR is the same rule taken further: it is served as the image itself, read out of the
         // evidence row on this request, so a QR he replaced or an option he disabled simply is not in the answer.
-        if (is_string($row->link ?? null) && trim($row->link) !== '') {
+        if ($admin) {
+            // The admin screen is the other side of that rule: it edits the link and clears it with an explicit null, so
+            // its answer always carries the key. Omitting it there made every admin read fail its own contract - the
+            // panel requires a nullable link - and the screen said "Could not load the storefront content." for a
+            // response that was correct for the buyer and incomplete for the editor.
+            $out['link'] = self::orNull($row->link ?? null);
+        } elseif (is_string($row->link ?? null) && trim($row->link) !== '') {
             $out['link'] = $row->link;
         }
         $qr = self::qr($row);
