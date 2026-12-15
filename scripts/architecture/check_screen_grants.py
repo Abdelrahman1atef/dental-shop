@@ -14,8 +14,13 @@ It reads two things and compares them:
 - the codes a screen gates on: `read_operations.includes("<code>")` in
   `admin-web/src/**/*.tsx` and `*.ts`;
 - the codes the purchasing projection can classify as reads: the literals in
-  `PURCHASING_READ` and in the arrays intersected with `$read` in
-  `backend/app/Identity/AdminIdentity.php`.
+  `PURCHASING_READ` in `backend/app/Identity/AdminIdentity.php`.
+
+`PURCHASING_READ` is the whole answer, and an `array_intersect($read, [...])` is not
+evidence of anything: `$read` is built in exactly one place, from that constant, and
+every intersect after it narrows the list. An intersect cannot put a code in, so a
+code that appears only inside one is projected no more than a code that appears
+nowhere - counting those arrays as reachable was this guard's own false negative.
 
 It is deliberately narrow, and the narrowness is the honest part:
 
@@ -66,9 +71,6 @@ def projected_read_codes(root: Path) -> set[str]:
     if block is None:
         raise SystemExit("ARCH-GRANT-001 PURCHASING_READ not found: the projection moved or was renamed")
     codes.update(code for code in CODE.findall(block.group(1)) if IN_SCOPE.match(code))
-
-    for array in re.findall(r"array_intersect\(\$read,\s*\[(.*?)\]\)", text, re.S):
-        codes.update(code for code in CODE.findall(array) if IN_SCOPE.match(code))
     return codes
 
 
