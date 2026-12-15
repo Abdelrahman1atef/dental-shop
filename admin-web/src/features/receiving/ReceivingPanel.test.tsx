@@ -1421,3 +1421,41 @@ it("does not say a list is empty when the read that fills it failed", async () =
   expect(screen.queryByText(/Nothing has been received yet/)).toBeNull();
   expect(screen.getByText(/No receipt has been recorded yet/)).toBeTruthy();
 });
+
+it("says a list failed even when the other list answered", async () => {
+  await english();
+  const empty = {
+    status: true,
+    message: "",
+    data: [],
+    pagination: {
+      current_page: 1,
+      per_page: 30,
+      last_page: 1,
+      total: 0,
+      has_more: false,
+    },
+  };
+  server.use(
+    http.get("*/api/v1/admin/inventory/lots", () => HttpResponse.json(empty)),
+    http.get("*/api/v1/admin/receipts", () =>
+      HttpResponse.json(
+        { status: false, message: "boom", data: null },
+        { status: 500 },
+      ),
+    ),
+  );
+  render(
+    <ReceivingPanel
+      scope="staff:session"
+      access={{
+        read_operations: ["F06-API-001", "F06-API-004"],
+        write_operations: [],
+      }}
+    />,
+  );
+  expect(await screen.findByText(/This list could not be read/)).toBeTruthy();
+  // The receipts read never answered, so its box says so; the lots read did answer, and it says there are none.
+  expect(screen.queryByText(/No receipt has been recorded yet/)).toBeNull();
+  expect(screen.getByText(/Nothing has been received yet/)).toBeTruthy();
+});

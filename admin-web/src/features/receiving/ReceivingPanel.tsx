@@ -7,34 +7,12 @@ import { knownEvidenceTypes } from "@/core/api/evidenceTypes";
 import {
   receivingApi,
   type EvidenceType,
+  type Lot,
   type Movement,
   type QCInput,
+  type Receipt,
   type ReceiptInput,
 } from "./receivingApi";
-
-/** A lot row as the receiving read returns it. */
-type Lot = {
-  id: string;
-  sku_id: string;
-  internal_code: string;
-  blocked: boolean;
-  block_reason: string | null;
-  stock: {
-    released_qty: number;
-    quarantine_qty: number;
-    blocked_qty: number;
-    available_qty: number;
-    physical_qty: number;
-  };
-};
-
-/** A receipt row as the receiving read returns it. */
-type Receipt = {
-  id: string;
-  receipt_number: string;
-  status: string;
-  received_at: string;
-};
 
 type Access = {
   read_operations: string[];
@@ -943,7 +921,14 @@ export function ReceivingPanel({
               >
                 {t("Refresh", "تحديث")}
               </button>
-              {lotsFailed ? null : lots === null ? (
+              {lotsFailed ? (
+                <p className="admin-hint">
+                  {t(
+                    "This list could not be read. The notice above says why.",
+                    "تعذرت قراءة هذه القائمة. الإشعار أعلاه يوضح السبب.",
+                  )}
+                </p>
+              ) : lots === null ? (
                 <p className="admin-hint">{t("Loading…", "جارٍ التحميل…")}</p>
               ) : lots.length === 0 ? (
                 <p className="admin-hint">
@@ -1005,7 +990,14 @@ export function ReceivingPanel({
               >
                 {t("Refresh", "تحديث")}
               </button>
-              {receiptsFailed ? null : receipts === null ? (
+              {receiptsFailed ? (
+                <p className="admin-hint">
+                  {t(
+                    "This list could not be read. The notice above says why.",
+                    "تعذرت قراءة هذه القائمة. الإشعار أعلاه يوضح السبب.",
+                  )}
+                </p>
+              ) : receipts === null ? (
                 <p className="admin-hint">{t("Loading…", "جارٍ التحميل…")}</p>
               ) : receipts.length === 0 ? (
                 <p className="admin-hint">
