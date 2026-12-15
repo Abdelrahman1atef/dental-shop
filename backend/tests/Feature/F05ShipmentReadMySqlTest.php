@@ -148,20 +148,43 @@ final class F05ShipmentReadMySqlTest extends MySqlSuiteTestCase
         $this->exchange('GET', self::BASE.'/shipments/'.$shipment['id'])->assertStatus(403);
     }
 
-    public function test_the_read_side_writes_nothing(): void
+    public function test_no_write_route_exists_under_the_shipment_prefix(): void
+    {
+        // The read side is a read by construction, not by the panel's restraint. If a later slice adds a POST here, this
+        // fails at the route table rather than waiting for a screen to grow a button.
+        $routes = collect(app('router')->getRoutes()->getRoutes())
+            ->filter(fn ($route) => str_starts_with($route->uri(), 'api/v1/admin/shipments'));
+        self::assertCount(2, $routes, 'The shipment prefix holds the two reads this slice ships and nothing else yet.');
+        foreach ($routes as $route) {
+            self::assertSame([], array_values(array_diff($route->methods(), ['GET', 'HEAD'])),
+                'admin/shipments must stay read-only: '.$route->uri().' answers '.implode(',', $route->methods()));
+        }
+    }
+
+    public function test_the_detail_read_leaves_every_row_it_touches_alone(): void
     {
         $this->login(['PERM-F05-PICK-READ', 'F05-API-010', 'F05-API-011']);
         $shipment = $this->shipment('aramex', 'AWB-QUIET', Carbon::parse('2026-12-10 09:00:00'));
-        $audit = DB::table('audit_events')->count();
-        $stage = (array) DB::table('procurement_evidence_staging')->where('evidence_id', $shipment['evidence_id'])->first();
+        // Everything a write could plausibly touch, captured row for row: the shipment, the order it names, the document
+        // it points at, the stage that consumed it, and the audit trail. Counting audit events alone let a write to any
+        // of the first four through.
+        $before = [
+            'shipments' => DB::table('shipments')->orderBy('id')->get()->map(fn ($row) => (array) $row)->all(),
+            'orders' => DB::table('orders')->orderBy('id')->get()->map(fn ($row) => (array) $row)->all(),
+            'documents' => DB::table('document_evidence')->orderBy('id')->get()->map(fn ($row) => (array) $row)->all(),
+            'stages' => DB::table('procurement_evidence_staging')->orderBy('id')->get()->map(fn ($row) => (array) $row)->all(),
+            'audit' => DB::table('audit_events')->orderBy('id')->get()->map(fn ($row) => (array) $row)->all(),
+        ];
 
         $this->exchange('GET', self::BASE.'/shipments')->assertOk();
         $this->exchange('GET', self::BASE.'/shipments/'.$shipment['id'])->assertOk();
 
-        self::assertSame($audit, DB::table('audit_events')->count(),
+        self::assertSame($before['shipments'], DB::table('shipments')->orderBy('id')->get()->map(fn ($row) => (array) $row)->all());
+        self::assertSame($before['orders'], DB::table('orders')->orderBy('id')->get()->map(fn ($row) => (array) $row)->all());
+        self::assertSame($before['documents'], DB::table('document_evidence')->orderBy('id')->get()->map(fn ($row) => (array) $row)->all());
+        self::assertSame($before['stages'], DB::table('procurement_evidence_staging')->orderBy('id')->get()->map(fn ($row) => (array) $row)->all());
+        self::assertSame($before['audit'], DB::table('audit_events')->orderBy('id')->get()->map(fn ($row) => (array) $row)->all(),
             'A read that leaves an audit event is a write with no operation behind it.');
-        self::assertSame($stage, (array) DB::table('procurement_evidence_staging')
-            ->where('evidence_id', $shipment['evidence_id'])->first());
     }
 
     public function test_the_shipment_read_codes_reach_an_owner_that_predates_them(): void

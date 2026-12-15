@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
 import {
@@ -38,45 +38,99 @@ export function ShipmentsPanel({
   const canRead = access.read_operations.includes("F05-API-011");
 
   const [query, setQuery] = useState(filters);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
   const [rows, setRows] = useState<ShipmentSummary[]>([]);
   const [selected, setSelected] = useState<ShipmentDetail | null>(null);
   const [unbacked, setUnbacked] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const detailRequest = useRef<AbortController | null>(null);
 
-  const load = useCallback(async () => {
-    if (!canList) return;
-    setError(null);
-    try {
-      const params: Record<string, string | number> = { per_page: 30 };
-      for (const [key, value] of Object.entries(query)) {
-        if (value.trim() !== "") params[key] = value.trim();
+  // The console's own locale and zone, so a moment reads the way every other
+  // surface in the shell reads it rather than as a raw ISO string.
+  const moment = useCallback(
+    (iso: string) =>
+      new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", {
+        dateStyle: "medium",
+        timeStyle: "short",
+      }).format(new Date(iso)),
+    [ar],
+  );
+
+  const load = useCallback(
+    async (signal: AbortSignal, requested: number) => {
+      if (!canList) return;
+      setError(null);
+      try {
+        const params: Record<string, string | number> = {
+          per_page: 30,
+          page: requested,
+        };
+        for (const [key, value] of Object.entries(query)) {
+          if (value.trim() !== "") params[key] = value.trim();
+        }
+        const answer = await shipmentsApi.list(params, signal);
+        if (signal.aborted) return;
+        // Every page the server has, or a filter change would silently hide the
+        // shipments past the first thirty.
+        setRows((current) =>
+          requested === 1
+            ? answer.body.data
+            : [...current, ...answer.body.data],
+        );
+        setHasMore(answer.body.pagination.has_more);
+      } catch (failure) {
+        if (
+          signal.aborted ||
+          (failure instanceof ApiError && failure.kind === "cancelled")
+        )
+          return;
+        if (failure instanceof ApiError && failure.status === 403) {
+          await onAuthorizationFailure?.();
+          return;
+        }
+        setError(t("Could not load shipments.", "تعذر تحميل الشحنات."));
       }
-      const page = await shipmentsApi.list(params);
-      setRows(page.body.data);
-    } catch (failure) {
-      if (failure instanceof ApiError && failure.status === 403) {
-        await onAuthorizationFailure?.();
-        return;
-      }
-      setError(t("Could not load shipments.", "تعذر تحميل الشحنات."));
-    }
-  }, [canList, onAuthorizationFailure, query, t]);
+    },
+    [canList, onAuthorizationFailure, query, t],
+  );
 
   useEffect(() => {
-    void load();
+    // A keystroke in a filter replaces the request rather than queueing behind
+    // it: the answer to a query nobody is looking at any more is not an answer.
+    const controller = new AbortController();
+    setPage(1);
+    void load(controller.signal, 1);
+    return () => controller.abort();
   }, [load]);
+
+  const more = () => {
+    const controller = new AbortController();
+    const next = page + 1;
+    setPage(next);
+    void load(controller.signal, next);
+  };
 
   if (!canList) return null;
 
   const open = async (shipment: ShipmentSummary) => {
     if (!canRead) return;
+    detailRequest.current?.abort();
+    const controller = new AbortController();
+    detailRequest.current = controller;
     setError(null);
     setUnbacked(false);
     setSelected(null);
     try {
-      const answer = await shipmentsApi.detail(shipment.id);
+      const answer = await shipmentsApi.detail(shipment.id, controller.signal);
+      if (controller.signal.aborted) return;
       setSelected(answer.body.data);
     } catch (failure) {
+      if (
+        controller.signal.aborted ||
+        (failure instanceof ApiError && failure.kind === "cancelled")
+      )
+        return;
       if (failure instanceof ApiError && failure.status === 403) {
         await onAuthorizationFailure?.();
         return;
@@ -93,10 +147,10 @@ export function ShipmentsPanel({
   };
 
   return (
-    <section aria-label={t("Shipments", "الشحنات")}>
-      <h2>{t("Shipments", "الشحنات")}</h2>
+    <section className="admin-card" aria-label={t("Shipments", "الشحنات")}>
+      <h2 className="admin-section-title">{t("Shipments", "الشحنات")}</h2>
       {error ? <p role="alert">{error}</p> : null}
-      <label>
+      <label className="admin-field">
         {t("Order reference", "رقم الطلب")}
         <input
           value={query.order_number}
@@ -105,7 +159,7 @@ export function ShipmentsPanel({
           }
         />
       </label>
-      <label>
+      <label className="admin-field">
         {t("Carrier", "شركة التوصيل")}
         <input
           value={query.carrier_code}
@@ -114,7 +168,7 @@ export function ShipmentsPanel({
           }
         />
       </label>
-      <label>
+      <label className="admin-field">
         {t("Handed over from", "تاريخ التسليم من")}
         <input
           type="date"
@@ -122,7 +176,7 @@ export function ShipmentsPanel({
           onChange={(event) => setQuery({ ...query, from: event.target.value })}
         />
       </label>
-      <label>
+      <label className="admin-field">
         {t("Handed over to", "تاريخ التسليم إلى")}
         <input
           type="date"
@@ -130,39 +184,47 @@ export function ShipmentsPanel({
           onChange={(event) => setQuery({ ...query, to: event.target.value })}
         />
       </label>
-      <button type="button" onClick={() => void load()}>
-        {t("Load", "تحميل")}
-      </button>
       {rows.length === 0 ? (
         <p>{t("No shipment matches.", "لا توجد شحنة مطابقة.")}</p>
       ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>{t("Order", "الطلب")}</th>
-              <th>{t("Carrier", "شركة التوصيل")}</th>
-              <th>{t("Reference", "المرجع")}</th>
-              <th>{t("Handed over", "وقت التسليم")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.id}>
-                <td>
-                  <button type="button" onClick={() => void open(row)}>
-                    {row.order_number}
-                  </button>
-                </td>
-                <td>{row.carrier_code}</td>
-                <td>{row.carrier_reference}</td>
-                <td>{row.handover_at}</td>
+        <div className="admin-table-wrap">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>{t("Order", "الطلب")}</th>
+                <th>{t("Carrier", "شركة التوصيل")}</th>
+                <th>{t("Reference", "المرجع")}</th>
+                <th>{t("Handed over", "وقت التسليم")}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.id}>
+                  <td>
+                    <button
+                      type="button"
+                      className="admin-button-secondary"
+                      onClick={() => void open(row)}
+                    >
+                      {row.order_number}
+                    </button>
+                  </td>
+                  <td>{row.carrier_code}</td>
+                  <td>{row.carrier_reference}</td>
+                  <td>{moment(row.handover_at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
+      {hasMore ? (
+        <button type="button" className="admin-button-secondary" onClick={more}>
+          {t("Load older shipments", "تحميل شحنات أقدم")}
+        </button>
+      ) : null}
       {unbacked ? (
-        <p role="alert">
+        <p role="alert" className="admin-status">
           {t(
             "This shipment's handover document was not consumed by its own handover, so the record cannot be shown.",
             "مستند التسليم لهذه الشحنة لم يستهلكه تسليمها، لذلك لا يمكن عرض السجل.",
@@ -170,7 +232,10 @@ export function ShipmentsPanel({
         </p>
       ) : null}
       {selected ? (
-        <article aria-label={t("Shipment detail", "تفاصيل الشحنة")}>
+        <article
+          className="admin-details"
+          aria-label={t("Shipment detail", "تفاصيل الشحنة")}
+        >
           <h3>{selected.order_number}</h3>
           <dl>
             <dt>{t("Carrier", "شركة التوصيل")}</dt>
@@ -178,15 +243,15 @@ export function ShipmentsPanel({
             <dt>{t("Reference", "المرجع")}</dt>
             <dd>{selected.carrier_reference}</dd>
             <dt>{t("Handed over", "وقت التسليم")}</dt>
-            <dd>{selected.handover_at}</dd>
+            <dd>{moment(selected.handover_at)}</dd>
             <dt>{t("Dispatched by", "سلّمها")}</dt>
             <dd>{selected.dispatched_by}</dd>
             <dt>{t("Handover document", "مستند التسليم")}</dt>
             <dd>{selected.evidence.original_name ?? selected.evidence.id}</dd>
             <dt>{t("Staged", "أُعد")}</dt>
-            <dd>{selected.evidence.staged_at}</dd>
+            <dd>{moment(selected.evidence.staged_at)}</dd>
             <dt>{t("Consumed by the handover", "استهلكه التسليم")}</dt>
-            <dd>{selected.evidence.consumed_at}</dd>
+            <dd>{moment(selected.evidence.consumed_at)}</dd>
           </dl>
         </article>
       ) : null}

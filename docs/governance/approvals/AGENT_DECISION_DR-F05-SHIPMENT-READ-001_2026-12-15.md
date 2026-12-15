@@ -47,5 +47,8 @@ and by row snapshot.
 
 ## Frames
 
-`docs/evidence/f05-shipments/` holds the list and the refused detail, captured from a real render rather than a stub,
-and this record is what cites them.
+No frame exists in this branch, and none is cited here. The admin app has no job that boots the real stack: the "Buy one
+product end to end" job runs MySQL, Laravel and the storefront, and the admin Playwright specs stub their responses. The
+branch that adds an admin journey to that job, and produces the list and refused-detail frames from it, is
+`feat/admin-e2e-journey`; a later commit amends this record when those frames land. Until then the layout of this screen
+is unreviewed, and this record says so rather than pointing at a picture that is not there.
