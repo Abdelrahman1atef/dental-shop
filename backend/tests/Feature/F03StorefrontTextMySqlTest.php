@@ -184,6 +184,32 @@ final class F03StorefrontTextMySqlTest extends MySqlSuiteTestCase
         self::assertArrayNotHasKey('link', $this->option('instapay'));
     }
 
+    public function test_the_admin_read_carries_the_link_key_even_when_it_is_empty(): void
+    {
+        // The panel edits the link and clears it with an explicit null, so its contract requires the key to be there.
+        // The buyer's answer keeps the rule above and omits it; this is the difference between the two reads, and it
+        // was missing: the admin screen rejected its own server's answer and said the content could not be loaded.
+        $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041',
+            'PERM-F03-STOREFRONT-TEXT-WRITE', 'F14-API-042'], true);
+
+        $admin = array_values(array_filter(
+            $this->getJson(self::BASE.'/settings/storefront-text?locale=ar')->assertOk()->json('data.payment_options'),
+            static fn (array $option): bool => $option['code'] === 'instapay'))[0] ?? [];
+
+        self::assertArrayHasKey('link', $admin, 'The admin read must carry the link key.');
+        self::assertNull($admin['link']);
+
+        $this->writeText(['payment_option' => ['code' => 'instapay', 'destination' => 'atef@instapay',
+            'is_enabled' => true, 'sort_order' => 1, 'link' => 'https://ipn.eg/S/atef/instapay/1']])->assertOk();
+
+        $admin = array_values(array_filter(
+            $this->getJson(self::BASE.'/settings/storefront-text?locale=ar')->assertOk()->json('data.payment_options'),
+            static fn (array $option): bool => $option['code'] === 'instapay'))[0] ?? [];
+        self::assertSame('https://ipn.eg/S/atef/instapay/1', $admin['link'] ?? null);
+        // The buyer's answer is unchanged and is covered by test_a_link_renders_only_when_it_is_set: absent when
+        // cleared, present when set.
+    }
+
     public function test_a_link_that_is_not_a_url_is_refused(): void
     {
         $this->login(['PERM-F03-STOREFRONT-TEXT-READ', 'F14-API-041',
