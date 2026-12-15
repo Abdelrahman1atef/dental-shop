@@ -26,7 +26,7 @@ const inventory = JSON.parse(
 ) as Record<string, unknown[]>;
 
 /** The shapes this file decodes, in the order the cases below name them. */
-const covered = ["tax_setting", "storefront_text"];
+const covered = ["tax_setting", "storefront_text", "delivery_coverage"];
 
 it("every seeded shape in the inventory has a decoder test here", () => {
   expect(
@@ -60,4 +60,9 @@ it(
 it(
   "decodes every storefront_text body the seeded server sends",
   decode("storefront_text", storefrontContentDocument),
+);
+
+it(
+  "decodes every delivery_coverage body the seeded server sends",
+  decode("delivery_coverage", deliveryCoverage),
 );
