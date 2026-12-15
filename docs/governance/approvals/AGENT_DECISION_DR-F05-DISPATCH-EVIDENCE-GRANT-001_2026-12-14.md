@@ -37,6 +37,13 @@ any other order, lot, price or supplier record.
 The type is not offered to a session without that permission, and a session that lists it always has the permission:
 the projection computes each row from the caller's live role assignments under the same proof rule the command applies.
 
+**Corrected 2026-12-15, from the CI run:** the owner is offered it under `F14-API-034` only. `bootstrap()` gives him
+`F14-API-034` through `OWNER_RECEIPT_INTAKE` and gives him neither `035` nor `036` for any evidence type, so the row
+for those two operations does not exist for him at all. Reading a handover document back therefore needs a role that
+carries `036`, which is the shape every other evidence type already has, and it is not something this record widens.
+The first version of the test asserted all three operations for the owner and CI refused it; the test now asserts the
+staff role for all three and the owner for `034` alone.
+
 ## The two lists have to move together
 
 The migration that added `dispatch_handover` to the two CHECK constraints did not add it to

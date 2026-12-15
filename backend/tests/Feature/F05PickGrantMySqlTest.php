@@ -107,23 +107,34 @@ final class F05PickGrantMySqlTest extends MySqlSuiteTestCase
 
     public function test_the_handover_evidence_type_is_offered_to_the_dispatch_grant_and_to_nobody_else(): void
     {
-        // The owner holds the picking write permission, so the session offers the handover type for staging, metadata
-        // and content. Without it the console has no evidence id to send and every dispatch it could send is a 422.
-        $this->login([], true);
-        $owner = $this->exchange('GET', self::BASE.'/me')->assertOk();
+        // A role carrying the staging operations and the pick write: the type is offered under all three. 036 is the
+        // content read, and its rule names F05-API-009 as a required parent, so the role has to hold that too, in the
+        // same role row: `currentPurchasingGrant` checks the operation and the parents against one role's codes.
+        $this->loginStaff(['PERM-F05-PICK-WRITE', 'F05-API-009', 'F14-API-034', 'F14-API-035', 'F14-API-036']);
+        $granted = $this->exchange('GET', self::BASE.'/me')->assertOk();
         foreach (['F14-API-034', 'F14-API-035', 'F14-API-036'] as $operation) {
             self::assertContains('dispatch_handover',
-                $owner->json('data.purchasing_access.procurement_evidence_types.'.$operation), $operation);
+                $granted->json('data.purchasing_access.procurement_evidence_types.'.$operation), $operation);
         }
 
-        // A staff session with the order read and nothing that can dispatch: the type is not offered, which is what
-        // keeps the widening to the admins who could already hand an order over.
-        $this->login(['PERM-F04-ORDER-READ', 'F04-API-010', 'F04-API-011']);
-        $staff = $this->exchange('GET', self::BASE.'/me')->assertOk();
+        // The same role without the pick write: the operations are held and the type is still withheld, which is the
+        // widening this rule was written not to make. The role is the one thing that changed.
+        $this->loginStaff(['F05-API-009', 'F14-API-034', 'F14-API-035', 'F14-API-036']);
+        $without = $this->exchange('GET', self::BASE.'/me')->assertOk();
         foreach (['F14-API-034', 'F14-API-035', 'F14-API-036'] as $operation) {
             self::assertNotContains('dispatch_handover',
-                $staff->json('data.purchasing_access.procurement_evidence_types.'.$operation), $operation);
+                $without->json('data.purchasing_access.procurement_evidence_types.'.$operation), $operation);
         }
+
+        // The owner, from bootstrap: staging only. He holds F14-API-034 through OWNER_RECEIPT_INTAKE and holds
+        // neither 035 nor 036 for any evidence type, so 034 is the whole claim here. Reading a handover document
+        // back needs a role that carries 036, exactly as reading any other document back does.
+        $this->login([], true);
+        $owner = $this->exchange('GET', self::BASE.'/me')->assertOk();
+        self::assertContains('dispatch_handover',
+            $owner->json('data.purchasing_access.procurement_evidence_types.F14-API-034'));
+        self::assertNotContains('dispatch_handover',
+            $owner->json('data.purchasing_access.procurement_evidence_types.F14-API-035'));
     }
 
     public function test_a_staff_account_without_the_write_code_is_refused_by_the_endpoint(): void

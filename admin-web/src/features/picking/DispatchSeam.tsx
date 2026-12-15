@@ -48,7 +48,25 @@ const refusals: Record<string, [string, string]> = {
   ],
 };
 
-/** The moment the server would call now, to the second, in the shape the endpoint reads. */
+/**
+ * A moment as the wall clock the person reads, in their own zone: the value a `datetime-local` field carries.
+ *
+ * The field is deliberately not a raw ISO string. A dispatcher checking a handover time should not have to convert
+ * UTC in their head, and a screen that shows `2026-12-15T07:55:12Z` is asking them to.
+ */
+function localMoment(moment: Date) {
+  return new Date(moment.getTime() - moment.getTimezoneOffset() * 60_000)
+    .toISOString()
+    .slice(0, 16);
+}
+
+/** The instant a `datetime-local` value names, or null when the value is not a moment. */
+function instant(value: string) {
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+/** The moment in the shape the endpoint reads: UTC, seconds, `Z`. */
 function isoMoment(moment: Date) {
   return new Date(Math.floor(moment.getTime() / 1000) * 1000)
     .toISOString()
@@ -90,7 +108,7 @@ export function DispatchSeam({
   const [carrierCode, setCarrierCode] = useState("");
   const [carrierReference, setCarrierReference] = useState("");
   const [handoverAt, setHandoverAt] = useState(() =>
-    isoMoment(serverClock.now()),
+    localMoment(serverClock.now()),
   );
   const [file, setFile] = useState<File | null>(null);
   const [evidenceId, setEvidenceId] = useState("");
@@ -106,6 +124,9 @@ export function DispatchSeam({
     key: string;
   } | null>(null);
 
+  // The zone the person reads the moment in. Named in the label, because a time without a zone is a time somebody
+  // has to guess at.
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const canDispatch = access.write_operations.includes("F05-API-009");
   const canStage = (
     access.procurement_evidence_types?.["F14-API-034"] ?? []
@@ -167,19 +188,19 @@ export function DispatchSeam({
   const handOver = async (event: React.FormEvent) => {
     event.preventDefault();
     if (busy) return;
-    const when = Date.parse(handoverAt);
-    if (Number.isNaN(when)) {
+    const when = instant(handoverAt);
+    if (when === null) {
       setNotice(
         t(
-          "The handover moment has to be a moment the server can read, like 2026-12-15T07:45:00Z.",
-          "يجب أن تكون لحظة التسليم وقتًا يستطيع الخادم قراءته، مثل 2026-12-15T07:45:00Z.",
+          "The handover moment has to be a date and a time.",
+          "يجب أن تكون لحظة التسليم تاريخًا ووقتًا.",
         ),
       );
       return;
     }
     // The server accepts a minute of clock drift and refuses anything later; the same minute is allowed here so this
     // check never refuses something the server would have taken.
-    if (when > serverClock.now().getTime() + 60_000) {
+    if (when.getTime() > serverClock.now().getTime() + 60_000) {
       setNotice(
         t(
           "A handover cannot be recorded in the future. The record says when the box left the shop, and nothing has left yet.",
@@ -207,7 +228,7 @@ export function DispatchSeam({
         {
           carrier_code: carrierCode,
           carrier_reference: carrierReference,
-          handover_at: isoMoment(new Date(when)),
+          handover_at: isoMoment(when),
           evidence_id: evidenceId,
         },
         etag,
@@ -312,7 +333,11 @@ export function DispatchSeam({
             }}
           />
         </label>
-        <button type="submit" disabled={file === null || busy}>
+        <button
+          type="submit"
+          className="admin-button-secondary"
+          disabled={file === null || busy}
+        >
           {t("Stage the document", "جهّز المستند")}
         </button>
       </form>
@@ -346,8 +371,9 @@ export function DispatchSeam({
               />
             </label>
             <label>
-              {t("Handover moment (UTC)", "لحظة التسليم (UTC)")}
+              {t(`Handover moment (${zone})`, `لحظة التسليم (${zone})`)}
               <input
+                type="datetime-local"
                 value={handoverAt}
                 onChange={(event) => setHandoverAt(event.target.value)}
                 required
@@ -355,8 +381,8 @@ export function DispatchSeam({
             </label>
             <p className="admin-hint">
               {t(
-                "Prefilled with the server's clock, because a laptop that is fast would prefill a moment the server refuses. It cannot be later than now.",
-                "معبأة مسبقًا من ساعة الخادم، لأن ساعة حاسوب متقدمة تعبّئ وقتًا يرفضه الخادم. ولا يمكن أن تكون بعد الآن.",
+                `Read in your own zone (${zone}) and recorded in UTC. Prefilled with the server's clock, because a laptop that is fast would prefill a moment the server refuses, and it cannot be later than now.`,
+                `تُقرأ بتوقيتك (${zone}) وتُسجَّل بتوقيت UTC. معبأة مسبقًا من ساعة الخادم، لأن ساعة حاسوب متقدمة تعبّئ وقتًا يرفضه الخادم، ولا يمكن أن تكون بعد الآن.`,
               )}
             </p>
             <button type="submit" disabled={busy}>

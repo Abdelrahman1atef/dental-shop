@@ -86,10 +86,16 @@ async function stageDocument() {
   );
 }
 
-function iso(moment: Date) {
-  return new Date(Math.floor(moment.getTime() / 1000) * 1000)
+/** The wall clock the field shows for a moment, in this zone: what the screen is supposed to put in front of a person. */
+function localMoment(moment: Date) {
+  return new Date(moment.getTime() - moment.getTimezoneOffset() * 60_000)
     .toISOString()
-    .replace(/\.000Z$/, "Z");
+    .slice(0, 16);
+}
+
+/** The instant the field's value names, in the shape the server reads it: UTC, seconds, Z. */
+function utc(value: string) {
+  return new Date(value).toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 
 it("hands the order over with the staged document, against the order's own tag", async () => {
@@ -169,6 +175,8 @@ it("hands the order over with the staged document, against the order's own tag",
   });
   const moment = (screen.getByLabelText(/handover moment/i) as HTMLInputElement)
     .value;
+  // What the person read is a local wall clock; what goes on the wire is that instant in UTC.
+  expect(moment).not.toMatch(/Z$/);
   fireEvent.click(screen.getByRole("button", { name: /hand the order over/i }));
 
   await waitFor(() => expect(dispatched).toHaveBeenCalledTimes(1));
@@ -178,7 +186,7 @@ it("hands the order over with the staged document, against the order's own tag",
   expect(sent[0].body).toEqual({
     carrier_code: "ARAMEX",
     carrier_reference: "AWB-77",
-    handover_at: moment,
+    handover_at: utc(moment),
     evidence_id: "97",
   });
 });
@@ -287,9 +295,9 @@ it("the handover moment defaults to the server's clock, not the browser's", asyn
 
   const value = (screen.getByLabelText(/handover moment/i) as HTMLInputElement)
     .value;
-  expect(value).toBe(iso(serverClock.now()));
+  expect(value).toBe(localMoment(serverClock.now()));
   // And not the browser's now, which is what a default written from `new Date()` would produce.
-  expect(value).not.toBe(iso(new Date()));
+  expect(value).not.toBe(localMoment(new Date()));
 });
 
 it("a handover moment in the future is refused with the reason, and nothing is sent", async () => {
@@ -322,7 +330,9 @@ it("a handover moment in the future is refused with the reason, and nothing is s
     target: { value: "AWB-77" },
   });
   fireEvent.change(screen.getByLabelText(/handover moment/i), {
-    target: { value: iso(new Date(serverClock.now().getTime() + 3_600_000)) },
+    target: {
+      value: localMoment(new Date(serverClock.now().getTime() + 3_600_000)),
+    },
   });
   fireEvent.click(screen.getByRole("button", { name: /hand the order over/i }));
 
@@ -331,6 +341,29 @@ it("a handover moment in the future is refused with the reason, and nothing is s
   );
   expect(sent).not.toHaveBeenCalled();
   expect(dispatched).not.toHaveBeenCalled();
+});
+
+it("names the zone the handover moment is read in", async () => {
+  await english();
+  stageStub();
+  render(
+    <DispatchSeam
+      order={order()}
+      etag={'"order-7-v1"'}
+      access={fullAccess}
+      onDispatched={vi.fn()}
+    />,
+  );
+  await stageDocument();
+
+  // A time without a zone is a time the person has to guess at. The label carries the zone this browser reports.
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const label = screen.getByLabelText(/handover moment/i).closest("label");
+  expect(label?.textContent).toContain(zone);
+  expect(screen.getByLabelText(/handover moment/i)).toHaveProperty(
+    "type",
+    "datetime-local",
+  );
 });
 
 it.each([
