@@ -2798,7 +2798,7 @@ final class ProcurementQuotesMySqlTest extends MySqlSuiteTestCase
                 ['document_type' => 'dispatch_handover'],
                 UploadedFile::fake()->createWithContent('handover.pdf', self::validPdf()),
                 ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()]);
-        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) {
+        } catch (HttpExceptionInterface $exception) {
             $refusal = $exception->getStatusCode();
         }
         self::assertSame(403, $refusal, 'a session without the pick write must not stage a handover document');
