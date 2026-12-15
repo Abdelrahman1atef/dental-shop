@@ -161,6 +161,15 @@ jobs:
           php tests/Support/export_session_inventory.php > /tmp/session-inventory.json
           diff -u ../admin-web/src/test/adminSessionInventory.json /tmp/session-inventory.json
 
+      # The same contract for the read bodies a panel decodes: the committed inventory is the script's output, byte for
+      # byte, so a server change that alters a shape fails at the pull request that makes it rather than in a panel
+      # nobody captured. It runs here for the same reason as the session one: PHP exists in this job and no MySQL
+      # server is needed, because each entry is a projection's own output for a row the script builds.
+      - name: Committed admin read inventory is the script's output
+        run: |
+          php tests/Support/export_admin_read_inventory.php > /tmp/admin-read-inventory.json
+          diff -u ../admin-web/src/test/adminReadInventory.json /tmp/admin-read-inventory.json
+
       # phpunit.xml points the default connection at SQLite, so the MySQL-gated
       # cases skip here by design; they run in the mysql job below. This job keeps
       # the cases that need no server, including the guard that every gated suite
