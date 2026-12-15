@@ -242,6 +242,18 @@ async function send<T>(
   };
 }
 
+/**
+ * Whether a value is a Blob, without asking which realm made it.
+ *
+ * `instanceof Blob` is a question about the constructor that built the value, and a Blob from another realm - the one
+ * axios builds under jsdom, a worker's, an iframe's - is a Blob that answers false. The tag is the value's own, so it
+ * survives the boundary. This is the only clause: measured here, a Blob in this environment has the tag and a `type`
+ * but no `arrayBuffer` at all, so a shape check beside it would be a clause that never runs.
+ */
+export function isBlob(value: unknown): value is Blob {
+  return Object.prototype.toString.call(value) === "[object Blob]";
+}
+
 export const api = {
   get<T>(
     path: string,
@@ -312,7 +324,7 @@ export const api = {
         : undefined;
     if (
       response.status !== 200 ||
-      !(response.data instanceof Blob) ||
+      !isBlob(response.data) ||
       !options.allowedMimeTypes.includes(mimeType ?? "")
     ) {
       throw new ApiError(
