@@ -111,7 +111,11 @@ export function DispatchSeam({
     localMoment(serverClock.now()),
   );
   const [file, setFile] = useState<File | null>(null);
-  const [evidenceId, setEvidenceId] = useState("");
+  // The staged document, kept with its name: once the upload has succeeded the person should see which document is
+  // behind the handover, not a file control that looks untouched.
+  const [staged, setStaged] = useState<{ id: string; name: string } | null>(
+    null,
+  );
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -152,7 +156,7 @@ export function DispatchSeam({
         item.state !== "consumed" &&
         item.state !== "expired"
       ) {
-        setEvidenceId(item.id);
+        setStaged({ id: item.id, name: file.name });
         setFile(null);
         setNotice(
           t(
@@ -187,7 +191,8 @@ export function DispatchSeam({
 
   const handOver = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (busy) return;
+    // The form is only rendered once a document is staged; this is the same fact stated for the type.
+    if (busy || staged === null) return;
     const when = instant(handoverAt);
     if (when === null) {
       setNotice(
@@ -229,7 +234,7 @@ export function DispatchSeam({
           carrier_code: carrierCode,
           carrier_reference: carrierReference,
           handover_at: isoMoment(when),
-          evidence_id: evidenceId,
+          evidence_id: staged.id,
         },
         etag,
         dispatchKey.current.key,
@@ -252,6 +257,17 @@ export function DispatchSeam({
       setBusy(false);
     }
   };
+
+  // The moment in words, in the console's language: the same instant the field names, said the way a person reads it.
+  const moment = instant(handoverAt);
+  const readableMoment =
+    moment === null
+      ? t("not a moment yet", "ليس وقتًا بعد")
+      : new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", {
+          // `timeZoneName` cannot be combined with `timeStyle`, and the label already names the zone.
+          dateStyle: "medium",
+          timeStyle: "short",
+        }).format(moment);
 
   const heading = (
     <h4 className="admin-section-title">
@@ -318,30 +334,43 @@ export function DispatchSeam({
           "الطلب مغلَّف وتجهيزه متحقق منه. التسليم يخرج الوحدات من الرف ويسجّل من حمل الصندوق.",
         )}
       </p>
-      <form onSubmit={stage} className="admin-dispatch-stage">
-        <label>
-          {t("Handover document", "مستند التسليم")}
-          <input
-            // Remounted once the document is staged, so the control does not keep showing a file that has already
-            // been uploaded as though it were still waiting to be.
-            key={evidenceId}
-            type="file"
-            accept="application/pdf,image/jpeg,image/png"
-            onChange={(event) => {
-              setFile(event.target.files?.[0] ?? null);
-              setEvidenceId("");
-            }}
-          />
-        </label>
-        <button
-          type="submit"
-          className="admin-button-secondary"
-          disabled={file === null || busy}
-        >
-          {t("Stage the document", "جهّز المستند")}
-        </button>
-      </form>
-      {evidenceId === "" ? (
+      {staged === null ? (
+        <form onSubmit={stage} className="admin-dispatch-stage">
+          <label>
+            {t("Handover document", "مستند التسليم")}
+            <input
+              type="file"
+              accept="application/pdf,image/jpeg,image/png"
+              onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+            />
+          </label>
+          <button
+            type="submit"
+            className="admin-button-secondary"
+            disabled={file === null || busy}
+          >
+            {t("Stage the document", "جهّز المستند")}
+          </button>
+        </form>
+      ) : (
+        <div className="admin-dispatch-staged">
+          <p className="admin-hint">
+            {t(
+              `Handover document staged: ${staged.name}`,
+              `مستند التسليم مُجهَّز: ${staged.name}`,
+            )}
+          </p>
+          <button
+            type="button"
+            className="admin-button-secondary"
+            disabled={busy}
+            onClick={() => setStaged(null)}
+          >
+            {t("Choose a different document", "اختر مستندًا آخر")}
+          </button>
+        </div>
+      )}
+      {staged === null ? (
         <p className="admin-hint">
           {t(
             "Stage the handover document first. The server refuses a handover with nothing behind it, so the form appears once the document is staged.",
@@ -374,18 +403,25 @@ export function DispatchSeam({
               {t(`Handover moment (${zone})`, `لحظة التسليم (${zone})`)}
               <input
                 type="datetime-local"
+                // The control follows the browser's locale, and an Arabic console reading 12/15/2026 leaves the
+                // person guessing which number is the month. The lang makes the browser format it, and the line
+                // below says the same moment in words.
+                lang={ar ? "ar-EG" : "en-GB"}
                 value={handoverAt}
                 onChange={(event) => setHandoverAt(event.target.value)}
                 required
               />
             </label>
+            <p className="admin-hint" data-testid="handover-readable">
+              {t("That is", "أي")} {readableMoment}.
+            </p>
             <p className="admin-hint">
               {t(
                 `Read in your own zone (${zone}) and recorded in UTC. Prefilled with the server's clock, because a laptop that is fast would prefill a moment the server refuses, and it cannot be later than now.`,
                 `تُقرأ بتوقيتك (${zone}) وتُسجَّل بتوقيت UTC. معبأة مسبقًا من ساعة الخادم، لأن ساعة حاسوب متقدمة تعبّئ وقتًا يرفضه الخادم، ولا يمكن أن تكون بعد الآن.`,
               )}
             </p>
-            <button type="submit" disabled={busy}>
+            <button type="submit" className="admin-button" disabled={busy}>
               {t("Hand the order over", "سلّم الطلب")}
             </button>
           </fieldset>

@@ -152,6 +152,12 @@ it("hands the order over with the staged document, against the order's own tag",
 
   await stageDocument();
 
+  // The commit control is the primary affordance. It was a bare button next to a styled one, which is how a person
+  // ends up pressing the preparatory action in a form that has two.
+  expect(
+    screen.getByRole("button", { name: /hand the order over/i }).className,
+  ).toContain("admin-button");
+
   // The FormData the real call received carries the file part and the type, so dropping either from the staging
   // call fails here as well as on the wire.
   const stagingCall = mutate.mock.calls
@@ -341,6 +347,60 @@ it("a handover moment in the future is refused with the reason, and nothing is s
   );
   expect(sent).not.toHaveBeenCalled();
   expect(dispatched).not.toHaveBeenCalled();
+});
+
+it("names the document it staged instead of leaving the control looking untouched", async () => {
+  await english();
+  stageStub();
+  render(
+    <DispatchSeam
+      order={order()}
+      etag={'"order-7-v1"'}
+      access={fullAccess}
+      onDispatched={vi.fn()}
+    />,
+  );
+  await stageDocument();
+
+  // A staged document says which document it is; the file control is gone, so nothing reads as "nothing chosen".
+  expect(
+    screen.getByText(/Handover document staged: handover\.pdf/),
+  ).toBeTruthy();
+  expect(screen.queryByLabelText(/handover document/i)).toBeNull();
+
+  // And it can be replaced, which returns the control rather than trapping the person with the wrong document.
+  fireEvent.click(
+    screen.getByRole("button", { name: /choose a different document/i }),
+  );
+  expect(screen.getByLabelText(/handover document/i)).toBeTruthy();
+  expect(
+    screen.queryByRole("button", { name: /hand the order over/i }),
+  ).toBeNull();
+});
+
+it("says the moment in words beside the field, not only as a browser-formatted control", async () => {
+  await english();
+  stageStub();
+  render(
+    <DispatchSeam
+      order={order()}
+      etag={'"order-7-v1"'}
+      access={fullAccess}
+      onDispatched={vi.fn()}
+    />,
+  );
+  await stageDocument();
+
+  const field = screen.getByLabelText(/handover moment/i) as HTMLInputElement;
+  const expected = new Intl.DateTimeFormat("en-GB", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(field.value));
+  expect(screen.getByTestId("handover-readable").textContent).toContain(
+    expected,
+  );
+  // The browser formats the control in its own locale; the lang attribute asks it to follow the console's.
+  expect(field.getAttribute("lang")).toBe("en-GB");
 });
 
 it("names the zone the handover moment is read in", async () => {

@@ -803,6 +803,12 @@ textarea:focus-visible {
   padding-block-start: 1rem;
   border-block-start: 1px solid var(--ui-border);
 }
+.admin-dispatch-staged {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  margin-block: 0.75rem;
+}
 .admin-dispatch-stage,
 .admin-dispatch-form {
   display: grid;
