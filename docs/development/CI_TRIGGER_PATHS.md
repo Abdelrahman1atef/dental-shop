@@ -60,9 +60,21 @@ repository.
   gate runs is the one thing a filter cannot be trusted to catch.
 - `push` and `pull_request` are two events with two refs, `refs/heads/<branch>` and `refs/pull/<n>/merge`.
   Each workflow's concurrency group is keyed on the ref, so a branch with an open pull request has two runs
-  of the same workflow and they do not cancel each other. On one ref the newer run cancels the older, which
-  is why a superseded run can read `cancelled` rather than `failure` and why a queued run beside a finished
-  one is expected rather than a sign that something is wrong.
+  of the same workflow and they do not cancel each other. Both can be green: on #221 the same sha was built
+  by run 49553156006 for the pull request and 49553143040 for the push, and both concluded success. A
+  second green run on one sha is expected, not a sign that something ran twice by mistake.
+- Two runs on the *same* ref do cancel each other, and that is the other shape. Two merges landing on `main`
+  minutes apart put two runs in one group, the newer cancels the older, and the cancelled run reads
+  `cancelled` rather than `failure`. A cancelled run is not evidence about the code: it never finished, so
+  read the run that superseded it.
+- A force-push of a rebased branch can fire workflows the branch's own diff does not touch. The push event
+  compares the tip before with the tip after, so a rebase onto a moved `main` brings that `main`'s changes
+  into the push range: a `docs/` and `scripts/` branch rebased onto an `admin-web/` change fired
+  `CI Admin Web` on the push and not on its pull request, at 16:24 EET on 2026-12-15. Read the event as well
+  as the head before deciding a workflow fired for the wrong reason. It also costs: this repository has been
+  close to its Actions minutes limit, and a force-push that starts workflows for code the branch does not
+  carry spends minutes on a run nobody needs. Rebase when the branch is ready to be pushed once, not on
+  every iteration.
 
 ## Reading a run
 
