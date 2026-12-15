@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { failureSentence } from "@/core/api/failureSentence";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
 import { commandRefusalFor, refusalFor } from "@/core/api/readRefusal";
@@ -62,7 +63,14 @@ export function LandedCostsPanel({
         await onAuthorizationFailure?.();
         return;
       }
-      setError(t("Could not load landed costs.", "تعذر تحميل التكاليف."));
+      setError(
+        failureSentence(
+          failure,
+          t,
+          "Could not load landed costs.",
+          "تعذر تحميل التكاليف.",
+        ),
+      );
     }
   }, [canList, lineFilter, onAuthorizationFailure, t]);
 

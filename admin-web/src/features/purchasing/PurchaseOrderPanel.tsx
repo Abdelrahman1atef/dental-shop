@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { failureSentence } from "@/core/api/failureSentence";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
 import { formatMoment } from "@/core/format/moment";
@@ -255,7 +256,12 @@ export function PurchaseOrderPanel({
         if (error instanceof ApiError && [401, 403].includes(error.status ?? 0))
           await onAuthorizationFailure?.();
         setFeedback(
-          t("Could not load purchase orders.", "تعذر تحميل أوامر الشراء."),
+          failureSentence(
+            error,
+            t,
+            "Could not load purchase orders.",
+            "تعذر تحميل أوامر الشراء.",
+          ),
         );
       }
     }

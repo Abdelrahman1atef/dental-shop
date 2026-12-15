@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { failureSentence } from "@/core/api/failureSentence";
 import { useTranslation } from "react-i18next";
 import { ApiError, serverClock } from "@/core/api/client";
 import { commandRefusalFor } from "@/core/api/readRefusal";
@@ -116,7 +117,14 @@ export function OperatingExpensesPanel({
           await onAuthorizationFailure?.();
           return;
         }
-        setError(t("Could not load the expenses.", "تعذر تحميل المصروفات."));
+        setError(
+          failureSentence(
+            failure,
+            t,
+            "Could not load the expenses.",
+            "تعذر تحميل المصروفات.",
+          ),
+        );
       }
     },
     [canList, onAuthorizationFailure, query, t],

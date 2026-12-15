@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { failureSentence } from "@/core/api/failureSentence";
 import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
@@ -159,7 +160,12 @@ export function DistributorPanel({
       }
       setListError(true);
       setFeedback(
-        t("Could not load distributor records.", "تعذر تحميل سجلات الموزعين."),
+        failureSentence(
+          error,
+          t,
+          "Could not load distributor records.",
+          "تعذر تحميل سجلات الموزعين.",
+        ),
       );
     } finally {
       if (isCurrent(expected, expectedContext)) setBusy(false);
