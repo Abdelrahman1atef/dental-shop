@@ -95,8 +95,9 @@ def workflow_files() -> list[Path]:
     return sorted(WORKFLOWS.glob("*.yml"))
 
 
-def checked_files() -> list[Path]:
-    return [path for path in workflow_files() if path.name not in NOT_OURS]
+def checked_files(paths: list[Path] | None = None) -> list[Path]:
+    """The workflows this check holds to the page. `paths` is for the test that pins the exclusion itself."""
+    return [path for path in (workflow_files() if paths is None else paths) if path.name not in NOT_OURS]
 
 
 class TriggerPathTests(unittest.TestCase):
@@ -135,9 +136,12 @@ class TriggerPathTests(unittest.TestCase):
             )
 
     def test_the_machine_agents_file_is_left_alone(self):
-        # Its filters are not ours to hold still, so this check must not assert anything about them.
+        # Its filters are not ours to hold still, so this check must not assert anything about them. Pinned with a
+        # list that carries ci.yml, because while the repository has no such file the real glob cannot show that the
+        # exclusion works: `assertNotIn` over a list it was never in passes whether the rule exists or not.
+        kept = checked_files([Path("ci.yml"), Path("ci-backend.yml")])
+        self.assertEqual([path.name for path in kept], ["ci-backend.yml"])
         self.assertIn("ci.yml", NOT_OURS)
-        self.assertNotIn("ci.yml", [path.name for path in checked_files()])
         self.assertIn(NOT_OURS["ci.yml"], DOC.read_text(encoding="utf-8"))
 
     def test_an_event_with_no_filter_is_read_as_no_filter(self):

@@ -39,11 +39,16 @@ repository.
 
 ## What the table means in practice
 
-- A branch that only touches `admin-web/` starts `CI Admin Web` and nothing else. `CI Backend` does not
-  fire, so a backend result has to be asked for another way: put the change on a branch that also touches
-  `backend/`, or start `CI Backend` with `workflow_dispatch`.
-- A branch that only touches `docs/` starts `CI Backend` and `CI Architecture Meta`. That is why a
-  documentation pull request can show a full backend run.
+- A branch that only touches `admin-web/` starts `CI Admin Web` and nothing else **on a push**. `CI Backend`
+  does not fire, so a backend result has to be asked for another way: put the change on a branch that also
+  touches `backend/`, or start `CI Backend` with `workflow_dispatch`.
+- A branch that only touches `docs/` starts `CI Backend` and `CI Architecture Meta` on a push. That is why a
+  documentation change can show a full backend run.
+- Every pull request also starts `PR Body`, which has no path filter, and `E2E purchase`, whose
+  `pull_request:` trigger is bare. So the web-only branch above shows three checks on a pull request and one
+  on a push, and a `docs/` change shows four. This page's own pull request is the demonstration: a `docs/`
+  plus `scripts/` diff fired `CI Backend`, `CI Architecture Meta`, `Local start`, `PR Body` and
+  `E2E purchase`, and no web workflow.
 - `scripts/architecture/**` starts `CI Architecture Meta`, which is the job that runs the scanners' own
   tests. A scanner change with no `scripts/` path in it is a scanner change nobody ran.
 - A pull request that touches `.github/workflows/**`, `docs/**` or `scripts/architecture/**` runs the check
