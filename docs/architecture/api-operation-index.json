@@ -929,9 +929,9 @@
       "method": "GET",
       "path": "/admin/shipments",
       "flags": "A; L",
-      "request": "`{order_id?:id,status?:enum(ready,handed_over,in_delivery,delivered,rts_pending,rts_received),search?:s100,sort_by?:enum(id,handover_at)}`",
+      "request": "`{order_id?:id,order_number?:s40,carrier_code?:s60,from?:date,to?:date,sort_by?:enum(id,handover_at)}`",
       "response": "`L(Shipment)` — 200",
-      "guardsAndTraceability": "authorized projection and filters only; FR-ORD-003; PERM-13",
+      "guardsAndTraceability": "authorized projection and filters only; no status filter until attempts and return receipt exist, recorded in DR-F05-SHIPMENT-READ-001; FR-ORD-003; PERM-13",
       "sourceLine": 359
     },
     {
@@ -942,7 +942,7 @@
       "flags": "A; -",
       "request": "`{}`",
       "response": "`Shipment` — 200",
-      "guardsAndTraceability": "resolve resource within scope; return ETag if versioned; FR-ORD-003; PERM-13",
+      "guardsAndTraceability": "resolve resource within scope; 409 INVALID_STATE_TRANSITION when the handover document was not consumed by its own handover, recorded in DR-F05-SHIPMENT-READ-001; return ETag if versioned; FR-ORD-003; PERM-13",
       "sourceLine": 360
     },
     {
