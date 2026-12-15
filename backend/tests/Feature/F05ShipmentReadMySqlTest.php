@@ -1,0 +1,367 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Identity\AdminIdentity;
+use App\Inventory\StockReservationService;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use Tests\MySqlSuiteTestCase;
+
+/**
+ * F05-API-010 and F05-API-011: the shipment read side, and the one fact it must not split.
+ *
+ * A shipment names its handover document through a foreign key, and the record that a person chose that paper in a
+ * session is a separate row in `procurement_evidence_staging` that the dispatch consumed. Three fields, one event. The
+ * detail renders it as one object, and it refuses rather than rendering a shipment whose document its own handover never
+ * consumed: a screen that showed the document anyway would be showing a handover nobody can vouch for.
+ *
+ * The list filters on what a row actually has today, the order it belongs to, the carrier, and the handover date. There
+ * is no status filter, because a shipment has no status until attempts and the return receipt exist to move it.
+ */
+final class F05ShipmentReadMySqlTest extends MySqlSuiteTestCase
+{
+    private const BASE = '/api/v1/admin';
+
+    private const PASSWORD = 'Synthetic shipment read owner phrase 2026';
+
+    /** @var array<string, string> */
+    private array $cookies = [];
+
+    private string $customerId = '';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        if (getenv('DENTAL_MYSQL_TEST') !== '1') {
+            $this->markTestSkipped('Set the explicitly verified isolated MySQL 8.4 test profile.');
+        }
+        $this->assertSame('mysql', DB::getDriverName());
+        $this->assertSame('dental_shop_test', DB::getDatabaseName());
+        config(['app.key' => 'base64:'.base64_encode(str_repeat('s', 32)), 'cache.default' => 'array']);
+        DB::beginTransaction();
+        $this->customer();
+    }
+
+    protected function tearDown(): void
+    {
+        DB::rollBack();
+        parent::tearDown();
+    }
+
+    public function test_the_detail_renders_the_handover_document_as_one_consumed_fact(): void
+    {
+        $this->login(['PERM-F05-PICK-READ', 'F05-API-010', 'F05-API-011']);
+        $shipment = $this->shipment('aramex', 'AWB-READ-1', Carbon::parse('2026-12-10 09:00:00'));
+
+        $detail = $this->exchange('GET', self::BASE.'/shipments/'.$shipment['id'])->assertOk();
+
+        self::assertSame('aramex', $detail->json('data.carrier_code'));
+        self::assertSame('AWB-READ-1', $detail->json('data.carrier_reference'));
+        self::assertSame($shipment['order_number'], $detail->json('data.order_number'));
+        // The three rows read as one fact: the document, the moment it was staged, and the moment the handover consumed
+        // it. A detail that answered `evidence_id` and left the caller to join would be the split this test forbids.
+        self::assertSame($shipment['evidence_id'], $detail->json('data.evidence.id'));
+        self::assertSame('dispatch_handover', $detail->json('data.evidence.document_type'));
+        self::assertSame('handover.png', $detail->json('data.evidence.original_name'));
+        self::assertSame('consumed', $detail->json('data.evidence.state'));
+        self::assertNotNull($detail->json('data.evidence.staged_at'));
+        self::assertNotNull($detail->json('data.evidence.consumed_at'));
+        self::assertArrayNotHasKey('evidence_id', $detail->json('data'),
+            'The bare id is what the split looked like; the object replaces it.');
+    }
+
+    public function test_a_shipment_whose_stage_was_never_consumed_is_refused(): void
+    {
+        $this->login(['PERM-F05-PICK-READ', 'F05-API-010', 'F05-API-011']);
+        // A shipment pointing at a document that is staged and still waiting: nothing recorded that a handover took it,
+        // so the row claims a handover the evidence does not support.
+        $shipment = $this->shipment('aramex', 'AWB-STAGED', Carbon::parse('2026-12-10 09:00:00'), 'staged');
+
+        $refused = $this->exchange('GET', self::BASE.'/shipments/'.$shipment['id']);
+
+        $refused->assertStatus(409)->assertJsonPath('code', 'INVALID_STATE_TRANSITION');
+        self::assertNull($refused->json('data'), 'A refusal must not carry the evidence it just declined to vouch for.');
+    }
+
+    public function test_a_shipment_with_no_stage_behind_its_document_is_refused(): void
+    {
+        $this->login(['PERM-F05-PICK-READ', 'F05-API-010', 'F05-API-011']);
+        $shipment = $this->shipment('aramex', 'AWB-NOSTAGE', Carbon::parse('2026-12-10 09:00:00'), 'none');
+
+        $refused = $this->exchange('GET', self::BASE.'/shipments/'.$shipment['id']);
+
+        $refused->assertStatus(409)->assertJsonPath('code', 'INVALID_STATE_TRANSITION');
+    }
+
+    public function test_a_shipment_whose_stage_is_not_a_handover_is_refused(): void
+    {
+        $this->login(['PERM-F05-PICK-READ', 'F05-API-010', 'F05-API-011']);
+        // Consumed, but consumed as something else: a quote's terms attached to a parcel. The type is the claim that
+        // this paper records a handover, so a stage of another type cannot carry one.
+        $shipment = $this->shipment('aramex', 'AWB-WRONGTYPE', Carbon::parse('2026-12-10 09:00:00'), 'consumed',
+            'quote_terms');
+
+        $refused = $this->exchange('GET', self::BASE.'/shipments/'.$shipment['id']);
+
+        $refused->assertStatus(409)->assertJsonPath('code', 'INVALID_STATE_TRANSITION');
+    }
+
+    public function test_the_list_filters_on_the_axes_a_row_actually_has(): void
+    {
+        $this->login(['PERM-F05-PICK-READ', 'F05-API-010', 'F05-API-011']);
+        $early = $this->shipment('aramex', 'AWB-EARLY', Carbon::parse('2026-12-10 09:00:00'));
+        $late = $this->shipment('bosta', 'AWB-LATE', Carbon::parse('2026-12-12 09:00:00'));
+
+        $all = $this->exchange('GET', self::BASE.'/shipments')->assertOk();
+        self::assertSame(2, $all->json('pagination.total'));
+
+        $byCarrier = $this->exchange('GET', self::BASE.'/shipments?carrier_code=bosta')->assertOk();
+        self::assertSame([$late['id']], array_column($byCarrier->json('data'), 'id'));
+
+        $byOrder = $this->exchange('GET', self::BASE.'/shipments?order_id='.$early['order_id'])->assertOk();
+        self::assertSame([$early['id']], array_column($byOrder->json('data'), 'id'));
+
+        $byReference = $this->exchange('GET', self::BASE.'/shipments?order_number='.$early['order_number'])->assertOk();
+        self::assertSame([$early['id']], array_column($byReference->json('data'), 'id'));
+
+        $byDate = $this->exchange('GET', self::BASE.'/shipments?from=2026-12-11&to=2026-12-13')->assertOk();
+        self::assertSame([$late['id']], array_column($byDate->json('data'), 'id'));
+
+        // A filter the row cannot answer is refused rather than silently ignored: a status parameter would read like a
+        // capability the read side does not have.
+        $this->exchange('GET', self::BASE.'/shipments?status=handed_over')->assertStatus(400);
+        self::assertSame(['id', 'order_id', 'order_number', 'carrier_code', 'carrier_reference', 'handover_at',
+            'dispatched_at'], array_keys($all->json('data.0')));
+    }
+
+    public function test_the_read_refuses_a_role_without_the_pick_read_code(): void
+    {
+        // The two operations and none of the permission behind them: the route exists, the code does not.
+        $this->login(['F05-API-010', 'F05-API-011']);
+        $shipment = $this->shipment('aramex', 'AWB-NOPERM', Carbon::parse('2026-12-10 09:00:00'));
+
+        $this->exchange('GET', self::BASE.'/shipments')->assertStatus(403);
+        $this->exchange('GET', self::BASE.'/shipments/'.$shipment['id'])->assertStatus(403);
+    }
+
+    public function test_no_write_route_exists_under_the_shipment_prefix(): void
+    {
+        // The read side is a read by construction, not by the panel's restraint. If a later slice adds a POST here, this
+        // fails at the route table rather than waiting for a screen to grow a button.
+        $routes = collect(app('router')->getRoutes()->getRoutes())
+            ->filter(fn ($route) => str_starts_with($route->uri(), 'api/v1/admin/shipments'));
+        self::assertCount(2, $routes, 'The shipment prefix holds the two reads this slice ships and nothing else yet.');
+        foreach ($routes as $route) {
+            self::assertSame([], array_values(array_diff($route->methods(), ['GET', 'HEAD'])),
+                'admin/shipments must stay read-only: '.$route->uri().' answers '.implode(',', $route->methods()));
+        }
+    }
+
+    public function test_the_detail_read_leaves_every_row_it_touches_alone(): void
+    {
+        $this->login(['PERM-F05-PICK-READ', 'F05-API-010', 'F05-API-011']);
+        $shipment = $this->shipment('aramex', 'AWB-QUIET', Carbon::parse('2026-12-10 09:00:00'));
+        // Everything a write could plausibly touch, captured row for row: the shipment, the order it names, the document
+        // it points at, the stage that consumed it, and the audit trail. Counting audit events alone let a write to any
+        // of the first four through.
+        $before = [
+            'shipments' => DB::table('shipments')->orderBy('id')->get()->map(fn ($row) => (array) $row)->all(),
+            'orders' => DB::table('orders')->orderBy('id')->get()->map(fn ($row) => (array) $row)->all(),
+            'documents' => DB::table('document_evidence')->orderBy('id')->get()->map(fn ($row) => (array) $row)->all(),
+            'stages' => DB::table('procurement_evidence_staging')->orderBy('id')->get()->map(fn ($row) => (array) $row)->all(),
+            'audit' => DB::table('audit_events')->orderBy('id')->get()->map(fn ($row) => (array) $row)->all(),
+        ];
+
+        $this->exchange('GET', self::BASE.'/shipments')->assertOk();
+        $this->exchange('GET', self::BASE.'/shipments/'.$shipment['id'])->assertOk();
+
+        self::assertSame($before['shipments'], DB::table('shipments')->orderBy('id')->get()->map(fn ($row) => (array) $row)->all());
+        self::assertSame($before['orders'], DB::table('orders')->orderBy('id')->get()->map(fn ($row) => (array) $row)->all());
+        self::assertSame($before['documents'], DB::table('document_evidence')->orderBy('id')->get()->map(fn ($row) => (array) $row)->all());
+        self::assertSame($before['stages'], DB::table('procurement_evidence_staging')->orderBy('id')->get()->map(fn ($row) => (array) $row)->all());
+        self::assertSame($before['audit'], DB::table('audit_events')->orderBy('id')->get()->map(fn ($row) => (array) $row)->all(),
+            'A read that leaves an audit event is a write with no operation behind it.');
+    }
+
+    public function test_the_shipment_read_codes_reach_an_owner_that_predates_them(): void
+    {
+        $this->owner();
+        self::assertSame([], array_values(array_diff(['F05-API-010', 'F05-API-011'], $this->codes())),
+            'bootstrap() must grant the read codes, or a fresh install refuses the owner on the surface it ships.');
+        $migration = require database_path('migrations/2026_12_15_000037_grant_owner_shipment_read_permissions.php');
+
+        // The state an owner provisioned before this slice is in: the earlier picking codes and neither of these.
+        $this->withhold(['F05-API-010', 'F05-API-011']);
+        self::assertSame([], array_values(array_intersect(['F05-API-010', 'F05-API-011'], $this->codes())));
+
+        $migration->up();
+        self::assertSame([], array_values(array_diff(['F05-API-010', 'F05-API-011'], $this->codes())));
+        self::assertSame(1, DB::table('audit_events')->where('event_type', 'picking.shipment_read_grants_seeded')->count());
+
+        $migration->down();
+        self::assertSame([], array_values(array_intersect(['F05-API-010', 'F05-API-011'], $this->codes())));
+        self::assertSame([], array_values(array_diff(['F05-API-001', 'F05-API-009'], $this->codes())),
+            'A rollback of the read grant must not take away what the earlier picking grants added.');
+    }
+
+    private function customer(): void
+    {
+        $uid = 'uid-'.Str::random(12);
+        DB::table('customers')->insert(['public_id' => (string) Str::ulid(), 'firebase_project_id' => 'synthetic-project',
+            'firebase_uid' => $uid, 'email' => Str::lower(Str::random(10)).'@example.test', 'mobile' => '01022322742',
+            'status' => 'active', 'version' => 1, 'auth_version' => 1,
+            'created_at' => now(), 'updated_at' => now()]);
+        $this->customerId = (string) DB::table('customers')->where('firebase_uid', $uid)->value('id');
+    }
+
+    /**
+     * One order, its handover document, the stage the handover leaves behind, and the shipment that names it.
+     *
+     * @param  'consumed'|'staged'|'none'  $stageState  none writes the document and no stage at all.
+     * @return array{id: string, order_id: string, order_number: string, evidence_id: string}
+     */
+    private function shipment(string $carrier, string $reference, Carbon $handoverAt, string $stageState = 'consumed',
+        string $documentType = 'dispatch_handover'): array
+    {
+        [$orderId, $orderNumber] = $this->order();
+        $evidenceId = (string) DB::table('document_evidence')->insertGetId(['created_at' => now(),
+            'storage_key' => 'procurement/handover/'.Str::uuid(), 'sha256' => hash('sha256', 'handover'),
+            'mime_type' => 'image/png', 'byte_size' => 8, 'document_type' => $documentType,
+            'original_name' => 'handover.png', 'provided_by_admin_id' => null, 'provided_by_customer_id' => null,
+            'source_label' => 'synthetic']);
+
+        if ($stageState !== 'none') {
+            $consumed = $stageState === 'consumed';
+            DB::table('procurement_evidence_staging')->insert(['created_at' => $handoverAt->copy()->subHour(),
+                'evidence_id' => $evidenceId, 'handle_hash' => hash('sha256', 'handle-'.$evidenceId, true),
+                'actor_admin_id' => (string) DB::table('admin_users')->value('id'),
+                'session_binding' => hash('sha256', 'session-'.$evidenceId, true), 'document_type' => $documentType,
+                'expires_at' => $handoverAt->copy()->addHour(), 'state' => $consumed ? 'consumed' : 'staged',
+                'consumed_at' => $consumed ? $handoverAt : null]);
+        }
+
+        $shipmentId = (string) DB::table('shipments')->insertGetId(['created_at' => $handoverAt,
+            'order_id' => $orderId, 'carrier_code' => $carrier, 'carrier_reference' => $reference,
+            'handover_at' => $handoverAt, 'evidence_id' => $evidenceId,
+            'dispatched_by' => (string) DB::table('admin_users')->value('id'),
+            'operation_key' => 'F05-009:'.$orderId]);
+
+        return ['id' => $shipmentId, 'order_id' => $orderId, 'order_number' => $orderNumber,
+            'evidence_id' => $evidenceId];
+    }
+
+    /** @return array{0: string, 1: string} the order id and the reference the screen would show */
+    private function order(): array
+    {
+        $now = Carbon::now();
+        $categoryName = 'Category-'.Str::upper(Str::random(10));
+        DB::table('categories')->insert(['name_ar' => 'تصنيف', 'name_en' => $categoryName,
+            'active' => true, 'version' => 1, 'created_at' => $now, 'updated_at' => $now]);
+        $categoryId = (string) DB::table('categories')->where('name_en', $categoryName)->value('id');
+        $skuCode = 'SKU-'.Str::upper(Str::random(8));
+        DB::table('skus')->insert(['category_id' => $categoryId, 'sku_code' => $skuCode,
+            'public_id' => (string) Str::ulid(), 'name_ar' => 'منتج', 'name_en' => 'Product',
+            'pack_variant' => 'box', 'tracking_mode' => 'untracked', 'expiry_required' => false,
+            'publication_status' => 'published', 'current_price' => '100.00', 'currency' => 'EGP', 'version' => 1,
+            'created_at' => $now, 'updated_at' => $now]);
+        $sku = (string) DB::table('skus')->where('sku_code', $skuCode)->value('id');
+        DB::table('stock_balances')->insert(['created_at' => $now, 'updated_at' => $now, 'sku_id' => $sku,
+            'lot_id' => null, 'released_qty' => 10, 'quarantine_qty' => 0, 'blocked_qty' => 0, 'reserved_qty' => 0,
+            'version' => 1]);
+        DB::table('carts')->insert(['created_at' => $now, 'updated_at' => $now,
+            'customer_id' => $this->customerId, 'state' => 'ordered', 'version' => 1]);
+        $cartId = (string) DB::table('carts')->where('customer_id', $this->customerId)->orderByDesc('id')->value('id');
+        $orderNumber = 'ORD-'.strtoupper((string) Str::ulid());
+        DB::table('orders')->insert(['created_at' => $now, 'updated_at' => $now, 'order_number' => $orderNumber,
+            'public_id' => (string) Str::ulid(), 'customer_id' => $this->customerId, 'cart_id' => $cartId,
+            'payment_method' => 'online', 'order_state' => 'confirmed', 'payment_state' => 'paid',
+            'delivery_state' => 'not_dispatched', 'subtotal' => '200.00', 'discount_total' => '0.00',
+            'grand_total' => '200.00', 'currency' => 'EGP', 'price_assent_hash' => hash('sha256', 'synthetic'),
+            'price_assented_at' => $now, 'current_revision' => 1, 'version' => 1]);
+        $orderId = (string) DB::table('orders')->where('order_number', $orderNumber)->value('id');
+        $lineKey = (string) Str::ulid();
+        DB::table('order_lines')->insert(['created_at' => $now, 'order_id' => $orderId, 'sku_id' => $sku,
+            'line_key' => $lineKey, 'revision' => 1, 'sku_code_snapshot' => 'SKU', 'name_ar_snapshot' => 'منتج',
+            'name_en_snapshot' => 'Product', 'pack_snapshot' => 'box', 'quantity' => 1,
+            'unit_price' => '100.00', 'discount_amount' => '0.00', 'line_total' => '100.00']);
+        $lineId = (string) DB::table('order_lines')->where('line_key', $lineKey)->value('id');
+        app(StockReservationService::class)->reserve($orderId, [
+            ['order_line_id' => $lineId, 'sku_id' => $sku, 'quantity' => 1],
+        ], $now->copy()->addMinutes(15)->toDateTimeString());
+
+        return [$orderId, $orderNumber];
+    }
+
+    private function owner(): void
+    {
+        app(AdminIdentity::class)->bootstrap('ship-'.Str::lower(Str::random(8)), 'Synthetic Shipment Owner',
+            self::PASSWORD);
+    }
+
+    /** @return list<string> */
+    private function codes(): array
+    {
+        $codes = json_decode((string) DB::table('admin_roles')->where('code', 'owner')->value('permission_codes'),
+            true, flags: JSON_THROW_ON_ERROR);
+        self::assertIsArray($codes);
+
+        return array_values($codes);
+    }
+
+    /** @param list<string> $withheld */
+    private function withhold(array $withheld): void
+    {
+        DB::table('admin_roles')->where('code', 'owner')->update(['permission_codes' => json_encode(
+            array_values(array_diff($this->codes(), $withheld)), JSON_THROW_ON_ERROR), 'updated_at' => now()]);
+    }
+
+    /** @param list<string> $permissions */
+    private function login(array $permissions): void
+    {
+        $now = now();
+        $username = 'ship-'.Str::lower(Str::random(8));
+        $staffId = (string) DB::table('admin_users')->insertGetId(['username' => $username,
+            'display_name' => 'Synthetic Shipment Staff', 'password_hash' => password_hash(self::PASSWORD, PASSWORD_ARGON2ID),
+            'status' => 'active', 'version' => 1, 'auth_version' => 1, 'mfa_initialized_at' => $now,
+            'created_at' => $now, 'updated_at' => $now]);
+        $roleId = (string) DB::table('admin_roles')->insertGetId(['code' => 'fixture-ship-'.Str::lower(Str::random(6)),
+            'name' => 'Synthetic Shipment Staff', 'permission_codes' => json_encode(array_values(array_unique($permissions)),
+                JSON_THROW_ON_ERROR), 'version' => 1, 'created_at' => $now, 'updated_at' => $now]);
+        DB::table('admin_role_assignments')->insert(['admin_user_id' => $staffId, 'role_id' => $roleId,
+            'assigned_by' => $staffId, 'assigned_at' => $now, 'created_at' => $now, 'updated_at' => $now]);
+        $secret = random_bytes(20);
+        DB::table('auth_factors')->insert(['admin_user_id' => $staffId, 'factor_type' => 'totp',
+            'enrollment_state' => 'active', 'secret_ciphertext' => Crypt::encryptString(base64_encode($secret)),
+            'last_accepted_step' => intdiv($now->timestamp, 30) - 1, 'verified_at' => $now,
+            'created_at' => $now, 'updated_at' => $now]);
+        $this->cookies = [];
+        $this->exchange('GET', '/sanctum/admin/csrf-cookie')->assertNoContent();
+        $this->exchange('POST', self::BASE.'/auth/login', ['username' => $username,
+            'password' => self::PASSWORD])->assertOk();
+        $challenge = $this->exchange('POST', self::BASE.'/auth/mfa/challenges')->assertOk()->json('data.challenge_id');
+        $this->exchange('POST', self::BASE.'/auth/mfa/challenges/'.$challenge.'/verify',
+            ['proof' => AdminIdentity::totpForStep($secret, intdiv(now()->timestamp, 30))])->assertOk();
+    }
+
+    /** @param array<string, string> $extra */
+    private function exchange(string $method, string $path, array $body = [], array $extra = []): TestResponse
+    {
+        $server = $extra + ['HTTP_ORIGIN' => config('admin_identity.origin'), 'HTTP_ACCEPT' => 'application/json',
+            'HTTP_X_ADMIN_CSRF' => $this->cookies[AdminIdentity::CSRF] ?? '', 'CONTENT_TYPE' => 'application/json'];
+        $response = $this->call($method, $path, [], $this->cookies, [], $server,
+            in_array($method, ['GET', 'HEAD'], true) ? null : json_encode((object) $body, JSON_THROW_ON_ERROR));
+        foreach ($response->headers->getCookies() as $cookie) {
+            if ($cookie->getValue() === null || $cookie->getValue() === '') {
+                unset($this->cookies[$cookie->getName()]);
+            } else {
+                $this->cookies[$cookie->getName()] = $cookie->getValue();
+            }
+        }
+
+        return $response;
+    }
+}

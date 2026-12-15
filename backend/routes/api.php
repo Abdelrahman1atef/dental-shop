@@ -22,6 +22,7 @@ use App\Orders\CustomerOrderController;
 use App\Payments\CodCollectionController;
 use App\Picking\PickCommandController;
 use App\Picking\PickReadController;
+use App\Picking\ShipmentReadController;
 use App\Pricing\BundleController;
 use App\Pricing\CatalogPriceController;
 use App\Pricing\ReceiptPricingCostController;
@@ -202,6 +203,10 @@ if (config('admin_identity.enabled')) {
     Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(PickReadController::class)->group(function (): void {
         Route::get('picks', 'index')->name('F05-API-001');
         Route::get('picks/{id}', 'show')->whereNumber('id')->name('F05-API-002');
+    });
+    Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(ShipmentReadController::class)->group(function (): void {
+        Route::get('shipments', 'index')->name('F05-API-010');
+        Route::get('shipments/{id}', 'show')->whereNumber('id')->name('F05-API-011');
     });
     Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(CostController::class)->group(function (): void {
         Route::get('shipment-costs', 'shipmentCostIndex')->name('F11-API-005');
