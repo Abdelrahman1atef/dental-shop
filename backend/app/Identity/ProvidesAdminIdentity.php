@@ -7,7 +7,8 @@ namespace App\Identity;
  *
  * The method is one line and it lived in nineteen controllers as nineteen copies, in two shapes: twelve under
  * `AdminReadBoundary` returning `$this->authorization->identity()`, seven outside it, and two of those reaching for
- * `app(AdminIdentity::class)`. Both return the same object, so the only reason there were two shapes is that nothing
+ * `app(AdminIdentity::class)`. The two are equivalent rather than identical - `AdminIdentity` declares no instance
+ * state and every method reads the request or the database - so the only reason there were two shapes is that nothing
  * owned the method. `PickReadController` forgot its copy and both of its reads answered 500 to every caller until #273
  * (#274 has the log line).
  *
