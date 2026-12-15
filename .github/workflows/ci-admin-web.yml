@@ -2,7 +2,7 @@ name: CI Admin Web
 
 on:
   push:
-    branches: ['**']
+    branches: [main]
     paths:
       - 'admin-web/**'
       - 'tools/architecture/**'
