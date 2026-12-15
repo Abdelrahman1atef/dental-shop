@@ -35,8 +35,9 @@ import { StockPanel } from "@/features/stock/StockPanel";
  * dropped by the next person.
  *
  * **What this does not catch, exactly.** The shape is a screen that can show an empty-state sentence beside a read that
- * failed. `rg -l 'length === 0' src --glob '!*.test.tsx'` lists the files that carry such a branch (eighteen when this
- * row set was written), and the ones not covered here are: `app/IdentityPanel.tsx`, `catalog/DraftCatalog.tsx`,
+ * failed. `rg -l 'length === 0' src --glob '!*.test.tsx'` lists the files that carry such a branch: nineteen of them,
+ * one of which is `core/api/client.ts` - the pagination contract check, not a screen. The screens it names that are not
+ * covered here are: `app/IdentityPanel.tsx`, `catalog/DraftCatalog.tsx`,
  * `catalog/SkuAxesPanel.tsx`, `picking/PickingPanel.tsx`, `picking/PickingSeam.tsx`, `purchasing/DistributorPanel.tsx`,
  * `purchasing/DistributorQuotePanel.tsx`, `purchasing/PurchaseOrderPanel.tsx` and `receiving/ReceivingPanel.tsx`. They
  * are unchecked, not proven correct, and a list screen added tomorrow is unchecked until it gets a row here. A guard
