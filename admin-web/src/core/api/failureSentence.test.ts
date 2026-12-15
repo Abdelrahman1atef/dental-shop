@@ -81,18 +81,47 @@ function insideHelper(text: string, at: number): boolean {
   return false;
 }
 
+/**
+ * The shapes this guard claims. `re-` is in it because one of the sites it covers says "Could not re-read the order",
+ * and a guard whose alternation cannot see a shape its own population uses is not covering that population.
+ */
+const GENERIC_SENTENCE = /"Could not (?:re-)?(?:load|open|read|verify)/g;
+
+/** Line numbers of generic sentences that sit outside the helper's parentheses. */
+function bareSentences(text: string): number[] {
+  const lines: number[] = [];
+  for (const match of text.matchAll(GENERIC_SENTENCE)) {
+    const at = match.index ?? 0;
+    if (!insideHelper(text, at))
+      lines.push(text.slice(0, at).split("\n").length);
+  }
+  return lines;
+}
+
+it("flags a re-read sentence written without the helper", () => {
+  const outside = [
+    "function panel() {",
+    '  setError(t("Could not re-read the order; saving remains paused."));',
+    "}",
+  ].join("\n");
+  expect(bareSentences(outside)).toEqual([2]);
+
+  const inside = [
+    "function panel() {",
+    "  setError(",
+    '    failureSentence(failure, t, "Could not re-read the order.", "تعذر."),',
+    "  );",
+    "}",
+  ].join("\n");
+  expect(bareSentences(inside)).toEqual([]);
+});
+
 it("renders no generic failure sentence without the helper", () => {
   const found: string[] = [];
   for (const path of sources(root)) {
     const text = readFileSync(path, "utf8");
-    for (const match of text.matchAll(
-      /"Could not (?:load|open|read|verify)/g,
-    )) {
-      const at = match.index ?? 0;
-      const line = text.slice(0, at).split("\n").length;
-      if (!insideHelper(text, at))
-        found.push(`${path.slice(root.length)}:${line}`);
-    }
+    for (const line of bareSentences(text))
+      found.push(`${path.slice(root.length)}:${line}`);
   }
   expect(
     found,
