@@ -3,7 +3,7 @@
 return [
     // One-click local sign-in. Off unless a developer turns it on, and refused
     // outside local and testing whatever it says.
-    'dev_login' => (bool) env('CUSTOMER_IDENTITY_DEV_LOGIN', false),
+    'dev_login' => filter_var(env('CUSTOMER_IDENTITY_DEV_LOGIN', false), FILTER_VALIDATE_BOOL),
 
     'enabled' => (bool) env('CUSTOMER_IDENTITY_ENABLED', false),
     'project_id' => env('FIREBASE_PROJECT_ID'),

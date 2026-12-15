@@ -20,9 +20,12 @@ final class AdminIdentityController
     public function __construct(private readonly AdminIdentity $identity) {}
 
     /**
-     * The one-click local sign-in: the seeded owner, an active session, no
-     * password and no MFA step. Refused with 404 outside local and testing, and
-     * only when the flag is on, so it cannot exist on a live server.
+     * The one-click local sign-in: the seeded owner, an active session, no password and no MFA step.
+     *
+     * Two locks, and the outer one decides: the route is only registered when the app runs in `testing`, so a local
+     * run has no admin dev-login at all; the handler's own gate then also refuses outside local or testing, and
+     * refuses whenever the flag is off. The handler check is the one a second call site inherits, which is why it
+     * exists as well as the registration.
      */
     public function devLogin(Request $request): JsonResponse
     {

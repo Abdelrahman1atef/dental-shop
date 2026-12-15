@@ -3,7 +3,7 @@
 return [
     // One-click local sign-in. Off unless a developer turns it on, and refused
     // outside local and testing whatever it says.
-    'dev_login' => (bool) env('ADMIN_IDENTITY_DEV_LOGIN', false),
+    'dev_login' => filter_var(env('ADMIN_IDENTITY_DEV_LOGIN', false), FILTER_VALIDATE_BOOL),
 
     'blocklist_path' => config_path('admin-password-blocklist.txt'),
     // Whether this deployment has an admin surface at all. Off by default; a deployment that forgets to set it
