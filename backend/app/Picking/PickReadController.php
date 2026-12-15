@@ -2,7 +2,6 @@
 
 namespace App\Picking;
 
-use App\Identity\AdminIdentity;
 use App\Inventory\AdminReadBoundary;
 use App\Purchasing\PurchasingAuthorization;
 use Illuminate\Http\Request;
@@ -70,18 +69,5 @@ final class PickReadController
             return $this->success(PickProjection::detail($pick, $lines, $exceptions))
                 ->header('ETag', PickProjection::pickEtag((string) $pick->id, (int) $pick->version));
         }, 3);
-    }
-
-    /**
-     * The identity both reads ask for the synthetic reachability check.
-     *
-     * `AdminReadBoundary` carries the boundary, not the identity, so the rule is: every controller that calls
-     * `$this->identity()` defines it - `ShipmentReadController` does, and `ReceiptPricingCostController` never calls it
-     * and so needs none. This one called it and did not define it, so both reads answered 500 to every caller - and no
-     * test covered either read, so nothing said so until a real stack asked for the list.
-     */
-    private function identity(): AdminIdentity
-    {
-        return app(AdminIdentity::class);
     }
 }

@@ -2,7 +2,6 @@
 
 namespace App\Settings;
 
-use App\Identity\AdminIdentity;
 use App\Identity\IdentityInput;
 use App\Inventory\AdminReadBoundary;
 use App\Purchasing\PurchasingAuthorization;
@@ -122,11 +121,6 @@ final class TaxSettingController
     private function noQuery(Request $request): void
     {
         abort_unless($request->query->all() === [], 400);
-    }
-
-    private function identity(): AdminIdentity
-    {
-        return $this->authorization->identity();
     }
 
     private function error(int $status, string $code): never

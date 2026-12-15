@@ -5,6 +5,7 @@ namespace App\Purchasing;
 use App\Catalog\CatalogPrivateStorage;
 use App\Identity\AdminIdentity;
 use App\Identity\IdentityInput;
+use App\Identity\ProvidesAdminIdentity;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +16,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class PurchaseOrderController
 {
+    use ProvidesAdminIdentity;
+
     private const STATUSES = ['draft', 'submitted', 'approved', 'committed', 'partially_received', 'received', 'cancelled'];
 
     public function __construct(
@@ -978,8 +981,4 @@ final class PurchaseOrderController
         abort(response()->json(['status' => false, 'message' => __('api.'.$code), 'code' => $code, 'data' => null], $status)->header('Cache-Control', 'no-store'));
     }
 
-    private function identity(): AdminIdentity
-    {
-        return $this->authorization->identity();
-    }
 }

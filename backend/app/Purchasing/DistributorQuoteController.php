@@ -4,6 +4,7 @@ namespace App\Purchasing;
 
 use App\Identity\AdminIdentity;
 use App\Identity\IdentityInput;
+use App\Identity\ProvidesAdminIdentity;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -15,6 +16,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class DistributorQuoteController
 {
+    use ProvidesAdminIdentity;
+
     public function __construct(private readonly PurchasingAuthorization $authorization) {}
 
     public function index(Request $request): Response
@@ -411,11 +414,6 @@ final class DistributorQuoteController
         }
 
         return json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
-    }
-
-    private function identity(): AdminIdentity
-    {
-        return $this->authorization->identity();
     }
 
     private function success(array $data): Response

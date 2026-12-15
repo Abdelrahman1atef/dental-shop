@@ -35,6 +35,28 @@ final class ArchitectureRulesTest extends TestCase
             'Known diagnostics may improve or disappear; new or worsened evidence fails.');
     }
 
+    public function test_a_controller_may_not_define_the_identity_method(): void
+    {
+        $root = sys_get_temp_dir().'/arch-identity-'.bin2hex(random_bytes(4));
+        mkdir($root.'/app/Example', 0777, true);
+        $source = "<?php\n\nnamespace App\\Example;\n\nfinal class ExampleController\n{\n"
+            ."    private function identity(): string\n    {\n        return 'copy';\n    }\n}\n";
+        file_put_contents($root.'/app/Example/ExampleController.php', $source);
+        try {
+            $result = ArchitectureRules::scan($root);
+            $found = array_values(array_filter($result,
+                static fn (string $line): bool => str_starts_with($line, 'ARCH-BE-007 ')));
+            self::assertCount(1, $found,
+                'A controller that writes the method is the shape that answered 500 on PickReadController.');
+            self::assertStringContainsString('app/Example/ExampleController.php', $found[0]);
+        } finally {
+            unlink($root.'/app/Example/ExampleController.php');
+            rmdir($root.'/app/Example');
+            rmdir($root.'/app');
+            rmdir($root);
+        }
+    }
+
     public function test_legacy_diagnostic_baseline_normalizes_paths_and_accepts_reductions(): void
     {
         $known = 'ARCH-BE-005 app\\Purchasing\\DistributorController.php::store:71 coordinates transaction=true, lock=true, writes=3; delegate nontrivial commands to a cohesive service';

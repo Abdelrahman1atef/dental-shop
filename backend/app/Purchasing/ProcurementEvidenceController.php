@@ -5,6 +5,7 @@ namespace App\Purchasing;
 use App\Catalog\CatalogPrivateStorage;
 use App\Catalog\CatalogUploadProcessor;
 use App\Identity\AdminIdentity;
+use App\Identity\ProvidesAdminIdentity;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
@@ -16,6 +17,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class ProcurementEvidenceController
 {
+    use ProvidesAdminIdentity;
+
     /**
      * The document types this endpoint stages, and the second list of types in the system.
      *
@@ -481,11 +484,6 @@ final class ProcurementEvidenceController
         ksort($value);
 
         return json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
-    }
-
-    private function identity(): AdminIdentity
-    {
-        return $this->authorization->identity();
     }
 
     private function success(array $data): Response

@@ -2,7 +2,6 @@
 
 namespace App\Orders;
 
-use App\Identity\AdminIdentity;
 use App\Inventory\AdminReadBoundary;
 use App\Purchasing\PurchasingAuthorization;
 use Illuminate\Http\Request;
@@ -245,8 +244,4 @@ final class AdminOrderController
         return strtolower($key);
     }
 
-    private function identity(): AdminIdentity
-    {
-        return $this->authorization->identity();
-    }
 }

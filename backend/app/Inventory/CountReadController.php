@@ -2,7 +2,6 @@
 
 namespace App\Inventory;
 
-use App\Identity\AdminIdentity;
 use App\Purchasing\PurchasingAuthorization;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -111,8 +110,4 @@ final class CountReadController
         }, 3);
     }
 
-    private function identity(): AdminIdentity
-    {
-        return $this->authorization->identity();
-    }
 }
