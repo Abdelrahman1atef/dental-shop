@@ -47,9 +47,15 @@ export const SECTIONS: ConsoleSection[] = [
     path: "/products",
     icon: "▤",
     label: ["Draft catalog", "مسودات الكتالوج"],
+    // The panel is rendered for an active, verified session and returns nothing unless it can list a category or a
+    // SKU, so this is its own condition rather than a count: `DraftCatalog.tsx:695` is the line.
     visible: (session) =>
       verified(session) &&
-      (session?.catalog_draft_access.read_operations.length ?? 0) > 0,
+      (session?.catalog_draft_access.read_operations.some(
+        (operation) =>
+          operation === "F02-API-007" || operation === "F02-API-011",
+      ) ??
+        false),
   },
   {
     id: "orders",
@@ -71,6 +77,22 @@ export const SECTIONS: ConsoleSection[] = [
     icon: "⛟",
     label: ["Shipments", "الشحنات"],
     visible: verified,
+  },
+  {
+    id: "shipment-costs",
+    path: "/costs",
+    icon: "◲",
+    label: ["Shipment costs", "تكاليف الشحن"],
+    visible: (session) =>
+      verified(session) && session?.purchasing_access.reporting_access != null,
+  },
+  {
+    id: "operating-expenses",
+    path: "/expenses",
+    icon: "◱",
+    label: ["Operating expenses", "المصروفات التشغيلية"],
+    visible: (session) =>
+      verified(session) && session?.purchasing_access.reporting_access != null,
   },
   {
     id: "distributors",
@@ -142,21 +164,23 @@ export const SECTIONS: ConsoleSection[] = [
     path: "/storefront-text",
     icon: "✎",
     label: ["Storefront content", "محتوى المتجر"],
-    visible: active,
+    // Rendered for any session at all: `IdentityPanel.tsx:822`.
+    visible: (session) => session !== null,
   },
   {
     id: "delivery-coverage",
     path: "/delivery-areas",
     icon: "⌖",
     label: ["Delivery areas", "مناطق التوصيل"],
-    visible: active,
+    visible: (session) => session !== null,
   },
   {
     id: "tax",
     path: "/tax",
     icon: "％",
     label: ["Tax", "الضريبة"],
-    visible: active,
+    // Rendered beside the two settings screens, for any session at all: `IdentityPanel.tsx:822`.
+    visible: (session) => session !== null,
   },
   {
     id: "audit",
