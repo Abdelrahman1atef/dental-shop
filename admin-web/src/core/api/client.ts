@@ -242,6 +242,21 @@ async function send<T>(
   };
 }
 
+/**
+ * Whether a binary response body is a Blob, without asking which realm made it.
+ *
+ * `instanceof Blob` is a question about the constructor that built the value, and a Blob from another realm - the one
+ * axios builds under jsdom, a worker's, an iframe's - is a Blob that answers false. The tag is the value's own, so it
+ * survives the realm boundary; the arrayBuffer method is what every consumer here actually calls.
+ */
+function isBlob(value: unknown): value is Blob {
+  return (
+    Object.prototype.toString.call(value) === "[object Blob]" ||
+    (typeof (value as Blob | null)?.arrayBuffer === "function" &&
+      typeof (value as Blob | null)?.type === "string")
+  );
+}
+
 export const api = {
   get<T>(
     path: string,
@@ -312,7 +327,7 @@ export const api = {
         : undefined;
     if (
       response.status !== 200 ||
-      !(response.data instanceof Blob) ||
+      !isBlob(response.data) ||
       !options.allowedMimeTypes.includes(mimeType ?? "")
     ) {
       throw new ApiError(
