@@ -99,9 +99,11 @@ final class F05PackDispatchMySqlTest extends MySqlSuiteTestCase
         [$pickId, $orderTag] = $this->packedAndValidated($orderId, $reservationId, $orderVersion);
         $before = (int) DB::table('stock_balances')->where('sku_id', DB::table('reservations')->where('id', $reservationId)->value('sku_id'))->value('released_qty');
 
+        $session = $this->session($this->ownerId);
         $result = app(PickCommandService::class)->dispatch(['order_id' => $orderId, 'carrier_code' => 'aramex',
             'carrier_reference' => 'AWB-1', 'handover_at' => now()->subMinute()->format('Y-m-d H:i:s.u'),
-            'evidence_id' => $this->evidence($this->ownerId)], $orderTag, (string) Str::uuid(), $this->ownerId, '');
+            'evidence_id' => $this->staged($this->ownerId, $session)], $orderTag, (string) Str::uuid(), $this->ownerId,
+            '', $session);
 
         self::assertSame(200, $result['status']);
         self::assertSame('aramex', $result['body']['data']['carrier_code']);
@@ -124,9 +126,11 @@ final class F05PackDispatchMySqlTest extends MySqlSuiteTestCase
         // would refuse the most ordinary handover there is.
         DB::table('reservations')->where('id', $reservationId)->update(['expires_at' => now()->subMinutes(5)]);
 
+        $session = $this->session($this->ownerId);
         $result = app(PickCommandService::class)->dispatch(['order_id' => $orderId, 'carrier_code' => 'aramex',
             'carrier_reference' => 'AWB-2', 'handover_at' => now()->subMinute()->format('Y-m-d H:i:s.u'),
-            'evidence_id' => $this->evidence($this->ownerId)], $orderTag, (string) Str::uuid(), $this->ownerId, '');
+            'evidence_id' => $this->staged($this->ownerId, $session)], $orderTag, (string) Str::uuid(), $this->ownerId,
+            '', $session);
 
         self::assertSame(200, $result['status']);
         self::assertSame('consumed', DB::table('reservations')->where('id', $reservationId)->value('status'));
@@ -137,11 +141,13 @@ final class F05PackDispatchMySqlTest extends MySqlSuiteTestCase
         [$orderId, $reservationId, $orderVersion] = $this->order(3);
         [, $orderTag] = $this->packedAndValidated($orderId, $reservationId, $orderVersion);
         app(StockReservationService::class)->release($orderId);
+        $session = $this->session($this->ownerId);
 
         try {
             app(PickCommandService::class)->dispatch(['order_id' => $orderId, 'carrier_code' => 'aramex',
                 'carrier_reference' => 'AWB-3', 'handover_at' => now()->subMinute()->format('Y-m-d H:i:s.u'),
-                'evidence_id' => $this->evidence($this->ownerId)], $orderTag, (string) Str::uuid(), $this->ownerId, '');
+                'evidence_id' => $this->staged($this->ownerId, $session)], $orderTag, (string) Str::uuid(),
+                $this->ownerId, '', $session);
             self::fail('A released hold must not be consumed.');
         } catch (HttpResponseException|HttpExceptionInterface $refusal) {
             self::assertInstanceOf(HttpResponseException::class, $refusal);
@@ -161,10 +167,13 @@ final class F05PackDispatchMySqlTest extends MySqlSuiteTestCase
         $balanceBefore = (int) DB::table('stock_balances')->where('sku_id',
             DB::table('reservations')->where('id', $reservationId)->value('sku_id'))->value('released_qty');
 
+        $session = $this->session($this->ownerId);
+
         try {
             app(PickCommandService::class)->dispatch(['order_id' => $orderId, 'carrier_code' => 'aramex',
                 'carrier_reference' => 'AWB-PART', 'handover_at' => now()->subMinute()->format('Y-m-d H:i:s.u'),
-                'evidence_id' => $this->evidence($this->ownerId)], $orderTag, (string) Str::uuid(), $this->ownerId, '');
+                'evidence_id' => $this->staged($this->ownerId, $session)], $orderTag, (string) Str::uuid(),
+                $this->ownerId, '', $session);
             self::fail('A handover that carries less than the order must be refused.');
         } catch (HttpResponseException|HttpExceptionInterface $refusal) {
             self::assertInstanceOf(HttpResponseException::class, $refusal);
@@ -189,11 +198,13 @@ final class F05PackDispatchMySqlTest extends MySqlSuiteTestCase
             'original_name' => 'photo.png', 'provided_by_admin_id' => $this->ownerId, 'provided_by_customer_id' => null,
             'source_label' => 'synthetic']);
 
+        $session = $this->session($this->ownerId);
+
         foreach ([$photo, '999999999'] as $bad) {
             try {
                 app(PickCommandService::class)->dispatch(['order_id' => $orderId, 'carrier_code' => 'aramex',
                     'carrier_reference' => 'AWB-NOEV', 'handover_at' => now()->subMinute()->format('Y-m-d H:i:s.u'),
-                    'evidence_id' => $bad], $orderTag, (string) Str::uuid(), $this->ownerId, '');
+                    'evidence_id' => $bad], $orderTag, (string) Str::uuid(), $this->ownerId, '', $session);
                 self::fail('Dispatch must not accept '.$bad.' as handover evidence.');
             } catch (HttpResponseException|HttpExceptionInterface $refusal) {
                 self::assertInstanceOf(HttpResponseException::class, $refusal);

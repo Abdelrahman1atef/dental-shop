@@ -84,7 +84,7 @@ final class PickCommandController
         $orderId = $this->id($request->route('id'));
         $input = $this->dispatchInput(IdentityInput::read($request, 65536), $orderId);
         $key = $this->key($request);
-        [$user] = $this->authorization->authorize($request, 'F05-API-009', self::PICK_WRITE);
+        [$user, $session] = $this->authorization->authorize($request, 'F05-API-009', self::PICK_WRITE);
         $etagValues = $request->headers->all('If-Match');
         if ($etagValues === []) {
             $this->error(428, 'PRECONDITION_REQUIRED');
@@ -94,7 +94,7 @@ final class PickCommandController
             $this->error(400, 'BAD_REQUEST');
         }
         $result = $this->commands->dispatch($input, $etagValues[0], $key, (string) $user->id,
-            (string) ($request->attributes->get('requestId') ?? ''));
+            (string) ($request->attributes->get('requestId') ?? ''), (string) $session->handle_hash);
 
         return response()->json($result['body'], $result['status'])->header('ETag', $result['etag'])
             ->header('Cache-Control', 'no-store');
