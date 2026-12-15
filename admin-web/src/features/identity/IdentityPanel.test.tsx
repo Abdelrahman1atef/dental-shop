@@ -14,6 +14,10 @@ import { IdentityPanel } from "@/app/IdentityPanel";
 import { localization } from "@/core/localization";
 import { server } from "@/test/setup";
 import { AdminSessionProvider } from "@/app/providers/AdminSessionProvider";
+import { SECTIONS } from "@/app/routes";
+
+const IDENTITY = SECTIONS[0];
+const PRODUCTS = SECTIONS.find((section) => section.id === "catalog-drafts")!;
 
 // This file used to clean up at the end of each case, which leaves the tree mounted whenever a case ends early. The
 // next case then finds two of everything. Cleanup after every case does not depend on which case ran before it.
@@ -109,6 +113,19 @@ const catalogPagination = {
 const catalogSuccess = <T,>(data: T) =>
   HttpResponse.json({ status: true, message: "", data });
 
+function renderIdentity() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <AdminSessionProvider>
+      <QueryClientProvider client={client}>
+        <IdentityPanel section={IDENTITY} />
+      </QueryClientProvider>
+    </AdminSessionProvider>,
+  );
+}
+
 function renderCatalogIdentity() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -116,7 +133,7 @@ function renderCatalogIdentity() {
   return render(
     <QueryClientProvider client={client}>
       <AdminSessionProvider>
-        <IdentityPanel />
+        <IdentityPanel section={PRODUCTS} />
       </AdminSessionProvider>
     </QueryClientProvider>,
   );
@@ -135,56 +152,6 @@ function catalogListHandlers(onSkuList: (request: Request) => Response) {
     http.get("*/api/v1/admin/skus", ({ request }) => onSkuList(request)),
   ];
 }
-
-it("shows a working catalog anchor only for an active session with read grants", async () => {
-  await localization.changeLanguage("en");
-  server.use(
-    http.get("*/api/v1/admin/me", () =>
-      HttpResponse.json(
-        {
-          status: false,
-          message: "Unauthorized",
-          code: "UNAUTHENTICATED",
-          data: null,
-        },
-        { status: 401 },
-      ),
-    ),
-  );
-  const { unmount } = renderCatalogIdentity();
-  await screen.findByRole("textbox", { name: "Username" });
-  expect(screen.queryByRole("link", { name: "Catalog drafts" })).toBeNull();
-  unmount();
-
-  const denied = {
-    ...catalogSession(),
-    catalog_draft_access: { read_operations: [], write_operations: [] },
-  };
-  server.use(http.get("*/api/v1/admin/me", () => catalogSuccess(denied)));
-  const deniedView = renderCatalogIdentity();
-  await screen.findByRole("button", { name: "Refresh access" });
-  expect(screen.queryByRole("link", { name: "Catalog drafts" })).toBeNull();
-  deniedView.unmount();
-
-  server.use(
-    http.get("*/api/v1/admin/me", () => catalogSuccess(catalogSession())),
-    ...catalogListHandlers(() =>
-      HttpResponse.json({
-        status: true,
-        message: "",
-        data: [],
-        pagination: { ...catalogPagination, total: 0 },
-      }),
-    ),
-  );
-  renderCatalogIdentity();
-  const catalogLink = await screen.findByRole("link", {
-    name: "Catalog drafts",
-  });
-  expect(catalogLink.getAttribute("href")).toBe("#catalog-drafts");
-  expect(document.getElementById("catalog-drafts")).not.toBeNull();
-  cleanup();
-});
 
 it("limits a recovery session to enrollment", async () => {
   await localization.changeLanguage("en");
@@ -223,7 +190,7 @@ it("limits a recovery session to enrollment", async () => {
 
   render(
     <AdminSessionProvider>
-      <IdentityPanel />
+      <IdentityPanel section={PRODUCTS} />
     </AdminSessionProvider>,
   );
   expect(
@@ -746,7 +713,7 @@ it("fences an old pending catalog create across IdentityPanel logout and differe
   render(
     <QueryClientProvider client={client}>
       <AdminSessionProvider>
-        <IdentityPanel />
+        <IdentityPanel section={PRODUCTS} />
       </AdminSessionProvider>
     </QueryClientProvider>,
   );
@@ -897,7 +864,7 @@ it("edits a display name and reads roles only with their grants", async () => {
       () => new HttpResponse(null, { status: 204 }),
     ),
   );
-  renderCatalogIdentity();
+  renderIdentity();
   fireEvent.click(await screen.findByRole("button", { name: "List staff" }));
   fireEvent.click(await screen.findByRole("button", { name: "Old name" }));
   const renameForm = (
@@ -988,7 +955,7 @@ it("hides the display-name form and the role list without their grants", async (
       () => new HttpResponse(null, { status: 204 }),
     ),
   );
-  renderCatalogIdentity();
+  renderIdentity();
   fireEvent.click(await screen.findByRole("button", { name: "List staff" }));
   fireEvent.click(await screen.findByRole("button", { name: "Old name" }));
   await screen.findByRole("button", { name: "Refresh access" });

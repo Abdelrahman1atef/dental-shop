@@ -12,6 +12,10 @@ import App from "./App";
 import { AppProviders } from "@/app/providers/AppProviders";
 import { localization } from "@/core/localization";
 import { server } from "@/test/setup";
+import { MemoryRouter } from "react-router";
+import { SECTIONS } from "@/app/routes";
+
+const IDENTITY = SECTIONS[0];
 
 afterEach(cleanup);
 
@@ -39,7 +43,9 @@ it("starts in Arabic and switches to English with LTR layout", async () => {
   signedOut();
   render(
     <AppProviders>
-      <App />
+      <MemoryRouter>
+        <App section={IDENTITY} />
+      </MemoryRouter>
     </AppProviders>,
   );
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
@@ -56,23 +62,25 @@ it("starts in Arabic and switches to English with LTR layout", async () => {
 });
 
 it("offers only sidebar destinations this session can actually reach", async () => {
+  await localization.changeLanguage("en");
   signedOut();
   render(
     <AppProviders>
-      <App />
+      <MemoryRouter>
+        <App section={IDENTITY} />
+      </MemoryRouter>
     </AppProviders>,
   );
 
-  // Every item is an anchor into a section of the page. A signed-out session renders one of those sections, so the
-  // sidebar must offer one item: five dead links read as a broken console, and clicking one did nothing at all.
-  const links = screen.getAllByRole("link");
-  expect(links.map((link) => link.getAttribute("href"))).toEqual([
-    "#identity-workspace",
-  ]);
-  for (const link of links) {
-    const target = link.getAttribute("href")?.slice(1) ?? "";
-    expect(document.getElementById(target)).not.toBeNull();
-  }
+  // Every item is a route. A signed-out session can reach only the identity screen, so the sidebar offers one item:
+  // five dead links read as a broken console, and clicking one did nothing at all.
+  const nav = screen.getByRole("navigation", { name: /primary navigation/i });
+  expect(
+    within(nav)
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href")),
+  ).toEqual(["/"]);
+  expect(document.getElementById("identity-workspace")).not.toBeNull();
 });
 
 /** A signed-in, verified session with the catalog reads its panel needs and no purchasing grants. */
@@ -149,7 +157,9 @@ async function signedInConsole(session: unknown) {
   );
   render(
     <AppProviders>
-      <App />
+      <MemoryRouter>
+        <App section={IDENTITY} />
+      </MemoryRouter>
     </AppProviders>,
   );
   await screen.findByRole("region", { name: /admin identity/i });
@@ -164,17 +174,18 @@ async function signedInConsole(session: unknown) {
 }
 
 /**
- * Every item the sidebar offers must land somewhere. The signed-out case cannot catch this: there the sections are
- * simply absent, which is the state the defect cannot happen in.
+ * Every item the sidebar offers must be an address the router serves. The signed-out case alone cannot catch the old
+ * defect, because there the sections were simply absent; this asks the table itself, which is what the router builds
+ * from.
  */
-function expectEveryItemLands(nav: HTMLElement) {
+function expectEveryItemIsARoute(nav: HTMLElement) {
   const links = within(nav).getAllByRole("link");
   for (const link of links) {
-    const target = link.getAttribute("href")?.slice(1) ?? "";
+    const href = link.getAttribute("href") ?? "";
     expect(
-      document.getElementById(target),
-      link.textContent ?? "",
-    ).not.toBeNull();
+      SECTIONS.some((section) => section.path === href),
+      href,
+    ).toBe(true);
   }
   return links;
 }
@@ -182,9 +193,9 @@ function expectEveryItemLands(nav: HTMLElement) {
 it("keeps the sidebar and the page in agreement for a signed-in session", async () => {
   const nav = await signedInConsole(signedIn);
 
-  // Five items: identity, products, orders, storefront text, delivery areas. The sixth link on the page is the
-  // duplicate one-item nav inside the identity screen, which is deferred to routing and is not the sidebar.
-  expect(expectEveryItemLands(nav)).toHaveLength(5);
+  // The screens this session's grants open: identity, products, orders, picking, shipments, distributors, quotes,
+  // purchase orders, storefront text, delivery areas and tax.
+  expect(expectEveryItemIsARoute(nav)).toHaveLength(11);
 });
 
 it("does not offer the products screen to a session that cannot list a category or a SKU", async () => {
@@ -203,15 +214,43 @@ it("does not offer the products screen to a session that cannot list a category 
     within(nav)
       .getAllByRole("link")
       .map((link) => link.getAttribute("href")),
-  ).not.toContain("#catalog-drafts");
-  expect(expectEveryItemLands(nav)).toHaveLength(4);
+  ).not.toContain("/products");
+  expect(expectEveryItemIsARoute(nav)).toHaveLength(10);
+});
+
+it("renders the screen the address asks for, and no other", async () => {
+  await localization.changeLanguage("en");
+  const orders = SECTIONS.find((section) => section.id === "orders")!;
+  server.use(
+    http.get("*/api/v1/admin/me", () =>
+      HttpResponse.json({ status: true, message: "", data: signedIn }),
+    ),
+    http.all("*/api/v1/*", () =>
+      HttpResponse.json({ status: true, message: "", data: null }),
+    ),
+  );
+  render(
+    <AppProviders>
+      <MemoryRouter initialEntries={["/orders"]}>
+        <App section={orders} />
+      </MemoryRouter>
+    </AppProviders>,
+  );
+
+  // The order screen is on the page and the identity screen is not: one screen per address, which is what routing is
+  // for. Before this, every panel was stacked on one page.
+  await waitFor(() => expect(document.getElementById("orders")).not.toBeNull());
+  expect(document.getElementById("identity-workspace")).toBeNull();
+  expect(document.getElementById("catalog-drafts")).toBeNull();
 });
 
 it("renders the workspace without the build-time flag, and only asks a visitor to sign in", async () => {
   signedOut();
   render(
     <AppProviders>
-      <App />
+      <MemoryRouter>
+        <App section={IDENTITY} />
+      </MemoryRouter>
     </AppProviders>,
   );
 

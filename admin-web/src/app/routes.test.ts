@@ -121,10 +121,17 @@ it("opens the screens the session's own gates open", () => {
   expect(granted).toContain("security-review");
 });
 
-it("closes everything that needs a session when the session is not active", () => {
+it("keeps only the screens that need nothing but a session when the session is not active", () => {
+  // The identity screen is the page; the two owner settings screens and the tax screen are rendered for any session,
+  // which is what `IdentityPanel.tsx:822` does. Everything else needs an active session.
   expect(
     SECTIONS.filter((section) =>
       section.visible(session({ stage: "mfa_required" })),
     ).map((section) => section.id),
-  ).toEqual(["identity-workspace"]);
+  ).toEqual([
+    "identity-workspace",
+    "storefront-text",
+    "delivery-coverage",
+    "tax",
+  ]);
 });
