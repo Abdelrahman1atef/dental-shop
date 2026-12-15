@@ -79,8 +79,13 @@ final class ShipmentReadController
 
         return DB::transaction(function () use ($request, $id): Response {
             $this->authorization->authorize($request, 'F05-API-011', self::PICK_READ);
+            // The dispatcher is a person, so the row is joined to the account that handed the parcel over rather than
+            // sending its id for the caller to resolve. `shipments.dispatched_by` is NOT NULL with a RESTRICT foreign
+            // key, so an inner join cannot drop a shipment and there is no missing-name case to invent a branch for.
             $shipment = DB::table('shipments')->join('orders', 'orders.id', '=', 'shipments.order_id')
-                ->select('shipments.*', 'orders.order_number')->where('shipments.id', $id)->first();
+                ->join('admin_users', 'admin_users.id', '=', 'shipments.dispatched_by')
+                ->select('shipments.*', 'orders.order_number', 'admin_users.display_name as dispatched_by_name')
+                ->where('shipments.id', $id)->first();
             abort_unless($shipment, 404);
             $stage = DB::table('procurement_evidence_staging')->where('evidence_id', $shipment->evidence_id)->first();
             $document = DB::table('document_evidence')->where('id', $shipment->evidence_id)->first();
