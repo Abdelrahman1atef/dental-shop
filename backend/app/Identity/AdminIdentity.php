@@ -20,6 +20,15 @@ final class AdminIdentity
     private const CATALOG_STAGE_B_READ = ['F02-API-026', 'F14-API-023', 'F14-API-024'];
 
     /**
+     * The receipt behind a cost or an expense (F11-API-006 and 008).
+     *
+     * One name for one value. The staging endpoint, the session's offered list, the write's own type check and the
+     * test that binds them all read this constant, so a rename cannot leave a consumer comparing against a string
+     * that no list declares any more.
+     */
+    public const EXPENSE_EVIDENCE = 'expense_evidence';
+
+    /**
      * Every procurement evidence type the projection can offer, in the order it reports them.
      *
      * The projection iterates this list and looks each type's grant rule up in EVIDENCE_GRANT_RULES, so a
@@ -29,7 +38,7 @@ final class AdminIdentity
     public const PROCUREMENT_EVIDENCE_TYPES = ['distributor_terms', 'quote_terms', 'quote_quality',
         'po_line_source', 'po_owner_decision', 'po_commitment', 'landed_cost_document',
         'receipt_pricing_cost', 'receipt_source_document', 'qc_inspection_record', 'lot_hold_reason',
-        'dispatch_handover'];
+        'dispatch_handover', self::EXPENSE_EVIDENCE];
 
     /**
      * The grant behind each evidence type: `[operation, source permissions, parent operations, owner only,
@@ -104,6 +113,11 @@ final class AdminIdentity
         'dispatch_handover' => [
             ['F14-API-034', ['PERM-F05-PICK-WRITE'], []],
             ['F14-API-035', ['PERM-F05-PICK-WRITE'], []],
+        ],
+        // The receipt F11-API-006 and 008 require. Staging only: the cost screens show the figure and the document id,
+        // not the document, so 035 and 036 are deliberately absent and the type is never offered for either.
+        'expense_evidence' => [
+            ['F14-API-034', ['PERM-19'], []],
         ],
     ];
 
@@ -284,7 +298,10 @@ final class AdminIdentity
         'F07-API-001', 'F07-API-002', 'F07-API-006', 'F07-API-007', 'F07-API-009',
         'F07-API-010', 'F07-API-011', 'F07-API-018', 'F10-API-008', 'F10-API-009',
         'F14-API-016', 'F14-API-017', 'F14-API-035', 'F14-API-036', 'F14-API-037',
-        'F05-API-001', 'F05-API-002'];
+        'F05-API-001', 'F05-API-002',
+        // The two cost lists. A read that is missing here lands in the write
+        // branch below and the panel is offered a record button instead of a list.
+        'F11-API-005', 'F11-API-007'];
 
     /** Owner disposition 2026-12-11 defers F06-API-008, so it is granted but never projected. */
     private const PURCHASING_SKIPPED = ['F06-API-008'];
@@ -352,6 +369,10 @@ final class AdminIdentity
         'F05-API-007' => ['PERM-F05-PICK-WRITE'],
         'F05-API-008' => ['PERM-F05-PICK-WRITE'],
         'F05-API-009' => ['PERM-F05-PICK-WRITE'],
+        'F11-API-005' => ['PERM-19'],
+        'F11-API-006' => ['PERM-19'],
+        'F11-API-007' => ['PERM-19'],
+        'F11-API-008' => ['PERM-19'],
     ];
 
     public const COOKIE = '__Host-dental-admin';
@@ -617,6 +638,7 @@ final class AdminIdentity
                     'F07-API-010', 'F07-API-011', 'F07-API-012', 'F07-API-013', 'F07-API-014',
                     'F07-API-015', 'F07-API-016', 'F07-API-017', 'F07-API-018', 'F07-API-019',
                     'F10-API-008', 'F10-API-009', 'F10-API-010', 'F10-API-011',
+                    'F11-API-005', 'F11-API-006', 'F11-API-007', 'F11-API-008',
                     'F14-API-016', 'F14-API-017', 'F14-API-034', 'F14-API-035', 'F14-API-036'], true);
                 if ($financeClass && ! $mfaValid) {
                     continue;
@@ -688,6 +710,14 @@ final class AdminIdentity
             'tax_setting_access' => [
                 'read_operations' => array_values(array_intersect($read, ['F14-API-037'])),
                 'write_operations' => array_values(array_intersect($write, ['F14-API-038'])),
+            ],
+            // The two cost screens read and record what the shop spent. The
+            // four report reads (F11-API-001 to 004) are not here because they
+            // are not built: a key for a screen that does not exist is an
+            // invitation to build one behind a permission nobody granted.
+            'reporting_access' => [
+                'read_operations' => array_values(array_intersect($read, ['F11-API-005', 'F11-API-007'])),
+                'write_operations' => array_values(array_intersect($write, ['F11-API-006', 'F11-API-008'])),
             ]];
     }
 

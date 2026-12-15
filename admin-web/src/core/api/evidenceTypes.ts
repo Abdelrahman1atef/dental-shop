@@ -20,6 +20,9 @@ export const KNOWN_EVIDENCE_TYPES = [
   // The handover document F05-API-009 requires. Added with the dispatch slice: the session offers it to the pick write
   // grant, and a type the picker cannot name is a type the console silently drops from every menu.
   "dispatch_handover",
+  // The receipt F11-API-006 and 008 require. Added with the cost screens for the same reason, and this list is the
+  // second half of the binding: the session offering a type the picker cannot name is a form with no upload.
+  "expense_evidence",
 ] as const;
 
 export function knownEvidenceTypes(values: readonly string[]): string[] {

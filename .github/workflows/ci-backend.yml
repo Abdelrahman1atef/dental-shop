@@ -153,6 +153,14 @@ jobs:
         run: |
           cp .env.example .env
           php artisan key:generate --force
+      # The committed inventory is the script's output, byte for byte. A hand edit and a hand reformat both fail
+      # here, rather than surfacing later as a client decoding a session the panel was never tested against.
+      # It runs in this job because PHP exists here and no MySQL server is needed to print the inventory.
+      - name: Committed session inventory is the script's output
+        run: |
+          php tests/Support/export_session_inventory.php > /tmp/session-inventory.json
+          diff -u ../admin-web/src/test/adminSessionInventory.json /tmp/session-inventory.json
+
       # phpunit.xml points the default connection at SQLite, so the MySQL-gated
       # cases skip here by design; they run in the mysql job below. This job keeps
       # the cases that need no server, including the guard that every gated suite

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Identity\AdminIdentity;
+use App\Purchasing\ProcurementEvidenceController;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -31,6 +32,9 @@ final class F11CostExpenseMySqlTest extends MySqlSuiteTestCase
     private string $evidenceId = '';
 
     private string $adminId = '';
+
+    /** @var array<string, string> */
+    private array $staffSecrets = [];
 
     protected function setUp(): void
     {
@@ -193,6 +197,58 @@ final class F11CostExpenseMySqlTest extends MySqlSuiteTestCase
         self::assertSame(1, DB::table('operating_expenses')->count());
     }
 
+    public function test_the_receipt_a_cost_needs_is_a_type_the_console_can_stage(): void
+    {
+        // Both writes demand a document of type `expense_evidence`, and for a while no route staged one: the console
+        // could build a record form whose evidence id nobody could produce. These tests passed anyway because they
+        // insert the document row themselves, which is why the assertion has to be about the two type lists.
+        $accepted = (new \ReflectionClass(ProcurementEvidenceController::class))->getConstant('TYPES');
+        self::assertIsArray($accepted);
+        self::assertContains(AdminIdentity::EXPENSE_EVIDENCE, $accepted,
+            'F14-API-034 has to accept the receipt type, or the record form cannot be submitted.');
+        self::assertContains(AdminIdentity::EXPENSE_EVIDENCE, AdminIdentity::PROCUREMENT_EVIDENCE_TYPES,
+            'A type the staging endpoint accepts and the session does not offer is a type nobody can pick.');
+        $rules = (new \ReflectionClass(AdminIdentity::class))->getReflectionConstant('EVIDENCE_GRANT_RULES');
+        self::assertNotFalse($rules);
+        self::assertSame([['F14-API-034', ['PERM-19'], []]], $rules->getValue()[AdminIdentity::EXPENSE_EVIDENCE],
+            'Staging only: the cost screens show the document id, never the document, so there is no read to grant.');
+    }
+
+    public function test_the_two_cost_screens_are_projected_from_the_codes_that_reach_them(): void
+    {
+        // The panel is offered from the session projection, so an operation
+        // that is not in it is a screen nobody can reach, and a read that
+        // landed in the write list is a record button where the list belongs.
+        $me = $this->exchange('GET', self::BASE.'/me')->assertOk();
+        self::assertSame(['F11-API-005', 'F11-API-007'],
+            $me->json('data.purchasing_access.reporting_access.read_operations'));
+        self::assertSame(['F11-API-006', 'F11-API-008'],
+            $me->json('data.purchasing_access.reporting_access.write_operations'));
+    }
+
+    public function test_both_cost_operations_demand_a_current_mfa_proof(): void
+    {
+        // All four rows carry the S02 F flag, so both finance lists have to
+        // name them. The account is a non-owner staff user with no MFA
+        // initialized, which is a supported state, so the requirement can only
+        // come from those lists and not from the account's own flag.
+        $staffId = $this->staffLogin(AdminIdentity::REPORTING);
+        DB::table('admin_users')->where('id', $staffId)->update(['mfa_initialized_at' => null]);
+        DB::table('admin_sessions')->whereNull('revoked_at')->update(['mfa_verified_at' => null]);
+
+        $me = $this->exchange('GET', self::BASE.'/me')->assertOk();
+        self::assertSame([], $me->json('data.purchasing_access.reporting_access.read_operations'));
+        self::assertSame([], $me->json('data.purchasing_access.reporting_access.write_operations'));
+        $this->exchange('GET', self::BASE.'/shipment-costs')->assertStatus(403)
+            ->assertJsonPath('code', 'MFA_REQUIRED');
+        $this->exchange('GET', self::BASE.'/operating-expenses')->assertStatus(403)
+            ->assertJsonPath('code', 'MFA_REQUIRED');
+        $this->exchange('POST', self::BASE.'/operating-expenses', ['expense_type' => 'rent',
+            'classification' => 'fixed', 'amount' => '3000.00', 'incurred_on' => now()->toDateString(),
+            'evidence_id' => $this->evidenceId], ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])
+            ->assertStatus(403)->assertJsonPath('code', 'MFA_REQUIRED');
+    }
+
     /**
      * Sign in the way the panel does: the CSRF cookie, the password, then the MFA step.
      *
@@ -221,6 +277,43 @@ final class F11CostExpenseMySqlTest extends MySqlSuiteTestCase
         $challenge = $this->exchange('POST', self::BASE.'/auth/mfa/challenges')->assertOk()->json('data.challenge_id');
         $this->exchange('POST', self::BASE.'/auth/mfa/challenges/'.$challenge.'/verify',
             ['proof' => AdminIdentity::totpForStep($secret, intdiv(now()->timestamp, 30))])->assertOk();
+    }
+
+    /**
+     * A staff account, not the owner, holding exactly the codes given.
+     *
+     * The owner's own account always needs an MFA proof, so a test about which
+     * list demands one has to run as somebody else or it proves nothing.
+     *
+     * @param  array<int, string>  $codes
+     */
+    private function staffLogin(array $codes): string
+    {
+        $now = now();
+        $staffId = (string) DB::table('admin_users')->insertGetId(['username' => 'cost-staff-'.Str::lower(Str::random(8)),
+            'display_name' => 'Synthetic Cost Staff', 'password_hash' => password_hash(self::PASSWORD, PASSWORD_ARGON2ID),
+            'status' => 'active', 'version' => 1, 'auth_version' => 1, 'mfa_initialized_at' => $now,
+            'created_at' => $now, 'updated_at' => $now]);
+        $roleId = (string) DB::table('admin_roles')->insertGetId(['code' => 'fixture-cost-'.Str::lower(Str::random(8)),
+            'name' => 'Synthetic Cost Staff', 'permission_codes' => json_encode(array_values(array_unique($codes)), JSON_THROW_ON_ERROR),
+            'version' => 1, 'created_at' => $now, 'updated_at' => $now]);
+        DB::table('admin_role_assignments')->insert(['admin_user_id' => $staffId, 'role_id' => $roleId,
+            'assigned_by' => $staffId, 'assigned_at' => $now, 'created_at' => $now, 'updated_at' => $now]);
+        $secret = random_bytes(20);
+        $this->staffSecrets[$staffId] = $secret;
+        DB::table('auth_factors')->insert(['admin_user_id' => $staffId, 'factor_type' => 'totp', 'enrollment_state' => 'active',
+            'secret_ciphertext' => Crypt::encryptString(base64_encode($secret)),
+            'last_accepted_step' => intdiv($now->timestamp, 30) - 1, 'verified_at' => $now,
+            'created_at' => $now, 'updated_at' => $now]);
+        $this->cookies = [];
+        $this->exchange('GET', '/sanctum/admin/csrf-cookie')->assertNoContent();
+        $this->exchange('POST', self::BASE.'/auth/login', ['username' => DB::table('admin_users')->where('id', $staffId)->value('username'),
+            'password' => self::PASSWORD])->assertOk();
+        $challenge = $this->exchange('POST', self::BASE.'/auth/mfa/challenges')->assertOk()->json('data.challenge_id');
+        $this->exchange('POST', self::BASE.'/auth/mfa/challenges/'.$challenge.'/verify',
+            ['proof' => AdminIdentity::totpForStep($secret, intdiv(now()->timestamp, 30))])->assertOk();
+
+        return $staffId;
     }
 
     private function exchange(string $method, string $path, array $body = [], array $extra = []): TestResponse

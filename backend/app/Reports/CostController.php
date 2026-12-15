@@ -199,7 +199,7 @@ final class CostController
     {
         $evidence = $evidenceId === null ? null
             : DB::table('document_evidence')->where('id', $evidenceId)->first();
-        if ($evidence === null || (string) $evidence->document_type !== 'expense_evidence'
+        if ($evidence === null || (string) $evidence->document_type !== AdminIdentity::EXPENSE_EVIDENCE
             || (string) $evidence->provided_by_admin_id !== $actorId) {
             $this->error(422, 'VALIDATION_ERROR');
         }

@@ -31,6 +31,10 @@ final class PurchasingAuthorization
             'F07-API-014', 'F07-API-015', 'F07-API-016', 'F07-API-017',
             'F07-API-018', 'F07-API-019',
             'F10-API-008', 'F10-API-009', 'F10-API-010', 'F10-API-011',
+            // The cost records carry the S02 F flag, the same as the landed
+            // cost they sit beside: money the shop spent is a finance fact, so
+            // the proof requirement comes from here and not from the account.
+            'F11-API-005', 'F11-API-006', 'F11-API-007', 'F11-API-008',
         ], true)
             || in_array($operation, ['F14-API-016', 'F14-API-017'], true);
         if (($finance || $user->mfa_initialized_at !== null || $this->identity->owner($user))

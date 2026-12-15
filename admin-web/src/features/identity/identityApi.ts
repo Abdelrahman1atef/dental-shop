@@ -108,6 +108,14 @@ const session = z.object({
         write_operations: operations,
       })
       .optional(),
+    // The two cost screens. Absent from a server built before them, which is
+    // the same as "not offered": the panels render nothing without it.
+    reporting_access: z
+      .object({
+        read_operations: operations,
+        write_operations: operations,
+      })
+      .optional(),
   }),
 });
 const code = z.string().regex(/^[A-Za-z0-9_-]{43}$/);

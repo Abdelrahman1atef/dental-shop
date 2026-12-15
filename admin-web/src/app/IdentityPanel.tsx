@@ -31,6 +31,8 @@ import { LandedCostsPanel } from "@/features/landedCosts/LandedCostsPanel";
 import { OrdersPanel } from "@/features/orders/OrdersPanel";
 import { PickingPanel } from "@/features/picking/PickingPanel";
 import { ShipmentsPanel } from "@/features/shipments/ShipmentsPanel";
+import { ShipmentCostsPanel } from "@/features/costs/ShipmentCostsPanel";
+import { OperatingExpensesPanel } from "@/features/costs/OperatingExpensesPanel";
 import { DispatchSeam } from "@/features/picking/DispatchSeam";
 import { PickingSeam } from "@/features/picking/PickingSeam";
 
@@ -1347,6 +1349,20 @@ export function IdentityPanel() {
                 onAuthorizationFailure={refresh}
               />
             )}
+            {session.stage === "active" &&
+              session.mfa_verified &&
+              session.purchasing_access.reporting_access && (
+                <>
+                  <ShipmentCostsPanel
+                    access={session.purchasing_access.reporting_access}
+                    onAuthorizationFailure={refresh}
+                  />
+                  <OperatingExpensesPanel
+                    access={session.purchasing_access.reporting_access}
+                    onAuthorizationFailure={refresh}
+                  />
+                </>
+              )}
             {session.stage === "active" && (
               <DistributorPanel
                 access={session.purchasing_access}
