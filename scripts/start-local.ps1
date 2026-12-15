@@ -42,6 +42,37 @@ function Require-Tool([string]$Name) {
         throw "Required tool not found on PATH: $Name. See docs/development/GETTING_STARTED.md."
     }
 }
+function Test-DockerEngine {
+    # The engine, not the client. `docker --version` and `docker context` both answer with the engine down, so a
+    # launcher that only asks those gets all the way to compose and then fails with a pipe path and an exit code.
+    # That is what the owner saw: "failed to connect to the docker API at
+    # npipe:////./pipe/dockerDesktopLinuxEngine ... The system cannot find the file specified". Name the cause and
+    # the fix, and keep the two cases apart, because "not installed" and "installed but not answering" need
+    # different fixes and the client's message looks the same to a person.
+    # Windows PowerShell turns a native command's redirected stderr into error records, and this script runs with
+    # $ErrorActionPreference = 'Stop', so the capture is taken with the preference relaxed for exactly this call.
+    $previous = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = 'Continue'
+        $output = (& docker.exe info --format '{{.ServerVersion}}' 2>&1 | Out-String)
+        $status = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previous
+    }
+    # The healthy case is the engine's own answer, not an exit code that may never have been set: a version line in
+    # the output is the engine replying, and only its absence decides what to say. A preflight that refuses on a
+    # healthy engine is worse than the raw error it replaced.
+    if ($output -match '(?m)^\d+\.\d+') { return }
+    $lowered = $output.ToLowerInvariant()
+    $exited = if ($null -ne $status) { " (docker info exited with code $status)" } else { '' }
+    if ($lowered -match 'npipe|dockerdesktoplinuxengine|cannot find the file') {
+        throw 'Docker Desktop is not running. Start it, wait until it says Engine running, then run this again.'
+    }
+    if ($lowered -match 'wsl') {
+        throw "Docker's WSL2 backend is down. Run wsl --shutdown, start Docker Desktop, wait for Engine running, then run this again."
+    }
+    throw "Docker is installed but its engine is not answering$exited. Start Docker Desktop and wait for Engine running, then run this again."
+}
 function Run([string]$Program, [string[]]$Arguments) {
     & $Program @Arguments
     if ($LASTEXITCODE -ne 0) { throw "$Program exited with code $LASTEXITCODE." }
@@ -127,7 +158,11 @@ try {
     $locked = $mutex.WaitOne(0)
     if (-not $locked) { throw 'An owner preview launcher is already running. Close it first.' }
 
-    foreach ($tool in @('git.exe','php.exe','composer','node.exe','npm.cmd','docker.exe','firebase')) { Require-Tool $tool }
+    if (-not (Get-Command 'docker.exe' -ErrorAction SilentlyContinue)) {
+        throw 'Docker is not installed, or docker.exe is not on PATH. Install Docker Desktop, open a new terminal, then run this again.'
+    }
+    Test-DockerEngine
+    foreach ($tool in @('git.exe','php.exe','composer','node.exe','npm.cmd','firebase')) { Require-Tool $tool }
     # Refuse remote Docker contexts. Owner preview uses 3309; agent tests retain 3308.
     if ($env:DOCKER_HOST) { throw 'Unset DOCKER_HOST and select a local Docker Desktop context before using this launcher.' }
     $context = (& docker.exe context show).Trim()
@@ -136,7 +171,6 @@ try {
     if ($LASTEXITCODE -ne 0 -or $dockerContext.Endpoints.docker.Host -notmatch '^npipe://') {
         throw 'Docker must use a local Windows named-pipe context; remote Docker hosts are not allowed.'
     }
-    Run 'docker.exe' @('info','--format','{{.ServerVersion}}')
     foreach ($port in $ports) {
         if (Test-Port $port) { throw "Port $port is already occupied. No existing process or database was stopped. Close the conflicting local service only when safe." }
     }

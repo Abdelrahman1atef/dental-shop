@@ -178,8 +178,35 @@ cleanup() {
     exit "$status"
 }
 
+say "Checking Docker before anything else"
+# The engine, not the client. `docker --version` and `docker context` both answer with the engine down, so a
+# launcher that only asks those gets all the way to compose and then fails with a pipe path and an exit code,
+# which is what the owner saw on Windows: "failed to connect to the docker API at
+# npipe:////./pipe/dockerDesktopLinuxEngine". Name the cause and the fix instead, and keep the two cases
+# apart, because "not installed" and "installed but not answering" need different fixes.
+if ! command -v docker >/dev/null 2>&1; then
+    die "Docker is not installed, or the docker command is not on PATH. Install Docker Desktop, open a new terminal, then run this again."
+fi
+if ! docker_engine="$(docker info --format '{{.ServerVersion}}' 2>&1 >/dev/null)"; then
+    case "$docker_engine" in
+        *npipe*|*dockerDesktopLinuxEngine*|*"cannot find the file"*)
+            die "Docker Desktop is not running. Start it, wait until it says Engine running, then run this again." ;;
+        *[Ww][Ss][Ll]*)
+            die "Docker's WSL2 backend is down. Run wsl --shutdown, start Docker Desktop, wait for Engine running, then run this again." ;;
+        *unix://*)
+            # The same socket exists on macOS, where there is no systemd to start: the instruction has to match the
+            # platform or it sends half the readers to a command that does not exist.
+            if [ "$(uname -s)" = "Darwin" ]; then
+                die "Docker Desktop is not running. Start it, wait until it says Engine running, then run this again."
+            fi
+            die "The Docker daemon is not running. Start it (sudo systemctl start docker) and run this again." ;;
+        *)
+            die "Docker is installed but its engine is not answering. Start Docker Desktop and wait for Engine running, then run this again." ;;
+    esac
+fi
+
 say "Checking the tools this script needs"
-for tool in git php composer node npm docker curl; do
+for tool in git php composer node npm curl; do
     require_tool "$tool"
 done
 if [ "$SKIP_FIREBASE" = "0" ] && ! command -v firebase >/dev/null 2>&1; then
@@ -191,7 +218,6 @@ fi
 if [ -n "${DOCKER_HOST:-}" ]; then
     die "Unset DOCKER_HOST and select a local Docker before using this launcher."
 fi
-docker info --format '{{.ServerVersion}}' >/dev/null || die "Docker is not answering. Start Docker and run this again."
 
 say "Checking that the preview ports are free"
 for port in "$DB_PORT" "$API_PORT" "$ADMIN_PORT" "$CUSTOMER_PORT"; do
