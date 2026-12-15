@@ -13,14 +13,23 @@ Artisan::command('identity:bootstrap-owner {--username=} {--name=} {--unattended
     // other caller cannot disagree about who may be provisioned where. What this command owns is asking the operator
     // and showing what is about to be written.
     if ($this->option('unattended')) {
-        // The sibling of reset-owner's unattended path. A fresh synthetic database has no owner to replace, and the CI
-        // job or the launcher that calls this has no terminal to answer the prompts. The generated password is never
-        // printed and never needed, because the local sign-in takes no password; a password login stays unavailable for
-        // this owner until somebody sets one.
+        // The sibling of reset-owner's unattended path, and it carries the same guard: a generated password is never
+        // printed and never needed, because the only sign-in that would accept it is the one-click local route, which
+        // exists only under the test runner. Without this the flag would create an owner on a deployment that nobody
+        // can sign in as and no command could repair - bootstrap refuses a second owner, reset-owner refuses off-test,
+        // and bootstrap-preview-staff provisions staff rather than the owner. So the flag is reachable exactly where
+        // the one-click sign-in is, and nowhere else.
+        $identity->ensureSynthetic();
         $username = (string) ($this->option('username') ?: 'preview.owner');
         $name = (string) ($this->option('name') ?: 'Preview Owner');
         try {
             $identity->bootstrap($username, $name, $identity->secret());
+        } catch (RuntimeException $refusal) {
+            // The guard's own sentence, so an unattended caller learns why rather than a generic failure with the
+            // cause swallowed - the same reason the interactive path below does it.
+            $this->error($refusal->getMessage());
+
+            return 1;
         } catch (Throwable) {
             $this->error('Owner provisioning failed. No new owner was committed.');
 

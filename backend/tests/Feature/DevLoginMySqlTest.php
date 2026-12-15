@@ -208,6 +208,20 @@ final class DevLoginMySqlTest extends MySqlSuiteTestCase
             ->whereNull('revoked_at')->count(), 'The provisioned owner needs the owner role.');
     }
 
+    public function test_the_unattended_bootstrap_refuses_a_second_owner(): void
+    {
+        // The flag adds a path into the older abort_if that stops a second owner being provisioned. A second run must
+        // be refused rather than quietly creating a second owner or replacing the first.
+        $this->artisan('identity:bootstrap-owner', ['--unattended' => true])->assertExitCode(0);
+        $before = (string) DB::table('admin_owner_bootstrap')->where('marker', 1)->value('owner_id');
+
+        $this->artisan('identity:bootstrap-owner', ['--unattended' => true])->assertExitCode(1);
+
+        self::assertSame($before, (string) DB::table('admin_owner_bootstrap')->where('marker', 1)->value('owner_id'),
+            'A refused second bootstrap must leave the first owner in place.');
+        self::assertSame(1, DB::table('admin_users')->where('username', 'preview.owner')->count());
+    }
+
     public function test_the_launcher_replaces_the_seeded_owner_without_a_terminal(): void
     {
         $previous = $this->seedOwner();
