@@ -78,6 +78,30 @@ it("shows what the owner recorded, and saves it under the tag it was read with",
   expect(seen[0].key).toMatch(/^[0-9a-f-]{36}$/i);
 });
 
+it("renders the seeded empty label, and keeps the save shut until one is typed", async () => {
+  await english();
+  // The migration seeds this row with an empty label on purpose, so the first thing an owner sees on a fresh
+  // profile is a form with a blank label. The read schema used to require a non-empty one, which made the panel
+  // throw on the server's own seeded state and render an error instead of a form: the owner could not record a
+  // tax setting at all, and no write could repair it because the write needs the same non-empty label.
+  servesTax({ label: "", rate_percent: null, note: null });
+
+  render(<TaxSettingPanel />);
+
+  expect(
+    await screen.findByRole("heading", { name: "Tax" }),
+    "the seeded empty label must render as a form, not as a load failure",
+  ).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+  const save = screen.getByRole("button", {
+    name: "Save tax setting",
+  }) as HTMLButtonElement;
+  expect(
+    save.disabled,
+    "with no label there is nothing lawful to save, so the button stays shut",
+  ).toBe(true);
+});
+
 it("refuses a rate that is not a percentage, and sends nothing", async () => {
   await english();
   servesTax();

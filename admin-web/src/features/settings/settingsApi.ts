@@ -125,7 +125,12 @@ export const deliveryCoveragePatch = z.strictObject({
  * are refused by the API, so this schema has no place to put them.
  */
 const taxSetting = z.object({
-  label: z.string().min(1).max(80),
+  // The read carries whatever is stored, and the migration seeds the row with an empty label on purpose: "a
+  // placeholder rate would be a number nobody approved". Requiring a non-empty label here made the panel refuse
+  // the server's own seeded state - the read answered 200, the parse threw, and the screen rendered an error
+  // instead of a form, so the owner could not record the first tax setting at all. The write still requires one
+  // (`taxPatch` below), and `canSave` refuses the empty case, so the empty state is safe to render.
+  label: z.string().max(80),
   rate_percent: z.string().max(8).nullable(),
   note: z.string().max(500).nullable(),
   recorded_manually: z.literal(true),
