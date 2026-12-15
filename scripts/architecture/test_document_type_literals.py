@@ -4,6 +4,7 @@ from pathlib import Path
 from scripts.architecture.check_document_type_literals import (
     ROOT,
     check,
+    copied_findings_in,
     declared_types,
     findings_in,
 )
@@ -27,11 +28,32 @@ class LiteralScanTests(unittest.TestCase):
             ["A.php:1 compares document_type to 'expense_evidance'"],
         )
 
-    def test_a_declared_literal_passes_while_the_constant_lands(self):
-        # The check allows a literal that is declared, so it can land before every
-        # consumer reads a constant: the property it enforces is membership, not style.
-        text = "$ok = (string) $evidence->document_type === 'expense_evidence';"
+    def test_a_declared_type_copied_into_a_comparison_fails(self):
+        # The slice's rule: a comparison reads the constant, not a copy of the string. Membership
+        # alone is not enough, because a copy of a declared value still drifts on the next rename.
+        text = "abort_unless((string) $stage->document_type === 'dispatch_handover', 404);"
+        self.assertEqual(
+            copied_findings_in(text, DECLARED, "A.php"),
+            ["A.php:1 compares document_type to 'dispatch_handover' as a literal, which copies the declared value"],
+        )
+
+    def test_a_sql_predicate_that_copies_a_declared_type_fails(self):
+        text = "->where('evidence.document_type', 'expense_evidence')->count();"
+        self.assertEqual(
+            copied_findings_in(text, DECLARED, "A.php"),
+            ["A.php:1 filters evidence.document_type by 'expense_evidence' as a literal, which copies the declared value"],
+        )
+
+    def test_a_comparison_against_the_constant_passes_both_checks(self):
+        text = "$ok = (string) $evidence->document_type === AdminIdentity::EXPENSE_EVIDENCE;"
         self.assertEqual(findings_in(text, DECLARED, "A.php"), [])
+        self.assertEqual(copied_findings_in(text, DECLARED, "A.php"), [])
+
+    def test_an_undeclared_literal_is_reported_once_as_undeclared(self):
+        # One site, one finding: a literal no list carries is a membership failure, not also a copy.
+        text = "$ok = (string) $stage->document_type !== 'dispatch_handover';"
+        self.assertEqual(len(findings_in(text, {"expense_evidence"}, "A.php")), 1)
+        self.assertEqual(copied_findings_in(text, {"expense_evidence"}, "A.php"), [])
 
     def test_a_sql_predicate_is_matched_because_an_equals_search_misses_it(self):
         text = "->where('document_type', 'payment_qr')->first();"
@@ -62,7 +84,11 @@ class LiteralScanTests(unittest.TestCase):
         self.assertIn("landed_cost_document", declared)
 
     def test_no_production_comparison_names_a_type_no_list_declares(self):
-        found = check(ROOT)
+        found = [line for line in check(ROOT) if line.startswith("EVIDENCE-TYPE-001")]
+        self.assertEqual(found, [], "\n".join(found))
+
+    def test_no_production_comparison_copies_a_declared_type(self):
+        found = [line for line in check(ROOT) if line.startswith("EVIDENCE-TYPE-002")]
         self.assertEqual(found, [], "\n".join(found))
 
 

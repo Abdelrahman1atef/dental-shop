@@ -8,10 +8,18 @@ nothing notices when it drifts: rename or mistype the literal and the gate eithe
 uploads or matches the wrong type, while every existing test stays green because the loops only read
 the declared lists.
 
-The property this check enforces is that a literal is a member of the declared set. The stronger
-property, which the constants slice is moving toward, is that a gate reads the declared list instead
-of naming one type (`in_array($row->document_type, self::TYPES, true)`), and this check allows both
-so that it can land before the last literal is gone.
+Two properties are enforced, because they fail for different reasons and a single code would hide one
+behind the other:
+
+    EVIDENCE-TYPE-001  the literal names a type no declared list carries. The gate compares against
+                       something the session never offers or the endpoint never accepts.
+    EVIDENCE-TYPE-002  the literal names a declared type, copied as a string instead of read from the
+                       constant AdminIdentity holds for it. Membership is satisfied today and the copy
+                       drifts on the next rename, which no test that loops over the lists would notice.
+
+`AdminIdentity` names every declared type in a constant beside the lists, and every comparison reads
+that constant, so a rename is one edit. A comparison that copies the string is a second name for the
+same value with nothing binding the two.
 
 Two shapes are matched, because a search written for `===` misses the second:
 
@@ -81,17 +89,38 @@ def declared_types(root: Path) -> set[str]:
     return offered | accepted
 
 
+def compared_literals(line: str) -> list[str]:
+    """One description per comparison on this line, with the literal it names left for the caller."""
+    out = [f"compares document_type to '{m[1]}'" for m in COMPARE_LEFT.findall(line)]
+    out += [f"compares document_type to '{m[0]}'" for m in COMPARE_RIGHT.findall(line)]
+    out += [f"filters {column} by '{literal}'" for column, literal in SQL_PREDICATE.findall(line)]
+    return out
+
+
+def literals_in(line: str) -> list[str]:
+    out = [m[1] for m in COMPARE_LEFT.findall(line)]
+    out += [m[0] for m in COMPARE_RIGHT.findall(line)]
+    out += [literal for _, literal in SQL_PREDICATE.findall(line)]
+    return out
+
+
 def findings_in(text: str, declared: set[str], name: str) -> list[str]:
+    """The literal names a type no declared list carries."""
     out = []
     for number, line in enumerate(text.splitlines(), start=1):
-        for literal in [m[1] for m in COMPARE_LEFT.findall(line)] + [
-            m[0] for m in COMPARE_RIGHT.findall(line)
-        ]:
+        for phrase, literal in zip(compared_literals(line), literals_in(line)):
             if literal not in declared:
-                out.append(f"{name}:{number} compares document_type to '{literal}'")
-        for column, literal in SQL_PREDICATE.findall(line):
-            if literal not in declared:
-                out.append(f"{name}:{number} filters {column} by '{literal}'")
+                out.append(f"{name}:{number} {phrase}")
+    return out
+
+
+def copied_findings_in(text: str, declared: set[str], name: str) -> list[str]:
+    """The literal names a declared type, copied instead of read from its constant."""
+    out = []
+    for number, line in enumerate(text.splitlines(), start=1):
+        for phrase, literal in zip(compared_literals(line), literals_in(line)):
+            if literal in declared:
+                out.append(f"{name}:{number} {phrase} as a literal, which copies the declared value")
     return out
 
 
@@ -100,7 +129,9 @@ def check(root: Path) -> list[str]:
     out: list[str] = []
     for path in php_files(root):
         relative = path.relative_to(root).as_posix()
-        out.extend(findings_in(path.read_text(encoding="utf-8"), declared, relative))
+        text = path.read_text(encoding="utf-8")
+        out.extend(f"EVIDENCE-TYPE-001 {line}" for line in findings_in(text, declared, relative))
+        out.extend(f"EVIDENCE-TYPE-002 {line}" for line in copied_findings_in(text, declared, relative))
     return out
 
 
@@ -110,15 +141,23 @@ def main() -> int:
     except ValueError as failure:
         print(f"EVIDENCE-TYPE-000 {failure}")
         return 1
-    for line in found:
-        print(f"EVIDENCE-TYPE-001 {line}, which is not in PROCUREMENT_EVIDENCE_TYPES or TYPES")
-    if found:
+    undeclared = [line for line in found if line.startswith("EVIDENCE-TYPE-001")]
+    copied = [line for line in found if line.startswith("EVIDENCE-TYPE-002")]
+    for line in undeclared:
+        print(f"{line}, which is not in PROCUREMENT_EVIDENCE_TYPES or TYPES")
+    for line in copied:
+        print(f"{line}; read the AdminIdentity constant instead")
+    if undeclared:
         print(
-            f"\n{len(found)} document-type literal(s) name a type no declared list carries. "
+            f"\n{len(undeclared)} document-type literal(s) name a type no declared list carries. "
             "Read the declared list, or add the type to both lists and the client's known types."
         )
-        return 1
-    return 0
+    if copied:
+        print(
+            f"\n{len(copied)} document-type literal(s) copy a declared type's string. "
+            "Read the constant AdminIdentity holds for the type."
+        )
+    return 1 if found else 0
 
 
 if __name__ == "__main__":
