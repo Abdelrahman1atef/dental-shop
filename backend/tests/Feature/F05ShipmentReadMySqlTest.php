@@ -147,23 +147,91 @@ final class F05ShipmentReadMySqlTest extends MySqlSuiteTestCase
         $all = $this->exchange('GET', self::BASE.'/shipments')->assertOk();
         self::assertSame(2, $all->json('pagination.total'));
 
+        // Each case asserts the exact rows it kept, so a filter that quietly returned everything fails here rather
+        // than reading as a pass: presence alone is what a broken filter looks like when it works.
         $byCarrier = $this->exchange('GET', self::BASE.'/shipments?carrier_code=bosta')->assertOk();
         self::assertSame([$late['id']], array_column($byCarrier->json('data'), 'id'));
+        self::assertSame(1, $byCarrier->json('pagination.total'), 'The carrier filter kept a row it should have dropped.');
 
         $byOrder = $this->exchange('GET', self::BASE.'/shipments?order_id='.$early['order_id'])->assertOk();
         self::assertSame([$early['id']], array_column($byOrder->json('data'), 'id'));
+        self::assertSame(1, $byOrder->json('pagination.total'));
 
         $byReference = $this->exchange('GET', self::BASE.'/shipments?order_number='.$early['order_number'])->assertOk();
         self::assertSame([$early['id']], array_column($byReference->json('data'), 'id'));
+        self::assertSame(1, $byReference->json('pagination.total'));
 
         $byDate = $this->exchange('GET', self::BASE.'/shipments?from=2026-12-11&to=2026-12-13')->assertOk();
         self::assertSame([$late['id']], array_column($byDate->json('data'), 'id'));
+        self::assertSame(1, $byDate->json('pagination.total'));
+
+        // Both ends are inclusive, and a bound one day out is the defect this pair exists for: the range is on the
+        // handover moment, which is the only date a shipment has.
+        $oneDay = $this->exchange('GET', self::BASE.'/shipments?from=2026-12-10&to=2026-12-10')->assertOk();
+        self::assertSame([$early['id']], array_column($oneDay->json('data'), 'id'),
+            'A single-day range must include the shipment handed over at 09:00 on that day.');
+        self::assertSame(1, $oneDay->json('pagination.total'));
+
+        $lastDay = $this->exchange('GET', self::BASE.'/shipments?from=2026-12-12&to=2026-12-12')->assertOk();
+        self::assertSame([$late['id']], array_column($lastDay->json('data'), 'id'));
+        self::assertSame(1, $lastDay->json('pagination.total'));
 
         // A filter the row cannot answer is refused rather than silently ignored: a status parameter would read like a
         // capability the read side does not have.
         $this->exchange('GET', self::BASE.'/shipments?status=handed_over')->assertStatus(400);
         self::assertSame(['id', 'order_id', 'order_number', 'carrier_code', 'carrier_reference', 'handover_at',
             'dispatched_at'], array_keys($all->json('data.0')));
+    }
+
+    public function test_the_list_sorts_by_the_handover_moment_when_asked(): void
+    {
+        $this->login(['PERM-F05-PICK-READ', 'F05-API-010', 'F05-API-011']);
+        // Inserted later-first, so the two orders disagree: by id the later handover comes first, by moment it comes
+        // last. A pair whose id order matched its moment order would pass for any comparator at all, which is why the
+        // assertion at the end checks that the two answers differ.
+        $late = $this->shipment('aramex', 'AWB-SORT-LATE', Carbon::parse('2026-12-12 09:00:00'));
+        $early = $this->shipment('bosta', 'AWB-SORT-EARLY', Carbon::parse('2026-12-10 09:00:00'));
+
+        $byId = $this->exchange('GET', self::BASE.'/shipments?sort_by=id&sort_direction=asc')->assertOk();
+        $byMoment = $this->exchange('GET', self::BASE.'/shipments?sort_by=handover_at&sort_direction=asc')->assertOk();
+        $newestFirst = $this->exchange('GET', self::BASE.'/shipments?sort_by=handover_at&sort_direction=desc')->assertOk();
+
+        self::assertSame([$late['id'], $early['id']], array_column($byId->json('data'), 'id'),
+            'sort_by=id is the insertion order and is the control for the two assertions below.');
+        self::assertSame([$early['id'], $late['id']], array_column($byMoment->json('data'), 'id'),
+            'sort_by=handover_at&sort_direction=asc must put the earlier handover first.');
+        self::assertSame([$late['id'], $early['id']], array_column($newestFirst->json('data'), 'id'),
+            'sort_by=handover_at&sort_direction=desc must put the later handover first.');
+        self::assertNotSame(array_column($byId->json('data'), 'id'), array_column($byMoment->json('data'), 'id'),
+            'The seeded rows must order differently by id and by handover moment, or this case proves nothing.');
+    }
+
+    public function test_two_shipments_handed_over_at_one_moment_keep_a_stable_order(): void
+    {
+        $this->login(['PERM-F05-PICK-READ', 'F05-API-010', 'F05-API-011']);
+        $moment = Carbon::parse('2026-12-11 09:00:00');
+        $first = $this->shipment('aramex', 'AWB-TIE-1', $moment->copy());
+        $second = $this->shipment('bosta', 'AWB-TIE-2', $moment->copy());
+
+        // The moment cannot separate these two rows, so the second key is the only thing that keeps a page boundary
+        // from repeating one row and skipping the other. Distinct moments cannot catch its removal.
+        $asc = $this->exchange('GET', self::BASE.'/shipments?sort_by=handover_at&sort_direction=asc')->assertOk();
+        $desc = $this->exchange('GET', self::BASE.'/shipments?sort_by=handover_at&sort_direction=desc')->assertOk();
+
+        self::assertSame([$first['id'], $second['id']], array_column($asc->json('data'), 'id'),
+            'Two rows at one moment must fall back to the id, in the direction asked for.');
+        self::assertSame([$second['id'], $first['id']], array_column($desc->json('data'), 'id'));
+    }
+
+    public function test_the_list_refuses_a_sort_it_cannot_perform(): void
+    {
+        $this->login(['PERM-F05-PICK-READ', 'F05-API-010', 'F05-API-011']);
+        $this->shipment('aramex', 'AWB-SORT-REFUSED', Carbon::parse('2026-12-10 09:00:00'));
+
+        // The sort column is an allowlist and not a passthrough: `sort_by=carrier_code` would otherwise order by a
+        // column the contract never promised. Both refusals are the arms of the check the controller leans on.
+        $this->exchange('GET', self::BASE.'/shipments?sort_by=carrier_code')->assertStatus(422);
+        $this->exchange('GET', self::BASE.'/shipments?sort_direction=sideways')->assertStatus(422);
     }
 
     public function test_the_read_refuses_a_role_without_the_pick_read_code(): void
