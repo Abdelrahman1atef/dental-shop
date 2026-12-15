@@ -184,7 +184,7 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
                 'confirmed_at' => '2026-12-12 10:00:00.000000', 'self_cancel_until' => '2026-12-12 10:30:00.000000',
                 'subtotal' => '150.00', 'discount_total' => '0.00', 'tax_total' => '9.00',
                 'delivery_fee' => '25.00', 'grand_total' => '184.00', 'version' => 3, 'refund_state' => 'none']);
-            $line = static function (int $id, int $orderId, string $key, string $tax, string $total,
+            $line = static function (int $id, int $orderId, string $key, ?string $tax, string $total,
                 int $quantity, string $at): void {
                 DB::table('order_lines')->insert(['id' => $id, 'created_at' => $at, 'order_id' => $orderId,
                     'sku_id' => 1, 'line_key' => $key, 'revision' => 1, 'sku_code_snapshot' => 'READINV-SNAPSHOT',
