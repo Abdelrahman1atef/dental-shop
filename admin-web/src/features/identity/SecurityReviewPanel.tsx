@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
+import { refusalFor } from "@/core/api/readRefusal";
 import {
   identityApi,
   type AuditEvent,
@@ -91,8 +92,12 @@ export function SecurityReviewPanel({
   const failure = useCallback(
     async (cause: unknown, message: [string, string]) => {
       if (cause instanceof ApiError && cause.status === 403) {
-        await onAuthorizationFailure?.();
-        return;
+        const refusal = refusalFor(cause, t);
+        if (refusal !== null) {
+          setError(refusal);
+          await onAuthorizationFailure?.();
+          return;
+        }
       }
       if (cause instanceof ApiError && cause.status === 409) {
         // The review flow's own conflicts, named rather than described: the same key with a different

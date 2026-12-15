@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError, serverClock } from "@/core/api/client";
+import { commandRefusalFor } from "@/core/api/readRefusal";
 import {
   costsApi,
   expenseClassification,
@@ -177,8 +178,12 @@ export function OperatingExpensesPanel({
       await load(new AbortController().signal, 1);
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 403) {
-        await onAuthorizationFailure?.();
-        return;
+        const refusal = commandRefusalFor(failure, t);
+        if (refusal !== null) {
+          setError(refusal);
+          await onAuthorizationFailure?.();
+          return;
+        }
       }
       // One expense of a type per day is the identity of the fact: the row
       // already there is that expense, and this attempt is the duplicate.

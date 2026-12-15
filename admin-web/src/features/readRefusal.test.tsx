@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ReactElement } from "react";
@@ -115,6 +115,45 @@ const CASES: Case[] = [
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+});
+
+it("keeps the refusal on screen after the session refresh it asked for", async () => {
+  await localization.changeLanguage("en");
+  server.use(
+    http.get("*/api/v1/admin/shipments", () =>
+      HttpResponse.json(refusal, { status: 403 }),
+    ),
+  );
+  // The refresh is the panel's own reaction to a refusal, and the property that matters is a consequence rather than a
+  // call order: whatever the refresh does, the alert is still on the page when it finishes. A test that inspected the
+  // DOM from inside the stub would read the pre-update tree and could not fail for the right reason.
+  let settle: () => void = () => undefined;
+  const refreshed = vi.fn(
+    () =>
+      new Promise<void>((resolve) => {
+        settle = resolve;
+      }),
+  );
+
+  render(
+    <ShipmentsPanel
+      access={{
+        read_operations: ["F05-API-010", "F05-API-011"],
+        write_operations: [],
+      }}
+      onAuthorizationFailure={refreshed}
+    />,
+  );
+
+  await screen.findByRole("alert");
+  await waitFor(() => expect(refreshed).toHaveBeenCalled());
+  settle();
+  await waitFor(() =>
+    expect(screen.getByRole("alert").textContent).toContain(
+      "The server refused this read",
+    ),
+  );
+  expect(screen.queryByText("No shipment matches.")).toBeNull();
 });
 
 it("renders a refusal as a refusal on every list screen, and never as an empty list", async () => {

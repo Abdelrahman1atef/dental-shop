@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
+import { commandRefusalFor, refusalFor } from "@/core/api/readRefusal";
 import { settingsApi, type TaxSetting } from "./settingsApi";
 
 const newKey = () => crypto.randomUUID();
@@ -55,8 +56,12 @@ export function TaxSettingPanel({
       setEtag(result.etag ?? "");
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 403) {
-        await onAuthorizationFailure?.();
-        return;
+        const refusal = refusalFor(failure, t);
+        if (refusal !== null) {
+          setError(refusal);
+          await onAuthorizationFailure?.();
+          return;
+        }
       }
       setError(
         t("Could not load the tax setting.", "تعذر تحميل إعداد الضريبة."),
@@ -101,8 +106,12 @@ export function TaxSettingPanel({
       keyRef.current = null;
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 403) {
-        await onAuthorizationFailure?.();
-        return;
+        const refusal = commandRefusalFor(failure, t);
+        if (refusal !== null) {
+          setError(refusal);
+          await onAuthorizationFailure?.();
+          return;
+        }
       }
       if (failure instanceof ApiError && failure.status === 412) {
         setError(

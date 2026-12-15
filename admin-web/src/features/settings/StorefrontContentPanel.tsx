@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
+import { commandRefusalFor, refusalFor } from "@/core/api/readRefusal";
 import { settingsApi, type PaymentOption } from "./settingsApi";
 
 /**
@@ -320,8 +321,12 @@ export function StorefrontContentPanel({
       setEtag(result.etag);
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 403) {
-        await onAuthorizationFailure?.();
-        return;
+        const refusal = refusalFor(failure, t);
+        if (refusal !== null) {
+          setError(refusal);
+          await onAuthorizationFailure?.();
+          return;
+        }
       }
       setError(
         t("Could not load the storefront content.", "تعذر تحميل محتوى المتجر."),
@@ -378,8 +383,12 @@ export function StorefrontContentPanel({
       setStatus(t("Storefront content saved.", "تم حفظ محتوى المتجر."));
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 403) {
-        await onAuthorizationFailure?.();
-        return;
+        const refusal = commandRefusalFor(failure, t);
+        if (refusal !== null) {
+          setError(refusal);
+          await onAuthorizationFailure?.();
+          return;
+        }
       }
       if (failure instanceof ApiError && failure.status === 412) {
         setError(
@@ -434,8 +443,12 @@ export function StorefrontContentPanel({
       setStatus(t("Refund policy saved.", "تم حفظ سياسة الاسترداد."));
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 403) {
-        await onAuthorizationFailure?.();
-        return;
+        const refusal = commandRefusalFor(failure, t);
+        if (refusal !== null) {
+          setError(refusal);
+          await onAuthorizationFailure?.();
+          return;
+        }
       }
       setError(conflict(failure, t, "refund policy"));
     } finally {
@@ -453,8 +466,12 @@ export function StorefrontContentPanel({
       setStatus(t("Popular row saved.", "تم حفظ صف الأكثر طلبًا."));
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 403) {
-        await onAuthorizationFailure?.();
-        return;
+        const refusal = commandRefusalFor(failure, t);
+        if (refusal !== null) {
+          setError(refusal);
+          await onAuthorizationFailure?.();
+          return;
+        }
       }
       setError(conflict(failure, t, "popular row"));
     } finally {
@@ -546,8 +563,12 @@ export function StorefrontContentPanel({
       setStatus(t("Payment option saved.", "تم حفظ طريقة الدفع."));
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 403) {
-        await onAuthorizationFailure?.();
-        return;
+        const refusal = commandRefusalFor(failure, t);
+        if (refusal !== null) {
+          setError(refusal);
+          await onAuthorizationFailure?.();
+          return;
+        }
       }
       setError(conflict(failure, t, "payment option"));
     } finally {
