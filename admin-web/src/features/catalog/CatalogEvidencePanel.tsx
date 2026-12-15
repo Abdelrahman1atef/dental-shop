@@ -789,7 +789,7 @@ export function CatalogEvidencePanel({
           <button
             type="button"
             disabled={busy}
-            className="underline"
+            className="admin-button-secondary underline"
             onClick={() => void executeAction(pendingAction)}
           >
             {tr("Retry exact request", "إعادة الطلب المحفوظ نفسه")}
@@ -814,7 +814,7 @@ export function CatalogEvidencePanel({
               {downloadEvidence && (
                 <button
                   type="button"
-                  className="underline"
+                  className="admin-table-action underline"
                   onClick={() => void download(doc.document_id)}
                 >
                   {tr("Download", "تنزيل")}
@@ -927,7 +927,7 @@ export function CatalogEvidencePanel({
             type="button"
             disabled={busy}
             onClick={() => void executeUpload(pending)}
-            className="underline"
+            className="admin-button-secondary underline"
           >
             {tr("Retry exact upload", "إعادة الرفع المحفوظ نفسه")}
           </button>

@@ -19,14 +19,18 @@ import { expect, it } from "vitest";
 const root = join(process.cwd(), "src");
 
 /**
- * The nine names below are used and unstyled today, and they are recorded rather than
+ * The eight names below are used and unstyled today, and they are recorded rather than
  * fixed: the admin's visual design is deferred, so giving them rules now would be a
  * design pass by the back door. Naming them here means a new unstyled class fails the
  * test while the existing debt stays visible in the one place a person will look, and
  * the design pass has its list.
+ *
+ * `admin-button-primary` left this list when the buttons were given variants: a class
+ * with no rule on a button is not deferred design, it is a button drawn as bare text,
+ * which is what #279 was about. The eight that remain are layout and prose classes,
+ * none of them a control, and they are still the deferred design pass.
  */
 const KNOWN_UNSTYLED = new Set([
-  "admin-button-primary",
   "admin-fieldset",
   "admin-hint",
   "admin-list",
@@ -56,6 +60,73 @@ function classesIn(text: string): string[] {
     return raw.split(/\s+/);
   }).flat();
 }
+
+/**
+ * Every `<button>` in the admin carries one of the three button variants.
+ *
+ * Tailwind's preflight resets a button to `background-color: transparent; border: 0`, so a button with no class -
+ * or with a class that has no rule, like the four families this app invented and never styled - is drawn as its own
+ * label text. The receiving screen showed the consequence: eighteen buttons that read as captions, one of them
+ * disabled with nothing saying why.
+ *
+ * The check is deliberately positive: the className has to contain one of the three literals. Judging whether an
+ * expression "can" be empty is not decidable from source, and a guard that has to reason about the expression is the
+ * thing this replaces. A conditional that offers a variant on every branch passes; a conditional that can offer none
+ * does not. Extra tokens after the variant are fine, which is how a caller adds layout without inventing a treatment.
+ *
+ * It also covers the three `button-*` families the class test above cannot see, because that one only looks at
+ * `admin-` names - and it is why `admin-button-primary` is deleted rather than given a rule: a fourth variant is a
+ * design decision, not something a call site gets to invent.
+ */
+const BUTTON_VARIANTS = ["admin-button", "admin-button-secondary", "admin-table-action"];
+
+/** The whole opening tag, so a multi-line element is read once rather than per line. */
+function buttonTags(text: string): string[] {
+  const tags: string[] = [];
+  for (const match of text.matchAll(/<button\b/g)) {
+    const start = match.index ?? 0;
+    let depth = 0;
+    let quote: string | null = null;
+    for (let i = start + "<button".length; i < text.length; i += 1) {
+      const character = text[i];
+      if (quote !== null) {
+        if (character === quote) quote = null;
+      } else if (character === '"' || character === "'") {
+        quote = character;
+      } else if (character === "{" || character === "(") {
+        depth += 1;
+      } else if (character === "}" || character === ")") {
+        depth -= 1;
+      } else if (character === ">" && depth <= 0) {
+        tags.push(text.slice(start, i + 1));
+        break;
+      }
+    }
+  }
+  return tags;
+}
+
+it("gives every button one of the three variants", () => {
+  const unclassed: string[] = [];
+  for (const path of sources(root)) {
+    const text = readFileSync(path, "utf8");
+    for (const tag of buttonTags(text)) {
+      const className = /className=("([^"]*)"|\{`([^`]*)`\}|\{"([^"]*)"\})/.exec(tag);
+      const literal = className?.[2] ?? className?.[3] ?? className?.[4] ?? "";
+      const tokens = literal.split(/\s+/).filter((token) => token !== "");
+      const variant = tokens.find((token) => BUTTON_VARIANTS.includes(token));
+      if (variant === undefined) {
+        const label = /t\(\s*"([^"]*)"/.exec(tag)?.[1] ?? tag.slice(0, 60);
+        unclassed.push(`${path.slice(root.length)}: ${label}`);
+      }
+    }
+  }
+
+  expect(
+    unclassed,
+    "these buttons carry no admin-button, admin-button-secondary or admin-table-action, so preflight draws them as bare text",
+  ).toEqual([]);
+});
 
 it("names no admin- class the stylesheet does not style", () => {
   const css = readFileSync(join(root, "core/theme/index.css"), "utf8");

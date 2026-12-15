@@ -363,6 +363,7 @@ export function PickingPanel({
               </span>{" "}
               <span>{stamp(pick.created_at)}</span>
               <button
+                className="admin-table-action"
                 type="button"
                 disabled={busy}
                 onClick={() => void open(pick)}

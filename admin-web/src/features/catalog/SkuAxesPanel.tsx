@@ -184,6 +184,7 @@ export function SkuAxesPanel({
                 ))}
                 <td>
                   <button
+                    className="admin-button-secondary"
                     type="button"
                     disabled={busy}
                     onClick={() =>
@@ -203,6 +204,7 @@ export function SkuAxesPanel({
 
       <div className="mt-2 flex flex-wrap gap-2">
         <button
+          className="admin-button"
           type="button"
           disabled={busy}
           onClick={() =>
@@ -230,6 +232,7 @@ export function SkuAxesPanel({
         </button>
         {rows.length > 0 && (
           <button
+            className="admin-button"
             type="button"
             disabled={busy || !freshProof}
             onClick={() => void save([])}

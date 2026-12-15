@@ -865,6 +865,7 @@ export function DraftCatalog({
         {page} / {last}
       </span>
       <button
+        className="admin-button-secondary"
         type="button"
         disabled={page >= last}
         onClick={() => set(page + 1)}
@@ -1388,7 +1389,10 @@ export function DraftCatalog({
           ) : categoriesQuery.isError ? (
             <p role="alert">
               {errorText(categoriesQuery.error)}{" "}
-              <button onClick={() => void categoriesQuery.refetch()}>
+              <button
+                className="admin-button-secondary"
+                onClick={() => void categoriesQuery.refetch()}
+              >
                 {tr("Retry", "إعادة المحاولة")}
               </button>
             </p>
@@ -1456,6 +1460,7 @@ export function DraftCatalog({
                   tr("No regulatory class", "لا يوجد تصنيف تنظيمي")}
               </dd>
               <button
+                className="admin-button-secondary"
                 type="button"
                 onClick={() => {
                   setSelectedCategory(undefined);
@@ -1598,6 +1603,7 @@ export function DraftCatalog({
               <div className="flex gap-2">
                 {conflicted === "category" && (
                   <button
+                    className="admin-button-secondary"
                     type="button"
                     disabled={busy}
                     onClick={() => void reloadConflict()}
@@ -1620,6 +1626,7 @@ export function DraftCatalog({
                 </button>
                 {(selectedCategory || creating.category) && (
                   <button
+                    className="admin-button-secondary"
                     type="button"
                     disabled={busy}
                     onClick={() => {
@@ -1638,6 +1645,7 @@ export function DraftCatalog({
                 {!selectedCategory &&
                   intents.has(`${scope.split(":", 1)[0]}:category`) && (
                     <button
+                      className="admin-button-secondary"
                       type="button"
                       disabled={busy || !categoryForm.current}
                       onClick={() => void retryCreate("category")}
@@ -1756,7 +1764,10 @@ export function DraftCatalog({
           ) : skusQuery.isError ? (
             <p role="alert">
               {errorText(skusQuery.error)}{" "}
-              <button onClick={() => void skusQuery.refetch()}>
+              <button
+                className="admin-button-secondary"
+                onClick={() => void skusQuery.refetch()}
+              >
                 {tr("Retry", "إعادة المحاولة")}
               </button>
             </p>
@@ -1867,6 +1878,7 @@ export function DraftCatalog({
                   {statusText(selectedSku.row.publication_status)}
                 </dd>
                 <button
+                  className="admin-button-secondary"
                   type="button"
                   onClick={() => {
                     setSelectedSku(undefined);
@@ -1980,6 +1992,7 @@ export function DraftCatalog({
                 </button>
                 {(selectedSku || creating.sku) && (
                   <button
+                    className="admin-button-secondary"
                     type="button"
                     disabled={busy}
                     onClick={cancelSkuDraft}
@@ -2257,6 +2270,7 @@ export function DraftCatalog({
                 <div className="flex gap-2" ref={attachInlineSave}>
                   {conflicted === "sku" && (
                     <button
+                      className="admin-button-secondary"
                       type="button"
                       disabled={busy}
                       onClick={() => void reloadConflict()}
@@ -2269,6 +2283,7 @@ export function DraftCatalog({
                   </button>
                   {(selectedSku || creating.sku) && (
                     <button
+                      className="admin-button-secondary"
                       type="button"
                       disabled={busy}
                       onClick={cancelSkuDraft}
@@ -2279,6 +2294,7 @@ export function DraftCatalog({
                   {!selectedSku &&
                     intents.has(`${scope.split(":", 1)[0]}:sku`) && (
                       <button
+                        className="admin-button-secondary"
                         type="button"
                         disabled={busy || !skuForm.current}
                         onClick={() => void retryCreate("sku")}

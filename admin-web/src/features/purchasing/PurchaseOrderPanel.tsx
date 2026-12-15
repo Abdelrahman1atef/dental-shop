@@ -1018,7 +1018,7 @@ export function PurchaseOrderPanel({
               {t("Add line", "إضافة بند")}
             </button>
           </fieldset>
-          <button className="admin-button-primary" disabled={busy}>
+          <button className="admin-button" disabled={busy}>
             {t("Create draft", "إنشاء مسودة")}
           </button>
         </form>
@@ -1203,7 +1203,7 @@ export function PurchaseOrderPanel({
                 />
               </label>
               <button
-                className="admin-button-primary"
+                className="admin-button"
                 disabled={
                   busy ||
                   actionPending ||
@@ -1226,7 +1226,7 @@ export function PurchaseOrderPanel({
           )}
           {canSubmit && selected.status === "draft" && (
             <button
-              className="admin-button-primary"
+              className="admin-button-secondary"
               disabled={
                 busy ||
                 (actionPending && pendingAction.current?.action !== "submit")
@@ -1279,7 +1279,7 @@ export function PurchaseOrderPanel({
               )}
               {canApprove && (
                 <button
-                  className="admin-button-primary"
+                  className="admin-button-secondary"
                   disabled={
                     busy ||
                     (actionPending &&
@@ -1337,7 +1337,7 @@ export function PurchaseOrderPanel({
                 />
               </label>
               <button
-                className="admin-button-primary"
+                className="admin-button-secondary"
                 disabled={
                   busy ||
                   !commitFile ||

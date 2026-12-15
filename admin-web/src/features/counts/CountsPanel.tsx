@@ -184,6 +184,7 @@ export function CountsPanel({
                 <td>{row.status}</td>
                 <td>
                   <button
+                    className="admin-button-secondary"
                     type="button"
                     disabled={!canDetail || busy}
                     onClick={() => void act(() => loadDetail(row.id))}
@@ -232,6 +233,7 @@ export function CountsPanel({
             />
           </label>
           <button
+            className="admin-button-secondary"
             type="button"
             disabled={busy || lotId === "" || countedQty === ""}
             onClick={() =>
@@ -279,6 +281,7 @@ export function CountsPanel({
                 <tr key={line.id}>
                   <td>
                     <button
+                      className="admin-button-secondary"
                       type="button"
                       aria-pressed={lineId === line.id}
                       onClick={() => setLineId(line.id)}
@@ -312,6 +315,7 @@ export function CountsPanel({
                 />
               </label>
               <button
+                className="admin-button-secondary"
                 type="button"
                 disabled={busy || lineId === "" || recountQty === ""}
                 onClick={() =>
@@ -346,6 +350,7 @@ export function CountsPanel({
 
           {canSubmit && selected.status === "open" && (
             <button
+              className="admin-button-secondary"
               type="button"
               disabled={busy}
               onClick={() =>
@@ -366,6 +371,7 @@ export function CountsPanel({
 
           {canRequest && (
             <button
+              className="admin-button-secondary"
               type="button"
               disabled={busy || lineId === "" || reason === ""}
               onClick={() =>
@@ -386,6 +392,7 @@ export function CountsPanel({
 
           {canDispute && (
             <button
+              className="admin-button-secondary"
               type="button"
               disabled={busy || lineId === "" || reason === ""}
               onClick={() =>
@@ -422,6 +429,7 @@ export function CountsPanel({
                 </select>
               </label>
               <button
+                className="admin-button-secondary"
                 type="button"
                 disabled={busy || lineId === "" || reason === ""}
                 onClick={() =>
@@ -444,6 +452,7 @@ export function CountsPanel({
 
           {canClose && selected.status === "review" && (
             <button
+              className="admin-button-secondary"
               type="button"
               disabled={busy || reason === ""}
               onClick={() =>
@@ -485,6 +494,7 @@ export function CountsPanel({
                 <td>
                   {canDecide && row.status === "pending" && (
                     <button
+                      className="admin-button-secondary"
                       type="button"
                       disabled={busy || reason === ""}
                       onClick={() =>
@@ -505,6 +515,7 @@ export function CountsPanel({
                   {canReject && row.status === "pending" && (
                     <>
                       <button
+                        className="admin-button-secondary"
                         type="button"
                         disabled={busy || reason === ""}
                         onClick={() =>

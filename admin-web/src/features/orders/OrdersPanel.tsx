@@ -906,6 +906,7 @@ export function OrdersPanel({
           <div className="admin-actions">
             {canConfirm && (
               <button
+                className="admin-button-secondary"
                 type="button"
                 disabled={busy}
                 onClick={() =>
@@ -921,6 +922,7 @@ export function OrdersPanel({
             )}
             {canCollect && (
               <button
+                className="admin-button-secondary"
                 type="button"
                 disabled={busy}
                 onClick={() =>
@@ -988,6 +990,7 @@ export function OrdersPanel({
                 onChange={(event) => setReason(event.target.value)}
               />
               <button
+                className="admin-button-secondary"
                 type="button"
                 disabled={!canCancel}
                 onClick={() => void cancel()}

@@ -127,7 +127,11 @@ export function LandedCostsPanel({
               inputMode="numeric"
             />
           </label>
-          <button type="button" onClick={() => void load()}>
+          <button
+            className="admin-button-secondary"
+            type="button"
+            onClick={() => void load()}
+          >
             {t("Load", "تحميل")}
           </button>
           {error === null && rows.length === 0 ? (
@@ -242,7 +246,7 @@ export function LandedCostsPanel({
               inputMode="numeric"
             />
           </label>
-          <button type="submit" disabled={busy}>
+          <button className="admin-button" type="submit" disabled={busy}>
             {t("Record", "تسجيل")}
           </button>
         </form>
