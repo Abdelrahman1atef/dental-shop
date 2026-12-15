@@ -404,8 +404,10 @@ export function DispatchSeam({
               <input
                 type="datetime-local"
                 // The control follows the browser's locale, and an Arabic console reading 12/15/2026 leaves the
-                // person guessing which number is the month. The lang makes the browser format it, and the line
-                // below says the same moment in words.
+                // person guessing which number is the month. `lang` asks the browser to format it in the console's
+                // language, but Chromium does not apply it to a date input's sub-fields: the shipped frame reads
+                // 12/15/2026 with the attribute present. The line below is what disambiguates, and it is the only
+                // thing that does.
                 lang={ar ? "ar-EG" : "en-GB"}
                 value={handoverAt}
                 onChange={(event) => setHandoverAt(event.target.value)}
