@@ -30,6 +30,7 @@ import { TaxSettingPanel } from "@/features/settings/TaxSettingPanel";
 import { LandedCostsPanel } from "@/features/landedCosts/LandedCostsPanel";
 import { OrdersPanel } from "@/features/orders/OrdersPanel";
 import { PickingPanel } from "@/features/picking/PickingPanel";
+import { DispatchSeam } from "@/features/picking/DispatchSeam";
 import { PickingSeam } from "@/features/picking/PickingSeam";
 
 type DisplayCode = {
@@ -1318,6 +1319,15 @@ export function IdentityPanel() {
                     etag={etag}
                     access={session.purchasing_access}
                     onStarted={onStarted}
+                    onAuthorizationFailure={refresh}
+                  />
+                )}
+                dispatchSeam={({ order, etag, onDispatched }) => (
+                  <DispatchSeam
+                    order={order}
+                    etag={etag}
+                    access={session.purchasing_access}
+                    onDispatched={onDispatched}
                     onAuthorizationFailure={refresh}
                   />
                 )}

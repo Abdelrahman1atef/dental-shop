@@ -81,6 +81,7 @@ const deliveryLabels: Record<DeliveryState, [string, string]> = {
 export function OrdersPanel({
   owner,
   pickingSeam,
+  dispatchSeam,
   id = "orders",
   onAuthorizationFailure,
 }: {
@@ -93,6 +94,16 @@ export function OrdersPanel({
     order: AdminOrderDetail;
     etag: string;
     onStarted: () => Promise<void>;
+  }) => ReactNode;
+  /**
+   * The seam that hands a packed order over to a carrier, supplied by the shell for the same reason the picking seam
+   * is: the order feature may not import the picking feature (ARCH-WEB-003), and the seam needs the order this panel
+   * holds - including the pick's status, which is the gate the server applies.
+   */
+  dispatchSeam?: (args: {
+    order: AdminOrderDetail;
+    etag: string;
+    onDispatched: () => Promise<void>;
   }) => ReactNode;
   id?: string;
   onAuthorizationFailure?: () => Promise<unknown>;
@@ -260,6 +271,8 @@ export function OrdersPanel({
                 // A command answers with the buyer's order, which carries no holds. The ones already read stay
                 // until the next open() re-reads them, and the picking seam refuses on its own if one has lapsed.
                 reservations: current.row.reservations,
+                // The same for the pick: a command answers with the buyer's order, which never carries one.
+                pick: current.row.pick,
               },
               etag: etag ?? current.etag,
             },
@@ -758,6 +771,16 @@ export function OrdersPanel({
             onStarted: async () => {
               // The order moves to `picking` when a pick is created, so the detail is re-read rather than patched
               // here: the screen shows what the server says, not what the button assumed.
+              await open(detail.row.id);
+            },
+          })}
+
+          {dispatchSeam?.({
+            order: detail.row,
+            etag: detail.etag,
+            onDispatched: async () => {
+              // A handover moves the order to `handed_to_carrier` and consumes its holds, so the detail is re-read
+              // for the same reason: the seam's own gate then reads the state the server recorded.
               await open(detail.row.id);
             },
           })}

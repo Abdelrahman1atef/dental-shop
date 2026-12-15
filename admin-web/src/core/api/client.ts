@@ -104,6 +104,27 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * The server's clock, as far as the client can tell.
+ *
+ * Every response carries a `Date` header, and a shop whose laptop clock is ten minutes fast would otherwise default a
+ * handover moment the server refuses as being in the future. Each response records the offset between the two clocks;
+ * `now()` reports the moment the server would call now. With no response seen yet the offset is zero, and the local
+ * clock is the best guess there is.
+ */
+export const serverClock = {
+  offsetMs: 0,
+  observe(header: unknown) {
+    if (typeof header !== "string") return;
+    const parsed = Date.parse(header);
+    if (Number.isNaN(parsed)) return;
+    serverClock.offsetMs = parsed - Date.now();
+  },
+  now(): Date {
+    return new Date(Date.now() + serverClock.offsetMs);
+  },
+};
+
 function requestId(response: AxiosResponse) {
   const value = response.headers["x-request-id"];
   return typeof value === "string" && z.uuid().safeParse(value).success
@@ -200,6 +221,7 @@ async function send<T>(
     throw normalize(error, method);
   }
 
+  serverClock.observe(response.headers.date);
   const result = schema.safeParse(response.data);
   const accepted = method === "GET" ? [200] : [200, 201, 202];
   if (!accepted.includes(response.status) || !result.success) {

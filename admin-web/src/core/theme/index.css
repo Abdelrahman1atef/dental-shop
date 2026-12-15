@@ -798,6 +798,22 @@ textarea:focus-visible {
   padding-block-start: 1rem;
   border-block-start: 1px solid var(--ui-border);
 }
+.admin-dispatch-seam {
+  margin-block: 1rem;
+  padding-block-start: 1rem;
+  border-block-start: 1px solid var(--ui-border);
+}
+.admin-dispatch-stage,
+.admin-dispatch-form {
+  display: grid;
+  gap: 0.5rem;
+  margin-block: 0.75rem;
+}
+.admin-dispatch-stage label,
+.admin-dispatch-form label {
+  display: grid;
+  gap: 0.25rem;
+}
 .admin-detail {
   margin-block-start: 1rem;
 }

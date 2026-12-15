@@ -50,10 +50,26 @@ Checked while here: of the types the two CHECKs accept, `dispatch_handover` was 
 list. `catalog_product_evidence` is also absent, and belongs to the catalog surface, which grants its own type outside
 this list; every other value is present.
 
+## The third list: what the endpoint stages (added 2026-12-15)
+
+The grant list is what the session *offers*; `ProcurementEvidenceController::TYPES` is what `F14-API-034` *accepts*, and
+after the first two lists moved the third had not: staging a `dispatch_handover` answered 422 `VALIDATION_ERROR` on the
+type alone, so the console could offer a document it could never upload. The type joins that list in this slice.
+
+Two tests carry it in `F05PickGrantMySqlTest`. The first stages a handover document as an owner and asserts the row is
+written with that type, then asks for the same type from a session holding only the order read and asserts 403 with no
+second row: the grant is enforced where the bytes are written, not only in the menu. The second reflects the endpoint's
+list and asserts `PROCUREMENT_EVIDENCE_TYPES` is a subset of it, which is the check that would have caught this gap and
+the one that keeps the two lists from drifting again. The endpoint may name more types than the session offers
+(`payment_qr` is staged by the storefront path), so the assertion is one-directional.
+
 ## Acceptance
 
 - `AdminSessionInventoryTest` passes against the regenerated export: the committed file and `sessionInventory()` agree.
 - An owner session reports `dispatch_handover` under `F14-API-034`, `035` and `036`.
 - A session without `PERM-F05-PICK-WRITE` reports it under none of them, and every dispatch it makes still answers 403.
+- The type stages: an owner's `dispatch_handover` upload is 201 with the row written as that type, and the same upload
+  from a session without the pick write is 403 with nothing written.
+- Every type the session offers is one the staging endpoint accepts.
 - The proof rule is unchanged: the rows are omitted when the caller is an owner or MFA-initialized user without a live
   MFA proof, exactly as the other evidence types are.

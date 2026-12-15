@@ -37,8 +37,14 @@ const session = (picking: boolean) => ({
             "F05-API-006",
             "F05-API-007",
             "F05-API-008",
+            "F05-API-009",
           ]
         : [],
+      // The dispatch grant stages the handover document through F14-API-034; without the type the handover form is
+      // withheld, which is the gate the seam's own sentence describes.
+      procurement_evidence_types: picking
+        ? { "F14-API-034": ["dispatch_handover"] }
+        : {},
     },
     user: {
       id: "8801",
@@ -125,6 +131,9 @@ const order = (
     revision: 1,
   },
   reservations,
+  // The pick F04-API-011 carries, null until a pick exists. Dispatch gates on its status, so the frames that show a
+  // handover pass one in.
+  pick: null,
   ...overrides,
 });
 
@@ -135,6 +144,7 @@ const order = (
 const summary = (row: ReturnType<typeof order>) => {
   const copy: Record<string, unknown> = { ...row };
   delete copy.reservations;
+  delete copy.pick;
   return copy;
 };
 
@@ -507,4 +517,113 @@ test("a packed pick is validated with a reason, and the reason is what goes on t
   await expect
     .poll(() => sent)
     .toEqual({ reason: "Checked against the order" });
+});
+
+const shipment = {
+  id: "31",
+  order_id: "7",
+  carrier_code: "ARAMEX",
+  carrier_reference: "AWB-77",
+  handover_at: "2026-12-15T07:40:00Z",
+  evidence_id: "97",
+  dispatched_by: "8801",
+  dispatched_at: "2026-12-15T07:41:00Z",
+};
+
+test("a packed order with a validated pick is handed over with a document behind it", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/admin/me", (route) =>
+    route.fulfill({ json: session(true) }),
+  );
+  const packed = {
+    order_state: "packed",
+    pick: { id: "5", status: "validated" },
+  };
+  await page.route(/\/api\/v1\/admin\/orders(\?.*)?$/, (route) =>
+    route.fulfill({ json: page_([summary(order("7", packed))]) }),
+  );
+  // The first read is the packed order; every read after the handover is what the server recorded, so the frame
+  // after the click shows the state the command wrote rather than one the screen assumed.
+  let reads = 0;
+  await page.route("**/api/v1/admin/orders/7", (route) => {
+    reads += 1;
+    const state =
+      reads === 1 ? packed : { ...packed, order_state: "handed_to_carrier" };
+    return route.fulfill({
+      json: { status: true, message: "", data: order("7", state) },
+      headers: { ETag: `"order-7-v${reads}"` },
+    });
+  });
+  await page.route("**/api/v1/admin/procurement-evidence/staging", (route) =>
+    route.fulfill({
+      status: 201,
+      json: {
+        status: true,
+        message: "",
+        data: {
+          id: "97",
+          staging_handle: "A".repeat(43),
+          state: "staged",
+          document_type: "dispatch_handover",
+        },
+      },
+    }),
+  );
+  let sent: Record<string, unknown> | null = null;
+  await page.route("**/api/v1/admin/orders/7/dispatch", async (route) => {
+    sent = (await route.request().postDataJSON()) as Record<string, unknown>;
+    await route.fulfill({
+      json: { status: true, message: "", data: shipment },
+      headers: { ETag: '"order-7-v2"' },
+    });
+  });
+
+  await page.goto("/");
+
+  const orders = page
+    .getByRole("heading", { name: /^(Orders|الطلبات)$/, level: 2 })
+    .first()
+    .locator("xpath=ancestor::section[1]");
+  await orders
+    .getByRole("button", { name: /Open order|فتح الطلب/ })
+    .first()
+    .click();
+
+  const seam = orders
+    .getByRole("heading", { name: /Handover to a carrier|التسليم إلى الناقل/ })
+    .first();
+  await expect(seam).toBeVisible();
+  // Nothing can be sent before a document is staged, so the form is not there yet.
+  await expect(
+    orders.getByRole("button", { name: /Hand the order over|سلّم الطلب/ }),
+  ).toHaveCount(0);
+
+  await orders.getByLabel(/Handover document|مستند التسليم/).setInputFiles({
+    name: "handover.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4\n% synthetic handover\n"),
+  });
+  await orders
+    .getByRole("button", { name: /Stage the document|جهّز المستند/ })
+    .click();
+
+  await orders.getByLabel(/Carrier code|رمز الناقل/).fill("ARAMEX");
+  await orders.getByLabel(/Carrier reference|مرجع الناقل/).fill("AWB-77");
+  await shoot(page, "dispatch-form");
+
+  await orders
+    .getByRole("button", { name: /Hand the order over|سلّم الطلب/ })
+    .click();
+
+  await expect(
+    orders.getByText(/already left the shop|غادر المنشأة بالفعل/),
+  ).toBeVisible();
+  expect(sent).toMatchObject({
+    carrier_code: "ARAMEX",
+    carrier_reference: "AWB-77",
+    evidence_id: "97",
+  });
+
+  await shoot(page, "dispatch-done");
 });

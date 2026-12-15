@@ -17,6 +17,9 @@ export const KNOWN_EVIDENCE_TYPES = [
   "lot_hold_reason",
   "landed_cost_document",
   "receipt_pricing_cost",
+  // The handover document F05-API-009 requires. Added with the dispatch slice: the session offers it to the pick write
+  // grant, and a type the picker cannot name is a type the console silently drops from every menu.
+  "dispatch_handover",
 ] as const;
 
 export function knownEvidenceTypes(values: readonly string[]): string[] {

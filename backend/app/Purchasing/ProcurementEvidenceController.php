@@ -16,8 +16,16 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class ProcurementEvidenceController
 {
+    /**
+     * The document types this endpoint stages, and the second list of types in the system.
+     *
+     * `AdminIdentity::PROCUREMENT_EVIDENCE_TYPES` is what the session offers a picker; this is what the endpoint
+     * accepts. A type in the first and not the second is offered and then refused, which is a form nobody can submit,
+     * so `F05PickGrantMySqlTest` asserts the offered list is a subset of this one.
+     */
     private const TYPES = ['distributor_terms', 'quote_terms', 'quote_quality', 'po_line_source', 'po_owner_decision', 'po_commitment',
-        'receipt_source_document', 'qc_inspection_record', 'lot_hold_reason', 'landed_cost_document', 'payment_qr', 'receipt_pricing_cost'];
+        'receipt_source_document', 'qc_inspection_record', 'lot_hold_reason', 'landed_cost_document', 'payment_qr',
+        'receipt_pricing_cost', 'dispatch_handover'];
 
     /** The two types a phone camera reads. Anything else is not a QR, whatever it is called. */
     private const QR_MIMES = ['image/png', 'image/jpeg'];
