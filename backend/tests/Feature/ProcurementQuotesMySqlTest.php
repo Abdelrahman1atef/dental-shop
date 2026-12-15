@@ -2778,7 +2778,9 @@ final class ProcurementQuotesMySqlTest extends MySqlSuiteTestCase
         // F05-API-009 requires a document of this type, so the console has to be able to stage one: the session offers
         // it (DR-F05-DISPATCH-EVIDENCE-GRANT-001) and this asserts the endpoint accepts it, and that a session without
         // the pick write cannot write one even when it asks directly.
-        $this->loginOwner();
+        // A role that may dispatch and stage: the type is accepted and the row is written as that type. The owner is
+        // not used here because `bootstrap()` refuses to provision a second one, and this class already has one.
+        $this->loginStaff(['PERM-F05-PICK-WRITE', 'F14-API-034']);
         $upload = $this->multipart('POST', self::BASE.'/procurement-evidence/staging',
             ['document_type' => 'dispatch_handover'],
             UploadedFile::fake()->createWithContent('handover.pdf', self::validPdf()),
