@@ -200,7 +200,12 @@ export function DeliveryCoveragePanel({
           </li>
         ))}
       </ul>
-      <button type="button" disabled={busy} onClick={() => void save()}>
+      <button
+        className="admin-button"
+        type="button"
+        disabled={busy}
+        onClick={() => void save()}
+      >
         {t("Save delivery areas", "حفظ مناطق التوصيل")}
       </button>
     </section>

@@ -204,7 +204,12 @@ export function PickingSeam({
         ))}
       </ul>
       {canStart ? (
-        <button type="button" disabled={busy} onClick={() => void start()}>
+        <button
+          className="admin-button-secondary"
+          type="button"
+          disabled={busy}
+          onClick={() => void start()}
+        >
           {t(
             `Start a pick with these ${holds.length} holds`,
             `ابدأ التجهيز بهذه الحجوزات (${holds.length})`,

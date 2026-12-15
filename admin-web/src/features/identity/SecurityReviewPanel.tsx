@@ -326,7 +326,12 @@ export function SecurityReviewPanel({
           <option value="escalated">{t("Escalated", "مصعّدة")}</option>
         </select>
       </label>
-      <button type="button" disabled={busy} onClick={() => void load()}>
+      <button
+        className="admin-button-secondary"
+        type="button"
+        disabled={busy}
+        onClick={() => void load()}
+      >
         {t("Load the reviews", "حمّل المراجعات")}
       </button>
 
@@ -346,6 +351,7 @@ export function SecurityReviewPanel({
               <span>{stamp(review.review_date, true)}</span>{" "}
               {statusWord(review.status)}
               <button
+                className="admin-table-action"
                 type="button"
                 disabled={busy}
                 onClick={() => void open(review.id)}
@@ -359,6 +365,7 @@ export function SecurityReviewPanel({
 
       {shown.more && (
         <button
+          className="admin-table-action"
           type="button"
           disabled={busy}
           onClick={() => void load(shown.page + 1)}
@@ -387,7 +394,12 @@ export function SecurityReviewPanel({
             onChange={(change) => setNotes(change.target.value)}
           />
         </label>
-        <button type="button" disabled={busy} onClick={() => void loadEvents()}>
+        <button
+          className="admin-table-action"
+          type="button"
+          disabled={busy}
+          onClick={() => void loadEvents()}
+        >
           {t("Show the recent entries", "اعرض السجلات الأخيرة")}
         </button>
         {events !== null && (
@@ -435,7 +447,7 @@ export function SecurityReviewPanel({
             onChange={(change) => setEventId(change.target.value)}
           />
         </label>
-        <button type="submit" disabled={busy}>
+        <button className="admin-button" type="submit" disabled={busy}>
           {t("Record the review", "سجّل المراجعة")}
         </button>
       </form>
@@ -518,7 +530,7 @@ export function SecurityReviewPanel({
                   onChange={(change) => setCompletion(change.target.value)}
                 />
               </label>
-              <button type="submit" disabled={busy}>
+              <button className="admin-button" type="submit" disabled={busy}>
                 {t("Mark the review complete", "أكمل المراجعة")}
               </button>
             </form>

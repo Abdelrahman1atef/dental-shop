@@ -160,7 +160,11 @@ export function BundlesPanel({
               }}
             />
           </label>
-          <button type="button" onClick={() => void load()}>
+          <button
+            className="admin-button-secondary"
+            type="button"
+            onClick={() => void load()}
+          >
             {t("Load", "تحميل")}
           </button>
           {error === null && rows.length === 0 ? (
@@ -186,7 +190,11 @@ export function BundlesPanel({
                     <td>
                       {row.version}
                       {canPatch && canCreate ? (
-                        <button type="button" onClick={() => void edit(row)}>
+                        <button
+                          className="admin-button-secondary"
+                          type="button"
+                          onClick={() => void edit(row)}
+                        >
                           {t("Edit composition", "تعديل المكونات")}
                         </button>
                       ) : null}
@@ -282,12 +290,17 @@ export function BundlesPanel({
             </div>
           ))}
           <button
+            className="admin-button"
             type="button"
             onClick={() => setLines([...lines, { sku_id: "", quantity: "1" }])}
           >
             {t("Add a SKU", "إضافة صنف")}
           </button>
-          <button type="submit" disabled={busy}>
+          <button
+            className="admin-button-secondary"
+            type="submit"
+            disabled={busy}
+          >
             {editing
               ? t("Replace", "استبدال")
               : t("Create draft", "إنشاء مسودة")}

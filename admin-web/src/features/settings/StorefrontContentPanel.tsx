@@ -661,7 +661,7 @@ export function StorefrontContentPanel({
               <div className="admin-list-actions">
                 <button
                   type="button"
-                  className="button-quiet"
+                  className="admin-table-action"
                   aria-label={t(
                     `Move item ${index + 1} up`,
                     `حرّك العنصر ${index + 1} لأعلى`,
@@ -673,7 +673,7 @@ export function StorefrontContentPanel({
                 </button>
                 <button
                   type="button"
-                  className="button-quiet"
+                  className="admin-table-action"
                   aria-label={t(
                     `Move item ${index + 1} down`,
                     `حرّك العنصر ${index + 1} لأسفل`,
@@ -685,7 +685,7 @@ export function StorefrontContentPanel({
                 </button>
                 <button
                   type="button"
-                  className="button-quiet"
+                  className="admin-table-action"
                   aria-label={t(
                     `Remove item ${index + 1}`,
                     `احذف العنصر ${index + 1}`,
@@ -706,7 +706,7 @@ export function StorefrontContentPanel({
         </ol>
         <button
           type="button"
-          className="button-secondary"
+          className="admin-button-secondary"
           disabled={draft.trust.length >= LIMITS.trustItems}
           onClick={() => {
             trustTouched.current = true;
@@ -849,7 +849,7 @@ export function StorefrontContentPanel({
                   {option.qr !== undefined && (
                     <button
                       type="button"
-                      className="button-secondary"
+                      className="admin-table-action"
                       disabled={busy}
                       onClick={() =>
                         edit((current) => ({
@@ -895,7 +895,7 @@ export function StorefrontContentPanel({
                 <div className="admin-list-actions">
                   <button
                     type="button"
-                    className="button-secondary"
+                    className="admin-button-secondary"
                     disabled={busy || etag === ""}
                     onClick={() => void saveOption(option)}
                   >
@@ -932,7 +932,7 @@ export function StorefrontContentPanel({
         </label>
         <button
           type="button"
-          className="button-secondary"
+          className="admin-button-secondary"
           disabled={busy || etag === "" || problems.length > 0}
           onClick={() => void saveRefund()}
         >
@@ -993,7 +993,7 @@ export function StorefrontContentPanel({
               <div className="admin-list-actions">
                 <button
                   type="button"
-                  className="button-quiet"
+                  className="admin-button-secondary"
                   aria-label={t(
                     `Move picked item ${index + 1} up`,
                     `حرّك العنصر ${index + 1} لأعلى`,
@@ -1012,7 +1012,7 @@ export function StorefrontContentPanel({
                 </button>
                 <button
                   type="button"
-                  className="button-quiet"
+                  className="admin-button-secondary"
                   aria-label={t(
                     `Move picked item ${index + 1} down`,
                     `حرّك العنصر ${index + 1} لأسفل`,
@@ -1031,7 +1031,7 @@ export function StorefrontContentPanel({
                 </button>
                 <button
                   type="button"
-                  className="button-quiet"
+                  className="admin-button-secondary"
                   aria-label={t(
                     `Remove picked item ${index + 1}`,
                     `احذف العنصر ${index + 1}`,
@@ -1060,7 +1060,7 @@ export function StorefrontContentPanel({
         </label>
         <button
           type="button"
-          className="button-secondary"
+          className="admin-button-secondary"
           disabled={busy || etag === "" || skuCode.trim() === ""}
           onClick={() => void addSku()}
         >
@@ -1084,7 +1084,7 @@ export function StorefrontContentPanel({
 
       <button
         type="button"
-        className="button-primary"
+        className="admin-button-secondary"
         disabled={!canSave}
         onClick={() => void save()}
       >

@@ -106,7 +106,12 @@ export function AuditEventsPanel({
 
   return (
     <section aria-label={t("Identity audit", "سجل تدقيق الهوية")}>
-      <button type="button" disabled={busy} onClick={() => void load()}>
+      <button
+        className="admin-button-secondary"
+        type="button"
+        disabled={busy}
+        onClick={() => void load()}
+      >
         {t("View identity audit", "عرض سجل تدقيق الهوية")}
       </button>
 
@@ -125,6 +130,7 @@ export function AuditEventsPanel({
             <li key={event.id}>
               {event.occurred_at} {event.event_type} {event.outcome}
               <button
+                className="admin-table-action"
                 type="button"
                 disabled={busy}
                 onClick={() => void open(event.id)}
@@ -138,6 +144,7 @@ export function AuditEventsPanel({
 
       {shown.more && (
         <button
+          className="admin-table-action"
           type="button"
           disabled={busy}
           onClick={() => void load(shown.page + 1)}

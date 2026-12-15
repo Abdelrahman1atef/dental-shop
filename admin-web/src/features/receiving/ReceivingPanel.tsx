@@ -893,6 +893,7 @@ export function ReceivingPanel({
       {notice && <p role="status">{notice}</p>}
       {pending && (
         <button
+          className="admin-button-secondary"
           type="button"
           disabled={
             busy || pending.scope !== scope || pending.accessKey !== accessKey
@@ -907,7 +908,11 @@ export function ReceivingPanel({
           {canLots && (
             <section>
               <h3>{t("Inventory lots", "دفعات المخزون")}</h3>
-              <button type="button" onClick={() => void refreshLists()}>
+              <button
+                className="admin-button-secondary"
+                type="button"
+                onClick={() => void refreshLists()}
+              >
                 {t("Refresh", "تحديث")}
               </button>
               <ul>
@@ -915,6 +920,7 @@ export function ReceivingPanel({
                   <li key={item.id}>
                     {canLotDetail ? (
                       <button
+                        className="admin-table-action"
                         type="button"
                         onClick={() => void loadLot(item.id)}
                       >
@@ -937,6 +943,7 @@ export function ReceivingPanel({
                       <>
                         {" "}
                         <button
+                          className="admin-table-action"
                           type="button"
                           onClick={() => void loadLedger(1, item.id)}
                         >
@@ -952,7 +959,11 @@ export function ReceivingPanel({
           {canReceipts && (
             <section>
               <h3>{t("Receipts", "الإيصالات")}</h3>
-              <button type="button" onClick={() => void refreshLists()}>
+              <button
+                className="admin-button-secondary"
+                type="button"
+                onClick={() => void refreshLists()}
+              >
                 {t("Refresh", "تحديث")}
               </button>
               <ul>
@@ -960,6 +971,7 @@ export function ReceivingPanel({
                   <li key={item.id}>
                     {canReceiptDetail ? (
                       <button
+                        className="admin-table-action"
                         type="button"
                         onClick={() => void loadReceipt(item.id)}
                       >
@@ -1016,7 +1028,9 @@ export function ReceivingPanel({
                 onChange={(event) => setLedgerTo(event.target.value)}
               />
             </label>
-            <button type="submit">{t("Load the ledger", "حمّل السجل")}</button>
+            <button className="admin-button-secondary" type="submit">
+              {t("Load the ledger", "حمّل السجل")}
+            </button>
           </form>
           {ledger.length > 0 && (
             <p>
@@ -1040,6 +1054,7 @@ export function ReceivingPanel({
           </ul>
           {ledgerShown.more && (
             <button
+              className="admin-table-action"
               type="button"
               onClick={() => void loadLedger(ledgerShown.page + 1)}
             >
@@ -1061,7 +1076,9 @@ export function ReceivingPanel({
                 required
               />
             </label>
-            <button>{t("Load", "تحميل")}</button>
+            <button className="admin-button-secondary">
+              {t("Load", "تحميل")}
+            </button>
           </form>
           {canPO && po && (
             <div>
@@ -1118,7 +1135,7 @@ export function ReceivingPanel({
               required
             />
           </label>
-          <button disabled={!file || busy}>
+          <button className="admin-button-secondary" disabled={!file || busy}>
             {t("Stage file", "تجهيز الملف")}
           </button>
           {stagedEvidence[stageType] && (
@@ -1237,6 +1254,7 @@ export function ReceivingPanel({
             />
           </label>
           <button
+            className="admin-button"
             disabled={
               busy ||
               Boolean(pending) ||
@@ -1361,7 +1379,7 @@ export function ReceivingPanel({
                 </button>
                 {canRelease ? (
                   <button
-                    className="admin-button"
+                    className="admin-button-secondary"
                     type="button"
                     disabled={
                       busy ||
@@ -1421,6 +1439,7 @@ export function ReceivingPanel({
           </ul>
           {canUnblock && lot.body.data.blocked && release === null && (
             <button
+              className="admin-button-secondary"
               type="button"
               disabled={busy || !lot.etag}
               onClick={() =>
@@ -1461,10 +1480,15 @@ export function ReceivingPanel({
                   }
                 />
               </label>
-              <button type="submit" disabled={release.busy}>
+              <button
+                className="admin-button-secondary"
+                type="submit"
+                disabled={release.busy}
+              >
                 {t("Confirm the release", "أكّد رفع الحجز")}
               </button>
               <button
+                className="admin-button-secondary"
                 type="button"
                 disabled={release.busy}
                 onClick={() => setRelease(null)}
@@ -1501,7 +1525,10 @@ export function ReceivingPanel({
                   required
                 />
               </label>
-              <button disabled={busy || !lot.etag}>
+              <button
+                className="admin-button-secondary"
+                disabled={busy || !lot.etag}
+              >
                 {t("Protect this lot", "حماية هذه الدفعة")}
               </button>
             </form>

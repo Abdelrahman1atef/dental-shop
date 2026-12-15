@@ -618,6 +618,7 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
             )}
           </label>{" "}
           <button
+            className="admin-button-secondary"
             type="button"
             disabled={!saved}
             onClick={() => {
@@ -660,7 +661,7 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
                   "password",
                   "current-password",
                 )}
-                <button type="submit" disabled={busy}>
+                <button className="admin-button" type="submit" disabled={busy}>
                   {t("Check rotation receipt", "التحقق من إيصال الاستبدال")}
                 </button>
               </form>
@@ -674,6 +675,7 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
             )
           ) : (
             <button
+              className="admin-button-secondary"
               type="button"
               disabled={busy}
               onClick={() => void recoverOutcome()}
@@ -685,6 +687,7 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
           )}
           {outcome.rotationKey && outcome.receiptState === "absent" && (
             <button
+              className="admin-button-secondary"
               type="button"
               disabled={busy}
               onClick={() => {
@@ -704,6 +707,7 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
           {outcome.reviewed &&
             (!outcome.rotationKey || outcome.receiptState === "absent") && (
               <button
+                className="admin-button-secondary"
                 type="button"
                 disabled={busy}
                 onClick={() => {
