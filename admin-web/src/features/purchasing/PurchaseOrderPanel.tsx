@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
+import { formatMoment } from "@/core/format/moment";
 import { knownEvidenceTypes } from "@/core/api/evidenceTypes";
 import {
   purchaseOrderApi,
@@ -1440,7 +1441,7 @@ export function PurchaseOrderPanel({
                 {approvals.map((approval) => (
                   <li key={approval.id}>
                     {t(approval.decision, approval.decision)} ·{" "}
-                    {approval.decided_at}
+                    {formatMoment(approval.decided_at, ar)}
                     {approval.reason ? ` · ${approval.reason}` : ""}
                     {canApprovalDetail && canOwnerProofRead && (
                       <button

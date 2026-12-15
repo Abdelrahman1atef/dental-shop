@@ -159,7 +159,9 @@ it("keeps the exact-ID detail journey reachable to detail-only users", async () 
   fireEvent.click(screen.getByRole("button", { name: "Read detail" }));
   expect(
     await screen.findByText(
-      /123\.450000 EGP.*2026-12-08.*supplier stated pack/,
+      // The date is written the way a person reads it (#285), so the assertion is on the rendered form rather than
+      // on the API's ISO string: this line used to pin `2026-12-08`, which is the defect the helper removes.
+      /123\.450000 EGP.*8 Dec 2026.*supplier stated pack/,
     ),
   ).toBeTruthy();
   expect(list).not.toHaveBeenCalled();

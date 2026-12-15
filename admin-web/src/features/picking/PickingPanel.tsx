@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
+import { formatMoment } from "@/core/format/moment";
 import {
   pickingApi,
   pickStatuses,
@@ -68,14 +69,10 @@ export function PickingPanel({
     (en: string, arabic: string) => (ar ? arabic : en),
     [ar],
   );
+  // One formatter for the console: core/format/moment.ts. A panel that writes its own is how four screens ended up
+  // rendering the API's ISO string straight into the page (#285).
   const stamp = useCallback(
-    (value: string | null) =>
-      value === null
-        ? null
-        : new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", {
-            dateStyle: "medium",
-            timeStyle: "short",
-          }).format(new Date(value)),
+    (value: string | null) => formatMoment(value, ar),
     [ar],
   );
 

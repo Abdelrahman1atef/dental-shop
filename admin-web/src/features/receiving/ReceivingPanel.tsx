@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ReceiptPricingCostPanel } from "./ReceiptPricingCostPanel";
 import { ApiError } from "@/core/api/client";
+import { formatMoment } from "@/core/format/moment";
 import { knownEvidenceTypes } from "@/core/api/evidenceTypes";
 import {
   receivingApi,
@@ -1043,7 +1044,8 @@ export function ReceivingPanel({
           <ul>
             {ledger.map((row) => (
               <li key={row.id}>
-                <span dir="ltr">{row.occurred_at}</span> · {row.movement_type}
+                <span dir="ltr">{formatMoment(row.occurred_at, ar)}</span> ·{" "}
+                {row.movement_type}
                 {" · "}
                 <span dir="ltr">{deltas(row)}</span>
                 {" · "}
