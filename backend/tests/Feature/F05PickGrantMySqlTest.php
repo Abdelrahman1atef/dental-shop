@@ -139,6 +139,23 @@ final class F05PickGrantMySqlTest extends MySqlSuiteTestCase
             $owner->json('data.purchasing_access.procurement_evidence_types.F14-API-035'));
     }
 
+    public function test_the_owner_projection_offers_the_shipment_reads_as_reads(): void
+    {
+        // A code the role holds but the projection never classifies as a read is a screen nobody can open:
+        // `ShipmentsPanel.tsx:37` returns nothing without F05-API-010 in the projected read list, and the owner holds
+        // both codes through bootstrap. The two lists this asserts against are `PURCHASING_READ`, which decides the
+        // classification, and `PURCHASING_SOURCE_PERMISSIONS`, which decides whether the code is evaluated at all.
+        $this->login([], true);
+        $me = $this->exchange('GET', self::BASE.'/me')->assertOk();
+
+        foreach (['F05-API-010', 'F05-API-011'] as $operation) {
+            self::assertContains($operation, $me->json('data.purchasing_access.read_operations'),
+                $operation.' is a read operation, and a screen gates on it.');
+            self::assertNotContains($operation, $me->json('data.purchasing_access.write_operations'),
+                $operation.' must not be projected as a write.');
+        }
+    }
+
     public function test_a_staff_account_without_the_write_code_is_refused_by_the_endpoint(): void
     {
         // The read code and the read operation, and nothing that lets it create a pick: the endpoint carries the

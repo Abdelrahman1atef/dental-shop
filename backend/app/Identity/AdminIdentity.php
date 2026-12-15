@@ -298,7 +298,7 @@ final class AdminIdentity
         'F07-API-001', 'F07-API-002', 'F07-API-006', 'F07-API-007', 'F07-API-009',
         'F07-API-010', 'F07-API-011', 'F07-API-018', 'F10-API-008', 'F10-API-009',
         'F14-API-016', 'F14-API-017', 'F14-API-035', 'F14-API-036', 'F14-API-037',
-        'F05-API-001', 'F05-API-002',
+        'F05-API-001', 'F05-API-002', 'F05-API-010', 'F05-API-011',
         // The two cost lists. A read that is missing here lands in the write
         // branch below and the panel is offered a record button instead of a list.
         'F11-API-005', 'F11-API-007'];
@@ -369,6 +369,11 @@ final class AdminIdentity
         'F05-API-007' => ['PERM-F05-PICK-WRITE'],
         'F05-API-008' => ['PERM-F05-PICK-WRITE'],
         'F05-API-009' => ['PERM-F05-PICK-WRITE'],
+        // The shipment read side, on the permission the pick read already uses. A code the role holds but this map
+        // does not list is never evaluated, and one that is evaluated but absent from the read list above is
+        // projected as a write: either way the screen that gates on it is unreachable.
+        'F05-API-010' => ['PERM-F05-PICK-READ'],
+        'F05-API-011' => ['PERM-F05-PICK-READ'],
         'F11-API-005' => ['PERM-19'],
         'F11-API-006' => ['PERM-19'],
         'F11-API-007' => ['PERM-19'],
