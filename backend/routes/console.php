@@ -8,12 +8,30 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
 
-Artisan::command('identity:bootstrap-owner', function (AdminIdentity $identity): int {
+Artisan::command('identity:bootstrap-owner {--username=} {--name=} {--unattended}', function (AdminIdentity $identity): int {
     // The guard is in AdminIdentity::bootstrap(), not here: it is the one place that decides, so this command and any
     // other caller cannot disagree about who may be provisioned where. What this command owns is asking the operator
     // and showing what is about to be written.
+    if ($this->option('unattended')) {
+        // The sibling of reset-owner's unattended path. A fresh synthetic database has no owner to replace, and the CI
+        // job or the launcher that calls this has no terminal to answer the prompts. The generated password is never
+        // printed and never needed, because the local sign-in takes no password; a password login stays unavailable for
+        // this owner until somebody sets one.
+        $username = (string) ($this->option('username') ?: 'preview.owner');
+        $name = (string) ($this->option('name') ?: 'Preview Owner');
+        try {
+            $identity->bootstrap($username, $name, $identity->secret());
+        } catch (Throwable) {
+            $this->error('Owner provisioning failed. No new owner was committed.');
+
+            return 1;
+        }
+        $this->info('The owner is provisioned. Sign in as '.$username.' with the one-click local sign-in.');
+
+        return 0;
+    }
     if (! $this->input->isInteractive()) {
-        $this->error('Owner provisioning requires an interactive terminal.');
+        $this->error('Owner provisioning requires an interactive terminal, or --unattended.');
 
         return 1;
     }

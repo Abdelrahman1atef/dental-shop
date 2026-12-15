@@ -192,6 +192,22 @@ final class DevLoginMySqlTest extends MySqlSuiteTestCase
         $this->postJson('/api/v1/auth/dev-login')->assertOk();
     }
 
+    public function test_the_launcher_provisions_the_first_owner_without_a_terminal(): void
+    {
+        // A fresh preview database has no owner at all, so reset-owner has nothing to replace and the interactive
+        // bootstrap has no terminal to ask. The capture job and the launcher both need this path, and it must leave a
+        // working owner behind.
+        $this->artisan('identity:bootstrap-owner', ['--unattended' => true,
+            '--username' => 'preview.owner', '--name' => 'Preview Owner'])->assertExitCode(0);
+
+        $owner = (string) DB::table('admin_owner_bootstrap')->where('marker', 1)->value('owner_id');
+        self::assertNotSame('', $owner, 'The bootstrap row must point at the provisioned owner.');
+        self::assertSame('preview.owner', DB::table('admin_users')->where('id', $owner)->value('username'));
+        self::assertSame('active', DB::table('admin_users')->where('id', $owner)->value('status'));
+        self::assertSame(1, DB::table('admin_role_assignments')->where('admin_user_id', $owner)
+            ->whereNull('revoked_at')->count(), 'The provisioned owner needs the owner role.');
+    }
+
     public function test_the_launcher_replaces_the_seeded_owner_without_a_terminal(): void
     {
         $previous = $this->seedOwner();
