@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Settings\DeliveryCoverageProjection;
 use App\Settings\StorefrontTextProjection;
 use App\Settings\TaxSettingProjection;
 use Illuminate\Support\Facades\DB;
@@ -59,9 +60,21 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
             DB::table('storefront_content')->where('locale', 'ar')->delete();
             $withoutOptions = StorefrontTextProjection::admin('ar');
 
+            // Delivery coverage ships as one open country with two open regions. The admin read is the other side
+            // of the customer's rule: a closed place is absent for the buyer and must still be visible to the person
+            // who closed it, so the second body closes the country and one region and the third removes the tree.
+            $shippedCoverage = ['countries' => DeliveryCoverageProjection::tree()];
+            DB::table('delivery_countries')->where('code', 'EG')->update(['is_open' => false, 'version' => 2]);
+            DB::table('delivery_regions')->where('code', 'C')->update(['is_open' => false, 'version' => 2]);
+            $closedCoverage = ['countries' => DeliveryCoverageProjection::tree()];
+            DB::table('delivery_regions')->delete();
+            DB::table('delivery_countries')->delete();
+            $emptyCoverage = ['countries' => DeliveryCoverageProjection::tree()];
+
             $inventory = [
                 'tax_setting' => [TaxSettingProjection::row($tax)],
                 'storefront_text' => [$withOptions, $withoutOptions],
+                'delivery_coverage' => [$shippedCoverage, $closedCoverage, $emptyCoverage],
             ];
             $generated = json_encode($inventory, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n";
             $path = base_path('../admin-web/src/test/adminReadInventorySeeded.json');
@@ -75,6 +88,8 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
             self::assertSame($committed, $generated,
                 'The committed seeded inventory is not what the seeded server answers.');
         } finally {
+            // The pin above is an UPDATE and the leak guard compares row counts, which an UPDATE leaves identical, so
+            // this rollback is the only thing keeping the pinned moment from reaching the next test in the suite.
             DB::rollBack();
         }
     }
