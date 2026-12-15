@@ -310,15 +310,72 @@ final class F05PackDispatchMySqlTest extends MySqlSuiteTestCase
     }
 
     /** A handover document with the live stage F14-API-034 leaves behind. */
-    private function staged(string $adminId, string $sessionBinding): string
+    private function staged(string $adminId, string $sessionBinding, ?\DateTimeInterface $expiresAt = null): string
     {
         $id = $this->evidence($adminId);
-        DB::table('procurement_evidence_staging')->insert(['created_at' => now(), 'evidence_id' => $id,
+        // The table requires `expires_at > created_at`, so a stage that is already expired is written as one that was
+        // created before it lapsed rather than one that lapses in the past from now.
+        $expiry = $expiresAt === null ? now()->addHour() : Carbon::parse($expiresAt);
+        DB::table('procurement_evidence_staging')->insert(['created_at' => $expiry->copy()->subHour(), 'evidence_id' => $id,
             'handle_hash' => hash('sha256', 'handle-'.$id, true), 'actor_admin_id' => $adminId,
             'session_binding' => $sessionBinding, 'document_type' => 'dispatch_handover',
-            'expires_at' => now()->addHour(), 'state' => 'staged', 'consumed_at' => null]);
+            'expires_at' => $expiry, 'state' => 'staged', 'consumed_at' => null]);
 
         return $id;
+    }
+
+    public function test_a_handover_document_staged_in_another_session_is_refused(): void
+    {
+        [$orderId, $reservationId, $orderVersion] = $this->order(3);
+        [, $orderTag] = $this->packedAndValidated($orderId, $reservationId, $orderVersion);
+        // Staged at one desk and presented from another session of the same admin. The stage is bound to the session
+        // that made it, so a document chosen in one place cannot be handed over from somewhere else.
+        $staging = $this->adminSession($this->ownerId);
+        $presenting = $this->adminSession($this->ownerId);
+        $evidence = $this->staged($this->ownerId, $staging);
+
+        try {
+            app(PickCommandService::class)->dispatch(['order_id' => $orderId, 'carrier_code' => 'aramex',
+                'carrier_reference' => 'AWB-OTHER-SESSION',
+                'handover_at' => now()->subMinute()->format('Y-m-d H:i:s.u'),
+                'evidence_id' => $evidence], $orderTag, (string) Str::uuid(), $this->ownerId, '', $presenting);
+            self::fail('A stage bound to another session must not record a shipment.');
+        } catch (HttpResponseException|HttpExceptionInterface $refusal) {
+            self::assertInstanceOf(HttpResponseException::class, $refusal);
+            self::assertSame(422, $refusal->getResponse()->getStatusCode());
+            self::assertSame('VALIDATION_ERROR', $refusal->getResponse()->getData(true)['code'] ?? null);
+        }
+        self::assertSame(0, DB::table('shipments')->count());
+        self::assertSame('staged',
+            DB::table('procurement_evidence_staging')->where('evidence_id', $evidence)->value('state'),
+            'A refused handover must not spend the stage it did not use.');
+        self::assertSame('packed', DB::table('orders')->where('id', $orderId)->value('order_state'));
+    }
+
+    public function test_a_handover_document_whose_stage_expired_is_refused(): void
+    {
+        [$orderId, $reservationId, $orderVersion] = $this->order(3);
+        [, $orderTag] = $this->packedAndValidated($orderId, $reservationId, $orderVersion);
+        $session = $this->adminSession($this->ownerId);
+        // The stage lapses with the session that made it: a document staged yesterday and handed over today is a
+        // record nobody can tie to the person who chose it.
+        $evidence = $this->staged($this->ownerId, $session, now()->subMinute());
+
+        try {
+            app(PickCommandService::class)->dispatch(['order_id' => $orderId, 'carrier_code' => 'aramex',
+                'carrier_reference' => 'AWB-EXPIRED',
+                'handover_at' => now()->subMinute()->format('Y-m-d H:i:s.u'),
+                'evidence_id' => $evidence], $orderTag, (string) Str::uuid(), $this->ownerId, '', $session);
+            self::fail('An expired stage must not record a shipment.');
+        } catch (HttpResponseException|HttpExceptionInterface $refusal) {
+            self::assertInstanceOf(HttpResponseException::class, $refusal);
+            self::assertSame(422, $refusal->getResponse()->getStatusCode());
+            self::assertSame('VALIDATION_ERROR', $refusal->getResponse()->getData(true)['code'] ?? null);
+        }
+        self::assertSame(0, DB::table('shipments')->count());
+        self::assertSame('staged',
+            DB::table('procurement_evidence_staging')->where('evidence_id', $evidence)->value('state'));
+        self::assertSame('packed', DB::table('orders')->where('id', $orderId)->value('order_state'));
     }
 
     /** @return array{0: string, 1: string} the pick id and the order's current tag */
