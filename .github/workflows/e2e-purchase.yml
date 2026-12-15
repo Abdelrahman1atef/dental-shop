@@ -68,6 +68,8 @@ jobs:
       # other job, and AdminDevLoginGateTest fails the backend suite if the route answers with the flag off or outside
       # local and testing, so the door cannot be left open by a copied env file.
       ADMIN_IDENTITY_DEV_LOGIN: 'true'
+      # The admin app's own origin, which the console checks on every call and on the sign-in itself.
+      ADMIN_IDENTITY_ORIGIN: http://127.0.0.1:5174
       CUSTOMER_IDENTITY_ENABLED: 'true'
       CUSTOMER_IDENTITY_DEV_LOGIN: 'true'
       # The local sign-in mints its session from a token the Auth emulator issues, so the
@@ -178,9 +180,14 @@ jobs:
           done
           echo "The storefront did not answer"; tail -50 /tmp/storefront.log; exit 1
 
+      # The journey needs an owner to sign in as, and both owner commands are interactive by design: bootstrap asks an
+      # operator for a password, and reset-owner refuses when nothing is seeded yet. Calling the one guarded method
+      # they both call is the non-interactive path, and the guard it carries is what decides whether it is allowed here.
       - name: Provision the seeded owner for the admin journey
         working-directory: backend
-        run: php artisan identity:reset-owner --unattended
+        run: >-
+          php artisan tinker --execute="app(App\Identity\AdminIdentity::class)->bootstrap('preview.owner',
+          'Preview Owner', 'Synthetic journey owner phrase 2026');"
 
       - name: Install the admin app
         working-directory: admin-web
