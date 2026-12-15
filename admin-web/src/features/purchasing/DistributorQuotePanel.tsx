@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
+import { formatMoment } from "@/core/format/moment";
 import {
   procurementApi,
   type Quote,
@@ -687,7 +688,9 @@ export function DistributorQuotePanel({
                   <td>{row.distributor_id}</td>
                   <td>{row.sku_id}</td>
                   <td>{row.unit_cost}</td>
-                  <td>{row.quote_date}</td>
+                  <td>
+                    {formatMoment(row.quote_date, ar, { dateOnly: true })}
+                  </td>
                   <td>{row.pack_basis}</td>
                   {mode === "compare" && (
                     <td>
@@ -773,11 +776,13 @@ export function DistributorQuotePanel({
             {t("SKU", "الصنف")}: {detail.sku_id}
             <br />
             {t("Unit cost", "تكلفة الوحدة")}: {detail.unit_cost} EGP ·{" "}
-            {t("Quote date", "تاريخ العرض")}: {detail.quote_date}
+            {t("Quote date", "تاريخ العرض")}:{" "}
+            {formatMoment(detail.quote_date, ar, { dateOnly: true })}
             <br />
             {t("Valid until", "صالح حتى")}:{" "}
-            {detail.valid_until ?? t("Unknown", "غير معروف")} ·{" "}
-            {t("Pack basis", "أساس العبوة")}: {detail.pack_basis}
+            {formatMoment(detail.valid_until, ar, { dateOnly: true }) ??
+              t("Unknown", "غير معروف")}{" "}
+            · {t("Pack basis", "أساس العبوة")}: {detail.pack_basis}
           </dd>
           {canDownload && detail.terms_document_id && (
             <dd>

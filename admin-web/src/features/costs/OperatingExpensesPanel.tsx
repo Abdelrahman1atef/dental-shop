@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError, serverClock } from "@/core/api/client";
 import { commandRefusalFor } from "@/core/api/readRefusal";
+import { formatMoment } from "@/core/format/moment";
 import {
   costsApi,
   expenseClassification,
@@ -66,25 +67,14 @@ export function OperatingExpensesPanel({
   const [busy, setBusy] = useState(false);
   const keyRef = useRef(newKey());
 
-  const moment = useCallback(
-    (iso: string) =>
-      new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", {
-        dateStyle: "medium",
-        timeStyle: "short",
-      }).format(new Date(iso)),
-    [ar],
-  );
+  // One formatter for the console (#285): a panel that builds its own is how the API's ISO string reached four
+  // screens, and a local copy is also what a scan for a raw field cannot see.
+  const moment = useCallback((iso: string) => formatMoment(iso, ar), [ar]);
 
   // A day is a calendar day, not an instant: formatting it as one keeps the
   // shop's date from moving to the day before in a westward timezone.
   const day = useCallback(
-    (iso: string) => {
-      const [year, month, date] = iso.split("-").map(Number);
-      return new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", {
-        dateStyle: "medium",
-        timeZone: "UTC",
-      }).format(new Date(Date.UTC(year ?? 0, (month ?? 1) - 1, date ?? 1)));
-    },
+    (iso: string) => formatMoment(iso, ar, { dateOnly: true }) ?? iso,
     [ar],
   );
 

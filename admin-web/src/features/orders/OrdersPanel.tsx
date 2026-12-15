@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
+import { formatMoment } from "@/core/format/moment";
 import { commandRefusalFor, refusalFor } from "@/core/api/readRefusal";
 
 import type { Pagination } from "@/core/api/client";
@@ -485,13 +486,7 @@ export function OrdersPanel({
     reason.trim() !== "" &&
     !busy;
 
-  const moment = (value: string | null) =>
-    value === null
-      ? null
-      : new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", {
-          dateStyle: "medium",
-          timeStyle: "short",
-        }).format(new Date(value));
+  const moment = (value: string | null) => formatMoment(value, ar);
 
   const label = <K extends string>(
     labels: Record<K, [string, string]>,

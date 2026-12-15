@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError, serverClock } from "@/core/api/client";
 import { stageEvidence } from "@/core/api/evidenceStaging";
+import { formatMoment } from "@/core/format/moment";
 import { pickingApi } from "./pickingApi";
 
 type Access = {
@@ -263,11 +264,8 @@ export function DispatchSeam({
   const readableMoment =
     moment === null
       ? t("not a moment yet", "ليس وقتًا بعد")
-      : new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", {
-          // `timeZoneName` cannot be combined with `timeStyle`, and the label already names the zone.
-          dateStyle: "medium",
-          timeStyle: "short",
-        }).format(moment);
+      : // The label already names the zone, and `timeZoneName` cannot be combined with `timeStyle`.
+        (formatMoment(moment, ar) ?? t("not a moment yet", "ليس وقتًا بعد"));
 
   const heading = (
     <h4 className="admin-section-title">

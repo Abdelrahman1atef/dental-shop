@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
+import { formatMoment } from "@/core/format/moment";
 import { refusalFor } from "@/core/api/readRefusal";
 import {
   identityApi,
@@ -45,14 +46,8 @@ export function SecurityReviewPanel({
   // Times are written the way a person writes them. An ISO string with fractional seconds on a
   // card about a security alert is the leak this screen exists to remove, not a detail.
   const stamp = useCallback(
-    (value: string, dateOnly = false) => {
-      const date = new Date(value.length === 10 ? `${value}T00:00:00` : value);
-      if (Number.isNaN(date.getTime())) return value;
-      return new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", {
-        dateStyle: "medium",
-        ...(dateOnly ? {} : { timeStyle: "short" as const }),
-      }).format(date);
-    },
+    (value: string, dateOnly = false) =>
+      formatMoment(value, ar, { dateOnly }) ?? value,
     [ar],
   );
 

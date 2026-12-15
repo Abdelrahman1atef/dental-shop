@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
+import { formatMoment } from "@/core/format/moment";
 import { refusalFor } from "@/core/api/readRefusal";
 import { identityApi, type AuditEvent } from "./identityApi";
 
@@ -128,7 +129,8 @@ export function AuditEventsPanel({
         <ul>
           {events.map((event) => (
             <li key={event.id}>
-              {event.occurred_at} {event.event_type} {event.outcome}
+              {formatMoment(event.occurred_at, ar)} {event.event_type}{" "}
+              {event.outcome}
               <button
                 className="admin-table-action"
                 type="button"
@@ -168,7 +170,7 @@ export function AuditEventsPanel({
             <dt>{t("Outcome", "النتيجة")}</dt>
             <dd>{detail.outcome}</dd>
             <dt>{t("When", "الوقت")}</dt>
-            <dd dir="ltr">{detail.occurred_at}</dd>
+            <dd dir="ltr">{formatMoment(detail.occurred_at, ar)}</dd>
             <dt>{t("Actor", "المنفذ")}</dt>
             <dd dir="ltr">{detail.actor_admin_id ?? "—"}</dd>
             <dt>{t("Subject", "الموضوع")}</dt>

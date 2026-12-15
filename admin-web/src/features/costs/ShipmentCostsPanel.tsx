@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
+import { formatMoment } from "@/core/format/moment";
 import { commandRefusalFor } from "@/core/api/readRefusal";
 import { costsApi, type ShipmentCost } from "./costsApi";
 
@@ -52,14 +53,7 @@ export function ShipmentCostsPanel({
   // second cost, and a fresh key after a success is a new record.
   const keyRef = useRef(newKey());
 
-  const moment = useCallback(
-    (iso: string) =>
-      new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", {
-        dateStyle: "medium",
-        timeStyle: "short",
-      }).format(new Date(iso)),
-    [ar],
-  );
+  const moment = useCallback((iso: string) => formatMoment(iso, ar), [ar]);
 
   const load = useCallback(
     async (signal: AbortSignal, requested: number) => {
