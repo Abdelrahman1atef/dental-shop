@@ -19,7 +19,11 @@ import { expect, it } from "vitest";
  * - a 403 handled in a shared helper the branch calls (the branch speaks, the helper may not);
  * - a refusal reached through a different status constant or a computed status;
  * - a branch that sets state which is never rendered - it speaks, and the operator still sees nothing;
- * - anything outside `admin-web/src`, and any file whose name marks it a test.
+ * - anything outside `admin-web/src`, and any file whose name marks it a test;
+ * - a screen whose read is behind a button, because no behavioural row mounts it and this scan only sees the branch.
+ *   Five such screens exist today: `identity/AuditEventsPanel.tsx`, `identity/SecurityReviewPanel.tsx`,
+ *   `settings/DeliveryCoveragePanel.tsx`, `settings/StorefrontContentPanel.tsx` and `settings/TaxSettingPanel.tsx`. The
+ *   scan covers their branches; nothing covers their rendering.
  *
  * When it fails it names the file and the line, which is where the fix goes.
  */
@@ -60,19 +64,27 @@ function speaks(body: string): boolean {
     .filter((statement) => statement !== "");
   // A branch that does not return falls through to whatever follows it, and that code speaks: the branch itself is not
   // the thing that decides whether the reader hears about the refusal.
-  if (!statements.includes("return")) return true;
+  if (!statements.some((statement) => /^return\b/.test(statement))) return true;
   return statements.some(
     (statement) =>
-      statement !== "return" &&
+      !/^return\b/.test(statement) &&
       !/^await onAuthorizationFailure\?\.\(\)$/.test(statement),
   );
 }
 
 it("no 403 branch returns without telling the reader something", () => {
   const silent: string[] = [];
-  for (const path of sources(ROOT)) {
+  const files = sources(ROOT);
+  // An empty list would make this test green for the worst reason: nothing scanned, nothing found.
+  expect(files.length, "no sources were scanned").toBeGreaterThan(20);
+  for (const path of files) {
     const text = readFileSync(path, "utf8");
-    const pattern = /status === 403/g;
+    // Both spellings matter. A branch written `if (status === 403) { const refusal = refusalFor(...); if (refusal !==
+    // null) { setError(refusal); ... } }` passes an outer-only check on the strength of a call, while the decision - and
+    // the silence - lives in the inner branch. Scanning only the outer one counted nineteen conversions while checking
+    // that a helper had been called, which is not the same thing.
+    const pattern =
+      /(?:status === 403|refusal !== null|commandRefusal !== null)/g;
     for (const match of text.matchAll(pattern)) {
       const body = branchBody(text, match.index + match[0].length);
       if (body === null) continue;
