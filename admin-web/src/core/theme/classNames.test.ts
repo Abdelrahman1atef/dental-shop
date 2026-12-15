@@ -69,10 +69,16 @@ function classesIn(text: string): string[] {
  * label text. The receiving screen showed the consequence: eighteen buttons that read as captions, one of them
  * disabled with nothing saying why.
  *
- * The check is deliberately positive: the className has to contain one of the three literals. Judging whether an
- * expression "can" be empty is not decidable from source, and a guard that has to reason about the expression is the
- * thing this replaces. A conditional that offers a variant on every branch passes; a conditional that can offer none
- * does not. Extra tokens after the variant are fine, which is how a caller adds layout without inventing a treatment.
+ * The check is deliberately positive and deliberately literal: the `className` has to be a string literal that
+ * contains one of the three variant tokens. Judging whether an expression "can" be empty is not decidable from source,
+ * and a guard that has to reason about the expression is the thing this replaces.
+ *
+ * It fails closed. A conditional class - `className={busy ? "admin-button" : "admin-button-secondary"}` - offers a
+ * variant on both branches and still fails here, because the check reads a literal and there is none. That is the
+ * intended trade: a caller with a conditional writes both classes into one literal
+ * (`"admin-button-secondary"` and a second attribute, or a helper that returns one of the three), rather than the
+ * guard growing a judge. Extra tokens after the variant are fine, which is how a caller adds layout without inventing
+ * a treatment.
  *
  * It also covers the three `button-*` families the class test above cannot see, because that one only looks at
  * `admin-` names - and it is why `admin-button-primary` is deleted rather than given a rule: a fourth variant is a
