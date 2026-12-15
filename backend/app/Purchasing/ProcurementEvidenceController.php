@@ -294,6 +294,11 @@ final class ProcurementEvidenceController
             'po_owner_decision' => ['PERM-07'],
             'po_commitment' => ['PERM-06', 'PERM-07'],
             'receipt_source_document','qc_inspection_record','lot_hold_reason' => $this->f06EvidencePermissions($operation, $type),
+            // The handover document F05-API-009 requires, staged and read back by the admin who may dispatch. Without
+            // this arm the type reaches the `default` below and every upload of it answers 404, which is the state
+            // `test_every_declared_upload_type_reaches_authentication_not_the_default_refusal` exists to catch: a type
+            // in TYPES and not in this match is offered and then refused as though it were not a type at all.
+            'dispatch_handover' => ['PERM-F05-PICK-WRITE'],
             'landed_cost_document' => $operation === 'F14-API-034'
                 ? ['PERM-F07-LANDED-COST-WRITE'] : ['PERM-F07-LANDED-COST-READ'],
             default => abort(404),

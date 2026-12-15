@@ -107,21 +107,23 @@ final class F05PickGrantMySqlTest extends MySqlSuiteTestCase
 
     public function test_the_handover_evidence_type_is_offered_to_the_dispatch_grant_and_to_nobody_else(): void
     {
-        // A role carrying the staging operations and the pick write: the type is offered under all three. 036 is the
-        // content read, and its rule names F05-API-009 as a required parent, so the role has to hold that too, in the
-        // same role row: `currentPurchasingGrant` checks the operation and the parents against one role's codes.
+        // A role carrying the staging operations and the pick write: the type is offered to stage and to read back
+        // the staging metadata. It is not offered for the content read, because that read needs a parent binding this
+        // type does not have yet, and offering it would list a type the endpoint answers 404 for.
         $this->login(['PERM-F05-PICK-WRITE', 'F05-API-009', 'F14-API-034', 'F14-API-035', 'F14-API-036']);
         $granted = $this->exchange('GET', self::BASE.'/me')->assertOk();
-        foreach (['F14-API-034', 'F14-API-035', 'F14-API-036'] as $operation) {
+        foreach (['F14-API-034', 'F14-API-035'] as $operation) {
             self::assertContains('dispatch_handover',
                 $granted->json('data.purchasing_access.procurement_evidence_types.'.$operation), $operation);
         }
+        self::assertNotContains('dispatch_handover',
+            $granted->json('data.purchasing_access.procurement_evidence_types.F14-API-036'));
 
         // The same role without the pick write: the operations are held and the type is still withheld, which is the
         // widening this rule was written not to make. The role is the one thing that changed.
         $this->login(['F05-API-009', 'F14-API-034', 'F14-API-035', 'F14-API-036']);
         $without = $this->exchange('GET', self::BASE.'/me')->assertOk();
-        foreach (['F14-API-034', 'F14-API-035', 'F14-API-036'] as $operation) {
+        foreach (['F14-API-034', 'F14-API-035'] as $operation) {
             self::assertNotContains('dispatch_handover',
                 $without->json('data.purchasing_access.procurement_evidence_types.'.$operation), $operation);
         }

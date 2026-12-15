@@ -99,10 +99,12 @@ final class AdminIdentity
         // names F05-API-009 as a required parent, so reading a handover document needs the dispatch grant as well.
         // It sits here, after `lot_hold_reason`, because the projection reads this table in the order
         // PROCUREMENT_EVIDENCE_TYPES names and AdminSessionInventoryTest asserts the two orders agree.
+        // Staged and read back, and no content rule: reading the bytes (036) needs a parent binding, and a handover
+        // document's parent is the shipment that names it, which `parentReadOperation` and `boundParent` do not define
+        // yet. Offering 036 here would put a type in the session's read list that the endpoint answers 404 for.
         'dispatch_handover' => [
             ['F14-API-034', ['PERM-F05-PICK-WRITE'], []],
             ['F14-API-035', ['PERM-F05-PICK-WRITE'], []],
-            ['F14-API-036', ['PERM-F05-PICK-WRITE'], ['F05-API-009']],
         ],
     ];
 

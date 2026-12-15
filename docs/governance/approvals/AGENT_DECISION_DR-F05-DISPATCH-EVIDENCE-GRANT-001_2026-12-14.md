@@ -12,9 +12,14 @@ lands and can refuse it then.
 'dispatch_handover' => [
     ['F14-API-034', ['PERM-F05-PICK-WRITE'], []],
     ['F14-API-035', ['PERM-F05-PICK-WRITE'], []],
-    ['F14-API-036', ['PERM-F05-PICK-WRITE'], ['F05-API-009']],
 ],
 ```
+
+And `ProcurementEvidenceController::authorizeType` gains its arm, `'dispatch_handover' => ['PERM-F05-PICK-WRITE']`. A
+type in `TYPES` without an arm there falls to the `default => abort(404)`, which is what the first version of this
+change did: the session offered the type and every upload of it answered 404. An existing test,
+`test_every_declared_upload_type_reaches_authentication_not_the_default_refusal`, is exactly that guard, and it is what
+caught the omission.
 
 `admin-web/src/test/adminSessionInventory.json` is updated to match `AdminIdentity::sessionInventory()`.
 
@@ -29,10 +34,15 @@ last stage of the console had no evidence id to send and no way to make one: eve
 ## Who gains it, and what they gain
 
 Only an admin who holds `PERM-F05-PICK-WRITE`, which is the permission behind `F05-API-009` itself. What they can do
-that they could not do before is stage, read back and attach one document type: the handover paper for an order they
-were already permitted to hand over. They cannot dispatch an order they could not dispatch before, cannot read a
-handover document without `F05-API-009` as well (the content rule names it as a required parent), and gain no access to
-any other order, lot, price or supplier record.
+that they could not do before is stage and read back one document type: the handover paper for an order they were
+already permitted to hand over. They cannot dispatch an order they could not dispatch before and gain no access to any
+other order, lot, price or supplier record.
+
+The content read (`F14-API-036`) is deliberately not offered for this type. Reading the bytes needs a parent binding,
+and a handover document's parent is the shipment that names it, which `parentReadOperation` and `boundParent` do not
+define yet: they would fall to the quote-read default and a binding that does not exist. Offering it would put a type in
+the session's read list that the endpoint answers 404 for, which is the same mistake in the other direction. When a
+shipment parent binding is written, the 036 rule and the two controller arms go in together.
 
 The type is not offered to a session without that permission, and a session that lists it always has the permission:
 the projection computes each row from the caller's live role assignments under the same proof rule the command applies.
