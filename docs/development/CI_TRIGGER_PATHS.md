@@ -24,6 +24,8 @@ the reason below.
 | ci-mobile.yml | push | `main` | `customer-mobile/**`, `.github/workflows/ci-mobile.yml` |
 | ci-mobile.yml | pull_request | every branch | `customer-mobile/**`, `.github/workflows/ci-mobile.yml` |
 | e2e-purchase.yml | push | `main` | `backend/**`, `customer-web/**`, `.github/workflows/e2e-purchase.yml` |
+| e2e-admin.yml | push | `main` | `admin-web/**`, `.github/workflows/e2e-admin.yml` |
+| e2e-admin.yml | pull_request | every branch | `admin-web/**`, `backend/app/Settings/**`, `backend/routes/**`, `.github/workflows/e2e-admin.yml` |
 | e2e-purchase.yml | pull_request | every branch | every change |
 | local-start.yml | push | `main` | `scripts/**`, `.github/workflows/local-start.yml` |
 | local-start.yml | pull_request | every branch | `scripts/**`, `START_LOCAL.bat`, `compose.owner-preview.yml`, `backend/routes/console.php`, `backend/app/Catalog/PreviewCatalog.php`, `backend/app/Catalog/PreviewProductImage.php`, `.github/workflows/local-start.yml` |
