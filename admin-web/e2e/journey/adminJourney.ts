@@ -199,9 +199,19 @@ const STEPS: Record<StepName, (journey: Journey) => Promise<void>> = {
       .first();
     await expect(row).toBeVisible();
     await row.click();
+    // What the refusal means, not what a working screen would show: the detail read answers 409 for a shipment whose
+    // handover document its own handover never consumed, the panel says so in an alert, and the record is not drawn.
+    // Asserting the absence is the half that matters - a step that only checked the alert would pass on a screen that
+    // showed the alert and the detail article together, which is exactly the bug this refusal exists to prevent.
+    await expect(
+      page.getByRole("region", { name: "Shipments" }).getByRole("alert"),
+    ).toContainText(
+      "This shipment's handover document was not consumed by its own handover, so the record cannot be shown.",
+    );
+    await expect(row).toBeVisible();
     await expect(
       page.getByRole("article", { name: "Shipment detail" }),
-    ).toBeVisible();
+    ).toHaveCount(0);
   },
 };
 
