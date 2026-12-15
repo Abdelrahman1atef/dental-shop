@@ -12,10 +12,13 @@ import { ApiError, api } from "@/core/api/client";
 import { localization } from "@/core/localization";
 import { IdentityPanel } from "@/app/IdentityPanel";
 import { AdminSessionProvider } from "@/app/providers/AdminSessionProvider";
+import { SECTIONS } from "@/app/routes";
 import {
   identityApi,
   type AdminSession,
 } from "@/features/identity/identityApi";
+
+const IDENTITY = SECTIONS[0];
 
 vi.mock("@/features/identity/identityApi", () => ({
   identityApi: {
@@ -113,7 +116,7 @@ it("preserves enrollment on same-session polling and detached codes until acknow
   await act(async () => {
     render(
       <AdminSessionProvider>
-        <IdentityPanel />
+        <IdentityPanel section={IDENTITY} />
       </AdminSessionProvider>,
     );
   });
@@ -156,7 +159,7 @@ it("keeps a challenge across polling but clears it at expiry and discards a stal
   await act(async () => {
     render(
       <AdminSessionProvider>
-        <IdentityPanel />
+        <IdentityPanel section={IDENTITY} />
       </AdminSessionProvider>,
     );
   });
@@ -224,7 +227,7 @@ it.each(["network", "contract"] as const)(
     await act(async () => {
       render(
         <AdminSessionProvider>
-          <IdentityPanel />
+          <IdentityPanel section={IDENTITY} />
         </AdminSessionProvider>,
       );
     });
@@ -275,7 +278,7 @@ it.each(["mfa_expires_at", "fresh_mfa_expires_at"] as const)(
     await act(async () => {
       render(
         <AdminSessionProvider>
-          <IdentityPanel />
+          <IdentityPanel section={IDENTITY} />
         </AdminSessionProvider>,
       );
     });
@@ -351,7 +354,7 @@ it.each(["mfa expiry", "fresh MFA expiry", "page hiding"] as const)(
     await act(async () => {
       render(
         <AdminSessionProvider>
-          <IdentityPanel />
+          <IdentityPanel section={IDENTITY} />
         </AdminSessionProvider>,
       );
     });
@@ -456,7 +459,7 @@ it("keeps a newer operation busy when an invalidated older operation fails", asy
   await act(async () => {
     render(
       <AdminSessionProvider>
-        <IdentityPanel />
+        <IdentityPanel section={IDENTITY} />
       </AdminSessionProvider>,
     );
   });
@@ -506,7 +509,7 @@ it("recovers an unknown rotation using only its original key and a newly entered
   await act(async () => {
     render(
       <AdminSessionProvider>
-        <IdentityPanel />
+        <IdentityPanel section={IDENTITY} />
       </AdminSessionProvider>,
     );
   });
@@ -581,7 +584,7 @@ it.each(["cancelled", "late-success"] as const)(
     await act(async () => {
       render(
         <AdminSessionProvider>
-          <IdentityPanel />
+          <IdentityPanel section={IDENTITY} />
         </AdminSessionProvider>,
       );
     });
@@ -693,7 +696,7 @@ it("keeps an unknown rotation intent through MFA step-up without resubmitting it
   await act(async () => {
     render(
       <AdminSessionProvider>
-        <IdentityPanel />
+        <IdentityPanel section={IDENTITY} />
       </AdminSessionProvider>,
     );
   });
@@ -767,7 +770,7 @@ it.each([
     await act(async () => {
       render(
         <AdminSessionProvider>
-          <IdentityPanel />
+          <IdentityPanel section={IDENTITY} />
         </AdminSessionProvider>,
       );
     });

@@ -12,6 +12,10 @@ import App from "./App";
 import { AppProviders } from "@/app/providers/AppProviders";
 import { localization } from "@/core/localization";
 import { server } from "@/test/setup";
+import { MemoryRouter } from "react-router";
+import { SECTIONS } from "@/app/routes";
+
+const IDENTITY = SECTIONS[0];
 
 afterEach(cleanup);
 
@@ -39,7 +43,9 @@ it("starts in Arabic and switches to English with LTR layout", async () => {
   signedOut();
   render(
     <AppProviders>
-      <App />
+      <MemoryRouter>
+        <App section={IDENTITY} />
+      </MemoryRouter>
     </AppProviders>,
   );
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
@@ -56,23 +62,25 @@ it("starts in Arabic and switches to English with LTR layout", async () => {
 });
 
 it("offers only sidebar destinations this session can actually reach", async () => {
+  await localization.changeLanguage("en");
   signedOut();
   render(
     <AppProviders>
-      <App />
+      <MemoryRouter>
+        <App section={IDENTITY} />
+      </MemoryRouter>
     </AppProviders>,
   );
 
-  // Every item is an anchor into a section of the page. A signed-out session renders one of those sections, so the
-  // sidebar must offer one item: five dead links read as a broken console, and clicking one did nothing at all.
-  const links = screen.getAllByRole("link");
-  expect(links.map((link) => link.getAttribute("href"))).toEqual([
-    "#identity-workspace",
-  ]);
-  for (const link of links) {
-    const target = link.getAttribute("href")?.slice(1) ?? "";
-    expect(document.getElementById(target)).not.toBeNull();
-  }
+  // Every item is a route. A signed-out session can reach only the identity screen, so the sidebar offers one item:
+  // five dead links read as a broken console, and clicking one did nothing at all.
+  const nav = screen.getByRole("navigation", { name: /primary navigation/i });
+  expect(
+    within(nav)
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href")),
+  ).toEqual(["/"]);
+  expect(document.getElementById("identity-workspace")).not.toBeNull();
 });
 
 /** A signed-in, verified session with the catalog reads its panel needs and no purchasing grants. */
@@ -149,7 +157,9 @@ async function signedInConsole(session: unknown) {
   );
   render(
     <AppProviders>
-      <App />
+      <MemoryRouter>
+        <App section={IDENTITY} />
+      </MemoryRouter>
     </AppProviders>,
   );
   await screen.findByRole("region", { name: /admin identity/i });
@@ -164,17 +174,18 @@ async function signedInConsole(session: unknown) {
 }
 
 /**
- * Every item the sidebar offers must land somewhere. The signed-out case cannot catch this: there the sections are
- * simply absent, which is the state the defect cannot happen in.
+ * Every item the sidebar offers must be an address the router serves. The signed-out case alone cannot catch the old
+ * defect, because there the sections were simply absent; this asks the table itself, which is what the router builds
+ * from.
  */
-function expectEveryItemLands(nav: HTMLElement) {
+function expectEveryItemIsARoute(nav: HTMLElement) {
   const links = within(nav).getAllByRole("link");
   for (const link of links) {
-    const target = link.getAttribute("href")?.slice(1) ?? "";
+    const href = link.getAttribute("href") ?? "";
     expect(
-      document.getElementById(target),
-      link.textContent ?? "",
-    ).not.toBeNull();
+      SECTIONS.some((section) => section.path === href),
+      href,
+    ).toBe(true);
   }
   return links;
 }
@@ -182,9 +193,9 @@ function expectEveryItemLands(nav: HTMLElement) {
 it("keeps the sidebar and the page in agreement for a signed-in session", async () => {
   const nav = await signedInConsole(signedIn);
 
-  // Five items: identity, products, orders, storefront text, delivery areas. The sixth link on the page is the
-  // duplicate one-item nav inside the identity screen, which is deferred to routing and is not the sidebar.
-  expect(expectEveryItemLands(nav)).toHaveLength(5);
+  // The screens this session's grants open: identity, products, orders, picking, shipments, distributors, quotes,
+  // purchase orders, storefront text, delivery areas and tax.
+  expect(expectEveryItemIsARoute(nav)).toHaveLength(11);
 });
 
 it("does not offer the products screen to a session that cannot list a category or a SKU", async () => {
@@ -203,15 +214,261 @@ it("does not offer the products screen to a session that cannot list a category 
     within(nav)
       .getAllByRole("link")
       .map((link) => link.getAttribute("href")),
-  ).not.toContain("#catalog-drafts");
-  expect(expectEveryItemLands(nav)).toHaveLength(4);
+  ).not.toContain("/products");
+  expect(expectEveryItemIsARoute(nav)).toHaveLength(10);
+});
+
+it("renders the screen the address asks for, and no other", async () => {
+  await localization.changeLanguage("en");
+  const orders = SECTIONS.find((section) => section.id === "orders")!;
+  server.use(
+    http.get("*/api/v1/admin/me", () =>
+      HttpResponse.json({ status: true, message: "", data: signedIn }),
+    ),
+    http.all("*/api/v1/*", () =>
+      HttpResponse.json({ status: true, message: "", data: null }),
+    ),
+  );
+  render(
+    <AppProviders>
+      <MemoryRouter initialEntries={["/orders"]}>
+        <App section={orders} />
+      </MemoryRouter>
+    </AppProviders>,
+  );
+
+  // The order screen is on the page and the identity screen is not: one screen per address, which is what routing is
+  // for. Before this, every panel was stacked on one page.
+  await waitFor(() => expect(document.getElementById("orders")).not.toBeNull());
+  expect(document.getElementById("identity-workspace")).toBeNull();
+  expect(document.getElementById("catalog-drafts")).toBeNull();
+});
+
+/** Every grant the table reads, so each section's predicate is true for this session. */
+const allGrants = {
+  ...signedIn,
+  catalog_draft_access: {
+    read_operations: ["F02-API-007", "F02-API-011"],
+    write_operations: [],
+  },
+  purchasing_access: {
+    read_operations: [
+      "F05-API-010",
+      "F05-API-011",
+      "F06-API-001",
+      "F06-API-023",
+      "F07-API-001",
+      "F07-API-002",
+      "F07-API-009",
+      "F07-API-010",
+      "F10-API-008",
+    ],
+    write_operations: ["F07-API-003"],
+    receiving_access: {
+      read_operations: ["F06-API-025"],
+      write_operations: ["F06-API-006"],
+    },
+    count_access: { read_operations: ["F06-API-010"], write_operations: [] },
+    landed_cost_access: {
+      read_operations: ["F07-API-018"],
+      write_operations: [],
+    },
+    bundle_access: { read_operations: ["F10-API-008"], write_operations: [] },
+    reporting_access: {
+      read_operations: ["F11-API-005", "F11-API-007"],
+      write_operations: [],
+    },
+  },
+  owner_security_access: {
+    staff_onboarding: true,
+    staff_recovery: true,
+    staff_security_management: true,
+    security_review: true,
+    role_list: true,
+    staff_name_edit: true,
+  },
+};
+
+/** How each screen announces itself, so the table can be held to what is on the page. */
+const SCREEN: Record<string, () => HTMLElement | null> = {
+  "identity-workspace": () => document.getElementById("identity-workspace"),
+  "catalog-drafts": () => document.getElementById("catalog-drafts"),
+  orders: () => document.getElementById("orders"),
+  picking: () => screen.queryByRole("region", { name: "Picking" }),
+  shipments: () => screen.queryByRole("region", { name: "Shipments" }),
+  distributors: () =>
+    screen.queryByRole("region", { name: "Distributor records" }),
+  quotes: () =>
+    screen.queryByRole("region", { name: "Distributor quotations" }),
+  "purchase-orders": () =>
+    screen.queryByRole("region", { name: "Purchase orders" }),
+  receiving: () =>
+    screen.queryByRole("region", { name: "Receiving, QC & lots" }),
+  "stock-levels": () => document.getElementById("stock-levels"),
+  counts: () => screen.queryByRole("region", { name: "Stock counts" }),
+  "landed-costs": () => screen.queryByRole("region", { name: "Landed costs" }),
+  bundles: () => screen.queryByRole("region", { name: "Bundle drafts" }),
+  "storefront-text": () => document.getElementById("storefront-text"),
+  "delivery-coverage": () => document.getElementById("delivery-coverage"),
+  tax: () => screen.queryByRole("region", { name: "Tax setting" }),
+  audit: () => screen.queryByRole("region", { name: "Identity audit" }),
+  "security-review": () =>
+    screen.queryByRole("region", { name: "Daily security review" }),
+  "shipment-costs": () =>
+    screen.queryByRole("region", { name: "Shipment costs" }),
+  "operating-expenses": () =>
+    screen.queryByRole("region", { name: "Operating expenses" }),
+};
+
+/**
+ * The table is held to the screens, in both directions.
+ *
+ * `expectEveryItemIsARoute` checks addresses against the same array the sidebar is built from, so it agrees with
+ * itself; it cannot see a screen that is not there. This asks the page: every section whose predicate is true is on
+ * its own address, and every section a signed-out visitor cannot have is not.
+ */
+it("renders each screen on its own address, and only for a session that may see it", async () => {
+  await localization.changeLanguage("en");
+  server.use(
+    http.get("*/api/v1/admin/me", () =>
+      HttpResponse.json({ status: true, message: "", data: allGrants }),
+    ),
+    http.get("*/api/v1/admin/settings/storefront-text*", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: {
+          content: storedBlock,
+          defaults: storedBlock,
+          public_cache_seconds: 60,
+          refund_policy: { body: "", version: 1 },
+          payment_options: [],
+          popular: { mode: "auto", skus: [] },
+        },
+      }),
+    ),
+    http.get("*/api/v1/admin/delivery-coverage", () =>
+      HttpResponse.json({ status: true, message: "", data: { countries: [] } }),
+    ),
+    http.get("*/api/v1/admin/settings/tax", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: {
+          label: "VAT",
+          rate_percent: "14.00",
+          note: null,
+          recorded_manually: true,
+          version: 1,
+          updated_at: null,
+        },
+      }),
+    ),
+    http.all("*/api/v1/*", () =>
+      HttpResponse.json({ status: true, message: "", data: null }),
+    ),
+  );
+
+  for (const section of SECTIONS) {
+    const find = SCREEN[section.id];
+    expect(find, `no probe for ${section.id}`).toBeDefined();
+    expect(section.visible(allGrants as never), `${section.id} predicate`).toBe(
+      true,
+    );
+
+    const open = render(
+      <AppProviders>
+        <MemoryRouter initialEntries={[section.path]}>
+          <App section={section} />
+        </MemoryRouter>
+      </AppProviders>,
+    );
+    await waitFor(() => expect(find(), section.id).not.toBeNull());
+    open.unmount();
+    cleanup();
+  }
+
+  // The other direction: a section a signed-out visitor cannot have is not on the page. The four that need only a
+  // session are the exception, and they are asked for with no session at all.
+  for (const section of SECTIONS.filter((entry) => !entry.visible(null))) {
+    const find = SCREEN[section.id];
+    signedOut();
+    const closed = render(
+      <AppProviders>
+        <MemoryRouter initialEntries={[section.path]}>
+          <App section={section} />
+        </MemoryRouter>
+      </AppProviders>,
+    );
+    await screen.findByRole("textbox", { name: "Username" });
+    expect(
+      find(),
+      `${section.id} must not render without a session`,
+    ).toBeNull();
+    closed.unmount();
+    cleanup();
+  }
+
+  // The signed-out pass above cannot see the defect this table was written for. Every one of those screens is hidden
+  // by the session gate inside its own panel as well, so a table that hid a screen an active session could see would
+  // still pass it. This asks the harder direction: one grant short of `allGrants`, at the screen that grant opens.
+  // One grant short, and short by absence rather than by null: the client refuses a session whose reporting block is
+  // null and treats it as signed out, which would make this pass for the wrong reason.
+  const purchasing: Record<string, unknown> = {
+    ...allGrants.purchasing_access,
+  };
+  delete purchasing.reporting_access;
+  const withoutReporting = { ...allGrants, purchasing_access: purchasing };
+  server.use(
+    http.get("*/api/v1/admin/me", () =>
+      HttpResponse.json({ status: true, message: "", data: withoutReporting }),
+    ),
+  );
+
+  const costs = SECTIONS.find((section) => section.path === "/costs");
+  expect(costs, "no /costs section").toBeDefined();
+  expect(costs!.visible(withoutReporting as never), "costs predicate").toBe(
+    false,
+  );
+  const shut = render(
+    <AppProviders>
+      <MemoryRouter initialEntries={["/costs"]}>
+        <App section={costs!} />
+      </MemoryRouter>
+    </AppProviders>,
+  );
+  // The console itself has to be up before an absence means anything: the sidebar is what proves the session loaded.
+  await screen.findByRole("navigation", { name: "Primary navigation" });
+  expect(SCREEN["shipment-costs"](), "costs must not render").toBeNull();
+  shut.unmount();
+  cleanup();
+
+  // The same session, at a screen its predicates do open: the absence above is the missing grant and not a page that
+  // failed to load.
+  const picking = SECTIONS.find((section) => section.id === "picking");
+  expect(picking, "no picking section").toBeDefined();
+  expect(picking!.visible(withoutReporting as never), "picking predicate").toBe(
+    true,
+  );
+  const open = render(
+    <AppProviders>
+      <MemoryRouter initialEntries={[picking!.path]}>
+        <App section={picking!} />
+      </MemoryRouter>
+    </AppProviders>,
+  );
+  await waitFor(() => expect(SCREEN["picking"]()).not.toBeNull());
+  open.unmount();
+  cleanup();
 });
 
 it("renders the workspace without the build-time flag, and only asks a visitor to sign in", async () => {
   signedOut();
   render(
     <AppProviders>
-      <App />
+      <MemoryRouter>
+        <App section={IDENTITY} />
+      </MemoryRouter>
     </AppProviders>,
   );
 

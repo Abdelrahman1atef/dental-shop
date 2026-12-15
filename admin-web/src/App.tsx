@@ -3,8 +3,10 @@ import { useTranslation } from "react-i18next";
 import { AdminNav } from "@/app/AdminNav";
 import { IdentityPanel } from "@/app/IdentityPanel";
 import { useAdminSession } from "@/app/providers/AdminSessionContext";
+import type { ConsoleSection } from "@/app/routes";
 
-export default function App() {
+/** The shell. `section` is the screen the current address asks for, and it is the only screen the page renders. */
+export default function App({ section }: { section: ConsoleSection }) {
   const { t, i18n } = useTranslation();
   const { session } = useAdminSession();
   const language = i18n.resolvedLanguage ?? "ar";
@@ -70,7 +72,7 @@ export default function App() {
                 </p>
               </div>
             </header>
-            <IdentityPanel />
+            <IdentityPanel section={section} />
           </div>
         </main>
       </div>

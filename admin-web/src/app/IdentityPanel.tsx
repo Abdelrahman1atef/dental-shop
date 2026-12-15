@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useAdminSession } from "@/app/providers/AdminSessionContext";
+import type { ConsoleSection } from "@/app/routes";
 import { api, ApiError } from "@/core/api/client";
 import { identityApi } from "@/features/identity/identityApi";
 import type {
@@ -51,7 +52,9 @@ type PendingOutcome = {
 };
 type ExpiringValue = { value: string; expires: string };
 
-export function IdentityPanel() {
+export function IdentityPanel({ section }: { section: ConsoleSection }) {
+  // The identity screen is the index route; every other route renders one panel and nothing of this one.
+  const onIdentity = section.id === "identity-workspace";
   const { i18n } = useTranslation();
   const ar = i18n.resolvedLanguage !== "en";
   const t = (en: string, arabic: string) => (ar ? arabic : en);
@@ -559,21 +562,14 @@ export function IdentityPanel() {
   return (
     <section
       className="grid gap-5"
-      id="identity-workspace"
-      aria-label={t("Admin identity", "هوية الإدارة")}
+      // The identity screen's own anchor, and only on the identity screen: every other route's panel carries the id
+      // its own item points at, and two elements with one id is not a page anybody can link into.
+      id={onIdentity ? "identity-workspace" : undefined}
+      // Named only on the identity screen. Every other route used to announce itself inside a region called "Admin
+      // identity", which is a lie a screen reader read on every page; naming the wrapper after the screen instead
+      // would give two elements one name, because every panel already names itself.
+      aria-label={onIdentity ? t("Admin identity", "هوية الإدارة") : undefined}
     >
-      {session?.stage === "active" &&
-        session.mfa_verified &&
-        session.catalog_draft_access.read_operations.length > 0 && (
-          <nav
-            aria-label={t("Authorized workspace", "مساحة العمل المصرح بها")}
-            className="admin-nav"
-          >
-            <a className="admin-nav-item" href="#catalog-drafts">
-              {t("Catalog drafts", "مسودات الكتالوج")}
-            </a>
-          </nav>
-        )}
       {feedback && (
         <p role="alert" className="admin-notice">
           {feedback}
@@ -927,7 +923,8 @@ export function IdentityPanel() {
                   )}
                 </>,
               )}
-            {session.stage === "active" &&
+            {onIdentity &&
+              session.stage === "active" &&
               panel(
                 <>
                   <form
@@ -983,7 +980,8 @@ export function IdentityPanel() {
                   )}
                 </>,
               )}
-            {session.owner_security_access.staff_onboarding &&
+            {onIdentity &&
+              session.owner_security_access.staff_onboarding &&
               panel(
                 <>
                   <form
@@ -1044,7 +1042,8 @@ export function IdentityPanel() {
                   </ul>
                 </>,
               )}
-            {session.owner_security_access.role_list &&
+            {onIdentity &&
+              session.owner_security_access.role_list &&
               panel(
                 <>
                   <h3>{t("Roles", "الأدوار")}</h3>
@@ -1078,7 +1077,8 @@ export function IdentityPanel() {
                     ))}
                 </>,
               )}
-            {staff &&
+            {onIdentity &&
+              staff &&
               session.owner_security_access.staff_name_edit &&
               panel(
                 <form
@@ -1121,7 +1121,8 @@ export function IdentityPanel() {
                   {submit(t("Save display name", "حفظ الاسم الظاهر"))}
                 </form>,
               )}
-            {staff &&
+            {onIdentity &&
+              staff &&
               staff.row.status === "active" &&
               session.owner_security_access.staff_security_management &&
               panel(
@@ -1175,7 +1176,8 @@ export function IdentityPanel() {
                       )}
                     </>
                   )}
-                  {!staff.row.activation_pending &&
+                  {onIdentity &&
+                    !staff.row.activation_pending &&
                     session.owner_security_access.staff_recovery && (
                       <>
                         <form
@@ -1273,9 +1275,11 @@ export function IdentityPanel() {
                   </form>
                 </>,
               )}
-            {session.owner_security_access.staff_security_management &&
+            {section.id === "audit" &&
+              session.owner_security_access.staff_security_management &&
               panel(<AuditEventsPanel onAuthorizationFailure={refresh} />)}
-            {session.owner_security_access.security_review &&
+            {section.id === "security-review" &&
+              session.owner_security_access.security_review &&
               panel(<SecurityReviewPanel onAuthorizationFailure={refresh} />)}
             {session.stage === "active" &&
               session.mfa_verified &&
@@ -1302,93 +1306,106 @@ export function IdentityPanel() {
                   )}
                 </section>,
               )}
-            {session.stage === "active" && session.mfa_verified && (
-              <DraftCatalog
-                id="catalog-drafts"
-                access={session.catalog_draft_access}
-                freshProof={freshProof}
-                scope={`${session.user.id}:${session.session_context}`}
-                stockRead={
-                  session.purchasing_access.receiving_access?.read_operations.includes(
-                    "F06-API-025",
-                  ) ?? false
-                }
-                loadAvailability={availableBySku}
-                onAuthorizationFailure={refresh}
-              />
-            )}
-            {session.stage === "active" && session.mfa_verified && (
-              <OrdersPanel
-                owner={session.user.role_codes.includes("owner")}
-                pickingSeam={({ order, etag, onStarted }) => (
-                  <PickingSeam
-                    order={order}
-                    etag={etag}
-                    access={session.purchasing_access}
-                    onStarted={onStarted}
-                    onAuthorizationFailure={refresh}
-                  />
-                )}
-                dispatchSeam={({ order, etag, onDispatched }) => (
-                  <DispatchSeam
-                    order={order}
-                    etag={etag}
-                    access={session.purchasing_access}
-                    onDispatched={onDispatched}
-                    onAuthorizationFailure={refresh}
-                  />
-                )}
-                onAuthorizationFailure={refresh}
-              />
-            )}
-            {session.stage === "active" && session.mfa_verified && (
-              <PickingPanel
-                access={session.purchasing_access}
-                onAuthorizationFailure={refresh}
-              />
-            )}
-            {session.stage === "active" && session.mfa_verified && (
-              <ShipmentsPanel
-                access={session.purchasing_access}
-                onAuthorizationFailure={refresh}
-              />
-            )}
-            {session.stage === "active" &&
+            {section.id === "catalog-drafts" &&
+              session.stage === "active" &&
+              session.mfa_verified && (
+                <DraftCatalog
+                  id="catalog-drafts"
+                  access={session.catalog_draft_access}
+                  freshProof={freshProof}
+                  scope={`${session.user.id}:${session.session_context}`}
+                  stockRead={
+                    session.purchasing_access.receiving_access?.read_operations.includes(
+                      "F06-API-025",
+                    ) ?? false
+                  }
+                  loadAvailability={availableBySku}
+                  onAuthorizationFailure={refresh}
+                />
+              )}
+            {section.id === "orders" &&
+              session.stage === "active" &&
+              session.mfa_verified && (
+                <OrdersPanel
+                  owner={session.user.role_codes.includes("owner")}
+                  pickingSeam={({ order, etag, onStarted }) => (
+                    <PickingSeam
+                      order={order}
+                      etag={etag}
+                      access={session.purchasing_access}
+                      onStarted={onStarted}
+                      onAuthorizationFailure={refresh}
+                    />
+                  )}
+                  dispatchSeam={({ order, etag, onDispatched }) => (
+                    <DispatchSeam
+                      order={order}
+                      etag={etag}
+                      access={session.purchasing_access}
+                      onDispatched={onDispatched}
+                      onAuthorizationFailure={refresh}
+                    />
+                  )}
+                  onAuthorizationFailure={refresh}
+                />
+              )}
+            {section.id === "picking" &&
+              session.stage === "active" &&
+              session.mfa_verified && (
+                <PickingPanel
+                  access={session.purchasing_access}
+                  onAuthorizationFailure={refresh}
+                />
+              )}
+            {section.id === "shipments" &&
+              session.stage === "active" &&
+              session.mfa_verified && (
+                <ShipmentsPanel
+                  access={session.purchasing_access}
+                  onAuthorizationFailure={refresh}
+                />
+              )}
+            {section.id === "shipment-costs" &&
+              session.stage === "active" &&
               session.mfa_verified &&
               session.purchasing_access.reporting_access && (
-                <>
-                  <ShipmentCostsPanel
-                    access={session.purchasing_access.reporting_access}
-                    onAuthorizationFailure={refresh}
-                  />
-                  <OperatingExpensesPanel
-                    access={session.purchasing_access.reporting_access}
-                    onAuthorizationFailure={refresh}
-                  />
-                </>
+                <ShipmentCostsPanel
+                  access={session.purchasing_access.reporting_access}
+                  onAuthorizationFailure={refresh}
+                />
               )}
-            {session.stage === "active" && (
+            {section.id === "operating-expenses" &&
+              session.stage === "active" &&
+              session.mfa_verified &&
+              session.purchasing_access.reporting_access && (
+                <OperatingExpensesPanel
+                  access={session.purchasing_access.reporting_access}
+                  onAuthorizationFailure={refresh}
+                />
+              )}
+            {section.id === "distributors" && session.stage === "active" && (
               <DistributorPanel
                 access={session.purchasing_access}
                 scope={`${session.user.id}:${session.session_context}`}
                 onAuthorizationFailure={refresh}
               />
             )}
-            {session.stage === "active" && (
+            {section.id === "quotes" && session.stage === "active" && (
               <DistributorQuotePanel
                 access={session.purchasing_access}
                 scope={`${session.user.id}:${session.session_context}`}
                 onAuthorizationFailure={refresh}
               />
             )}
-            {session.stage === "active" && (
+            {section.id === "purchase-orders" && session.stage === "active" && (
               <PurchaseOrderPanel
                 access={session.purchasing_access}
                 scope={`${session.user.id}:${session.session_context}`}
                 onAuthorizationFailure={refresh}
               />
             )}
-            {session.stage === "active" &&
+            {section.id === "receiving" &&
+              session.stage === "active" &&
               session.purchasing_access.receiving_access && (
                 <ReceivingPanel
                   access={{
@@ -1407,7 +1424,8 @@ export function IdentityPanel() {
                   onAuthorizationFailure={refresh}
                 />
               )}
-            {session.stage === "active" &&
+            {section.id === "stock-levels" &&
+              session.stage === "active" &&
               session.purchasing_access.receiving_access &&
               session.purchasing_access.receiving_access.read_operations.includes(
                 "F06-API-025",
@@ -1421,7 +1439,8 @@ export function IdentityPanel() {
                   onAuthorizationFailure={refresh}
                 />
               )}
-            {session.stage === "active" &&
+            {section.id === "counts" &&
+              session.stage === "active" &&
               session.purchasing_access.count_access &&
               (session.purchasing_access.count_access.read_operations.length >
                 0 ||
@@ -1438,7 +1457,8 @@ export function IdentityPanel() {
                   onAuthorizationFailure={refresh}
                 />
               )}
-            {session.stage === "active" &&
+            {section.id === "landed-costs" &&
+              session.stage === "active" &&
               session.purchasing_access.landed_cost_access &&
               (session.purchasing_access.landed_cost_access.read_operations
                 .length > 0 ||
@@ -1456,7 +1476,8 @@ export function IdentityPanel() {
                   onAuthorizationFailure={refresh}
                 />
               )}
-            {session.stage === "active" &&
+            {section.id === "bundles" &&
+              session.stage === "active" &&
               session.purchasing_access.bundle_access &&
               (session.purchasing_access.bundle_access.read_operations.length >
                 0 ||
@@ -1472,14 +1493,20 @@ export function IdentityPanel() {
                   onAuthorizationFailure={refresh}
                 />
               )}
-            {/* The owner's own settings: the words the customer reads, and the
-                places he delivers to. Both are reachable from the sidebar. */}
-            <StorefrontContentPanel
-              transport={storefrontContentTransport}
-              onAuthorizationFailure={refresh}
-            />
-            <DeliveryCoveragePanel onAuthorizationFailure={refresh} />
-            <TaxSettingPanel onAuthorizationFailure={refresh} />
+            {/* The owner's own settings: the words the customer reads, the places he delivers to, and the tax he
+                charges. Each is its own screen. */}
+            {section.id === "storefront-text" && (
+              <StorefrontContentPanel
+                transport={storefrontContentTransport}
+                onAuthorizationFailure={refresh}
+              />
+            )}
+            {section.id === "delivery-coverage" && (
+              <DeliveryCoveragePanel onAuthorizationFailure={refresh} />
+            )}
+            {section.id === "tax" && (
+              <TaxSettingPanel onAuthorizationFailure={refresh} />
+            )}
           </>
         )}
       </fieldset>
