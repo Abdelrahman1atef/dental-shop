@@ -43,7 +43,9 @@ SKIP = {"vendor", "node_modules", ".git", "storage", "bootstrap/cache"}
 OPERAND = r"(?:\(string\)\s*)?\$[A-Za-z_][A-Za-z0-9_]*(?:->[A-Za-z_][A-Za-z0-9_]*)*->document_type"
 COMPARE_LEFT = re.compile(rf"({OPERAND})\s*(?:===|!==)\s*'([a-z_]+)'")
 COMPARE_RIGHT = re.compile(rf"'([a-z_]+)'\s*(?:===|!==)\s*({OPERAND})")
-SQL_PREDICATE = re.compile(r"->where\(\s*'([A-Za-z_.]*document_type)'\s*,\s*'([a-z_]+)'")
+SQL_WHERE = re.compile(r"->where\(\s*'([A-Za-z_.]*document_type)'\s*,\s*'([a-z_]+)'")
+SQL_WHERE_IN = re.compile(r"->whereIn\(\s*'([A-Za-z_.]*document_type)'\s*,\s*\[([^\]]*)\]")
+INSERT = re.compile(r"'([A-Za-z_.]*document_type)'\s*=>\s*'([a-z_]+)'")
 
 CONSTANT = re.compile(r"const\s+([A-Z][A-Z0-9_]*)\s*=\s*'([a-z_]+)'")
 
@@ -78,7 +80,15 @@ def declared_from_block(text: str, opening: str, constants: dict[str, str]) -> s
     return values
 
 
-def declared_types(root: Path) -> set[str]:
+def declared(root: Path) -> tuple[set[str], dict[str, str]]:
+    """Every declared type, and the constant that holds each one.
+
+    A type is declared if a list carries it or if AdminIdentity names it in a constant. The two are not the
+    same set: `catalog_product_evidence` and `cod_collection_receipt` have constants and appear in neither
+    list, because neither belongs in a procurement picker. Reading only the lists would tell a reader of one
+    of those comparisons to add it to both lists, which is the wrong repair for exactly the two types that
+    must stay out of them.
+    """
     identity = (root / "backend/app/Identity/AdminIdentity.php").read_text(encoding="utf-8")
     controller = (root / "backend/app/Purchasing/ProcurementEvidenceController.php").read_text(
         encoding="utf-8"
@@ -86,52 +96,63 @@ def declared_types(root: Path) -> set[str]:
     constants = constant_values(identity)
     offered = declared_from_block(identity, "PROCUREMENT_EVIDENCE_TYPES = [", constants)
     accepted = declared_from_block(controller, "TYPES = [", constants)
-    return offered | accepted
+    return offered | accepted | set(constants.values()), {value: name for name, value in constants.items()}
 
 
-def compared_literals(line: str) -> list[str]:
-    """One description per comparison on this line, with the literal it names left for the caller."""
-    out = [f"compares document_type to '{m[1]}'" for m in COMPARE_LEFT.findall(line)]
-    out += [f"compares document_type to '{m[0]}'" for m in COMPARE_RIGHT.findall(line)]
-    out += [f"filters {column} by '{literal}'" for column, literal in SQL_PREDICATE.findall(line)]
-    return out
+def declared_types(root: Path) -> set[str]:
+    return declared(root)[0]
 
 
-def literals_in(line: str) -> list[str]:
-    out = [m[1] for m in COMPARE_LEFT.findall(line)]
-    out += [m[0] for m in COMPARE_RIGHT.findall(line)]
-    out += [literal for _, literal in SQL_PREDICATE.findall(line)]
-    return out
+def sites(text: str) -> list[tuple[int, str, str]]:
+    """Every comparison site in one file: the line it starts on, how to describe it, the literal it names.
+
+    Matched over the whole text rather than line by line, because a comparison can be split across two lines
+    and a line-by-line search reads that as two unrelated lines.
+    """
+    out: list[tuple[int, str, str]] = []
+
+    def line_of(position: int) -> int:
+        return text.count("\n", 0, position) + 1
+
+    for match in COMPARE_LEFT.finditer(text):
+        out.append((line_of(match.start()), f"compares document_type to '{match.group(2)}'", match.group(2)))
+    for match in COMPARE_RIGHT.finditer(text):
+        out.append((line_of(match.start()), f"compares document_type to '{match.group(1)}'", match.group(1)))
+    for match in SQL_WHERE.finditer(text):
+        out.append((line_of(match.start()), f"filters {match.group(1)} by '{match.group(2)}'", match.group(2)))
+    for match in SQL_WHERE_IN.finditer(text):
+        for literal in re.findall(r"'([a-z_]+)'", match.group(2)):
+            out.append((line_of(match.start()), f"filters {match.group(1)} by '{literal}'", literal))
+    for match in INSERT.finditer(text):
+        out.append((line_of(match.start()), f"writes document_type '{match.group(2)}'", match.group(2)))
+    return sorted(out)
 
 
 def findings_in(text: str, declared: set[str], name: str) -> list[str]:
-    """The literal names a type no declared list carries."""
-    out = []
-    for number, line in enumerate(text.splitlines(), start=1):
-        for phrase, literal in zip(compared_literals(line), literals_in(line)):
-            if literal not in declared:
-                out.append(f"{name}:{number} {phrase}")
-    return out
+    """The literal names a type nothing declares: no list carries it and no constant holds it."""
+    return [f"{name}:{line} {phrase}" for line, phrase, literal in sites(text) if literal not in declared]
 
 
-def copied_findings_in(text: str, declared: set[str], name: str) -> list[str]:
-    """The literal names a declared type, copied instead of read from its constant."""
+def copied_findings_in(
+    text: str, declared: set[str], name: str, names: dict[str, str] | None = None
+) -> list[str]:
+    """The literal names a declared type, copied instead of read from the constant that holds it."""
     out = []
-    for number, line in enumerate(text.splitlines(), start=1):
-        for phrase, literal in zip(compared_literals(line), literals_in(line)):
-            if literal in declared:
-                out.append(f"{name}:{number} {phrase} as a literal, which copies the declared value")
+    for line, phrase, literal in sites(text):
+        if literal in declared:
+            advice = f"AdminIdentity::{names[literal]}" if names and literal in names else "the AdminIdentity constant"
+            out.append(f"{name}:{line} {phrase} as a literal, which copies the declared value; read {advice} instead")
     return out
 
 
 def check(root: Path) -> list[str]:
-    declared = declared_types(root)
+    values, names = declared(root)
     out: list[str] = []
     for path in php_files(root):
         relative = path.relative_to(root).as_posix()
         text = path.read_text(encoding="utf-8")
-        out.extend(f"EVIDENCE-TYPE-001 {line}" for line in findings_in(text, declared, relative))
-        out.extend(f"EVIDENCE-TYPE-002 {line}" for line in copied_findings_in(text, declared, relative))
+        out.extend(f"EVIDENCE-TYPE-001 {line}" for line in findings_in(text, values, relative))
+        out.extend(f"EVIDENCE-TYPE-002 {line}" for line in copied_findings_in(text, values, relative, names))
     return out
 
 
@@ -146,7 +167,7 @@ def main() -> int:
     for line in undeclared:
         print(f"{line}, which is not in PROCUREMENT_EVIDENCE_TYPES or TYPES")
     for line in copied:
-        print(f"{line}; read the AdminIdentity constant instead")
+        print(line)
     if undeclared:
         print(
             f"\n{len(undeclared)} document-type literal(s) name a type no declared list carries. "

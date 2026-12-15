@@ -534,6 +534,10 @@ final class PickCommandService
             'released_qty' => DB::raw('released_qty - '.$quantity),
             'reserved_qty' => DB::raw('reserved_qty - '.$quantity),
             'version' => DB::raw('version + 1'), 'updated_at' => now()]);
+        // The movement kind is a literal on purpose, and it is the one document-type-shaped literal left in
+        // backend/app. `movement_type` is its own vocabulary, not the document types: `reservation_held` in the
+        // F06 design, `count_adjustment` in CountCommandService, `receipt` and `block` in the client. Naming it
+        // with AdminIdentity::DISPATCH_HANDOVER would make a document-type rename silently rename a movement kind.
         DB::table('stock_movements')->insert(['created_at' => now(), 'lot_id' => $reservation->lot_id,
             'sku_id' => $reservation->sku_id, 'movement_type' => 'dispatch_handover', 'released_delta' => -$quantity,
             'quarantine_delta' => 0, 'blocked_delta' => 0, 'source_type' => 'shipment', 'source_id' => $shipmentId,
