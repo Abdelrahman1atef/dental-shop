@@ -114,20 +114,21 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
 
                 return (string) $id;
             };
-            $lot = static function (string $skuId, string $code, bool $blocked, array $quantities): void {
-                DB::table('lots')->insert(['created_at' => now(), 'updated_at' => now(), 'sku_id' => $skuId,
-                    'internal_code' => $code, 'blocked' => $blocked ? 1 : 0, 'version' => 1]);
-                $lotId = (string) DB::table('lots')->where('internal_code', $code)->value('id');
+            // The lot id is explicit for the same reason the SKU id is: a stock count line names it, and the count's
+            // body carries `lot_id`, so a generated one would put a run-time value in the committed file.
+            $lot = static function (int $id, string $skuId, string $code, bool $blocked, array $quantities): void {
+                DB::table('lots')->insert(['id' => $id, 'created_at' => now(), 'updated_at' => now(),
+                    'sku_id' => $skuId, 'internal_code' => $code, 'blocked' => $blocked ? 1 : 0, 'version' => 1]);
                 DB::table('stock_balances')->insert(['created_at' => now(), 'updated_at' => now(),
-                    'lot_id' => $lotId, 'sku_id' => $skuId, 'version' => 1] + $quantities);
+                    'lot_id' => $id, 'sku_id' => $skuId, 'version' => 1] + $quantities);
             };
             // BETA is inserted first, so the page's order by `sku_code` rather than by id is what the fixture pins.
-            $lot($sku(1, 'READINV-BETA', '01JQZ8N4R2BBBB0000000000BB'), 'READINV-BETA-L1', false,
+            $lot(1, $sku(1, 'READINV-BETA', '01JQZ8N4R2BBBB0000000000BB'), 'READINV-BETA-L1', false,
                 ['released_qty' => 0, 'quarantine_qty' => 7, 'blocked_qty' => 0, 'reserved_qty' => 0]);
             $alpha = $sku(2, 'READINV-ALPHA', '01JQZ8N4R2AAAA0000000000AA');
-            $lot($alpha, 'READINV-ALPHA-L1', false,
+            $lot(2, $alpha, 'READINV-ALPHA-L1', false,
                 ['released_qty' => 10, 'quarantine_qty' => 2, 'blocked_qty' => 0, 'reserved_qty' => 4]);
-            $lot($alpha, 'READINV-ALPHA-L2', true,
+            $lot(3, $alpha, 'READINV-ALPHA-L2', true,
                 ['released_qty' => 5, 'quarantine_qty' => 0, 'blocked_qty' => 3, 'reserved_qty' => 0]);
 
             // `search` narrows the page to these two SKUs, so the fixture does not depend on what else the database
@@ -219,6 +220,51 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
                 $orderDetail[] = $this->exchange('GET', self::BASE.'/orders/'.$orderId)->assertOk()->json('data');
             }
 
+            // The stock counts read, and the key comparison done by hand before pinning it: `CountProjection::summary()`
+            // sends id, reference, counted_by, started_at, completed_at, status, version and items, which is exactly the
+            // eight keys the panel's `count` schema declares, and `detail()` adds the seven `countLine` declares. No
+            // undeclared field, unlike the orders shape (#293).
+            //
+            // `counted_by` is a foreign key into `admin_users`, and it appears in the body, so the user it names is
+            // inserted at an explicit id rather than being the owner the reads sign in as: the owner's id is generated
+            // and would put a run-time value in the committed file.
+            DB::table('admin_users')->insert(['id' => 424242, 'username' => 'read-inventory-counter',
+                'display_name' => 'Synthetic Count Counter', 'password_hash' => password_hash('synthetic', PASSWORD_ARGON2ID),
+                'status' => 'active', 'version' => 1, 'auth_version' => 1, 'mfa_initialized_at' => null,
+                'created_at' => $at, 'updated_at' => $at]);
+            // Two counts, one legal state each: an `open` one that has not been completed, whose single line has no
+            // recount; and a `closed` one, whose completion moment is set because the table's own CHECK requires it,
+            // with two lines, one of which carries a recount and one on a blocked bucket.
+            DB::table('stock_counts')->insert(['id' => 1, 'created_at' => $at, 'updated_at' => $at,
+                'reference' => 'READCNT-A', 'counted_by' => 424242, 'started_at' => '2026-12-13 08:00:00.000000',
+                'completed_at' => null, 'status' => 'open', 'version' => 1]);
+            DB::table('stock_counts')->insert(['id' => 2, 'created_at' => $at, 'updated_at' => $at,
+                'reference' => 'READCNT-B', 'counted_by' => 424242, 'started_at' => '2026-12-13 09:00:00.000000',
+                'completed_at' => '2026-12-13 10:00:00.000000', 'status' => 'closed', 'version' => 3]);
+            DB::table('stock_count_lines')->insert(['id' => 1, 'created_at' => $at, 'stock_count_id' => 1,
+                'lot_id' => 1, 'bucket' => 'released', 'system_qty' => 7, 'counted_qty' => 6,
+                'recount_qty' => null, 'balance_version' => 1]);
+            DB::table('stock_count_lines')->insert(['id' => 2, 'created_at' => $at, 'stock_count_id' => 2,
+                'lot_id' => 2, 'bucket' => 'released', 'system_qty' => 10, 'counted_qty' => 8,
+                'recount_qty' => 8, 'balance_version' => 1]);
+            DB::table('stock_count_lines')->insert(['id' => 3, 'created_at' => $at, 'stock_count_id' => 2,
+                'lot_id' => 3, 'bucket' => 'blocked', 'system_qty' => 3, 'counted_qty' => 3,
+                'recount_qty' => null, 'balance_version' => 1]);
+
+            // `stock_counts` holds nothing but these two rows: no migration seeds one and every other test in the suite
+            // rolls back, so the list needs no narrowing filter. Its `orderBy` is the read's own, and the fixture
+            // carries whatever order it answers.
+            // The count reads are not owner-only: `authorize()` narrows an owner to `OWNER_INVENTORY_READ`, which
+            // names F06-API-001, 002, 003 and 025 and not the count operations, so an owner is refused here. A staff
+            // account holding the count read code and the two operation codes is who the endpoint is for.
+            $this->staff(['PERM-10', 'PERM-F06-COUNT-READ', 'F06-API-010', 'F06-API-011']);
+            $counts = $this->exchange('GET', self::BASE.'/stock-counts?per_page=10')->assertOk()->json('data');
+            self::assertIsArray($counts, 'The stock counts list did not answer the data array this shape is.');
+            $countDetail = [];
+            foreach ([1, 2] as $countId) {
+                $countDetail[] = $this->exchange('GET', self::BASE.'/stock-counts/'.$countId)->assertOk()->json('data');
+            }
+
             $inventory = [
                 'tax_setting' => [TaxSettingProjection::row($tax)],
                 'storefront_text' => [$withOptions, $withoutOptions],
@@ -226,6 +272,8 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
                 'stock' => $stock,
                 'admin_orders' => $orders,
                 'admin_orders_detail' => $orderDetail,
+                'stock_counts' => $counts,
+                'stock_count_detail' => $countDetail,
             ];
             $generated = json_encode($inventory, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n";
             $path = base_path('../admin-web/src/test/adminReadInventorySeeded.json');
@@ -258,6 +306,41 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
         app(AdminIdentity::class)->bootstrap($username, 'Synthetic Read Inventory Owner', self::PASSWORD);
         $staffId = (string) DB::table('admin_users')->where('username', $username)->value('id');
         DB::table('admin_users')->where('id', $staffId)->update(['mfa_initialized_at' => $now, 'updated_at' => $now]);
+        $secret = random_bytes(20);
+        DB::table('auth_factors')->insert(['admin_user_id' => $staffId, 'factor_type' => 'totp',
+            'enrollment_state' => 'active', 'secret_ciphertext' => Crypt::encryptString(base64_encode($secret)),
+            'last_accepted_step' => intdiv($now->timestamp, 30) - 1, 'verified_at' => $now,
+            'created_at' => $now, 'updated_at' => $now]);
+        $this->cookies = [];
+        $this->exchange('GET', '/sanctum/admin/csrf-cookie')->assertNoContent();
+        $this->exchange('POST', self::BASE.'/auth/login', ['username' => $username, 'password' => self::PASSWORD])->assertOk();
+        $challenge = $this->exchange('POST', self::BASE.'/auth/mfa/challenges')->assertOk()->json('data.challenge_id');
+        $this->exchange('POST', self::BASE.'/auth/mfa/challenges/'.$challenge.'/verify',
+            ['proof' => AdminIdentity::totpForStep($secret, intdiv(now()->timestamp, 30))])->assertOk();
+    }
+
+    /**
+     * A staff account holding the given permission codes, signed in with MFA.
+     *
+     * The count reads are reachable by a role carrying `PERM-F06-COUNT-READ` and the operation code, and not by the
+     * owner, whose F06 grants are the inventory reads only. The account is a fresh row each time, so nothing it writes
+     * outlives the test's transaction.
+     *
+     * @param  list<string>  $permissions
+     */
+    private function staff(array $permissions): void
+    {
+        $now = now();
+        $username = 'read-inventory-staff-'.Str::lower(Str::random(8));
+        $staffId = (string) DB::table('admin_users')->insertGetId(['username' => $username,
+            'display_name' => 'Synthetic Read Inventory Staff', 'password_hash' => password_hash(self::PASSWORD, PASSWORD_ARGON2ID),
+            'status' => 'active', 'version' => 1, 'auth_version' => 1, 'mfa_initialized_at' => $now,
+            'created_at' => $now, 'updated_at' => $now]);
+        $roleId = (string) DB::table('admin_roles')->insertGetId(['code' => 'fixture-read-inventory-'.Str::lower(Str::random(6)),
+            'name' => 'Synthetic Read Inventory Staff', 'permission_codes' => json_encode(array_values(array_unique($permissions)), JSON_THROW_ON_ERROR),
+            'version' => 1, 'created_at' => $now, 'updated_at' => $now]);
+        DB::table('admin_role_assignments')->insert(['admin_user_id' => $staffId, 'role_id' => $roleId,
+            'assigned_by' => $staffId, 'assigned_at' => $now, 'created_at' => $now, 'updated_at' => $now]);
         $secret = random_bytes(20);
         DB::table('auth_factors')->insert(['admin_user_id' => $staffId, 'factor_type' => 'totp',
             'enrollment_state' => 'active', 'secret_ciphertext' => Crypt::encryptString(base64_encode($secret)),

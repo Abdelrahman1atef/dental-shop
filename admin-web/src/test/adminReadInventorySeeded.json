@@ -556,5 +556,78 @@
                 "status": "packed"
             }
         }
+    ],
+    "stock_counts": [
+        {
+            "id": "2",
+            "reference": "READCNT-B",
+            "counted_by": "424242",
+            "started_at": "2026-12-13T09:00:00.000000Z",
+            "completed_at": "2026-12-13T10:00:00.000000Z",
+            "status": "closed",
+            "version": 3,
+            "items": []
+        },
+        {
+            "id": "1",
+            "reference": "READCNT-A",
+            "counted_by": "424242",
+            "started_at": "2026-12-13T08:00:00.000000Z",
+            "completed_at": null,
+            "status": "open",
+            "version": 1,
+            "items": []
+        }
+    ],
+    "stock_count_detail": [
+        {
+            "id": "1",
+            "reference": "READCNT-A",
+            "counted_by": "424242",
+            "started_at": "2026-12-13T08:00:00.000000Z",
+            "completed_at": null,
+            "status": "open",
+            "version": 1,
+            "items": [
+                {
+                    "id": "1",
+                    "lot_id": "1",
+                    "bucket": "released",
+                    "system_qty": 7,
+                    "counted_qty": 6,
+                    "recount_qty": null,
+                    "balance_version": 1
+                }
+            ]
+        },
+        {
+            "id": "2",
+            "reference": "READCNT-B",
+            "counted_by": "424242",
+            "started_at": "2026-12-13T09:00:00.000000Z",
+            "completed_at": "2026-12-13T10:00:00.000000Z",
+            "status": "closed",
+            "version": 3,
+            "items": [
+                {
+                    "id": "2",
+                    "lot_id": "2",
+                    "bucket": "released",
+                    "system_qty": 10,
+                    "counted_qty": 8,
+                    "recount_qty": 8,
+                    "balance_version": 1
+                },
+                {
+                    "id": "3",
+                    "lot_id": "3",
+                    "bucket": "blocked",
+                    "system_qty": 3,
+                    "counted_qty": 3,
+                    "recount_qty": null,
+                    "balance_version": 1
+                }
+            ]
+        }
     ]
 }
