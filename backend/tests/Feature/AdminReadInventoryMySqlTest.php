@@ -2,10 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Identity\AdminIdentity;
 use App\Settings\DeliveryCoverageProjection;
 use App\Settings\StorefrontTextProjection;
 use App\Settings\TaxSettingProjection;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use Tests\MySqlSuiteTestCase;
 
 /**
@@ -21,9 +25,21 @@ use Tests\MySqlSuiteTestCase;
  * The bodies are the seeded ones, not rows written for the test, because the defects this inventory exists to catch
  * came from a seed: the tax setting ships with an empty label on purpose, and a fixture built from a freshly written
  * row would have carried a filled one and passed.
+ *
+ * The stock read is the exception, and it is here for the reason the settings shapes are not enough: its body comes
+ * from a query rather than from one row, so it is the shape that covers the page that feeds the projection. The seed
+ * ships no stock, so its rows are built here, and the read is pinned through the endpoint rather than through the
+ * projection because the page query lives in the controller.
  */
 final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
 {
+    private const BASE = '/api/v1/admin';
+
+    private const PASSWORD = 'Synthetic read inventory phrase 2026';
+
+    /** @var array<string, string> */
+    private array $cookies = [];
+
     public function test_the_seeded_read_shapes_are_the_committed_inventory(): void
     {
         if (getenv('DENTAL_MYSQL_TEST') !== '1') {
@@ -71,10 +87,46 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
             DB::table('delivery_countries')->delete();
             $emptyCoverage = ['countries' => DeliveryCoverageProjection::tree()];
 
+            // The stock read is the one shape here whose body comes from the query rather than from a single row: the
+            // page is the distinct SKUs that have a lot, and the projection sums each SKU's lots. The two rows below
+            // are legal but unusual shapes a fixture of one happy SKU would miss: a SKU whose second lot is blocked,
+            // so its quantities are still summed and its available is zero while its physical is not, and a SKU whose
+            // whole receipt is still quarantined, so its available is zero while its physical is seven.
+            $categoryId = (string) DB::table('categories')->insertGetId(['name_ar' => 'فئة',
+                'name_en' => 'Read inventory', 'active' => 1, 'version' => 1, 'created_at' => now(), 'updated_at' => now()]);
+            $sku = static function (string $code) use ($categoryId): string {
+                return (string) DB::table('skus')->insertGetId(['sku_code' => $code,
+                    'public_id' => strtoupper(Str::random(26)), 'category_id' => $categoryId,
+                    'name_ar' => 'منتج', 'name_en' => 'Product', 'pack_variant' => 'box',
+                    'tracking_mode' => 'batch', 'expiry_required' => 1, 'created_at' => now(), 'updated_at' => now()]);
+            };
+            $lot = static function (string $skuId, string $code, bool $blocked, array $quantities): void {
+                $lotId = (string) DB::table('lots')->insertGetId(['created_at' => now(), 'updated_at' => now(),
+                    'sku_id' => $skuId, 'internal_code' => $code, 'blocked' => $blocked ? 1 : 0, 'version' => 1]);
+                DB::table('stock_balances')->insert(['created_at' => now(), 'updated_at' => now(),
+                    'lot_id' => $lotId, 'sku_id' => $skuId, 'version' => 1] + $quantities);
+            };
+            // BETA is inserted first, so the page's order by `sku_code` rather than by id is what the fixture pins.
+            $lot($sku('READINV-BETA'), 'READINV-BETA-L1', false,
+                ['released_qty' => 0, 'quarantine_qty' => 7, 'blocked_qty' => 0, 'reserved_qty' => 0]);
+            $alpha = $sku('READINV-ALPHA');
+            $lot($alpha, 'READINV-ALPHA-L1', false,
+                ['released_qty' => 10, 'quarantine_qty' => 2, 'blocked_qty' => 0, 'reserved_qty' => 4]);
+            $lot($alpha, 'READINV-ALPHA-L2', true,
+                ['released_qty' => 5, 'quarantine_qty' => 0, 'blocked_qty' => 3, 'reserved_qty' => 0]);
+
+            // `search` narrows the page to these two SKUs, so the fixture does not depend on what else the database
+            // holds, and `per_page` keeps the page from changing shape if the default ever moves.
+            $this->owner();
+            $stock = $this->exchange('GET', self::BASE.'/inventory/stock?search=READINV&per_page=10')
+                ->assertOk()->json('data');
+            self::assertIsArray($stock, 'The stock read did not answer the data array this shape is.');
+
             $inventory = [
                 'tax_setting' => [TaxSettingProjection::row($tax)],
                 'storefront_text' => [$withOptions, $withoutOptions],
                 'delivery_coverage' => [$shippedCoverage, $closedCoverage, $emptyCoverage],
+                'stock' => $stock,
             ];
             $generated = json_encode($inventory, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n";
             $path = base_path('../admin-web/src/test/adminReadInventorySeeded.json');
@@ -92,5 +144,48 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
             // this rollback is the only thing keeping the pinned moment from reaching the next test in the suite.
             DB::rollBack();
         }
+    }
+
+    /**
+     * A freshly bootstrapped owner, signed in with MFA.
+     *
+     * F06-API-025 is owner-only: the authorization path narrows an owner to `OWNER_INVENTORY_READ`, so a staff account
+     * with the same code is refused and only the owner's own session reaches the read.
+     */
+    private function owner(): void
+    {
+        $now = now();
+        $username = 'read-inventory-'.Str::lower(Str::random(8));
+        app(AdminIdentity::class)->bootstrap($username, 'Synthetic Read Inventory Owner', self::PASSWORD);
+        $staffId = (string) DB::table('admin_users')->where('username', $username)->value('id');
+        DB::table('admin_users')->where('id', $staffId)->update(['mfa_initialized_at' => $now, 'updated_at' => $now]);
+        $secret = random_bytes(20);
+        DB::table('auth_factors')->insert(['admin_user_id' => $staffId, 'factor_type' => 'totp',
+            'enrollment_state' => 'active', 'secret_ciphertext' => Crypt::encryptString(base64_encode($secret)),
+            'last_accepted_step' => intdiv($now->timestamp, 30) - 1, 'verified_at' => $now,
+            'created_at' => $now, 'updated_at' => $now]);
+        $this->cookies = [];
+        $this->exchange('GET', '/sanctum/admin/csrf-cookie')->assertNoContent();
+        $this->exchange('POST', self::BASE.'/auth/login', ['username' => $username, 'password' => self::PASSWORD])->assertOk();
+        $challenge = $this->exchange('POST', self::BASE.'/auth/mfa/challenges')->assertOk()->json('data.challenge_id');
+        $this->exchange('POST', self::BASE.'/auth/mfa/challenges/'.$challenge.'/verify',
+            ['proof' => AdminIdentity::totpForStep($secret, intdiv(now()->timestamp, 30))])->assertOk();
+    }
+
+    private function exchange(string $method, string $path, array $body = [], array $extra = []): TestResponse
+    {
+        $server = $extra + ['HTTP_ORIGIN' => config('admin_identity.origin'), 'HTTP_ACCEPT' => 'application/json',
+            'HTTP_X_ADMIN_CSRF' => $this->cookies[AdminIdentity::CSRF] ?? '', 'CONTENT_TYPE' => 'application/json'];
+        $response = $this->call($method, $path, [], $this->cookies, [], $server,
+            in_array($method, ['GET', 'HEAD'], true) ? null : json_encode((object) $body, JSON_THROW_ON_ERROR));
+        foreach ($response->headers->getCookies() as $cookie) {
+            if ($cookie->getValue() === null || $cookie->getValue() === '') {
+                unset($this->cookies[$cookie->getName()]);
+            } else {
+                $this->cookies[$cookie->getName()] = $cookie->getValue();
+            }
+        }
+
+        return $response;
     }
 }
