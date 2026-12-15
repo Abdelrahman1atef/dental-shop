@@ -58,7 +58,10 @@ export function DeliveryCoveragePanel({
   }, [load]);
 
   async function save() {
-    if (countries === null) return;
+    // The button is disabled while a save is in flight, but the button is not the only thing that can reach here: a
+    // second dispatch that lands before React re-renders would send the same body under the same idempotency key. The
+    // guard costs a line and makes the function safe on its own rather than safe because of how it is called.
+    if (countries === null || busy) return;
     setBusy(true);
     setError(null);
     setStatus(null);
