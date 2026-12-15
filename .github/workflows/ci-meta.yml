@@ -6,7 +6,9 @@ on:
     paths:
       - '.agents/rules/global/**'
       - '.agents/workflows/**'
-      - 'AGENTS.md'
+      # Every scoped instruction file, not only the root one: the matrix gate reads them all, and
+      # `admin-web/AGENTS.md` broke it for two merges because the filter did not cover it (#253).
+      - '**/AGENTS.md'
       - 'STANDARDS.md'
       - 'scripts/architecture/**'
       - '.github/workflows/**'
@@ -16,7 +18,9 @@ on:
     paths:
       - '.agents/rules/global/**'
       - '.agents/workflows/**'
-      - 'AGENTS.md'
+      # Every scoped instruction file, not only the root one: the matrix gate reads them all, and
+      # `admin-web/AGENTS.md` broke it for two merges because the filter did not cover it (#253).
+      - '**/AGENTS.md'
       - 'STANDARDS.md'
       - 'scripts/architecture/**'
       - '.github/workflows/**'
