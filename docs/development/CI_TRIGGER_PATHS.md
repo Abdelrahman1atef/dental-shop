@@ -19,8 +19,8 @@ the reason below.
 | ci-admin-web.yml | pull_request | `**` | `admin-web/**`, `tools/architecture/**`, `scripts/architecture/check_conflict_markers.sh`, `.github/workflows/ci-admin-web.yml` |
 | ci-customer-web.yml | push | `main` | `customer-web/**`, `tools/architecture/**`, `scripts/architecture/check_conflict_markers.sh`, `.github/workflows/ci-customer-web.yml` |
 | ci-customer-web.yml | pull_request | `**` | `customer-web/**`, `tools/architecture/**`, `scripts/architecture/check_conflict_markers.sh`, `.github/workflows/ci-customer-web.yml` |
-| ci-meta.yml | push | `main` | `.agents/rules/global/**`, `.agents/workflows/**`, `**/AGENTS.md`, `STANDARDS.md`, `scripts/architecture/**`, `.github/workflows/**`, `docs/**` |
-| ci-meta.yml | pull_request | `**` | `.agents/rules/global/**`, `.agents/workflows/**`, `**/AGENTS.md`, `STANDARDS.md`, `scripts/architecture/**`, `.github/workflows/**`, `docs/**` |
+| ci-meta.yml | push | `main` | `.agents/rules/global/**`, `.agents/workflows/**`, `AGENTS.md`, `**/AGENTS.md`, `STANDARDS.md`, `scripts/architecture/**`, `.github/workflows/**`, `docs/**` |
+| ci-meta.yml | pull_request | `**` | `.agents/rules/global/**`, `.agents/workflows/**`, `AGENTS.md`, `**/AGENTS.md`, `STANDARDS.md`, `scripts/architecture/**`, `.github/workflows/**`, `docs/**` |
 | ci-mobile.yml | push | `main` | `customer-mobile/**`, `.github/workflows/ci-mobile.yml` |
 | ci-mobile.yml | pull_request | every branch | `customer-mobile/**`, `.github/workflows/ci-mobile.yml` |
 | e2e-purchase.yml | push | `main` | `backend/**`, `customer-web/**`, `.github/workflows/e2e-purchase.yml` |
