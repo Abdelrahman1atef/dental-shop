@@ -8,12 +8,39 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
 
-Artisan::command('identity:bootstrap-owner', function (AdminIdentity $identity): int {
+Artisan::command('identity:bootstrap-owner {--username=} {--name=} {--unattended}', function (AdminIdentity $identity): int {
     // The guard is in AdminIdentity::bootstrap(), not here: it is the one place that decides, so this command and any
     // other caller cannot disagree about who may be provisioned where. What this command owns is asking the operator
     // and showing what is about to be written.
+    if ($this->option('unattended')) {
+        // The sibling of reset-owner's unattended path, and it carries the same guard: a generated password is never
+        // printed and never needed, because the only sign-in that would accept it is the one-click local route, which
+        // exists only under the test runner. Without this the flag would create an owner on a deployment that nobody
+        // can sign in as and no command could repair - bootstrap refuses a second owner, reset-owner refuses off-test,
+        // and bootstrap-preview-staff provisions staff rather than the owner. So the flag is reachable exactly where
+        // the one-click sign-in is, and nowhere else.
+        $identity->ensureSynthetic();
+        $username = (string) ($this->option('username') ?: 'preview.owner');
+        $name = (string) ($this->option('name') ?: 'Preview Owner');
+        try {
+            $identity->bootstrap($username, $name, $identity->secret());
+        } catch (RuntimeException $refusal) {
+            // The guard's own sentence, so an unattended caller learns why rather than a generic failure with the
+            // cause swallowed - the same reason the interactive path below does it.
+            $this->error($refusal->getMessage());
+
+            return 1;
+        } catch (Throwable) {
+            $this->error('Owner provisioning failed. No new owner was committed.');
+
+            return 1;
+        }
+        $this->info('The owner is provisioned. Sign in as '.$username.' with the one-click local sign-in.');
+
+        return 0;
+    }
     if (! $this->input->isInteractive()) {
-        $this->error('Owner provisioning requires an interactive terminal.');
+        $this->error('Owner provisioning requires an interactive terminal, or --unattended.');
 
         return 1;
     }
