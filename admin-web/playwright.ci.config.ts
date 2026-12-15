@@ -11,7 +11,7 @@ export default defineConfig({
   testDir: "./e2e",
   // The capture specs, and nothing else: a red from the journey or the picking specs would read as a red for
   // the capture. The meta gate pins the command line, not this file.
-  testMatch: "**/{content-panel,settings-capture}.spec.ts",
+  testMatch: "**/{content-panel,settings-capture,picking-capture}.spec.ts",
   reporter: [["list"], ["html", { open: "never" }]],
   use: { baseURL: url, trace: "retain-on-failure" },
 });
