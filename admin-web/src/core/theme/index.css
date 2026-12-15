@@ -345,8 +345,16 @@ textarea:focus-visible {
   border: 1px solid var(--ui-border);
   border-radius: 10px;
 }
+/* A table takes the width of what is in it and the box scrolls the surplus. Without this the table is
+   squeezed to the box and shreds its own cells to fit: at 390 in a 337px box the shipments row split
+   ORD-RBA2J7 over two lines and its handed-over moment over three, and the orders row did the same to
+   its order number and its payment. The box has scrolled since it was given `overflow-x: auto`; what
+   was missing was a table with a width worth scrolling. This is `max-content` rather than the 46rem
+   floor below: that one is calibrated for the catalog's long names and would scroll a four-column
+   table 353px where its own content needs 118. */
 .admin-table {
   width: 100%;
+  min-width: max-content;
   border-collapse: collapse;
   text-align: start;
 }
