@@ -348,5 +348,4 @@ final class ReceivingReadController
     {
         return Carbon::parse($value, 'UTC')->format('Y-m-d\\TH:i:s.u\\Z');
     }
-
 }

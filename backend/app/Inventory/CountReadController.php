@@ -109,5 +109,4 @@ final class CountReadController
                 ->header('ETag', CountProjection::adjustmentEtag((string) $adjustment->id, (int) $adjustment->version));
         }, 3);
     }
-
 }

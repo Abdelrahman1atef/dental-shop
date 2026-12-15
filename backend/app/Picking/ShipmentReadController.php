@@ -103,5 +103,4 @@ final class ShipmentReadController
         abort(response()->json(['status' => false, 'message' => __('api.'.$code), 'code' => $code,
             'data' => null], $status)->header('Cache-Control', 'no-store'));
     }
-
 }
