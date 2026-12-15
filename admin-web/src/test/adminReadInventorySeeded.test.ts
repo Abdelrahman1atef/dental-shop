@@ -7,6 +7,7 @@ import {
   storefrontContentDocument,
   taxSetting,
 } from "@/features/settings/settingsApi";
+import { adminOrder, adminOrderDetail } from "@/features/orders/ordersApi";
 import { skuStock } from "@/features/stock/stockApi";
 
 /**
@@ -33,6 +34,8 @@ const covered = [
   "storefront_text",
   "delivery_coverage",
   "stock",
+  "admin_orders",
+  "admin_orders_detail",
 ];
 
 it("every seeded shape in the inventory has a decoder test here", () => {
@@ -77,4 +80,14 @@ it(
 it(
   "decodes every stock body the seeded server sends",
   decode("stock", skuStock),
+);
+
+it(
+  "decodes every admin_orders body the seeded server sends",
+  decode("admin_orders", adminOrder),
+);
+
+it(
+  "decodes every admin_orders_detail body the seeded server sends",
+  decode("admin_orders_detail", adminOrderDetail),
 );

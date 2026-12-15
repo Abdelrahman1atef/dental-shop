@@ -104,13 +104,15 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
             // The public id is fixed rather than generated, because it is the row's `sku_id` in the fixture: a random
             // one would make the committed file match itself exactly once. The values are 26 characters of the
             // alphabet the panel's schema accepts, and the transaction rolls the rows back after each run.
-            $sku = static function (string $code, string $publicId) use ($categoryId): string {
-                DB::table('skus')->insert(['sku_code' => $code, 'public_id' => $publicId,
+            // The id is explicit because the orders below name it: `items[].sku_id` is the SKU's generated key, so a
+            // row inserted at a generated id would put a run-time value in the committed file.
+            $sku = static function (int $id, string $code, string $publicId) use ($categoryId): string {
+                DB::table('skus')->insert(['id' => $id, 'sku_code' => $code, 'public_id' => $publicId,
                     'category_id' => $categoryId, 'name_ar' => 'منتج', 'name_en' => 'Product',
                     'pack_variant' => 'box', 'tracking_mode' => 'batch', 'expiry_required' => 1,
                     'created_at' => now(), 'updated_at' => now()]);
 
-                return (string) DB::table('skus')->where('public_id', $publicId)->value('id');
+                return (string) $id;
             };
             $lot = static function (string $skuId, string $code, bool $blocked, array $quantities): void {
                 DB::table('lots')->insert(['created_at' => now(), 'updated_at' => now(), 'sku_id' => $skuId,
@@ -120,9 +122,9 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
                     'lot_id' => $lotId, 'sku_id' => $skuId, 'version' => 1] + $quantities);
             };
             // BETA is inserted first, so the page's order by `sku_code` rather than by id is what the fixture pins.
-            $lot($sku('READINV-BETA', '01JQZ8N4R2BBBB0000000000BB'), 'READINV-BETA-L1', false,
+            $lot($sku(1, 'READINV-BETA', '01JQZ8N4R2BBBB0000000000BB'), 'READINV-BETA-L1', false,
                 ['released_qty' => 0, 'quarantine_qty' => 7, 'blocked_qty' => 0, 'reserved_qty' => 0]);
-            $alpha = $sku('READINV-ALPHA', '01JQZ8N4R2AAAA0000000000AA');
+            $alpha = $sku(2, 'READINV-ALPHA', '01JQZ8N4R2AAAA0000000000AA');
             $lot($alpha, 'READINV-ALPHA-L1', false,
                 ['released_qty' => 10, 'quarantine_qty' => 2, 'blocked_qty' => 0, 'reserved_qty' => 4]);
             $lot($alpha, 'READINV-ALPHA-L2', true,
@@ -135,11 +137,95 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
                 ->assertOk()->json('data');
             self::assertIsArray($stock, 'The stock read did not answer the data array this shape is.');
 
+            // The orders read is the only shape whose body carries database ids: `id`, `items[].sku_id`,
+            // `reservations[].id`, `reservations[].order_line_id` and `pick.id` are all generated keys. So every row
+            // below is inserted at an explicit id, which makes the committed file deterministic without pinning
+            // anything after the fact. None of them is above the signed range, so no counter is moved (#281).
+            //
+            // Three orders, one legal state each: a fresh `created` order that offers the cancel and carries no tax,
+            // no delivery fee and no payment rail; a `cancelled` order that was paid first, so it owes a refund and
+            // offers no action; and a `packed` order standing on a hold with a pick behind it, which is the detail
+            // shape with both of its optional parts present.
+            $at = '2026-12-10 09:00:00.000000';
+            // The storefront bodies above emptied `payment_options`, and an order's rail is a foreign key into it,
+            // so the one rail these rows name is written back with the settlement class the migration gives it.
+            DB::table('payment_options')->insert(['code' => 'instapay', 'settlement_class' => 'online',
+                'name_ar' => 'إنستاباي', 'name_en' => 'InstaPay', 'destination' => '01022322742',
+                'instructions' => 'Send the receipt', 'requires_destination' => 1, 'is_enabled' => 1,
+                'sort_order' => 1, 'version' => 1, 'created_at' => $at, 'updated_at' => $at]);
+            DB::table('customers')->insert(['id' => 1, 'public_id' => '01JQZ8N4R2CST000000000000T',
+                'firebase_project_id' => 'synthetic-project', 'firebase_uid' => 'uid-read-inventory',
+                'email' => 'read-inventory@example.test', 'mobile' => '201022322742', 'status' => 'active',
+                'version' => 1, 'auth_version' => 1, 'created_at' => $at, 'updated_at' => $at]);
+            foreach ([1, 2, 3] as $cartId) {
+                DB::table('carts')->insert(['id' => $cartId, 'customer_id' => 1, 'state' => 'ordered',
+                    'version' => 2, 'created_at' => $at, 'updated_at' => $at]);
+            }
+            $order = static function (array $row) use ($at): void {
+                DB::table('orders')->insert($row + ['created_at' => $at, 'updated_at' => $at, 'customer_id' => 1,
+                    'currency' => 'EGP', 'price_assent_hash' => str_repeat('a', 64), 'price_assented_at' => $at,
+                    'current_revision' => 1]);
+            };
+            $order(['id' => 1, 'order_number' => 'READORD-A', 'public_id' => '01JQZ8N4R2RDA000000000000A', 'cart_id' => 1,
+                'payment_method' => 'cod', 'payment_option_code' => null, 'order_state' => 'created',
+                'payment_state' => 'unpaid', 'delivery_state' => 'not_dispatched', 'confirmed_at' => null,
+                'self_cancel_until' => null, 'subtotal' => '200.00', 'discount_total' => '0.00',
+                'tax_total' => null, 'delivery_fee' => null, 'grand_total' => '200.00', 'version' => 1,
+                'refund_state' => 'none']);
+            $order(['id' => 2, 'order_number' => 'READORD-B', 'public_id' => '01JQZ8N4R2RDB000000000000B', 'cart_id' => 2,
+                'payment_method' => 'online', 'payment_option_code' => 'instapay', 'order_state' => 'cancelled',
+                'payment_state' => 'paid', 'delivery_state' => 'not_dispatched',
+                'confirmed_at' => '2026-12-11 10:00:00.000000', 'self_cancel_until' => '2026-12-11 10:30:00.000000',
+                'subtotal' => '300.00', 'discount_total' => '10.00', 'tax_total' => '18.00',
+                'delivery_fee' => '25.00', 'grand_total' => '333.00', 'version' => 2, 'refund_state' => 'owed']);
+            $order(['id' => 3, 'order_number' => 'READORD-C', 'public_id' => '01JQZ8N4R2RDC000000000000C', 'cart_id' => 3,
+                'payment_method' => 'cod', 'payment_option_code' => null, 'order_state' => 'packed',
+                'payment_state' => 'paid', 'delivery_state' => 'not_dispatched',
+                'confirmed_at' => '2026-12-12 10:00:00.000000', 'self_cancel_until' => '2026-12-12 10:30:00.000000',
+                'subtotal' => '150.00', 'discount_total' => '0.00', 'tax_total' => '9.00',
+                'delivery_fee' => '25.00', 'grand_total' => '184.00', 'version' => 3, 'refund_state' => 'none']);
+            $line = static function (int $id, int $orderId, string $key, string $tax, string $total,
+                int $quantity, string $at): void {
+                DB::table('order_lines')->insert(['id' => $id, 'created_at' => $at, 'order_id' => $orderId,
+                    'sku_id' => 1, 'line_key' => $key, 'revision' => 1, 'sku_code_snapshot' => 'READINV-SNAPSHOT',
+                    'name_ar_snapshot' => 'منتج', 'name_en_snapshot' => 'Product', 'pack_snapshot' => 'box',
+                    'quantity' => $quantity, 'unit_price' => '100.00', 'discount_amount' => '0.00',
+                    'tax_amount' => $tax, 'line_total' => $total]);
+            };
+            $line(1, 1, 'READORD-A-1', null, '200.00', 2, $at);
+            $line(2, 2, 'READORD-B-1', '9.00', '300.00', 3, $at);
+            $line(3, 3, 'READORD-C-1', '9.00', '100.00', 1, $at);
+            $line(4, 3, 'READORD-C-2', null, '50.00', 1, $at);
+            $address = static function (int $id, int $orderId, ?string $label, ?string $notes): void {
+                DB::table('order_addresses')->insert(['id' => $id, 'created_at' => '2026-12-10 09:00:00.000000',
+                    'order_id' => $orderId, 'revision' => 1, 'recipient_name' => 'من عاطف',
+                    'mobile' => '201022322742', 'street_details' => 'شارع الجمهورية 12', 'region_code' => 'DK',
+                    'region_label' => $label, 'delivery_notes' => $notes]);
+            };
+            $address(1, 1, null, null);
+            $address(2, 2, 'Dakahlia', 'اتصل قبل التوصيل');
+            $address(3, 3, 'Dakahlia', null);
+            DB::table('reservations')->insert(['id' => 1, 'created_at' => $at, 'updated_at' => $at,
+                'order_id' => 3, 'order_line_id' => 3, 'sku_id' => 1, 'lot_id' => null, 'quantity' => 1,
+                'status' => 'held', 'expires_at' => '2026-12-12 11:00:00.000000', 'operation_key' => 'read-inventory-hold']);
+            DB::table('picks')->insert(['id' => 1, 'created_at' => $at, 'updated_at' => $at, 'order_id' => 3,
+                'status' => 'packed', 'revision' => 1, 'version' => 1]);
+
+            $orders = $this->exchange('GET', self::BASE.'/orders?search=READORD&per_page=10')
+                ->assertOk()->json('data');
+            self::assertIsArray($orders, 'The orders list did not answer the data array this shape is.');
+            $orderDetail = [];
+            foreach ([1, 3] as $orderId) {
+                $orderDetail[] = $this->exchange('GET', self::BASE.'/orders/'.$orderId)->assertOk()->json('data');
+            }
+
             $inventory = [
                 'tax_setting' => [TaxSettingProjection::row($tax)],
                 'storefront_text' => [$withOptions, $withoutOptions],
                 'delivery_coverage' => [$shippedCoverage, $closedCoverage, $emptyCoverage],
                 'stock' => $stock,
+                'admin_orders' => $orders,
+                'admin_orders_detail' => $orderDetail,
             ];
             $generated = json_encode($inventory, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n";
             $path = base_path('../admin-web/src/test/adminReadInventorySeeded.json');

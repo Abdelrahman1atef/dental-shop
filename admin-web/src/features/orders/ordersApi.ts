@@ -118,7 +118,7 @@ const reservation = z.strictObject({
   expires_at: moment.nullable(),
 });
 
-const adminOrder = z.strictObject({
+export const adminOrder = z.strictObject({
   ...orderFields,
   customer_id: id,
   address: address.nullable(),
@@ -138,7 +138,7 @@ const pick = z.strictObject({
   status: z.enum(["picking", "exception", "packed", "validated"]),
 });
 
-const adminOrderDetail = adminOrder.extend({
+export const adminOrderDetail = adminOrder.extend({
   reservations: z.array(reservation).max(200),
   pick: pick.nullable(),
 });
