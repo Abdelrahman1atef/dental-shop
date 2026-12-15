@@ -20,7 +20,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class CatalogEvidenceController
 {
-    private const EVIDENCE_TYPE = 'catalog_product_evidence';
+    private const EVIDENCE_TYPE = AdminIdentity::CATALOG_EVIDENCE;
 
     public function __construct(
         private readonly AdminIdentity $identity,

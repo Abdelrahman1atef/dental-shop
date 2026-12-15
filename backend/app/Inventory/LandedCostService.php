@@ -2,6 +2,7 @@
 
 namespace App\Inventory;
 
+use App\Identity\AdminIdentity;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -65,8 +66,8 @@ final class LandedCostService
             // Evidence binding: the same actor, in the same session, inside the staged window.
             $stage = DB::table('procurement_evidence_staging')->where('evidence_id', $input['evidence_id'])->lockForUpdate()->first();
             $evidence = DB::table('document_evidence')->where('id', $input['evidence_id'])->lockForUpdate()->first();
-            abort_unless($stage && $evidence && $stage->document_type === 'landed_cost_document'
-                && $evidence->document_type === 'landed_cost_document' && $stage->state === 'staged'
+            abort_unless($stage && $evidence && $stage->document_type === AdminIdentity::LANDED_COST_DOCUMENT
+                && $evidence->document_type === AdminIdentity::LANDED_COST_DOCUMENT && $stage->state === 'staged'
                 && (string) $stage->actor_admin_id === (string) $user->id
                 && hash_equals((string) $stage->session_binding, (string) $session->handle_hash)
                 && Carbon::parse($stage->expires_at)->gt(now()), 404);

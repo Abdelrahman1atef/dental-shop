@@ -236,12 +236,12 @@ final class DistributorController
     private function consumeDistributorTerms(string $evidenceId, stdClass $user, stdClass $session): void
     {
         $stage = DB::table('procurement_evidence_staging')->where('evidence_id', $evidenceId)->lockForUpdate()->first();
-        abort_unless($stage && $stage->document_type === 'distributor_terms'
+        abort_unless($stage && $stage->document_type === AdminIdentity::DISTRIBUTOR_TERMS
             && (string) $stage->actor_admin_id === (string) $user->id
             && hash_equals($stage->session_binding, $session->handle_hash)
             && $stage->state === 'staged' && Carbon::parse($stage->expires_at)->gt(now()), 404);
         $evidence = DB::table('document_evidence')->where('id', $evidenceId)->first();
-        abort_unless($evidence && $evidence->document_type === 'distributor_terms'
+        abort_unless($evidence && $evidence->document_type === AdminIdentity::DISTRIBUTOR_TERMS
             && (string) $evidence->provided_by_admin_id === (string) $user->id, 404);
         DB::table('procurement_evidence_staging')->where('id', $stage->id)->update([
             'state' => 'consumed', 'consumed_at' => now(),

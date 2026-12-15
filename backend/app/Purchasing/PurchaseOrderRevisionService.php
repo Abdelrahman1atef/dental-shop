@@ -2,6 +2,7 @@
 
 namespace App\Purchasing;
 
+use App\Identity\AdminIdentity;
 use Illuminate\Support\Facades\DB;
 use stdClass;
 
@@ -15,7 +16,7 @@ final class PurchaseOrderRevisionService
         if ($distributor->terms_document_id !== null) {
             $termsId = (string) $distributor->terms_document_id;
             $terms = DB::table('document_evidence')->where('id', $termsId)->first();
-            abort_unless($terms && $terms->document_type === 'distributor_terms'
+            abort_unless($terms && $terms->document_type === AdminIdentity::DISTRIBUTOR_TERMS
                 && preg_match('/\A[a-f0-9]{64}\z/i', (string) $terms->sha256), 409);
             $termsHash = (string) $terms->sha256;
         }
@@ -28,7 +29,7 @@ final class PurchaseOrderRevisionService
                 $source = DB::table('document_evidence')->where('id', $sourceId)->first();
                 $history = DB::table('purchase_order_line_evidence_history')->where('purchase_order_id', $po->id)
                     ->where('sku_id', (string) $line->sku_id)->where('evidence_id', $sourceId)->first();
-                abort_unless($source && $source->document_type === 'po_line_source' && $history
+                abort_unless($source && $source->document_type === AdminIdentity::PO_LINE_SOURCE && $history
                     && hash_equals((string) $history->evidence_sha256, (string) $source->sha256)
                     && preg_match('/\A[a-f0-9]{64}\z/i', (string) $source->sha256), 409);
                 $sourceHash = (string) $source->sha256;
@@ -54,9 +55,9 @@ final class PurchaseOrderRevisionService
                     'unit_cost' => $this->cost((string) $quote['unit_cost']),
                     'pack_basis' => $quote['pack_basis'],
                     'terms_document_id' => $quote['terms_document_id'] === null ? null : (string) $quote['terms_document_id'],
-                    'terms_sha256' => $this->typedEvidenceHash($quote['terms_document_id'], 'quote_terms'),
+                    'terms_sha256' => $this->typedEvidenceHash($quote['terms_document_id'], AdminIdentity::QUOTE_TERMS),
                     'quality_document_id' => $quote['quality_document_id'] === null ? null : (string) $quote['quality_document_id'],
-                    'quality_sha256' => $this->typedEvidenceHash($quote['quality_document_id'], 'quote_quality'),
+                    'quality_sha256' => $this->typedEvidenceHash($quote['quality_document_id'], AdminIdentity::QUOTE_QUALITY),
                 ],
             ];
         }

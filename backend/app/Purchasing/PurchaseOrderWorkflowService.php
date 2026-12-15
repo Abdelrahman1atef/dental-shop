@@ -32,7 +32,7 @@ final class PurchaseOrderWorkflowService
         $this->assertProofFingerprints($proofFingerprints, $po, $lines);
         $evidenceId = $input['evidence_id'] ?? null;
         if ($evidenceId !== null) {
-            $this->consumeEvidence($user, $session, $evidenceId, 'po_owner_decision');
+            $this->consumeEvidence($user, $session, $evidenceId, AdminIdentity::PO_OWNER_DECISION);
         }
         $approvalId = $this->insertApproval($po, $revision, $user, 'approved', $input['reason'] ?? null, $evidenceId, 'F07-API-015');
         DB::table('purchase_orders')->where('id', $po->id)->update([
@@ -50,7 +50,7 @@ final class PurchaseOrderWorkflowService
         $this->assertHistoricalRevision($po, $revision);
         $evidenceId = $input['evidence_id'] ?? null;
         if ($evidenceId !== null) {
-            $this->consumeEvidence($user, $session, $evidenceId, 'po_owner_decision');
+            $this->consumeEvidence($user, $session, $evidenceId, AdminIdentity::PO_OWNER_DECISION);
         }
         $this->insertApproval($po, $revision, $user, 'rejected', $input['reason'] ?? null, $evidenceId, 'F07-API-016');
         DB::table('purchase_orders')->where('id', $po->id)->update([
@@ -80,7 +80,7 @@ final class PurchaseOrderWorkflowService
         $databaseNow = DB::selectOne('SELECT UTC_TIMESTAMP(6) AS current_utc')->current_utc;
         $now = Carbon::createFromFormat('!Y-m-d H:i:s.u', $databaseNow, 'UTC');
         abort_unless($decidedAt && $now && $when->gt($decidedAt) && $when->lte($now), 422);
-        $evidenceId = $this->consumeEvidence($user, $session, $input['evidence_id'], 'po_commitment');
+        $evidenceId = $this->consumeEvidence($user, $session, $input['evidence_id'], AdminIdentity::PO_COMMITMENT);
         DB::table('purchase_orders')->where('id', $po->id)->update([
             'status' => 'committed', 'committed_at' => $when->format('Y-m-d H:i:s.u'),
             'commitment_evidence_id' => $evidenceId, 'version' => (int) $po->version + 1,
@@ -110,10 +110,10 @@ final class PurchaseOrderWorkflowService
             $refs[$rawId] = ['id' => $rawId, 'type' => $type, 'binding' => $binding, 'row' => $row];
         };
         $add($distributor->terms_document_id === null ? null : (string) $distributor->terms_document_id,
-            'distributor_terms', ['distributor_id' => (string) $distributor->id]);
+            AdminIdentity::DISTRIBUTOR_TERMS, ['distributor_id' => (string) $distributor->id]);
         foreach ($lines as $line) {
             $add($line->source_document_id === null ? null : (string) $line->source_document_id,
-                'po_line_source', ['purchase_order_id' => (string) $po->id, 'sku_id' => (string) $line->sku_id]);
+                AdminIdentity::PO_LINE_SOURCE, ['purchase_order_id' => (string) $po->id, 'sku_id' => (string) $line->sku_id]);
             if ($line->distributor_quote_id === null) {
                 continue;
             }
@@ -122,9 +122,9 @@ final class PurchaseOrderWorkflowService
                 && (string) $quote->sku_id === (string) $line->sku_id && $quote->currency === 'EGP'
                 && $this->revisions->cost((string) $quote->unit_cost) === $this->revisions->cost((string) $line->unit_cost), 409);
             $add($quote->terms_document_id === null ? null : (string) $quote->terms_document_id,
-                'quote_terms', ['quote_id' => (string) $quote->id]);
+                AdminIdentity::QUOTE_TERMS, ['quote_id' => (string) $quote->id]);
             $add($quote->quality_document_id === null ? null : (string) $quote->quality_document_id,
-                'quote_quality', ['quote_id' => (string) $quote->id]);
+                AdminIdentity::QUOTE_QUALITY, ['quote_id' => (string) $quote->id]);
         }
         uksort($refs, fn (string $a, string $b) => strlen($a) <=> strlen($b) ?: strcmp($a, $b));
 
@@ -145,10 +145,10 @@ final class PurchaseOrderWorkflowService
             abort_unless($expires && $current && $expires->gt($current), 409);
         }
         abort_unless(match ($proof['type']) {
-            'distributor_terms' => DB::table('distributors')->where('id', $proof['binding']['distributor_id'])->where('terms_document_id', $id)->exists(),
-            'quote_terms' => DB::table('distributor_quotes')->where('id', $proof['binding']['quote_id'])->where('terms_document_id', $id)->exists(),
-            'quote_quality' => DB::table('distributor_quotes')->where('id', $proof['binding']['quote_id'])->where('quality_document_id', $id)->exists(),
-            'po_line_source' => DB::table('purchase_order_line_evidence_history as h')->join('document_evidence as e', 'e.id', '=', 'h.evidence_id')
+            AdminIdentity::DISTRIBUTOR_TERMS => DB::table('distributors')->where('id', $proof['binding']['distributor_id'])->where('terms_document_id', $id)->exists(),
+            AdminIdentity::QUOTE_TERMS => DB::table('distributor_quotes')->where('id', $proof['binding']['quote_id'])->where('terms_document_id', $id)->exists(),
+            AdminIdentity::QUOTE_QUALITY => DB::table('distributor_quotes')->where('id', $proof['binding']['quote_id'])->where('quality_document_id', $id)->exists(),
+            AdminIdentity::PO_LINE_SOURCE => DB::table('purchase_order_line_evidence_history as h')->join('document_evidence as e', 'e.id', '=', 'h.evidence_id')
                 ->where('h.purchase_order_id', $po->id)->where('h.sku_id', $proof['binding']['sku_id'])->where('h.evidence_id', $id)
                 ->where('h.evidence_sha256', $row->sha256)->whereColumn('e.provided_by_admin_id', 'h.bound_by')->exists(),
             default => false,

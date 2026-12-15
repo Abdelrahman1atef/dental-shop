@@ -3,6 +3,7 @@
 namespace App\Picking;
 
 use App\Idempotency\IdempotencyGuard;
+use App\Identity\AdminIdentity;
 use App\Orders\AdminOrderProjection;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
@@ -533,6 +534,10 @@ final class PickCommandService
             'released_qty' => DB::raw('released_qty - '.$quantity),
             'reserved_qty' => DB::raw('reserved_qty - '.$quantity),
             'version' => DB::raw('version + 1'), 'updated_at' => now()]);
+        // The movement kind is a literal on purpose, and it is the one document-type-shaped literal left in
+        // backend/app. `movement_type` is its own vocabulary, not the document types: `reservation_held` in the
+        // F06 design, `count_adjustment` in CountCommandService, `receipt` and `block` in the client. Naming it
+        // with AdminIdentity::DISPATCH_HANDOVER would make a document-type rename silently rename a movement kind.
         DB::table('stock_movements')->insert(['created_at' => now(), 'lot_id' => $reservation->lot_id,
             'sku_id' => $reservation->sku_id, 'movement_type' => 'dispatch_handover', 'released_delta' => -$quantity,
             'quarantine_delta' => 0, 'blocked_delta' => 0, 'source_type' => 'shipment', 'source_id' => $shipmentId,
@@ -567,7 +572,7 @@ final class PickCommandService
     private function assertHandoverEvidence(string $evidenceId, string $actorId, string $sessionHandle): string
     {
         $evidence = DB::table('document_evidence')->where('id', $evidenceId)->first();
-        if ($evidence === null || (string) $evidence->document_type !== 'dispatch_handover'
+        if ($evidence === null || (string) $evidence->document_type !== AdminIdentity::DISPATCH_HANDOVER
             || (string) $evidence->provided_by_admin_id !== $actorId) {
             $this->error(422, 'VALIDATION_ERROR');
         }
@@ -577,7 +582,7 @@ final class PickCommandService
         // shipment exists.
         $stage = DB::table('procurement_evidence_staging')->where('evidence_id', $evidenceId)
             ->orderBy('id')->lockForUpdate()->first();
-        if ($stage === null || (string) $stage->document_type !== 'dispatch_handover'
+        if ($stage === null || (string) $stage->document_type !== AdminIdentity::DISPATCH_HANDOVER
             || (string) $stage->state !== 'staged'
             || (string) $stage->actor_admin_id !== $actorId
             || ! hash_equals((string) $stage->session_binding, $sessionHandle)

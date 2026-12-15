@@ -29,16 +29,63 @@ final class AdminIdentity
     public const EXPENSE_EVIDENCE = 'expense_evidence';
 
     /**
+     * The two document types that are not procurement evidence, and so appear in neither offered list.
+     *
+     * They are named here anyway. A consumer comparing a row to the string is a copy of the value with nothing binding
+     * it, and the scanner that reads these lists has to find every type somewhere. The catalogue stages its own
+     * evidence and a COD collection's receipt arrives with the collection, so neither belongs in a picker that offers
+     * procurement evidence.
+     */
+    public const CATALOG_EVIDENCE = 'catalog_product_evidence';
+
+    public const COD_COLLECTION_RECEIPT = 'cod_collection_receipt';
+
+    /**
+     * The declared evidence types, one constant each.
+     *
+     * These are the values `PROCUREMENT_EVIDENCE_TYPES` offers and `ProcurementEvidenceController::TYPES` accepts, and
+     * every comparison, list and match arm reads them from here instead of copying the string. A rename is then one
+     * edit, and no consumer can keep comparing against a value no list declares. `PAYMENT_QR` is the one type that is
+     * not procurement evidence: the shop's payment QR is a storefront setting that travels through the same staging
+     * pipeline, and it lives here because this is where the scanner reads a declared type's constant from.
+     */
+    public const DISTRIBUTOR_TERMS = 'distributor_terms';
+
+    public const QUOTE_TERMS = 'quote_terms';
+
+    public const QUOTE_QUALITY = 'quote_quality';
+
+    public const PO_LINE_SOURCE = 'po_line_source';
+
+    public const PO_OWNER_DECISION = 'po_owner_decision';
+
+    public const PO_COMMITMENT = 'po_commitment';
+
+    public const LANDED_COST_DOCUMENT = 'landed_cost_document';
+
+    public const RECEIPT_PRICING_COST = 'receipt_pricing_cost';
+
+    public const RECEIPT_SOURCE_DOCUMENT = 'receipt_source_document';
+
+    public const QC_INSPECTION_RECORD = 'qc_inspection_record';
+
+    public const LOT_HOLD_REASON = 'lot_hold_reason';
+
+    public const DISPATCH_HANDOVER = 'dispatch_handover';
+
+    public const PAYMENT_QR = 'payment_qr';
+
+    /**
      * Every procurement evidence type the projection can offer, in the order it reports them.
      *
      * The projection iterates this list and looks each type's grant rule up in EVIDENCE_GRANT_RULES, so a
      * type added here without a rule fails loudly instead of being offered to nobody for ever, and a rule
      * for a type that is not here fails the same way.
      */
-    public const PROCUREMENT_EVIDENCE_TYPES = ['distributor_terms', 'quote_terms', 'quote_quality',
-        'po_line_source', 'po_owner_decision', 'po_commitment', 'landed_cost_document',
-        'receipt_pricing_cost', 'receipt_source_document', 'qc_inspection_record', 'lot_hold_reason',
-        'dispatch_handover', self::EXPENSE_EVIDENCE];
+    public const PROCUREMENT_EVIDENCE_TYPES = [self::DISTRIBUTOR_TERMS, self::QUOTE_TERMS, self::QUOTE_QUALITY,
+        self::PO_LINE_SOURCE, self::PO_OWNER_DECISION, self::PO_COMMITMENT, self::LANDED_COST_DOCUMENT,
+        self::RECEIPT_PRICING_COST, self::RECEIPT_SOURCE_DOCUMENT, self::QC_INSPECTION_RECORD,
+        self::LOT_HOLD_REASON, self::DISPATCH_HANDOVER, self::EXPENSE_EVIDENCE];
 
     /**
      * The grant behind each evidence type: `[operation, source permissions, parent operations, owner only,
@@ -46,60 +93,60 @@ final class AdminIdentity
      * separate loops used to say.
      */
     private const EVIDENCE_GRANT_RULES = [
-        'distributor_terms' => [
+        self::DISTRIBUTOR_TERMS => [
             ['F14-API-034', ['PERM-05', 'F07-API-002'], []],
             ['F14-API-035', ['PERM-05', 'F07-API-002'], []],
             ['F14-API-036', ['PERM-05', 'F07-API-002'], ['F07-API-002']],
         ],
-        'quote_terms' => [
+        self::QUOTE_TERMS => [
             ['F14-API-034', ['PERM-05', 'F07-API-007'], []],
             ['F14-API-035', ['PERM-05', 'F07-API-007'], []],
             ['F14-API-036', ['PERM-05', 'F07-API-007'], ['F07-API-007']],
         ],
-        'quote_quality' => [
+        self::QUOTE_QUALITY => [
             ['F14-API-034', ['PERM-05', 'F07-API-007'], []],
             ['F14-API-035', ['PERM-05', 'F07-API-007'], []],
             ['F14-API-036', ['PERM-05', 'F07-API-007'], ['F07-API-007']],
         ],
-        'po_line_source' => [
+        self::PO_LINE_SOURCE => [
             ['F14-API-034', ['PERM-06', 'F07-API-011'], []],
             ['F14-API-035', ['PERM-06', 'F07-API-011'], []],
             ['F14-API-036', ['PERM-06', 'F07-API-011'], ['F07-API-011']],
         ],
-        'po_owner_decision' => [
+        self::PO_OWNER_DECISION => [
             ['F14-API-034', ['PERM-07', 'F07-API-011'], [], true],
             ['F14-API-035', ['PERM-07', 'F07-API-011'], [], true],
             ['F14-API-036', ['PERM-07', 'F07-API-011'], ['F07-API-011'], true],
         ],
         // Either source permission is sufficient within one active role;
         // currentPurchasingGrant keeps that OR from crossing role rows.
-        'po_commitment' => [
+        self::PO_COMMITMENT => [
             ['F14-API-034', ['PERM-06', 'PERM-07'], []],
             ['F14-API-035', ['PERM-06', 'PERM-07'], []],
             ['F14-API-036', ['PERM-06', 'PERM-07'], ['F07-API-011']],
         ],
         // Landed cost evidence is staged by whoever may capture a cost and read
         // back by whoever may list costs; neither reuses the quote permissions.
-        'landed_cost_document' => [
+        self::LANDED_COST_DOCUMENT => [
             ['F14-API-034', ['PERM-F07-LANDED-COST-WRITE', 'F07-API-018'], []],
             ['F14-API-035', ['PERM-F07-LANDED-COST-WRITE', 'F07-API-018'], []],
             ['F14-API-036', ['PERM-F07-LANDED-COST-WRITE', 'F07-API-018'], ['F07-API-018']],
         ],
-        'receipt_pricing_cost' => [
+        self::RECEIPT_PRICING_COST => [
             ['F14-API-034', ['PERM-F02-RECEIPT-PRICING-COST'], ['F02-API-032', 'F06-API-005'], true],
         ],
-        'receipt_source_document' => [
+        self::RECEIPT_SOURCE_DOCUMENT => [
             ['F14-API-034', ['PERM-F06-EVIDENCE-STAGE', 'PERM-08'], ['F06-API-006'], false, true],
             ['F14-API-035', ['PERM-F06-EVIDENCE-READ', 'PERM-08'], ['F06-API-005'], false, true],
             ['F14-API-036', ['PERM-F06-EVIDENCE-READ', 'PERM-08'], ['F06-API-005'], false, true],
         ],
-        'qc_inspection_record' => [
+        self::QC_INSPECTION_RECORD => [
             ['F14-API-034', ['PERM-F06-EVIDENCE-STAGE', 'PERM-09'], ['F06-API-007'], false, true],
             ['F14-API-035', ['PERM-F06-EVIDENCE-READ', 'PERM-08'], ['F06-API-005'], false, true],
             ['F14-API-036', ['PERM-F06-EVIDENCE-READ', 'PERM-08'], ['F06-API-005'], false, true],
         ],
         // A hold reason is staged and read back, and is never offered as completion evidence.
-        'lot_hold_reason' => [
+        self::LOT_HOLD_REASON => [
             ['F14-API-034', ['PERM-F06-EVIDENCE-STAGE', 'PERM-09'], ['F06-API-008'], false, true],
             ['F14-API-035', ['PERM-F06-EVIDENCE-READ', 'PERM-08'], ['F06-API-002'], false, true],
         ],
@@ -110,13 +157,13 @@ final class AdminIdentity
         // Staged and read back, and no content rule: reading the bytes (036) needs a parent binding, and a handover
         // document's parent is the shipment that names it, which `parentReadOperation` and `boundParent` do not define
         // yet. Offering 036 here would put a type in the session's read list that the endpoint answers 404 for.
-        'dispatch_handover' => [
+        self::DISPATCH_HANDOVER => [
             ['F14-API-034', ['PERM-F05-PICK-WRITE'], []],
             ['F14-API-035', ['PERM-F05-PICK-WRITE'], []],
         ],
         // The receipt F11-API-006 and 008 require. Staging only: the cost screens show the figure and the document id,
         // not the document, so 035 and 036 are deliberately absent and the type is never offered for either.
-        'expense_evidence' => [
+        self::EXPENSE_EVIDENCE => [
             ['F14-API-034', ['PERM-19'], []],
         ],
     ];

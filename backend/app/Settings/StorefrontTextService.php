@@ -2,6 +2,7 @@
 
 namespace App\Settings;
 
+use App\Identity\AdminIdentity;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -42,7 +43,7 @@ final class StorefrontTextService
             // pointed at and served to buyers as if the owner had uploaded it.
             if ($merged['qr_evidence_id'] !== null) {
                 $qr = DB::table('document_evidence')->where('id', $merged['qr_evidence_id'])
-                    ->where('document_type', 'payment_qr')->first();
+                    ->where('document_type', AdminIdentity::PAYMENT_QR)->first();
                 abort_unless($qr && (string) $qr->provided_by_admin_id === $actorId, 422);
             }
             if ($merged['is_enabled'] && (bool) $row->requires_destination

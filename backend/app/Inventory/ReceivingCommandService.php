@@ -3,6 +3,7 @@
 namespace App\Inventory;
 
 use App\Catalog\CatalogPrivateStorage;
+use App\Identity\AdminIdentity;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Carbon;
@@ -20,18 +21,18 @@ final class ReceivingCommandService
         $scope = 'admin:'.$actorId;
         $hash = hash('sha256', $this->canonical(['F06-API-006', '/api/v1/admin/receipts', $input, $etag]));
         $replay = $this->replayIfPresent($scope, 'F06-API-006', $key, $hash, $actorId, $reauthorize, true,
-            ['receipt_source_document']);
+            [AdminIdentity::RECEIPT_SOURCE_DOCUMENT]);
         if ($replay !== null) {
             return $replay;
         }
         try {
-            $fingerprint = $this->preflightEvidence($input['source_document_id'], 'receipt_source_document', $reauthorize);
+            $fingerprint = $this->preflightEvidence($input['source_document_id'], AdminIdentity::RECEIPT_SOURCE_DOCUMENT, $reauthorize);
         } catch (\Throwable $failure) {
             if (! $this->isReplayRelevantEvidenceFailure($failure)) {
                 throw $failure;
             }
             $replay = $this->replayIfPresent($scope, 'F06-API-006', $key, $hash, $actorId, $reauthorize, true,
-                ['receipt_source_document'], completedOnly: true);
+                [AdminIdentity::RECEIPT_SOURCE_DOCUMENT], completedOnly: true);
             if ($replay !== null) {
                 return $replay;
             }
@@ -46,7 +47,7 @@ final class ReceivingCommandService
             abort_unless($idem, 500);
             [$user, $session] = $reauthorize();
             abort_unless((string) $user->id === $actorId, 401);
-            [$typedUser, $typedSession] = $reauthorize('receipt_source_document');
+            [$typedUser, $typedSession] = $reauthorize(AdminIdentity::RECEIPT_SOURCE_DOCUMENT);
             abort_unless((string) $typedUser->id === (string) $user->id
                 && hash_equals($typedSession->handle_hash, $session->handle_hash), 401);
             if (! hash_equals((string) $idem->request_hash, $hash)) {
@@ -88,8 +89,8 @@ final class ReceivingCommandService
             $evidenceId = $input['source_document_id'];
             $stage = DB::table('procurement_evidence_staging')->where('evidence_id', $evidenceId)->lockForUpdate()->first();
             $evidence = DB::table('document_evidence')->where('id', $evidenceId)->lockForUpdate()->first();
-            abort_unless($stage && $evidence && $stage->document_type === 'receipt_source_document'
-                && $evidence->document_type === 'receipt_source_document' && $stage->state === 'staged'
+            abort_unless($stage && $evidence && $stage->document_type === AdminIdentity::RECEIPT_SOURCE_DOCUMENT
+                && $evidence->document_type === AdminIdentity::RECEIPT_SOURCE_DOCUMENT && $stage->state === 'staged'
                 && (string) $stage->actor_admin_id === (string) $user->id
                 && hash_equals((string) $stage->session_binding, (string) $session->handle_hash)
                 && Carbon::parse($stage->expires_at)->gt(now())
@@ -184,21 +185,21 @@ final class ReceivingCommandService
         $evidenceIds = collect($input['items'])->pluck('evidence_id')->filter()->unique()->sort(
             fn ($a, $b) => strlen($a) <=> strlen($b) ?: strcmp($a, $b))->values();
         $replay = $this->replayIfPresent($scope, 'F06-API-007', $key, $hash, $actorId, $reauthorize, false,
-            $evidenceIds->isNotEmpty() ? ['qc_inspection_record'] : []);
+            $evidenceIds->isNotEmpty() ? [AdminIdentity::QC_INSPECTION_RECORD] : []);
         if ($replay !== null) {
             return $replay;
         }
         $fingerprints = [];
         try {
             foreach ($evidenceIds as $evidenceId) {
-                $fingerprints[(string) $evidenceId] = $this->preflightEvidence((string) $evidenceId, 'qc_inspection_record', $reauthorize);
+                $fingerprints[(string) $evidenceId] = $this->preflightEvidence((string) $evidenceId, AdminIdentity::QC_INSPECTION_RECORD, $reauthorize);
             }
         } catch (\Throwable $failure) {
             if (! $this->isReplayRelevantEvidenceFailure($failure)) {
                 throw $failure;
             }
             $replay = $this->replayIfPresent($scope, 'F06-API-007', $key, $hash, $actorId, $reauthorize, false,
-                ['qc_inspection_record'], completedOnly: true);
+                [AdminIdentity::QC_INSPECTION_RECORD], completedOnly: true);
             if ($replay !== null) {
                 return $replay;
             }
@@ -213,7 +214,7 @@ final class ReceivingCommandService
             [$user, $session] = $reauthorize();
             abort_unless($idem && (string) $user->id === $actorId, 401);
             if (collect($input['items'])->contains(fn ($item) => $item['evidence_id'] !== null)) {
-                [$typedUser, $typedSession] = $reauthorize('qc_inspection_record');
+                [$typedUser, $typedSession] = $reauthorize(AdminIdentity::QC_INSPECTION_RECORD);
                 abort_unless((string) $typedUser->id === (string) $user->id
                     && hash_equals($typedSession->handle_hash, $session->handle_hash), 401);
             }
@@ -273,8 +274,8 @@ final class ReceivingCommandService
                 if ($item['evidence_id'] !== null) {
                     $stage = DB::table('procurement_evidence_staging')->where('evidence_id', $item['evidence_id'])->lockForUpdate()->first();
                     $evidence = DB::table('document_evidence')->where('id', $item['evidence_id'])->lockForUpdate()->first();
-                    abort_unless($stage && $evidence && $stage->document_type === 'qc_inspection_record'
-                        && $evidence->document_type === 'qc_inspection_record' && $stage->state === 'staged'
+                    abort_unless($stage && $evidence && $stage->document_type === AdminIdentity::QC_INSPECTION_RECORD
+                        && $evidence->document_type === AdminIdentity::QC_INSPECTION_RECORD && $stage->state === 'staged'
                         && (string) $stage->actor_admin_id === (string) $user->id
                         && hash_equals((string) $stage->session_binding, (string) $session->handle_hash)
                         && Carbon::parse($stage->expires_at)->gt(now())
@@ -435,7 +436,7 @@ final class ReceivingCommandService
     {
         $scope = 'admin:'.$actorId;
         $hash = hash('sha256', $this->canonical(['F06-API-009', '/api/v1/admin/inventory/lots/'.$lotId.'/unblock', $input, $etag]));
-        $evidenceType = $input['evidence_id'] === null ? [] : ['qc_inspection_record'];
+        $evidenceType = $input['evidence_id'] === null ? [] : [AdminIdentity::QC_INSPECTION_RECORD];
         $replay = $this->replayIfPresent($scope, 'F06-API-009', $key, $hash, $actorId, $reauthorize, false, $evidenceType);
         if ($replay !== null) {
             return $replay;
@@ -443,13 +444,13 @@ final class ReceivingCommandService
         $fingerprint = null;
         if ($input['evidence_id'] !== null) {
             try {
-                $fingerprint = $this->preflightEvidence($input['evidence_id'], 'qc_inspection_record', $reauthorize);
+                $fingerprint = $this->preflightEvidence($input['evidence_id'], AdminIdentity::QC_INSPECTION_RECORD, $reauthorize);
             } catch (\Throwable $failure) {
                 if (! $this->isReplayRelevantEvidenceFailure($failure)) {
                     throw $failure;
                 }
                 $replay = $this->replayIfPresent($scope, 'F06-API-009', $key, $hash, $actorId, $reauthorize, false,
-                    ['qc_inspection_record'], completedOnly: true);
+                    [AdminIdentity::QC_INSPECTION_RECORD], completedOnly: true);
                 if ($replay !== null) {
                     return $replay;
                 }
@@ -466,7 +467,7 @@ final class ReceivingCommandService
             [$user, $session] = $reauthorize();
             abort_unless($idem && (string) $user->id === $actorId, 401);
             if ($fingerprint !== null) {
-                [$typedUser, $typedSession] = $reauthorize('qc_inspection_record');
+                [$typedUser, $typedSession] = $reauthorize(AdminIdentity::QC_INSPECTION_RECORD);
                 abort_unless((string) $typedUser->id === (string) $user->id
                     && hash_equals($typedSession->handle_hash, (string) $reauthorize()[1]->handle_hash), 401);
             }
@@ -521,8 +522,8 @@ final class ReceivingCommandService
             if ($input['evidence_id'] !== null) {
                 $stage = DB::table('procurement_evidence_staging')->where('evidence_id', $input['evidence_id'])->lockForUpdate()->first();
                 $evidence = DB::table('document_evidence')->where('id', $input['evidence_id'])->lockForUpdate()->first();
-                abort_unless($stage && $evidence && $stage->document_type === 'qc_inspection_record'
-                    && $evidence->document_type === 'qc_inspection_record' && $stage->state === 'staged'
+                abort_unless($stage && $evidence && $stage->document_type === AdminIdentity::QC_INSPECTION_RECORD
+                    && $evidence->document_type === AdminIdentity::QC_INSPECTION_RECORD && $stage->state === 'staged'
                     && (string) $stage->actor_admin_id === (string) $user->id
                     && hash_equals((string) $stage->session_binding, (string) $session->handle_hash)
                     && Carbon::parse($stage->expires_at)->gt(now())
