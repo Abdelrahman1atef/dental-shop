@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Settings\StorefrontTextProjection;
 use App\Settings\TaxSettingProjection;
 use Illuminate\Support\Facades\DB;
 use Tests\MySqlSuiteTestCase;
@@ -39,11 +40,35 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
             $tax = DB::table('admin_settings')->where('key', 'tax')->first();
             self::assertNotNull($tax, 'The seeded profile must carry the tax setting this inventory exports.');
 
+            // The seed already ships the storefront: three payment options (instapay and vodafone_cash disabled and
+            // needing a destination, cash_on_delivery on and needing none, all with no link because the column came
+            // later) and the refund row with an empty body. So this is the shipped storefront rather than a
+            // hand-built one, with one row filled in so the body also carries the state where a destination is
+            // required and present, which the seed alone cannot show.
+            DB::table('payment_options')->where('code', 'instapay')->update([
+                'destination' => '01022322742', 'instructions' => 'Send the receipt',
+                'link' => 'https://example.test/pay', 'is_enabled' => true, 'version' => 2, 'updated_at' => now(),
+            ]);
+
+            $withOptions = StorefrontTextProjection::admin('ar');
+
+            // The empty list is a legal state the public branch already handles and the admin branch has never been
+            // tested with: "no payment option yet" is the shape most easily confused with "the read returned nothing",
+            // and the stored content goes with it, so the second body carries the nulls as well as the empty list.
+            DB::table('payment_options')->delete();
+            DB::table('storefront_content')->where('locale', 'ar')->delete();
+            $withoutOptions = StorefrontTextProjection::admin('ar');
+
             $inventory = [
                 'tax_setting' => [TaxSettingProjection::row($tax)],
+                'storefront_text' => [$withOptions, $withoutOptions],
             ];
             $generated = json_encode($inventory, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n";
-            $committed = @file_get_contents(base_path('../admin-web/src/test/adminReadInventorySeeded.json'));
+            $path = base_path('../admin-web/src/test/adminReadInventorySeeded.json');
+            $committed = @file_get_contents($path);
+            // A deleted fixture would otherwise fail as "not what the seeded server answers" with `false` on the left,
+            // which reads as a server mismatch rather than as a missing file.
+            self::assertNotFalse($committed, 'The committed seeded inventory is missing at '.$path.'.');
 
             // The expected value in this message is the file to commit when the shape legitimately changes: the
             // assertion prints both, so regenerating is copying rather than hand-editing a fixture.

@@ -2,7 +2,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import type { z } from "zod";
-import { taxSetting } from "@/features/settings/settingsApi";
+import {
+  storefrontContentDocument,
+  taxSetting,
+} from "@/features/settings/settingsApi";
 
 /**
  * The seeded half of the read inventory: the reads whose body only exists once the database holds rows.
@@ -23,7 +26,7 @@ const inventory = JSON.parse(
 ) as Record<string, unknown[]>;
 
 /** The shapes this file decodes, in the order the cases below name them. */
-const covered = ["tax_setting"];
+const covered = ["tax_setting", "storefront_text"];
 
 it("every seeded shape in the inventory has a decoder test here", () => {
   expect(
@@ -52,4 +55,9 @@ function decode(shape: string, schema: z.ZodType) {
 it(
   "decodes every tax_setting body the seeded server sends",
   decode("tax_setting", taxSetting),
+);
+
+it(
+  "decodes every storefront_text body the seeded server sends",
+  decode("storefront_text", storefrontContentDocument),
 );
