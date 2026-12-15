@@ -33,5 +33,7 @@ test("the picking screen renders, at both widths", async ({ page }) => {
       .or(page.getByRole("listitem").first()),
   ).toBeVisible();
 
-  await capture(page, "admin-picking");
+  // Named for the state, not the screen: this is the empty state, and a frame called "the picking screen" would
+  // claim more than it shows. The populated capture is its own issue.
+  await capture(page, "admin-picking-empty");
 });
