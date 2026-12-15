@@ -23,10 +23,15 @@ test("the picking screen renders, at both widths", async ({ page }) => {
   // owner's session carries the picking read - not just that a page loaded.
   await expect(page.getByLabel(/Status|الحالة/)).toBeVisible();
 
-  // The read landed. A failed read clears the list and leaves only its notice, so neither of these two states exists
-  // until an answer came back: the empty sentence, or a pick to open. This stack seeds a catalogue and an owner but
-  // no orders, so the sentence is the one it should show, and a row here would mean the seed grew a pick rather than
-  // that the screen broke.
+  // The read landed. The panel's own chain is `failed ? null : rows === null ? "Loading…" : rows.length === 0 ?
+  // sentence : list`, and `failed` is tested first - so a failed read renders neither the sentence nor a row, and this
+  // either/or accepts exactly the two states that require a server answer. This stack seeds a catalogue and an owner
+  // but no orders, so the sentence is the one it should show; a row would mean the seed grew a pick, not that the
+  // screen broke.
+  //
+  // The listitem half can only be a pick today: `AdminNav` renders `NavLink` with no `<li>`, and the panel's other two
+  // lists live inside a selected pick, which this test never opens. If a future panel puts a list above the pick list,
+  // that half would match it, and the assertion should then name the pick list's own role.
   await expect(
     page
       .getByText(/Nothing has been picked yet|لم يبدأ تجهيز أي طلب بعد/)
