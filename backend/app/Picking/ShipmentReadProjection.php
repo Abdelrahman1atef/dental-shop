@@ -47,8 +47,10 @@ final class ShipmentReadProjection
         }
 
         return self::summary($shipment) + [
-            // The name, not the id: "Dispatched by 1" is not something an operator can act on. The controller joins
-            // the account, so this field carries the person and the screen needs no second read to name them.
+            // F05-API-011 answers `dispatched_by` as the dispatcher's display name: "Dispatched by 1" is not
+            // something an operator can act on, and the controller joins the account so the screen needs no second
+            // read to name them. F05-API-009 answers this same field name from ShipmentProjection, which sends the
+            // account id. Neither is a substitute for the other.
             'dispatched_by' => (string) $shipment->dispatched_by_name,
             'evidence' => [
                 'id' => (string) $document->id,

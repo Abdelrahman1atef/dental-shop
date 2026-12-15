@@ -70,6 +70,8 @@ const shipment = z.strictObject({
   carrier_reference: z.string().min(1).max(150),
   handover_at: moment.nullable(),
   evidence_id: id,
+  // An account id. The read's field of the same name, F05-API-011, answers the dispatcher's display name from
+  // App\Picking\ShipmentReadProjection, so neither field is a substitute for the other.
   dispatched_by: id,
   dispatched_at: moment.nullable(),
 });
