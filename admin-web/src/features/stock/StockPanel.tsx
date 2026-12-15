@@ -48,7 +48,12 @@ export function StockPanel({
 }) {
   const { i18n } = useTranslation();
   const ar = i18n.resolvedLanguage !== "en";
-  const t = (en: string, arabic: string) => (ar ? arabic : en);
+  // Memoised because the load callback reads it: a plain closure here makes that callback's dependency list change on
+  // every render, which the lint rule rightly refuses.
+  const t = useCallback(
+    (en: string, arabic: string) => (ar ? arabic : en),
+    [ar],
+  );
   const canRead = access.read_operations.includes("F06-API-025");
   const [rows, setRows] = useState<SkuStock[]>([]);
   const [total, setTotal] = useState(0);
@@ -103,7 +108,7 @@ export function StockPanel({
         if (owner === generation.current) setBusy(false);
       }
     },
-    [canRead, onAuthorizationFailure, ar],
+    [canRead, onAuthorizationFailure, ar, t],
   );
 
   useEffect(() => {
