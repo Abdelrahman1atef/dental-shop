@@ -88,6 +88,8 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
             self::assertSame($committed, $generated,
                 'The committed seeded inventory is not what the seeded server answers.');
         } finally {
+            // The pin above is an UPDATE and the leak guard compares row counts, which an UPDATE leaves identical, so
+            // this rollback is the only thing keeping the pinned moment from reaching the next test in the suite.
             DB::rollBack();
         }
     }

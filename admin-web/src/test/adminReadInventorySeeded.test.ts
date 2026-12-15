@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import type { z } from "zod";
 import {
+  deliveryCoverage,
   storefrontContentDocument,
   taxSetting,
 } from "@/features/settings/settingsApi";
