@@ -313,10 +313,13 @@ final class F05PackDispatchMySqlTest extends MySqlSuiteTestCase
     private function staged(string $adminId, string $sessionBinding, ?\DateTimeInterface $expiresAt = null): string
     {
         $id = $this->evidence($adminId);
-        DB::table('procurement_evidence_staging')->insert(['created_at' => now(), 'evidence_id' => $id,
+        // The table requires `expires_at > created_at`, so a stage that is already expired is written as one that was
+        // created before it lapsed rather than one that lapses in the past from now.
+        $expiry = $expiresAt === null ? now()->addHour() : Carbon::parse($expiresAt);
+        DB::table('procurement_evidence_staging')->insert(['created_at' => $expiry->copy()->subHour(), 'evidence_id' => $id,
             'handle_hash' => hash('sha256', 'handle-'.$id, true), 'actor_admin_id' => $adminId,
             'session_binding' => $sessionBinding, 'document_type' => 'dispatch_handover',
-            'expires_at' => $expiresAt ?? now()->addHour(), 'state' => 'staged', 'consumed_at' => null]);
+            'expires_at' => $expiry, 'state' => 'staged', 'consumed_at' => null]);
 
         return $id;
     }
