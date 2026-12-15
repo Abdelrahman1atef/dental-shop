@@ -59,15 +59,19 @@ function Test-DockerEngine {
     } finally {
         $ErrorActionPreference = $previous
     }
-    if ($status -eq 0) { return }
+    # The healthy case is the engine's own answer, not an exit code that may never have been set: a version line in
+    # the output is the engine replying, and only its absence decides what to say. A preflight that refuses on a
+    # healthy engine is worse than the raw error it replaced.
+    if ($output -match '(?m)^\d+\.\d+') { return }
     $lowered = $output.ToLowerInvariant()
+    $exited = if ($null -ne $status) { " (docker info exited with code $status)" } else { '' }
     if ($lowered -match 'npipe|dockerdesktoplinuxengine|cannot find the file') {
         throw 'Docker Desktop is not running. Start it, wait until it says Engine running, then run this again.'
     }
     if ($lowered -match 'wsl') {
         throw "Docker's WSL2 backend is down. Run wsl --shutdown, start Docker Desktop, wait for Engine running, then run this again."
     }
-    throw 'Docker is installed but its engine is not answering. Start Docker Desktop and wait for Engine running, then run this again.'
+    throw "Docker is installed but its engine is not answering$exited. Start Docker Desktop and wait for Engine running, then run this again."
 }
 function Run([string]$Program, [string[]]$Arguments) {
     & $Program @Arguments

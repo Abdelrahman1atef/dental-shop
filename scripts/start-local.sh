@@ -194,6 +194,11 @@ if ! docker_engine="$(docker info --format '{{.ServerVersion}}' 2>&1 >/dev/null)
         *[Ww][Ss][Ll]*)
             die "Docker's WSL2 backend is down. Run wsl --shutdown, start Docker Desktop, wait for Engine running, then run this again." ;;
         *unix://*)
+            # The same socket exists on macOS, where there is no systemd to start: the instruction has to match the
+            # platform or it sends half the readers to a command that does not exist.
+            if [ "$(uname -s)" = "Darwin" ]; then
+                die "Docker Desktop is not running. Start it, wait until it says Engine running, then run this again."
+            fi
             die "The Docker daemon is not running. Start it (sudo systemctl start docker) and run this again." ;;
         *)
             die "Docker is installed but its engine is not answering. Start Docker Desktop and wait for Engine running, then run this again." ;;
