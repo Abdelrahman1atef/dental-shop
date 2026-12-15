@@ -10,7 +10,7 @@ const quantity = z.number().int().nonnegative();
  * Every quantity is the server's sum of the same per-lot numbers the lot read reports, so the panel shows a total
  * instead of adding up lots itself. `lot_count` is how many lots that total came from.
  */
-const skuStock = z.object({
+export const skuStock = z.object({
   sku_id: skuId,
   sku_code: z.string(),
   lot_count: z.int().min(1),

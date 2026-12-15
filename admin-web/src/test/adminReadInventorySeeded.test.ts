@@ -7,6 +7,7 @@ import {
   storefrontContentDocument,
   taxSetting,
 } from "@/features/settings/settingsApi";
+import { skuStock } from "@/features/stock/stockApi";
 
 /**
  * The seeded half of the read inventory: the reads whose body only exists once the database holds rows.
@@ -27,7 +28,12 @@ const inventory = JSON.parse(
 ) as Record<string, unknown[]>;
 
 /** The shapes this file decodes, in the order the cases below name them. */
-const covered = ["tax_setting", "storefront_text", "delivery_coverage"];
+const covered = [
+  "tax_setting",
+  "storefront_text",
+  "delivery_coverage",
+  "stock",
+];
 
 it("every seeded shape in the inventory has a decoder test here", () => {
   expect(
@@ -66,4 +72,9 @@ it(
 it(
   "decodes every delivery_coverage body the seeded server sends",
   decode("delivery_coverage", deliveryCoverage),
+);
+
+it(
+  "decodes every stock body the seeded server sends",
+  decode("stock", skuStock),
 );
