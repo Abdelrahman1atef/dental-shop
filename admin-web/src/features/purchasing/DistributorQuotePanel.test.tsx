@@ -349,11 +349,18 @@ it("unlocks the successful quote action after its authorized list refresh fails"
   fillQuoteDraft();
   fireEvent.click(screen.getByRole("button", { name: "Record quotation" }));
   await screen.findByText("Could not load quotations.");
-  expect(
-    screen
-      .getByRole("button", { name: "Record quotation" })
-      .hasAttribute("disabled"),
-  ).toBe(false);
+  // The busy flag has to clear before the empty sentence can be asserted absent: while the load is still marked busy
+  // the panel shows neither, so an assertion taken then passes whether or not the panel is honest.
+  await waitFor(() =>
+    expect(
+      screen
+        .getByRole("button", { name: "Record quotation" })
+        .hasAttribute("disabled"),
+    ).toBe(false),
+  );
+  // Two contradictory statements on one screen is the same lie in a softer voice: a refused read says the list could
+  // not be loaded, and it must not also say no quotation exists.
+  expect(screen.queryByText("No quotations found.")).toBeNull();
   fillQuoteDraft("23", "2.000000");
   fireEvent.click(screen.getByRole("button", { name: "Record quotation" }));
   await waitFor(() => expect(createCalls).toBe(2));
