@@ -70,6 +70,9 @@ export function DistributorQuotePanel({
   const [comparisons, setComparisons] = useState<QuoteComparison[]>([]);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState("");
+  // A read that failed is not an empty list: "No quotations found." for a refused read would be a false statement
+  // about the shop's own records. The flag is separate from `feedback`, which also carries what an action said.
+  const [loadFailed, setLoadFailed] = useState(false);
   const [page, setPage] = useState(1);
   const [lastPage, setLastPage] = useState(1);
   const [total, setTotal] = useState(0);
@@ -202,6 +205,7 @@ export function DistributorQuotePanel({
     readAbort.current = controller;
     setBusy(true);
     setFeedback("");
+    setLoadFailed(false);
     const query: QuoteQuery = {
       page: nextPage,
       per_page: PAGE_SIZE,
@@ -241,10 +245,12 @@ export function DistributorQuotePanel({
       if (
         expected === generation.current &&
         expectedContext === contextRef.current
-      )
+      ) {
         setFeedback(
           t("Could not load quotations.", "تعذر تحميل عروض الأسعار."),
         );
+        setLoadFailed(true);
+      }
     } finally {
       if (
         expected === generation.current &&
@@ -644,11 +650,14 @@ export function DistributorQuotePanel({
           {t("Loading…", "جارٍ التحميل…")}
         </p>
       )}
-      {visibleRows.length === 0 && !busy && (canList || canCompare) && (
-        <p className="mt-3">
-          {t("No quotations found.", "لا توجد عروض أسعار.")}
-        </p>
-      )}
+      {visibleRows.length === 0 &&
+        !busy &&
+        !loadFailed &&
+        (canList || canCompare) && (
+          <p className="mt-3">
+            {t("No quotations found.", "لا توجد عروض أسعار.")}
+          </p>
+        )}
       {visibleRows.length > 0 && (
         <div className="mt-4 overflow-x-auto">
           <table className="min-w-full text-start">
