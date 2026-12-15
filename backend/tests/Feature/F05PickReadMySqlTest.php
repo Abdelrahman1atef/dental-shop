@@ -65,9 +65,12 @@ final class F05PickReadMySqlTest extends MySqlSuiteTestCase
     {
         $this->login(['PERM-F05-PICK-READ', 'F05-API-001', 'F05-API-002']);
 
-        // A pick that is not there is a 404 from the lookup. Before the identity method existed this was a 500 that
-        // named an undefined method, which is why the assertion is the status and not the body.
-        $this->exchange('GET', self::BASE.'/picks/1')->assertNotFound();
+        // A pick that is not there is a 404 from the lookup, and the code says which envelope answered it: before the
+        // identity method existed this was a 500 named INTERNAL_ERROR. The status alone would not settle it - a route
+        // that does not exist also renders RESOURCE_NOT_FOUND - but the list test above answers 200 on the same router,
+        // so the route is not in doubt here and this pins that the detail reached its own lookup and found nothing.
+        $detail = $this->exchange('GET', self::BASE.'/picks/1')->assertNotFound();
+        self::assertSame('RESOURCE_NOT_FOUND', $detail->json('code'));
     }
 
     public function test_the_list_is_refused_without_the_picking_read(): void

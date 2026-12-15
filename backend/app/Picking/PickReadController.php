@@ -75,10 +75,10 @@ final class PickReadController
     /**
      * The identity both reads ask for the synthetic reachability check.
      *
-     * `AdminReadBoundary` carries the boundary, not the identity: every controller that uses it supplies this method
-     * itself, the way `ShipmentReadController` does. This one did not, so both reads called a method that did not
-     * exist and answered 500 to every caller - and no test covered either read, so nothing said so until a real stack
-     * asked for the list.
+     * `AdminReadBoundary` carries the boundary, not the identity, so the rule is: every controller that calls
+     * `$this->identity()` defines it - `ShipmentReadController` does, and `ReceiptPricingCostController` never calls it
+     * and so needs none. This one called it and did not define it, so both reads answered 500 to every caller - and no
+     * test covered either read, so nothing said so until a real stack asked for the list.
      */
     private function identity(): AdminIdentity
     {
