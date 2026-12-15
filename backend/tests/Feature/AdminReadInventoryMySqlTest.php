@@ -254,6 +254,10 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
             // `stock_counts` holds nothing but these two rows: no migration seeds one and every other test in the suite
             // rolls back, so the list needs no narrowing filter. Its `orderBy` is the read's own, and the fixture
             // carries whatever order it answers.
+            // The count reads are not owner-only: `authorize()` narrows an owner to `OWNER_INVENTORY_READ`, which
+            // names F06-API-001, 002, 003 and 025 and not the count operations, so an owner is refused here. A staff
+            // account holding the count read code and the two operation codes is who the endpoint is for.
+            $this->staff(['PERM-10', 'PERM-F06-COUNT-READ', 'F06-API-010', 'F06-API-011']);
             $counts = $this->exchange('GET', self::BASE.'/stock-counts?per_page=10')->assertOk()->json('data');
             self::assertIsArray($counts, 'The stock counts list did not answer the data array this shape is.');
             $countDetail = [];
@@ -302,6 +306,41 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
         app(AdminIdentity::class)->bootstrap($username, 'Synthetic Read Inventory Owner', self::PASSWORD);
         $staffId = (string) DB::table('admin_users')->where('username', $username)->value('id');
         DB::table('admin_users')->where('id', $staffId)->update(['mfa_initialized_at' => $now, 'updated_at' => $now]);
+        $secret = random_bytes(20);
+        DB::table('auth_factors')->insert(['admin_user_id' => $staffId, 'factor_type' => 'totp',
+            'enrollment_state' => 'active', 'secret_ciphertext' => Crypt::encryptString(base64_encode($secret)),
+            'last_accepted_step' => intdiv($now->timestamp, 30) - 1, 'verified_at' => $now,
+            'created_at' => $now, 'updated_at' => $now]);
+        $this->cookies = [];
+        $this->exchange('GET', '/sanctum/admin/csrf-cookie')->assertNoContent();
+        $this->exchange('POST', self::BASE.'/auth/login', ['username' => $username, 'password' => self::PASSWORD])->assertOk();
+        $challenge = $this->exchange('POST', self::BASE.'/auth/mfa/challenges')->assertOk()->json('data.challenge_id');
+        $this->exchange('POST', self::BASE.'/auth/mfa/challenges/'.$challenge.'/verify',
+            ['proof' => AdminIdentity::totpForStep($secret, intdiv(now()->timestamp, 30))])->assertOk();
+    }
+
+    /**
+     * A staff account holding the given permission codes, signed in with MFA.
+     *
+     * The count reads are reachable by a role carrying `PERM-F06-COUNT-READ` and the operation code, and not by the
+     * owner, whose F06 grants are the inventory reads only. The account is a fresh row each time, so nothing it writes
+     * outlives the test's transaction.
+     *
+     * @param  list<string>  $permissions
+     */
+    private function staff(array $permissions): void
+    {
+        $now = now();
+        $username = 'read-inventory-staff-'.Str::lower(Str::random(8));
+        $staffId = (string) DB::table('admin_users')->insertGetId(['username' => $username,
+            'display_name' => 'Synthetic Read Inventory Staff', 'password_hash' => password_hash(self::PASSWORD, PASSWORD_ARGON2ID),
+            'status' => 'active', 'version' => 1, 'auth_version' => 1, 'mfa_initialized_at' => $now,
+            'created_at' => $now, 'updated_at' => $now]);
+        $roleId = (string) DB::table('admin_roles')->insertGetId(['code' => 'fixture-read-inventory-'.Str::lower(Str::random(6)),
+            'name' => 'Synthetic Read Inventory Staff', 'permission_codes' => json_encode(array_values(array_unique($permissions)), JSON_THROW_ON_ERROR),
+            'version' => 1, 'created_at' => $now, 'updated_at' => $now]);
+        DB::table('admin_role_assignments')->insert(['admin_user_id' => $staffId, 'role_id' => $roleId,
+            'assigned_by' => $staffId, 'assigned_at' => $now, 'created_at' => $now, 'updated_at' => $now]);
         $secret = random_bytes(20);
         DB::table('auth_factors')->insert(['admin_user_id' => $staffId, 'factor_type' => 'totp',
             'enrollment_state' => 'active', 'secret_ciphertext' => Crypt::encryptString(base64_encode($secret)),
