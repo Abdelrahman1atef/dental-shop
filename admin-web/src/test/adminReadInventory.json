@@ -1,0 +1,83 @@
+{
+    "shipment_summary": [
+        {
+            "id": "7",
+            "order_id": "10",
+            "order_number": "ORD-RBA2J7",
+            "carrier_code": "aramex",
+            "carrier_reference": "JOURNEY-1",
+            "handover_at": "2026-12-15T17:51:00Z",
+            "dispatched_at": "2026-12-15T17:52:00Z"
+        }
+    ],
+    "shipment_detail": [
+        {
+            "id": "7",
+            "order_id": "10",
+            "order_number": "ORD-RBA2J7",
+            "carrier_code": "aramex",
+            "carrier_reference": "JOURNEY-1",
+            "handover_at": "2026-12-15T17:51:00Z",
+            "dispatched_at": "2026-12-15T17:52:00Z",
+            "dispatched_by": "Preview Owner",
+            "evidence": {
+                "id": "3",
+                "document_type": "dispatch_handover",
+                "original_name": null,
+                "mime_type": "image/png",
+                "byte_size": 8,
+                "staged_at": "2026-12-15T16:51:00Z",
+                "consumed_at": "2026-12-15T17:51:00Z",
+                "state": "consumed"
+            }
+        }
+    ],
+    "shipment_cost": [
+        {
+            "id": "1",
+            "shipment_id": "7",
+            "cost_type": "delivery",
+            "amount": null,
+            "currency": "EGP",
+            "evidence_id": null,
+            "recorded_by": "1",
+            "recorded_at": "2026-12-15T18:00:00Z"
+        },
+        {
+            "id": "2",
+            "shipment_id": "7",
+            "cost_type": "packaging",
+            "amount": "85.00",
+            "currency": "EGP",
+            "evidence_id": "4",
+            "recorded_by": "1",
+            "recorded_at": "2026-12-15T18:05:00Z"
+        }
+    ],
+    "operating_expense": [
+        {
+            "id": "1",
+            "expense_type": "rent",
+            "classification": "fixed",
+            "order_id": null,
+            "amount": "12000.00",
+            "currency": "EGP",
+            "incurred_on": "2026-12-01",
+            "evidence_id": "9",
+            "recorded_by": "1",
+            "recorded_at": "2026-12-15T18:10:00Z"
+        },
+        {
+            "id": "2",
+            "expense_type": "delivery_fuel",
+            "classification": "variable",
+            "order_id": "10",
+            "amount": "340.50",
+            "currency": "EGP",
+            "incurred_on": "2026-12-12",
+            "evidence_id": "10",
+            "recorded_by": "1",
+            "recorded_at": "2026-12-15T18:12:00Z"
+        }
+    ]
+}
