@@ -7,12 +7,16 @@ const id = z
   .regex(/^[1-9][0-9]{0,19}$/)
   .refine((v) => v.length < 20 || v <= "18446744073709551615");
 const skuId = z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/);
-const evidenceType = z.enum([
-  "receipt_source_document",
-  "qc_inspection_record",
-  "lot_hold_reason",
-  "receipt_pricing_cost",
-]);
+/**
+ * The four document types this screen stages. A union rather than a zod enum because the only thing the screen does
+ * with a type is name it: F14-API-034's answer is validated in core (`evidenceStaging.ts`), which is where the type is
+ * read back from, so a runtime enum here would be a value nothing consumes.
+ */
+export type EvidenceType =
+  | "receipt_source_document"
+  | "qc_inspection_record"
+  | "lot_hold_reason"
+  | "receipt_pricing_cost";
 const qty = z.number().int().min(1).max(4294967295);
 const stock = z.object({
   id,
@@ -138,7 +142,6 @@ const receivingPo = z.object({
 export type Lot = z.infer<typeof lot>;
 export type Receipt = z.infer<typeof receipt>;
 export type ReceivingPO = z.infer<typeof receivingPo>;
-export type EvidenceType = z.infer<typeof evidenceType>;
 // The staging answer is core's, not this feature's: F14-API-034 has one shape, and the same call is made from the
 // order screen. Re-exported so the receiving panel keeps importing its own feature.
 export type StageReceipt = StagedEvidence;

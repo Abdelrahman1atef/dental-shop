@@ -90,17 +90,19 @@ final class AdminIdentity
             ['F14-API-036', ['PERM-F06-EVIDENCE-READ', 'PERM-08'], ['F06-API-005'], false, true],
         ],
         // A hold reason is staged and read back, and is never offered as completion evidence.
+        'lot_hold_reason' => [
+            ['F14-API-034', ['PERM-F06-EVIDENCE-STAGE', 'PERM-09'], ['F06-API-008'], false, true],
+            ['F14-API-035', ['PERM-F06-EVIDENCE-READ', 'PERM-08'], ['F06-API-002'], false, true],
+        ],
         // The handover document F05-API-009 requires. Its source permission is the pick write permission, so the type
         // is offered to exactly the admins who can dispatch an order and to nobody else; the content operation also
         // names F05-API-009 as a required parent, so reading a handover document needs the dispatch grant as well.
+        // It sits here, after `lot_hold_reason`, because the projection reads this table in the order
+        // PROCUREMENT_EVIDENCE_TYPES names and AdminSessionInventoryTest asserts the two orders agree.
         'dispatch_handover' => [
             ['F14-API-034', ['PERM-F05-PICK-WRITE'], []],
             ['F14-API-035', ['PERM-F05-PICK-WRITE'], []],
             ['F14-API-036', ['PERM-F05-PICK-WRITE'], ['F05-API-009']],
-        ],
-        'lot_hold_reason' => [
-            ['F14-API-034', ['PERM-F06-EVIDENCE-STAGE', 'PERM-09'], ['F06-API-008'], false, true],
-            ['F14-API-035', ['PERM-F06-EVIDENCE-READ', 'PERM-08'], ['F06-API-002'], false, true],
         ],
     ];
 

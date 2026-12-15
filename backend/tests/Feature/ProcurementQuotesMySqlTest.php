@@ -2773,6 +2773,29 @@ final class ProcurementQuotesMySqlTest extends MySqlSuiteTestCase
             'owner_cookies' => $ownerCookies, 'maker_cookies' => $makerCookies];
     }
 
+    public function test_a_handover_document_is_staged_for_the_dispatch_grant_and_not_for_a_session_without_it(): void
+    {
+        // F05-API-009 requires a document of this type, so the console has to be able to stage one: the session offers
+        // it (DR-F05-DISPATCH-EVIDENCE-GRANT-001) and this asserts the endpoint accepts it, and that a session without
+        // the pick write cannot write one even when it asks directly.
+        $this->loginOwner();
+        $upload = $this->multipart('POST', self::BASE.'/procurement-evidence/staging',
+            ['document_type' => 'dispatch_handover'],
+            UploadedFile::fake()->createWithContent('handover.pdf', self::validPdf()),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertCreated();
+        $evidenceId = (string) $upload->json('data.id');
+        self::assertSame('dispatch_handover', $upload->json('data.document_type'));
+        self::assertSame('dispatch_handover',
+            DB::table('document_evidence')->where('id', $evidenceId)->value('document_type'));
+
+        $this->loginStaff(['PERM-F04-ORDER-READ', 'F04-API-010', 'F04-API-011']);
+        $this->multipart('POST', self::BASE.'/procurement-evidence/staging',
+            ['document_type' => 'dispatch_handover'],
+            UploadedFile::fake()->createWithContent('handover.pdf', self::validPdf()),
+            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertStatus(403);
+        self::assertSame(1, DB::table('document_evidence')->where('document_type', 'dispatch_handover')->count());
+    }
+
     private function loginOwner(): void
     {
         app(AdminIdentity::class)->bootstrap('procurement-owner', 'Synthetic Procurement Owner', self::PASSWORD);

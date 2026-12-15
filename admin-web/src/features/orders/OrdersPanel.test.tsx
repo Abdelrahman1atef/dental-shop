@@ -864,18 +864,18 @@ it("hands the dispatch seam the order, its own tag, and a re-read after the hand
     etag: '"order-7-v1"',
   } as never);
   const seam = vi.fn(
-    (_args: {
+    (args: {
       order: AdminOrderDetail;
       etag: string;
       onDispatched: () => Promise<void>;
-    }) => <p>handover seam</p>,
+    }) => <p>{`handover seam ${args.order.id}`}</p>,
   );
 
   render(<OrdersPanel owner dispatchSeam={seam} />);
   fireEvent.click(
     (await screen.findAllByRole("button", { name: /open order/i }))[2]!,
   );
-  await screen.findByText("handover seam");
+  await screen.findByText("handover seam 7");
 
   // The seam is given what the server said: the order's tag is the precondition, and the pick's status is the gate
   // the server applies, so neither is reconstructed from the order's own state.
