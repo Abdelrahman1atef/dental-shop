@@ -59,7 +59,9 @@ final class ShipmentReadController
             if (isset($input['to'])) {
                 $query->where('shipments.handover_at', '<=', $input['to'].' 23:59:59.999999');
             }
-            $column = $input['sort_by'] === 'handover_at' ? 'shipments.handover_at' : 'shipments.id';
+            // `sort_by` is optional, and reading it without a default is a 500 on every plain list request: the
+            // filters() helper only sets a key the caller sent.
+            $column = ($input['sort_by'] ?? 'id') === 'handover_at' ? 'shipments.handover_at' : 'shipments.id';
             $query->orderBy($column, $input['sort_direction'])->orderBy('shipments.id', $input['sort_direction']);
             $page = $query->paginate($input['per_page'], ['*'], 'page', $input['page']);
 
