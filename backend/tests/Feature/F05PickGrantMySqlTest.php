@@ -110,7 +110,7 @@ final class F05PickGrantMySqlTest extends MySqlSuiteTestCase
         // A role carrying the staging operations and the pick write: the type is offered under all three. 036 is the
         // content read, and its rule names F05-API-009 as a required parent, so the role has to hold that too, in the
         // same role row: `currentPurchasingGrant` checks the operation and the parents against one role's codes.
-        $this->loginStaff(['PERM-F05-PICK-WRITE', 'F05-API-009', 'F14-API-034', 'F14-API-035', 'F14-API-036']);
+        $this->login(['PERM-F05-PICK-WRITE', 'F05-API-009', 'F14-API-034', 'F14-API-035', 'F14-API-036']);
         $granted = $this->exchange('GET', self::BASE.'/me')->assertOk();
         foreach (['F14-API-034', 'F14-API-035', 'F14-API-036'] as $operation) {
             self::assertContains('dispatch_handover',
@@ -119,7 +119,7 @@ final class F05PickGrantMySqlTest extends MySqlSuiteTestCase
 
         // The same role without the pick write: the operations are held and the type is still withheld, which is the
         // widening this rule was written not to make. The role is the one thing that changed.
-        $this->loginStaff(['F05-API-009', 'F14-API-034', 'F14-API-035', 'F14-API-036']);
+        $this->login(['F05-API-009', 'F14-API-034', 'F14-API-035', 'F14-API-036']);
         $without = $this->exchange('GET', self::BASE.'/me')->assertOk();
         foreach (['F14-API-034', 'F14-API-035', 'F14-API-036'] as $operation) {
             self::assertNotContains('dispatch_handover',
