@@ -2788,11 +2788,20 @@ final class ProcurementQuotesMySqlTest extends MySqlSuiteTestCase
         self::assertSame('dispatch_handover',
             DB::table('document_evidence')->where('id', $evidenceId)->value('document_type'));
 
+        // A session holding the order read and not the pick write: the same upload is refused by the grant, and no
+        // second row is written. This harness surfaces the refusal as the exception the abort raised rather than as a
+        // rendered response, so the status is read from it; the refusal itself is what is being asserted.
         $this->loginStaff(['PERM-F04-ORDER-READ', 'F04-API-010', 'F04-API-011']);
-        $this->multipart('POST', self::BASE.'/procurement-evidence/staging',
-            ['document_type' => 'dispatch_handover'],
-            UploadedFile::fake()->createWithContent('handover.pdf', self::validPdf()),
-            ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertStatus(403);
+        $refusal = null;
+        try {
+            $this->multipart('POST', self::BASE.'/procurement-evidence/staging',
+                ['document_type' => 'dispatch_handover'],
+                UploadedFile::fake()->createWithContent('handover.pdf', self::validPdf()),
+                ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()]);
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) {
+            $refusal = $exception->getStatusCode();
+        }
+        self::assertSame(403, $refusal, 'a session without the pick write must not stage a handover document');
         self::assertSame(1, DB::table('document_evidence')->where('document_type', 'dispatch_handover')->count());
     }
 
