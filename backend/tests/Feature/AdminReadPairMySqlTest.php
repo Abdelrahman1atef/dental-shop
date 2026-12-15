@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
-use Tests\TestCase;
+use Tests\MySqlSuiteTestCase;
 
 /**
  * Two reads, one session, one CSRF pair: `/me` and the shipment list must answer the same way.
@@ -24,7 +24,7 @@ use Tests\TestCase;
  * When this fails, the message carries the status and the body, so the code names the middleware instead of leaving it
  * to be inferred. Issue #232.
  */
-final class AdminReadPairTest extends TestCase
+final class AdminReadPairMySqlTest extends MySqlSuiteTestCase
 {
     private const BASE = '/api/v1/admin';
 
@@ -35,7 +35,22 @@ final class AdminReadPairTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // The owner this test signs in is provisioned by `AdminIdentity::bootstrap()`, which refuses to run anywhere but
+        // the verified MySQL 8.4 test profile: `ensureSynthetic()` aborts 404 on SQLite, so in the Feature suite this
+        // file skipped instead of failing in its own setUp. It runs in `Laravel (MySQL 8.4) - identity and money`.
+        if (getenv('DENTAL_MYSQL_TEST') !== '1') {
+            $this->markTestSkipped('Set the explicitly verified isolated MySQL 8.4 test profile.');
+        }
+        $this->assertSame('mysql', DB::getDriverName());
+        $this->assertSame('dental_shop_test', DB::getDatabaseName());
         config(['app.key' => 'base64:'.base64_encode(str_repeat('r', 32)), 'cache.default' => 'array']);
+        DB::beginTransaction();
+    }
+
+    protected function tearDown(): void
+    {
+        DB::rollBack();
+        parent::tearDown();
     }
 
     public function test_the_shipment_list_answers_a_browser_read_the_way_the_projection_does(): void
@@ -74,6 +89,52 @@ final class AdminReadPairTest extends TestCase
 
         $this->exchange('GET', self::BASE.'/me')->assertOk();
         $this->exchange('GET', self::BASE.'/shipments?per_page=30&page=1')->assertOk();
+    }
+
+    public function test_a_read_without_a_token_is_refused(): void
+    {
+        $this->login();
+
+        // The token is not what broke the console, so it is not what this fix relaxes: a read that carries no token
+        // at all is refused exactly as a stateful method would be. The browser's own header set is used here, minus
+        // the token, so this is the absent case and not an empty string standing in for it.
+        $server = [
+            'HTTP_ACCEPT' => 'application/json',
+            'HTTP_ACCEPT_LANGUAGE' => 'en',
+            'HTTP_SEC_FETCH_SITE' => 'same-origin',
+            'CONTENT_TYPE' => 'application/json',
+        ];
+        $list = $this->call('GET', self::BASE.'/shipments?per_page=30&page=1', [], $this->cookies, [], $server, null);
+        self::assertSame(403, $list->getStatusCode(), 'a read with no CSRF token must be refused: '.$list->getContent());
+        self::assertSame('CSRF_FAILED', $list->json('code'));
+    }
+
+    public function test_a_read_from_another_origin_is_still_refused(): void
+    {
+        $this->login();
+
+        // What made the console's own read fail must not become what lets anyone else's in. An `Origin` that is
+        // present and not ours is refused, and so is a request the browser labels cross-site. The code is pinned only
+        // where one layer can answer it: the boundary and the pair both answer a wrong `Origin` with CSRF_FAILED,
+        // while the cross-site label is the boundary's own 403, so that case asserts the refusal and its envelope
+        // rather than pretending to know which layer spoke.
+        $this->exchange('GET', self::BASE.'/shipments?per_page=30&page=1',
+            extra: ['HTTP_ORIGIN' => 'https://attacker.invalid'])
+            ->assertForbidden()->assertJsonPath('code', 'CSRF_FAILED');
+        $this->exchange('GET', self::BASE.'/shipments?per_page=30&page=1',
+            extra: ['HTTP_SEC_FETCH_SITE' => 'cross-site'])
+            ->assertForbidden()->assertJsonPath('status', false);
+    }
+
+    public function test_a_read_that_carries_a_wrong_token_is_still_refused(): void
+    {
+        $this->login();
+
+        // The token is not required on a read, but it is never ignored when it is there: a client holding a stale
+        // pair is told so instead of being served the list.
+        $this->exchange('GET', self::BASE.'/shipments?per_page=30&page=1',
+            extra: ['HTTP_X_ADMIN_CSRF' => 'not-the-pair'])
+            ->assertForbidden()->assertJsonPath('code', 'CSRF_FAILED');
     }
 
     private function login(): void

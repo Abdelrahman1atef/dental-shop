@@ -1063,9 +1063,22 @@ final class AdminIdentity
         return $user;
     }
 
+    /**
+     * The CSRF pair: the origin the request says it came from, and the token the client holds.
+     *
+     * A browser sends no `Origin` on its own same-origin GET, so the strict equality on that header refused the
+     * console's own reads while `/me`, which never comes through here, answered 200 in the same instant. The defect
+     * was a read requiring a header the browser does not send, not a read being guarded too well, so the origin rule
+     * is the only thing that narrows: on a safe method an absent `Origin` is allowed and one that is present and not
+     * ours is still refused, while a stateful method keeps the exact requirement it had. The token is required on
+     * every method, reads included, which is what the console already sends.
+     */
     public function csrf(Request $request, stdClass $session): void
     {
-        abort_unless($request->headers->get('Origin') === config('admin_identity.origin'), 419);
+        $origin = $request->headers->get('Origin');
+        abort_unless($request->isMethodSafe()
+            ? $origin === null || $origin === config('admin_identity.origin')
+            : $origin === config('admin_identity.origin'), 419);
         $provided = $request->headers->get('X-Admin-CSRF');
         abort_unless(count($request->headers->all('X-Admin-CSRF')) === 1 && is_string($provided) && hash_equals(Crypt::decryptString($session->csrf_state), $provided), 419);
     }
