@@ -1350,3 +1350,74 @@ it("offers no release to a session without the unblock code", async () => {
   expect(await screen.findByText(/consignment: Suspect batch/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Release the hold" })).toBeNull();
 });
+
+it("says what an empty list means rather than showing a blank box", async () => {
+  await english();
+  const empty = {
+    status: true,
+    message: "",
+    data: [],
+    pagination: {
+      current_page: 1,
+      per_page: 30,
+      last_page: 1,
+      total: 0,
+      has_more: false,
+    },
+  };
+  server.use(
+    http.get("*/api/v1/admin/inventory/lots", () => HttpResponse.json(empty)),
+    http.get("*/api/v1/admin/receipts", () => HttpResponse.json(empty)),
+  );
+  render(
+    <ReceivingPanel
+      scope="staff:session"
+      access={{
+        read_operations: ["F06-API-001", "F06-API-004"],
+        write_operations: [],
+      }}
+    />,
+  );
+  expect(await screen.findByText(/Nothing has been received yet/)).toBeTruthy();
+  expect(screen.getByText(/No receipt has been recorded yet/)).toBeTruthy();
+  expect(screen.queryByText("Loading…")).toBeNull();
+});
+
+it("does not say a list is empty when the read that fills it failed", async () => {
+  await english();
+  server.use(
+    http.get("*/api/v1/admin/inventory/lots", () =>
+      HttpResponse.json(
+        { status: false, message: "boom", data: null },
+        { status: 500 },
+      ),
+    ),
+    http.get("*/api/v1/admin/receipts", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: [],
+        pagination: {
+          current_page: 1,
+          per_page: 30,
+          last_page: 1,
+          total: 0,
+          has_more: false,
+        },
+      }),
+    ),
+  );
+  render(
+    <ReceivingPanel
+      scope="staff:session"
+      access={{
+        read_operations: ["F06-API-001", "F06-API-004"],
+        write_operations: [],
+      }}
+    />,
+  );
+  expect(await screen.findByRole("status")).toBeTruthy();
+  // The lots read never answered, so the screen must not say there are no lots; the receipts read did answer.
+  expect(screen.queryByText(/Nothing has been received yet/)).toBeNull();
+  expect(screen.getByText(/No receipt has been recorded yet/)).toBeTruthy();
+});

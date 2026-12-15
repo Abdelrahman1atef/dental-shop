@@ -12,6 +12,30 @@ import {
   type ReceiptInput,
 } from "./receivingApi";
 
+/** A lot row as the receiving read returns it. */
+type Lot = {
+  id: string;
+  sku_id: string;
+  internal_code: string;
+  blocked: boolean;
+  block_reason: string | null;
+  stock: {
+    released_qty: number;
+    quarantine_qty: number;
+    blocked_qty: number;
+    available_qty: number;
+    physical_qty: number;
+  };
+};
+
+/** A receipt row as the receiving read returns it. */
+type Receipt = {
+  id: string;
+  receipt_number: string;
+  status: string;
+  received_at: string;
+};
+
 type Access = {
   read_operations: string[];
   write_operations: string[];
@@ -108,30 +132,16 @@ export function ReceivingPanel({
     (type): type is EvidenceType =>
       type === "receipt_source_document" || type === "qc_inspection_record",
   );
-  const [lots, setLots] = useState<
-    Array<{
-      id: string;
-      sku_id: string;
-      internal_code: string;
-      blocked: boolean;
-      block_reason: string | null;
-      stock: {
-        released_qty: number;
-        quarantine_qty: number;
-        blocked_qty: number;
-        available_qty: number;
-        physical_qty: number;
-      };
-    }>
-  >([]);
-  const [receipts, setReceipts] = useState<
-    Array<{
-      id: string;
-      receipt_number: string;
-      status: string;
-      received_at: string;
-    }>
-  >([]);
+  const [lots, setLots] = useState<Lot[] | null>(null);
+  const [receipts, setReceipts] = useState<Receipt[] | null>(null);
+  /**
+   * Whether each list's last read failed, one flag per list.
+   *
+   * A failed read is not an empty shop: the sentence for "nothing yet" must not render when the answer never arrived.
+   * The flags are separate because the two reads are separate - one failing must not blank the other's answer.
+   */
+  const [lotsFailed, setLotsFailed] = useState(false);
+  const [receiptsFailed, setReceiptsFailed] = useState(false);
   /**
    * The confirmation a hold-lift needs before it happens.
    *
@@ -221,8 +231,10 @@ export function ReceivingPanel({
       previousAccessKey.current !== accessKey;
     if (changed) {
       generation.current++;
-      setLots([]);
-      setReceipts([]);
+      setLots(null);
+      setReceipts(null);
+      setLotsFailed(false);
+      setReceiptsFailed(false);
       setPO(null);
       setReceipt(null);
       setLot(null);
@@ -270,6 +282,7 @@ export function ReceivingPanel({
     const owner = generation.current;
     const startScope = scope;
     const startAccessKey = accessKey;
+    setLotsFailed(false);
     try {
       if (canLots) {
         const result = await receivingApi.lots({
@@ -285,7 +298,19 @@ export function ReceivingPanel({
           accessRef.current.read_operations.includes("F06-API-001")
         )
           setLots(result.body.data);
-      } else setLots([]);
+      } else setLots(null);
+    } catch (error) {
+      if (
+        owner === generation.current &&
+        scopeRef.current === startScope &&
+        accessKeyRef.current === startAccessKey
+      ) {
+        setLotsFailed(true);
+        showError(error);
+      }
+    }
+    setReceiptsFailed(false);
+    try {
       if (canReceipts) {
         const result = await receivingApi.receipts({
           page: 1,
@@ -300,14 +325,16 @@ export function ReceivingPanel({
           accessRef.current.read_operations.includes("F06-API-004")
         )
           setReceipts(result.body.data);
-      } else setReceipts([]);
+      } else setReceipts(null);
     } catch (error) {
       if (
         owner === generation.current &&
         scopeRef.current === startScope &&
         accessKeyRef.current === startAccessKey
-      )
+      ) {
+        setReceiptsFailed(true);
         showError(error);
+      }
     }
   }, [canLots, canReceipts, showError, scope, accessKey]);
   useEffect(() => {
@@ -916,45 +943,56 @@ export function ReceivingPanel({
               >
                 {t("Refresh", "تحديث")}
               </button>
-              <ul>
-                {lots.map((item) => (
-                  <li key={item.id}>
-                    {canLotDetail ? (
-                      <button
-                        className="admin-table-action"
-                        type="button"
-                        onClick={() => void loadLot(item.id)}
-                      >
-                        {item.internal_code} · {item.sku_id}
-                      </button>
-                    ) : (
-                      <span>
-                        {item.internal_code} · {item.sku_id}
-                      </span>
-                    )}{" "}
-                    — {t("Released physical", "مفرج عنه فعلياً")}:{" "}
-                    {item.stock.released_qty}, {t("Available", "متاح")}:{" "}
-                    {item.stock.available_qty}, {t("Quarantine", "حجر")}:{" "}
-                    {item.stock.quarantine_qty}, {t("Blocked", "محظور")}:{" "}
-                    {item.stock.blocked_qty}
-                    {item.blocked
-                      ? ` · ${item.block_reason ?? t("Protected", "محمي")}`
-                      : ""}
-                    {canLedger && (
-                      <>
-                        {" "}
+              {lotsFailed ? null : lots === null ? (
+                <p className="admin-hint">{t("Loading…", "جارٍ التحميل…")}</p>
+              ) : lots.length === 0 ? (
+                <p className="admin-hint">
+                  {t(
+                    "Nothing has been received yet. A lot appears here when a purchase-order line is received against it, so the order comes first.",
+                    "لم يُستلم شيء بعد. تظهر الدفعة هنا عندما يُستلم بند من أمر شراء مقابلها، فيأتي أمر الشراء أولاً.",
+                  )}
+                </p>
+              ) : (
+                <ul>
+                  {lots.map((item) => (
+                    <li key={item.id}>
+                      {canLotDetail ? (
                         <button
                           className="admin-table-action"
                           type="button"
-                          onClick={() => void loadLedger(1, item.id)}
+                          onClick={() => void loadLot(item.id)}
                         >
-                          {t("Ledger", "السجل")}
+                          {item.internal_code} · {item.sku_id}
                         </button>
-                      </>
-                    )}
-                  </li>
-                ))}
-              </ul>
+                      ) : (
+                        <span>
+                          {item.internal_code} · {item.sku_id}
+                        </span>
+                      )}{" "}
+                      — {t("Released physical", "مفرج عنه فعلياً")}:{" "}
+                      {item.stock.released_qty}, {t("Available", "متاح")}:{" "}
+                      {item.stock.available_qty}, {t("Quarantine", "حجر")}:{" "}
+                      {item.stock.quarantine_qty}, {t("Blocked", "محظور")}:{" "}
+                      {item.stock.blocked_qty}
+                      {item.blocked
+                        ? ` · ${item.block_reason ?? t("Protected", "محمي")}`
+                        : ""}
+                      {canLedger && (
+                        <>
+                          {" "}
+                          <button
+                            className="admin-table-action"
+                            type="button"
+                            onClick={() => void loadLedger(1, item.id)}
+                          >
+                            {t("Ledger", "السجل")}
+                          </button>
+                        </>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </section>
           )}
           {canReceipts && (
@@ -967,25 +1005,36 @@ export function ReceivingPanel({
               >
                 {t("Refresh", "تحديث")}
               </button>
-              <ul>
-                {receipts.map((item) => (
-                  <li key={item.id}>
-                    {canReceiptDetail ? (
-                      <button
-                        className="admin-table-action"
-                        type="button"
-                        onClick={() => void loadReceipt(item.id)}
-                      >
-                        {item.receipt_number} · {item.status}
-                      </button>
-                    ) : (
-                      <span>
-                        {item.receipt_number} · {item.status}
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
+              {receiptsFailed ? null : receipts === null ? (
+                <p className="admin-hint">{t("Loading…", "جارٍ التحميل…")}</p>
+              ) : receipts.length === 0 ? (
+                <p className="admin-hint">
+                  {t(
+                    "No receipt has been recorded yet. A receipt appears here once a delivery is received, and it is what the QC release and the ledger refer to.",
+                    "لم يُسجّل أي إيصال بعد. يظهر الإيصال هنا عندما تُستلم شحنة، وهو ما يشير إليه الإفراج عن فحص الجودة والسجل.",
+                  )}
+                </p>
+              ) : (
+                <ul>
+                  {receipts.map((item) => (
+                    <li key={item.id}>
+                      {canReceiptDetail ? (
+                        <button
+                          className="admin-table-action"
+                          type="button"
+                          onClick={() => void loadReceipt(item.id)}
+                        >
+                          {item.receipt_number} · {item.status}
+                        </button>
+                      ) : (
+                        <span>
+                          {item.receipt_number} · {item.status}
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </section>
           )}
         </div>
