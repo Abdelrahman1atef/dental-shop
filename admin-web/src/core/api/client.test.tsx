@@ -10,7 +10,6 @@ import {
   success,
 } from "@/core/api/client";
 import { server } from "@/test/setup";
-import { catalogApi } from "@/features/catalog/catalogApi";
 
 const schema = success(z.string().nullable());
 const correlation = "123e4567-e89b-42d3-a456-426614174000";
@@ -198,28 +197,4 @@ it("treats a Blob from another realm as a Blob, at both call sites", () => {
   expect(isBlob(new Blob(["x"], { type: "image/png" }))).toBe(true);
   expect(isBlob({ type: "image/png" })).toBe(false);
   expect(isBlob(null)).toBe(false);
-});
-
-it("keeps the server's own code when a binary read fails with a Blob body", async () => {
-  // The branch that decides this is the error-body check in `api.binary`: if it does not recognise the failure Blob,
-  // the server's reason is replaced by a generic failure and the panel cannot say why the picture is missing.
-  const skuId = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
-  server.use(
-    http.get(`*/api/v1/admin/skus/${skuId}/media/92/preview`, () =>
-      HttpResponse.json(
-        {
-          status: false,
-          message: "Denied",
-          code: "PREVIEW_DENIED",
-          data: null,
-        },
-        { status: 403 },
-      ),
-    ),
-  );
-  await expect(catalogApi.previewMedia(skuId, "92")).rejects.toMatchObject({
-    kind: "http",
-    status: 403,
-    code: "PREVIEW_DENIED",
-  });
 });

@@ -295,7 +295,7 @@ export const api = {
         responseType: "blob",
       });
     } catch (error) {
-      if (axios.isAxiosError(error) && isBlob(error.response?.data)) {
+      if (axios.isAxiosError(error) && error.response?.data instanceof Blob) {
         try {
           const parsed = apiFailureSchema.safeParse(
             JSON.parse(await error.response.data.text()),
