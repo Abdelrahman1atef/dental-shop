@@ -31,6 +31,11 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
         DB::beginTransaction();
 
         try {
+            // The seed writes `updated_at` as the moment it ran, which is a different value on every run, so the
+            // fixture would never match itself twice. The moment is pinned here and nothing else about the row is
+            // touched: the empty label and the null rate and note are the seed's, and they are the reason this shape
+            // is first.
+            DB::table('admin_settings')->where('key', 'tax')->update(['updated_at' => '2026-12-15 09:00:00']);
             $tax = DB::table('admin_settings')->where('key', 'tax')->first();
             self::assertNotNull($tax, 'The seeded profile must carry the tax setting this inventory exports.');
 

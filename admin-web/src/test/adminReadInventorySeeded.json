@@ -1,0 +1,12 @@
+{
+    "tax_setting": [
+        {
+            "label": "",
+            "rate_percent": null,
+            "note": null,
+            "recorded_manually": true,
+            "version": 1,
+            "updated_at": "2026-12-15T09:00:00.000000Z"
+        }
+    ]
+}
