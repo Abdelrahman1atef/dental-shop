@@ -3,6 +3,7 @@
 namespace App\Picking;
 
 use App\Idempotency\IdempotencyGuard;
+use App\Identity\AdminIdentity;
 use App\Orders\AdminOrderProjection;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
@@ -567,7 +568,7 @@ final class PickCommandService
     private function assertHandoverEvidence(string $evidenceId, string $actorId, string $sessionHandle): string
     {
         $evidence = DB::table('document_evidence')->where('id', $evidenceId)->first();
-        if ($evidence === null || (string) $evidence->document_type !== 'dispatch_handover'
+        if ($evidence === null || (string) $evidence->document_type !== AdminIdentity::DISPATCH_HANDOVER
             || (string) $evidence->provided_by_admin_id !== $actorId) {
             $this->error(422, 'VALIDATION_ERROR');
         }
@@ -577,7 +578,7 @@ final class PickCommandService
         // shipment exists.
         $stage = DB::table('procurement_evidence_staging')->where('evidence_id', $evidenceId)
             ->orderBy('id')->lockForUpdate()->first();
-        if ($stage === null || (string) $stage->document_type !== 'dispatch_handover'
+        if ($stage === null || (string) $stage->document_type !== AdminIdentity::DISPATCH_HANDOVER
             || (string) $stage->state !== 'staged'
             || (string) $stage->actor_admin_id !== $actorId
             || ! hash_equals((string) $stage->session_binding, $sessionHandle)

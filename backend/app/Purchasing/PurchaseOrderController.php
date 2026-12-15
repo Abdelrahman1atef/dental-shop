@@ -515,11 +515,11 @@ final class PurchaseOrderController
             ->keyBy(fn ($e) => (string) $e->id);
         foreach ($ids as $id) {
             $s = $stages[$id];
-            abort_unless($s->document_type === 'po_line_source' && $s->state === 'staged'
+            abort_unless($s->document_type === AdminIdentity::PO_LINE_SOURCE && $s->state === 'staged'
                 && (string) $s->actor_admin_id === (string) $user->id && hash_equals($s->session_binding, $session->handle_hash)
                 && Carbon::parse($s->expires_at)->gt(now()), 404);
             $e = $documents[$id] ?? null;
-            abort_unless($e && $e->document_type === 'po_line_source' && (string) $e->provided_by_admin_id === (string) $user->id
+            abort_unless($e && $e->document_type === AdminIdentity::PO_LINE_SOURCE && (string) $e->provided_by_admin_id === (string) $user->id
                 && preg_match('/\A[a-f0-9]{64}\z/i', (string) $e->sha256), 404);
         }
 
@@ -539,8 +539,8 @@ final class PurchaseOrderController
                 $history = DB::table('purchase_order_line_evidence_history')->where('purchase_order_id', $poId)->where('sku_id', $skuId)->where('evidence_id', $evidenceId)->first();
                 $doc = DB::table('document_evidence')->where('id', $evidenceId)->first();
                 $stage = DB::table('procurement_evidence_staging')->where('evidence_id', $evidenceId)->first();
-                abort_unless($history && $doc && $stage && $stage->document_type === 'po_line_source'
-                    && $stage->state === 'consumed' && $doc->document_type === 'po_line_source'
+                abort_unless($history && $doc && $stage && $stage->document_type === AdminIdentity::PO_LINE_SOURCE
+                    && $stage->state === 'consumed' && $doc->document_type === AdminIdentity::PO_LINE_SOURCE
                     && (string) $doc->provided_by_admin_id === (string) $history->bound_by
                     && hash_equals((string) $history->evidence_sha256, (string) $doc->sha256), 404);
             }
@@ -644,9 +644,9 @@ final class PurchaseOrderController
     private function proofAuthorization(string $type): array
     {
         return match ($type) {
-            'distributor_terms' => [['PERM-05'], 'F07-API-002'],
-            'quote_terms', 'quote_quality' => [['PERM-05'], 'F07-API-007'],
-            'po_line_source' => [['PERM-06'], 'F07-API-011'],
+            AdminIdentity::DISTRIBUTOR_TERMS => [['PERM-05'], 'F07-API-002'],
+            AdminIdentity::QUOTE_TERMS, AdminIdentity::QUOTE_QUALITY => [['PERM-05'], 'F07-API-007'],
+            AdminIdentity::PO_LINE_SOURCE => [['PERM-06'], 'F07-API-011'],
             default => abort(409),
         };
     }

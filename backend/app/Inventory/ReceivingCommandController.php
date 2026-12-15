@@ -302,8 +302,8 @@ final class ReceivingCommandController
 
     private function typedEvidenceAuthorization(Request $request, string $type, string $parentOperation): array
     {
-        abort_unless(in_array($type, ['receipt_source_document', 'qc_inspection_record', 'lot_hold_reason'], true), 404);
-        $parentPermission = $type === 'receipt_source_document' ? 'PERM-08' : 'PERM-09';
+        abort_unless(in_array($type, [AdminIdentity::RECEIPT_SOURCE_DOCUMENT, AdminIdentity::QC_INSPECTION_RECORD, AdminIdentity::LOT_HOLD_REASON], true), 404);
+        $parentPermission = $type === AdminIdentity::RECEIPT_SOURCE_DOCUMENT ? 'PERM-08' : 'PERM-09';
 
         return $this->authorization->authorize($request, 'F14-API-034',
             ['PERM-F06-EVIDENCE-STAGE', $parentPermission], [$parentOperation], false, true, true);

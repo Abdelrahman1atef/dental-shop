@@ -2,6 +2,7 @@
 
 namespace App\Purchasing;
 
+use App\Identity\AdminIdentity;
 use Illuminate\Support\Facades\DB;
 use stdClass;
 
@@ -21,7 +22,7 @@ final class PurchaseOrderSubmissionService
             abort_unless($line->source_document_id !== null, 409); // fail closed until exact unit/provenance is established
             abort_if($line->distributor_quote_id !== null && ! $this->revisions->quoteMatches($line, $po), 409);
             $evidence = DB::table('document_evidence')->where('id', $line->source_document_id)->lockForUpdate()->first();
-            abort_unless($evidence && $evidence->document_type === 'po_line_source', 409);
+            abort_unless($evidence && $evidence->document_type === AdminIdentity::PO_LINE_SOURCE, 409);
         }
 
         $revisionNo = (int) DB::table('purchase_order_revisions')->where('purchase_order_id', $po->id)->max('revision_no') + 1;

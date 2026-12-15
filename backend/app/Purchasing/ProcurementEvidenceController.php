@@ -23,9 +23,13 @@ final class ProcurementEvidenceController
      * accepts. A type in the first and not the second is offered and then refused, which is a form nobody can submit,
      * so `F05PickGrantMySqlTest` asserts the offered list is a subset of this one.
      */
-    private const TYPES = ['distributor_terms', 'quote_terms', 'quote_quality', 'po_line_source', 'po_owner_decision', 'po_commitment',
-        'receipt_source_document', 'qc_inspection_record', 'lot_hold_reason', 'landed_cost_document', 'payment_qr',
-        'receipt_pricing_cost', 'dispatch_handover', AdminIdentity::EXPENSE_EVIDENCE];
+    private const TYPES = [
+        AdminIdentity::DISTRIBUTOR_TERMS, AdminIdentity::QUOTE_TERMS, AdminIdentity::QUOTE_QUALITY,
+        AdminIdentity::PO_LINE_SOURCE, AdminIdentity::PO_OWNER_DECISION, AdminIdentity::PO_COMMITMENT,
+        AdminIdentity::RECEIPT_SOURCE_DOCUMENT, AdminIdentity::QC_INSPECTION_RECORD, AdminIdentity::LOT_HOLD_REASON,
+        AdminIdentity::LANDED_COST_DOCUMENT, AdminIdentity::PAYMENT_QR, AdminIdentity::RECEIPT_PRICING_COST,
+        AdminIdentity::DISPATCH_HANDOVER, AdminIdentity::EXPENSE_EVIDENCE,
+    ];
 
     /** The two types a phone camera reads. Anything else is not a QR, whatever it is called. */
     private const QR_MIMES = ['image/png', 'image/jpeg'];
@@ -55,7 +59,7 @@ final class ProcurementEvidenceController
         if (str_starts_with($prepared->mimeType, 'image/') && (int) $prepared->byteSize > 5 * 1024 * 1024) {
             abort(413);
         }
-        if ($type === 'payment_qr' && ! in_array($prepared->mimeType, self::QR_MIMES, true)) {
+        if ($type === AdminIdentity::PAYMENT_QR && ! in_array($prepared->mimeType, self::QR_MIMES, true)) {
             // A QR is drawn by the buyer's phone, so it is an image or it is nothing. The pipeline
             // would store a PDF happily, the id would attach, and the storefront read would decode
             // nothing and show no QR at all while the panel said it had been uploaded.
@@ -226,14 +230,14 @@ final class ProcurementEvidenceController
 
     private function boundParent(string $id, string $type): bool
     {
-        if ($type === 'distributor_terms') {
+        if ($type === AdminIdentity::DISTRIBUTOR_TERMS) {
             return DB::table('distributors')->where('terms_document_id', $id)->exists();
         }
-        if ($type === 'po_line_source') {
+        if ($type === AdminIdentity::PO_LINE_SOURCE) {
             $matches = DB::table('purchase_order_line_evidence_history as history')
                 ->join('document_evidence as evidence', 'evidence.id', '=', 'history.evidence_id')
                 ->where('history.evidence_id', $id)
-                ->where('evidence.document_type', 'po_line_source')
+                ->where('evidence.document_type', AdminIdentity::PO_LINE_SOURCE)
                 ->whereColumn('history.evidence_sha256', 'evidence.sha256')
                 ->whereColumn('history.bound_by', 'evidence.provided_by_admin_id')
                 ->count();
@@ -242,22 +246,22 @@ final class ProcurementEvidenceController
             // after the editable current line no longer references that ID.
             return $matches === 1;
         }
-        if ($type === 'po_owner_decision') {
+        if ($type === AdminIdentity::PO_OWNER_DECISION) {
             return DB::table('approvals')->where('evidence_id', $id)->where('subject_type', 'purchase_order')->exists();
         }
-        if ($type === 'po_commitment') {
+        if ($type === AdminIdentity::PO_COMMITMENT) {
             return DB::table('purchase_orders')->where('commitment_evidence_id', $id)->exists();
         }
-        if ($type === 'receipt_source_document') {
+        if ($type === AdminIdentity::RECEIPT_SOURCE_DOCUMENT) {
             return DB::table('goods_receipts')->where('source_document_id', $id)->exists();
         }
-        if ($type === 'qc_inspection_record') {
+        if ($type === AdminIdentity::QC_INSPECTION_RECORD) {
             return DB::table('qc_records')->where('evidence_id', $id)->exists();
         }
-        if ($type === 'lot_hold_reason') {
+        if ($type === AdminIdentity::LOT_HOLD_REASON) {
             return DB::table('lot_hold_events')->where('evidence_id', $id)->where('action', 'block')->exists();
         }
-        $column = $type === 'quote_terms' ? 'terms_document_id' : 'quality_document_id';
+        $column = $type === AdminIdentity::QUOTE_TERMS ? 'terms_document_id' : 'quality_document_id';
 
         return DB::table('distributor_quotes')->where($column, $id)->exists();
     }
@@ -265,7 +269,7 @@ final class ProcurementEvidenceController
     /** Resolve type from trusted persisted evidence before returning metadata or protected bytes. */
     private function authorizeType(Request $request, string $operation, string $type, ?string $parentRead = null): array
     {
-        if ($type === 'payment_qr') {
+        if ($type === AdminIdentity::PAYMENT_QR) {
             // The shop's payment QR is a settings value, not procurement evidence. It is staged here
             // because this is the pipeline that already carries a document into the evidence table,
             // and it is authorized exactly as F14-API-042 is: the same permission, the same operation,
@@ -282,46 +286,46 @@ final class ProcurementEvidenceController
 
             return [$user, $session];
         }
-        if ($type === 'receipt_pricing_cost') {
+        if ($type === AdminIdentity::RECEIPT_PRICING_COST) {
             abort_unless($operation === 'F14-API-034', 404);
 
             return $this->authorization->authorize($request, $operation, ['PERM-F02-RECEIPT-PRICING-COST'],
                 ['F02-API-032', 'F06-API-005'], true, true);
         }
         $permissions = match ($type) {
-            'distributor_terms','quote_terms','quote_quality' => ['PERM-05'],
-            'po_line_source' => ['PERM-06'],
-            'po_owner_decision' => ['PERM-07'],
-            'po_commitment' => ['PERM-06', 'PERM-07'],
-            'receipt_source_document','qc_inspection_record','lot_hold_reason' => $this->f06EvidencePermissions($operation, $type),
+            AdminIdentity::DISTRIBUTOR_TERMS, AdminIdentity::QUOTE_TERMS, AdminIdentity::QUOTE_QUALITY => ['PERM-05'],
+            AdminIdentity::PO_LINE_SOURCE => ['PERM-06'],
+            AdminIdentity::PO_OWNER_DECISION => ['PERM-07'],
+            AdminIdentity::PO_COMMITMENT => ['PERM-06', 'PERM-07'],
+            AdminIdentity::RECEIPT_SOURCE_DOCUMENT, AdminIdentity::QC_INSPECTION_RECORD, AdminIdentity::LOT_HOLD_REASON => $this->f06EvidencePermissions($operation, $type),
             // The handover document F05-API-009 requires, staged and read back by the admin who may dispatch. Without
             // this arm the type reaches the `default` below and every upload of it answers 404, which is the state
             // `test_every_declared_upload_type_reaches_authentication_not_the_default_refusal` exists to catch: a type
             // in TYPES and not in this match is offered and then refused as though it were not a type at all.
-            'dispatch_handover' => ['PERM-F05-PICK-WRITE'],
+            AdminIdentity::DISPATCH_HANDOVER => ['PERM-F05-PICK-WRITE'],
             // The receipt behind a cost or an expense (F11-API-006 and 008). Staged by whoever may record one, and
             // offered for staging only: the cost screens show the figure and the document id, never the document, so
             // there is no read of it to grant.
             AdminIdentity::EXPENSE_EVIDENCE => ['PERM-19'],
-            'landed_cost_document' => $operation === 'F14-API-034'
+            AdminIdentity::LANDED_COST_DOCUMENT => $operation === 'F14-API-034'
                 ? ['PERM-F07-LANDED-COST-WRITE'] : ['PERM-F07-LANDED-COST-READ'],
             default => abort(404),
         };
-        $parentOperations = $type === 'landed_cost_document'
+        $parentOperations = $type === AdminIdentity::LANDED_COST_DOCUMENT
             ? [$operation === 'F14-API-034' ? 'F07-API-019' : 'F07-API-018']
-            : (in_array($type, ['receipt_source_document', 'qc_inspection_record', 'lot_hold_reason'], true)
-            ? ($type === 'receipt_source_document'
+            : (in_array($type, [AdminIdentity::RECEIPT_SOURCE_DOCUMENT, AdminIdentity::QC_INSPECTION_RECORD, AdminIdentity::LOT_HOLD_REASON], true)
+            ? ($type === AdminIdentity::RECEIPT_SOURCE_DOCUMENT
                 ? [$operation === 'F14-API-034' ? 'F06-API-006' : 'F06-API-005']
-                : ($type === 'qc_inspection_record' ? [$operation === 'F14-API-034' ? 'F06-API-007' : 'F06-API-005']
+                : ($type === AdminIdentity::QC_INSPECTION_RECORD ? [$operation === 'F14-API-034' ? 'F06-API-007' : 'F06-API-005']
                     : [$operation === 'F14-API-034' ? 'F06-API-008' : 'F06-API-002']))
             : ($parentRead === null ? [] : [$parentRead]));
 
         [$user, $session] = $this->authorization->authorize($request, $operation, $permissions,
-            $parentOperations, $type === 'po_owner_decision', true, in_array($type, ['receipt_source_document', 'qc_inspection_record', 'lot_hold_reason'], true));
+            $parentOperations, $type === AdminIdentity::PO_OWNER_DECISION, true, in_array($type, [AdminIdentity::RECEIPT_SOURCE_DOCUMENT, AdminIdentity::QC_INSPECTION_RECORD, AdminIdentity::LOT_HOLD_REASON], true));
         if ($this->identity()->owner($user)
-            && in_array($type, ['receipt_source_document', 'qc_inspection_record', 'lot_hold_reason'], true)) {
+            && in_array($type, [AdminIdentity::RECEIPT_SOURCE_DOCUMENT, AdminIdentity::QC_INSPECTION_RECORD, AdminIdentity::LOT_HOLD_REASON], true)) {
             abort_unless($operation === 'F14-API-034'
-                && in_array($type, ['receipt_source_document', 'qc_inspection_record'], true)
+                && in_array($type, [AdminIdentity::RECEIPT_SOURCE_DOCUMENT, AdminIdentity::QC_INSPECTION_RECORD], true)
                 && $this->identity()->currentPurchasingGrant($user, $operation, $permissions,
                     $parentOperations, true, true), 403);
         }
@@ -332,11 +336,11 @@ final class ProcurementEvidenceController
     private function authorizeContentScope(Request $request, string $type, string $parentRead): void
     {
         $permissions = match ($type) {
-            'distributor_terms', 'quote_terms', 'quote_quality' => ['PERM-05'],
-            'po_line_source' => ['PERM-06'],
-            'po_owner_decision' => ['PERM-07'],
-            'po_commitment' => ['PERM-06', 'PERM-07'],
-            'receipt_source_document', 'qc_inspection_record', 'lot_hold_reason' => ['PERM-F06-EVIDENCE-READ', 'PERM-08'],
+            AdminIdentity::DISTRIBUTOR_TERMS, AdminIdentity::QUOTE_TERMS, AdminIdentity::QUOTE_QUALITY => ['PERM-05'],
+            AdminIdentity::PO_LINE_SOURCE => ['PERM-06'],
+            AdminIdentity::PO_OWNER_DECISION => ['PERM-07'],
+            AdminIdentity::PO_COMMITMENT => ['PERM-06', 'PERM-07'],
+            AdminIdentity::RECEIPT_SOURCE_DOCUMENT, AdminIdentity::QC_INSPECTION_RECORD, AdminIdentity::LOT_HOLD_REASON => ['PERM-F06-EVIDENCE-READ', 'PERM-08'],
             // `dispatch_handover` is deliberately absent. Reading a handover document back needs a parent binding, and
             // its parent is the shipment that names it, which `parentReadOperation` and `boundParent` do not define:
             // they would fall to the quote-read default and a binding that does not exist. F14-API-036 is therefore not
@@ -345,13 +349,13 @@ final class ProcurementEvidenceController
             // that answers 404 here.
             default => abort(404),
         };
-        $ownerOnly = $type === 'po_owner_decision';
+        $ownerOnly = $type === AdminIdentity::PO_OWNER_DECISION;
         $user = $request->attributes->get('purchasingUser');
-        if (in_array($type, ['receipt_source_document', 'qc_inspection_record', 'lot_hold_reason'], true)) {
+        if (in_array($type, [AdminIdentity::RECEIPT_SOURCE_DOCUMENT, AdminIdentity::QC_INSPECTION_RECORD, AdminIdentity::LOT_HOLD_REASON], true)) {
             abort_if($user && $this->identity()->owner($user), 404);
         }
         abort_unless($user && $this->identity()->currentPurchasingGrant($user, 'F14-API-036', $permissions,
-            [$parentRead], $ownerOnly, in_array($type, ['receipt_source_document', 'qc_inspection_record', 'lot_hold_reason'], true)), 404);
+            [$parentRead], $ownerOnly, in_array($type, [AdminIdentity::RECEIPT_SOURCE_DOCUMENT, AdminIdentity::QC_INSPECTION_RECORD, AdminIdentity::LOT_HOLD_REASON], true)), 404);
     }
 
     private function assertLegacyContentSession(Request $request, string $type, stdClass $stage): void
@@ -370,7 +374,7 @@ final class ProcurementEvidenceController
     {
         $evidencePermission = $operation === 'F14-API-034' ? 'PERM-F06-EVIDENCE-STAGE' : 'PERM-F06-EVIDENCE-READ';
         $parentPermission = $operation === 'F14-API-034'
-            ? ($type === 'receipt_source_document' ? 'PERM-08' : 'PERM-09')
+            ? ($type === AdminIdentity::RECEIPT_SOURCE_DOCUMENT ? 'PERM-08' : 'PERM-09')
             : 'PERM-08';
 
         return [$evidencePermission, $parentPermission];
@@ -379,11 +383,11 @@ final class ProcurementEvidenceController
     private function parentReadOperation(string $type): string
     {
         return match ($type) {
-            'distributor_terms' => 'F07-API-002',
-            'quote_terms','quote_quality' => 'F07-API-007',
-            'receipt_source_document','qc_inspection_record' => 'F06-API-005',
-            'lot_hold_reason' => 'F06-API-002',
-            'landed_cost_document' => 'F07-API-018',
+            AdminIdentity::DISTRIBUTOR_TERMS => 'F07-API-002',
+            AdminIdentity::QUOTE_TERMS, AdminIdentity::QUOTE_QUALITY => 'F07-API-007',
+            AdminIdentity::RECEIPT_SOURCE_DOCUMENT, AdminIdentity::QC_INSPECTION_RECORD => 'F06-API-005',
+            AdminIdentity::LOT_HOLD_REASON => 'F06-API-002',
+            AdminIdentity::LANDED_COST_DOCUMENT => 'F07-API-018',
             default => 'F07-API-011',
         };
     }

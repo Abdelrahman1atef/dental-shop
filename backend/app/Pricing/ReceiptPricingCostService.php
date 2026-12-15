@@ -2,6 +2,7 @@
 
 namespace App\Pricing;
 
+use App\Identity\AdminIdentity;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -13,7 +14,7 @@ final class ReceiptPricingCostService
 
     public const PERMISSION = 'PERM-F02-RECEIPT-PRICING-COST';
 
-    public const EVIDENCE = 'receipt_pricing_cost';
+    public const EVIDENCE = AdminIdentity::RECEIPT_PRICING_COST;
 
     public static function current(string $id, bool $lock = false): ?stdClass
     {

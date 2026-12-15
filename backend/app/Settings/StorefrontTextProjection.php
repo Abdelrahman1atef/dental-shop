@@ -4,6 +4,7 @@ namespace App\Settings;
 
 use App\Catalog\CatalogPrivateStorage;
 use App\Catalog\PublicCatalogProjection;
+use App\Identity\AdminIdentity;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -346,7 +347,7 @@ final class StorefrontTextProjection
             return null;
         }
         $evidence = DB::table('document_evidence')->where('id', $row->qr_evidence_id)
-            ->where('document_type', 'payment_qr')->first();
+            ->where('document_type', AdminIdentity::PAYMENT_QR)->first();
         if ($evidence === null) {
             return null;
         }

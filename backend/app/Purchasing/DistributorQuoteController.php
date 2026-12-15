@@ -156,7 +156,7 @@ final class DistributorQuoteController
     private function lockEvidence(array $data, stdClass $user): array
     {
         $expected = [];
-        foreach (['terms_document_id' => 'quote_terms', 'quality_document_id' => 'quote_quality'] as $field => $type) {
+        foreach (['terms_document_id' => AdminIdentity::QUOTE_TERMS, 'quality_document_id' => AdminIdentity::QUOTE_QUALITY] as $field => $type) {
             if (isset($data[$field])) {
                 $id = (string) $data[$field];
                 abort_if(isset($expected[$id]), 422);

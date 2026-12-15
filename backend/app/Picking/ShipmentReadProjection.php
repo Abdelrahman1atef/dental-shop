@@ -2,6 +2,7 @@
 
 namespace App\Picking;
 
+use App\Identity\AdminIdentity;
 use DateTimeInterface;
 
 /**
@@ -15,7 +16,7 @@ use DateTimeInterface;
  */
 final class ShipmentReadProjection
 {
-    public const HANDOVER_TYPE = 'dispatch_handover';
+    public const HANDOVER_TYPE = AdminIdentity::DISPATCH_HANDOVER;
 
     /** @return array<string, mixed> */
     public static function summary(object $shipment): array
