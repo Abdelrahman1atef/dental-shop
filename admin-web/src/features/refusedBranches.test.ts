@@ -20,7 +20,9 @@ import { expect, it } from "vitest";
  * What it cannot see, stated so nobody reads it as wider than it is:
  * - a 403 handled in a shared helper the branch calls (the branch speaks, the helper may not);
  * - a refusal reached through a different status constant or a computed status;
- * - a branch that sets state which is never rendered - it speaks, and the operator still sees nothing;
+ * - a branch that sets state which is never rendered - it speaks, and the operator still sees nothing. `readRefusal.test.tsx`
+ *   holds the read side of that and `refusedSaves.test.tsx` the write side, six `commandRefusalFor` branches across the
+ *   storefront content, tax and delivery screens, each proven able to fail;
  * - anything outside `admin-web/src`, and any file whose name marks it a test;
  * - a screen whose read is behind a button, because this scan only sees the branch and not what renders. The five screens
  *   that were in this position are named in issue #239 and now have rendering rows in `readRefusal.test.tsx`; this scan
