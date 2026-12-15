@@ -56,6 +56,12 @@ def triggers(text: str, name: str = "workflow") -> dict[str, tuple[list[str] | N
             continue
         if not isinstance(settings, dict):
             raise AssertionError(f"{name}: `{event}` is a {type(settings).__name__}, which this check cannot read")
+        for key in ("branches", "branches-ignore", "paths", "paths-ignore"):
+            if key.endswith("-ignore") and key in settings:
+                # `paths-ignore` alone means "every change except these", which this check cannot express and
+                # must not read as "every change": that is the shape that passes while the page says the
+                # opposite of the truth.
+                raise AssertionError(f"{name}: `{event}.{key}` is an ignore list, which this check cannot read")
         branches = settings.get("branches")
         if branches is not None and not (
             isinstance(branches, list) and all(isinstance(branch, str) for branch in branches)
@@ -174,6 +180,20 @@ class TriggerPathTests(unittest.TestCase):
     def test_an_event_the_page_does_not_cover_is_not_invented(self):
         text = "on:\n  workflow_dispatch:\n    inputs:\n      scope:\n        type: choice\n"
         self.assertEqual(triggers(text), {})
+
+    def test_an_ignore_list_fails_instead_of_reading_as_unfiltered(self):
+        # `paths-ignore` alone is "every change except these". Reading it as "every change" is how a page
+        # ends up telling an agent a workflow will fire when it will not.
+        for text, expected in (
+            ("on:\n  pull_request:\n    paths-ignore:\n      - 'docs/**'\n", "`pull_request.paths-ignore`"),
+            ("on:\n  push:\n    branches-ignore:\n      - 'release/**'\n    paths:\n      - 'backend/**'\n",
+             "`push.branches-ignore`"),
+        ):
+            with self.subTest(text=text):
+                with self.assertRaises(AssertionError) as failure:
+                    triggers(text, "probe.yml")
+                self.assertIn(expected, str(failure.exception))
+                self.assertIn("cannot read", str(failure.exception))
 
     def test_a_shape_this_check_cannot_read_fails_instead_of_passing(self):
         for text, expected in (

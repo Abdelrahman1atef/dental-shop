@@ -42,8 +42,9 @@ repository.
 ## What the table means in practice
 
 - A push runs on `main` only, in every workflow that has a push trigger. A feature branch is verified once,
-  by its pull request, instead of twice. The cost is that a branch pushed with no pull request open gets no
-  CI at all, so open the pull request when you push.
+  by its pull request, instead of twice. **The cost is real: a branch pushed with no open pull request gets
+  no CI at all.** Every head we relay today is a pull request head, so nothing waits on a run that will not
+  come; a branch pushed first and opened as a pull request later sits with no checks until it is opened.
 - A pull request that touches `.github/workflows/**`, `docs/**` or `scripts/architecture/**` runs the check
   below, and it fails when the table here is stale. The repair is to update the table in the same pull
   request. No new status check appears: the check is one more test inside "Architecture workflow and runner
