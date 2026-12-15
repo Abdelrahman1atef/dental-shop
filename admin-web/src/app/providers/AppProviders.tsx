@@ -3,6 +3,7 @@ import { I18nextProvider } from "react-i18next";
 import { useState, type PropsWithChildren } from "react";
 import { getReadRetryDelay, shouldRetryRead } from "@/core/api/client";
 import { localization } from "@/core/localization";
+import { AdminSessionProvider } from "./AdminSessionProvider";
 import { AuthContext } from "./AuthContext";
 
 const initialAuth = { status: "unknown" } as const;
@@ -28,7 +29,7 @@ export function AppProviders({ children }: PropsWithChildren) {
     <I18nextProvider i18n={localization}>
       <AuthContext.Provider value={initialAuth}>
         <QueryClientProvider client={queryClient}>
-          {children}
+          <AdminSessionProvider>{children}</AdminSessionProvider>
         </QueryClientProvider>
       </AuthContext.Provider>
     </I18nextProvider>

@@ -577,6 +577,8 @@ export function StorefrontContentPanel({
 
   return (
     <section
+      // The sidebar links to this section by id; without one the link was dead for everyone.
+      id="storefront-text"
       aria-label={t("Storefront content", "محتوى المتجر")}
       className="admin-card"
     >

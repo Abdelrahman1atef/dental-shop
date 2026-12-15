@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { http, HttpResponse } from "msw";
@@ -52,6 +53,158 @@ it("starts in Arabic and switches to English with LTR layout", async () => {
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
     "KelanCare",
   );
+});
+
+it("offers only sidebar destinations this session can actually reach", async () => {
+  signedOut();
+  render(
+    <AppProviders>
+      <App />
+    </AppProviders>,
+  );
+
+  // Every item is an anchor into a section of the page. A signed-out session renders one of those sections, so the
+  // sidebar must offer one item: five dead links read as a broken console, and clicking one did nothing at all.
+  const links = screen.getAllByRole("link");
+  expect(links.map((link) => link.getAttribute("href"))).toEqual([
+    "#identity-workspace",
+  ]);
+  for (const link of links) {
+    const target = link.getAttribute("href")?.slice(1) ?? "";
+    expect(document.getElementById(target)).not.toBeNull();
+  }
+});
+
+/** A signed-in, verified session with the catalog reads its panel needs and no purchasing grants. */
+const signedIn = {
+  stage: "active",
+  mfa_required: true,
+  mfa_verified: true,
+  session_context: "a".repeat(64),
+  expires_at: "2099-01-01T00:00:00Z",
+  mfa_expires_at: "2098-12-31T00:00:00Z",
+  fresh_mfa_expires_at: "2098-12-31T00:00:00Z",
+  owner_security_access: {
+    staff_onboarding: false,
+    staff_recovery: false,
+    staff_security_management: false,
+    security_review: false,
+    role_list: false,
+    staff_name_edit: false,
+  },
+  catalog_draft_access: {
+    read_operations: ["F02-API-007", "F02-API-011"],
+    write_operations: [],
+  },
+  purchasing_access: { read_operations: [], write_operations: [] },
+  user: {
+    id: "8801",
+    username: "owner-8801",
+    display_name: "Owner",
+    status: "active",
+    version: 1,
+    role_codes: ["owner"],
+  },
+};
+
+const storedBlock = {
+  hero: { title: null, subtitle: null, cta_label: null },
+  trust: null,
+  topbar: { phone: null, hours: null, notice: null },
+  footer: { note: null, address: null },
+};
+
+/**
+ * The console as a signed-in session sees it, with the two screens that render nothing until their read answers
+ * given an empty document each and one handler answering every other screen.
+ */
+async function signedInConsole(session: unknown) {
+  await localization.changeLanguage("en");
+  server.use(
+    http.get("*/api/v1/admin/me", () =>
+      HttpResponse.json({ status: true, message: "", data: session }),
+    ),
+    http.get("*/api/v1/admin/settings/storefront-text*", () =>
+      HttpResponse.json({
+        status: true,
+        message: "",
+        data: {
+          content: storedBlock,
+          defaults: storedBlock,
+          public_cache_seconds: 60,
+          refund_policy: { body: "", version: 1 },
+          payment_options: [],
+          popular: { mode: "auto", skus: [] },
+        },
+      }),
+    ),
+    http.get("*/api/v1/admin/delivery-coverage", () =>
+      HttpResponse.json({ status: true, message: "", data: { countries: [] } }),
+    ),
+    // Every other screen fetches its own data. This test is about which sections are on the page, so nothing here
+    // asserts what a panel holds.
+    http.all("*/api/v1/*", () =>
+      HttpResponse.json({ status: true, message: "", data: null }),
+    ),
+  );
+  render(
+    <AppProviders>
+      <App />
+    </AppProviders>,
+  );
+  await screen.findByRole("region", { name: /admin identity/i });
+  const nav = await screen.findByRole("navigation", {
+    name: /primary navigation/i,
+  });
+  // The panel nav inside the identity screen is a second, one-item list that routing replaces; this asks the sidebar.
+  await waitFor(() =>
+    expect(within(nav).getAllByRole("link").length).toBeGreaterThan(0),
+  );
+  return nav;
+}
+
+/**
+ * Every item the sidebar offers must land somewhere. The signed-out case cannot catch this: there the sections are
+ * simply absent, which is the state the defect cannot happen in.
+ */
+function expectEveryItemLands(nav: HTMLElement) {
+  const links = within(nav).getAllByRole("link");
+  for (const link of links) {
+    const target = link.getAttribute("href")?.slice(1) ?? "";
+    expect(
+      document.getElementById(target),
+      link.textContent ?? "",
+    ).not.toBeNull();
+  }
+  return links;
+}
+
+it("keeps the sidebar and the page in agreement for a signed-in session", async () => {
+  const nav = await signedInConsole(signedIn);
+
+  // Five items: identity, products, orders, storefront text, delivery areas. The sixth link on the page is the
+  // duplicate one-item nav inside the identity screen, which is deferred to routing and is not the sidebar.
+  expect(expectEveryItemLands(nav)).toHaveLength(5);
+});
+
+it("does not offer the products screen to a session that cannot list a category or a SKU", async () => {
+  const nav = await signedInConsole({
+    ...signedIn,
+    catalog_draft_access: {
+      // A catalog read that is neither of the two the panel needs, which is the case a count of operations gets
+      // wrong: the count is not zero, and `DraftCatalog.tsx:695` still returns nothing.
+      read_operations: ["F02-API-012"],
+      write_operations: ["F02-API-013"],
+    },
+  });
+
+  // An item here would be a dead link.
+  expect(
+    within(nav)
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href")),
+  ).not.toContain("#catalog-drafts");
+  expect(expectEveryItemLands(nav)).toHaveLength(4);
 });
 
 it("renders the workspace without the build-time flag, and only asks a visitor to sign in", async () => {

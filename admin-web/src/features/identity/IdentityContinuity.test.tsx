@@ -11,6 +11,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ApiError, api } from "@/core/api/client";
 import { localization } from "@/core/localization";
 import { IdentityPanel } from "@/app/IdentityPanel";
+import { AdminSessionProvider } from "@/app/providers/AdminSessionProvider";
 import {
   identityApi,
   type AdminSession,
@@ -110,7 +111,11 @@ it("preserves enrollment on same-session polling and detached codes until acknow
     });
   });
   await act(async () => {
-    render(<IdentityPanel />);
+    render(
+      <AdminSessionProvider>
+        <IdentityPanel />
+      </AdminSessionProvider>,
+    );
   });
   expect(identityApi.me).toHaveBeenCalled();
   await click("Set up authenticator");
@@ -149,7 +154,11 @@ it("keeps a challenge across polling but clears it at expiry and discards a stal
     }),
   );
   await act(async () => {
-    render(<IdentityPanel />);
+    render(
+      <AdminSessionProvider>
+        <IdentityPanel />
+      </AdminSessionProvider>,
+    );
   });
   await click("Request MFA verification");
   await act(async () => {
@@ -213,7 +222,11 @@ it.each(["network", "contract"] as const)(
         }),
       );
     await act(async () => {
-      render(<IdentityPanel />);
+      render(
+        <AdminSessionProvider>
+          <IdentityPanel />
+        </AdminSessionProvider>,
+      );
     });
     fireEvent.change(screen.getByLabelText("Staff username"), {
       target: { value: "staff-fixture" },
@@ -260,7 +273,11 @@ it.each(["mfa_expires_at", "fresh_mfa_expires_at"] as const)(
         }),
     );
     await act(async () => {
-      render(<IdentityPanel />);
+      render(
+        <AdminSessionProvider>
+          <IdentityPanel />
+        </AdminSessionProvider>,
+      );
     });
     fireEvent.change(screen.getByLabelText("Staff username"), {
       target: { value: "staff-fixture" },
@@ -332,7 +349,11 @@ it.each(["mfa expiry", "fresh MFA expiry", "page hiding"] as const)(
     );
 
     await act(async () => {
-      render(<IdentityPanel />);
+      render(
+        <AdminSessionProvider>
+          <IdentityPanel />
+        </AdminSessionProvider>,
+      );
     });
     fireEvent.change(screen.getByLabelText("Staff username"), {
       target: { value: "staff-fixture" },
@@ -433,7 +454,11 @@ it("keeps a newer operation busy when an invalidated older operation fails", asy
       }),
   );
   await act(async () => {
-    render(<IdentityPanel />);
+    render(
+      <AdminSessionProvider>
+        <IdentityPanel />
+      </AdminSessionProvider>,
+    );
   });
   fireEvent.change(screen.getByLabelText("Staff username"), {
     target: { value: "staff-fixture" },
@@ -479,7 +504,11 @@ it("recovers an unknown rotation using only its original key and a newly entered
       envelope({ recovery_code: null, emergency_code: null }),
     );
   await act(async () => {
-    render(<IdentityPanel />);
+    render(
+      <AdminSessionProvider>
+        <IdentityPanel />
+      </AdminSessionProvider>,
+    );
   });
   fireEvent.change(screen.getAllByLabelText("Current password")[1], {
     target: { value: "original-secret" },
@@ -550,7 +579,11 @@ it.each(["cancelled", "late-success"] as const)(
     );
 
     await act(async () => {
-      render(<IdentityPanel />);
+      render(
+        <AdminSessionProvider>
+          <IdentityPanel />
+        </AdminSessionProvider>,
+      );
     });
     fireEvent.change(screen.getAllByLabelText("Current password")[1], {
       target: { value: "submitted-secret" },
@@ -658,7 +691,11 @@ it("keeps an unknown rotation intent through MFA step-up without resubmitting it
       envelope({ recovery_code: null, emergency_code: null }),
     );
   await act(async () => {
-    render(<IdentityPanel />);
+    render(
+      <AdminSessionProvider>
+        <IdentityPanel />
+      </AdminSessionProvider>,
+    );
   });
   fireEvent.change(screen.getAllByLabelText("Current password")[1], {
     target: { value: "secret" },
@@ -728,7 +765,11 @@ it.each([
       .mockRejectedValueOnce(new ApiError("network", "POST"))
       .mockRejectedValueOnce(new ApiError("http", "POST", status));
     await act(async () => {
-      render(<IdentityPanel />);
+      render(
+        <AdminSessionProvider>
+          <IdentityPanel />
+        </AdminSessionProvider>,
+      );
     });
     fireEvent.change(screen.getAllByLabelText("Current password")[1], {
       target: { value: "secret" },

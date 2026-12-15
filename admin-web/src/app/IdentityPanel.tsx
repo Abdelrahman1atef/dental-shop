@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { useAdminSession } from "@/app/providers/AdminSessionContext";
 import { api, ApiError } from "@/core/api/client";
 import { identityApi } from "@/features/identity/identityApi";
 import type {
@@ -54,12 +55,7 @@ export function IdentityPanel() {
   const { i18n } = useTranslation();
   const ar = i18n.resolvedLanguage !== "en";
   const t = (en: string, arabic: string) => (ar ? arabic : en);
-  const [session, updateSession] = useState<AdminSession | null>(null);
-  const activeSession = useRef<AdminSession | null>(null);
-  const setSession = useCallback((value: AdminSession | null) => {
-    activeSession.current = value;
-    updateSession(value);
-  }, []);
+  const { session, setSession, activeSession } = useAdminSession();
   const [mode, setMode] = useState<"login" | "activate" | "recover">("login");
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<string>();
@@ -197,7 +193,7 @@ export function IdentityPanel() {
       setSession(null);
       return anonymous;
     }
-  }, [clear, clearProtected, invalidate, setSession]);
+  }, [activeSession, clear, clearProtected, invalidate, setSession]);
 
   useEffect(() => {
     if (!session) return;
@@ -254,7 +250,15 @@ export function IdentityPanel() {
       Math.min(2_147_483_647, Math.min(...deadlines) - Date.now()),
     );
     return () => window.clearTimeout(timer);
-  }, [refresh, session, clear, clearProtected, invalidate, setSession]);
+  }, [
+    activeSession,
+    refresh,
+    session,
+    clear,
+    clearProtected,
+    invalidate,
+    setSession,
+  ]);
 
   useEffect(() => {
     if (!provisioning) return;
