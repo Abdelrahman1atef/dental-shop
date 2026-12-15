@@ -349,10 +349,13 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
             // status so neither line is a state the schema could reach the other way), one pick with no exception and
             // one with an exception naming its line, and that exception's `pick_pack_line_id` only set.
             //
-            // Two ends are missing and both need the same thing: `validated_at` set, and an exception whose
-            // `pick_pack_line_id` is null. Either needs a third pick, which needs an order with no pick yet. There are
-            // three orders and the free one is order 1, which is the row that pins the null `pick` in the committed
-            // orders detail, so taking it would trade one uncovered branch for another.
+            // Two ends are missing, and they are not the same distance away. `validated_at` set needs a third pick,
+            // which needs an order with no pick yet: `picks_order_unique` allows one pick per order, there are three
+            // orders, and the free one is order 1, which is the row that pins the null `pick` in the committed orders
+            // detail, so taking it would trade one uncovered branch for another. The exception's null
+            // `pick_pack_line_id` is one row away instead: `pick_exceptions` has no uniqueness on `pick_id`,
+            // `pick_pack_line_id` is nullable and the only unique key is `operation_key`, so a second exception on
+            // pick 2 with its own `operation_key` covers that end and needs no third pick and no third order.
             DB::table('picks')->where('id', 1)->update(['status' => 'packed', 'revision' => 1, 'version' => 1,
                 'packed_at' => '2026-12-11 09:00:00.000000', 'validated_at' => null]);
             DB::table('picks')->insert(['id' => 2, 'created_at' => '2026-12-11 14:30:00.000000',
