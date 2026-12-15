@@ -187,14 +187,14 @@ jobs:
           done
           echo "The storefront did not answer"; tail -50 /tmp/storefront.log; exit 1
 
-      # The journey needs an owner to sign in as, and both owner commands are interactive by design: bootstrap asks an
-      # operator for a password, and reset-owner refuses when nothing is seeded yet. Calling the one guarded method
-      # they both call is the non-interactive path, and the guard it carries is what decides whether it is allowed here.
+      # The journey needs an owner to sign in as. Until identity:bootstrap-owner learned --unattended this step reached
+      # into AdminIdentity::bootstrap() through tinker, which is a harness bypassing the command that exists to be the
+      # supported path: the guard still decided, but the workflow depended on a method's signature rather than on a
+      # command's contract. It calls the command now.
       - name: Provision the seeded owner for the admin journey
         working-directory: backend
         run: >-
-          php artisan tinker --execute="app(App\Identity\AdminIdentity::class)->bootstrap('preview.owner',
-          'Preview Owner', 'Synthetic journey owner phrase 2026');"
+          php artisan identity:bootstrap-owner --unattended --username=preview.owner --name="Preview Owner"
 
       - name: Install the admin app
         working-directory: admin-web
