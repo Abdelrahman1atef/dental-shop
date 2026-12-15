@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
+import { refusalFor } from "@/core/api/readRefusal";
+
 import { stockApi, type SkuStock } from "./stockApi";
 
 type Access = { read_operations: string[] };
@@ -84,7 +86,9 @@ export function StockPanel({
         setLoaded(true);
       } catch (failure) {
         if (owner !== generation.current) return;
-        if (failure instanceof ApiError && failure.status === 403) {
+        const refusal = refusalFor(failure, t);
+        if (refusal !== null) {
+          setError(refusal);
           await onAuthorizationFailure?.();
           return;
         }
@@ -158,7 +162,7 @@ export function StockPanel({
       >
         {busy ? t("Loading", "جارٍ التحميل") : t("Load", "تحميل")}
       </button>
-      {loaded && rows.length === 0 ? (
+      {error === null && loaded && rows.length === 0 ? (
         <p>
           {t(
             "No stock has been received for this search.",
