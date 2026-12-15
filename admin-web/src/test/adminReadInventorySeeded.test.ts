@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import type { z } from "zod";
+import { z } from "zod";
 import {
   deliveryCoverage,
   storefrontContentDocument,
@@ -11,6 +11,7 @@ import { count } from "@/features/counts/countsApi";
 import { landedCost } from "@/features/landedCosts/landedCostsApi";
 import { pick, pickDetail } from "@/features/picking/pickingApi";
 import { bundle } from "@/features/bundles/bundlesApi";
+import { undeclaredKeys } from "./undeclaredKeys";
 import { adminOrder, adminOrderDetail } from "@/features/orders/ordersApi";
 import { skuStock } from "@/features/stock/stockApi";
 
@@ -124,54 +125,6 @@ it(
   decode("landed_costs_by_line", landedCost),
 );
 
-/**
- * The keys a recorded body carries that the schema does not declare, at every level.
- *
- * This is what replaced the `z.strictObject` these shapes used to be. Strictness at runtime turned an added server
- * field into a visible contract rejection - a screen broken by a backend change that widened the contract rather than
- * broke it - so the detection moved here, where it fails the build instead of the shop. The walk reads the schema's
- * own shape, so it stays correct when the shape changes, and it names the path (`lines.0.added`) so the failure says
- * which field is undeclared rather than only that one is. #306.
- */
-function undeclaredKeys(
-  schema: z.ZodType,
-  value: unknown,
-  path = "",
-): string[] {
-  const node = schema as unknown as {
-    def: { type: string };
-    unwrap?: () => z.ZodType;
-    element?: z.ZodType;
-    shape?: Record<string, z.ZodType>;
-  };
-  if (node.def.type === "nullable" || node.def.type === "optional")
-    return undeclaredKeys(node.unwrap!(), value, path);
-  if (node.def.type === "array") {
-    if (!Array.isArray(value)) return [];
-    return value.flatMap((item, index) =>
-      undeclaredKeys(node.element!, item, `${path}.${index}`),
-    );
-  }
-  if (
-    node.def.type !== "object" ||
-    value === null ||
-    typeof value !== "object" ||
-    Array.isArray(value)
-  )
-    return [];
-  const shape = node.shape ?? {};
-  const found: string[] = [];
-  for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
-    const at = path ? `${path}.${key}` : key;
-    if (!(key in shape)) {
-      found.push(at);
-      continue;
-    }
-    found.push(...undeclaredKeys(shape[key], child, at));
-  }
-  return found;
-}
-
 it("fails when the seeded picks bodies carry a key their schema does not declare", () => {
   for (const [shape, schema] of [
     ["picks", pick],
@@ -198,6 +151,23 @@ it("sees an added key at the top level and inside a line", () => {
       lines: [{ ...detailBody.lines[0], added: 1 }],
     }),
   ).toEqual(["lines.0.added"]);
+});
+
+it("refuses to walk a shape it does not handle instead of reporting it clean", () => {
+  const union = z.union([z.string(), z.number()]);
+  expect(() => undeclaredKeys(union, "x")).toThrow(
+    /undeclaredKeys cannot walk a "union" shape/,
+  );
+  const tuple = z.tuple([z.string()]);
+  expect(() => undeclaredKeys(tuple, ["x"])).toThrow(/cannot walk a "tuple"/);
+  const record = z.record(z.string(), z.string());
+  expect(() => undeclaredKeys(record, { a: "x" })).toThrow(
+    /cannot walk a "record"/,
+  );
+  const wrapped = z.object({ outer: z.union([z.string(), z.number()]) });
+  expect(() => undeclaredKeys(wrapped, { outer: "x" })).toThrow(
+    /cannot walk a "union" shape at outer/,
+  );
 });
 
 it("decodes every picks body the seeded server sends", decode("picks", pick));

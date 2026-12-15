@@ -7,6 +7,7 @@ import {
   shipmentDetail,
   shipmentSummary,
 } from "@/features/shipments/shipmentsApi";
+import { undeclaredKeys } from "./undeclaredKeys";
 
 /**
  * Every read body the server can send is a body some panel already decodes.
@@ -55,6 +56,19 @@ function decode(shape: string, schema: z.ZodType) {
     }
   };
 }
+
+it("fails when a shipment body carries a key its schema does not declare", () => {
+  for (const [shape, schema] of [
+    ["shipment_summary", shipmentSummary],
+    ["shipment_detail", shipmentDetail],
+  ] as const) {
+    for (const body of inventory[shape])
+      expect(
+        undeclaredKeys(schema, body),
+        `the server sends a key ${shape} does not declare, and the screen would drop it`,
+      ).toEqual([]);
+  }
+});
 
 it(
   "decodes every shipment_summary body the server sends",
