@@ -31,15 +31,19 @@ test("the receiving screen renders, at both widths", async ({ page }) => {
   ).toBeVisible();
 
   // The reads answered. This panel gives an empty list no sentence of its own, so a list with nothing in it and a
-  // successful read look identical in the DOM; the one thing a failed read adds is its notice, rendered as a status.
-  // Absence of that notice is therefore the strongest thing this screen allows, and it fails the moment either read
-  // errors - which is how the picking capture caught a 500 that no test could see.
+  // successful read look identical in the DOM; the one thing a failed read adds is its notice. `:893` renders it as
+  // `{notice && <p role="status">}`, and the load path's catch calls `showError` -> `setNotice` (`:254-266`, `:302-309`),
+  // so a failed read produces exactly one status and this count fails. That is the assertion that would have caught the
+  // picking 500, and it is the one carrying the weight here.
   await expect(page.getByRole("status")).toHaveCount(0);
 
-  // The panel's actions are live, not shut. The ledger's submit is the one action a fresh shop can use without a row,
-  // so asserting it is enabled says the form is wired - and it is the assertion #279 needs to keep: today that button
-  // carries no class and renders as bare text, so a disabled state and an enabled one look the same in the frame. The
-  // enabled state is what the DOM can still prove.
+  // The ledger's form is wired: a labelled input that accepts typing, and a submit that will take the click. The
+  // input is the assertion that can fail - `toBeEditable()` is false for a disabled *or* a readonly input - and it is
+  // the stronger fact, because it says the form a person fills in is open rather than that a button would respond.
+  await expect(page.getByLabel(/Lot ID|معرّف الدفعة/)).toBeEditable();
+  // The submit has no `disabled` attribute today (`ReceivingPanel.tsx:1019`), so this passes unconditionally and is
+  // kept as a pin rather than as proof: it becomes a real assertion the day the button gains `disabled={busy}`, which
+  // #279's fix may add. It is not evidence that the action is live - the input above is.
   await expect(
     page.getByRole("button", { name: /حمّل السجل|Load the ledger/ }),
   ).toBeEnabled();
