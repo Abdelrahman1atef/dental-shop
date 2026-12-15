@@ -137,8 +137,13 @@ const STEPS: Record<StepName, (journey: Journey) => Promise<void>> = {
         },
       },
     );
-    expect(answer.status(), "the handover document must stage").toBe(201);
-    const body = (await answer.json()) as { data: { id: string } };
+    const raw = await answer.text();
+    // The status alone does not say which field the route refused, and the body is the only place it says so.
+    expect(
+      answer.status(),
+      `the handover document must stage: ${answer.status()} ${raw}`,
+    ).toBe(201);
+    const body = JSON.parse(raw) as { data: { id: string } };
     state.evidenceId = body.data.id;
     expect(state.evidenceId).not.toBe("");
     // The call helper is not used for multipart; this keeps the shape honest for readers.
