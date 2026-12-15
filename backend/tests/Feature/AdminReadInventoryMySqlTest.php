@@ -40,31 +40,15 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
             $tax = DB::table('admin_settings')->where('key', 'tax')->first();
             self::assertNotNull($tax, 'The seeded profile must carry the tax setting this inventory exports.');
 
-            // The shipped seed has no payment option and no storefront content at all, so these rows are seeded here:
-            // a default payment option is a product decision and not something a test should ship. What comes out is
-            // therefore the projection over representative rows rather than over shipped defaults, and it is worth
-            // its cost because it exercises the query and the join the panel depends on, which the pure-projection
-            // inventory cannot reach.
-            $now = now();
-            DB::table('payment_options')->insert([
-                // No link: the state that made every admin read fail its own contract, because the key was omitted
-                // rather than sent as null.
-                ['code' => 'instapay', 'settlement_class' => 'online', 'name_ar' => 'انستاباي', 'name_en' => 'InstaPay', 'destination' => null,
-                    'instructions' => null, 'link' => null, 'requires_destination' => false, 'is_enabled' => true,
-                    'sort_order' => 1, 'version' => 1, 'updated_by' => null, 'created_at' => $now, 'updated_at' => $now],
-                // Disabled, and one that requires a destination with one filled: the admin document carries both, and
-                // a screen that hid them would be editing a row it could not see.
-                ['code' => 'wallet', 'settlement_class' => 'online', 'name_ar' => 'محفظة', 'name_en' => 'Wallet', 'destination' => '01022322742',
-                    'instructions' => 'Send the receipt', 'link' => 'https://example.test/pay',
-                    'requires_destination' => true, 'is_enabled' => false, 'sort_order' => 2, 'version' => 1,
-                    'updated_by' => null, 'created_at' => $now, 'updated_at' => $now],
+            // The seed already ships the storefront: three payment options (instapay and vodafone_cash disabled and
+            // needing a destination, cash_on_delivery on and needing none, all with no link because the column came
+            // later) and the refund row with an empty body. So this is the shipped storefront rather than a
+            // hand-built one, with one row filled in so the body also carries the state where a destination is
+            // required and present, which the seed alone cannot show.
+            DB::table('payment_options')->where('code', 'instapay')->update([
+                'destination' => '01022322742', 'instructions' => 'Send the receipt',
+                'link' => 'https://example.test/pay', 'is_enabled' => true, 'version' => 2, 'updated_at' => now(),
             ]);
-            DB::table('storefront_texts')->insert(['key' => 'refund_policy', 'body' => 'Seven days, unopened.',
-                'version' => 1, 'updated_by' => null, 'created_at' => $now, 'updated_at' => $now]);
-            DB::table('storefront_content')->insert(['locale' => 'ar', 'hero_title' => 'KelanCare',
-                'hero_subtitle' => '', 'hero_cta_label' => 'Shop', 'topbar_phone' => '', 'topbar_hours' => '',
-                'topbar_notice' => '', 'footer_note' => '', 'footer_address' => '', 'version' => 1,
-                'updated_by' => null, 'created_at' => $now, 'updated_at' => $now]);
 
             $withOptions = StorefrontTextProjection::admin('ar');
 
