@@ -126,18 +126,6 @@ it("renders a refusal as a refusal on every list screen, and never as an empty l
         HttpResponse.json(refusal, { status: 403 }),
       ),
     );
-    // The order matters and is the reason the error is set before the refresh: a refresh that re-rendered first would
-    // wipe the alert and leave the reader with the empty list again.
-    const order: string[] = [];
-    const refreshed = vi.fn(() => {
-      order.push(
-        screen.queryByRole("alert")
-          ? "alert-then-refresh"
-          : "refresh-then-alert",
-      );
-      return Promise.resolve(undefined);
-    });
-
     render(entry.element());
     await screen
       .findByRole("alert", undefined, { timeout: 4000 })
@@ -153,13 +141,6 @@ it("renders a refusal as a refusal on every list screen, and never as an empty l
       screen.queryByText(entry.empty),
       `${entry.name} must not also say nothing is here`,
     ).toBeNull();
-
-    if (refreshed.mock.calls.length > 0) {
-      expect(
-        order,
-        `${entry.name} must set the refusal before it refreshes`,
-      ).toEqual(["alert-then-refresh"]);
-    }
 
     cleanup();
   }
