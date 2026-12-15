@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ReactElement } from "react";
@@ -13,11 +13,18 @@ import { ShipmentsPanel } from "@/features/shipments/ShipmentsPanel";
 import { StockPanel } from "@/features/stock/StockPanel";
 
 /**
- * Every screen that reads a list, held to one rule: a refused read is a refusal, not an empty list.
+ * Every list screen this change touched, held to one rule: a refused read is a refusal, not an empty list.
  *
  * The rule is in `refusalFor`, and the reason it is a list rather than a test per panel is that a test per panel is
- * dropped by the next person while a list that fails when a panel is missing from it is not. Adding a list screen means
- * adding a row here; the row is the assertion.
+ * dropped by the next person.
+ *
+ * **What this does not catch, exactly.** It covers the seven screens below and no others. Thirteen files under `src/`
+ * carry an empty-state sentence beside a `length === 0` branch; the six not listed here are `app/IdentityPanel.tsx`,
+ * `catalog/DraftCatalog.tsx`, `identity/SecurityReviewPanel.tsx`, `purchasing/DistributorPanel.tsx`,
+ * `purchasing/DistributorQuotePanel.tsx` and `settings/StorefrontContentPanel.tsx`. Two of those - the security review
+ * and the identity roles list - are already correct, because their data is only ever set on success. The other four are
+ * unchecked, and a list screen added tomorrow is unchecked until it gets a row here. A guard that claims to catch a
+ * panel it has never seen is the defect this file exists to prevent, so it does not claim it.
  *
  * Found by the admin journey: a real server answered 403 in 0.04ms and the shipments screen said "No shipment
  * matches." (issue #232). Two contradictory statements on one screen - an alert and "nothing here" - is the same lie in
@@ -81,11 +88,7 @@ const CASES: Case[] = [
     name: "stock",
     endpoint: "*/api/v1/admin/inventory/stock",
     empty: "Nothing is in stock yet.",
-    element: () => (
-      <StockPanel
-        access={{ read_operations: ["F06-API-025"], write_operations: [] }}
-      />
-    ),
+    element: () => <StockPanel access={{ read_operations: ["F06-API-025"] }} />,
   },
   {
     name: "landed costs",
@@ -123,7 +126,17 @@ it("renders a refusal as a refusal on every list screen, and never as an empty l
         HttpResponse.json(refusal, { status: 403 }),
       ),
     );
-    const refreshed = vi.fn().mockResolvedValue(undefined);
+    // The order matters and is the reason the error is set before the refresh: a refresh that re-rendered first would
+    // wipe the alert and leave the reader with the empty list again.
+    const order: string[] = [];
+    const refreshed = vi.fn(() => {
+      order.push(
+        screen.queryByRole("alert")
+          ? "alert-then-refresh"
+          : "refresh-then-alert",
+      );
+      return Promise.resolve(undefined);
+    });
 
     render(entry.element());
     await screen
@@ -141,7 +154,13 @@ it("renders a refusal as a refusal on every list screen, and never as an empty l
       `${entry.name} must not also say nothing is here`,
     ).toBeNull();
 
+    if (refreshed.mock.calls.length > 0) {
+      expect(
+        order,
+        `${entry.name} must set the refusal before it refreshes`,
+      ).toEqual(["alert-then-refresh"]);
+    }
+
     cleanup();
-    void refreshed;
   }
 });

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
+import { refusalFor } from "@/core/api/readRefusal";
 import {
   shipmentsApi,
   type ShipmentDetail,
@@ -85,15 +86,11 @@ export function ShipmentsPanel({
           (failure instanceof ApiError && failure.kind === "cancelled")
         )
           return;
-        if (failure instanceof ApiError && failure.status === 403) {
+        const refusal = refusalFor(failure, t);
+        if (refusal !== null) {
           // A refusal is not an empty list. The refresh may restore the session, but the reader is told what happened
-          // meanwhile: "No shipment matches." for a refused read is a false statement about their own data.
-          setError(
-            t(
-              "The server refused this read, so this is not an empty list. Refresh the session and try again.",
-              "رفض الخادم هذه القراءة، فهذه ليست قائمة فارغة. حدّث الجلسة وحاول مرة أخرى.",
-            ),
-          );
+          // meanwhile, and the sentence comes from the one helper so two screens cannot drift apart.
+          setError(refusal);
           await onAuthorizationFailure?.();
           return;
         }
@@ -140,13 +137,9 @@ export function ShipmentsPanel({
         (failure instanceof ApiError && failure.kind === "cancelled")
       )
         return;
-      if (failure instanceof ApiError && failure.status === 403) {
-        setError(
-          t(
-            "The server refused this read, so nothing is shown for this shipment.",
-            "رفض الخادم هذه القراءة، فلا يُعرض شيء عن هذه الشحنة.",
-          ),
-        );
+      const refusal = refusalFor(failure, t);
+      if (refusal !== null) {
+        setError(refusal);
         await onAuthorizationFailure?.();
         return;
       }
