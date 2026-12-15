@@ -114,6 +114,14 @@ export function OperatingExpensesPanel({
         )
           return;
         if (failure instanceof ApiError && failure.status === 403) {
+          // A refusal is not an empty list: "No expense matches." for a read the server refused would be a false
+          // statement about the shop's own records, and one that looks like a working screen.
+          setError(
+            t(
+              "The server refused this read, so this is not an empty list. Refresh the session and try again.",
+              "رفض الخادم هذه القراءة، فهذه ليست قائمة فارغة. حدّث الجلسة وحاول مرة أخرى.",
+            ),
+          );
           await onAuthorizationFailure?.();
           return;
         }
@@ -247,7 +255,7 @@ export function OperatingExpensesPanel({
               </select>
             </label>
           </div>
-          {rows.length === 0 ? (
+          {error ? null : rows.length === 0 ? (
             <p>{t("No expense matches.", "لا يوجد مصروف مطابق.")}</p>
           ) : (
             <div className="admin-table-wrap">

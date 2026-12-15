@@ -65,6 +65,38 @@ it("renders nothing without the expense read operation", async () => {
   expect(container.innerHTML).toBe("");
 });
 
+it("says the read was refused rather than that no expense matches", async () => {
+  await english();
+  server.use(
+    http.get("*/api/v1/admin/operating-expenses", () =>
+      HttpResponse.json(
+        {
+          status: false,
+          message: "The request could not be verified.",
+          code: "CSRF_FAILED",
+          data: null,
+        },
+        { status: 403 },
+      ),
+    ),
+  );
+  const refreshed = vi.fn().mockResolvedValue(undefined);
+
+  render(
+    <OperatingExpensesPanel
+      access={readOnly}
+      onAuthorizationFailure={refreshed}
+    />,
+  );
+
+  await screen.findByRole("alert");
+  expect(screen.getByRole("alert").textContent).toContain(
+    "The server refused this read",
+  );
+  expect(screen.queryByText("No expense matches.")).toBeNull();
+  await waitFor(() => expect(refreshed).toHaveBeenCalled());
+});
+
 it("offers a read-only grant the list and no way to record", async () => {
   await english();
   server.use(

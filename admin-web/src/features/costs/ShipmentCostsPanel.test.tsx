@@ -336,6 +336,12 @@ it("treats a forbidden list as a session that needs revalidating", async () => {
   );
 
   await waitFor(() => expect(onAuthorizationFailure).toHaveBeenCalled());
-  // A 403 is not a broken screen: the panel says nothing it cannot back.
-  expect(screen.queryByRole("alert")).toBeNull();
+  // The rule this replaced said a 403 is not a broken screen and the panel should say nothing. It is a refusal, and
+  // saying nothing leaves "No cost matches." on the page - a false statement about the shop's own records that looks
+  // like a working screen. A real server answered 403 in 0.04ms and the console said exactly that (issue #232).
+  await screen.findByRole("alert");
+  expect(screen.getByRole("alert").textContent).toContain(
+    "The server refused this read",
+  );
+  expect(screen.queryByText("No cost matches.")).toBeNull();
 });
