@@ -161,4 +161,5 @@ jobs:
             admin-web/test-results
             /tmp/api.log
             /tmp/admin.log
+            backend/storage/logs/laravel.log
           retention-days: 7
