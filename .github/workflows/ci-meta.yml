@@ -4,17 +4,21 @@ on:
   push:
     branches: [main]
     paths:
-      - '.agents/rules/global/**'
       - '.agents/workflows/**'
-      # Every scoped instruction file, not only the root one: the matrix gate reads them all, and
-      # `admin-web/AGENTS.md` broke it for two merges because the filter did not cover it (#253).
-      # The bare entry stays beside the globstar on purpose. `**` is documented to match zero or more
-      # directories, so the globstar alone should cover the root file - but that cannot be tested from
-      # here, and being wrong means the gate silently stops running on root `AGENTS.md` edits. A
-      # redundant pattern costs nothing; a missing one costs a merge. If someone establishes the
-      # semantics, they can drop the bare line with a reason.
+      # The instruction files the matrix is generated from, and the reason this list is not obvious:
+      # `admin-web/AGENTS.md` broke the gate for two merges because the filter did not cover it (#253).
+      # What is covered here: the four AGENTS files, all five rule directories under `.agents/rules/`,
+      # the skills under `.agents/skills/`, the workflows, and `customer-mobile/.agents/`. The matrix's
+      # inventory is 112 sources today and a directory added tomorrow is not covered until it is added
+      # here - #262 is the change that derives this list instead of listing it.
+      # The bare entry stays beside the globstar on purpose: the documentation says `**` matches "zero
+      # or more of any character", so in `**/AGENTS.md` the `/` is required and the globstar alone would
+      # not cover the root file. Two patterns for one file is cheaper than a gate that silently stops.
       - 'AGENTS.md'
       - '**/AGENTS.md'
+      - '.agents/rules/**'
+      - '.agents/skills/**'
+      - 'customer-mobile/.agents/**'
       - 'STANDARDS.md'
       - 'scripts/architecture/**'
       - '.github/workflows/**'
@@ -22,17 +26,21 @@ on:
   pull_request:
     branches: ['**']
     paths:
-      - '.agents/rules/global/**'
       - '.agents/workflows/**'
-      # Every scoped instruction file, not only the root one: the matrix gate reads them all, and
-      # `admin-web/AGENTS.md` broke it for two merges because the filter did not cover it (#253).
-      # The bare entry stays beside the globstar on purpose. `**` is documented to match zero or more
-      # directories, so the globstar alone should cover the root file - but that cannot be tested from
-      # here, and being wrong means the gate silently stops running on root `AGENTS.md` edits. A
-      # redundant pattern costs nothing; a missing one costs a merge. If someone establishes the
-      # semantics, they can drop the bare line with a reason.
+      # The instruction files the matrix is generated from, and the reason this list is not obvious:
+      # `admin-web/AGENTS.md` broke the gate for two merges because the filter did not cover it (#253).
+      # What is covered here: the four AGENTS files, all five rule directories under `.agents/rules/`,
+      # the skills under `.agents/skills/`, the workflows, and `customer-mobile/.agents/`. The matrix's
+      # inventory is 112 sources today and a directory added tomorrow is not covered until it is added
+      # here - #262 is the change that derives this list instead of listing it.
+      # The bare entry stays beside the globstar on purpose: the documentation says `**` matches "zero
+      # or more of any character", so in `**/AGENTS.md` the `/` is required and the globstar alone would
+      # not cover the root file. Two patterns for one file is cheaper than a gate that silently stops.
       - 'AGENTS.md'
       - '**/AGENTS.md'
+      - '.agents/rules/**'
+      - '.agents/skills/**'
+      - 'customer-mobile/.agents/**'
       - 'STANDARDS.md'
       - 'scripts/architecture/**'
       - '.github/workflows/**'
