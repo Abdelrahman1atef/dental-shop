@@ -173,6 +173,9 @@ const STEPS: Record<StepName, (journey: Journey) => Promise<void>> = {
 
   openShipments: async ({ page }) => {
     await page.goto("/");
+    // The console opens in Arabic and every assertion below is written in English, so the language is chosen here
+    // rather than assumed. Nothing persists it, which is why the reload in the next step sets it again.
+    await page.selectOption("#admin-language", "en");
     const panel = page.getByRole("region", { name: "Shipments" });
     await expect(panel).toBeVisible();
     await expect(
@@ -185,6 +188,7 @@ const STEPS: Record<StepName, (journey: Journey) => Promise<void>> = {
     // transaction, which is the guarantee #207 added. Flipping the stage back is what makes the refusal real rather
     // than mocked - the controller and the projection see a shipment whose document nothing consumed, and say so.
     await page.reload();
+    await page.selectOption("#admin-language", "en");
     const row = page
       .getByRole("region", { name: "Shipments" })
       .getByRole("button", { name: /ORD-/ })
