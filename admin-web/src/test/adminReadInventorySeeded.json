@@ -629,5 +629,99 @@
                 }
             ]
         }
+    ],
+    "landed_costs": [
+        {
+            "id": "730055",
+            "receipt_line_id": "730041",
+            "cost_type": "insurance",
+            "amount": "99.999999",
+            "currency": "EGP",
+            "allocation_basis": "annual policy premium",
+            "evidence_id": "730011",
+            "original_allocation_id": null
+        },
+        {
+            "id": "730054",
+            "receipt_line_id": "730041",
+            "cost_type": "other",
+            "amount": "0.01",
+            "currency": "EGP",
+            "allocation_basis": "bank charge",
+            "evidence_id": "730010",
+            "original_allocation_id": null
+        },
+        {
+            "id": "730053",
+            "receipt_line_id": "730040",
+            "cost_type": "freight",
+            "amount": "-1250.00",
+            "currency": "EGP",
+            "allocation_basis": "reversal of the freight invoice",
+            "evidence_id": "730011",
+            "original_allocation_id": "730050"
+        },
+        {
+            "id": "730052",
+            "receipt_line_id": "730041",
+            "cost_type": "handling",
+            "amount": "12.50",
+            "currency": "EGP",
+            "allocation_basis": "per carton",
+            "evidence_id": "730010",
+            "original_allocation_id": null
+        },
+        {
+            "id": "730051",
+            "receipt_line_id": "730040",
+            "cost_type": "customs",
+            "amount": "1234.56789",
+            "currency": "EGP",
+            "allocation_basis": "per customs declaration",
+            "evidence_id": "730011",
+            "original_allocation_id": null
+        },
+        {
+            "id": "730050",
+            "receipt_line_id": "730040",
+            "cost_type": "freight",
+            "amount": "1250.00",
+            "currency": "EGP",
+            "allocation_basis": "per shipment",
+            "evidence_id": "730010",
+            "original_allocation_id": null
+        }
+    ],
+    "landed_costs_by_line": [
+        {
+            "id": "730053",
+            "receipt_line_id": "730040",
+            "cost_type": "freight",
+            "amount": "-1250.00",
+            "currency": "EGP",
+            "allocation_basis": "reversal of the freight invoice",
+            "evidence_id": "730011",
+            "original_allocation_id": "730050"
+        },
+        {
+            "id": "730051",
+            "receipt_line_id": "730040",
+            "cost_type": "customs",
+            "amount": "1234.56789",
+            "currency": "EGP",
+            "allocation_basis": "per customs declaration",
+            "evidence_id": "730011",
+            "original_allocation_id": null
+        },
+        {
+            "id": "730050",
+            "receipt_line_id": "730040",
+            "cost_type": "freight",
+            "amount": "1250.00",
+            "currency": "EGP",
+            "allocation_basis": "per shipment",
+            "evidence_id": "730010",
+            "original_allocation_id": null
+        }
     ]
 }

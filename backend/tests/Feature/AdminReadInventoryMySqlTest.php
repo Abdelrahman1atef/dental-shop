@@ -251,19 +251,89 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
                 'lot_id' => 3, 'bucket' => 'blocked', 'system_qty' => 3, 'counted_qty' => 3,
                 'recount_qty' => null, 'balance_version' => 1]);
 
-            // `stock_counts` holds nothing but these two rows: no migration seeds one and every other test in the suite
-            // rolls back, so the list needs no narrowing filter. Its `orderBy` is the read's own, and the fixture
-            // carries whatever order it answers.
+            // `stock_counts` is narrowed to the day the two rows below were started on. The earlier version of this
+            // block listed the table unfiltered and leaned on an assumption that it held nothing else: no migration
+            // seeds a count and every other test rolls back, so the assumption was true when it was written, and a
+            // fixture produced from it cannot tell a filtered read from an unfiltered one. The filter states the
+            // intent, so the assumption is gone rather than documented. Its `orderBy` is the read's own, and the
+            // fixture carries whatever order it answers.
             // The count reads are not owner-only: `authorize()` narrows an owner to `OWNER_INVENTORY_READ`, which
             // names F06-API-001, 002, 003 and 025 and not the count operations, so an owner is refused here. A staff
             // account holding the count read code and the two operation codes is who the endpoint is for.
             $this->staff(['PERM-10', 'PERM-F06-COUNT-READ', 'F06-API-010', 'F06-API-011']);
-            $counts = $this->exchange('GET', self::BASE.'/stock-counts?per_page=10')->assertOk()->json('data');
+            $counts = $this->exchange('GET', self::BASE.'/stock-counts?from=2026-12-13&to=2026-12-13&per_page=10')
+                ->assertOk()->json('data');
             self::assertIsArray($counts, 'The stock counts list did not answer the data array this shape is.');
             $countDetail = [];
             foreach ([1, 2] as $countId) {
                 $countDetail[] = $this->exchange('GET', self::BASE.'/stock-counts/'.$countId)->assertOk()->json('data');
             }
+
+            // The landed cost read is a list with no detail endpoint beside it, so these two shapes are the whole
+            // read: one page the panel's own request would ask for (`per_page=30`), and one narrowed by the only
+            // filter the panel sends. The projection has two fields a happy row leaves empty, and both are where a
+            // fixture of one row goes quiet. `original_allocation_id` is null on a first capture and set on a
+            // correction. `amount` leaves a DECIMAL(18,6) column through a formatter that pads the fraction to two
+            // digits and strips the zeros past them, so an integer, one fraction digit, six, the smallest non-zero
+            // the schema allows and a negative correction all answer differently from the text the column stores.
+            // All five cost types appear because the migration's CHECK is the enum's authority and the panel's
+            // `costType` has to accept every value in it.
+            //
+            // The chain below is the cheapest receipt line this schema allows: a draft purchase order needs no
+            // approval and no commitment evidence, and the landed cost read never looks at the order or the receipt,
+            // only at the line. Every id is explicit because the body carries the line and the evidence, and a
+            // generated one would put a run-time value in the committed file.
+            DB::table('distributors')->insert(['id' => 730001, 'created_at' => $at, 'updated_at' => $at,
+                'legal_name' => 'Read Inventory Distributor', 'status' => 'approved', 'version' => 1]);
+            DB::table('purchase_orders')->insert(['id' => 730002, 'created_at' => $at, 'updated_at' => $at,
+                'po_number' => 'READINV-PO', 'distributor_id' => 730001, 'status' => 'draft', 'created_by' => 424242,
+                'currency' => 'EGP', 'version' => 1]);
+            DB::table('purchase_order_lines')->insert(['id' => 730003, 'created_at' => $at, 'updated_at' => $at,
+                'purchase_order_id' => 730002, 'sku_id' => 1, 'ordered_qty' => 15, 'unit_cost' => '100.000000']);
+            // Two evidences: a cost names the document it came from, and two costs that came from different
+            // documents are the ordinary case rather than a state to invent.
+            foreach ([730010 => 'a', 730011 => 'b'] as $evidenceId => $salt) {
+                DB::table('document_evidence')->insert(['id' => $evidenceId, 'created_at' => $at,
+                    'storage_key' => 'evidence/read-inventory-'.$salt.'.pdf', 'sha256' => str_repeat($salt, 64),
+                    'mime_type' => 'application/pdf', 'byte_size' => 2048, 'document_type' => 'receipt_source_document',
+                    'provided_by_admin_id' => 424242]);
+            }
+            DB::table('goods_receipts')->insert(['id' => 730020, 'created_at' => $at, 'updated_at' => $at,
+                'receipt_number' => 'READINV-GRN', 'purchase_order_id' => 730002, 'source_document_id' => 730010,
+                'received_by' => 424242, 'received_at' => '2026-12-13 08:30:00.000000', 'status' => 'completed',
+                'version' => 1]);
+            DB::table('lots')->insert(['id' => 730030, 'created_at' => $at, 'updated_at' => $at, 'sku_id' => 1,
+                'internal_code' => 'READINV-COST-L1', 'blocked' => 0, 'version' => 1]);
+            DB::table('lots')->insert(['id' => 730031, 'created_at' => $at, 'updated_at' => $at, 'sku_id' => 1,
+                'internal_code' => 'READINV-COST-L2', 'blocked' => 0, 'version' => 1]);
+            DB::table('receipt_lines')->insert(['id' => 730040, 'created_at' => $at, 'updated_at' => $at,
+                'goods_receipt_id' => 730020, 'po_line_id' => 730003, 'lot_id' => 730030, 'received_qty' => 10,
+                'unit_cost' => '100.000000', 'accepted_qty' => 10, 'rejected_qty' => 0]);
+            DB::table('receipt_lines')->insert(['id' => 730041, 'created_at' => $at, 'updated_at' => $at,
+                'goods_receipt_id' => 730020, 'po_line_id' => 730003, 'lot_id' => 730031, 'received_qty' => 5,
+                'unit_cost' => '100.000000', 'accepted_qty' => 5, 'rejected_qty' => 0]);
+            $cost = static function (int $id, int $lineId, string $type, string $amount, string $basis, int $evidenceId,
+                ?int $originalId) use ($at): void {
+                DB::table('landed_cost_allocations')->insert(['id' => $id, 'created_at' => $at,
+                    'receipt_line_id' => $lineId, 'original_allocation_id' => $originalId, 'cost_type' => $type,
+                    'amount' => $amount, 'currency' => 'EGP', 'allocation_basis' => $basis, 'evidence_id' => $evidenceId,
+                    'created_by' => 424242, 'operation_key' => 'F07-API-019:read-inventory-'.$id]);
+            };
+            $cost(730050, 730040, 'freight', '1250', 'per shipment', 730010, null);
+            $cost(730051, 730040, 'customs', '1234.567890', 'per customs declaration', 730011, null);
+            $cost(730052, 730041, 'handling', '12.5', 'per carton', 730010, null);
+            $cost(730053, 730040, 'freight', '-1250', 'reversal of the freight invoice', 730011, 730050);
+            $cost(730054, 730041, 'other', '0.01', 'bank charge', 730010, null);
+            $cost(730055, 730041, 'insurance', '99.999999', 'annual policy premium', 730011, null);
+
+            // The landed cost read is not owner-only either: `OWNER_INVENTORY_READ` names the F06 codes and not
+            // F07-API-018, so an owner is refused and a staff account holding the F07 read code is who it is for.
+            $this->staff(['PERM-10', 'PERM-F07-LANDED-COST-READ']);
+            $costs = $this->exchange('GET', self::BASE.'/landed-costs?per_page=30')->assertOk()->json('data');
+            self::assertIsArray($costs, 'The landed cost list did not answer the data array this shape is.');
+            $costsByLine = $this->exchange('GET', self::BASE.'/landed-costs?receipt_line_id=730040&per_page=30')
+                ->assertOk()->json('data');
+            self::assertIsArray($costsByLine, 'The filtered landed cost list did not answer the data array this shape is.');
 
             $inventory = [
                 'tax_setting' => [TaxSettingProjection::row($tax)],
@@ -274,6 +344,8 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
                 'admin_orders_detail' => $orderDetail,
                 'stock_counts' => $counts,
                 'stock_count_detail' => $countDetail,
+                'landed_costs' => $costs,
+                'landed_costs_by_line' => $costsByLine,
             ];
             $generated = json_encode($inventory, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n";
             $path = base_path('../admin-web/src/test/adminReadInventorySeeded.json');
