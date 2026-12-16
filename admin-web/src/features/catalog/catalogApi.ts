@@ -17,14 +17,16 @@ export const category = z.object({
   active: z.boolean(),
   version: z.int().min(1),
 });
-const media = z.strictObject({
+// A read strips a key it does not declare: see "API response decoding" in STANDARDS.md. Nested inside `sku`, so it
+// moves with it (#288).
+const media = z.object({
   id,
   alt_ar: z.string().nullable(),
   alt_en: z.string().nullable(),
   sort_order: z.int().nonnegative(),
   url: z.string().startsWith("/"),
 });
-const document = z.strictObject({
+const document = z.object({
   id,
   sku_id: publicSkuId,
   document_id: id,
@@ -39,7 +41,7 @@ export const evidence = z.object({
   original_name: z.string().nullable(),
   created_at: z.iso.datetime(),
 });
-const optionValue = z.strictObject({
+const optionValue = z.object({
   option_code: z.string().min(1).max(40),
   option_name_ar: z.string().min(1).max(80),
   option_name_en: z.string().min(1).max(80),
@@ -50,7 +52,7 @@ const optionValue = z.strictObject({
 export type OptionValue = z.infer<typeof optionValue>;
 
 const money = z.string().regex(/^(?:0|[1-9][0-9]{0,11})\.[0-9]{2}$/);
-const costBasis = z.strictObject({
+const costBasis = z.object({
   method: z.enum(["sellable_batch_weighted", "cumulative_approved_receipts"]),
   unit_cost: z
     .string()
@@ -59,7 +61,9 @@ const costBasis = z.strictObject({
   below_cost: z.boolean(),
 });
 
-export const sku = z.strictObject({
+// A read strips a key it does not declare: see "API response decoding" in STANDARDS.md. Pinned by `sku_detail`
+// before it was converted, and its four nested shapes moved with it (#288).
+export const sku = z.object({
   id: publicSkuId,
   sku_code: z.string().min(1).max(80),
   category_id: id,

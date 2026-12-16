@@ -315,32 +315,14 @@ export const unpinnedBaseline = [
 ];
 
 /**
- * The reads that are still strict, and why.
+ * The reads that are still strict, and why. Empty, and it may only stay empty.
  *
- * The rule says a read strips a key it does not declare, and these three do not: an added field is a contract rejection
- * and the screen dies in front of the owner. They are not on the seven this change converted because they already had a
- * pinned body, so the drift is caught in CI before it ships - `sku` by the seeded half's `sku_detail`, `adminOrder` by
- * `admin_orders`, and `adminOrderDetail` by inheriting from it.
+ * The rule says a read strips a key it does not declare. `sku`, `adminOrder` and `adminOrderDetail` were the last three
+ * that did not, and they were converted with their nested shapes (`optionValue`, `media`, `document`, `costBasis`,
+ * `line`, `address`, `reservation`, `pick`) because a tolerant parent with a strict child is still a dead screen.
  *
- * They are named here rather than silently left alone: the gate fails if a read arrives strict and is not on this list,
- * and converting one of these is a one-line change to a feature slice that owns the screen, with the pinned body
- * already in place to prove the shape. #290 is the reason the list matters: that defect was `adminOrder` refusing the
- * `payment_option` the server had started sending, and the fix declared the field instead of loosening the schema.
+ * The list stays here rather than being deleted: the gate fails when a read arrives strict and is not named, and an
+ * empty list is the statement that none does. `catalogPrice` is not here because it is a write answer with its own
+ * pinned refusal case in `adminCommandInventory.test.ts`, not a read.
  */
-export const strictReadBaseline: Array<{ key: string; reason: string }> = [
-  {
-    key: "src/features/catalog/catalogApi.ts#sku",
-    reason:
-      "pinned by sku_detail; loosening it belongs to the F02 slice that owns the SKU screens",
-  },
-  {
-    key: "src/features/orders/ordersApi.ts#adminOrder",
-    reason:
-      "pinned by admin_orders; #290 fixed it by declaring the field the server added, and loosening it belongs to the orders slice",
-  },
-  {
-    key: "src/features/orders/ordersApi.ts#adminOrderDetail",
-    reason:
-      "inherits adminOrder's strictness and is pinned by admin_orders_detail; it moves when adminOrder moves",
-  },
-];
+export const strictReadBaseline: Array<{ key: string; reason: string }> = [];
