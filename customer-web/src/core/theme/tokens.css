@@ -1,0 +1,121 @@
+/*
+ * KelanCare design tokens — the one authored source for both applications.
+ *
+ * This file is not imported by either app. Each app carries a byte-identical copy at
+ * src/core/theme/tokens.css, because docs/04 §2 keeps the two React apps independent
+ * (no cross-app imports, no required shared package) while §16 D16 asks for one token
+ * vocabulary. src/core/theme/design.contract.test.ts fails when a copy and this file
+ * differ by one byte, so the copies cannot drift the way the two palettes did.
+ *
+ * Edit here, copy, run the test.
+ *
+ * Values are the approved direction as rendered in the mockups, with two documented
+ * exceptions: control borders (see --control) and the font stack order (see --font).
+ */
+
+:root {
+  /* ---- colour: five roles, not twenty hues ---- */
+  --ink: #0f2a59;          /* headings, prices, the navy band */
+  --ink-hover: #0b2247;    /* navy pressed/hover — from the hero gradient, added here so no
+                              screen has to invent a second navy */
+  --ink-2: #3d5159;        /* body */
+  --muted: #5a6b73;        /* meta, table headers — 5.5:1 on white */
+  --action: #0b7c73;       /* filled buttons only: 5.1:1 with white */
+  --action-hover: #096760;
+  --on-action: #ffffff;    /* text on --action */
+  --accent: #12b6a6;       /* rules, icons, focus halo — never under text */
+  --canvas: #f4f7f8;
+  --surface: #ffffff;
+  --line: #e1e8eb;         /* decorative separators */
+  --line-2: #cdd8dd;       /* decorative, stronger */
+  --control: #75868e;      /* control boundaries: 3.8:1 on white, the 3:1 non-text minimum.
+                              The mockups drew input borders in --line-2, which measures 1.45:1
+                              and fails WCAG 1.4.11; that is the one colour value changed here. */
+  --wash: #eef4f5;         /* tinted panels, table header band */
+  --success: #1f7a50;
+  --success-wash: #e6f4ec;
+  --warn: #8f5b0c;
+  --warn-wash: #fdf4e4;
+  --danger: #b3342c;
+  --danger-wash: #fbeae8;
+  --info: #2f5fa7;
+  --info-wash: #eaf0fa;
+  --on-navy: #ffffff;
+  --on-navy-muted: #c3d0e6;
+  --on-navy-rule: rgba(255, 255, 255, 0.12);
+
+  /* ---- semantic names (§16 D16): the names feature code may use ---- */
+  --background: var(--canvas);
+  --foreground: var(--ink-2);
+  --primary: var(--action);
+  --primary-foreground: var(--on-action);
+  --border: var(--line);
+  --destructive: var(--danger);
+  --focus: var(--accent);
+  --radius: var(--r-md);
+
+  /* ---- space: one scale, 4 base, no other steps ---- */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px;
+  --s6: 24px; --s7: 32px; --s8: 40px; --s9: 56px; --s10: 72px;
+
+  /* ---- type: one scale; Inter carries Latin and numerals, Cairo carries Arabic ---- */
+  --font: "Inter Variable", "Cairo Variable", "Segoe UI", system-ui, sans-serif;
+  --font-num: "Inter Variable", "Cairo Variable", system-ui, sans-serif;
+  --root-size: 15px;       /* html font-size; every legacy rem resolves against this */
+  --t-display: 36px; --t-display-lh: 48px;
+  --t-h1: 26px; --t-h1-lh: 36px;
+  --t-h2: 20px; --t-h2-lh: 30px;
+  --t-h3: 17px; --t-h3-lh: 26px;
+  --t-body: 15px; --t-body-lh: 25px;
+  --t-small: 13px; --t-small-lh: 21px;
+  --t-micro: 12px; --t-micro-lh: 18px;
+  --t-price: 19px; --t-price-lh: 28px;
+  --w-display: 700; --w-h1: 700; --w-h2: 700; --w-h3: 700;
+  --w-body: 400; --w-strong: 600; --w-label: 600;
+
+  /* ---- controls: three heights, no other heights ---- */
+  --h-sm: 36px; --h-md: 44px; --h-lg: 52px;
+  --h-badge: 24px;         /* pill inside a control row */
+  --h-chip: 30px;          /* segmented filter chip */
+  --w-icon-btn: 32px;
+  --w-stepper-btn: 30px;
+  --w-pager: 32px;
+
+  /* ---- shape ---- */
+  --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-pill: 999px;
+  --r-chip: 6px;
+  --shadow-1: 0 1px 2px rgba(15, 42, 89, 0.06);
+  --shadow-2: 0 12px 32px rgba(15, 42, 89, 0.10);
+  --ring: 0 0 0 3px rgba(18, 182, 166, 0.35);
+
+  /* ---- icons and marks ---- */
+  --ico-sm: 18px;
+  --ico-md: 21px;
+  --ico-lg: 34px;
+  --dot: 6px;
+
+  /* ---- motion ---- */
+  --motion-1: 120ms;
+  --ease-1: ease;
+
+  /* ---- z-index ---- */
+  --z-sticky: 5;
+  --z-bar: 6;
+  --z-overlay: 50;
+  --z-toast: 60;
+
+  /* ---- breakpoints ----
+     CSS custom properties cannot be read inside a media condition, so these exist for JS and
+     for the record; @media rules spell the number. 720px is phone→tablet, 1100px tablet→desktop.
+     These two numbers are the only media widths the apps may use. */
+  --bp-md: 720px;
+  --bp-lg: 1100px;
+}
+
+/* The display and h1 steps step down once on a phone; nothing else changes per width. */
+@media (max-width: 720px) {
+  :root {
+    --t-display: 26px; --t-display-lh: 36px;
+    --t-h1: 22px; --t-h1-lh: 32px;
+  }
+}

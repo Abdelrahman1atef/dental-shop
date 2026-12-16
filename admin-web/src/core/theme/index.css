@@ -1,39 +1,43 @@
 @import "tailwindcss";
-
-@theme {
-  --color-background: #f5f8f9;
-  --color-foreground: #12262e;
-  --color-primary: #0e6e78;
-  --color-primary-soft: #e7f3f4;
-  --color-secondary: #3d5159;
-  --color-muted: #596c74;
-  --color-border: #dde5e8;
-  --color-success: #1f7a50;
-  --color-warning: #8f5b0c;
-  --color-danger: #b3342c;
-  --color-info: #2f5fa7;
-}
+@import "./tokens.css";
+@import "./base.css";
+@import "./components.css";
 
 :root {
-  font-family: Inter, "Segoe UI", sans-serif;
-  color: #12262e;
-  background: #f5f8f9;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  font-size: 15px;
-  line-height: 1.5;
-  --ui-primary: #0e6e78;
-  --ui-primary-hover: #0a5961;
-  --ui-background: #f5f8f9;
-  --ui-surface: #fff;
-  --ui-ink: #12262e;
-  --ui-secondary: #3d5159;
-  --ui-muted: #596c74;
-  --ui-border: #dde5e8;
-  --ui-control-border: #75868e;
-  --ui-focus: #75868e;
+  /*
+   * Tailwind's palette names. They were an `@theme` block holding a second copy of the palette;
+   * no markup uses a Tailwind colour utility (checked across src/), so they stay as plain
+   * aliases of the tokens for anything that reads them as var().
+   */
+  --color-background: var(--canvas);
+  --color-foreground: var(--ink-2);
+  --color-primary: var(--action);
+  --color-primary-soft: var(--wash);
+  --color-secondary: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-border: var(--line);
+  --color-success: var(--success);
+  --color-warning: var(--warn);
+  --color-danger: var(--danger);
+  --color-info: var(--info);
+
+  /*
+   * The admin's semantic names. Here --ui-primary is the action fill, which is what the console
+   * used it for; the navy arrives as --ui-ink.
+   */
+  --ui-primary: var(--action);
+  --ui-primary-hover: var(--action-hover);
+  --ui-background: var(--canvas);
+  --ui-surface: var(--surface);
+  --ui-ink: var(--ink);
+  --ui-secondary: var(--ink-2);
+  --ui-muted: var(--muted);
+  --ui-border: var(--line);
+  --ui-control-border: var(--control);
+  --ui-focus: var(--accent);
+
+  /* The console had no font stack of its own and loaded no font file; it inherits the tokens'. */
+  --font-stack: var(--font);
 }
 * {
   box-sizing: border-box;
