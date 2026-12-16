@@ -7,6 +7,7 @@ import {
   strictChildExemptions,
   strictReadBaseline,
   unpinnedBaseline,
+  unvalidatedWriteBodies,
 } from "./adminReadShapes";
 
 /**
@@ -95,8 +96,22 @@ type CallSite = {
 };
 
 const readSites: CallSite[] = [];
-const writeBodies: Array<{ file: string; line: number; expression: string }> =
-  [];
+/**
+ * One outgoing body, with the endpoint it goes to and what validates it.
+ *
+ * `schema` is the expression a `.parse(...)` was called on, when the whole body is a parse result; `helper` marks a
+ * body produced by a `parse*` function, which is this codebase's other way of validating one. Both null means the body
+ * goes out with nothing behind it, which is what `unvalidatedWriteBodies` has to name.
+ */
+const writeBodies: Array<{
+  file: string;
+  line: number;
+  key: string;
+  endpoint: string;
+  expression: string;
+  schema: string | null;
+  helper: boolean;
+}> = [];
 
 for (const { file, source } of parsed) {
   const walk = (node: ts.Node) => {
@@ -125,12 +140,30 @@ for (const { file, source } of parsed) {
             if (
               ts.isPropertyAssignment(property) &&
               property.name.getText(source) === "body"
-            )
+            ) {
+              const initializer = property.initializer;
+              const schemaParse =
+                ts.isCallExpression(initializer) &&
+                ts.isPropertyAccessExpression(initializer.expression) &&
+                initializer.expression.name.text === "parse"
+                  ? initializer.expression.expression.getText(source)
+                  : null;
+              const helperParse =
+                ts.isCallExpression(initializer) &&
+                ts.isIdentifier(initializer.expression) &&
+                /^parse[A-Z]/.test(initializer.expression.text);
               writeBodies.push({
                 file,
                 line: lineOf(source, property),
-                expression: property.initializer.getText(source),
+                // The file and the line the body sits on, because a count would pass when one body is added and
+                // another removed, and a file-level permit would let a second body into the same module.
+                key: `${file}:${lineOf(source, property)}`,
+                endpoint: `${node.arguments[0]?.getText(source) ?? "?"} ${node.arguments[1]?.getText(source) ?? "?"}`,
+                expression: initializer.getText(source),
+                schema: schemaParse,
+                helper: helperParse,
               });
+            }
       }
     }
     ts.forEachChild(node, walk);
@@ -366,15 +399,32 @@ it("no read decodes a shape with a strict object anywhere inside it", () => {
     ).toBeGreaterThan(0);
 });
 
-it("every write the panel validates refuses a key it does not declare", () => {
+it("every write body is validated by a strict schema, or is one of the named exceptions", () => {
+  // The hole #343 records: a body with no schema behind it has nothing to refuse an extra key, so it is sent. The list
+  // may only shrink - closing one body removes its entry in the same change that gives it a schema.
+  const unvalidated = writeBodies
+    .filter((body) => body.schema === null && !body.helper)
+    .map((body) => body.key)
+    .sort();
+
+  expect(unvalidated).toEqual(
+    unvalidatedWriteBodies.map((entry) => entry.key).sort(),
+  );
+  for (const entry of unvalidatedWriteBodies)
+    expect(
+      entry.reason.length,
+      `${entry.key} sends a body with no schema and names no reason`,
+    ).toBeGreaterThan(0);
+});
+
+it("a write body that goes through a schema refuses a key it does not declare", () => {
   const lenient = writeBodies
-    .filter((body) => {
-      const text = body.expression.replace(/\s+/g, " ");
-      if (!/\.parse\(|z\.(strict)?[oO]bject\(/.test(text)) return false;
-      if (text.includes("z.object(")) return true;
-      const head = headIdentifier(text);
-      return head ? !strict(body.file, body.expression) : false;
-    })
+    .filter((body) => body.schema !== null)
+    .filter(
+      (body) =>
+        !strict(body.file, body.schema as string) &&
+        !strictInline(body.schema as string),
+    )
     .map(
       (body) =>
         `${body.file}:${body.line} sends a body validated by a schema that would accept a key it does not declare: ${body.expression}. A write refuses an undeclared key; see STANDARDS.md.`,
@@ -382,7 +432,7 @@ it("every write the panel validates refuses a key it does not declare", () => {
 
   expect(lenient, lenient.join("\n")).toEqual([]);
   expect(
-    writeBodies.length,
-    "no write bodies were found at all, so this case proves nothing",
+    writeBodies.filter((body) => body.schema !== null).length,
+    "no write body goes through a schema at all, so this case proves nothing",
   ).toBeGreaterThan(0);
 });
