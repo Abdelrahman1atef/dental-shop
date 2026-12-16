@@ -73,6 +73,28 @@ remains in force, while Foundation stays manual-only.
 Never merge with a red check, and never disable, skip or delete a failing check to get a green run.
 A check that cannot pass needs a written reason in the pull request or commit body.
 
+## API response decoding
+
+A decoder for a body the server sends **strips** a key it does not declare. A schema for a body the client sends
+**refuses** one. An unexpected value of a declared enum is refused in both directions.
+
+The asymmetry is deliberate. Strictness on a read turns a harmless server addition into a dead screen in front of the
+owner: an orders list answering "Could not load the orders" because the server had started sending one field the decoder
+did not declare (#290), and a payment panel that never showed the `link` the server was already sending. Tolerance moves
+that detection to CI instead, where it names the path: every recorded body is walked against the schema's own shape at
+every depth, through arrays and nested objects (`admin-web/src/test/undeclaredKeys.ts`), so a field the server starts
+sending fails the build rather than disappearing from a screen. Unknown *values* stay strict, because an unexpected enum
+is a real state the client cannot render.
+
+A read decoder may not arrive without a recorded body from the server. `admin-web/src/test/adminReadShapes.ts` is the
+ledger of every read the panel decodes, with the body that pins it or the reason it has none yet, and
+`adminReadCoverage.test.ts` fails on a read the ledger does not carry, on a shape whose body is missing, on a shape that
+has joined the unpinned backlog without being named there, and on a read that is strict without being named as such.
+Reads that are still strict, and the deliberate exceptions to the rule, are named in that ledger with their reasons;
+those lists may only shrink. The bodies are the server's own output:
+`backend/tests/Support/export_admin_read_inventory.php` for the reads that are a function of a row, and
+`AdminReadInventoryMySqlTest` for the ones that need a seeded connection.
+
 ## Before you push
 
 Run the checks for the area you touched:
