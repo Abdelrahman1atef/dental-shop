@@ -23,7 +23,7 @@ function sources(directory: string): string[] {
 }
 
 it("names no class the stylesheet does not style", () => {
-  const css = ["tokens", "base", "components", "shell", "index"]
+  const css = ["tokens", "base", "components", "shell", "storefront", "index"]
     .map((name) => readFileSync(join(root, `core/theme/${name}.css`), "utf8"))
     .join("\n");
   const styled = new Set(
