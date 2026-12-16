@@ -436,6 +436,89 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
                 $bundleDetail[] = $this->exchange('GET', self::BASE.'/bundles/'.$bundleId)->assertOk()->json('data');
             }
 
+            // The SKU detail read (F02-API-012) is the biggest shape in this inventory and the only one with two
+            // legitimate bodies from one URL: the media, the documents and `cost_basis` are each gated by their own
+            // permission, so the same SKU answers with and without them. Both are pinned, because a conditional field
+            // that only ever appears in a fixture is a field nobody has watched disappear.
+            //
+            // Its own category and SKU rather than the stock block's, because this body carries `category_id` and the
+            // stock block's category id is generated, which would put a run-time value in the committed file.
+            DB::table('categories')->insert(['id' => 730400, 'name_ar' => 'فئة القراءة', 'name_en' => 'Read inventory category',
+                'parent_id' => null, 'active' => 1, 'version' => 1, 'created_at' => $at, 'updated_at' => $at]);
+            DB::table('skus')->insert(['id' => 730401, 'created_at' => $at, 'updated_at' => $at,
+                'sku_code' => 'READINV-SKU', 'public_id' => '01JQZ8N4R2SKV000000000000S', 'category_id' => 730400,
+                'product_group_id' => null, 'name_ar' => 'منتج للقراءة', 'name_en' => 'Read inventory product',
+                'description_ar' => 'وصف', 'description_en' => null, 'brand' => 'Read Brand', 'shade' => 'A2',
+                'pack_variant' => 'box', 'pack_units' => 12, 'tracking_mode' => 'batch', 'expiry_required' => 1,
+                'min_remaining_days' => 90, 'low_stock_threshold' => null, 'near_expiry_days' => 30,
+                'publication_status' => 'draft', 'current_price' => '199.50', 'compare_at_price' => '249.00',
+                'currency' => 'EGP', 'version' => 2]);
+            // Two media rows whose sort order is the opposite of their ids, so the fixture shows the read's
+            // `sort_order` ordering, and a third row that is unlinked: the read filters on `unlinked_at`, so a fixture
+            // without one could not tell the filter from a plain select.
+            DB::table('sku_media')->insert(['id' => 730301, 'created_at' => $at, 'updated_at' => $at,
+                'sku_id' => 730401, 'storage_key' => 'media/read-inventory-second.png', 'alt_ar' => 'صورة',
+                'alt_en' => 'Second image', 'sort_order' => 2, 'unlinked_at' => null]);
+            DB::table('sku_media')->insert(['id' => 730302, 'created_at' => $at, 'updated_at' => $at,
+                'sku_id' => 730401, 'storage_key' => 'media/read-inventory-first.png', 'alt_ar' => null,
+                'alt_en' => null, 'sort_order' => 1, 'unlinked_at' => null]);
+            DB::table('sku_media')->insert(['id' => 730303, 'created_at' => $at, 'updated_at' => $at,
+                'sku_id' => 730401, 'storage_key' => 'media/read-inventory-unlinked.png', 'alt_ar' => null,
+                'alt_en' => 'Unlinked', 'sort_order' => 3, 'unlinked_at' => $at]);
+            foreach ([730310 => 'pdf', 730311 => 'png'] as $evidenceId => $kind) {
+                DB::table('document_evidence')->insert(['id' => $evidenceId, 'created_at' => $at,
+                    'storage_key' => 'evidence/read-inventory-sku-'.$kind,
+                    'sha256' => str_repeat($kind === 'pdf' ? 'c' : 'd', 64),
+                    'mime_type' => $kind === 'pdf' ? 'application/pdf' : 'image/png', 'byte_size' => 4096,
+                    'document_type' => 'catalog_product_evidence', 'provided_by_admin_id' => 424242]);
+            }
+            // One document reviewed and one pending, so `reviewed_at` is pinned at both ends.
+            DB::table('product_documents')->insert(['id' => 730320, 'created_at' => $at, 'updated_at' => $at,
+                'sku_id' => 730401, 'document_id' => 730310, 'approval_state' => 'approved',
+                'reviewed_by' => 424242, 'reviewed_at' => '2026-12-12 11:00:00.000000']);
+            DB::table('product_documents')->insert(['id' => 730321, 'created_at' => $at, 'updated_at' => $at,
+                'sku_id' => 730401, 'document_id' => 730311, 'approval_state' => 'pending',
+                'reviewed_by' => null, 'reviewed_at' => null]);
+
+            // Two option axes, inserted with the sort order opposite to their insertion, so `option_values` is
+            // populated in both bodies and its order is the read's (`sort_order`, then `option_code`, then `id`).
+            // `sku_option_values` is keyed by `sku_id` alone, so this is two inserts and no product group, lot,
+            // receipt or price is involved.
+            DB::table('sku_option_values')->insert(['id' => 730501, 'created_at' => $at, 'updated_at' => $at,
+                'sku_id' => 730401, 'option_code' => 'size', 'option_name_ar' => 'المقاس', 'option_name_en' => 'Size',
+                'value_ar' => 'وسط', 'value_en' => 'Medium', 'sort_order' => 2, 'version' => 1]);
+            DB::table('sku_option_values')->insert(['id' => 730502, 'created_at' => $at, 'updated_at' => $at,
+                'sku_id' => 730401, 'option_code' => 'shade', 'option_name_ar' => 'اللون', 'option_name_en' => 'Shade',
+                'value_ar' => 'A2', 'value_en' => 'A2', 'sort_order' => 1, 'version' => 1]);
+
+            // The same URL, twice, from one session, with the owner role's own code list changed in between.
+            //
+            // The catalog reads are owner-only: `read()` calls `currentOwnerPermission`, which requires the
+            // `admin_owner_bootstrap` marker and the `owner` role assignment and then reads the operation code out of
+            // that role's `permission_codes`. A staff account holding the codes is refused - the first run of this
+            // block was a 403 for exactly that reason - so the two bodies are the owner with every code and the same
+            // owner with the four gates removed.
+            $this->ownerAgain();
+            // `data` on a single resource is an associative array, so `assertIsArray` cannot tell this body from a list:
+            // the check is a key the object must carry, and its message says what it actually tests.
+            $skuFull = $this->exchange('GET', self::BASE.'/skus/01JQZ8N4R2SKV000000000000S')->assertOk()->json('data');
+            self::assertSame('01JQZ8N4R2SKV000000000000S', $skuFull['id'] ?? null,
+                'The SKU detail did not answer the SKU it was asked for.');
+            $gates = ['F02-API-026', 'F14-API-023', 'PERM-F02-CATALOG-PRICE', 'F02-API-031'];
+            $codes = json_decode((string) DB::table('admin_roles')->where('code', 'owner')->value('permission_codes'),
+                true, flags: JSON_THROW_ON_ERROR);
+            // Canonicalizing, because `array_intersect` keeps `$codes`' order: `assertSame` would compare the gates in
+            // the order the owner role happens to list them and fail with a message about a missing gate while all four
+            // are held.
+            self::assertEqualsCanonicalizing($gates, array_values(array_intersect($codes, $gates)),
+                'A bootstrapped owner must hold every gate this shape narrows, or the two bodies would not differ.');
+            DB::table('admin_roles')->where('code', 'owner')->update([
+                'permission_codes' => json_encode(array_values(array_diff($codes, $gates)), JSON_THROW_ON_ERROR),
+                'version' => 2]);
+            $skuNarrow = $this->exchange('GET', self::BASE.'/skus/01JQZ8N4R2SKV000000000000S')->assertOk()->json('data');
+            self::assertSame('01JQZ8N4R2SKV000000000000S', $skuNarrow['id'] ?? null,
+                'The narrow SKU detail did not answer the SKU it was asked for.');
+
             $inventory = [
                 'tax_setting' => [TaxSettingProjection::row($tax)],
                 'storefront_text' => [$withOptions, $withoutOptions],
@@ -451,6 +534,7 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
                 'picks_detail' => $pickDetail,
                 'bundles' => $bundles,
                 'bundles_detail' => $bundleDetail,
+                'sku_detail' => [$skuFull, $skuNarrow],
             ];
             $generated = json_encode($inventory, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n";
             $path = base_path('../admin-web/src/test/adminReadInventorySeeded.json');
@@ -488,12 +572,39 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
             'enrollment_state' => 'active', 'secret_ciphertext' => Crypt::encryptString(base64_encode($secret)),
             'last_accepted_step' => intdiv($now->timestamp, 30) - 1, 'verified_at' => $now,
             'created_at' => $now, 'updated_at' => $now]);
+        $this->signIn($username);
+    }
+
+    /**
+     * Sign in as an account that already exists, using the factor it already carries.
+     *
+     * `bootstrap()` refuses a second owner, so a block that needs the owner's own session after a staff read signs the
+     * same owner in again rather than provisioning another one.
+     */
+    private function signIn(string $username): void
+    {
+        $userId = (string) DB::table('admin_users')->where('username', $username)->value('id');
+        // The active factor, newest first, so an account with a retired row signs in with the one that is current
+        // rather than with whichever row the database happens to return.
+        $factor = DB::table('auth_factors')->where('admin_user_id', $userId)->where('factor_type', 'totp')
+            ->where('enrollment_state', 'active')->orderByDesc('id');
+        $secret = base64_decode(Crypt::decryptString((string) (clone $factor)->value('secret_ciphertext')));
+        // A step can be accepted once. `owner()` already spent this window's step, so the row is moved back one, which
+        // is the state a sign-in in the next window would find.
+        $factor->update(['last_accepted_step' => intdiv(now()->timestamp, 30) - 1]);
         $this->cookies = [];
         $this->exchange('GET', '/sanctum/admin/csrf-cookie')->assertNoContent();
         $this->exchange('POST', self::BASE.'/auth/login', ['username' => $username, 'password' => self::PASSWORD])->assertOk();
         $challenge = $this->exchange('POST', self::BASE.'/auth/mfa/challenges')->assertOk()->json('data.challenge_id');
         $this->exchange('POST', self::BASE.'/auth/mfa/challenges/'.$challenge.'/verify',
             ['proof' => AdminIdentity::totpForStep($secret, intdiv(now()->timestamp, 30))])->assertOk();
+    }
+
+    /** The owner's session, when it already exists. */
+    private function ownerAgain(): void
+    {
+        $this->signIn((string) DB::table('admin_users')->where('id',
+            DB::table('admin_owner_bootstrap')->value('owner_id'))->value('username'));
     }
 
     /**

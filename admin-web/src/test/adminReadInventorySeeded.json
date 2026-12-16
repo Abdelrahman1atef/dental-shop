@@ -880,5 +880,130 @@
                 }
             ]
         }
+    ],
+    "sku_detail": [
+        {
+            "id": "01JQZ8N4R2SKV000000000000S",
+            "sku_code": "READINV-SKU",
+            "category_id": "730400",
+            "product_group_id": null,
+            "option_values": [
+                {
+                    "option_code": "shade",
+                    "option_name_ar": "\u0627\u0644\u0644\u0648\u0646",
+                    "option_name_en": "Shade",
+                    "value_ar": "A2",
+                    "value_en": "A2",
+                    "sort_order": 1
+                },
+                {
+                    "option_code": "size",
+                    "option_name_ar": "\u0627\u0644\u0645\u0642\u0627\u0633",
+                    "option_name_en": "Size",
+                    "value_ar": "\u0648\u0633\u0637",
+                    "value_en": "Medium",
+                    "sort_order": 2
+                }
+            ],
+            "name_ar": "\u0645\u0646\u062a\u062c \u0644\u0644\u0642\u0631\u0627\u0621\u0629",
+            "name_en": "Read inventory product",
+            "description_ar": "\u0648\u0635\u0641",
+            "description_en": null,
+            "brand": "Read Brand",
+            "shade": "A2",
+            "pack_variant": "box",
+            "pack_units": 12,
+            "tracking_mode": "batch",
+            "expiry_required": true,
+            "min_remaining_days": 90,
+            "low_stock_threshold": null,
+            "near_expiry_days": 30,
+            "publication_status": "draft",
+            "current_price": "199.50",
+            "compare_at_price": "249.00",
+            "currency": "EGP",
+            "version": 2,
+            "images": [
+                {
+                    "id": "730302",
+                    "alt_ar": null,
+                    "alt_en": null,
+                    "sort_order": 1,
+                    "url": "/api/v1/admin/skus/01JQZ8N4R2SKV000000000000S/media/730302/preview"
+                },
+                {
+                    "id": "730301",
+                    "alt_ar": "\u0635\u0648\u0631\u0629",
+                    "alt_en": "Second image",
+                    "sort_order": 2,
+                    "url": "/api/v1/admin/skus/01JQZ8N4R2SKV000000000000S/media/730301/preview"
+                }
+            ],
+            "documents": [
+                {
+                    "id": "730320",
+                    "sku_id": "01JQZ8N4R2SKV000000000000S",
+                    "document_id": "730310",
+                    "approval_state": "approved",
+                    "reviewed_at": "2026-12-12T11:00:00.000000Z"
+                },
+                {
+                    "id": "730321",
+                    "sku_id": "01JQZ8N4R2SKV000000000000S",
+                    "document_id": "730311",
+                    "approval_state": "pending",
+                    "reviewed_at": null
+                }
+            ],
+            "cost_basis": {
+                "method": "sellable_batch_weighted",
+                "unit_cost": null,
+                "below_cost": false
+            }
+        },
+        {
+            "id": "01JQZ8N4R2SKV000000000000S",
+            "sku_code": "READINV-SKU",
+            "category_id": "730400",
+            "product_group_id": null,
+            "option_values": [
+                {
+                    "option_code": "shade",
+                    "option_name_ar": "\u0627\u0644\u0644\u0648\u0646",
+                    "option_name_en": "Shade",
+                    "value_ar": "A2",
+                    "value_en": "A2",
+                    "sort_order": 1
+                },
+                {
+                    "option_code": "size",
+                    "option_name_ar": "\u0627\u0644\u0645\u0642\u0627\u0633",
+                    "option_name_en": "Size",
+                    "value_ar": "\u0648\u0633\u0637",
+                    "value_en": "Medium",
+                    "sort_order": 2
+                }
+            ],
+            "name_ar": "\u0645\u0646\u062a\u062c \u0644\u0644\u0642\u0631\u0627\u0621\u0629",
+            "name_en": "Read inventory product",
+            "description_ar": "\u0648\u0635\u0641",
+            "description_en": null,
+            "brand": "Read Brand",
+            "shade": "A2",
+            "pack_variant": "box",
+            "pack_units": 12,
+            "tracking_mode": "batch",
+            "expiry_required": true,
+            "min_remaining_days": 90,
+            "low_stock_threshold": null,
+            "near_expiry_days": 30,
+            "publication_status": "draft",
+            "current_price": "199.50",
+            "compare_at_price": "249.00",
+            "currency": "EGP",
+            "version": 2,
+            "images": [],
+            "documents": []
+        }
     ]
 }

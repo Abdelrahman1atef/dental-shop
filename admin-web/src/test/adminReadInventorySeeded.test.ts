@@ -11,6 +11,7 @@ import { count } from "@/features/counts/countsApi";
 import { landedCost } from "@/features/landedCosts/landedCostsApi";
 import { pick, pickDetail } from "@/features/picking/pickingApi";
 import { bundle } from "@/features/bundles/bundlesApi";
+import { sku } from "@/features/catalog/catalogApi";
 import { undeclaredKeys } from "./undeclaredKeys";
 import { adminOrder, adminOrderDetail } from "@/features/orders/ordersApi";
 import { skuStock } from "@/features/stock/stockApi";
@@ -49,6 +50,7 @@ const covered = [
   "picks_detail",
   "bundles",
   "bundles_detail",
+  "sku_detail",
 ];
 
 it("every seeded shape in the inventory has a decoder test here", () => {
@@ -138,6 +140,18 @@ it("fails when the seeded picks bodies carry a key their schema does not declare
   }
 });
 
+it("fails when the seeded SKU bodies carry a key their schema does not declare", () => {
+  // #307's walk, applied to the shape this slice adds. `sku` is a `z.strictObject`, so the decoder already refuses an
+  // added key; what the walk adds is a failure that names the path (`images.0.caption`) and the same detection applied
+  // to every shape rather than only where a shape happens to be strict. Both bodies are walked, so a key in the narrow
+  // one alone is reported too.
+  for (const body of inventory.sku_detail)
+    expect(
+      undeclaredKeys(sku, body),
+      "the server sends a key sku_detail does not declare, and the screen would drop it",
+    ).toEqual([]);
+});
+
 it("sees an added key at the top level and inside a line", () => {
   const summaryBody = inventory.picks[0] as Record<string, unknown>;
   expect(undeclaredKeys(pick, { ...summaryBody, added: 1 })).toEqual(["added"]);
@@ -185,4 +199,9 @@ it(
 it(
   "decodes every bundles_detail body the seeded server sends",
   decode("bundles_detail", bundle),
+);
+
+it(
+  "decodes every sku_detail body the seeded server sends",
+  decode("sku_detail", sku),
 );

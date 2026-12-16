@@ -9,7 +9,7 @@ import { http, HttpResponse } from "msw";
 import { afterEach, expect, it, vi } from "vitest";
 import { localization } from "@/core/localization";
 import { server } from "@/test/setup";
-import type { Sku } from "./catalogApi";
+import { sku as skuSchema, type Sku } from "./catalogApi";
 import { CatalogPricePanel } from "./CatalogPricePanel";
 import { SkuAxesPanel } from "./SkuAxesPanel";
 
@@ -422,4 +422,39 @@ it("keeps a non-numeric order in the field and refuses to save it", async () => 
       .disabled,
   ).toBe(true);
   expect(called).toBe(0);
+});
+
+/**
+ * `compare_at_price` is `.optional()` in the schema and the server always sends it, so the only honest place to
+ * exercise the tolerance is here: a body with the key absent, built by hand, with no server and no fixture.
+ *
+ * Both halves matter. A decoder that refused the absent key would reject a body the schema promised to accept, and a
+ * panel that defaulted it would show a `0` or an empty string where a price belongs. The second is the failure mode a
+ * decode-only test cannot see, because neither answer throws.
+ */
+it("reads an absent compare_at_price as an empty field, not as a default", async () => {
+  await english();
+  const present = sku();
+  const withoutCompareAt: Record<string, unknown> = { ...present };
+  delete withoutCompareAt.compare_at_price;
+
+  expect(
+    skuSchema.safeParse(withoutCompareAt).success,
+    "the schema declares compare_at_price optional, so a body without it must decode",
+  ).toBe(true);
+
+  const { container } = render(
+    <CatalogPricePanel
+      sku={withoutCompareAt as unknown as Sku}
+      etag={'"sku-' + id + '-v2"'}
+      onSaved={() => undefined}
+    />,
+  );
+  const field = container.querySelector(
+    'input[name="compare_at_price"]',
+  ) as HTMLInputElement | null;
+  expect(field, "the compare-at field must be on the panel").not.toBeNull();
+  expect(field?.value, "an absent price must read as nothing, not as 0").toBe(
+    "",
+  );
 });
