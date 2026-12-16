@@ -150,6 +150,44 @@ it("shows the range until a combination is chosen, then that variant's price", a
   expect(screen.getByTestId("product-price").textContent).toBe("180.00 EGP");
 });
 
+/**
+ * A product with one package and no axes at all: there is nothing for the buyer to choose, so they are already
+ * looking at the only variant. Before this case, `variantFor` answered "no selection" for an empty selection and the
+ * add button was disabled forever, which made every single-package product unbuyable.
+ */
+it("adds a product that has no axes at all", async () => {
+  await english();
+  const only = variant("41", ["S", "صغير"], ["Blue", "أزرق"], {
+    option_values: [],
+  });
+  vi.spyOn(catalogApi, "product").mockResolvedValue({
+    status: 200,
+    body: {
+      status: true,
+      message: "",
+      data: {
+        ...detail,
+        price_to: "175.00",
+        variant_count: 1,
+        pack_variants: ["علبة 100 / box of 100"],
+        variants: [only],
+      },
+    },
+    etag: '"product-1-abc"',
+  } as never);
+
+  const onAddToCart = renderPage();
+  await screen.findByTestId("product-price");
+
+  const button = screen.getByRole("button", {
+    name: "Add to cart",
+  }) as HTMLButtonElement;
+  expect(button.disabled).toBe(false);
+
+  fireEvent.click(button);
+  await waitFor(() => expect(onAddToCart).toHaveBeenCalledWith("41", 1));
+});
+
 it("keeps the range until every axis is chosen", async () => {
   await english();
   vi.spyOn(catalogApi, "product").mockResolvedValue({
