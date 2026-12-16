@@ -1,0 +1,285 @@
+/*
+ * Storefront shell — the frame every customer screen sits in.
+ *
+ * App-owned, not shared: the console's frame is a sidebar and a top bar, and the two only share
+ * the tokens and the components. Transcribed from the approved mockups' storefront shell, with
+ * the phone rules the mockups used (two-row header, horizontal rail, bottom tab bar).
+ *
+ * Tokens only: no colour, size or radius literal in this file. The contract test counts them.
+ */
+
+/* The frame's root: the column the bar, header, main and footer stack in. */
+.sf {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.wrap {
+  max-width: var(--w-wrap);
+  margin: 0 auto;
+  padding: 0 var(--s6);
+}
+
+/* ---- utility bar ---- */
+.sf-topbar {
+  background: var(--ink);
+  color: var(--on-navy-muted);
+  font-size: var(--t-micro);
+  height: var(--h-topbar);
+}
+.sf-topbar .wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 100%;
+}
+.sf-topbar .l,
+.sf-topbar .r {
+  display: flex;
+  align-items: center;
+  gap: var(--s5);
+}
+.sf-topbar strong {
+  color: var(--on-navy);
+  font-weight: var(--w-strong);
+}
+.sf-topbar .sep {
+  width: 1px;
+  height: var(--s3);
+  background: var(--on-navy-rule);
+}
+/* The language switch lives in the bar: it is a setting, not a destination. */
+.sf-topbar .language-control {
+  background: transparent;
+  border: 0;
+  color: var(--on-navy);
+  font-size: var(--t-micro);
+  font-weight: var(--w-strong);
+  padding: 0 var(--s1);
+}
+.sf-topbar .language-control option {
+  color: var(--ink);
+}
+
+/* ---- header ---- */
+.sf-header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.sf-header .wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--s7);
+  height: var(--h-header);
+}
+.sf-logo {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  flex: none;
+}
+.sf-logo img {
+  height: var(--logo-h);
+}
+.sf-search {
+  flex: 1;
+  max-width: 560px;
+}
+.sf-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin-inline-start: auto;
+}
+.sf-action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--gap-nano);
+  padding: var(--gap-tight) var(--s3);
+  border-radius: var(--r-sm);
+  font-size: var(--t-nano);
+  font-weight: var(--w-strong);
+  color: var(--ink-2);
+  position: relative;
+}
+.sf-action:hover {
+  background: var(--wash);
+  color: var(--ink);
+}
+.sf-action svg {
+  width: var(--ico-md);
+  height: var(--ico-md);
+}
+.sf-action[aria-current="page"] {
+  color: var(--ink);
+}
+
+/* ---- category rail ---- */
+.sf-rail {
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.sf-rail .wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--s6);
+  height: var(--h-rail);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.sf-rail a {
+  font-size: var(--t-small);
+  font-weight: var(--w-strong);
+  color: var(--ink-2);
+  white-space: nowrap;
+  padding: var(--s3) 0;
+  border-bottom: var(--b-rail) solid transparent;
+}
+.sf-rail a[aria-current="page"] {
+  color: var(--ink);
+  border-bottom-color: var(--accent);
+}
+
+.sf-main {
+  padding: var(--s7) 0 var(--s10);
+}
+
+/* ---- footer ---- */
+.sf-footer {
+  background: var(--ink);
+  color: var(--on-navy-muted);
+  padding: var(--s9) 0 0;
+}
+.sf-footer .wrap {
+  padding-bottom: var(--s8);
+}
+.sf-footer .cols {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  gap: var(--s8);
+}
+.sf-footer img {
+  height: var(--logo-h-footer);
+}
+.sf-footer h4 {
+  font-size: var(--t-small);
+  color: var(--on-navy);
+  font-weight: 700;
+  margin: 0 0 var(--s3);
+}
+.sf-footer ul {
+  margin: 0;
+  padding: 0;
+}
+.sf-footer li {
+  list-style: none;
+  font-size: var(--t-small);
+  padding: var(--s1) 0;
+}
+.sf-footer .addr {
+  font-size: var(--t-small);
+  margin-top: var(--s4);
+  display: flex;
+  gap: var(--s2);
+  color: var(--on-navy);
+}
+.sf-footer .bar {
+  border-top: 1px solid var(--on-navy-rule);
+  padding: var(--s4) 0;
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--t-micro);
+  gap: var(--s4);
+  flex-wrap: wrap;
+}
+
+/* ---- bottom tab bar, phones only ---- */
+.tabbar {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .wrap {
+    padding: 0 var(--s4);
+  }
+  .sf-topbar {
+    height: auto;
+    padding: var(--gap-tight) 0;
+  }
+  .sf-topbar .r {
+    display: none;
+  }
+  .sf-header .wrap {
+    height: auto;
+    flex-wrap: wrap;
+    gap: var(--s2);
+    padding-top: var(--s2);
+    padding-bottom: var(--s2);
+  }
+  .sf-logo {
+    order: 1;
+  }
+  .sf-logo img {
+    height: var(--logo-h-sm);
+  }
+  .sf-actions {
+    order: 2;
+    gap: 0;
+  }
+  .sf-actions .sf-action:not(.is-cart) {
+    display: none;
+  }
+  .sf-action {
+    flex-direction: row;
+    gap: var(--gap-tight);
+    font-size: var(--t-micro);
+    padding: var(--gap-tight) var(--s2);
+  }
+  .sf-search {
+    order: 3;
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .sf-rail .wrap {
+    gap: var(--s5);
+  }
+  .sf-main {
+    padding: var(--s4) 0 var(--s9);
+  }
+  .sf-footer .cols {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--s6);
+  }
+  .sf-footer .bar {
+    flex-direction: column;
+    gap: var(--s2);
+  }
+  .tabbar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    position: sticky;
+    bottom: 0;
+    z-index: var(--z-sticky);
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+    padding: var(--gap-tight) 0 var(--s2);
+  }
+  .tabbar a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--gap-tight);
+    font-size: var(--t-nano);
+    font-weight: var(--w-strong);
+    color: var(--muted);
+  }
+  .tabbar a[aria-current="page"] {
+    color: var(--action);
+  }
+  .tabbar svg {
+    width: var(--ico-md);
+    height: var(--ico-md);
+  }
+}

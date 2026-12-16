@@ -90,7 +90,7 @@ it("leaves the bar out rather than rendering it empty", async () => {
   renderShell();
 
   expect(await screen.findByText("a screen")).toBeTruthy();
-  expect(document.querySelector(".shop-topbar")).toBeNull();
+  expect(document.querySelector(".sf-topbar")).toBeNull();
 });
 
 it("lists the specialities from the catalogue and links each to its filter", async () => {
@@ -318,7 +318,7 @@ it("shows the address in the footer when there is one, and nothing when there is
   const first = renderShell();
 
   expect(await screen.findByText("Prices in Egyptian pounds")).toBeTruthy();
-  expect(document.querySelector(".shop-footer-address")).toBeNull();
+  expect(document.querySelector(".sf-footer .addr")).toBeNull();
   first.unmount();
 
   vi.spyOn(storefrontFrameApi, "text").mockResolvedValue(
@@ -327,5 +327,5 @@ it("shows the address in the footer when there is one, and nothing when there is
   renderShell();
 
   const shown = await screen.findByText("١٢ شارع الجمهورية، المنصورة");
-  expect(shown.className).toBe("shop-footer-address");
+  expect(shown.className).toBe("addr");
 });

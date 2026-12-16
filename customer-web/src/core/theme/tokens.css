@@ -104,6 +104,23 @@
   --w-stepper-btn: 30px;
   --w-pager: 32px;
 
+  /* ---- shell ----
+     The storefront frame's own sizes. Every one of them is here so a tweak to the bar, the header,
+     the rail, the wrap, the lockup or an optical gap is a token change rather than a hunt through
+     a sheet; shell.css is allowed only the seven px literals its 1px borders and 2-6px optical
+     gaps need, and its own budget case in the contract test pins that. */
+  --h-topbar: 38px; /* utility bar */
+  --h-header: 76px; /* header with the search */
+  --h-rail: 48px; /* category rail, and the auth frame's language select */
+  --w-wrap: 1200px; /* the content column both frames centre on */
+  --logo-h: 40px; /* lockup in the header */
+  --logo-h-sm: 32px; /* lockup in a phone header */
+  --logo-h-footer: 42px; /* lockup in the footer band */
+  --t-nano: 11px; /* the smallest label: tab bar, header actions */
+  --b-rail: 2px; /* the rule under a current rail item */
+  --gap-tight: 6px; /* optical: inside a pill, a chip, a tab */
+  --gap-nano: 2px; /* optical: a glyph over its label */
+
   /* ---- shape ---- */
   --r-sm: 8px;
   --r-md: 12px;
