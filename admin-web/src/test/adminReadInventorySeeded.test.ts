@@ -141,8 +141,10 @@ it("fails when the seeded picks bodies carry a key their schema does not declare
 });
 
 it("fails when the seeded SKU bodies carry a key their schema does not declare", () => {
-  // #307's walk, applied to the shape this slice adds: `sku` is a plain `z.object`, so an added key would otherwise
-  // pass both the decoder and the fixture, and the hand comparison of keys would be the only guard.
+  // #307's walk, applied to the shape this slice adds. `sku` is a `z.strictObject`, so the decoder already refuses an
+  // added key; what the walk adds is a failure that names the path (`images.0.caption`) and the same detection applied
+  // to every shape rather than only where a shape happens to be strict. Both bodies are walked, so a key in the narrow
+  // one alone is reported too.
   for (const body of inventory.sku_detail)
     expect(
       undeclaredKeys(sku, body),
