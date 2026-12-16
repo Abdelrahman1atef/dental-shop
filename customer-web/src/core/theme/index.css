@@ -398,11 +398,6 @@ textarea:focus-visible {
   align-items: center;
   gap: 0.75rem;
 }
-.shop-rail-note {
-  margin: 0.6rem 0 0;
-  color: var(--ui-muted);
-  font-size: 0.78rem;
-}
 /*
  * The cart's lines: a picture, the name with its brand, pack and code, then the stepper and the
  * money on one row. The table this replaces clipped its own last header at 390.
@@ -508,48 +503,7 @@ textarea:focus-visible {
   color: var(--ui-secondary);
   font-size: 0.85rem;
 }
-.shop-hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1.5rem;
-  margin-bottom: 1.25rem;
-  padding: clamp(1.75rem, 4vw, 3rem);
-  border: 1px solid var(--ui-border);
-  border-radius: var(--radius-card);
-  background:
-    radial-gradient(
-      circle at 85% 15%,
-      var(--ui-primary-soft) 0%,
-      transparent 55%
-    ),
-    var(--ui-surface);
-}
-.shop-hero-copy {
-  display: grid;
-  gap: 0.75rem;
-  justify-items: start;
-  max-width: 46ch;
-}
-.shop-hero-action {
-  margin-top: 0.5rem;
-  text-decoration: none;
-}
 /* No photograph yet, so the band is one column and only as tall as its words. */
-.shop-hero-copy {
-  max-width: 40ch;
-}
-.shop-hero .page-title {
-  font: var(--text-display) var(--font-stack);
-}
-.shop-hero .page-description {
-  margin-bottom: 0;
-}
-.shop-layout {
-  display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
-  gap: 1.75rem;
-  align-items: start;
-}
 .shop-rail {
   display: grid;
   gap: 0.85rem;
@@ -569,28 +523,6 @@ textarea:focus-visible {
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-.shop-rail-list {
-  display: grid;
-  gap: 0.15rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.shop-rail-item {
-  width: 100%;
-  padding: 0.5rem 0.6rem;
-  border: 0;
-  border-radius: var(--radius-field);
-  background: none;
-  color: var(--ui-secondary);
-  font-size: 0.92rem;
-  text-align: start;
-}
-.shop-rail-item[aria-pressed="true"] {
-  background: var(--color-primary-soft);
-  color: var(--ui-primary);
-  font-weight: 700;
-}
 
 .shop-field {
   display: grid;
@@ -603,63 +535,6 @@ textarea:focus-visible {
   min-height: 42px;
   padding: 0.45rem 0.6rem;
   border-radius: var(--radius-field);
-}
-.shop-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  min-height: 42px;
-  color: var(--ui-secondary);
-  font-size: 0.88rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.shop-strip {
-  display: grid;
-  gap: 0.6rem;
-  margin-bottom: 1.25rem;
-}
-.shop-strip-title {
-  margin: 0;
-  color: var(--ui-muted);
-  font: var(--text-label) var(--font-stack);
-  letter-spacing: 0.04em;
-}
-.shop-strip-list {
-  display: flex;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0 0 0.25rem;
-  list-style: none;
-  overflow-x: auto;
-  scrollbar-width: thin;
-}
-.shop-strip-tile {
-  min-width: 9rem;
-  padding: 0.7rem 1rem;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--radius-card);
-  background: var(--ui-surface);
-  color: var(--ui-secondary);
-  font: var(--text-meta) var(--font-stack);
-  text-align: start;
-  cursor: pointer;
-}
-.shop-strip-tile[aria-pressed="true"] {
-  border-color: var(--ui-primary);
-  background: var(--ui-primary-soft);
-  color: var(--ui-primary);
-  font-weight: 600;
-}
-.shop-strip-note {
-  margin: 0;
-  color: var(--ui-muted);
-  font: var(--text-meta) var(--font-stack);
-}
-.shop-results {
-  display: grid;
-  gap: 1rem;
-  min-width: 0;
 }
 .shop-card {
   display: flex;
@@ -691,19 +566,6 @@ textarea:focus-visible {
   color: #145b51;
   background: #def1eb;
 }
-.shop-price-comparison {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  margin-block-start: 0.2rem;
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-.shop-price-comparison s {
-  color: #52666e;
-  white-space: nowrap;
-}
 .shop-badge-available {
   background: #e6f4ec;
   color: var(--color-success);
@@ -716,6 +578,19 @@ textarea:focus-visible {
 .shop-badge-unavailable {
   background: #f4f0ea;
   color: var(--color-warning);
+}
+.shop-price-comparison {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block-start: 0.2rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.shop-price-comparison s {
+  color: #52666e;
+  white-space: nowrap;
 }
 .shop-empty {
   padding: 2rem 1rem;
@@ -730,10 +605,6 @@ textarea:focus-visible {
   justify-content: space-between;
   gap: 1rem;
   margin-top: 1.25rem;
-}
-.shop-paging-status {
-  color: var(--ui-muted);
-  font-size: 0.86rem;
 }
 .shop-table-scroll {
   /* The orders tables are wider than a phone; without this the wrapper is a plain
@@ -1031,26 +902,11 @@ textarea:focus-visible {
   line-height: 1.7;
 }
 @media (max-width: 900px) {
-  .shop-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .shop-rail {
     position: static;
   }
-  .shop-rail-list {
-    display: flex;
-    overflow-x: auto;
-    gap: 0.35rem;
-  }
-  .shop-rail-item {
-    width: auto;
-    white-space: nowrap;
-  }
   .shop-controls {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-  .shop-field-search {
-    grid-column: 1 / -1;
   }
   .shop-product {
     grid-template-columns: minmax(0, 1fr);
@@ -1066,88 +922,6 @@ textarea:focus-visible {
   }
 }
 
-/* The home band: the copy and the code panel side by side, so the half beside the
-   words is a way to buy rather than an empty panel. */
-.shop-hero {
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
-  align-items: center;
-}
-.shop-quick {
-  display: grid;
-  gap: 0.5rem;
-  padding: 0.85rem 0.9rem;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--radius-media);
-  background: var(--ui-surface);
-}
-.shop-quick-title {
-  font: var(--text-label) var(--font-stack);
-  margin: 0;
-}
-.shop-quick-note {
-  margin: 0;
-  color: var(--ui-muted);
-  font: var(--text-meta) var(--font-stack);
-}
-.shop-quick-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 64px auto;
-  gap: 0.4rem;
-  align-items: center;
-}
-.shop-quick-error {
-  grid-column: 1 / -1;
-  margin: 0;
-  color: var(--ui-danger);
-  font: var(--text-meta) var(--font-stack);
-}
-.shop-quick-added {
-  grid-column: 1 / -1;
-  margin: 0;
-  color: var(--ui-success);
-  font: var(--text-meta) var(--font-stack);
-}
-.shop-spec-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.6rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.shop-spec-list a {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.8rem;
-  padding: 0.85rem 1rem;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--radius-media);
-  background: var(--ui-surface);
-  color: var(--ui-ink);
-  text-decoration: none;
-}
-.shop-spec-name {
-  font-weight: 700;
-}
-.shop-spec-go {
-  color: var(--ui-primary);
-  font-weight: 700;
-}
-.shop-results-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-}
-@media (max-width: 900px) {
-  .shop-hero {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .shop-spec-list {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 
 /* The checkout is a stack of cards: the details, the method, the summary, and the review that
    places it. They were four bare sections with headings, which read as one long form. */

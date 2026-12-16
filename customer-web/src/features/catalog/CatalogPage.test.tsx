@@ -9,7 +9,7 @@ import {
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { localization } from "@/core/localization";
 import { catalogApi, type Product, type ProductQuery } from "./catalogApi";
 import { CatalogPage } from "./CatalogPage";
@@ -18,6 +18,15 @@ import { CARD_FOOTER_ACTION_SHAPES, cardFooterShape } from "./cardFooter";
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+});
+
+// The speciality counts are a second read of the catalogue's facets. Every test answers it with
+// nothing unless it says otherwise, so no test depends on a network call it never made.
+beforeEach(() => {
+  vi.spyOn(catalogApi, "facets").mockResolvedValue({
+    status: 200,
+    body: { data: { categories: [] } },
+  } as never);
 });
 
 async function english() {
@@ -732,4 +741,52 @@ it("takes its category from the URL, so a filtered view can be sent to someone",
   );
 
   await waitFor(() => expect(list.mock.lastCall?.[0]?.category_id).toBe("4"));
+});
+
+it("says how many products each speciality holds, and says nothing when the count is missing", async () => {
+  await english();
+  vi.spyOn(catalogApi, "products").mockImplementation(
+    endpoint([gloves, masks]) as never,
+  );
+  vi.spyOn(catalogApi, "categories").mockResolvedValue(
+    envelope([
+      {
+        id: "3",
+        parent_id: null,
+        name_ar: "\u062c\u0648\u0627\u0646\u062a\u064a",
+        name_en: "Gloves",
+        active: true,
+        version: 1,
+      },
+      {
+        id: "4",
+        parent_id: null,
+        name_ar: "\u0643\u0645\u0627\u0645\u0627\u062a",
+        name_en: "Masks",
+        active: true,
+        version: 1,
+      },
+    ] as never) as never,
+  );
+  // The facets read counts one of the two. A speciality the read did not reach shows its name
+  // and no number: a zero there would be a fact the shop never asserted.
+  vi.spyOn(catalogApi, "facets").mockResolvedValue({
+    status: 200,
+    body: { data: { categories: [{ id: "3", sku_count: 12 }] } },
+  } as never);
+
+  render(
+    <MemoryRouter>
+      <CatalogPage />
+    </MemoryRouter>,
+  );
+  await screen.findByText("Nitrile gloves");
+
+  const strip = screen.getByRole("region", { name: "Specialities" });
+  const tiles = [...strip.querySelectorAll(".shop-strip-tile")];
+  const byName = (name: string) =>
+    tiles.find((tile) => tile.textContent?.startsWith(name)) as HTMLElement;
+
+  expect(byName("Gloves").textContent).toContain("12");
+  expect(byName("Masks").textContent).toBe("Masks");
 });
