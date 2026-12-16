@@ -127,7 +127,7 @@
   --glow: rgba(18, 182, 166, 0.35); /* the accent bloom in the band's corner */
   /* a secondary button's edge on the band */
   --on-navy-line: rgba(255, 255, 255, 0.35);
-  --on-accent: #062e2a; /* text on the accent fill inside the band: 9.1:1 */
+  --on-accent: #062e2a; /* text on the accent fill inside the band: 5.77:1 */
   --accent-hover: #0fa596;
 
   /* ---- shape ---- */

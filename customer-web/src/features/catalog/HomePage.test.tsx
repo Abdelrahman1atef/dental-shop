@@ -135,7 +135,7 @@ it("asks the endpoint for the code he typed, and adds it with the quantity on th
   // One box is on the stepper already; two taps make three, which is what he asked to add.
   fireEvent.click(screen.getByLabelText("More of row 1"));
   fireEvent.click(screen.getByLabelText("More of row 1"));
-  fireEvent.click((await screen.findAllByRole("button", { name: "Add" }))[0]);
+  fireEvent.click(await screen.findByRole("button", { name: "Add row 1" }));
 
   await waitFor(() => expect(onAddToCart).toHaveBeenCalledWith("11", 3));
   expect(skus).toHaveBeenCalledWith({ code: "glv-nit-m" });
@@ -164,7 +164,7 @@ it("says a code matched nothing rather than adding the nearest row", async () =>
   fireEvent.change((await screen.findAllByLabelText("Item code"))[0], {
     target: { value: "GLV-NIT-XL" },
   });
-  fireEvent.click((await screen.findAllByRole("button", { name: "Add" }))[0]);
+  fireEvent.click(await screen.findByRole("button", { name: "Add row 1" }));
 
   expect(await screen.findByText("No item has that code.")).toBeTruthy();
   expect(onAddToCart).not.toHaveBeenCalled();
@@ -283,4 +283,29 @@ it("renders the most-ordered row from the shop's own source, with no invented di
   // The catalogue has no compare-at price, so nothing here may read as a discount.
   expect(within(row).queryByText(/discount|%|off/i)).toBeNull();
   expect(document.querySelector(".home-card-media .home-pill")).toBeNull();
+});
+
+it("sends the band's primary button to the catalogue route, not to an id this page does not have", async () => {
+  await english();
+  quietCatalogue();
+  renderPage();
+
+  const link = await screen.findByRole("link", {
+    name: "Browse the catalogue",
+  });
+  // `#catalogue` is the catalogue page's own layout id; on the home route nothing carries it,
+  // so the front door of the shop did nothing when clicked.
+  expect(link.getAttribute("href")).toBe("/catalogue");
+});
+
+it("names each quick-order add button by its row, so three rows are three different buttons", async () => {
+  await english();
+  quietCatalogue();
+  renderPage();
+
+  for (const row of [1, 2, 3]) {
+    expect(
+      await screen.findByRole("button", { name: `Add row ${row}` }),
+    ).toBeTruthy();
+  }
 });
