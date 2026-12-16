@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Identity\AdminIdentity;
 use App\Purchasing\ProcurementEvidenceController;
+use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 use PDO;
 use PDOException;
@@ -85,6 +86,60 @@ final class MySqlFoundationTest extends MySqlSuiteTestCase
             ['distributor_terms', 'receipt_source_document', 'qc_inspection_record', 'payment_qr'], $clause));
         // Other writers can have additional schema types, so equality would reject valid migrations.
         self::assertSame([], self::missingEvidenceTypes(['distributor_terms', 'payment_qr'], $clause));
+    }
+
+    public function test_dropping_approved_from_the_status_vocabulary_round_trips_against_real_mysql(): void
+    {
+        if (getenv('DENTAL_MYSQL_TEST') !== '1') {
+            $this->markTestSkipped('Enable the isolated local MySQL test service first.');
+        }
+
+        $migration = require database_path('migrations/2026_12_16_000001_drop_approved_from_stock_adjustment_status.php');
+        self::assertInstanceOf(Migration::class, $migration);
+
+        // The migrated schema first, because that is what the rest of this suite runs against.
+        self::assertStringNotContainsString('approved', self::adjustmentStatusClause());
+        self::assertStringNotContainsString('approved', self::activeMarkerExpression());
+
+        try {
+            $migration->down();
+            // `down()` finds the constraint by the name `up()` gave it, so this is the assertion that fails if the
+            // rollback goes back to searching for the value it removed: on a migrated database there is no clause
+            // containing `approved` for it to find, and it stops before it ever reaches the ADD.
+            self::assertStringContainsString('approved', self::adjustmentStatusClause(),
+                'The rollback did not restore the five-value status CHECK.');
+            self::assertStringContainsString('approved', self::activeMarkerExpression(),
+                'The rollback did not restore `approved` to the active_marker definition.');
+        } finally {
+            $migration->up();
+        }
+
+        // And the way forward is what the suite continues on, so a failure above cannot leave it widened.
+        self::assertStringNotContainsString('approved', self::adjustmentStatusClause());
+        self::assertStringNotContainsString('approved', self::activeMarkerExpression());
+    }
+
+    private static function adjustmentStatusClause(): string
+    {
+        $clause = DB::table('information_schema.CHECK_CONSTRAINTS')
+            ->where('CONSTRAINT_SCHEMA', DB::getDatabaseName())
+            ->where('CONSTRAINT_NAME', 'stock_adjustments_status')
+            ->value('CHECK_CLAUSE');
+        self::assertIsString($clause, 'No CHECK named stock_adjustments_status on the migrated schema.');
+
+        return (string) $clause;
+    }
+
+    private static function activeMarkerExpression(): string
+    {
+        $expression = DB::table('information_schema.COLUMNS')
+            ->where('TABLE_SCHEMA', DB::getDatabaseName())
+            ->where('TABLE_NAME', 'stock_adjustments')
+            ->where('COLUMN_NAME', 'active_marker')
+            ->value('GENERATION_EXPRESSION');
+        self::assertIsString($expression, 'stock_adjustments.active_marker is not a generated column.');
+
+        return (string) $expression;
     }
 
     private static function missingEvidenceTypes(array $types, string $clause): array

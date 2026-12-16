@@ -66,10 +66,7 @@ return new class extends Migration
         return $row;
     }
 
-    /**
-     * @param object $row the constraint to replace
-     * @param list<string> $statuses the values it should allow
-     */
+    // `$row` is the constraint to replace; `$statuses` is the list of values it should allow.
     private function replaceStatusCheck(object $row, array $statuses): void
     {
         $clause = strtolower((string) DB::table('information_schema.CHECK_CONSTRAINTS')
@@ -80,14 +77,13 @@ return new class extends Migration
         // containing "status in" may well be rendered with a backtick between the two words.
         abort_unless(str_contains($clause, 'pending') && str_contains($clause, 'rejected')
             && str_contains($clause, 'posted') && str_contains($clause, 'disputed')
-            && ! str_contains($clause, 'checker_id') && ! str_contains($clause, 'quantity_delta')
-            && ! str_contains($clause, 'subject_hash') && ! str_contains($clause, 'source_revision_no'), 409);
+            && str_contains($clause, 'checker_id') === false && str_contains($clause, 'quantity_delta') === false
+            && str_contains($clause, 'subject_hash') === false && str_contains($clause, 'source_revision_no') === false, 409);
 
         $list = implode(',', array_map(static fn (string $status): string => "'".$status."'", $statuses));
         DB::statement("ALTER TABLE stock_adjustments DROP CHECK `{$row->CONSTRAINT_NAME}`, ADD CONSTRAINT ".self::CONSTRAINT." CHECK (status IN ({$list}))");
     }
 
-    /** @param list<string> $active */
     private function regenerateActiveMarker(array $active): void
     {
         $list = implode(',', array_map(static fn (string $status): string => "'".$status."'", $active));
