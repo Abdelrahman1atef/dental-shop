@@ -1,6 +1,7 @@
 # 2026-12-16: the mysql images are pulled through Docker Hub's own mirror (`mirror.gcr.io`) because an
 # anonymous `docker.io` pull is rate limited per IP and CI died on a 429 before running a test. The digest
 # is unchanged, so this is the same image; see `e2e-purchase.yml` for the full note.
+# If the pull fails, suspect mirror.gcr.io's own status first: no per-IP limit, so an outage, not a 429.
 services:
   testing:
     image: mirror.gcr.io/library/mysql:8.4@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5

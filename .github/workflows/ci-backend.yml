@@ -79,6 +79,7 @@ jobs:
           set +e
           # A bare `php:8.3-cli` is Docker Hub, and on 2026-12-16 this runner's IP was refused anonymously:
           # `docker: Error response from daemon: authentication required`. The mirror serves the same index.
+          # If it fails, suspect mirror.gcr.io's status first: no per-IP limit, so a failure is an outage, not a 429.
           output="$(docker run --rm -v "$COMPOSER_BIN:/tmp/composer:ro" -v "$PWD:/app" -w /app mirror.gcr.io/library/php:8.3-cli@sha256:a59cecda6bd7ba9b117d3f1047963fdd6e04f8a87012401831ef3caf44324f9a php /tmp/composer check-platform-reqs --lock --no-interaction 2>&1)"
           status=$?
           set -e
@@ -212,6 +213,8 @@ jobs:
         # Requests` from `auth.docker.io/token`, run 49898273455 job 153777678210). The digest is
         # unchanged and content-addressed, so the mirror cannot substitute different bytes: the same
         # image, from a registry that does not answer 429 to a shared IP.
+        # If this pull fails, suspect mirror.gcr.io's own status before the repository: the mirror has no
+        # per-IP limit, so a failure here is an outage, not a 429.
         image: mirror.gcr.io/library/mysql:8.4@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5
         env:
           MYSQL_RANDOM_ROOT_PASSWORD: 'yes'
