@@ -183,6 +183,77 @@ final class F05ShipmentReadMySqlTest extends MySqlSuiteTestCase
             'dispatched_at'], array_keys($all->json('data.0')));
     }
 
+    /**
+     * A page boundary is where a list quietly repeats one row and skips another, and that is invisible from page 1.
+     *
+     * `ShipmentReadController::index` pages through `paginate($input['per_page'], ['*'], 'page', $input['page'])`, and
+     * every case in this file read the first page of a set smaller than the default page size, so the boundary had
+     * never been walked. #259 pinned the tie-break that makes paging deterministic; this walks across a boundary and
+     * checks that the pages are disjoint and together cover the set, because a repeated row fails disjointness and a
+     * skipped row fails the union, while asserting "two rows on each page" fails neither.
+     */
+    public function test_the_list_walks_a_page_boundary_without_repeating_or_skipping_a_row(): void
+    {
+        $this->login(['PERM-F05-PICK-READ', 'F05-API-010', 'F05-API-011']);
+        // Three rows, two per page: `per_page + 1` is the smallest set that has a second page at all.
+        $made = [];
+        foreach ([['aramex', 'AWB-PAGE-1', '2026-12-10 09:00:00'],
+                     ['bosta', 'AWB-PAGE-2', '2026-12-11 09:00:00'],
+                     ['aramex', 'AWB-PAGE-3', '2026-12-12 09:00:00']] as [$carrier, $reference, $moment]) {
+            $made[] = $this->shipment($carrier, $reference, Carbon::parse($moment));
+        }
+
+        $query = '?per_page=2&sort_by=id&sort_direction=asc';
+        $first = $this->exchange('GET', self::BASE.'/shipments'.$query.'&page=1')->assertOk();
+        $second = $this->exchange('GET', self::BASE.'/shipments'.$query.'&page=2')->assertOk();
+
+        $pageOne = array_map('strval', array_column($first->json('data'), 'id'));
+        $pageTwo = array_map('strval', array_column($second->json('data'), 'id'));
+
+        self::assertCount(2, $pageOne, 'Page 1 of three rows at two per page carries two rows.');
+        self::assertCount(1, $pageTwo, 'Page 2 carries the row page 1 did not.');
+        self::assertSame([], array_values(array_intersect($pageOne, $pageTwo)),
+            'A page boundary must not repeat a row.');
+
+        $walked = array_merge($pageOne, $pageTwo);
+        $whole = array_map('strval', array_column($made, 'id'));
+        sort($walked);
+        sort($whole);
+        self::assertSame($whole, $walked,
+            'The two pages together must be the whole set: a boundary that skips a row fails here and not on a count.');
+
+        // The two fields a screen uses to decide whether to offer a next page.
+        self::assertSame(1, $first->json('pagination.current_page'));
+        self::assertSame(2, $first->json('pagination.per_page'));
+        self::assertSame(2, $first->json('pagination.last_page'));
+        self::assertSame(3, $first->json('pagination.total'));
+        self::assertTrue($first->json('pagination.has_more'),
+            'Page 1 of 2 must say there is more, or a screen never offers the next page.');
+        self::assertSame(2, $second->json('pagination.current_page'));
+        self::assertFalse($second->json('pagination.has_more'),
+            'The last page must say there is no more, or a screen pages forever.');
+        self::assertSame(3, $second->json('pagination.total'), 'The total is the set, not the page.');
+        self::assertSame(2, $second->json('pagination.last_page'));
+    }
+
+    /**
+     * The page-size ceiling is a refusal, not a silent clamp.
+     *
+     * `positiveInt($input['per_page'] ?? '20', 100)` refuses above 100, and nothing had ever asked for a size above
+     * the default. A clamp would answer 100 and read as correct; a refusal tells the caller its request was not the
+     * one it made, which is the behaviour the boundary claims.
+     */
+    public function test_a_page_size_above_the_ceiling_is_refused_rather_than_clamped(): void
+    {
+        $this->login(['PERM-F05-PICK-READ', 'F05-API-010', 'F05-API-011']);
+        $this->shipment('aramex', 'AWB-CEILING', Carbon::parse('2026-12-10 09:00:00'));
+
+        $this->exchange('GET', self::BASE.'/shipments?per_page=100')->assertOk();
+        $this->exchange('GET', self::BASE.'/shipments?per_page=101')->assertStatus(422);
+        $this->exchange('GET', self::BASE.'/shipments?per_page=0')->assertStatus(422);
+        $this->exchange('GET', self::BASE.'/shipments?page=0')->assertStatus(422);
+    }
+
     public function test_the_list_sorts_by_the_handover_moment_when_asked(): void
     {
         $this->login(['PERM-F05-PICK-READ', 'F05-API-010', 'F05-API-011']);
