@@ -1005,5 +1005,149 @@
             "images": [],
             "documents": []
         }
+    ],
+    "stock_adjustments": [
+        {
+            "id": "730703",
+            "count_line_id": "3",
+            "quantity_delta": "-1",
+            "requested_by": "424242",
+            "checker_id": "424243",
+            "approval_id": null,
+            "status": "disputed",
+            "movement_id": null,
+            "reason": "the bucket count disagrees",
+            "version": 1
+        },
+        {
+            "id": "730702",
+            "count_line_id": "2",
+            "quantity_delta": "3",
+            "requested_by": "424242",
+            "checker_id": "424243",
+            "approval_id": null,
+            "status": "rejected",
+            "movement_id": null,
+            "reason": "the recount found them",
+            "version": 1
+        },
+        {
+            "id": "730701",
+            "count_line_id": "1",
+            "quantity_delta": "-2",
+            "requested_by": "424242",
+            "checker_id": null,
+            "approval_id": null,
+            "status": "pending",
+            "movement_id": null,
+            "reason": "two units missing on the shelf",
+            "version": 1
+        }
+    ],
+    "stock_adjustment_detail": [
+        {
+            "id": "730701",
+            "count_line_id": "1",
+            "quantity_delta": "-2",
+            "requested_by": "424242",
+            "checker_id": null,
+            "approval_id": null,
+            "status": "pending",
+            "movement_id": null,
+            "reason": "two units missing on the shelf",
+            "version": 1
+        },
+        {
+            "id": "730702",
+            "count_line_id": "2",
+            "quantity_delta": "3",
+            "requested_by": "424242",
+            "checker_id": "424243",
+            "approval_id": null,
+            "status": "rejected",
+            "movement_id": null,
+            "reason": "the recount found them",
+            "version": 1
+        },
+        {
+            "id": "730703",
+            "count_line_id": "3",
+            "quantity_delta": "-1",
+            "requested_by": "424242",
+            "checker_id": "424243",
+            "approval_id": null,
+            "status": "disputed",
+            "movement_id": null,
+            "reason": "the bucket count disagrees",
+            "version": 1
+        }
+    ],
+    "lot_options": [
+        {
+            "id": "3",
+            "sku_id": "01JQZ8N4R2AAAA0000000000AA",
+            "internal_code": "READINV-ALPHA-L2",
+            "manufacturer_lot": null,
+            "expiry_date": null,
+            "manufactured_date": null,
+            "blocked": true,
+            "block_reason": null,
+            "version": 1,
+            "stock": {
+                "id": "730603",
+                "lot_id": "3",
+                "released_qty": 5,
+                "quarantine_qty": 0,
+                "blocked_qty": 3,
+                "reserved_qty": 0,
+                "physical_qty": 8,
+                "available_qty": 0,
+                "version": 1
+            }
+        },
+        {
+            "id": "2",
+            "sku_id": "01JQZ8N4R2AAAA0000000000AA",
+            "internal_code": "READINV-ALPHA-L1",
+            "manufacturer_lot": null,
+            "expiry_date": null,
+            "manufactured_date": null,
+            "blocked": false,
+            "block_reason": null,
+            "version": 1,
+            "stock": {
+                "id": "730602",
+                "lot_id": "2",
+                "released_qty": 10,
+                "quarantine_qty": 2,
+                "blocked_qty": 0,
+                "reserved_qty": 4,
+                "physical_qty": 12,
+                "available_qty": 6,
+                "version": 1
+            }
+        },
+        {
+            "id": "1",
+            "sku_id": "01JQZ8N4R2BBBB0000000000BB",
+            "internal_code": "READINV-BETA-L1",
+            "manufacturer_lot": null,
+            "expiry_date": null,
+            "manufactured_date": null,
+            "blocked": false,
+            "block_reason": null,
+            "version": 1,
+            "stock": {
+                "id": "730601",
+                "lot_id": "1",
+                "released_qty": 0,
+                "quarantine_qty": 7,
+                "blocked_qty": 0,
+                "reserved_qty": 0,
+                "physical_qty": 7,
+                "available_qty": 0,
+                "version": 1
+            }
+        }
     ]
 }

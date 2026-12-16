@@ -519,6 +519,59 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
             self::assertSame('01JQZ8N4R2SKV000000000000S', $skuNarrow['id'] ?? null,
                 'The narrow SKU detail did not answer the SKU it was asked for.');
 
+            // The stock adjustments read and the lot options read, which are two different access models in one
+            // block. Both are F06, so both go through `PurchasingAuthorization::authorize`; the owner is narrowed to
+            // `OWNER_INVENTORY_READ`, which names 001, 002, 003 and 025 but not 016 or 017, so the owner reaches the
+            // lots read and is refused the adjustments one. A staff role holding the operation codes and their
+            // permissions reaches both, which is what this role is.
+            //
+            // The adjustment rows cover three of the five statuses, and the three that need no other table: `pending`
+            // has no checker, `rejected` and `disputed` need one. `posted` requires an approval id, a movement id and a
+            // checker id together, so it needs an approval and a stock movement - its own chain, and left to its own
+            // slice rather than doubled here. One delta is negative because the column is signed and a downward
+            // correction is the ordinary case. `active_marker` is unique per count line, so one active row per line is
+            // the most this schema allows and is what the three rows are.
+            DB::table('admin_users')->insert(['id' => 424243, 'username' => 'read-inventory-checker',
+                'display_name' => 'Synthetic Read Inventory Checker',
+                'password_hash' => password_hash('synthetic', PASSWORD_ARGON2ID), 'status' => 'active', 'version' => 1,
+                'auth_version' => 1, 'mfa_initialized_at' => null, 'created_at' => $at, 'updated_at' => $at]);
+            $adjustment = static function (int $id, int $lineId, int $delta, string $status, ?int $checker,
+                string $reason, int $sourceQty) use ($at): void {
+                DB::table('stock_adjustments')->insert(['id' => $id, 'created_at' => $at, 'updated_at' => $at,
+                    'count_line_id' => $lineId, 'source_recount_event_id' => null, 'source_revision_no' => 1,
+                    'source_observed_qty' => $sourceQty, 'source_balance_version' => 1,
+                    'source_movement_head_id' => null, 'reconciled_observed_qty' => $sourceQty + $delta,
+                    'request_bucket_qty' => $sourceQty, 'request_balance_version' => 1,
+                    'request_movement_head_id' => null, 'subject_hash' => str_repeat('e', 64),
+                    'quantity_delta' => $delta, 'requested_by' => 424242, 'checker_id' => $checker,
+                    'approval_id' => null, 'movement_id' => null, 'status' => $status, 'reason' => $reason,
+                    'version' => 1]);
+            };
+            $adjustment(730701, 1, -2, 'pending', null, 'two units missing on the shelf', 6);
+            $adjustment(730702, 2, 3, 'rejected', 424243, 'the recount found them', 8);
+            $adjustment(730703, 3, -1, 'disputed', 424243, 'the bucket count disagrees', 3);
+
+            // The lot options read answers the counts block's three lots, and its body carries `stock.id`, which is a
+            // generated key. The three balance rows are given explicit ids so the committed file holds no run-time
+            // value; nothing references a balance id, so the update is safe inside the transaction.
+            foreach ([1 => 730601, 2 => 730602, 3 => 730603] as $lotId => $balanceId) {
+                DB::table('stock_balances')->where('lot_id', $lotId)->update(['id' => $balanceId]);
+            }
+
+            $this->staff(['PERM-10', 'PERM-08', 'PERM-F06-COUNT-READ', 'F06-API-001', 'F06-API-016', 'F06-API-017']);
+            $adjustments = $this->exchange('GET', self::BASE.'/stock-adjustments?per_page=10')->assertOk()->json('data');
+            self::assertIsArray($adjustments, 'The stock adjustments list did not answer the data array this shape is.');
+            $adjustmentDetail = [];
+            foreach ([730701, 730702, 730703] as $adjustmentId) {
+                $adjustmentDetail[] = $this->exchange('GET', self::BASE.'/stock-adjustments/'.$adjustmentId)
+                    ->assertOk()->json('data');
+            }
+            // `search` narrows the page to the three lots this inventory seeds, so the shape does not depend on what
+            // else the database holds.
+            $lots = $this->exchange('GET', self::BASE.'/inventory/lots?search=READINV&per_page=10')
+                ->assertOk()->json('data');
+            self::assertIsArray($lots, 'The lot options read did not answer the data array this shape is.');
+
             $inventory = [
                 'tax_setting' => [TaxSettingProjection::row($tax)],
                 'storefront_text' => [$withOptions, $withoutOptions],
@@ -535,6 +588,9 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
                 'bundles' => $bundles,
                 'bundles_detail' => $bundleDetail,
                 'sku_detail' => [$skuFull, $skuNarrow],
+                'stock_adjustments' => $adjustments,
+                'stock_adjustment_detail' => $adjustmentDetail,
+                'lot_options' => $lots,
             ];
             $generated = json_encode($inventory, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n";
             $path = base_path('../admin-web/src/test/adminReadInventorySeeded.json');

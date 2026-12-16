@@ -7,7 +7,7 @@ import {
   storefrontContentDocument,
   taxSetting,
 } from "@/features/settings/settingsApi";
-import { count } from "@/features/counts/countsApi";
+import { adjustment, count, lotOption } from "@/features/counts/countsApi";
 import { landedCost } from "@/features/landedCosts/landedCostsApi";
 import { pick, pickDetail } from "@/features/picking/pickingApi";
 import { bundle } from "@/features/bundles/bundlesApi";
@@ -51,6 +51,9 @@ const covered = [
   "bundles",
   "bundles_detail",
   "sku_detail",
+  "stock_adjustments",
+  "stock_adjustment_detail",
+  "lot_options",
 ];
 
 it("every seeded shape in the inventory has a decoder test here", () => {
@@ -204,4 +207,19 @@ it(
 it(
   "decodes every sku_detail body the seeded server sends",
   decode("sku_detail", sku),
+);
+
+it(
+  "decodes every stock_adjustments body the seeded server sends",
+  decode("stock_adjustments", adjustment),
+);
+
+it(
+  "decodes every stock_adjustment_detail body the seeded server sends",
+  decode("stock_adjustment_detail", adjustment),
+);
+
+it(
+  "decodes every lot_options body the seeded server sends",
+  decode("lot_options", lotOption),
 );
