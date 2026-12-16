@@ -362,7 +362,7 @@ it("names each card's add button by its product, so four cards are four differen
   expect(new Set(names).size).toBe(4);
 });
 
-it("keeps the name when the width swaps the glyph for the label: both visible parts are hidden from the tree", async () => {
+it("has one name the CSS cannot move: both visible parts are hidden from the tree", async () => {
   await english();
   quietCatalogue();
   renderPage();
