@@ -23,9 +23,36 @@ ROOT = Path(__file__).resolve().parents[2]
 IMAGE = re.compile(r"^[ \t]*(?:-\s+)?image:[ \t]*[\"']?([^\s\"'#]+)", re.MULTILINE)
 DIGEST = re.compile(r"@sha256:[0-9a-f]{64}$")
 
-# Registries that answer an anonymous pull with a rate limit. A pull that needs no credentials can still be
-# refused for reasons the repository does not control, which is exactly the failure this guard exists for.
-RATE_LIMITED = ("docker.io/", "index.docker.io/", "registry-1.docker.io/")
+# Hosts that answer an anonymous pull with a rate limit. A pull that needs no credentials can still be refused for
+# reasons the repository does not control, which is exactly the failure this guard exists for.
+HUB_HOSTS = ("docker.io", "index.docker.io", "registry-1.docker.io")
+
+
+def registry_of(reference):
+    """The registry a reference pulls from, or None when the registry is implicit Docker Hub.
+
+    Docker decides this by the first path segment: a segment with a dot or a colon in it, or `localhost`, is a
+    registry host, and anything else is a Docker Hub namespace. `mysql:8.4@sha256:...` has no slash at all, so it
+    is Hub; so is `library/mysql:8.4@sha256:...`, because `library` is a namespace. The colon in a tag is inside the
+    last segment, never the first, so a tag cannot be mistaken for a port.
+    """
+    first, separator, _ = reference.partition("/")
+    if not separator:
+        return None
+    if "." in first or ":" in first or first == "localhost":
+        return first
+    return None
+
+
+def rate_limited_references(text):
+    """Every (line number, reference) in `text` that would be pulled anonymously from Docker Hub."""
+    found = []
+    for match in IMAGE.finditer(text):
+        reference = match.group(1)
+        registry = registry_of(reference)
+        if registry is None or registry in HUB_HOSTS:
+            found.append((text[: match.start()].count("\n") + 1, reference))
+    return found
 
 
 def image_sources():
@@ -74,19 +101,69 @@ class EveryImageIsPinnedOnAMirror(unittest.TestCase):
     def test_no_image_comes_from_a_rate_limited_registry(self):
         rate_limited = []
         for path, text in image_sources():
-            for match in IMAGE.finditer(text):
-                reference = match.group(1)
-                line = text[: match.start()].count("\n") + 1
-                if reference.startswith(RATE_LIMITED):
-                    rate_limited.append(f"{path.relative_to(ROOT)}:{line} {reference}")
+            for line, reference in rate_limited_references(text):
+                rate_limited.append(f"{path.relative_to(ROOT)}:{line} {reference}")
         self.assertEqual(
             [],
             rate_limited,
             "these images are pulled anonymously from Docker Hub, whose per-IP limit answered `429 Too Many "
             "Requests` on three consecutive runs on 2026-12-16 and stopped `E2E purchase` before its first test. "
-            "Use `mirror.gcr.io/library/<name>:<tag>@sha256:<digest>` with the same digest:\n  "
+            "A reference with no host at all counts: `mysql:8.4@sha256:...` is Docker Hub, and it is the form a "
+            "Hub page hands you. Use `mirror.gcr.io/library/<name>:<tag>@sha256:<digest>` with the same digest:\n  "
             + "\n  ".join(rate_limited),
         )
+
+
+class TheGuardCatchesTheFormsThatComeBack(unittest.TestCase):
+    """The classifier, fed the references a person actually pastes.
+
+    The reviewer of the first version of this guard reverted `e2e-purchase.yml` to a bare, digest-pinned
+    `mysql:8.4@sha256:dda33f32...` and the guard still reported `Ran 3 tests OK`, because `startswith` only saw an
+    explicit host. That is the form most likely to return, so it is proved here rather than assumed.
+    """
+
+    DIGEST = "sha256:" + "d" * 64
+
+    def test_a_reference_with_no_host_is_docker_hub(self):
+        for reference in (f"mysql:8.4@{self.DIGEST}", f"library/mysql:8.4@{self.DIGEST}", "mysql:8.4"):
+            with self.subTest(reference=reference):
+                self.assertIsNone(
+                    registry_of(reference),
+                    f"{reference} has no registry host, so Docker pulls it from Docker Hub and this guard must "
+                    "treat it as rate-limited",
+                )
+
+    def test_an_explicit_hub_host_is_docker_hub(self):
+        for host in HUB_HOSTS:
+            with self.subTest(host=host):
+                self.assertEqual(host, registry_of(f"{host}/library/mysql:8.4@{self.DIGEST}"))
+
+    def test_the_mirror_and_a_local_registry_are_not_docker_hub(self):
+        for reference, host in (
+            (f"mirror.gcr.io/library/mysql:8.4@{self.DIGEST}", "mirror.gcr.io"),
+            (f"localhost:5000/mysql:8.4@{self.DIGEST}", "localhost:5000"),
+            (f"registry.example.test:8443/team/mysql:8.4@{self.DIGEST}", "registry.example.test:8443"),
+        ):
+            with self.subTest(reference=reference):
+                self.assertEqual(host, registry_of(reference))
+
+    def test_the_file_scan_flags_a_bare_pinned_reference(self):
+        text = (
+            "    services:\n"
+            "      mysql:\n"
+            f"        image: mysql:8.4@{self.DIGEST}\n"
+            "    steps:\n"
+            "      - run: echo done\n"
+        )
+        self.assertEqual(
+            [(3, f"mysql:8.4@{self.DIGEST}")],
+            rate_limited_references(text),
+            "a bare pinned reference in a services block is Docker Hub, and the file scan has to report it",
+        )
+
+    def test_the_file_scan_leaves_the_mirror_alone(self):
+        text = f"    image: mirror.gcr.io/library/mysql:8.4@{self.DIGEST}\n"
+        self.assertEqual([], rate_limited_references(text))
 
 
 if __name__ == "__main__":
