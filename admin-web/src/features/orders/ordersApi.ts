@@ -50,7 +50,9 @@ export const deliveryStates = [
   "exception",
 ] as const;
 
-const line = z.strictObject({
+// A read strips a key it does not declare: see "API response decoding" in STANDARDS.md. Nested inside
+// `adminOrder`, so it moves with it (#288).
+const line = z.object({
   line_key: z.string().min(1),
   revision: z.int().min(1),
   sku_id: id,
@@ -65,7 +67,7 @@ const line = z.strictObject({
   line_total: money,
 });
 
-const address = z.strictObject({
+const address = z.object({
   recipient_name: z.string().min(1).max(180),
   mobile: z.string().min(1).max(30),
   street_details: z.string().min(1).max(500),
@@ -115,7 +117,7 @@ const orderFields = {
  * (DR-F04-ORDER-RESERVATIONS-001). It is what F05-API-003 names per line, and
  * nothing else the console can read carries a reservation id.
  */
-const reservation = z.strictObject({
+const reservation = z.object({
   id,
   order_line_id: id,
   sku_id: id,
@@ -125,7 +127,10 @@ const reservation = z.strictObject({
   expires_at: moment.nullable(),
 });
 
-export const adminOrder = z.strictObject({
+// A read strips a key it does not declare: see "API response decoding" in STANDARDS.md. #290 is why: this schema
+// refused the `payment_option` the server had started sending, and the screen answered "Could not load the orders".
+// Pinned by `admin_orders` before it was converted (#288).
+export const adminOrder = z.object({
   ...orderFields,
   customer_id: id,
   address: address.nullable(),
@@ -140,7 +145,7 @@ export const adminOrder = z.strictObject({
  * status, not the order's: an order is `packed` before validation, and F05-API-009 refuses until the pick is
  * `validated`.
  */
-const pick = z.strictObject({
+const pick = z.object({
   id,
   status: z.enum(["picking", "exception", "packed", "validated"]),
 });

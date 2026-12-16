@@ -17,11 +17,21 @@
  * Only reads whose projection is a pure function of a row are here. A read that needs a seeded connection to produce
  * a representative body is not in this file yet; the pull request that added it names which ones and why.
  *
+ * The seven shapes below - category, evidence, role, po, po_list, approval and approval_detail - are here because the
+ * projections they needed were living inside controllers as private methods, so the body could not be pinned at all.
+ * #288 moved those four projections out (`CategoryProjection`, `CatalogEvidenceProjection`, `RoleProjection`,
+ * `PurchaseOrderProjection`) and the controllers now call them, which is what makes these bodies the server's own
+ * output rather than a second description of it written for the test.
+ *
  * The moments are naive datetimes, which is what the columns hold, and the timezone is pinned to the application's
  * own so the output does not depend on the runner's default.
  */
+use App\Catalog\CatalogEvidenceProjection;
+use App\Catalog\CategoryProjection;
+use App\Identity\RoleProjection;
 use App\Payments\CodCollectionProjection;
 use App\Picking\ShipmentReadProjection;
+use App\Purchasing\PurchaseOrderProjection;
 use App\Reports\CostProjection;
 
 require __DIR__.'/../../vendor/autoload.php';
@@ -108,6 +118,108 @@ $inventory = [
             'status' => 'collected', 'evidence_id' => '12', 'recorded_by' => '1',
             'created_at' => '2026-12-15 19:05:00',
         ]),
+    ],
+
+    'category' => [
+        // A root category with no regulatory class: the two nullable columns a client that required them would break on.
+        CategoryProjection::detail((object) [
+            'id' => '4', 'parent_id' => null, 'name_ar' => 'تخدير', 'name_en' => 'Anesthesia',
+            'regulatory_class' => null, 'active' => 0, 'version' => 3,
+        ]),
+        CategoryProjection::detail((object) [
+            'id' => '5', 'parent_id' => '4', 'name_ar' => 'إبر', 'name_en' => 'Needles',
+            'regulatory_class' => 'class_ii', 'active' => 1, 'version' => 1,
+        ]),
+    ],
+    'evidence' => [
+        // A document uploaded without a name keeps a null one, which is the state the picker renders as the file type.
+        CatalogEvidenceProjection::detail((object) [
+            'id' => '3', 'mime_type' => 'image/png', 'byte_size' => '8',
+            'document_type' => 'catalog_product_evidence', 'original_name' => null,
+            'created_at' => '2026-12-15 16:51:00',
+        ]),
+        CatalogEvidenceProjection::detail((object) [
+            'id' => '4', 'mime_type' => 'application/pdf', 'byte_size' => '1048576',
+            'document_type' => 'catalog_product_evidence', 'original_name' => 'price-list.pdf',
+            'created_at' => '2026-12-15 18:05:00',
+        ]),
+    ],
+    'role' => [
+        // The owner's own role, and a role granted nothing: an empty code list is legal and is the state a client that
+        // assumed at least one code would fail on.
+        RoleProjection::detail((object) [
+            'id' => '1', 'code' => 'owner', 'name' => 'Owner',
+            'permission_codes' => json_encode(['PERM-01', 'PERM-21', 'PERM-06'], JSON_THROW_ON_ERROR), 'version' => 1,
+        ]),
+        RoleProjection::detail((object) [
+            'id' => '2', 'code' => 'viewer', 'name' => 'Viewer',
+            'permission_codes' => json_encode([], JSON_THROW_ON_ERROR), 'version' => 4,
+        ]),
+    ],
+    'po' => [
+        // A draft nobody has approved: no approval, no commitment, and one line that names no quote and no document.
+        PurchaseOrderProjection::detail((object) [
+            'id' => '7', 'po_number' => 'PO-RBA2J7', 'distributor_id' => '2', 'status' => 'draft',
+            'owner_approval_id' => null, 'committed_at' => null, 'version' => 1, 'commitment_evidence_id' => null,
+        ], [
+            (object) [
+                'id' => '11', 'public_id' => '01JQZ8N4R2AAAA0000000000AA', 'ordered_qty' => 12,
+                'unit_cost' => '85.5', 'distributor_quote_id' => null, 'source_document_id' => null,
+            ],
+        ]),
+        // The committed order: every id set, two lines, and the amount carried at six decimal places.
+        PurchaseOrderProjection::detail((object) [
+            'id' => '8', 'po_number' => 'PO-RBA2K9', 'distributor_id' => '3', 'status' => 'committed',
+            'owner_approval_id' => '31', 'committed_at' => '2026-12-15 09:30:00', 'version' => 4,
+            'commitment_evidence_id' => '12',
+        ], [
+            (object) [
+                'id' => '12', 'public_id' => '01JQZ8N4R2BBBB0000000000BB', 'ordered_qty' => 4,
+                'unit_cost' => '1200.000000', 'distributor_quote_id' => '21', 'source_document_id' => '9',
+            ],
+            (object) [
+                'id' => '13', 'public_id' => '01JQZ8N4R2CCCC0000000000CC', 'ordered_qty' => 1,
+                'unit_cost' => '0', 'distributor_quote_id' => '21', 'source_document_id' => null,
+            ],
+        ]),
+    ],
+    'po_list' => [
+        // The list read is the same row without the commitment id, so it is pinned as its own body rather than derived.
+        PurchaseOrderProjection::detail((object) [
+            'id' => '7', 'po_number' => 'PO-RBA2J7', 'distributor_id' => '2', 'status' => 'draft',
+            'owner_approval_id' => null, 'committed_at' => null, 'version' => 1, 'commitment_evidence_id' => null,
+        ], [
+            (object) [
+                'id' => '11', 'public_id' => '01JQZ8N4R2AAAA0000000000AA', 'ordered_qty' => 12,
+                'unit_cost' => '85.5', 'distributor_quote_id' => null, 'source_document_id' => null,
+            ],
+        ], true),
+    ],
+    'approval' => [
+        // A rejection carries a reason and no evidence; the list read answers neither evidence id.
+        PurchaseOrderProjection::approval((object) [
+            'id' => '31', 'subject_type' => 'purchase_order', 'subject_id' => '8', 'subject_version' => 3,
+            'decision' => 'rejected', 'approver_id' => '1', 'reason' => 'The quoted price is above the agreed band.',
+            'decided_at' => '2026-12-15 09:12:00',
+        ], false),
+        PurchaseOrderProjection::approval((object) [
+            'id' => '32', 'subject_type' => 'purchase_order', 'subject_id' => '8', 'subject_version' => 4,
+            'decision' => 'approved', 'approver_id' => '1', 'reason' => null,
+            'decided_at' => '2026-12-15 09:30:00',
+        ], false),
+    ],
+    'approval_detail' => [
+        // The detail read adds the evidence id, which is null on the approval that decided without a document.
+        PurchaseOrderProjection::approval((object) [
+            'id' => '31', 'subject_type' => 'purchase_order', 'subject_id' => '8', 'subject_version' => 3,
+            'decision' => 'rejected', 'approver_id' => '1', 'reason' => 'The quoted price is above the agreed band.',
+            'decided_at' => '2026-12-15 09:12:00', 'evidence_id' => null,
+        ], true),
+        PurchaseOrderProjection::approval((object) [
+            'id' => '32', 'subject_type' => 'purchase_order', 'subject_id' => '8', 'subject_version' => 4,
+            'decision' => 'approved', 'approver_id' => '1', 'reason' => null,
+            'decided_at' => '2026-12-15 09:30:00', 'evidence_id' => '12',
+        ], true),
     ],
 ];
 

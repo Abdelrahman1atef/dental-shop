@@ -301,6 +301,28 @@ it("refuses to walk a shape it does not handle instead of reporting it clean", (
   );
 });
 
+/**
+ * The asymmetry on every pinned shape in this half: a key the schema does not declare is stripped, not refused, and the
+ * walk names it so CI fails instead of the screen (#288, #290).
+ *
+ * `lot_options` is not in `pinned` because `lotOption` is a deliberate subset, so an added key is the design there
+ * rather than drift; its own case above pins the key set by hand.
+ */
+it("accepts a key the shape does not declare, and names it in the walk", () => {
+  for (const [shape, schema] of pinned) {
+    const body = inventory[shape][0] as Record<string, unknown>;
+    const widened = { ...body, added_by_the_server: 1 };
+    expect(
+      schema.safeParse(widened).success,
+      `${shape} refuses a key it does not declare, so one server addition takes the screen down`,
+    ).toBe(true);
+    expect(
+      undeclaredKeys(schema, widened),
+      `${shape} does not name the added key, so the drift would go unreported`,
+    ).toContain("added_by_the_server");
+  }
+});
+
 it("decodes every picks body the seeded server sends", decode("picks", pick));
 
 it(

@@ -41,7 +41,9 @@ const operations = z
       .filter((value, index, all) => all.indexOf(value) === index),
   );
 
-const role = z.strictObject({
+// A read strips a key it does not declare: see "API response decoding" in STANDARDS.md. Pinned in
+// `adminReadInventory.json` before it was converted (#288).
+export const role = z.object({
   id: identifier,
   code: z.string().min(1).max(60),
   name: z.string().min(1).max(120),

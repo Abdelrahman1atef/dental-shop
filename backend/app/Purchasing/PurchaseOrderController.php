@@ -587,17 +587,7 @@ final class PurchaseOrderController
     {
         $items = DB::table('purchase_order_lines as l')->join('skus as s', 's.id', '=', 'l.sku_id')->where('l.purchase_order_id', $po->id)->orderBy('l.sku_id')->get();
 
-        $dto = ['id' => (string) $po->id, 'po_number' => $po->po_number, 'distributor_id' => (string) $po->distributor_id, 'status' => $po->status,
-            'owner_approval_id' => $po->owner_approval_id === null ? null : (string) $po->owner_approval_id, 'committed_at' => $po->committed_at === null ? null : Carbon::parse($po->committed_at, 'UTC')->toISOString(),
-            'currency' => 'EGP', 'version' => (int) $po->version, 'items' => array_map(fn ($l) => ['id' => (string) $l->id, 'sku_id' => $l->public_id,
-                'ordered_qty' => (int) $l->ordered_qty, 'unit_cost' => $this->revisions->cost((string) $l->unit_cost), 'received_qty' => 0,
-                'distributor_quote_id' => $l->distributor_quote_id === null ? null : (string) $l->distributor_quote_id,
-                'source_document_id' => $l->source_document_id === null ? null : (string) $l->source_document_id], $items->all())];
-        if (! $list) {
-            $dto['commitment_evidence_id'] = $po->commitment_evidence_id === null ? null : (string) $po->commitment_evidence_id;
-        }
-
-        return $dto;
+        return PurchaseOrderProjection::detail($po, $items->all(), $list);
     }
 
     /** Read source bytes before business locks; the command rechecks these immutable fingerprints under lock. */
@@ -929,12 +919,7 @@ final class PurchaseOrderController
 
     private function approvalDto(stdClass $r, bool $withEvidence): array
     {
-        $d = ['id' => (string) $r->id, 'subject_type' => $r->subject_type, 'subject_id' => (string) $r->subject_id, 'subject_version' => (int) $r->subject_version, 'decision' => $r->decision, 'approver_id' => (string) $r->approver_id, 'reason' => $r->reason, 'decided_at' => Carbon::parse($r->decided_at, 'UTC')->toISOString()];
-        if ($withEvidence) {
-            $d['evidence_id'] = $r->evidence_id === null ? null : (string) $r->evidence_id;
-        }
-
-        return $d;
+        return PurchaseOrderProjection::approval($r, $withEvidence);
     }
 
     private function audit(Request $r, stdClass $u, string $op, string $id, array $meta): void

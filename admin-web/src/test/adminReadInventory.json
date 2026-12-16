@@ -105,5 +105,187 @@
             "recorded_by": "1",
             "recorded_at": "2026-12-15T19:05:00Z"
         }
+    ],
+    "category": [
+        {
+            "id": "4",
+            "parent_id": null,
+            "name_ar": "\u062a\u062e\u062f\u064a\u0631",
+            "name_en": "Anesthesia",
+            "regulatory_class": null,
+            "active": false,
+            "version": 3
+        },
+        {
+            "id": "5",
+            "parent_id": "4",
+            "name_ar": "\u0625\u0628\u0631",
+            "name_en": "Needles",
+            "regulatory_class": "class_ii",
+            "active": true,
+            "version": 1
+        }
+    ],
+    "evidence": [
+        {
+            "id": "3",
+            "mime_type": "image/png",
+            "byte_size": "8",
+            "document_type": "catalog_product_evidence",
+            "original_name": null,
+            "created_at": "2026-12-15T16:51:00.000000Z"
+        },
+        {
+            "id": "4",
+            "mime_type": "application/pdf",
+            "byte_size": "1048576",
+            "document_type": "catalog_product_evidence",
+            "original_name": "price-list.pdf",
+            "created_at": "2026-12-15T18:05:00.000000Z"
+        }
+    ],
+    "role": [
+        {
+            "id": "1",
+            "code": "owner",
+            "name": "Owner",
+            "permission_codes": [
+                "PERM-01",
+                "PERM-21",
+                "PERM-06"
+            ],
+            "version": 1
+        },
+        {
+            "id": "2",
+            "code": "viewer",
+            "name": "Viewer",
+            "permission_codes": [],
+            "version": 4
+        }
+    ],
+    "po": [
+        {
+            "id": "7",
+            "po_number": "PO-RBA2J7",
+            "distributor_id": "2",
+            "status": "draft",
+            "owner_approval_id": null,
+            "committed_at": null,
+            "currency": "EGP",
+            "version": 1,
+            "items": [
+                {
+                    "id": "11",
+                    "sku_id": "01JQZ8N4R2AAAA0000000000AA",
+                    "ordered_qty": 12,
+                    "unit_cost": "85.500000",
+                    "received_qty": 0,
+                    "distributor_quote_id": null,
+                    "source_document_id": null
+                }
+            ],
+            "commitment_evidence_id": null
+        },
+        {
+            "id": "8",
+            "po_number": "PO-RBA2K9",
+            "distributor_id": "3",
+            "status": "committed",
+            "owner_approval_id": "31",
+            "committed_at": "2026-12-15T09:30:00.000000Z",
+            "currency": "EGP",
+            "version": 4,
+            "items": [
+                {
+                    "id": "12",
+                    "sku_id": "01JQZ8N4R2BBBB0000000000BB",
+                    "ordered_qty": 4,
+                    "unit_cost": "1200.000000",
+                    "received_qty": 0,
+                    "distributor_quote_id": "21",
+                    "source_document_id": "9"
+                },
+                {
+                    "id": "13",
+                    "sku_id": "01JQZ8N4R2CCCC0000000000CC",
+                    "ordered_qty": 1,
+                    "unit_cost": "0.000000",
+                    "received_qty": 0,
+                    "distributor_quote_id": "21",
+                    "source_document_id": null
+                }
+            ],
+            "commitment_evidence_id": "12"
+        }
+    ],
+    "po_list": [
+        {
+            "id": "7",
+            "po_number": "PO-RBA2J7",
+            "distributor_id": "2",
+            "status": "draft",
+            "owner_approval_id": null,
+            "committed_at": null,
+            "currency": "EGP",
+            "version": 1,
+            "items": [
+                {
+                    "id": "11",
+                    "sku_id": "01JQZ8N4R2AAAA0000000000AA",
+                    "ordered_qty": 12,
+                    "unit_cost": "85.500000",
+                    "received_qty": 0,
+                    "distributor_quote_id": null,
+                    "source_document_id": null
+                }
+            ]
+        }
+    ],
+    "approval": [
+        {
+            "id": "31",
+            "subject_type": "purchase_order",
+            "subject_id": "8",
+            "subject_version": 3,
+            "decision": "rejected",
+            "approver_id": "1",
+            "reason": "The quoted price is above the agreed band.",
+            "decided_at": "2026-12-15T09:12:00.000000Z"
+        },
+        {
+            "id": "32",
+            "subject_type": "purchase_order",
+            "subject_id": "8",
+            "subject_version": 4,
+            "decision": "approved",
+            "approver_id": "1",
+            "reason": null,
+            "decided_at": "2026-12-15T09:30:00.000000Z"
+        }
+    ],
+    "approval_detail": [
+        {
+            "id": "31",
+            "subject_type": "purchase_order",
+            "subject_id": "8",
+            "subject_version": 3,
+            "decision": "rejected",
+            "approver_id": "1",
+            "reason": "The quoted price is above the agreed band.",
+            "decided_at": "2026-12-15T09:12:00.000000Z",
+            "evidence_id": null
+        },
+        {
+            "id": "32",
+            "subject_type": "purchase_order",
+            "subject_id": "8",
+            "subject_version": 4,
+            "decision": "approved",
+            "approver_id": "1",
+            "reason": null,
+            "decided_at": "2026-12-15T09:30:00.000000Z",
+            "evidence_id": "12"
+        }
     ]
 }
