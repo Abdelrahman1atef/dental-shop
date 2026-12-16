@@ -230,7 +230,11 @@ for (const [width, height] of [
     const amount = page.getByText("185.00 EGP", { exact: true });
     await expect(amount).toBeVisible();
 
-    const { written, seen } = await seenOrder(amount);
+    const { written, seen, lines } = await seenOrder(amount);
+    expect(
+      lines,
+      "the guard needs the amount on one line to see a reordering: wrapped, a value with no dir reads as written and this test would pass on the defect it exists for. Widen the fixture, do not drop this assertion",
+    ).toBe(1);
     expect(written, "the value under test is the currency amount").toBe(
       "185.00EGP",
     );
@@ -240,3 +244,32 @@ for (const [width, height] of [
     ).toBe(written);
   });
 }
+
+/**
+ * The one-line assertion can fail, shown through the helper this file uses rather than a copy of it.
+ *
+ * A wrapped value reads top to bottom in written order, so a value with no `dir` measures as correct once it wraps -
+ * the guard would go green on the defect. That is what the line assertion in the test above is for, and this test is
+ * the proof it is not decorative: the same container, rendered narrow enough to wrap, gives two lines and an order
+ * that matches with and without the attribute. Nothing here touches the app; it is the measurement the assertion
+ * rests on, kept beside it so a later reader can see the failure it prevents.
+ */
+test("a wrapped value reads as written, which is why the line count is asserted", async ({
+  page,
+}) => {
+  await page.setContent(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8">
+    <style>body{font:16px sans-serif} span{display:inline-block;width:46px}</style></head><body>
+    <p>مرحبا <span id="guarded" dir="ltr">185.00 EGP</span></p>
+    <p>مرحبا <span id="unguarded">185.00 EGP</span></p></body></html>`);
+
+  for (const id of ["guarded", "unguarded"]) {
+    const { written, seen, lines } = await seenOrder(page.locator(`#${id}`));
+    expect(lines, `${id} is narrow enough to wrap, so it is not one line`).toBe(
+      2,
+    );
+    expect(
+      seen,
+      `${id} wrapped, and a wrapped value reads as written whether or not the container says so - which is the silent pass the line assertion prevents`,
+    ).toBe(written);
+  }
+});
