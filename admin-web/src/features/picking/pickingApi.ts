@@ -23,7 +23,14 @@ export const pickStatuses = [
   "validated",
 ] as const;
 
-const summary = z.strictObject({
+/**
+ * A read is lenient, a request is strict. These four shapes are answers, and an answer that carries a field this
+ * screen does not read is a widened contract, not a broken one: `z.object` strips it, `z.strictObject` threw a
+ * contract rejection for a response the panel could have shown. The added-field detection those strict objects used to
+ * provide now lives in `adminReadInventorySeeded.test.ts`, which compares the recorded bodies against these shapes at
+ * every level - so the coupling to what the screen parses stays, and only the throw goes. #306.
+ */
+const summary = z.object({
   id,
   order_id: id,
   status: z.enum(pickStatuses),
@@ -33,7 +40,7 @@ const summary = z.strictObject({
   validated_at: moment.nullable(),
 });
 
-const line = z.strictObject({
+const line = z.object({
   pick_pack_line_id: id,
   reservation_id: id,
   lot_id: id.nullable(),
@@ -43,7 +50,7 @@ const line = z.strictObject({
   reversal_reason: z.string().max(500).nullable(),
 });
 
-const exception = z.strictObject({
+const exception = z.object({
   id,
   pick_pack_line_id: id.nullable(),
   reservation_id: id,
@@ -63,7 +70,7 @@ const detail = summary.extend({
  * box left with somebody, so the answer carries them rather than an id the caller has to resolve. The order itself is
  * not in the answer, because the command moved it and the screen re-reads it.
  */
-const shipment = z.strictObject({
+const shipment = z.object({
   id,
   order_id: id,
   carrier_code: z.string().min(1).max(60),

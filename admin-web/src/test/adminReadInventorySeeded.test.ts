@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import type { z } from "zod";
+import { z } from "zod";
 import {
   deliveryCoverage,
   storefrontContentDocument,
@@ -11,6 +11,7 @@ import { count } from "@/features/counts/countsApi";
 import { landedCost } from "@/features/landedCosts/landedCostsApi";
 import { pick, pickDetail } from "@/features/picking/pickingApi";
 import { bundle } from "@/features/bundles/bundlesApi";
+import { undeclaredKeys } from "./undeclaredKeys";
 import { adminOrder, adminOrderDetail } from "@/features/orders/ordersApi";
 import { skuStock } from "@/features/stock/stockApi";
 
@@ -123,6 +124,51 @@ it(
   "decodes every landed_costs_by_line body the seeded server sends",
   decode("landed_costs_by_line", landedCost),
 );
+
+it("fails when the seeded picks bodies carry a key their schema does not declare", () => {
+  for (const [shape, schema] of [
+    ["picks", pick],
+    ["picks_detail", pickDetail],
+  ] as const) {
+    for (const body of inventory[shape])
+      expect(
+        undeclaredKeys(schema, body),
+        `the server sends a key ${shape} does not declare, and the screen would drop it`,
+      ).toEqual([]);
+  }
+});
+
+it("sees an added key at the top level and inside a line", () => {
+  const summaryBody = inventory.picks[0] as Record<string, unknown>;
+  expect(undeclaredKeys(pick, { ...summaryBody, added: 1 })).toEqual(["added"]);
+
+  const detailBody = inventory.picks_detail[1] as {
+    lines: Record<string, unknown>[];
+  } & Record<string, unknown>;
+  expect(
+    undeclaredKeys(pickDetail, {
+      ...detailBody,
+      lines: [{ ...detailBody.lines[0], added: 1 }],
+    }),
+  ).toEqual(["lines.0.added"]);
+});
+
+it("refuses to walk a shape it does not handle instead of reporting it clean", () => {
+  const union = z.union([z.string(), z.number()]);
+  expect(() => undeclaredKeys(union, "x")).toThrow(
+    /undeclaredKeys cannot walk a "union" shape/,
+  );
+  const tuple = z.tuple([z.string()]);
+  expect(() => undeclaredKeys(tuple, ["x"])).toThrow(/cannot walk a "tuple"/);
+  const record = z.record(z.string(), z.string());
+  expect(() => undeclaredKeys(record, { a: "x" })).toThrow(
+    /cannot walk a "record"/,
+  );
+  const wrapped = z.object({ outer: z.union([z.string(), z.number()]) });
+  expect(() => undeclaredKeys(wrapped, { outer: "x" })).toThrow(
+    /cannot walk a "union" shape at outer/,
+  );
+});
 
 it("decodes every picks body the seeded server sends", decode("picks", pick));
 
