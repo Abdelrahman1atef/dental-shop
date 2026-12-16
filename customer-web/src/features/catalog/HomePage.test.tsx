@@ -284,3 +284,28 @@ it("renders the most-ordered row from the shop's own source, with no invented di
   expect(within(row).queryByText(/discount|%|off/i)).toBeNull();
   expect(document.querySelector(".home-card-media .home-pill")).toBeNull();
 });
+
+it("sends the band's primary button to the catalogue route, not to an id this page does not have", async () => {
+  await english();
+  quietCatalogue();
+  renderPage();
+
+  const link = await screen.findByRole("link", {
+    name: "Browse the catalogue",
+  });
+  // `#catalogue` is the catalogue page's own layout id; on the home route nothing carries it,
+  // so the front door of the shop did nothing when clicked.
+  expect(link.getAttribute("href")).toBe("/catalogue");
+});
+
+it("names each quick-order add button by its row, so three rows are three different buttons", async () => {
+  await english();
+  quietCatalogue();
+  renderPage();
+
+  for (const row of [1, 2, 3]) {
+    expect(
+      await screen.findByRole("button", { name: `Add row ${row}` }),
+    ).toBeTruthy();
+  }
+});
