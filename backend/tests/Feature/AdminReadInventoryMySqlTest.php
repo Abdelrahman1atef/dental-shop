@@ -534,7 +534,21 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
             // 730999 rather than the next id after the counts block's 424242: that insert moves AUTO_INCREMENT to
             // 424243, so a generated staff account earlier in this test already holds it and an explicit insert there
             // is a duplicate inside the same transaction.
-            DB::table('admin_users')->insert(['id' => 730999, 'username' => 'read-inventory-checker',
+            //
+            // The counter is read and asserted rather than assumed. A duplicate-key error names the id that collided
+            // and not which insert moved the counter past it, and this is the third collision of its class in this
+            // series. The read is the same counter MySQL hands the next generated id from, so an explicit id below it
+            // is a collision waiting for the next builder rather than a value that happens to be free today.
+            $checkerId = 730999;
+            $nextUserId = (int) DB::selectOne(
+                'SELECT AUTO_INCREMENT AS next_id FROM information_schema.TABLES'
+                .' WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?', ['admin_users'],
+            )->next_id;
+            self::assertLessThan($checkerId, $nextUserId, sprintf(
+                'admin_users AUTO_INCREMENT is already %d, so an explicit id of %d would be a duplicate key rather'
+                .' than a fresh row: pick an id above the counter, not the next number after a fixed one.',
+                $nextUserId, $checkerId));
+            DB::table('admin_users')->insert(['id' => $checkerId, 'username' => 'read-inventory-checker',
                 'display_name' => 'Synthetic Read Inventory Checker',
                 'password_hash' => password_hash('synthetic', PASSWORD_ARGON2ID), 'status' => 'active', 'version' => 1,
                 'auth_version' => 1, 'mfa_initialized_at' => null, 'created_at' => $at, 'updated_at' => $at]);
@@ -551,8 +565,8 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
                     'version' => 1]);
             };
             $adjustment(730701, 1, -2, 'pending', null, 'two units missing on the shelf', 6);
-            $adjustment(730702, 2, 3, 'rejected', 730999, 'the recount found them', 8);
-            $adjustment(730703, 3, -1, 'disputed', 730999, 'the bucket count disagrees', 3);
+            $adjustment(730702, 2, 3, 'rejected', $checkerId, 'the recount found them', 8);
+            $adjustment(730703, 3, -1, 'disputed', $checkerId, 'the bucket count disagrees', 3);
 
             // The lot options read answers the counts block's three lots, and its body carries `stock.id`, which is a
             // generated key. The three balance rows are given explicit ids so the committed file holds no run-time
