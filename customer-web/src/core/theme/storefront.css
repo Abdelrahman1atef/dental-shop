@@ -320,6 +320,9 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--s2);
+  /* The general rule, not only the phone one: a long price wraps under the action rather than
+     pushing it out of the card. */
+  flex-wrap: wrap;
 }
 .pcard .add {
   width: var(--h-sm);
@@ -343,11 +346,17 @@
   align-self: flex-start;
 }
 .pcard .price {
+  min-width: 0;
   flex-wrap: wrap;
   row-gap: var(--gap-nano);
 }
 .pcard .price .now {
   white-space: nowrap;
+}
+/* A range is two numbers with a dash between them, and the dash is where the line may break:
+   each number stays whole, the separator is its own element. */
+.pcard .price .dash {
+  flex: none;
 }
 .pcard .foot .btn {
   flex: none;

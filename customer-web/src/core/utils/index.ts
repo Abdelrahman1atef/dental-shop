@@ -31,6 +31,28 @@ export function priceRange(from: string | null, to: string | null) {
 }
 
 /**
+ * The same range as two parts, so a card can let the dash break between them.
+ *
+ * A card footer is a narrow column: "175.00 EGP - 195.00 EGP" is one unbreakable string, and a
+ * string that cannot break overflows the card rather than wrapping. Each number stays whole, and
+ * the separator is the place the line is allowed to break.
+ */
+export function priceParts(
+  from: string | null,
+  to: string | null,
+): {
+  first: string | null;
+  second: string | null;
+} {
+  const low = formatMoney(from);
+  const high = formatMoney(to);
+  if (low === null && high === null) return { first: null, second: null };
+  if (low === null || high === null || from === to)
+    return { first: low ?? high, second: null };
+  return { first: low, second: high };
+}
+
+/**
  * How many items a speciality holds, in the form the number takes.
  *
  * Arabic counts by the shape of the number, not by a single plural: two takes the dual,

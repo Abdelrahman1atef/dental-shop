@@ -8,9 +8,11 @@ import {
   availability,
   cartAction,
   packLabel,
+  priceParts,
   priceRange,
 } from "./presentation";
 import { StorefrontChrome } from "@/core/ui/StorefrontChrome";
+import { CARD_FOOTER_ACTION_SHAPES } from "./cardFooter";
 
 /**
  * The catalogue (F02-API-027), the first thing a visitor sees.
@@ -22,6 +24,10 @@ import { StorefrontChrome } from "@/core/ui/StorefrontChrome";
  * variants, the stock state and the eligibility. Nothing here adds the variants up
  * again, so a card and the product page can never disagree.
  */
+// The grid's action is the labelled-navigation shape from the footer contract, not the row's
+// compact add: the click opens the product instead of adding to the cart.
+const OPTIONS_SHAPE = CARD_FOOTER_ACTION_SHAPES[1];
+
 export function CatalogPage() {
   const { i18n } = useTranslation();
   const ar = i18n.resolvedLanguage !== "en";
@@ -315,7 +321,7 @@ export function CatalogPage() {
                   : stock.kind === "out_of_stock"
                     ? "warn"
                     : "danger";
-              const price = priceRange(row.price_from, row.price_to);
+              const price = priceParts(row.price_from, row.price_to);
               const previous = row.compare_at_price
                 ? priceRange(row.compare_at_price, row.compare_at_price)
                 : null;
@@ -363,9 +369,27 @@ export function CatalogPage() {
                     {cardPack !== null && <p className="pack">{cardPack}</p>}
                     <div className="foot">
                       <span className="price">
-                        <span className="now" dir="ltr">
-                          {price ?? t("Price on request", "السعر عند الطلب")}
-                        </span>
+                        {price.first === null ? (
+                          <span className="now" dir="ltr">
+                            {t("Price on request", "السعر عند الطلب")}
+                          </span>
+                        ) : (
+                          <>
+                            <span className="now" dir="ltr">
+                              {price.first}
+                            </span>
+                            {price.second !== null && (
+                              <>
+                                <span className="dash" aria-hidden="true">
+                                  –
+                                </span>
+                                <span className="now" dir="ltr">
+                                  {price.second}
+                                </span>
+                              </>
+                            )}
+                          </>
+                        )}
                         {previous !== null && (
                           <s
                             className="was"
@@ -386,7 +410,7 @@ export function CatalogPage() {
                       </span>
                       {action.kind === "add" ? (
                         <Link
-                          className="btn btn-primary btn-sm"
+                          className={`btn btn-primary ${OPTIONS_SHAPE}`}
                           to={`/product/${row.id}`}
                           aria-label={t(
                             `Choose options: ${ar ? row.name_ar : row.name_en}`,

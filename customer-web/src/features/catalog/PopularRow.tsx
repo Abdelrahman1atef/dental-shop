@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
 import { formatMoney, packLabel } from "@/core/utils";
 import { catalogApi, type PopularCard } from "./catalogApi";
+import { CARD_FOOTER_ACTION_SHAPES } from "./cardFooter";
 
 /**
  * The most-ordered row: the cards, and what the add button does.
@@ -21,6 +22,10 @@ import { catalogApi, type PopularCard } from "./catalogApi";
  * wherever it appears. The add is one small square button with the full sentence as its accessible
  * name; on a phone the button goes full width and the sentence comes back.
  */
+// The card's action is one of the two shapes the footer contract knows, and this caller is the
+// direct-add one. Naming it here means a third shape cannot appear without touching the contract.
+const ADD_SHAPE = CARD_FOOTER_ACTION_SHAPES[0];
+
 export function PopularRow({
   cards,
   onAddToCart,
@@ -153,7 +158,7 @@ export function PopularRow({
                     <bdi className="now">{formatMoney(card.current_price)}</bdi>
                   </span>
                   <button
-                    className="btn btn-primary add"
+                    className={`btn btn-primary ${ADD_SHAPE}`}
                     type="button"
                     aria-label={buttonName(
                       status,

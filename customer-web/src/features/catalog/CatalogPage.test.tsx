@@ -126,8 +126,16 @@ it("shows the price range the product row carries", async () => {
   renderPage();
 
   // The range is the API's answer over the purchasable variants; a card that
-  // showed only `price_from` would drop the upper bound.
-  expect(await screen.findByText("175.00 EGP – 195.00 EGP")).toBeTruthy();
+  // showed only `price_from` would drop the upper bound. The two numbers are separate elements
+  // with a dash between them, because one interpolated string cannot break and a card footer is
+  // narrow: the dash is where the line wraps, and each number stays whole.
+  const foot = (await screen.findByText("175.00 EGP")).closest(".foot");
+  const nows = Array.from(foot?.querySelectorAll(".price .now") ?? []);
+  expect(nows.map((node) => node.textContent)).toEqual([
+    "175.00 EGP",
+    "195.00 EGP",
+  ]);
+  expect(foot?.querySelector(".price .dash")?.textContent).toBe("–");
 });
 
 it("shows a supplied comparison and sale badge only on the applicable card", async () => {

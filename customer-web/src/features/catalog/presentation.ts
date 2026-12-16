@@ -1,6 +1,6 @@
 import type { Eligibility } from "./catalogApi";
 
-export { formatMoney, packLabel, priceRange } from "@/core/utils";
+export { formatMoney, packLabel, priceParts, priceRange } from "@/core/utils";
 
 /** The fields every buyable row carries, whether it is a product or a variant. */
 export type Buyable = {
