@@ -153,9 +153,21 @@ jobs:
         working-directory: admin-web
         run: npx playwright install --with-deps chromium
 
+      # The picking screen's populated frame needs a pick, and a pick only exists once someone starts one from an
+      # order (#271). So the captures run in two passes with the seed between them: the first photographs the empty
+      # state this stack has always shown, the second photographs the pick. Seeding first would leave the empty
+      # capture a picture of a screen that is not empty, which is worse than no picture.
       - name: Photograph the content panel
         working-directory: admin-web
-        run: npx playwright test --config=playwright.ci.config.ts
+        run: npx playwright test --config=playwright.ci.config.ts --grep-invert "renders a pick"
+
+      - name: Seed the pick the populated frame photographs
+        working-directory: backend
+        run: php artisan picking:seed-preview --env=testing --no-interaction
+
+      - name: Photograph the picking screen with a pick on it
+        working-directory: admin-web
+        run: npx playwright test --config=playwright.ci.config.ts --grep "renders a pick"
 
       - name: Keep what a failure needs
         if: always()
