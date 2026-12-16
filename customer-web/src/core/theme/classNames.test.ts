@@ -15,10 +15,23 @@ import { BUY_KINDS } from "@/features/catalog/presentation";
  * invisible here, and that is the one gap to keep in mind when adding one.
  */
 const root = resolve(process.cwd(), "src");
-const stylesheet = readFileSync(
-  resolve(process.cwd(), "src/core/theme/index.css"),
-  "utf8",
-);
+/**
+ * The whole layer, in the order the browser applies it. The storefront's own classes live in
+ * shell.css and storefront.css now, and a reader that only opened index.css would call every one
+ * of them unruled the moment a slice moved it.
+ */
+const stylesheet = [
+  "tokens",
+  "base",
+  "components",
+  "shell",
+  "storefront",
+  "index",
+]
+  .map((name) =>
+    readFileSync(resolve(process.cwd(), `src/core/theme/${name}.css`), "utf8"),
+  )
+  .join("\n");
 
 const defined = new Set(
   [...stylesheet.matchAll(/\.([a-zA-Z][a-zA-Z0-9_-]*)/g)].map(
@@ -161,23 +174,11 @@ it("adds no shop- rule whose class no screen uses", () => {
   // has to be deleted in that change: `.shop-card-meta` was the cart table's and would have joined
   // this list silently.
   expect(orphans).toEqual([
+    // The four the reader cannot see: ProductPage builds them as `shop-badge-${stock.kind}`.
+    // The test above checks each of the four by name instead.
     "shop-badge-available",
     "shop-badge-out_of_stock",
     "shop-badge-sign_in",
     "shop-badge-unavailable",
-    "shop-field-search",
-    "shop-quick",
-    "shop-quick-added",
-    "shop-quick-error",
-    "shop-quick-note",
-    "shop-quick-row",
-    "shop-quick-title",
-    "shop-rail-item",
-    "shop-rail-list",
-    "shop-rail-note",
-    "shop-results-head",
-    "shop-spec-go",
-    "shop-spec-list",
-    "shop-spec-name",
   ]);
 });

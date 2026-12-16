@@ -37,6 +37,9 @@ export function CatalogPage() {
   );
 
   const [categories, setCategories] = useState<Category[]>([]);
+  // How many products each speciality holds, from the catalogue's own facet read. A failed read
+  // leaves the map empty and the tiles show no number rather than a zero that is not true.
+  const [counts, setCounts] = useState<Record<string, number>>({});
   const [railTruncated, setRailTruncated] = useState(false);
   const [products, setProducts] = useState<Product[] | null>(null);
   const [pagination, setPagination] = useState<Pagination | null>(null);
@@ -80,6 +83,24 @@ export function CatalogPage() {
         if (!controller.signal.aborted) setCategories(rows);
       }
     })();
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    catalogApi
+      .facets(controller.signal)
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        setCounts(
+          Object.fromEntries(
+            result.body.data.categories.map((row) => [row.id, row.sku_count]),
+          ),
+        );
+      })
+      .catch(() => {
+        // A count is decoration on a tile: the filter still works without it.
+      });
     return () => controller.abort();
   }, []);
 
@@ -187,6 +208,9 @@ export function CatalogPage() {
                 onClick={() => change(() => setCategory(""))}
               >
                 {t("All products", "كل المنتجات")}
+                {pagination !== null && (
+                  <span className="shop-strip-count">{pagination.total}</span>
+                )}
               </button>
             </li>
             {categories.map((row) => (
@@ -198,6 +222,9 @@ export function CatalogPage() {
                   onClick={() => change(() => setCategory(row.id))}
                 >
                   {ar ? row.name_ar : row.name_en}
+                  {counts[row.id] !== undefined && (
+                    <span className="shop-strip-count">{counts[row.id]}</span>
+                  )}
                 </button>
               </li>
             ))}
@@ -236,7 +263,10 @@ export function CatalogPage() {
       )}
 
       <div className="shop-layout" id="catalogue">
-        <aside className="shop-rail" aria-label={t("Filters", "عوامل التصفية")}>
+        <aside
+          className="shop-rail shop-filters"
+          aria-label={t("Filters", "عوامل التصفية")}
+        >
           <h2 className="shop-rail-title">{t("Filters", "عوامل التصفية")}</h2>
           <label className="shop-field">
             <span>{t("Search", "بحث")}</span>
@@ -306,6 +336,19 @@ export function CatalogPage() {
               {t(
                 "Nothing in the catalogue matches that.",
                 "لا يوجد في المتجر ما يطابق ذلك.",
+              )}
+            </p>
+          )}
+
+          {pagination !== null && products !== null && (
+            <p className="shop-results-count">
+              {category === "" ? (
+                t(`${pagination.total} products`, `${pagination.total} منتج`)
+              ) : (
+                <>
+                  <b>{pagination.total}</b>{" "}
+                  {t("in this speciality", "في هذا التخصص")}
+                </>
               )}
             </p>
           )}

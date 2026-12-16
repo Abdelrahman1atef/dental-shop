@@ -431,3 +431,262 @@
     display: inline;
   }
 }
+
+/* ---- the catalogue ----
+   The page opens with a line that says what the shop is, then the specialities a dental buyer
+   shops by, then the grid with its filters in a rail beside it. Every value below is a token:
+   this sheet adds no colour of its own. */
+
+/* The opening line. One column, only as tall as its words: there is no photograph yet, and a
+   half-empty band reads as a broken image rather than as a page waiting for one. */
+.shop-hero {
+  display: grid;
+  margin-bottom: var(--s5);
+  padding: var(--s7) var(--s6);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background:
+    radial-gradient(circle at 92% 0%, var(--wash) 0%, transparent 64%),
+    var(--surface);
+}
+.shop-hero-copy {
+  display: grid;
+  gap: var(--s2);
+  justify-items: start;
+  max-width: 56ch;
+}
+.shop-hero .page-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--t-h1);
+  line-height: var(--t-h1-lh);
+  font-weight: var(--w-h1);
+}
+.shop-hero .page-description {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--t-body);
+  line-height: var(--t-body-lh);
+}
+.shop-hero-action {
+  margin-top: var(--s2);
+  text-decoration: none;
+}
+
+/* The specialities are the only category control on the page, so they read as pressable tiles
+   that scroll sideways instead of wrapping into rows that push the grid below the fold. */
+.shop-strip {
+  display: grid;
+  gap: var(--s3);
+  margin-bottom: var(--s5);
+}
+.shop-strip-title {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--t-micro);
+  line-height: var(--t-micro-lh);
+  font-weight: var(--w-label);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.shop-strip-list {
+  display: flex;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0 0 var(--s2);
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scroll-snap-type: x proximity;
+}
+.shop-strip-tile {
+  display: grid;
+  gap: var(--gap-nano);
+  align-content: center;
+  min-height: var(--h-lg);
+  padding: var(--s2) var(--s4);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: var(--t-small);
+  line-height: var(--t-small-lh);
+  font-weight: var(--w-strong);
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+  scroll-snap-align: start;
+  transition:
+    border-color var(--motion-1) var(--ease-1),
+    background-color var(--motion-1) var(--ease-1);
+}
+.shop-strip-tile:hover {
+  border-color: var(--control);
+}
+.shop-strip-tile[aria-pressed="true"] {
+  border-color: var(--action);
+  background: var(--wash);
+  color: var(--ink);
+}
+.shop-strip-count {
+  color: var(--muted);
+  font-size: var(--t-nano);
+  line-height: var(--t-micro-lh);
+  font-weight: var(--w-body);
+  font-variant-numeric: tabular-nums;
+}
+.shop-strip-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--t-micro);
+  line-height: var(--t-micro-lh);
+}
+
+/* The grid and its rail. The rail is three steps of the spacing scale wide, so the column is a
+   token too. */
+.shop-layout {
+  display: grid;
+  grid-template-columns: calc(var(--s10) * 3) minmax(0, 1fr);
+  gap: var(--s6);
+  align-items: start;
+}
+/* The catalogue's own deltas on the shared panel: checkout, the confirmation and the order page
+   draw .shop-rail as well, so nothing here may change the panel itself. */
+.shop-filters {
+  gap: var(--s3);
+  padding: var(--s4);
+  border-radius: var(--r-md);
+}
+.shop-filters .shop-rail-title {
+  margin: 0;
+  padding-bottom: var(--s2);
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--t-nano);
+  font-weight: var(--w-label);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.shop-filters .shop-field {
+  gap: var(--s1);
+  color: var(--muted);
+  font-size: var(--t-micro);
+  line-height: var(--t-micro-lh);
+  font-weight: var(--w-label);
+}
+.shop-filters .field-control {
+  min-height: var(--h-md);
+  border-radius: var(--r-sm);
+}
+.shop-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: var(--h-md);
+  color: var(--ink-2);
+  font-size: var(--t-small);
+  line-height: var(--t-small-lh);
+  font-weight: var(--w-strong);
+}
+.shop-toggle input {
+  flex: none;
+  margin: 0;
+  accent-color: var(--action);
+}
+
+.shop-results {
+  display: grid;
+  gap: var(--s4);
+  min-width: 0;
+}
+.shop-results-count {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--t-small);
+  line-height: var(--t-small-lh);
+}
+.shop-results-count b {
+  color: var(--ink);
+  font-weight: var(--w-strong);
+  font-variant-numeric: tabular-nums;
+}
+.shop-paging-status {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--t-small);
+  line-height: var(--t-small-lh);
+  font-variant-numeric: tabular-nums;
+}
+
+/* One column under 1100: the rail stops being a card and becomes the top of the results, two
+   controls to a row, the search across both, the toggle under them. The same controls in the same
+   order: nothing is hidden behind a tap, so nothing a buyer could do on a desktop is missing on a
+   phone. */
+@media (max-width: 1100px) {
+  .shop-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s5);
+  }
+  .shop-filters {
+    position: static;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--s3);
+    padding: 0 0 var(--s4);
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    background: none;
+  }
+  .shop-filters .shop-rail-title,
+  .shop-filters .shop-field:first-of-type,
+  .shop-filters .shop-toggle {
+    grid-column: 1 / -1;
+  }
+  /* The panel keeps its heading for a screen reader, through the aside's own label. On the page
+     it is three controls that each say what they are, and the words above them cost a row of the
+     one screen a phone gets before the first product. */
+  .shop-filters .shop-rail-title {
+    position: absolute;
+    width: 0;
+    height: 0;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+}
+@media (max-width: 720px) {
+  /* A phone gives the catalogue one screen before the first product, so the opening line takes
+     less of it: the same words at one step down the scale, and the strips tighter under it. */
+  .shop-hero {
+    margin-bottom: var(--s4);
+    padding: var(--s5);
+    border-radius: var(--r-md);
+  }
+  .shop-hero .page-title {
+    font-size: var(--t-h2);
+    line-height: var(--t-h2-lh);
+  }
+  .shop-hero .page-description {
+    font-size: var(--t-small);
+    line-height: var(--t-small-lh);
+  }
+  .shop-hero-action {
+    justify-self: stretch;
+    text-align: center;
+  }
+  .shop-strip {
+    margin-bottom: var(--s4);
+  }
+  .shop-results {
+    gap: var(--s3);
+  }
+  .shop-paging {
+    flex-wrap: wrap;
+    gap: var(--s2);
+  }
+  .shop-paging-status {
+    order: -1;
+    width: 100%;
+    text-align: center;
+  }
+}
