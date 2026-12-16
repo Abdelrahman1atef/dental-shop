@@ -79,5 +79,31 @@
             "recorded_by": "1",
             "recorded_at": "2026-12-15T18:12:00Z"
         }
+    ],
+    "cod_collection": [
+        {
+            "id": "4",
+            "shipment_id": "7",
+            "gross_collected": "1250.00",
+            "currency": "EGP",
+            "collected_at": "2026-12-15T18:20:00Z",
+            "remittance_due_at": "2026-12-18T18:20:00Z",
+            "status": "collected",
+            "evidence_id": "11",
+            "recorded_by": "1",
+            "recorded_at": "2026-12-15T18:25:00Z"
+        },
+        {
+            "id": "5",
+            "shipment_id": "8",
+            "gross_collected": "400.00",
+            "currency": "EGP",
+            "collected_at": "2026-12-15T19:00:00Z",
+            "remittance_due_at": null,
+            "status": "collected",
+            "evidence_id": "12",
+            "recorded_by": "1",
+            "recorded_at": "2026-12-15T19:05:00Z"
+        }
     ]
 }

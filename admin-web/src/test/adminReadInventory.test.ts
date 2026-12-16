@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import type { z } from "zod";
+import { codCollection } from "@/features/codCollections/codCollectionsApi";
 import { operatingExpense, shipmentCost } from "@/features/costs/costsApi";
 import {
   shipmentDetail,
@@ -31,6 +32,7 @@ const covered = [
   "shipment_detail",
   "shipment_cost",
   "operating_expense",
+  "cod_collection",
 ];
 
 it("every shape in the inventory has a decoder test here", () => {
@@ -88,4 +90,9 @@ it(
 it(
   "decodes every operating_expense body the server sends",
   decode("operating_expense", operatingExpense),
+);
+
+it(
+  "decodes every cod_collection body the server sends",
+  decode("cod_collection", codCollection),
 );

@@ -33,6 +33,7 @@ import { LandedCostsPanel } from "@/features/landedCosts/LandedCostsPanel";
 import { OrdersPanel } from "@/features/orders/OrdersPanel";
 import { PickingPanel } from "@/features/picking/PickingPanel";
 import { ShipmentsPanel } from "@/features/shipments/ShipmentsPanel";
+import { CodCollectionsPanel } from "@/features/codCollections/CodCollectionsPanel";
 import { ShipmentCostsPanel } from "@/features/costs/ShipmentCostsPanel";
 import { OperatingExpensesPanel } from "@/features/costs/OperatingExpensesPanel";
 import { DispatchSeam } from "@/features/picking/DispatchSeam";
@@ -1365,6 +1366,14 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
               session.stage === "active" &&
               session.mfa_verified && (
                 <ShipmentsPanel
+                  access={session.purchasing_access}
+                  onAuthorizationFailure={refresh}
+                />
+              )}
+            {section.id === "cod-collections" &&
+              session.stage === "active" &&
+              session.mfa_verified && (
+                <CodCollectionsPanel
                   access={session.purchasing_access}
                   onAuthorizationFailure={refresh}
                 />
