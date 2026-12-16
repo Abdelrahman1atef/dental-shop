@@ -41,7 +41,7 @@ export const evidence = z.object({
   original_name: z.string().nullable(),
   created_at: z.iso.datetime(),
 });
-const optionValue = z.strictObject({
+const optionValue = z.object({
   option_code: z.string().min(1).max(40),
   option_name_ar: z.string().min(1).max(80),
   option_name_en: z.string().min(1).max(80),
