@@ -234,6 +234,18 @@ final class F05ShipmentReadMySqlTest extends MySqlSuiteTestCase
             'The last page must say there is no more, or a screen pages forever.');
         self::assertSame(3, $second->json('pagination.total'), 'The total is the set, not the page.');
         self::assertSame(2, $second->json('pagination.last_page'));
+
+        // The approved contract asks for an empty list beyond the last page rather than an error or the last page
+        // again (`docs/02_API_Design_and_Rules_APPROVED.md:16`: `has_more=page<last_page`, "empty `[]` including
+        // beyond last"). Categories are pinned at `page=99` and this endpoint was not, so a screen that paged once
+        // too far would have shown the last page's rows as though they were the next ones.
+        $beyond = $this->exchange('GET', self::BASE.'/shipments'.$query.'&page=99')->assertOk();
+        self::assertSame([], $beyond->json('data'),
+            'A page past the last must answer an empty list, not the last page over again.');
+        self::assertSame(99, $beyond->json('pagination.current_page'));
+        self::assertFalse($beyond->json('pagination.has_more'));
+        self::assertSame(3, $beyond->json('pagination.total'));
+        self::assertSame(2, $beyond->json('pagination.last_page'));
     }
 
     /**
