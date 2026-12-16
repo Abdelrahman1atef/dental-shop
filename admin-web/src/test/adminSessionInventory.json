@@ -103,6 +103,7 @@
         "qc_inspection_record",
         "lot_hold_reason",
         "dispatch_handover",
-        "expense_evidence"
+        "expense_evidence",
+        "cod_collection_receipt"
     ]
 }

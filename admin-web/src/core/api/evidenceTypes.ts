@@ -23,6 +23,9 @@ export const KNOWN_EVIDENCE_TYPES = [
   // The receipt F11-API-006 and 008 require. Added with the cost screens for the same reason, and this list is the
   // second half of the binding: the session offering a type the picker cannot name is a form with no upload.
   "expense_evidence",
+  // The receipt a cash-on-delivery collection rests on (F08-API-006). Added with #335: the session offered the
+  // type, the staging path refused it, and the picker could not name it, so a collection could not be recorded.
+  "cod_collection_receipt",
 ] as const;
 
 export function knownEvidenceTypes(values: readonly string[]): string[] {
