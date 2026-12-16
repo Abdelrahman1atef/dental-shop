@@ -294,15 +294,15 @@ export function CatalogPage() {
 
         <div className="shop-results">
           {error !== null && (
-            <p role="alert" className="notice">
+            <p role="alert" className="alert alert-danger">
               {error}
             </p>
           )}
           {products === null && error === null && (
-            <p className="shop-empty">{t("Loading…", "جارٍ التحميل…")}</p>
+            <p className="empty">{t("Loading…", "جارٍ التحميل…")}</p>
           )}
           {products !== null && products.length === 0 && error === null && (
-            <p className="shop-empty">
+            <p className="empty">
               {t(
                 "Nothing in the catalogue matches that.",
                 "لا يوجد في المتجر ما يطابق ذلك.",
