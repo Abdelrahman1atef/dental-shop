@@ -140,6 +140,16 @@ it("fails when the seeded picks bodies carry a key their schema does not declare
   }
 });
 
+it("fails when the seeded SKU bodies carry a key their schema does not declare", () => {
+  // #307's walk, applied to the shape this slice adds: `sku` is a plain `z.object`, so an added key would otherwise
+  // pass both the decoder and the fixture, and the hand comparison of keys would be the only guard.
+  for (const body of inventory.sku_detail)
+    expect(
+      undeclaredKeys(sku, body),
+      "the server sends a key sku_detail does not declare, and the screen would drop it",
+    ).toEqual([]);
+});
+
 it("sees an added key at the top level and inside a line", () => {
   const summaryBody = inventory.picks[0] as Record<string, unknown>;
   expect(undeclaredKeys(pick, { ...summaryBody, added: 1 })).toEqual(["added"]);
