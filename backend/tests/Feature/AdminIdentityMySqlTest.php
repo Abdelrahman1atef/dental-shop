@@ -47,7 +47,45 @@ final class AdminIdentityMySqlTest extends MySqlSuiteTestCase
         if (getenv('DENTAL_MYSQL_TEST') === '1' && isset($this->app) && DB::transactionLevel() > 0) {
             DB::rollBack();
         }
+        // An insert at an explicit id above the signed range moves the table's AUTO_INCREMENT and a rollback does not
+        // put it back: InnoDB keeps the counter outside the transaction. Left alone, every later fixture in the suite
+        // that lets MySQL choose the id gets one above `PHP_INT_MAX`, which is a number PHP cannot hold. #281
+        if ($this->name() === 'test_catalog_preserves_unsigned_ids_above_php_signed_range_and_public_ids_are_binary') {
+            $this->resetAutoIncrement('categories', 'skus');
+        }
         parent::tearDown();
+    }
+
+    /**
+     * Whether an id fits in a signed 64-bit integer, compared as text.
+     *
+     * `(int) $id` cannot answer this: a value above `PHP_INT_MAX` saturates to `PHP_INT_MAX` on cast, so the assertion
+     * would pass on exactly the value it exists to catch. Length first, then a string comparison, which is the same
+     * shape the unsigned-range test above uses.
+     */
+    private function withinSignedRange(mixed $id): bool
+    {
+        $value = (string) $id;
+        $max = (string) PHP_INT_MAX;
+        if (strlen($value) !== strlen($max)) {
+            return strlen($value) < strlen($max);
+        }
+
+        return strcmp($value, $max) <= 0;
+    }
+
+    /**
+     * Put a table's next generated id back below the signed range.
+     *
+     * `ALTER TABLE ... AUTO_INCREMENT = 1` asks MySQL for "the next value after the highest row", which is the only
+     * number that is correct whatever rows the baseline holds. It is DDL, so it commits - which is why it runs after
+     * the rollback rather than inside the test, and why it is called only for the test that moved the counter.
+     */
+    private function resetAutoIncrement(string ...$tables): void
+    {
+        foreach ($tables as $table) {
+            DB::statement('ALTER TABLE `'.$table.'` AUTO_INCREMENT = 1');
+        }
     }
 
     public function test_bootstrap_activation_sessions_and_admin_boundary(): void
@@ -639,6 +677,40 @@ final class AdminIdentityMySqlTest extends MySqlSuiteTestCase
         $this->assertTrue(strlen($receiptId) > strlen($signedMax)
             || (strlen($receiptId) === strlen($signedMax) && strcmp($receiptId, $signedMax) > 0));
         $this->assertSame($child->json('data.id'), (string) DB::table('categories')->where('id', $child->json('data.id'))->value('id'));
+    }
+
+    /**
+     * The counter the previous test moved is back below the signed range.
+     *
+     * This is the assertion that fails on the old behaviour: the fixture above inserts at `9223372036854775808`, InnoDB
+     * keeps `AUTO_INCREMENT` one past it, and a rollback does not restore it - so a row inserted here without an id
+     * came back as `9223372036854775809`, a number `PHP_INT_MAX` cannot hold and every later fixture would inherit.
+     * It runs immediately after that test because the counter is suite state, not this test's own.
+     */
+    public function test_a_generated_id_after_the_unsigned_range_fixture_is_below_the_signed_range(): void
+    {
+        $this->owner();
+        $id = DB::table('categories')->insertGetId([
+            'parent_id' => null, 'name_ar' => 'فئة', 'name_en' => 'Generated id', 'regulatory_class' => null,
+            'active' => false, 'version' => 1, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->assertTrue(
+            $this->withinSignedRange($id),
+            'a generated category id came back above PHP_INT_MAX ('.$id.'): the previous test left AUTO_INCREMENT saturated',
+        );
+        $skuId = DB::table('skus')->insertGetId([
+            'sku_code' => 'GENERATED-1', 'public_id' => (string) Str::ulid(), 'category_id' => $id,
+            'name_ar' => 'أداة', 'name_en' => 'Generated id', 'description_ar' => null, 'description_en' => null,
+            'brand' => null, 'shade' => null, 'pack_variant' => 'Single', 'pack_units' => null,
+            'tracking_mode' => 'untracked', 'expiry_required' => false, 'min_remaining_days' => null,
+            'low_stock_threshold' => null, 'near_expiry_days' => null, 'publication_status' => 'draft',
+            'current_price' => null, 'currency' => 'EGP', 'version' => 1,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->assertTrue(
+            $this->withinSignedRange($skuId),
+            'a generated sku id came back above PHP_INT_MAX ('.$skuId.'): the previous test left AUTO_INCREMENT saturated',
+        );
     }
 
     public function test_catalog_mysql_constraints_reject_invalid_fk_versions_flags_tracking_price_and_pack_without_effect(): void
