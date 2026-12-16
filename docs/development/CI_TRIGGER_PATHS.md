@@ -13,21 +13,17 @@ the reason below.
 
 | Workflow | Event | Branches | Paths |
 | --- | --- | --- | --- |
-| ci-backend.yml | push | `main` | `backend/**`, `compose.foundation.yml`, `.github/workflows/ci-backend.yml` |
 | ci-backend.yml | pull_request | every branch | `backend/**`, `compose.foundation.yml`, `.github/workflows/ci-backend.yml` |
-| ci-admin-web.yml | push | `main` | `admin-web/**`, `tools/architecture/**`, `scripts/architecture/check_conflict_markers.sh`, `.github/workflows/ci-admin-web.yml` |
 | ci-admin-web.yml | pull_request | `**` | `admin-web/**`, `tools/architecture/**`, `scripts/architecture/check_conflict_markers.sh`, `.github/workflows/ci-admin-web.yml` |
-| ci-customer-web.yml | push | `main` | `customer-web/**`, `tools/architecture/**`, `scripts/architecture/check_conflict_markers.sh`, `.github/workflows/ci-customer-web.yml` |
 | ci-customer-web.yml | pull_request | `**` | `customer-web/**`, `tools/architecture/**`, `scripts/architecture/check_conflict_markers.sh`, `.github/workflows/ci-customer-web.yml` |
 | ci-meta.yml | push | `main` | `.agents/workflows/**`, `AGENTS.md`, `**/AGENTS.md`, `.agents/rules/**`, `.agents/skills/**`, `customer-mobile/.agents/**`, `STANDARDS.md`, `scripts/architecture/**`, `.github/workflows/**`, `docs/**` |
 | ci-meta.yml | pull_request | `**` | `.agents/workflows/**`, `AGENTS.md`, `**/AGENTS.md`, `.agents/rules/**`, `.agents/skills/**`, `customer-mobile/.agents/**`, `STANDARDS.md`, `scripts/architecture/**`, `.github/workflows/**`, `docs/**` |
-| ci-mobile.yml | push | `main` | `customer-mobile/**`, `.github/workflows/ci-mobile.yml` |
 | ci-mobile.yml | pull_request | every branch | `customer-mobile/**`, `.github/workflows/ci-mobile.yml` |
+| main-smoke.yml | push | `main` | `backend/**`, `compose.foundation.yml`, `.github/workflows/main-smoke.yml` |
 | e2e-purchase.yml | push | `main` | `backend/**`, `customer-web/**`, `.github/workflows/e2e-purchase.yml` |
 | e2e-admin.yml | push | `main` | `admin-web/**`, `.github/workflows/e2e-admin.yml` |
 | e2e-admin.yml | pull_request | every branch | `admin-web/**`, `backend/app/Settings/**`, `backend/routes/**`, `.github/workflows/e2e-admin.yml` |
 | e2e-purchase.yml | pull_request | every branch | every change except `**.md`, `docs/**` |
-| local-start.yml | push | `main` | `scripts/**`, `.github/workflows/local-start.yml` |
 | local-start.yml | pull_request | every branch | `scripts/**`, `START_LOCAL.bat`, `compose.owner-preview.yml`, `backend/routes/console.php`, `backend/app/Catalog/PreviewCatalog.php`, `backend/app/Catalog/PreviewProductImage.php`, `.github/workflows/local-start.yml` |
 | pr-body.yml | pull_request | `**` | every change |
 
@@ -49,10 +45,15 @@ repository.
 
 ## What the table means in practice
 
-- A push runs on `main` only, in every workflow that has a push trigger. A feature branch is verified once,
-  by its pull request, instead of twice. **The cost is real: a branch pushed with no open pull request gets
-  no CI at all.** Every head we relay today is a pull request head, so nothing waits on a run that will not
-  come; a branch pushed first and opened as a pull request later sits with no checks until it is opened.
+- A push runs on `main` only, and only in the workflows that still carry a push trigger: `CI Architecture Meta`,
+  `E2E admin`, `E2E purchase` and `Main smoke` (2026-12-16). The area workflows - `CI Backend`, `CI Admin Web`,
+  `CI Customer Web`, `CI Mobile`, `Local start` - are proved on the pull request and do not run again after the merge:
+  in the day to 2026-12-16T12:15Z, 81 of the 166 `main` push runs re-tested a tree the same workflow had already run on
+  a pull request, 202 job-minutes. What stays post-merge is the smoke backstop, the instruction gate and the two browser
+  flows, because a browser regression that only showed after a merge would merge green with nothing stopping the next one.
+- A feature branch is verified once, by its pull request, instead of twice. **The cost is real: a branch pushed with no
+  open pull request gets no CI at all.** Every head we relay today is a pull request head, so nothing waits on a run that
+  will not come; a branch pushed first and opened as a pull request later sits with no checks until it is opened.
 - A pull request that touches `.github/workflows/**`, `docs/**` or `scripts/architecture/**` runs the check
   below, and it fails when the table here is stale. The repair is to update the table in the same pull
   request. No new status check appears: the check is one more test inside "Architecture workflow and runner
@@ -60,6 +61,10 @@ repository.
 - A branch that only touches `admin-web/` starts `CI Admin Web` and nothing else once its pull request
   exists. `CI Backend` does not fire for it, so a backend result has to be asked for another way: put the
   change on a branch that also touches `backend/`, or start `CI Backend` with `workflow_dispatch`.
+- `Main smoke` is the post-merge backstop: the PHP architecture suite, the exception contract, the committed
+  inventories and the Laravel SQLite suite, on the merged tree. It is thinner than the matrix on purpose, and the
+  case it exists for is a squash onto a base that moved - the pull request ran `merge(base_at_run, head)`, not the
+  squash commit, so the merged tree is not in general the tree any pull request proved.
 - A branch that only touches `docs/` starts `CI Architecture Meta` and nothing else (2026-12-16). It used to start
   `CI Backend` as well, and that job's `contracts` step ran the same three validators `CI Architecture Meta` runs -
   `validate_foundation.py`, `test_openapi_coverage.py` and the OpenAPI draft validator - so nothing a documentation

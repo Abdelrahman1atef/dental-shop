@@ -7,12 +7,6 @@ on:
   # `docs/architecture/openapi-draft.json` - are the same three `CI Architecture Meta` runs on every
   # `docs/**` change, in a ten-minute job instead of six jobs. Nothing a documentation change used to
   # be checked for stops being checked; it stops being checked by this workflow.
-  push:
-    branches: [main]
-    paths:
-      - 'backend/**'
-      - 'compose.foundation.yml'
-      - '.github/workflows/ci-backend.yml'
   pull_request:
     paths:
       - 'backend/**'
@@ -51,33 +45,7 @@ jobs:
   # that only shows on a second run is not caught there any more, and the skip rests on the rule that a pull
   # request is green before it merges. Nothing in this repository runs only on `main` (there is no publish or
   # deploy job), so nothing else is lost.
-  tree-verified:
-    name: Tree already verified
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      skip: ${{ steps.decide.outputs.skip }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          # A merge commit's two parents are what the decision reads; depth 2 is the tip and its parents.
-          fetch-depth: 2
-      - id: decide
-        name: Is this merge a second test of the same bytes?
-        run: |
-          skip=false
-          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/main" ]; then
-            # Three words from `git rev-list --parents` is the commit plus two parents: a merge, not a squash.
-            parents=$(git rev-list --parents -n 1 HEAD | wc -w)
-            if [ "$parents" = "3" ] && [ "$(git rev-parse 'HEAD^{tree}')" = "$(git rev-parse 'HEAD^2^{tree}')" ]; then
-              skip=true
-            fi
-          fi
-          echo "skip=$skip" >> "$GITHUB_OUTPUT"
-          echo "tree-verified: skip=$skip (parents=$parents)"
   style:
-    needs: tree-verified
-    if: needs.tree-verified.outputs.skip != 'true'
     name: Pint
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -142,8 +110,6 @@ jobs:
         run: vendor/bin/pint --test -v
 
   architecture:
-    needs: tree-verified
-    if: needs.tree-verified.outputs.skip != 'true'
     name: Architecture
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -176,8 +142,6 @@ jobs:
         run: php artisan test tests/Feature/ApiExceptionTest.php
 
   sqlite:
-    needs: tree-verified
-    if: needs.tree-verified.outputs.skip != 'true'
     name: Laravel (SQLite)
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -231,8 +195,6 @@ jobs:
           php artisan test --testsuite=Unit,Feature
 
   mysql:
-    needs: tree-verified
-    if: needs.tree-verified.outputs.skip != 'true'
     name: Laravel (MySQL 8.4) - ${{ matrix.label }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -310,8 +272,6 @@ jobs:
         run: php artisan test --testsuite=${{ matrix.suite }}
 
   contracts:
-    needs: tree-verified
-    if: needs.tree-verified.outputs.skip != 'true'
     name: Foundation contracts
     runs-on: ubuntu-latest
     timeout-minutes: 10

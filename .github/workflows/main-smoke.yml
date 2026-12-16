@@ -1,0 +1,76 @@
+name: Main smoke
+
+# 2026-12-16 (owner): what a pull request run cannot do, and nothing else. The area workflows - CI Backend, CI Admin Web,
+# CI Customer Web, CI Mobile, Local start - are proved on the pull request and no longer run on `main`: the same bytes were
+# being tested twice, and in the day to 2026-12-16T12:15Z 81 of the 166 `main` push runs re-tested a tree the same
+# workflow had already run on a pull request (202 job-minutes, 47%).
+#
+# What stays post-merge, on purpose:
+#   - the PHP architecture suite and the Laravel SQLite suite here, as the smoke backstop for the merged tree;
+#   - `CI Architecture Meta`, which is the gate on the instruction files and costs about a minute;
+#   - `E2E admin` and `E2E purchase`, the two browser flows, because a browser regression that only shows after a merge
+#     would otherwise merge green with nothing stopping the next one.
+#
+# This repository has no publish and no deploy job, so there is nothing else that only a merge can do.
+#
+# What it gives up, plainly: `main` no longer re-runs the full matrix. A squash onto a moved base produces a tree no
+# pull request run tested - the pull request ran `merge(base_at_run, head)`, not the squash commit - so this smoke set is
+# the backstop for that case, and it is thinner than the matrix.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - 'compose.foundation.yml'
+      - '.github/workflows/main-smoke.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: main-smoke-${{ github.run_id }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Merged tree smoke (architecture + SQLite)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: bcmath, pdo_mysql, mbstring, gd, intl
+          coverage: none
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/composer
+          key: composer-${{ runner.os }}-${{ hashFiles('backend/composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Prepare environment file
+        run: |
+          cp .env.example .env
+          php artisan key:generate --force
+      - name: Architecture suite
+        run: php artisan test --testsuite=Architecture
+      - name: Exception contract
+        run: php artisan test tests/Feature/ApiExceptionTest.php
+      - name: Committed inventories are the scripts' output
+        run: |
+          php tests/Support/export_session_inventory.php > /tmp/session-inventory.json
+          diff -u ../admin-web/src/test/adminSessionInventory.json /tmp/session-inventory.json
+          php tests/Support/export_admin_read_inventory.php > /tmp/admin-read-inventory.json
+          diff -u ../admin-web/src/test/adminReadInventory.json /tmp/admin-read-inventory.json
+      - name: Tests without a server (SQLite)
+        run: |
+          php artisan config:clear
+          php artisan test --testsuite=Unit,Feature
