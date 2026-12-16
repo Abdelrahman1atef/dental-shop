@@ -8,9 +8,11 @@ import {
   availability,
   cartAction,
   packLabel,
+  priceParts,
   priceRange,
 } from "./presentation";
 import { StorefrontChrome } from "@/core/ui/StorefrontChrome";
+import { CARD_FOOTER_ACTION_SHAPES } from "./cardFooter";
 
 /**
  * The catalogue (F02-API-027), the first thing a visitor sees.
@@ -22,6 +24,10 @@ import { StorefrontChrome } from "@/core/ui/StorefrontChrome";
  * variants, the stock state and the eligibility. Nothing here adds the variants up
  * again, so a card and the product page can never disagree.
  */
+// The grid's action is the labelled-navigation shape from the footer contract, not the row's
+// compact add: the click opens the product instead of adding to the cart.
+const OPTIONS_SHAPE = CARD_FOOTER_ACTION_SHAPES[1];
+
 export function CatalogPage() {
   const { i18n } = useTranslation();
   const ar = i18n.resolvedLanguage !== "en";
@@ -304,11 +310,18 @@ export function CatalogPage() {
             </p>
           )}
 
-          <ul className="shop-grid">
+          <ul className="grid-4">
             {(products ?? []).map((row) => {
               const action = cartAction(row);
               const stock = availability(row);
-              const price = priceRange(row.price_from, row.price_to);
+              // The badge tone is the design language, the kind is the business state.
+              const tone =
+                stock.kind === "available"
+                  ? "success"
+                  : stock.kind === "out_of_stock"
+                    ? "warn"
+                    : "danger";
+              const price = priceParts(row.price_from, row.price_to);
               const previous = row.compare_at_price
                 ? priceRange(row.compare_at_price, row.compare_at_price)
                 : null;
@@ -329,71 +342,94 @@ export function CatalogPage() {
                     ? packs[0]
                     : packs.join(" · ");
               return (
-                <li key={row.id} className="shop-card">
-                  {row.images.length > 0 && (
-                    // The card shows the primary image only; the rest belong to
-                    // the product page, where they are listed in order.
-                    <img
-                      className="shop-card-image"
-                      src={row.images[0].url}
-                      alt=""
-                      loading="lazy"
-                    />
-                  )}
-                  {cardPack !== null && (
-                    <p className="shop-card-pack">{cardPack}</p>
-                  )}
-                  <div className="shop-card-top">
-                    <span className="shop-brand-chip">
-                      {row.brand ?? t("Dental supplies", "مستلزمات أسنان")}
-                    </span>
-                    <span className={`shop-badge shop-badge-${stock.kind}`}>
-                      {t(stock.label[0], stock.label[1])}
+                <li key={row.id} className="pcard">
+                  <div className="media">
+                    {row.images.length > 0 ? (
+                      // The card shows the primary image only; the rest belong to the
+                      // product page, where they are listed in order.
+                      <img src={row.images[0].url} alt="" loading="lazy" />
+                    ) : (
+                      <span className="shot" aria-hidden="true" />
+                    )}
+                    <span className="brand">
+                      <span className="badge badge-neutral">
+                        {row.brand ?? t("Dental supplies", "مستلزمات أسنان")}
+                      </span>
                     </span>
                   </div>
-                  <h3 className="shop-card-name">
-                    <Link to={`/product/${row.id}`}>
-                      {ar ? row.name_ar : row.name_en}
-                    </Link>
-                  </h3>
-                  <p className="shop-card-price">
-                    <span dir="ltr">
-                      {price ?? t("Price on request", "السعر عند الطلب")}
+                  <div className="body">
+                    <span className={`badge badge-${tone} badge-dot`}>
+                      {t(stock.label[0], stock.label[1])}
                     </span>
-                    {previous !== null && (
-                      <span className="shop-price-comparison">
-                        {" "}
-                        <s
-                          dir="ltr"
+                    <h3 className="nm">
+                      <Link to={`/product/${row.id}`}>
+                        {ar ? row.name_ar : row.name_en}
+                      </Link>
+                    </h3>
+                    {cardPack !== null && <p className="pack">{cardPack}</p>}
+                    <div className="foot">
+                      <span className="price">
+                        {price.first === null ? (
+                          <span className="now" dir="ltr">
+                            {t("Price on request", "السعر عند الطلب")}
+                          </span>
+                        ) : (
+                          <>
+                            <span className="now" dir="ltr">
+                              {price.first}
+                            </span>
+                            {price.second !== null && (
+                              <>
+                                <span className="dash" aria-hidden="true">
+                                  –
+                                </span>
+                                <span className="now" dir="ltr">
+                                  {price.second}
+                                </span>
+                              </>
+                            )}
+                          </>
+                        )}
+                        {previous !== null && (
+                          <s
+                            className="was"
+                            dir="ltr"
+                            aria-label={t(
+                              `Before discount: ${previous}`,
+                              `قبل الخصم: ${previous}`,
+                            )}
+                          >
+                            {previous}
+                          </s>
+                        )}
+                        {previous !== null && (
+                          <span className="badge badge-danger">
+                            {t("Sale", "خصم")}
+                          </span>
+                        )}
+                      </span>
+                      {action.kind === "add" ? (
+                        <Link
+                          className={`btn btn-primary ${OPTIONS_SHAPE}`}
+                          to={`/product/${row.id}`}
                           aria-label={t(
-                            `Before discount: ${previous}`,
-                            `قبل الخصم: ${previous}`,
+                            `Choose options: ${ar ? row.name_ar : row.name_en}`,
+                            `اختر المواصفات: ${ar ? row.name_ar : row.name_en}`,
                           )}
                         >
-                          {previous}
-                        </s>{" "}
-                        <span className="shop-badge shop-badge-sale">
-                          {t("Sale", "خصم")}
-                        </span>
-                      </span>
-                    )}
-                  </p>
-                  {action.kind === "add" ? (
-                    <Link
-                      className="button-primary shop-card-action"
-                      to={`/product/${row.id}`}
-                    >
-                      {t("Choose options", "اختر المواصفات")}
-                    </Link>
-                  ) : (
-                    <button
-                      type="button"
-                      className="button-secondary shop-card-action"
-                      disabled
-                    >
-                      {t(action.label[0], action.label[1])}
-                    </button>
-                  )}
+                          {t("Choose options", "اختر المواصفات")}
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          disabled
+                        >
+                          {t(action.label[0], action.label[1])}
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 </li>
               );
             })}

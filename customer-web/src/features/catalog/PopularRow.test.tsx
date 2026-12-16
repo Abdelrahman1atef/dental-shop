@@ -10,6 +10,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { localization } from "@/core/localization";
 import { catalogApi, type PopularCard } from "./catalogApi";
 import { PopularRow } from "./PopularRow";
+import { CARD_FOOTER_ACTION_SHAPES, cardFooterShape } from "./cardFooter";
 
 afterEach(() => {
   cleanup();
@@ -160,4 +161,20 @@ it("adds a SKU that is its own product, since there is no choice to make", async
   );
   // Nothing to resolve: a SKU with no group is the whole product.
   expect(product).not.toHaveBeenCalled();
+});
+
+it("keeps the card footer to one price and one action of the two known shapes", async () => {
+  renderRow([card()]);
+
+  const foots = Array.from(document.querySelectorAll(".pcard .foot"));
+  expect(foots.length).toBe(1);
+  for (const foot of foots) {
+    const shape = cardFooterShape(foot);
+    // Same rule the catalogue grid is held to: one price, one action, and the action is `.add`
+    // (this caller adds directly) or `.btn-sm` (a labelled navigation).
+    expect(shape.prices).toBe(1);
+    expect(shape.actions).toHaveLength(1);
+    expect(CARD_FOOTER_ACTION_SHAPES).toContain(shape.shapes[0]);
+    expect(shape.shapes[0]).toBe("add");
+  }
 });

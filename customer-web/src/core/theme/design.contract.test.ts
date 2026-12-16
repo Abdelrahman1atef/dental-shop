@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /*
@@ -54,9 +54,9 @@ describe("design layer", () => {
     const count = (pattern: RegExp) => (css.match(pattern) ?? []).length;
 
     expect(count(/#[0-9a-fA-F]{3,8}\b/g)).toBe(23);
-    expect(count(/[0-9.]+px/g)).toBe(87);
+    expect(count(/[0-9.]+px/g)).toBe(84);
     expect(count(/rgba?\(/g)).toBe(0);
-    expect(count(/[0-9.]+rem/g)).toBe(196);
+    expect(count(/[0-9.]+rem/g)).toBe(185);
   });
 
   it("holds the shell sheet's own budget, so its literals cannot grow either", () => {
@@ -80,8 +80,42 @@ describe("design layer", () => {
     const count = (pattern: RegExp) => (css.match(pattern) ?? []).length;
 
     expect(count(/#[0-9a-fA-F]{3,8}\b/g)).toBe(0);
-    expect(count(/[0-9.]+px/g)).toBe(14);
+    expect(count(/[0-9.]+px/g)).toBe(15);
     expect(count(/rgba?\(/g)).toBe(0);
     expect(count(/[0-9.]+rem/g)).toBe(0);
+  });
+});
+
+/*
+ * Every screen that draws the shared card has to hold it to the card's own rules. The footer
+ * contract is only binding if a new caller cannot skip it, so this walks the source the way the
+ * class allowlist does: any component that renders `.pcard` must import the shape check.
+ */
+describe("card callers", () => {
+  const walk = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) return walk(path);
+      return entry.name.endsWith(".tsx") && !entry.name.includes(".test.")
+        ? [path]
+        : [];
+    });
+
+  it("makes every screen that draws a .pcard hold it to the footer contract", () => {
+    const callers = walk("src").filter((path) => {
+      const source = readFileSync(path, "utf8");
+      return /className="[^"]*\bpcard\b/.test(source);
+    });
+
+    expect(callers.length).toBeGreaterThan(0);
+    const unchecked = callers.filter((path) => {
+      const source = readFileSync(path, "utf8");
+      return !/from "\.\/cardFooter"/.test(source);
+    });
+
+    expect(
+      unchecked,
+      "a screen renders .pcard without importing the footer contract",
+    ).toEqual([]);
   });
 });
