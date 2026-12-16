@@ -491,16 +491,27 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
                 'sku_id' => 730401, 'option_code' => 'shade', 'option_name_ar' => 'اللون', 'option_name_en' => 'Shade',
                 'value_ar' => 'A2', 'value_en' => 'A2', 'sort_order' => 1, 'version' => 1]);
 
-            // The same URL, twice, with different grants. The operation code is the permission for this controller:
-            // `read()` calls `currentOwnerPermission($user, $operation)`. The full body needs F02-API-026 for the media
-            // and F14-API-023 for the documents, and `cost_basis` needs BOTH PERM-F02-CATALOG-PRICE and F02-API-031.
-            $this->staff(['PERM-10', 'F02-API-012', 'F02-API-026', 'F14-API-023', 'PERM-F02-CATALOG-PRICE', 'F02-API-031']);
+            // The same URL, twice, from one session, with the owner role's own code list changed in between.
+            //
+            // The catalog reads are owner-only: `read()` calls `currentOwnerPermission`, which requires the
+            // `admin_owner_bootstrap` marker and the `owner` role assignment and then reads the operation code out of
+            // that role's `permission_codes`. A staff account holding the codes is refused - the first run of this
+            // block was a 403 for exactly that reason - so the two bodies are the owner with every code and the same
+            // owner with the four gates removed.
+            $this->ownerAgain();
             // `data` on a single resource is an associative array, so `assertIsArray` cannot tell this body from a list:
             // the check is a key the object must carry, and its message says what it actually tests.
             $skuFull = $this->exchange('GET', self::BASE.'/skus/01JQZ8N4R2SKV000000000000S')->assertOk()->json('data');
             self::assertSame('01JQZ8N4R2SKV000000000000S', $skuFull['id'] ?? null,
                 'The SKU detail did not answer the SKU it was asked for.');
-            $this->staff(['PERM-10', 'F02-API-012']);
+            $gates = ['F02-API-026', 'F14-API-023', 'PERM-F02-CATALOG-PRICE', 'F02-API-031'];
+            $codes = json_decode((string) DB::table('admin_roles')->where('code', 'owner')->value('permission_codes'),
+                true, flags: JSON_THROW_ON_ERROR);
+            self::assertSame($gates, array_values(array_intersect($codes, $gates)),
+                'A bootstrapped owner must hold every gate this shape narrows, or the two bodies would not differ.');
+            DB::table('admin_roles')->where('code', 'owner')->update([
+                'permission_codes' => json_encode(array_values(array_diff($codes, $gates)), JSON_THROW_ON_ERROR),
+                'version' => 2]);
             $skuNarrow = $this->exchange('GET', self::BASE.'/skus/01JQZ8N4R2SKV000000000000S')->assertOk()->json('data');
             self::assertSame('01JQZ8N4R2SKV000000000000S', $skuNarrow['id'] ?? null,
                 'The narrow SKU detail did not answer the SKU it was asked for.');
@@ -558,12 +569,33 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
             'enrollment_state' => 'active', 'secret_ciphertext' => Crypt::encryptString(base64_encode($secret)),
             'last_accepted_step' => intdiv($now->timestamp, 30) - 1, 'verified_at' => $now,
             'created_at' => $now, 'updated_at' => $now]);
+        $this->signIn($username);
+    }
+
+    /**
+     * Sign in as an account that already exists, using the factor it already carries.
+     *
+     * `bootstrap()` refuses a second owner, so a block that needs the owner's own session after a staff read signs the
+     * same owner in again rather than provisioning another one.
+     */
+    private function signIn(string $username): void
+    {
+        $secret = base64_decode(Crypt::decryptString((string) DB::table('auth_factors')
+            ->where('admin_user_id', DB::table('admin_users')->where('username', $username)->value('id'))
+            ->where('factor_type', 'totp')->value('secret_ciphertext')));
         $this->cookies = [];
         $this->exchange('GET', '/sanctum/admin/csrf-cookie')->assertNoContent();
         $this->exchange('POST', self::BASE.'/auth/login', ['username' => $username, 'password' => self::PASSWORD])->assertOk();
         $challenge = $this->exchange('POST', self::BASE.'/auth/mfa/challenges')->assertOk()->json('data.challenge_id');
         $this->exchange('POST', self::BASE.'/auth/mfa/challenges/'.$challenge.'/verify',
             ['proof' => AdminIdentity::totpForStep($secret, intdiv(now()->timestamp, 30))])->assertOk();
+    }
+
+    /** The owner's session, when it already exists. */
+    private function ownerAgain(): void
+    {
+        $this->signIn((string) DB::table('admin_users')->where('id',
+            DB::table('admin_owner_bootstrap')->value('owner_id'))->value('username'));
     }
 
     /**
