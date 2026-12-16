@@ -7,12 +7,6 @@ on:
   # `docs/architecture/openapi-draft.json` - are the same three `CI Architecture Meta` runs on every
   # `docs/**` change, in a ten-minute job instead of six jobs. Nothing a documentation change used to
   # be checked for stops being checked; it stops being checked by this workflow.
-  push:
-    branches: [main]
-    paths:
-      - 'backend/**'
-      - 'compose.foundation.yml'
-      - '.github/workflows/ci-backend.yml'
   pull_request:
     paths:
       - 'backend/**'

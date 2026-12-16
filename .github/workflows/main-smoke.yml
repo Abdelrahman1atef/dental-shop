@@ -1,0 +1,184 @@
+name: Main smoke
+
+# 2026-12-16 (owner): what a pull request run cannot do, and nothing else. The area workflows - CI Backend, CI Admin Web,
+# CI Customer Web, CI Mobile, Local start - are proved on the pull request and no longer run on `main`: the same bytes were
+# being tested twice, and in the day to 2026-12-16T12:15Z 81 of the 166 `main` push runs re-tested a tree the same
+# workflow had already run on a pull request (202 job-minutes, 47%).
+#
+# What stays post-merge, on purpose:
+#   - the PHP architecture suite, the Laravel SQLite suite, both MySQL suites and the three foundation contracts
+#     validators here, as the backstop for the merged tree. MySQL is in it because phpunit.xml points the default
+#     connection at SQLite, so the MySQL-gated cases run nowhere else after a merge; the contracts validators are in it
+#     because `CI Architecture Meta` does not fire on a `backend/**`-only merge, so without them a backend-only merge
+#     would validate none of them;
+#   - `CI Architecture Meta`, which is the gate on the instruction files and costs about a minute;
+#   - `E2E admin` and `E2E purchase`, the two browser flows, because a browser regression that only shows after a merge
+#     would otherwise merge green with nothing stopping the next one.
+#
+# This repository has no publish and no deploy job, so there is nothing else that only a merge can do.
+#
+# What it gives up, plainly: `main` no longer re-runs Pint, the admin-web, customer-web and mobile suites, or the local
+# start. A squash onto a moved base produces a tree no
+# pull request run tested - the pull request ran `merge(base_at_run, head)`, not the squash commit - so this smoke set is
+# the backstop for that case, and it is thinner than the matrix.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - 'compose.foundation.yml'
+      - '.github/workflows/main-smoke.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: main-smoke-${{ github.run_id }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+# Every PHP job shares this, and `CI Backend` defines the same two at workflow level for the same reason. The `smoke` job
+# hardcoded the literals; the `mysql` job referenced `env.PHP_VERSION` and `env.PHP_EXTENSIONS` while this file defined
+# neither, so `setup-php` was handed an empty version and an empty extension list - `ext-bcmath`, `ext-mbstring`,
+# `ext-pdo_mysql` and `ext-gd` are in `backend/composer.json`, so `composer install` would have died before a test ran.
+env:
+  PHP_VERSION: '8.3'
+  PHP_EXTENSIONS: bcmath, pdo_mysql, mbstring, gd, intl
+
+jobs:
+  smoke:
+    name: Merged tree smoke (architecture + SQLite)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: bcmath, pdo_mysql, mbstring, gd, intl
+          coverage: none
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/composer
+          key: composer-${{ runner.os }}-${{ hashFiles('backend/composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Prepare environment file
+        run: |
+          cp .env.example .env
+          php artisan key:generate --force
+      - name: Architecture suite
+        run: php artisan test --testsuite=Architecture
+      - name: Exception contract
+        run: php artisan test tests/Feature/ApiExceptionTest.php
+      - name: Committed inventories are the scripts' output
+        run: |
+          php tests/Support/export_session_inventory.php > /tmp/session-inventory.json
+          diff -u ../admin-web/src/test/adminSessionInventory.json /tmp/session-inventory.json
+          php tests/Support/export_admin_read_inventory.php > /tmp/admin-read-inventory.json
+          diff -u ../admin-web/src/test/adminReadInventory.json /tmp/admin-read-inventory.json
+      - name: Tests without a server (SQLite)
+        run: |
+          php artisan config:clear
+          php artisan test --testsuite=Unit,Feature
+
+  mysql:
+    name: Laravel (MySQL 8.4) - both gated suites
+    runs-on: ubuntu-latest
+    # 45, not 25: this job runs two suites the matrix ran in two containers, each of which had 25 minutes of its own.
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: backend
+    # The pinned digest is the same server compose.foundation.yml runs locally, so
+    # the suite is held to the same engine either way. A registry outage fails this
+    # job loudly; there is no fallback that would quietly test a different server.
+    services:
+      mysql:
+        image: mysql:8.4@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5
+        env:
+          MYSQL_RANDOM_ROOT_PASSWORD: 'yes'
+          MYSQL_DATABASE: dental_shop_test
+          MYSQL_USER: dental_test
+          MYSQL_PASSWORD: synthetic-local-test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysql --protocol=TCP -h 127.0.0.1 -u dental_test -psynthetic-local-test dental_shop_test -e 'SELECT 1'"
+          --health-interval=3s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      APP_ENV: testing
+      ADMIN_IDENTITY_ENABLED: 'true'
+      ADMIN_IDENTITY_OWNER_PREVIEW: 'false'
+      DB_CONNECTION: mysql
+      DB_URL: ''
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_DATABASE: dental_shop_test
+      DB_USERNAME: dental_test
+      DB_PASSWORD: synthetic-local-test
+      DENTAL_MYSQL_TEST: '1'
+      DENTAL_MYSQL_TEST_PORT: '3306'
+      PROCUREMENT_TEST_PRIVATE_ROOT: /tmp/procurement-private
+      CATALOG_PRIVATE_ROOT: /tmp/catalog-private
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: ${{ env.PHP_EXTENSIONS }}
+          coverage: none
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/composer
+          key: composer-${{ runner.os }}-${{ hashFiles('backend/composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Prepare environment file
+        run: |
+          cp .env.example .env
+          php artisan key:generate --force
+      # Two suites keep private evidence outside the repository and refuse to run
+      # inside it, so they are given a root under /tmp rather than the tree.
+      - name: Private roots outside the repository
+        run: mkdir -p "$PROCUREMENT_TEST_PRIVATE_ROOT" "$CATALOG_PRIVATE_ROOT"
+      # Two suites, one job, and a fresh schema between them: the matrix this replaced gave each suite its own
+      # container, and `migrate:fresh` is what makes sequential runs equivalent here - the same empty database each
+      # suite starts from, without a second service or a second runner.
+      - name: Apply every migration to real MySQL
+        run: php artisan migrate --force --no-interaction
+      - name: MySqlIdentity suite
+        run: php artisan test --testsuite=MySqlIdentity
+      - name: Fresh schema for the second suite
+        run: php artisan migrate:fresh --force --no-interaction
+      - name: MySqlCatalog suite
+        run: php artisan test --testsuite=MySqlCatalog
+
+  contracts:
+    name: Foundation contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Install contract validators
+        run: python -m pip install --disable-pip-version-check jsonschema==4.26.0 openapi-spec-validator==0.9.0
+      - name: API index, requirements and catalog
+        run: python docs/audit/validate_foundation.py
+      - name: OpenAPI draft is a valid document
+        run: python -m openapi_spec_validator docs/architecture/openapi-draft.json
+      - name: OpenAPI coverage expectations
+        run: python docs/audit/test_openapi_coverage.py

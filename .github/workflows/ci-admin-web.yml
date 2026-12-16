@@ -1,13 +1,6 @@
 name: CI Admin Web
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'admin-web/**'
-      - 'tools/architecture/**'
-      - 'scripts/architecture/check_conflict_markers.sh'
-      - '.github/workflows/ci-admin-web.yml'
   pull_request:
     branches: ['**']
     paths:

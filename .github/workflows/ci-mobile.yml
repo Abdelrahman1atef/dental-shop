@@ -1,11 +1,6 @@
 name: CI Mobile
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'customer-mobile/**'
-      - '.github/workflows/ci-mobile.yml'
   pull_request:
     paths:
       - 'customer-mobile/**'

@@ -17,12 +17,6 @@ on:
       - 'backend/app/Catalog/PreviewCatalog.php'
       - 'backend/app/Catalog/PreviewProductImage.php'
       - '.github/workflows/local-start.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/**'
-      - '.github/workflows/local-start.yml'
-
 # 2026-12-16: a branch or pull request run must stop when a newer push replaces it, and a `main` run must
 # not. Keying `main` on `github.run_id` puts every main run in a group of its own, so a merge can no longer
 # cancel the verdict on the merge before it; branch and pull request runs keep the ref-keyed group. Measured

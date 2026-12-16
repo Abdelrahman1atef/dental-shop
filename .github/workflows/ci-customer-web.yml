@@ -1,13 +1,6 @@
 name: CI Customer Web
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'customer-web/**'
-      - 'tools/architecture/**'
-      - 'scripts/architecture/check_conflict_markers.sh'
-      - '.github/workflows/ci-customer-web.yml'
   pull_request:
     branches: ['**']
     paths:
