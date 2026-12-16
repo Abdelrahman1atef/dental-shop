@@ -39,7 +39,14 @@ AREA_WORKFLOWS: dict[str, tuple[str, tuple[str, ...]]] = {
     "pr-body.yml": ("meta", ("python scripts/architecture/check_pr_body.py",)),
     # 2026-12-16: the post-merge smoke backstop. Declared here like the rest so the two suites it exists for cannot be
     # quietly dropped from it - the point of the workflow is that the merged tree still meets them.
-    "main-smoke.yml": ("backend", ("php artisan test --testsuite=Architecture", "php artisan test --testsuite=Unit,Feature")),
+    "main-smoke.yml": ("backend", (
+        "php artisan test --testsuite=Architecture",
+        "php artisan test --testsuite=Unit,Feature",
+        "php artisan test --testsuite=MySqlIdentity",
+        "php artisan test --testsuite=MySqlCatalog",
+        "python docs/audit/validate_foundation.py",
+        "python docs/audit/test_openapi_coverage.py",
+    )),
     "ci-meta.yml": ("meta", ("python scripts/architecture/verify_architecture.py --scope meta",
         "python docs/audit/validate_foundation.py", "python docs/audit/test_openapi_coverage.py",
         "python docs/audit/test_decision_citations.py", "python docs/audit/test_decision_records.py")),

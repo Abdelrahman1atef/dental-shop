@@ -22,16 +22,6 @@ permissions:
   contents: read
 
 jobs:
-  # 2026-12-16 (owner): "ظبط ال ci عشان ميعمل run ci مرتين". A merge commit whose tree is byte-identical to the
-  # branch tip it merged re-tests bytes the pull request already ran, and that was 81 of the 166 `main` push runs in
-  # the day to 2026-12-16T12:15Z - 202 of 428 `main` job-minutes, 47%. This job decides whether to skip the work
-  # below. Anything that differs - a squash, a base that moved under the branch, a direct push, a schedule, a
-  # dispatch - leaves `skip` false and the workflow runs exactly as it did before.
-  #
-  # The guarantee given up: `main` no longer re-executes the suite for bytes that were already executed, so a flake
-  # that only shows on a second run is not caught there any more, and the skip rests on the rule that a pull
-  # request is green before it merges. Nothing in this repository runs only on `main` (there is no publish or
-  # deploy job), so nothing else is lost.
   mobile:
     name: Flutter (analyze + test)
     runs-on: ubuntu-latest

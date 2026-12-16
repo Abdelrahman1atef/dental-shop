@@ -91,12 +91,6 @@ repository.
 - Two runs on the *same* branch ref do cancel each other: a new push to a branch supersedes the run before it,
   and the cancelled run reads `cancelled` rather than `failure`. A cancelled run is not evidence about the
   code, so read the run that superseded it.
-- A merge whose tree is byte-identical to the branch tip it merged starts the workflow and then skips its jobs
-  (2026-12-16). Every workflow that runs on `main` now opens with a `tree-verified` job that reads the commit's two
-  parents with git: a merge commit whose `HEAD^{tree}` equals `HEAD^2^{tree}` re-tests bytes the pull request already
-  ran, and `skip=true` leaves the rest of the workflow to be skipped. A squash, a base that moved under the branch, a
-  direct push, a schedule or a dispatch leaves it false and the workflow runs as before. This is a job-level decision,
-  not a trigger, so the table above is unchanged; `foundation.yml` and `pr-body.yml` have no `main` run to skip.
 - Two runs on `main` do **not** cancel each other (2026-12-16). Each main run is its own group, because the
   main run is the verdict on the merged tree and a cancelled one is neither green nor red. Before the change
   the group was `main`'s ref, and in the 1,000 runs of 2026-12-15T17:49Z..2026-12-16T08:57Z eleven main runs
