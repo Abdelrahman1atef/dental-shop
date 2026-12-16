@@ -67,7 +67,9 @@ it("adds the one variant it can sell, rather than sending a guess", async () => 
   );
   const onAddToCart = renderRow([card()]);
 
-  fireEvent.click(await screen.findByRole("button", { name: "Add to cart" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Add Nitrile gloves to cart" }),
+  );
 
   await waitFor(() =>
     expect(onAddToCart).toHaveBeenCalledWith("01JSKU0000000000000000001", 1),
@@ -84,14 +86,20 @@ it("opens the product instead of choosing a size for the buyer", async () => {
   );
   const onAddToCart = renderRow([card()]);
 
-  fireEvent.click(await screen.findByRole("button", { name: "Add to cart" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Add Nitrile gloves to cart" }),
+  );
 
   // The row is the card's only route, so a card with a choice must not add one of them.
   await waitFor(() => expect(onAddToCart).not.toHaveBeenCalled());
   // Three sizes is a question, not a failure: the card must not flash "Unavailable" at a
   // product the shop sells while the product page opens.
-  expect(screen.queryByRole("button", { name: "Unavailable" })).toBeNull();
-  expect(screen.getByRole("button", { name: "Add to cart" })).toBeTruthy();
+  expect(
+    screen.queryByRole("button", { name: "Unavailable: Nitrile gloves" }),
+  ).toBeNull();
+  expect(
+    screen.getByRole("button", { name: "Add Nitrile gloves to cart" }),
+  ).toBeTruthy();
 });
 
 it("says the pack in the page's language, never both at once", async () => {
@@ -128,10 +136,12 @@ it("says nothing is available and sends no call when no variant can be sold", as
   );
   const onAddToCart = renderRow([card()]);
 
-  fireEvent.click(await screen.findByRole("button", { name: "Add to cart" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Add Nitrile gloves to cart" }),
+  );
 
   expect(
-    await screen.findByRole("button", { name: "Unavailable" }),
+    await screen.findByRole("button", { name: "Unavailable: Nitrile gloves" }),
   ).toBeTruthy();
   expect(onAddToCart).not.toHaveBeenCalled();
 });
@@ -141,7 +151,9 @@ it("adds a SKU that is its own product, since there is no choice to make", async
   const product = vi.spyOn(catalogApi, "product");
   const onAddToCart = renderRow([card({ product_group_id: null })]);
 
-  fireEvent.click(await screen.findByRole("button", { name: "Add to cart" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Add Nitrile gloves to cart" }),
+  );
 
   await waitFor(() =>
     expect(onAddToCart).toHaveBeenCalledWith("01JSKU0000000000000000001", 1),

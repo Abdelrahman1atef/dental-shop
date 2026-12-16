@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { formatMoney, packLabel } from "@/core/utils";
 import { catalogApi, type PopularCard } from "./catalogApi";
 
@@ -16,6 +16,10 @@ import { catalogApi, type PopularCard } from "./catalogApi";
  * - none: say so, and send nothing.
  *
  * A SKU with no product group is its own variant, which is the same rule with one answer.
+ *
+ * The card is `.pcard`, the same one the catalogue grid draws, so a product looks the same
+ * wherever it appears. The add is one small square button with the full sentence as its accessible
+ * name; on a phone the button goes full width and the sentence comes back.
  */
 export function PopularRow({
   cards,
@@ -74,77 +78,103 @@ export function PopularRow({
     }
   };
 
+  const sentence = (status: string | undefined) =>
+    status === "adding"
+      ? ar
+        ? "جارٍ الإضافة…"
+        : "Adding…"
+      : status === "added"
+        ? ar
+          ? "تمت الإضافة"
+          : "Added"
+        : status === "failed"
+          ? ar
+            ? "غير متوفر"
+            : "Unavailable"
+          : ar
+            ? "أضف إلى السلة"
+            : "Add to cart";
+
+  // One distinct name per card. Four cards with four buttons all called "Add to cart" are four
+  // identical entries in a screen reader's list of buttons; the product goes inside the sentence.
+  const buttonName = (status: string | undefined, name: string) =>
+    status === undefined || status === "idle"
+      ? ar
+        ? `أضف ${name} إلى السلة`
+        : `Add ${name} to cart`
+      : `${sentence(status)}: ${name}`;
+
   return (
     <section
-      className="home-popular"
+      className="sf-section"
       aria-label={ar ? "الأكثر طلبًا" : "Most ordered"}
     >
-      <div className="home-section-head">
-        <h2 className="home-section-title">
-          {ar ? "الأكثر طلبًا" : "Most ordered"}
-        </h2>
-        <a href="/catalogue">{ar ? "كل المنتجات" : "All products"}</a>
+      <div className="section-head">
+        <div>
+          <h2>{ar ? "الأكثر طلبًا" : "Most ordered"}</h2>
+          <div className="sub">
+            {ar ? "اللي العيادات بتطلبه" : "What clinics reorder"}
+          </div>
+        </div>
+        <Link to="/catalogue">{ar ? "كل المنتجات" : "All products"}</Link>
       </div>
-      <div className="home-popular-grid">
+      <div className="grid-4">
         {cards.map((card) => {
           const status = state[card.sku_public_id];
           return (
-            <article className="home-card" key={card.sku_public_id}>
-              <div className="home-card-media">
-                {card.image_url !== null && card.image_url !== "" && (
-                  <img
-                    className="home-card-image"
-                    src={card.image_url}
-                    alt=""
-                    loading="lazy"
-                  />
+            <article className="pcard" key={card.sku_public_id}>
+              <div className="media">
+                {card.image_url !== null && card.image_url !== "" ? (
+                  <img src={card.image_url} alt="" loading="lazy" />
+                ) : (
+                  <span className="shot" aria-hidden="true" />
                 )}
                 {/* The discount slot sits here for the compare-at stage: the catalogue has no
                     previous price, and a badge invented from a range would be a discount the shop
                     never offered. */}
+                {card.brand !== null && card.brand !== "" && (
+                  <span className="brand">
+                    <span className="badge badge-neutral" dir="ltr">
+                      {card.brand}
+                    </span>
+                  </span>
+                )}
               </div>
-              {card.brand !== null && card.brand !== "" && (
-                <p className="home-card-brand" dir="ltr">
-                  {card.brand}
+              <div className="body">
+                <h3 className="nm">{ar ? card.name_ar : card.name_en}</h3>
+                {/* The pack is one language, and a Latin half inside a right-to-left card is
+                    exactly what <bdi> is for: it keeps the words in their own order instead of
+                    letting the numbers and slashes reorder around them. */}
+                <p className="pack">
+                  <bdi>{packLabel(card.pack_variant, ar)}</bdi>
                 </p>
-              )}
-              <h3 className="home-card-name">
-                {ar ? card.name_ar : card.name_en}
-              </h3>
-              {/* One language per line: the catalogue stores both halves in one field, and
-                  printing it whole lets the slashes and the numbers reorder against each
-                  other in a right-to-left line. */}
-              <p className="home-card-pack">
-                {/* The pack is one language now, and a Latin half inside a right-to-left card
-                    is exactly what <bdi> is for: it keeps the words in their own order instead
-                    of letting the numbers and slashes reorder around them. */}
-                <bdi>{packLabel(card.pack_variant, ar)}</bdi>
-              </p>
-              <p className="home-card-price">
-                <bdi>{formatMoney(card.current_price)}</bdi>
-              </p>
-              <button
-                className="home-card-add"
-                type="button"
-                disabled={status === "adding"}
-                onClick={() => void add(card)}
-              >
-                {status === "adding"
-                  ? ar
-                    ? "جارٍ الإضافة…"
-                    : "Adding…"
-                  : status === "added"
-                    ? ar
-                      ? "تمت الإضافة"
-                      : "Added"
-                    : status === "failed"
-                      ? ar
-                        ? "غير متوفر"
-                        : "Unavailable"
-                      : ar
-                        ? "أضف إلى السلة"
-                        : "Add to cart"}
-              </button>
+                <div className="foot">
+                  <span className="price">
+                    <bdi className="now">{formatMoney(card.current_price)}</bdi>
+                  </span>
+                  <button
+                    className="btn btn-primary add"
+                    type="button"
+                    aria-label={buttonName(
+                      status,
+                      ar ? card.name_ar : card.name_en,
+                    )}
+                    disabled={status === "adding"}
+                    onClick={() => void add(card)}
+                  >
+                    <span className="add-glyph" aria-hidden="true">
+                      {status === "added"
+                        ? "✓"
+                        : status === "failed"
+                          ? "!"
+                          : "+"}
+                    </span>
+                    <span className="add-label" aria-hidden="true">
+                      {sentence(status)}
+                    </span>
+                  </button>
+                </div>
+              </div>
             </article>
           );
         })}

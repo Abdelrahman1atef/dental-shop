@@ -586,9 +586,6 @@ textarea:focus-visible {
   font-size: 0.92rem;
   text-align: start;
 }
-.shop-rail-item:hover {
-  background: #f2f7f8;
-}
 .shop-rail-item[aria-pressed="true"] {
   background: var(--color-primary-soft);
   color: var(--ui-primary);
@@ -1215,117 +1212,6 @@ textarea:focus-visible {
   }
   .shop-spec-list {
     grid-template-columns: minmax(0, 1fr);
-  }
-}
-.home-section-title {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 800;
-  color: var(--ui-ink);
-}
-.home-section-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-.home-section-head h2 {
-  font-size: 17px;
-}
-.home-section-head a {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--ui-brand-action);
-}
-@media (max-width: 360px) {
-  .home-section-title {
-    font-size: 14px;
-  }
-}
-
-/* ---------- the most-ordered row ---------- */
-.home-popular {
-  margin-top: 18px;
-}
-.home-popular-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-.home-card {
-  display: flex;
-  flex-direction: column;
-  padding: 8px;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--radius-media);
-  background: var(--ui-surface);
-}
-.home-card-media {
-  position: relative;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  aspect-ratio: 5 / 4;
-  border-radius: var(--radius-media);
-  background: radial-gradient(
-    120% 90% at 50% 15%,
-    #f8fbfd 0%,
-    #e8eef5 55%,
-    #dce5f0 100%
-  );
-}
-.home-card-image {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-.home-card-brand {
-  margin: 8px 0 0;
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.3px;
-  color: var(--ui-muted);
-}
-.home-card-name {
-  margin: 3px 0 0;
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1.45;
-  color: var(--ui-ink);
-}
-.home-card-pack {
-  margin: 2px 0 0;
-  overflow: hidden;
-  font-size: 11px;
-  color: var(--ui-muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.home-card-price {
-  margin: 6px 0 2px;
-  font-size: 15.5px;
-  font-weight: 800;
-  color: var(--ui-ink);
-}
-.home-card-add {
-  height: 36px;
-  margin-top: 8px;
-  border-radius: var(--radius-field);
-  background: var(--ui-brand-action);
-  color: #fff;
-  font-size: 12.5px;
-  font-weight: 700;
-}
-@media (max-width: 360px) {
-  .home-card-name {
-    font-size: 12.5px;
-  }
-  .home-card-add {
-    font-size: 11.5px;
-  }
-  .home-card-price {
-    font-size: 14px;
   }
 }
 
