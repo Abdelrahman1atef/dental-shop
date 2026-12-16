@@ -200,6 +200,46 @@ final class F02CatalogPriceMySqlTest extends MySqlSuiteTestCase
         self::assertSame('185.00', (string) DB::table('skus')->where('public_id', $publicId)->value('current_price'));
     }
 
+    /**
+     * The PATCH answer is a body the console decodes and no fixture pinned (#305).
+     *
+     * It is a command response, so the seeded read inventory structurally cannot cover it: that file's invariant is "a
+     * shape the seeded server answers to a GET". This is a second inventory with the opposite invariant, and the
+     * request that produced each body is recorded beside it, because a command's answer means nothing without the
+     * request that earned it.
+     *
+     * One body, not two: the endpoint is owner-only (`CatalogPriceController` requires `PERM-F02-CATALOG-PRICE` and
+     * `F02-API-031`, and a staff account holding both is still refused), so the only caller who can produce this shape
+     * is the owner, who holds both grants by construction and always gets `cost_basis`. A second permission shape
+     * cannot be recorded because it cannot be produced.
+     */
+    public function test_the_price_patch_answer_is_the_committed_command_inventory(): void
+    {
+        $this->loginOwner();
+        $publicId = $this->seededSkuAt('01JQZ8N4R2CCCC0000000000CC', 'CMDPRICE-ALPHA', '185.00');
+        $body = ['compare_at_price' => null, 'price' => '199.50', 'reason' => 'synthetic command inventory'];
+        $key = '5b0d7f5e-0000-4000-8000-000000000305';
+
+        $response = $this->exchange('PATCH', self::BASE.'/skus/'.$publicId.'/price', $body,
+            ['HTTP_IDEMPOTENCY_KEY' => $key, 'HTTP_IF_MATCH' => $this->tag($publicId)])->assertOk();
+
+        $inventory = ['catalog_price_patch' => [[
+            'request' => ['method' => 'PATCH', 'path' => self::BASE.'/skus/'.$publicId.'/price',
+                'body' => $body, 'preconditions' => ['if_match' => true, 'idempotency_key' => true]],
+            'response' => $response->json(),
+        ]]];
+        $generated = json_encode($inventory, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n";
+        $path = base_path('../admin-web/src/test/adminCommandInventorySeeded.json');
+        $committed = @file_get_contents($path);
+
+        // A missing file prints what to commit, because the point of this assertion is that the file is the server's
+        // answer rather than something typed: a red here is how the file is regenerated, not only how it is checked.
+        self::assertNotFalse($committed,
+            'The committed command inventory is missing at '.$path.'. Commit this file:'.PHP_EOL.$generated);
+        self::assertSame($committed, $generated,
+            'The committed command inventory is not what the seeded server answers.');
+    }
+
     private function edit(string $publicId, string $price, string $reason, string $key, string|false $etag = 'current'): TestResponse
     {
         $tag = $etag === 'current' ? $this->tag($publicId) : $etag;
@@ -217,6 +257,26 @@ final class F02CatalogPriceMySqlTest extends MySqlSuiteTestCase
         $version = (int) DB::table('skus')->where('public_id', $publicId)->value('version');
 
         return '"sku-'.$publicId.'-v'.$version.'"';
+    }
+
+    /** A SKU at a chosen public id and code, so its answer can be committed rather than read and thrown away. */
+    private function seededSkuAt(string $publicId, string $skuCode, string $price): string
+    {
+        $now = now();
+        $categoryId = DB::table('categories')->insertGetId(['parent_id' => null, 'name_ar' => 'فئة',
+            'name_en' => 'Synthetic category', 'regulatory_class' => null, 'active' => true, 'version' => 1,
+            'created_at' => $now, 'updated_at' => $now]);
+        $this->categoryIds[] = (string) $categoryId;
+        $this->skuIds[] = (string) DB::table('skus')->insertGetId(['public_id' => $publicId,
+            'sku_code' => $skuCode, 'category_id' => $categoryId,
+            'name_ar' => 'صنف', 'name_en' => 'Seeded item', 'description_ar' => null, 'description_en' => null,
+            'brand' => null, 'shade' => null, 'pack_variant' => 'box', 'pack_units' => null,
+            'tracking_mode' => 'untracked', 'expiry_required' => false, 'min_remaining_days' => null,
+            'low_stock_threshold' => null, 'near_expiry_days' => null, 'publication_status' => 'published',
+            'current_price' => $price, 'currency' => 'EGP', 'version' => 1, 'seed_batch' => 'command-inventory',
+            'created_at' => $now, 'updated_at' => $now]);
+
+        return $publicId;
     }
 
     private function seededSku(string $price, ?string $seedBatch = 'test-batch'): string

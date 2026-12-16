@@ -146,7 +146,11 @@ const catalogPriceInput = z.strictObject({
   compare_at_price: money.nullable(),
   reason: z.string().trim().min(1).max(200).optional(),
 });
-const catalogPrice = z.strictObject({
+/**
+ * Exported so the committed command inventory decodes with the object the console parses, rather than with a copy
+ * written for the test - the same coupling #302 gave the read inventory. #305
+ */
+export const catalogPrice = z.strictObject({
   id: publicSkuId,
   sku_code: z.string().min(1).max(80),
   price: z.string(),
