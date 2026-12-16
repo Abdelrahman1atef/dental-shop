@@ -261,6 +261,26 @@ export function isBlob(value: unknown): value is Blob {
   return Object.prototype.toString.call(value) === "[object Blob]";
 }
 
+/**
+ * Whether a value can be read as text, which is what the failed-binary branch needs to know.
+ *
+ * It used to ask `instanceof Blob`, and that is a question about the constructor that built the value rather than about
+ * what the branch is going to do with it - call `text()` and parse the answer as the server's failure body. The two
+ * environments the suite runs in disagree about the body they hand back: under jsdom it is a `Blob`, and in CI it is
+ * something with a `text` method that is not tagged `[object Blob]`. A predicate that asks about identity answers "no"
+ * there, the branch skips the parse, and the server's `code` and field errors are replaced by a contract rejection -
+ * "something went wrong" instead of "this is why". Asking about the capability is true in both. #298
+ */
+export function canReadAsText(
+  value: unknown,
+): value is { text: () => Promise<string> } {
+  return (
+    value !== null &&
+    (typeof value === "object" || typeof value === "function") &&
+    typeof (value as { text?: unknown }).text === "function"
+  );
+}
+
 export const api = {
   get<T>(
     path: string,
@@ -302,7 +322,7 @@ export const api = {
         responseType: "blob",
       });
     } catch (error) {
-      if (axios.isAxiosError(error) && error.response?.data instanceof Blob) {
+      if (axios.isAxiosError(error) && canReadAsText(error.response?.data)) {
         try {
           const parsed = apiFailureSchema.safeParse(
             JSON.parse(await error.response.data.text()),
