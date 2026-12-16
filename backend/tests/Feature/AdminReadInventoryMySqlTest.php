@@ -500,6 +500,48 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
                 'sku_id' => 730401, 'option_code' => 'shade', 'option_name_ar' => 'اللون', 'option_name_en' => 'Shade',
                 'value_ar' => 'A2', 'value_en' => 'A2', 'sort_order' => 1, 'version' => 1]);
 
+            // Two SKUs whose `cost_basis` is computable, because the SKU above pins the `null` end of it and a field
+            // that only ever answers null is a field nobody has watched fill in. `ReceiptCostBasis::batch` needs a
+            // lot with a stock balance, no active hold, `released_qty > reserved_qty`, a receipt line whose
+            // purchase-order line names the same SKU, and the newest `receipt_pricing_costs.unit_cost` for that line.
+            // One qualifying lot without a receipt line returns null for the whole basis, which is why the SKU above
+            // answers null: it has no inventory behind it at all.
+            //
+            // `expiry_required` is 0 and `min_remaining_days` is null on both, so a lot with a null expiry passes
+            // `LotShelfLife::allows` and the cost this body pins cannot move with the calendar. 730402 gets two lots at
+            // 300.000000 and 100.000000, five sellable units each, so the answer is the weighted 200.000000 rather than
+            // either lot's own cost, and 200.00 is above the 199.50 price, which is the only way `below_cost` is true.
+            // 730403 gets one lot at 120.000000, under the price, so `below_cost` is false with a cost present.
+            foreach ([730402 => '01JQZ8N4R2SKV0000000000001', 730403 => '01JQZ8N4R2SKV0000000000002'] as $id => $publicId) {
+                DB::table('skus')->insert(['id' => $id, 'created_at' => $at, 'updated_at' => $at,
+                    'sku_code' => 'READINV-COST-'.($id === 730402 ? 'A' : 'B'), 'public_id' => $publicId,
+                    'category_id' => 730400, 'product_group_id' => null, 'name_ar' => 'منتج التكلفة',
+                    'name_en' => 'Read inventory cost product', 'description_ar' => 'وصف', 'description_en' => null,
+                    'brand' => 'Read Brand', 'shade' => 'A2', 'pack_variant' => 'box', 'pack_units' => 12,
+                    'tracking_mode' => 'batch', 'expiry_required' => 0, 'min_remaining_days' => null,
+                    'low_stock_threshold' => null, 'near_expiry_days' => 30, 'publication_status' => 'draft',
+                    'current_price' => '199.50', 'compare_at_price' => '249.00', 'currency' => 'EGP', 'version' => 1]);
+            }
+            $costLot = static function (int $lotId, int $balanceId, string $skuId, int $poLineId, int $lineId,
+                int $costId, string $code, int $released, int $reserved, string $cost) use ($at): void {
+                DB::table('lots')->insert(['id' => $lotId, 'created_at' => $at, 'updated_at' => $at,
+                    'sku_id' => $skuId, 'internal_code' => $code, 'blocked' => 0, 'version' => 1]);
+                DB::table('stock_balances')->insert(['id' => $balanceId, 'created_at' => $at, 'updated_at' => $at,
+                    'lot_id' => $lotId, 'sku_id' => $skuId, 'version' => 1, 'released_qty' => $released,
+                    'quarantine_qty' => 0, 'blocked_qty' => 0, 'reserved_qty' => $reserved]);
+                DB::table('purchase_order_lines')->insert(['id' => $poLineId, 'created_at' => $at, 'updated_at' => $at,
+                    'purchase_order_id' => 730002, 'sku_id' => $skuId, 'ordered_qty' => $released, 'unit_cost' => $cost]);
+                DB::table('receipt_lines')->insert(['id' => $lineId, 'created_at' => $at, 'updated_at' => $at,
+                    'goods_receipt_id' => 730020, 'po_line_id' => $poLineId, 'lot_id' => $lotId,
+                    'received_qty' => $released, 'unit_cost' => $cost, 'accepted_qty' => $released, 'rejected_qty' => 0]);
+                DB::table('receipt_pricing_costs')->insert(['id' => $costId, 'created_at' => $at,
+                    'receipt_line_id' => $lineId, 'version' => 1, 'unit_cost' => $cost, 'evidence_id' => 730010,
+                    'recorded_by' => 424242, 'reason' => 'the supplier invoice for '.$code]);
+            };
+            $costLot(730610, 730710, '730402', 730005, 730810, 730910, 'READINV-COST-A1', 6, 1, '300.000000');
+            $costLot(730611, 730711, '730402', 730006, 730811, 730911, 'READINV-COST-A2', 5, 0, '100.000000');
+            $costLot(730612, 730712, '730403', 730007, 730812, 730912, 'READINV-COST-B1', 3, 0, '120.000000');
+
             // The same URL, twice, from one session, with the owner role's own code list changed in between.
             //
             // The catalog reads are owner-only: `read()` calls `currentOwnerPermission`, which requires the
@@ -513,6 +555,13 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
             $skuFull = $this->exchange('GET', self::BASE.'/skus/01JQZ8N4R2SKV000000000000S')->assertOk()->json('data');
             self::assertSame('01JQZ8N4R2SKV000000000000S', $skuFull['id'] ?? null,
                 'The SKU detail did not answer the SKU it was asked for.');
+            // The two cost-bearing SKUs are read here, while the owner still holds every gate: `cost_basis` is added
+            // only for a caller holding `PERM-F02-CATALOG-PRICE` and `F02-API-031` together, and the narrowing below
+            // takes both away. Reading them after it would pin their absence instead of their content.
+            $skuCost = [];
+            foreach (['01JQZ8N4R2SKV0000000000001', '01JQZ8N4R2SKV0000000000002'] as $costPublicId) {
+                $skuCost[] = $this->exchange('GET', self::BASE.'/skus/'.$costPublicId)->assertOk()->json('data');
+            }
             $gates = ['F02-API-026', 'F14-API-023', 'PERM-F02-CATALOG-PRICE', 'F02-API-031'];
             $codes = json_decode((string) DB::table('admin_roles')->where('code', 'owner')->value('permission_codes'),
                 true, flags: JSON_THROW_ON_ERROR);
@@ -613,7 +662,7 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
                 'picks_detail' => $pickDetail,
                 'bundles' => $bundles,
                 'bundles_detail' => $bundleDetail,
-                'sku_detail' => [$skuFull, $skuNarrow],
+                'sku_detail' => [$skuFull, ...$skuCost, $skuNarrow],
                 'stock_adjustments' => $adjustments,
                 'stock_adjustment_detail' => $adjustmentDetail,
                 'lot_options' => $lots,
