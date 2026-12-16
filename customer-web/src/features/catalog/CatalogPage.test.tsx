@@ -13,6 +13,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { localization } from "@/core/localization";
 import { catalogApi, type Product, type ProductQuery } from "./catalogApi";
 import { CatalogPage } from "./CatalogPage";
+import { CARD_FOOTER_ACTION_SHAPES, cardFooterShape } from "./cardFooter";
 
 afterEach(() => {
   cleanup();
@@ -641,6 +642,27 @@ it("prints the pack a single SKU comes in, not the packs of a group", async () =
 
   const card = screen.getByText("Composite syringe").closest("li");
   expect(card?.querySelector(".pack")?.textContent).toBe("box of 100");
+});
+
+it("keeps the card footer to one price and one action of the two known shapes", async () => {
+  await english();
+  vi.spyOn(catalogApi, "products").mockImplementation(
+    endpoint([gloves, masks]) as never,
+  );
+
+  renderPage();
+  await screen.findByText("Nitrile gloves");
+
+  const foots = Array.from(document.querySelectorAll(".pcard .foot"));
+  expect(foots.length).toBeGreaterThan(0);
+  for (const foot of foots) {
+    const shape = cardFooterShape(foot);
+    // The rule both callers share: one price, one action, and the action is `.add` (a direct
+    // add) or `.btn-sm` (a labelled navigation). A third shape fails here the day it appears.
+    expect(shape.prices).toBe(1);
+    expect(shape.actions).toHaveLength(1);
+    expect(CARD_FOOTER_ACTION_SHAPES).toContain(shape.shapes[0]);
+  }
 });
 
 it("prints every pack a group comes in rather than one variant's", async () => {
