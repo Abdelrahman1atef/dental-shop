@@ -279,35 +279,59 @@ export async function readFailureBody(value: unknown): Promise<string | null> {
   // A number or a boolean has no body to read, and `Response` would happily stringify it into one.
   if (typeof value !== "object" && typeof value !== "function") return null;
 
+  // Every reader below is guarded, because this function promises null rather than throwing: a `text()` that rejects
+  // is a body that cannot be read, and the caller's job is to fall through to `normalize`, not to inherit an error
+  // from a shape it was only asking about.
   const text = (value as { text?: unknown }).text;
-  if (typeof text === "function")
-    return (value as { text: () => Promise<string> }).text();
+  if (typeof text === "function") {
+    try {
+      return await (value as { text: () => Promise<string> }).text();
+    } catch {
+      return null;
+    }
+  }
 
   const buffer = (value as { arrayBuffer?: unknown }).arrayBuffer;
-  if (typeof buffer === "function")
-    return new TextDecoder().decode(
-      await (
-        value as { arrayBuffer: () => Promise<ArrayBuffer> }
-      ).arrayBuffer(),
-    );
+  if (typeof buffer === "function") {
+    try {
+      return new TextDecoder().decode(
+        await (
+          value as { arrayBuffer: () => Promise<ArrayBuffer> }
+        ).arrayBuffer(),
+      );
+    } catch {
+      return null;
+    }
+  }
 
-  if (value instanceof ArrayBuffer || ArrayBuffer.isView(value))
-    return new TextDecoder().decode(
-      value instanceof ArrayBuffer
-        ? value
-        : new Uint8Array(value.buffer, value.byteOffset, value.byteLength),
-    );
+  if (value instanceof ArrayBuffer || ArrayBuffer.isView(value)) {
+    try {
+      return new TextDecoder().decode(
+        value instanceof ArrayBuffer
+          ? value
+          : new Uint8Array(value.buffer, value.byteOffset, value.byteLength),
+      );
+    } catch {
+      return null;
+    }
+  }
 
-  // jsdom's Blob answers none of the above and is still readable, through the one reader jsdom gives it.
+  // jsdom's Blob answers none of the above and is still readable, through the one reader jsdom gives it. Where
+  // `FileReader` is missing the Blob reaches `Response`, gets the literal string "[object Blob]", fails `JSON.parse`
+  // in the caller and falls through to `normalize` - the old behaviour rather than a wrong parse.
   if (
     typeof FileReader === "function" &&
     Object.prototype.toString.call(value) === "[object Blob]"
   )
     return new Promise<string | null>((resolve) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result));
-      reader.onerror = () => resolve(null);
-      reader.readAsText(value as Blob);
+      try {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => resolve(null);
+        reader.readAsText(value as Blob);
+      } catch {
+        resolve(null);
+      }
     });
 
   if (typeof Response !== "function") return null;

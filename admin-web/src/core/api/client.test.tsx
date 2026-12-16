@@ -206,9 +206,20 @@ it("reads a failure body out of every shape the transport hands back", async () 
   expect(await readFailureBody(new Blob(['{"from":"blob"}']))).toBe(
     '{"from":"blob"}',
   );
+  expect(
+    await readFailureBody({
+      arrayBuffer: async () =>
+        new TextEncoder().encode('{"from":"buffer"}').buffer,
+    }),
+  ).toBe('{"from":"buffer"}');
+  // A typed array takes the view branch and a raw `ArrayBuffer` takes the other; both are shapes a Node transport
+  // produces, and neither is the same code path as the other.
   expect(await readFailureBody(new TextEncoder().encode('{"a":1}'))).toBe(
     '{"a":1}',
   );
+  expect(
+    await readFailureBody(new TextEncoder().encode('{"raw":true}').buffer),
+  ).toBe('{"raw":true}');
   expect(await readFailureBody(new Response('{"from":"response"}'))).toBe(
     '{"from":"response"}',
   );
@@ -217,6 +228,22 @@ it("reads a failure body out of every shape the transport hands back", async () 
   expect(await readFailureBody(null)).toBeNull();
   expect(await readFailureBody(undefined)).toBeNull();
   expect(await readFailureBody(42)).toBeNull();
+  // A reader that throws is a body that cannot be read, not an error the caller inherits: this is the promise the
+  // docblock makes and the reason the caller may await it outside its own try.
+  expect(
+    await readFailureBody({
+      text: async () => {
+        throw new Error("the body stream already failed");
+      },
+    }),
+  ).toBeNull();
+  expect(
+    await readFailureBody({
+      arrayBuffer: async () => {
+        throw new Error("the body stream already failed");
+      },
+    }),
+  ).toBeNull();
 });
 
 it("keeps the server's own code when a binary read fails with a body it can read", async () => {
