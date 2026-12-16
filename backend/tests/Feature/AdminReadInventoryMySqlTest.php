@@ -514,6 +514,10 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
             // 300.000000 and 100.000000, five sellable units each, so the answer is the weighted 200.000000 rather than
             // either lot's own cost, and 200.00 is above the 199.50 price, which is the only way `below_cost` is true.
             // 730403 gets one lot at 120.000000, under the price, so `below_cost` is false with a cost present.
+            // The arithmetic, so a later reader does not have to redo it: 300000000 x 5 plus 100000000 x 5 is
+            // 2000000000 millionths over 10 units, displayed 200.000000, and 199500000 x 10 is below it, so
+            // `below_cost` is true; 120000000 x 3 over 3 displays 120.000000 and 199500000 x 3 is above it, so it is
+            // false.
             foreach ([730402 => '01JQZ8N4R2SKV0000000000001', 730403 => '01JQZ8N4R2SKV0000000000002'] as $id => $publicId) {
                 DB::table('skus')->insert(['id' => $id, 'created_at' => $at, 'updated_at' => $at,
                     'sku_code' => 'READINV-COST-'.($id === 730402 ? 'A' : 'B'), 'public_id' => $publicId,
@@ -524,22 +528,6 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
                     'low_stock_threshold' => null, 'near_expiry_days' => 30, 'publication_status' => 'draft',
                     'current_price' => '199.50', 'compare_at_price' => '249.00', 'currency' => 'EGP', 'version' => 1]);
             }
-            $costLot = static function (int $lotId, int $balanceId, string $skuId, int $poLineId, int $lineId,
-                int $costId, string $code, int $released, int $reserved, string $cost) use ($at): void {
-                DB::table('lots')->insert(['id' => $lotId, 'created_at' => $at, 'updated_at' => $at,
-                    'sku_id' => $skuId, 'internal_code' => $code, 'blocked' => 0, 'version' => 1]);
-                DB::table('stock_balances')->insert(['id' => $balanceId, 'created_at' => $at, 'updated_at' => $at,
-                    'lot_id' => $lotId, 'sku_id' => $skuId, 'version' => 1, 'released_qty' => $released,
-                    'quarantine_qty' => 0, 'blocked_qty' => 0, 'reserved_qty' => $reserved]);
-                DB::table('purchase_order_lines')->insert(['id' => $poLineId, 'created_at' => $at, 'updated_at' => $at,
-                    'purchase_order_id' => 730002, 'sku_id' => $skuId, 'ordered_qty' => $released, 'unit_cost' => $cost]);
-                DB::table('receipt_lines')->insert(['id' => $lineId, 'created_at' => $at, 'updated_at' => $at,
-                    'goods_receipt_id' => 730020, 'po_line_id' => $poLineId, 'lot_id' => $lotId,
-                    'received_qty' => $released, 'unit_cost' => $cost, 'accepted_qty' => $released, 'rejected_qty' => 0]);
-                DB::table('receipt_pricing_costs')->insert(['id' => $costId, 'created_at' => $at,
-                    'receipt_line_id' => $lineId, 'version' => 1, 'unit_cost' => $cost, 'evidence_id' => 730010,
-                    'recorded_by' => 424242, 'reason' => 'the supplier invoice for '.$code]);
-            };
             // One purchase-order line per SKU, inserted once and not by the lot helper. `purchase_order_lines` has
             // `purchase_order_lines_po_sku_unique` on `(purchase_order_id, sku_id)` and `id` is its primary key, so a
             // helper that inserted the line on every call would collide on the second key the moment the first was
