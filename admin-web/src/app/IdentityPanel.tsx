@@ -825,15 +825,27 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
         {session && (
           <>
             <h2>{session.user.display_name}</h2>
-            {action(t("Sign out", "تسجيل الخروج"), async () => {
-              await identityApi.logout();
-              clearDraftCatalogIntents(session.user.id);
-              clearCatalogEvidenceIntents(session.user.id);
-              return () => {
-                clear();
-                setSession(null);
-              };
-            })}
+            {/* #286: logging out is not the screen's act, so it is a quiet link in this header rather than a filled
+                button above the one that is. The owner picked this shape - "غير مكانه اصلا خليه فى الheader شكله وحش
+                و هو فى الوش كدا" - and the variant is `admin-button-quiet`, which carries its own rule. */}
+            <button
+              type="button"
+              className="admin-button-quiet"
+              disabled={busy}
+              onClick={() =>
+                run(async () => {
+                  await identityApi.logout();
+                  clearDraftCatalogIntents(session.user.id);
+                  clearCatalogEvidenceIntents(session.user.id);
+                  return () => {
+                    clear();
+                    setSession(null);
+                  };
+                })
+              }
+            >
+              {t("Sign out", "تسجيل الخروج")}
+            </button>
             {["enrollment_required", "recovery_enrollment"].includes(
               session.stage,
             ) &&

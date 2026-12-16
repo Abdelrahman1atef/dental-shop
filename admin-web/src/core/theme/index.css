@@ -315,6 +315,25 @@ textarea:focus-visible {
   background: #fff;
   color: var(--ui-ink);
 }
+/* #286: logging out is not the screen's act. The owner picked the quiet shape from the three frames the issue
+   offered, so this is a fourth variant and a design decision rather than a call site inventing a treatment. No fill
+   and no border, an underline, and the same 40px target as the other controls: still a control, not a word in a
+   sentence. It sits in the session header, above the action that moves the session on. */
+.admin-button-quiet {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-self: start;
+  padding: 0.2rem 0.1rem;
+  border: 0;
+  background: transparent;
+  color: var(--ui-primary);
+  font-size: 0.875rem;
+  text-decoration: underline;
+}
+.admin-button-quiet:disabled {
+  opacity: 0.55;
+}
 .admin-tabs {
   display: flex;
   gap: 0.35rem;
