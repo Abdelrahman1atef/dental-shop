@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { failureSentence } from "@/core/api/failureSentence";
+import { formatMoment } from "@/core/format/moment";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/core/api/client";
 import { commandRefusalFor, refusalFor } from "@/core/api/readRefusal";
@@ -218,7 +219,7 @@ export function TaxSettingPanel({
         {setting.updated_at !== null && (
           <>
             {" · "}
-            <span dir="ltr">{setting.updated_at}</span>
+            <span dir="ltr">{formatMoment(setting.updated_at, ar)}</span>
           </>
         )}
       </p>

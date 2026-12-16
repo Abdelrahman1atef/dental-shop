@@ -35,6 +35,21 @@ function servesTax(over: Record<string, unknown> = {}) {
   );
 }
 
+it("writes the version's moment the way a person reads it, not as the API's string", async () => {
+  await english();
+  servesTax();
+  render(<TaxSettingPanel />);
+
+  const line = await screen.findByText(
+    (_content, element) =>
+      element?.tagName === "P" &&
+      (element.textContent ?? "").includes("Version"),
+  );
+
+  expect(line.textContent).toContain("13 Dec 2026");
+  expect(line.textContent).not.toContain("2026-12-13T00:00:00");
+});
+
 it("shows what the owner recorded, and saves it under the tag it was read with", async () => {
   await english();
   servesTax();
