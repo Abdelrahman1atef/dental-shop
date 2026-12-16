@@ -66,9 +66,11 @@ repository.
   change was checked for stopped being checked; it stopped being checked by six PHP jobs.
 - Every pull request also starts `PR Body`, which has no path filter, and `E2E purchase`, which now ignores
   documentation instead of running on every change. So the web-only branch above shows three checks on a pull
-  request, a `docs/`-only change shows two (`CI Architecture Meta` and `PR Body`), and this page's own pull
-  request - a `docs/` plus `scripts/` diff - still fires `CI Architecture Meta`, `Local start`, `PR Body` and
-  `E2E purchase`, because a `scripts/` change is not documentation.
+  request, and a `docs/`-only change shows two (`CI Architecture Meta` and `PR Body`). A `docs/` plus `scripts/`
+  diff still fires `CI Architecture Meta`, `Local start`, `PR Body` and `E2E purchase`, because a `scripts/`
+  change is not documentation. And any pull request that touches a workflow file starts that workflow, since each
+  one lists its own path - the same property `CI Architecture Meta` relies on to re-run when an instruction file
+  changes - which is why a diff that edits workflows cannot demonstrate the documentation-only shape.
 - `scripts/architecture/**` starts `CI Architecture Meta`, which is the job that runs the scanners' own
   tests. A scanner change with no `scripts/` path in it is a scanner change nobody ran.
 - Each workflow lists its own file among its paths, so editing a workflow runs that workflow on the pull
