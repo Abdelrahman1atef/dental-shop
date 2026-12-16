@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
   api,
   ApiError,
+  readFailureBody,
   isBlob,
   paginated,
   shouldRetryRead,
@@ -185,6 +186,104 @@ it.each([
     api.list("/invalid-list", paginated(z.string())),
   ).rejects.toMatchObject({
     kind: "contract",
+  });
+});
+
+/**
+ * The failed-binary branch reads the failure body out of whatever shape the transport hands back.
+ *
+ * This is the test that fails on the rule it replaces. `instanceof Blob` asked what the value was built by, and the
+ * two environments answer differently: jsdom's `Blob` has no `text` method, CI hands back something that is neither
+ * tagged `[object Blob]` nor carries `text`, and a `Response` carries both. Every shape below is read here in this
+ * environment, and the reader falls back to `Response`, which accepts every binary body axios can produce. #298
+ */
+it("reads a failure body out of every shape the transport hands back", async () => {
+  expect(await readFailureBody('{"status":false}')).toBe('{"status":false}');
+  expect(await readFailureBody({ text: async () => "from text()" })).toBe(
+    "from text()",
+  );
+  // jsdom's Blob has no `text` method and Node's does; the reader answers the same in both, which is the point.
+  expect(await readFailureBody(new Blob(['{"from":"blob"}']))).toBe(
+    '{"from":"blob"}',
+  );
+  expect(
+    await readFailureBody({
+      arrayBuffer: async () =>
+        new TextEncoder().encode('{"from":"buffer"}').buffer,
+    }),
+  ).toBe('{"from":"buffer"}');
+  // A typed array takes the view branch and a raw `ArrayBuffer` takes the other; both are shapes a Node transport
+  // produces, and neither is the same code path as the other.
+  expect(await readFailureBody(new TextEncoder().encode('{"a":1}'))).toBe(
+    '{"a":1}',
+  );
+  expect(
+    await readFailureBody(new TextEncoder().encode('{"raw":true}').buffer),
+  ).toBe('{"raw":true}');
+  expect(await readFailureBody(new Response('{"from":"response"}'))).toBe(
+    '{"from":"response"}',
+  );
+
+  // Nothing readable answers null rather than throwing, so the branch falls through to normalize.
+  expect(await readFailureBody(null)).toBeNull();
+  expect(await readFailureBody(undefined)).toBeNull();
+  expect(await readFailureBody(42)).toBeNull();
+  // A reader that throws is a body that cannot be read, not an error the caller inherits: this is the promise the
+  // docblock makes and the reason the caller may await it outside its own try.
+  expect(
+    await readFailureBody({
+      text: async () => {
+        throw new Error("the body stream already failed");
+      },
+    }),
+  ).toBeNull();
+  expect(
+    await readFailureBody({
+      arrayBuffer: async () => {
+        throw new Error("the body stream already failed");
+      },
+    }),
+  ).toBeNull();
+  // The last step's own catch: a stream is the one shape that reaches `Response` and can still fail while it is being
+  // read, and this is the only test that executes that line.
+  expect(
+    await readFailureBody(
+      new ReadableStream({
+        start(controller) {
+          controller.error(new Error("the stream failed before it was read"));
+        },
+      }),
+    ),
+  ).toBeNull();
+});
+
+it("keeps the server's own code when a binary read fails with a body it can read", async () => {
+  server.use(
+    http.get("*/api/v1/admin/orders/7/payment-proof/content", () =>
+      HttpResponse.json(
+        {
+          status: false,
+          message: "لا تملك صلاحية قراءة إثبات الدفع",
+          code: "FORBIDDEN",
+          data: null,
+          errors: { order: ["الطلب خارج نطاق صلاحيتك"] },
+        },
+        { status: 403, headers: { "X-Request-ID": correlation } },
+      ),
+    ),
+  );
+
+  await expect(
+    api.binary("/admin/orders/7/payment-proof/content", {
+      allowedMimeTypes: ["image/png"],
+    }),
+  ).rejects.toMatchObject({
+    kind: "http",
+    status: 403,
+    code: "FORBIDDEN",
+    method: "GET",
+    requestId: correlation,
+    fieldErrors: { order: ["الطلب خارج نطاق صلاحيتك"] },
   });
 });
 

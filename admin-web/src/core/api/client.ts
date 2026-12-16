@@ -261,6 +261,87 @@ export function isBlob(value: unknown): value is Blob {
   return Object.prototype.toString.call(value) === "[object Blob]";
 }
 
+/**
+ * The server's failure body as text, from whatever shape the transport hands back, or null when it cannot be read.
+ *
+ * The branch used to test `instanceof Blob` before parsing, which asked what the value was built by rather than what
+ * the branch does with it: read it as text and parse the answer. The environments disagree about the shape - jsdom's
+ * `Blob` has `slice`, `size` and `type` and no `text`, `arrayBuffer` or `stream`; a `Response` has all three; and CI
+ * hands back something that is neither tagged `[object Blob]` nor carries `text` - so no single test on the value is
+ * right. The chain below covers every shape an HTTP body takes: a string as itself, `text()`, `arrayBuffer()`, the
+ * array buffers and typed arrays a Node transport produces, a jsdom Blob through `FileReader` (the only reader jsdom
+ * gives it), and a stream through `Response`. When nothing reads it the branch falls through to `normalize`, which is
+ * what it did before when the parse was skipped. #298
+ */
+export async function readFailureBody(value: unknown): Promise<string | null> {
+  if (typeof value === "string") return value;
+  if (value === null || value === undefined) return null;
+  // A number or a boolean has no body to read, and `Response` would happily stringify it into one.
+  if (typeof value !== "object" && typeof value !== "function") return null;
+
+  // Every reader below is guarded, because this function promises null rather than throwing: a `text()` that rejects
+  // is a body that cannot be read, and the caller's job is to fall through to `normalize`, not to inherit an error
+  // from a shape it was only asking about.
+  const text = (value as { text?: unknown }).text;
+  if (typeof text === "function") {
+    try {
+      return await (value as { text: () => Promise<string> }).text();
+    } catch {
+      return null;
+    }
+  }
+
+  const buffer = (value as { arrayBuffer?: unknown }).arrayBuffer;
+  if (typeof buffer === "function") {
+    try {
+      return new TextDecoder().decode(
+        await (
+          value as { arrayBuffer: () => Promise<ArrayBuffer> }
+        ).arrayBuffer(),
+      );
+    } catch {
+      return null;
+    }
+  }
+
+  if (value instanceof ArrayBuffer || ArrayBuffer.isView(value)) {
+    try {
+      return new TextDecoder().decode(
+        value instanceof ArrayBuffer
+          ? value
+          : new Uint8Array(value.buffer, value.byteOffset, value.byteLength),
+      );
+    } catch {
+      return null;
+    }
+  }
+
+  // jsdom's Blob answers none of the above and is still readable, through the one reader jsdom gives it. Where
+  // `FileReader` is missing the Blob reaches `Response`, gets the literal string "[object Blob]", fails `JSON.parse`
+  // in the caller and falls through to `normalize` - the old behaviour rather than a wrong parse.
+  if (
+    typeof FileReader === "function" &&
+    Object.prototype.toString.call(value) === "[object Blob]"
+  )
+    return new Promise<string | null>((resolve) => {
+      try {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => resolve(null);
+        reader.readAsText(value as Blob);
+      } catch {
+        resolve(null);
+      }
+    });
+
+  if (typeof Response !== "function") return null;
+  try {
+    return await new Response(value as BodyInit).text();
+  } catch {
+    return null;
+  }
+}
+
 export const api = {
   get<T>(
     path: string,
@@ -302,18 +383,20 @@ export const api = {
         responseType: "blob",
       });
     } catch (error) {
-      if (axios.isAxiosError(error) && error.response?.data instanceof Blob) {
+      const failure = axios.isAxiosError(error) ? error.response : undefined;
+      if (failure) {
+        const body = await readFailureBody(failure.data);
         try {
           const parsed = apiFailureSchema.safeParse(
-            JSON.parse(await error.response.data.text()),
+            body === null ? null : JSON.parse(body),
           );
           if (parsed.success) {
             throw new ApiError(
               "http",
               "GET",
-              error.response.status,
-              requestId(error.response),
-              retryAfter(error.response),
+              failure.status,
+              requestId(failure),
+              retryAfter(failure),
               parsed.data.code,
               parsed.data.errors,
             );
