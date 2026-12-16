@@ -646,6 +646,35 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
             $adjustment(730702, 2, 3, 'rejected', $checkerId, 'the recount found them', 8);
             $adjustment(730703, 3, -1, 'disputed', $checkerId, 'the bucket count disagrees', 3);
 
+            // The `posted` row, which is the only state where `approval_id` and `movement_id` carry a value: the
+            // migration's CHECK requires both of them plus a checker when the status is `posted`, so every other row
+            // answers null for both fields and their non-null branch is pinned by nothing until this one exists. The
+            // chain is an approval and a stock movement, which is why the three rows above stop at the statuses that
+            // need neither.
+            //
+            // It sits on count line 2, whose `rejected` row is inactive: `stock_adjustments_active_unique` allows one
+            // active row per line, `stock_adjustments_posted_unique` one posted row, and `stock_adjustments_movement_unique`
+            // one adjustment per movement. A rejected attempt followed by a posted correction is therefore the shape
+            // the keys allow, and the movement below belongs to this row alone.
+            DB::table('approvals')->insert(['id' => 730810, 'created_at' => $at, 'subject_type' => 'stock_adjustment',
+                'subject_id' => 730704, 'subject_version' => 1, 'subject_hash' => str_repeat('f', 64),
+                'decision' => 'approved', 'approver_id' => $checkerId, 'requested_by' => 424242, 'reason' => null,
+                'decided_at' => '2026-12-13 09:15:00.000000', 'operation_key' => 'READINV-APPROVAL-730704',
+                'evidence_id' => null]);
+            DB::table('stock_movements')->insert(['id' => 730820, 'created_at' => $at, 'lot_id' => 2,
+                'sku_id' => $alpha, 'movement_type' => 'count_correction', 'released_delta' => -3,
+                'quarantine_delta' => 0, 'blocked_delta' => 0, 'source_type' => 'stock_adjustment',
+                'source_id' => 730704, 'operation_key' => 'READINV-MOVEMENT-730704', 'actor_admin_id' => 424242,
+                'occurred_at' => '2026-12-13 09:20:00.000000', 'reason' => 'the posted count correction']);
+            DB::table('stock_adjustments')->insert(['id' => 730704, 'created_at' => $at, 'updated_at' => $at,
+                'count_line_id' => 2, 'source_recount_event_id' => null, 'source_revision_no' => 1,
+                'source_observed_qty' => 8, 'source_balance_version' => 1, 'source_movement_head_id' => null,
+                'reconciled_observed_qty' => 5, 'request_bucket_qty' => 8, 'request_balance_version' => 1,
+                'request_movement_head_id' => null, 'subject_hash' => str_repeat('e', 64),
+                'quantity_delta' => -3, 'requested_by' => 424242, 'checker_id' => $checkerId,
+                'approval_id' => 730810, 'movement_id' => 730820, 'status' => 'posted',
+                'reason' => 'the recount found them and the shelf agrees', 'version' => 1]);
+
             // The lot options read answers the counts block's three lots, and its body carries `stock.id`, which is a
             // generated key. The three balance rows are given explicit ids so the committed file holds no run-time
             // value; nothing references a balance id, so the update is safe inside the transaction.
@@ -657,7 +686,7 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
             $adjustments = $this->exchange('GET', self::BASE.'/stock-adjustments?per_page=10')->assertOk()->json('data');
             self::assertIsArray($adjustments, 'The stock adjustments list did not answer the data array this shape is.');
             $adjustmentDetail = [];
-            foreach ([730701, 730702, 730703] as $adjustmentId) {
+            foreach ([730701, 730702, 730703, 730704] as $adjustmentId) {
                 $adjustmentDetail[] = $this->exchange('GET', self::BASE.'/stock-adjustments/'.$adjustmentId)
                     ->assertOk()->json('data');
             }

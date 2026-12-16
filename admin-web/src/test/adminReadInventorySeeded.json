@@ -1098,6 +1098,18 @@
     ],
     "stock_adjustments": [
         {
+            "id": "730704",
+            "count_line_id": "2",
+            "quantity_delta": "-3",
+            "requested_by": "424242",
+            "checker_id": "730999",
+            "approval_id": "730810",
+            "status": "posted",
+            "movement_id": "730820",
+            "reason": "the recount found them and the shelf agrees",
+            "version": 1
+        },
+        {
             "id": "730703",
             "count_line_id": "3",
             "quantity_delta": "-1",
@@ -1169,6 +1181,18 @@
             "status": "disputed",
             "movement_id": null,
             "reason": "the bucket count disagrees",
+            "version": 1
+        },
+        {
+            "id": "730704",
+            "count_line_id": "2",
+            "quantity_delta": "-3",
+            "requested_by": "424242",
+            "checker_id": "730999",
+            "approval_id": "730810",
+            "status": "posted",
+            "movement_id": "730820",
+            "reason": "the recount found them and the shelf agrees",
             "version": 1
         }
     ],
