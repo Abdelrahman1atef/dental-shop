@@ -134,15 +134,26 @@ async function stub(page: Page): Promise<void> {
  * The order the reader sees, read from the characters' own boxes.
  *
  * `textContent` is logical order and cannot show this defect: the string is the same either way. Each character is
- * given its own range and its own box, and the boxes are sorted left to right - which is what the eye does.
+ * given its own range and its own box, the boxes are grouped into lines by their vertical centre, and each line is
+ * sorted left to right - which is what the eye does.
+ *
+ * The grouping is not decoration. This file runs at both widths, and at 390 the amount can wrap: a sort by `x` alone
+ * would interleave two lines and report a wrapped value as reordered, which is a false red on a correct page. Glyph
+ * boxes differ in height, so the line test is a tolerance on the centre rather than an equality on `y` - half a
+ * font-size is what separates one line from the next.
+ *
+ * Whitespace is dropped from both sides of the comparison for the same reason: a wrap replaces a space with a line
+ * break, and the order of the letters is the fact under test.
  */
 async function seenOrder(
   target: Locator,
 ): Promise<{ written: string; seen: string }> {
   return target.evaluate((element) => {
-    const written = (element.textContent ?? "").trim();
+    const written = (element.textContent ?? "").replace(/\s+/g, "");
+    const fontSize =
+      Number.parseFloat(getComputedStyle(element).fontSize) || 16;
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-    const characters: Array<{ character: string; x: number }> = [];
+    const characters: Array<{ character: string; x: number; y: number }> = [];
     for (
       let node = walker.nextNode();
       node !== null;
@@ -153,44 +164,69 @@ async function seenOrder(
         const range = document.createRange();
         range.setStart(node, index);
         range.setEnd(node, index + 1);
+        const box = range.getBoundingClientRect();
+        if (box.width === 0 && box.height === 0) continue;
         characters.push({
           character: data[index],
-          x: range.getBoundingClientRect().x,
+          x: box.x,
+          y: box.y + box.height / 2,
         });
       }
     }
-    const seen = [...characters]
-      .sort((left, right) => left.x - right.x)
-      .map((entry) => entry.character)
+    const lines: Array<Array<{ character: string; x: number; y: number }>> = [];
+    for (const character of [...characters].sort(
+      (left, right) => left.y - right.y,
+    )) {
+      const line = lines[lines.length - 1];
+      if (line === undefined || character.y - line[0].y > fontSize / 2) {
+        lines.push([character]);
+      } else {
+        line.push(character);
+      }
+    }
+    const seen = lines
+      .map((line) =>
+        [...line]
+          .sort((left, right) => left.x - right.x)
+          .map((entry) => entry.character)
+          .join(""),
+      )
       .join("")
-      .trim();
+      .replace(/\s+/g, "");
     return { written, seen };
   });
 }
 
-test("the receipt's unit cost reads as it is written", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await stub(page);
-  await page.goto("/receiving");
+for (const [width, height] of [
+  [1440, 900],
+  [390, 844],
+] as const) {
+  test(`the receipt's unit cost reads as it is written at ${width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await stub(page);
+    await page.goto("/receiving");
 
-  // The app opens in Arabic and lays itself out right to left. Without that this file proves nothing, so it is an
-  // assertion rather than an assumption.
-  expect(
-    await page.evaluate(() => document.documentElement.dir),
-    "the console must be right to left, or there is no paragraph direction to get wrong",
-  ).toBe("rtl");
+    // The app opens in Arabic and lays itself out right to left. Without that this file proves nothing, so it is an
+    // assertion rather than an assumption.
+    expect(
+      await page.evaluate(() => document.documentElement.dir),
+      "the console must be right to left, or there is no paragraph direction to get wrong",
+    ).toBe("rtl");
 
-  await page.getByRole("button", { name: /GRN-18/ }).click();
+    await page.getByRole("button", { name: /GRN-18/ }).click();
 
-  const amount = page.getByText("185.00 EGP", { exact: true });
-  await expect(amount).toBeVisible();
+    const amount = page.getByText("185.00 EGP", { exact: true });
+    await expect(amount).toBeVisible();
 
-  const { written, seen } = await seenOrder(amount);
-  expect(written, "the value under test is the currency amount").toBe(
-    "185.00 EGP",
-  );
-  expect(
-    seen,
-    "the reader sees this value reordered: without dir=ltr the unit is laid out before the number",
-  ).toBe(written);
-});
+    const { written, seen } = await seenOrder(amount);
+    expect(written, "the value under test is the currency amount").toBe(
+      "185.00EGP",
+    );
+    expect(
+      seen,
+      "the reader sees this value reordered: without dir=ltr the unit is laid out before the number",
+    ).toBe(written);
+  });
+}
