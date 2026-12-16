@@ -15,6 +15,7 @@ import { sku } from "@/features/catalog/catalogApi";
 import { undeclaredKeys } from "./undeclaredKeys";
 import { adminOrder, adminOrderDetail } from "@/features/orders/ordersApi";
 import { skuStock } from "@/features/stock/stockApi";
+import { paginated } from "@/core/api/client";
 
 /**
  * The seeded half of the read inventory: the reads whose body only exists once the database holds rows.
@@ -92,10 +93,37 @@ it(
   decode("delivery_coverage", deliveryCoverage),
 );
 
-it(
-  "decodes every stock body the seeded server sends",
-  decode("stock", skuStock),
-);
+/**
+ * Both stock pages, whole bodies, because the envelope is what a consumer branches on.
+ *
+ * `availableBySku()` pages this endpoint and stops on `pagination.has_more`, so the shape that matters is not the row
+ * but the pair of answers: page 1 must say there is more and page 2 must say there is not. The fixture is two recorded
+ * answers from the seeded server, and `paginated(skuStock)` is the schema the panel itself uses, so this fails if the
+ * envelope's keys move, if `has_more` stops agreeing with `current_page < last_page`, or if a page stops decoding.
+ * A fixture that only recorded `false` would bless a read that answered `false` while a second page existed. #287
+ */
+it("decodes both stock pages the seeded server sends, envelope and all", () => {
+  const pages = inventory.stock;
+  expect(pages.length, "the stock shape is two pages").toBe(2);
+
+  const parsed = pages.map((body) => paginated(skuStock).safeParse(body));
+  for (const [index, result] of parsed.entries())
+    expect(
+      result.success,
+      `stock page ${index + 1} is one the panel cannot decode: ${JSON.stringify(
+        result.success ? [] : result.error.issues,
+      )}`,
+    ).toBe(true);
+
+  const pagination = parsed.map((result) =>
+    result.success ? result.data.pagination : null,
+  );
+  expect(pagination[0]?.has_more, "page 1 must say there is more").toBe(true);
+  expect(pagination[1]?.has_more, "the last page must say there is not").toBe(
+    false,
+  );
+  expect(pagination[0]?.total).toBe(pagination[1]?.total);
+});
 
 it(
   "decodes every admin_orders body the seeded server sends",

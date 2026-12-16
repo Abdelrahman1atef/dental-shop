@@ -134,9 +134,18 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
             // `search` narrows the page to these two SKUs, so the fixture does not depend on what else the database
             // holds, and `per_page` keeps the page from changing shape if the default ever moves.
             $this->owner();
-            $stock = $this->exchange('GET', self::BASE.'/inventory/stock?search=READINV&per_page=10')
-                ->assertOk()->json('data');
-            self::assertIsArray($stock, 'The stock read did not answer the data array this shape is.');
+            // Both pages, whole bodies rather than the `data` array, because the envelope is what a consumer branches
+            // on: `availableBySku()` pages this endpoint and stops on `has_more`, so a fixture that only ever recorded
+            // `has_more: false` would stay green under a read that answered `false` while a second page existed - a
+            // wrong number on the catalogue, not a decode failure (#287). `per_page=1` over the two rows above gives a
+            // first page that must say `has_more: true` with `total: 2`, and a second that must say `false`.
+            $stock = [];
+            foreach ([1, 2] as $page) {
+                $stock[] = $this->exchange(
+                    'GET',
+                    self::BASE.'/inventory/stock?search=READINV&per_page=1&page='.$page,
+                )->assertOk()->json();
+            }
 
             // The orders read is the only shape whose body carries database ids: `id`, `items[].sku_id`,
             // `reservations[].id`, `reservations[].order_line_id` and `pick.id` are all generated keys. So every row
