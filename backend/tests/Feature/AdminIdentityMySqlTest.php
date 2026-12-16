@@ -876,6 +876,11 @@ final class AdminIdentityMySqlTest extends MySqlSuiteTestCase
         $this->assertDatabaseCount('admin_owner_bootstrap', 0);
         $service->bootstrap('synthetic-owner', 'Synthetic Owner', self::PASSWORD);
         $this->expectException(HttpException::class);
+        // The refusal is read by an operator who then runs the command it names. `identity:reset-owner` opens with
+        // `ensureSynthetic()`, so on a deployment the advice as it stood sent them to a second refusal; the sentence
+        // has to say which environment it is good in. #254
+        $this->expectExceptionMessage(
+            'An owner already exists; use identity:reset-owner in the synthetic environment to replace it.');
         $service->bootstrap('synthetic-duplicate', 'Synthetic Duplicate', self::PASSWORD);
     }
 
