@@ -269,6 +269,20 @@ const declarations = (() => {
   return byFile;
 })();
 
+/**
+ * Whether a declaration's own text contains a strict object, with comments removed first.
+ *
+ * The closure walk follows identifiers, and an inline `z.strictObject({...})` has no identifier to follow, so the form
+ * this codebase actually writes was invisible to it. Comments come out first because a comment naming
+ * `z.strictObject(` is prose, not a schema, and a naive scan would go red on it.
+ */
+function strictInline(text: string): boolean {
+  const code = text
+    .replace(/\/\*[\s\S]*?\*\//g, " ")
+    .replace(/(^|[^:])\/\/[^\n]*/g, "$1");
+  return /z\s*\.\s*strictObject\s*\(/.test(code);
+}
+
 /** Whether a schema expression refuses a key it does not declare, following a derivation back to its base. */
 function strict(file: string, expression: string, depth = 0): boolean {
   const text = expression.replace(/\s+/g, "");
@@ -299,7 +313,7 @@ function strictInside(
     const base = declarations.get(file)?.get(name);
     if (base === undefined) continue;
     seen.add(name);
-    if (strict(file, base.text)) found.push(name);
+    if (strict(file, base.text) || strictInline(base.text)) found.push(name);
     else found.push(...strictInside(file, base, seen));
   }
   return found;
@@ -331,7 +345,12 @@ it("no read decodes a shape with a strict object anywhere inside it", () => {
     .flatMap((shape) => {
       const declared = declarations.get(shape.file)?.get(shape.identifier);
       if (declared === undefined) return [];
-      return strictInside(shape.file, declared).map(
+      // The read's own text is checked too: an inline strict object in the schema the read decodes with has no
+      // identifier for the closure to follow.
+      const inline = strictInline(declared.text)
+        ? ["an inline strict object"]
+        : [];
+      return [...inline, ...strictInside(shape.file, declared)].map(
         (name) => `${siteKey(shape)} reaches ${name}`,
       );
     })
