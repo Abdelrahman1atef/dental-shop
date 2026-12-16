@@ -538,8 +538,8 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
       {label}
     </button>
   );
-  // #286 candidate A, rendered on an evidence branch that never merges: sign out takes the secondary outline and
-  // request-verification keeps the fill, so the shell has one primary and it is the action that moves the session on.
+  // #286 candidate B, rendered on an evidence branch that never merges: sign out is a quiet text action and
+  // request-verification keeps the fill, so the shell carries no button weight for logging out at all.
   const action = (
     label: string,
     perform: Operation,
@@ -843,7 +843,7 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
                 };
               },
               true,
-              "admin-button-secondary",
+              "justify-self-start text-sm underline",
             )}
             {["enrollment_required", "recovery_enrollment"].includes(
               session.stage,
