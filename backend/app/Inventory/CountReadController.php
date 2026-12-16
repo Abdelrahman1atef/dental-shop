@@ -74,7 +74,7 @@ final class CountReadController
         $this->readBoundary($request);
         $input = $this->filters($request,
             ['status', 'count_line_id', 'sort_by', 'sort_direction', 'page', 'per_page'],
-            ['status' => ['pending', 'approved', 'rejected', 'posted', 'disputed'], 'sort_by' => ['id']]);
+            ['status' => ['pending', 'rejected', 'posted', 'disputed'], 'sort_by' => ['id']]);
 
         return DB::transaction(function () use ($request, $input): Response {
             $this->authorization->authorize($request, 'F06-API-016', self::COUNT_READ);
