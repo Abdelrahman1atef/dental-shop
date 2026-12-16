@@ -661,14 +661,6 @@ textarea:focus-visible {
   gap: 1rem;
   min-width: 0;
 }
-.shop-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 1rem;
-  margin: 1rem 0 0;
-  padding: 0;
-  list-style: none;
-}
 .shop-card {
   display: flex;
   flex-direction: column;
@@ -677,17 +669,6 @@ textarea:focus-visible {
   border: 1px solid var(--ui-border);
   border-radius: var(--radius-card);
   background: var(--ui-surface);
-}
-.shop-card-pack {
-  margin: 0;
-  color: var(--ui-muted);
-  font: var(--text-meta) var(--font-stack);
-}
-.shop-card-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
 }
 .shop-brand-chip {
   display: inline-block;
@@ -735,30 +716,6 @@ textarea:focus-visible {
 .shop-badge-unavailable {
   background: #f4f0ea;
   color: var(--color-warning);
-}
-.shop-card-name {
-  margin: 0;
-  font: var(--text-card) var(--font-stack);
-}
-.shop-card-name a {
-  color: var(--ui-ink);
-  text-decoration: none;
-}
-.shop-card-name a:hover {
-  color: var(--ui-primary);
-  text-decoration: underline;
-}
-.shop-card-price {
-  margin: 0.2rem 0 0.4rem;
-  color: var(--ui-ink);
-  font: var(--text-price) var(--font-stack);
-}
-.shop-card-action {
-  width: 100%;
-  min-height: 42px;
-  margin-top: auto;
-  font-size: 0.9rem;
-  text-decoration: none;
 }
 .shop-empty {
   padding: 2rem 1rem;
@@ -898,15 +855,11 @@ textarea:focus-visible {
   letter-spacing: 0.08em;
 }
 .shop-product-main,
-.shop-card-image,
 .shop-product-images img {
   display: block;
   width: 100%;
   height: auto;
   border-radius: var(--radius-media);
-}
-.shop-card-image {
-  margin-bottom: 0.6rem;
 }
 .shop-product-images {
   display: flex;
@@ -1108,16 +1061,6 @@ textarea:focus-visible {
   }
 }
 @media (max-width: 560px) {
-  .shop-grid {
-    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-    gap: 0.75rem;
-  }
-  .shop-card-name {
-    font-size: 0.92rem;
-  }
-  .shop-card-price {
-    font-size: 0.98rem;
-  }
   .shop-paging {
     flex-wrap: wrap;
   }
@@ -1196,15 +1139,6 @@ textarea:focus-visible {
   align-items: baseline;
   justify-content: space-between;
   gap: 1rem;
-}
-.shop-card-price {
-  margin: 0;
-  font-weight: 800;
-}
-.shop-card-action {
-  text-decoration: none;
-  text-align: center;
-  margin-top: 0.15rem;
 }
 @media (max-width: 900px) {
   .shop-hero {

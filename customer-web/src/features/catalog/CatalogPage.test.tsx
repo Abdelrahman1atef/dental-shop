@@ -640,9 +640,7 @@ it("prints the pack a single SKU comes in, not the packs of a group", async () =
   await screen.findByText("Composite syringe");
 
   const card = screen.getByText("Composite syringe").closest("li");
-  expect(card?.querySelector(".shop-card-pack")?.textContent).toBe(
-    "box of 100",
-  );
+  expect(card?.querySelector(".pack")?.textContent).toBe("box of 100");
 });
 
 it("prints every pack a group comes in rather than one variant's", async () => {
@@ -662,7 +660,7 @@ it("prints every pack a group comes in rather than one variant's", async () => {
 
   const card = screen.getByText("Nitrile gloves").closest("li");
   // One variant's pack would speak for the whole group, which it does not.
-  expect(card?.querySelector(".shop-card-pack")?.textContent).toBe(
+  expect(card?.querySelector(".pack")?.textContent).toBe(
     "box of 100 · box of 200",
   );
 });

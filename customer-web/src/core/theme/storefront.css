@@ -208,13 +208,19 @@
 }
 
 /* ---- the promise band ---- */
+/* The band holds one to six promises, because the owner stores them and can add or remove
+   one at any time. A fixed three-column grid leaves an orphan card the moment the count is not
+   three; a wrapping row with a three-up basis fills every row instead: one item takes the width,
+   two share it, four give three and a stretched fourth, six give two rows of three. */
 .band {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--s4);
   margin-top: var(--s8);
 }
 .band .item {
+  flex: 1 1 calc((100% - 2 * var(--s4)) / 3);
+  min-width: 220px;
   display: flex;
   gap: var(--s3);
   align-items: flex-start;
@@ -330,6 +336,23 @@
   display: none;
 }
 
+/* The card's own furniture: a status pill sits at the start of its line rather than stretching,
+   and the price never breaks inside a number while the struck price and the sale badge are
+   allowed to wrap under it. */
+.pcard .body > .badge {
+  align-self: flex-start;
+}
+.pcard .price {
+  flex-wrap: wrap;
+  row-gap: var(--gap-nano);
+}
+.pcard .price .now {
+  white-space: nowrap;
+}
+.pcard .foot .btn {
+  flex: none;
+}
+
 /* ---- one page column on a phone ---- */
 @media (max-width: 1100px) {
   .hero {
@@ -373,8 +396,8 @@
     width: var(--w-icon-btn);
     height: var(--w-icon-btn);
   }
-  .band {
-    grid-template-columns: 1fr;
+  .band .item {
+    flex-basis: 100%;
   }
   .grid-4 {
     grid-template-columns: 1fr 1fr;
