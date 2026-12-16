@@ -16,7 +16,7 @@ import {
   po,
   poList,
 } from "@/features/purchasing/purchaseOrderApi";
-import { undeclaredKeys } from "./undeclaredKeys";
+import { undeclaredKeys, widenEverywhere } from "./undeclaredKeys";
 
 /**
  * Every read body the server can send is a body some panel already decodes.
@@ -155,7 +155,9 @@ it(
 it("accepts a key the shape does not declare, and names it in the walk", () => {
   for (const [shape, schema] of pinned) {
     const body = inventory[shape][0] as Record<string, unknown>;
-    const widened = { ...body, added_by_the_server: 1 };
+    // Every object in the body gets the key, not only the root: a strict object nested inside a tolerant read is
+    // invisible to a root-only widening, and it takes the screen down the same way (#344).
+    const widened = widenEverywhere(body) as Record<string, unknown>;
     expect(
       schema.safeParse(widened).success,
       `${shape} refuses a key it does not declare, so one server addition takes the screen down`,

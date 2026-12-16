@@ -326,3 +326,17 @@ export const unpinnedBaseline = [
  * pinned refusal case in `adminCommandInventory.test.ts`, not a read.
  */
 export const strictReadBaseline: Array<{ key: string; reason: string }> = [];
+
+/**
+ * The strict objects a read is allowed to reach, and why. Empty, and it may only stay empty.
+ *
+ * #344: `strictReadBaseline` classifies the expression a read decodes with, so a strict object nested inside a
+ * tolerant parent was invisible to the gate, the walk and the asymmetry case - the #290 failure one level down.
+ * `adminReadCoverage.test.ts` now walks the closure of every read's schema and this is the list it compares against.
+ *
+ * A read that reaches a strict object is a dead screen waiting for the next server addition, so an entry here is not
+ * a permit for a read: it is a named exception somebody had to write down. The one candidate is the write-answer kind
+ * `catalogPrice` decodes, which is strict on purpose with its own pinned refusal case in `adminCommandInventory.test.ts`
+ * and is not a read at all - it is not in this list because no read reaches it.
+ */
+export const strictChildExemptions: Array<{ key: string; reason: string }> = [];

@@ -12,7 +12,7 @@ import { landedCost } from "@/features/landedCosts/landedCostsApi";
 import { pick, pickDetail } from "@/features/picking/pickingApi";
 import { bundle } from "@/features/bundles/bundlesApi";
 import { sku } from "@/features/catalog/catalogApi";
-import { undeclaredKeys } from "./undeclaredKeys";
+import { undeclaredKeys, widenEverywhere } from "./undeclaredKeys";
 import { adminOrder, adminOrderDetail } from "@/features/orders/ordersApi";
 import { skuStock } from "@/features/stock/stockApi";
 import { paginated } from "@/core/api/client";
@@ -311,7 +311,9 @@ it("refuses to walk a shape it does not handle instead of reporting it clean", (
 it("accepts a key the shape does not declare, and names it in the walk", () => {
   for (const [shape, schema] of pinned) {
     const body = inventory[shape][0] as Record<string, unknown>;
-    const widened = { ...body, added_by_the_server: 1 };
+    // Every object in the body gets the key, not only the root: a strict object nested inside a tolerant read is
+    // invisible to a root-only widening, and it takes the screen down the same way (#344).
+    const widened = widenEverywhere(body) as Record<string, unknown>;
     expect(
       schema.safeParse(widened).success,
       `${shape} refuses a key it does not declare, so one server addition takes the screen down`,
