@@ -144,10 +144,20 @@ async function stub(page: Page): Promise<void> {
  *
  * Whitespace is dropped from both sides of the comparison for the same reason: a wrap replaces a space with a line
  * break, and the order of the letters is the fact under test.
+ *
+ * The line count is returned because the guard needs the value on **one** line to see the reordering at all: once the
+ * unit sits on its own line, reading top to bottom gives the written order and a value with no `dir` measures as
+ * correct - the guard would go green on the defect it exists for, and stay green. So the caller asserts one line, and
+ * the failure says to widen the fixture rather than to drop the assertion.
+ *
+ * Which way this helper fails, measured rather than assumed: when the tolerance is too small for the line spacing the
+ * two lines are not merged, their centres fall together and the measured string comes out interleaved - `18E5G.0P0`
+ * for this value - which fails loudly. A grouping that is too tight gives a red on a correct page; it never gives a
+ * green on a broken one. That is the direction worth having.
  */
 async function seenOrder(
   target: Locator,
-): Promise<{ written: string; seen: string }> {
+): Promise<{ written: string; seen: string; lines: number }> {
   return target.evaluate((element) => {
     const written = (element.textContent ?? "").replace(/\s+/g, "");
     const fontSize =
@@ -193,7 +203,7 @@ async function seenOrder(
       )
       .join("")
       .replace(/\s+/g, "");
-    return { written, seen };
+    return { written, seen, lines: lines.length };
   });
 }
 
