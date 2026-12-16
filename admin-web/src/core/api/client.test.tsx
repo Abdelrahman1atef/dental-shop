@@ -244,6 +244,17 @@ it("reads a failure body out of every shape the transport hands back", async () 
       },
     }),
   ).toBeNull();
+  // The last step's own catch: a stream is the one shape that reaches `Response` and can still fail while it is being
+  // read, and this is the only test that executes that line.
+  expect(
+    await readFailureBody(
+      new ReadableStream({
+        start(controller) {
+          controller.error(new Error("the stream failed before it was read"));
+        },
+      }),
+    ),
+  ).toBeNull();
 });
 
 it("keeps the server's own code when a binary read fails with a body it can read", async () => {
