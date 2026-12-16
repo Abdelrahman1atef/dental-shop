@@ -480,15 +480,30 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
                 'sku_id' => 730401, 'document_id' => 730311, 'approval_state' => 'pending',
                 'reviewed_by' => null, 'reviewed_at' => null]);
 
+            // Two option axes, inserted with the sort order opposite to their insertion, so `option_values` is
+            // populated in both bodies and its order is the read's (`sort_order`, then `option_code`, then `id`).
+            // `sku_option_values` is keyed by `sku_id` alone, so this is two inserts and no product group, lot,
+            // receipt or price is involved.
+            DB::table('sku_option_values')->insert(['id' => 730501, 'created_at' => $at, 'updated_at' => $at,
+                'sku_id' => 730401, 'option_code' => 'size', 'option_name_ar' => 'المقاس', 'option_name_en' => 'Size',
+                'value_ar' => 'وسط', 'value_en' => 'Medium', 'sort_order' => 2, 'version' => 1]);
+            DB::table('sku_option_values')->insert(['id' => 730502, 'created_at' => $at, 'updated_at' => $at,
+                'sku_id' => 730401, 'option_code' => 'shade', 'option_name_ar' => 'اللون', 'option_name_en' => 'Shade',
+                'value_ar' => 'A2', 'value_en' => 'A2', 'sort_order' => 1, 'version' => 1]);
+
             // The same URL, twice, with different grants. The operation code is the permission for this controller:
             // `read()` calls `currentOwnerPermission($user, $operation)`. The full body needs F02-API-026 for the media
             // and F14-API-023 for the documents, and `cost_basis` needs BOTH PERM-F02-CATALOG-PRICE and F02-API-031.
             $this->staff(['PERM-10', 'F02-API-012', 'F02-API-026', 'F14-API-023', 'PERM-F02-CATALOG-PRICE', 'F02-API-031']);
+            // `data` on a single resource is an associative array, so `assertIsArray` cannot tell this body from a list:
+            // the check is a key the object must carry, and its message says what it actually tests.
             $skuFull = $this->exchange('GET', self::BASE.'/skus/01JQZ8N4R2SKV000000000000S')->assertOk()->json('data');
-            self::assertIsArray($skuFull, 'The SKU detail did not answer the object this shape is.');
+            self::assertSame('01JQZ8N4R2SKV000000000000S', $skuFull['id'] ?? null,
+                'The SKU detail did not answer the SKU it was asked for.');
             $this->staff(['PERM-10', 'F02-API-012']);
             $skuNarrow = $this->exchange('GET', self::BASE.'/skus/01JQZ8N4R2SKV000000000000S')->assertOk()->json('data');
-            self::assertIsArray($skuNarrow, 'The narrow SKU detail did not answer the object this shape is.');
+            self::assertSame('01JQZ8N4R2SKV000000000000S', $skuNarrow['id'] ?? null,
+                'The narrow SKU detail did not answer the SKU it was asked for.');
 
             $inventory = [
                 'tax_setting' => [TaxSettingProjection::row($tax)],
