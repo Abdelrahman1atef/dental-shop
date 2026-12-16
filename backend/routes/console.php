@@ -4,6 +4,7 @@ use App\Catalog\PreviewCatalog;
 use App\Identity\AdminIdentity;
 use App\Identity\IdentityRetention;
 use App\Orders\ExpiredHoldRelease;
+use App\Picking\PreviewPick;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
@@ -180,6 +181,24 @@ Artisan::command('catalog:seed-preview', function (PreviewCatalog $catalog): int
 
     return 0;
 })->purpose('Seed the synthetic preview catalogue so a signed-in owner sees a shop');
+
+Artisan::command('picking:seed-preview', function (PreviewPick $pick): int {
+    // The same guard as the catalogue seed, and the reason the capture job can run this at all: it writes a demo
+    // order, and it refuses anywhere but the isolated synthetic database.
+    try {
+        $result = $pick->seed();
+    } catch (Throwable $error) {
+        $this->error($error->getMessage().' Nothing was committed.');
+
+        return 1;
+    }
+    $this->info($result['created']
+        ? sprintf('Seeded a confirmed order (#%s) with its holds and pick #%s.', $result['order_id'], $result['pick_id'])
+        : sprintf('The preview pick is already seeded: order #%s, pick #%s.', $result['order_id'],
+            $result['pick_id'] ?? 'none'));
+
+    return 0;
+})->purpose('Seed one confirmed order with its holds and a started pick, so the picking screen has a pick to show');
 
 Artisan::command('orders:release-expired-holds', function (ExpiredHoldRelease $release): int {
     // The three conditions are in ExpiredHoldRelease, and they are the reason this is not a clock: a claim waiting for

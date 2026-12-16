@@ -25,9 +25,9 @@ test("the picking screen renders, at both widths", async ({ page }) => {
 
   // The read landed. The panel's own chain is `failed ? null : rows === null ? "Loading…" : rows.length === 0 ?
   // sentence : list`, and `failed` is tested first - so a failed read renders neither the sentence nor a row, and this
-  // either/or accepts exactly the two states that require a server answer. This stack seeds a catalogue and an owner
-  // but no orders, so the sentence is the one it should show; a row would mean the seed grew a pick, not that the
-  // screen broke.
+  // either/or accepts exactly the two states that require a server answer. This capture runs before the job seeds
+  // the pick (see the workflow), so the sentence is the state it should find; a row here would mean the stack
+  // already held a pick, and the populated frame's test below would then be photographing the wrong screen.
   //
   // The listitem half can only be a pick today: `AdminNav` renders `NavLink` with no `<li>`, and the panel's other two
   // lists live inside a selected pick, which this test never opens. If a future panel puts a list above the pick list,
@@ -41,4 +41,58 @@ test("the picking screen renders, at both widths", async ({ page }) => {
   // Named for the state, not the screen: this is the empty state, and a frame called "the picking screen" would
   // claim more than it shows. The populated capture is its own issue.
   await capture(page, "admin-picking-empty");
+});
+
+/**
+ * The half the daily work happens in (#271): the list with a pick on it, and the detail view behind `Open` - the
+ * units the pick took off the shelf, the state it is in, and the controls a pause turns on.
+ *
+ * This one runs after `picking:seed-preview` has written a confirmed cash order and started its pick, so the row and
+ * the detail are the API's own answer about that order rather than a stub's. The assertions name what the seed
+ * guarantees and nothing more: a pick row exists, opening it renders the pick, and its unit list has the two lines
+ * the seed's order carries. Everything else on the screen is the panel's business, and `picking.spec.ts` already
+ * drives its commands.
+ */
+test("the picking screen renders a pick and its units, at both widths", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto("/picking");
+
+  await expect(
+    page.getByRole("heading", { name: /^Picking$|^التجهيز$/ }),
+  ).toBeVisible();
+
+  // The seeded pick is the only one this stack has, so the first row is it. A row is a `listitem`; the empty-state
+  // sentence this screen shows without a seed is the thing that must not be here.
+  const row = page.getByRole("listitem").first();
+  await expect(row).toBeVisible();
+  await expect(
+    page.getByText(/Nothing has been picked yet|لم يبدأ تجهيز أي طلب بعد/),
+  ).toHaveCount(0);
+
+  await row.getByRole("button", { name: /Open|فتح/ }).click();
+
+  // The detail's own heading is "Pick #<id>", which is not the screen's "Picking" heading above it.
+  await expect(
+    page.getByRole("heading", { name: /^(Pick|التجهيز)\s*#\d+/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /^Units$|^الوحدات$/ }),
+  ).toBeVisible();
+
+  // One row in the pick list, then the detail's two unit lines: the seed's order carries two quantities.
+  await expect(page.getByRole("listitem")).toHaveCount(3);
+
+  // The seeded SKUs are untracked, so every unit line says it has no lot. That sentence is the read telling the
+  // truth about the seed rather than a line the panel drew from nothing.
+  await expect(page.getByText(/no lot|بدون تشغيلة/).first()).toBeVisible();
+
+  // The commands a pause turns on, offered because this pick is being picked and the owner's grant carries them.
+  await expect(
+    page.getByRole("button", { name: /Record a problem|سجّل مشكلة/ }).first(),
+  ).toBeVisible();
+
+  // Named for what it shows: the pick and its units, not "the picking screen", which the empty frame already is.
+  await capture(page, "admin-picking-detail");
 });
