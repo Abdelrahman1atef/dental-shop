@@ -833,7 +833,7 @@ final class AdminIdentity
             // unattended run a blank line where the operator needed to know the command to use next.
             abort_if(DB::table('admin_owner_bootstrap')->exists()
                 || DB::table('admin_roles')->where('code', 'owner')->exists(),
-                409, 'An owner already exists; use identity:reset-owner to replace it.');
+                409, 'An owner already exists; use identity:reset-owner in the synthetic environment to replace it.');
             $timestamps = ['created_at' => now(), 'updated_at' => now()];
             $id = DB::table('admin_users')->insertGetId($timestamps + [
                 'username' => $username, 'display_name' => $name, 'status' => 'active', 'password_hash' => $hash,
