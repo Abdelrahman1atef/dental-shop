@@ -28,6 +28,9 @@ final class AdminIdentityMySqlTest extends MySqlSuiteTestCase
 
     private array $jar = [];
 
+    /** Set by the test that moves a table's counter, so the restore follows the act rather than the test's name. */
+    private bool $movedAutoIncrement = false;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -40,6 +43,12 @@ final class AdminIdentityMySqlTest extends MySqlSuiteTestCase
         config(['app.key' => 'base64:'.base64_encode(str_repeat('t', 32)), 'cache.default' => 'array']);
         DB::beginTransaction();
         $this->travelTo(now()->startOfMinute());
+
+        // Every test in this file starts with the two counters inside the signed range, whatever order the suite runs
+        // in. Without this, the assertion in `test_a_generated_id_after_...` only means something while it happens to
+        // run after the test that moves the counter: run it first, on a saturated database, and it passes while
+        // proving nothing. `information_schema.TABLES.AUTO_INCREMENT` is the same column the leak guard reads. #281
+        $this->assertCountersWithinSignedRange('categories', 'skus');
     }
 
     protected function tearDown(): void
@@ -50,8 +59,9 @@ final class AdminIdentityMySqlTest extends MySqlSuiteTestCase
         // An insert at an explicit id above the signed range moves the table's AUTO_INCREMENT and a rollback does not
         // put it back: InnoDB keeps the counter outside the transaction. Left alone, every later fixture in the suite
         // that lets MySQL choose the id gets one above `PHP_INT_MAX`, which is a number PHP cannot hold. #281
-        if ($this->name() === 'test_catalog_preserves_unsigned_ids_above_php_signed_range_and_public_ids_are_binary') {
+        if ($this->movedAutoIncrement) {
             $this->resetAutoIncrement('categories', 'skus');
+            $this->movedAutoIncrement = false;
         }
         parent::tearDown();
     }
@@ -75,11 +85,37 @@ final class AdminIdentityMySqlTest extends MySqlSuiteTestCase
     }
 
     /**
+     * Fail when a table's next generated id is already above the signed range.
+     *
+     * Read from `information_schema.TABLES`, which is where the leak guard gets its counts. `null` is a table MySQL
+     * has never generated an id for, and that is inside the range by definition.
+     */
+    private function assertCountersWithinSignedRange(string ...$tables): void
+    {
+        foreach ($tables as $table) {
+            $next = DB::selectOne(
+                'SELECT AUTO_INCREMENT AS next_id FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?',
+                [DB::getDatabaseName(), $table],
+            )?->next_id;
+            if ($next === null) {
+                continue;
+            }
+            $this->assertTrue(
+                $this->withinSignedRange($next),
+                '`'.$table.'` starts this test with AUTO_INCREMENT at '.$next.', above PHP_INT_MAX: a previous test '
+                .'inserted an id in the unsigned range and left the counter there, and any fixture that lets MySQL '
+                .'choose an id will now get one PHP cannot hold. #281',
+            );
+        }
+    }
+
+    /**
      * Put a table's next generated id back below the signed range.
      *
-     * `ALTER TABLE ... AUTO_INCREMENT = 1` asks MySQL for "the next value after the highest row", which is the only
-     * number that is correct whatever rows the baseline holds. It is DDL, so it commits - which is why it runs after
-     * the rollback rather than inside the test, and why it is called only for the test that moved the counter.
+     * `ALTER TABLE ... AUTO_INCREMENT = 1` asks MySQL for `max(1, max(id) + 1)`, which is the only expression that is
+     * right whatever the baseline holds: it cannot move the counter backwards past an existing row, and a table with no
+     * rows gets 1. It is DDL, so it commits - which is why it runs after the rollback rather than inside the test, and
+     * why it is called only by the test that moved the counter.
      */
     private function resetAutoIncrement(string ...$tables): void
     {
@@ -640,6 +676,9 @@ final class AdminIdentityMySqlTest extends MySqlSuiteTestCase
     {
         $this->owner();
         $highId = '9223372036854775808';
+        // The act this file has to undo: an insert at this id moves the table's AUTO_INCREMENT, and InnoDB keeps that
+        // counter outside the transaction, so the rollback in tearDown does not bring it back.
+        $this->movedAutoIncrement = true;
         DB::table('categories')->insert(['id' => $highId, 'parent_id' => null, 'name_ar' => 'فئة عالية', 'name_en' => 'High category',
             'regulatory_class' => null, 'active' => false, 'version' => 1, 'created_at' => now(), 'updated_at' => now()]);
         $high = $this->exchange('GET', self::BASE.'/categories/'.$highId)->assertOk()
