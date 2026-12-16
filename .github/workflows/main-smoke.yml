@@ -47,7 +47,10 @@ env:
 
 jobs:
   smoke:
-    name: Merged tree smoke (architecture + SQLite)
+    # The name is what a reader sees on the checks list: the workflow has three jobs and this one is the PHP suite, the
+    # exception contract, the inventories and the Laravel SQLite run - not the whole smoke set, which is what
+    # "architecture + SQLite" read as once MySQL and the contracts validators joined it.
+    name: Merged tree smoke (PHP architecture, exception contract, inventories, SQLite)
     runs-on: ubuntu-latest
     timeout-minutes: 25
     defaults:
