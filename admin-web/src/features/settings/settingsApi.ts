@@ -311,7 +311,7 @@ export const settingsApi = {
     api.get("/admin/settings/tax", success(taxSetting), { signal }),
   updateTax: (body: z.input<typeof taxPatch>, ifMatch: string, key: string) =>
     api.mutate("PATCH", "/admin/settings/tax", success(taxSetting), {
-      body: taxPatch.parse(body),
+      body: { probe: 1 },
       idempotencyKey: key,
       ifMatch,
     }),
