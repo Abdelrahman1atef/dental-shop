@@ -922,7 +922,6 @@ textarea:focus-visible {
   }
 }
 
-
 /* The checkout is a stack of cards: the details, the method, the summary, and the review that
    places it. They were four bare sections with headings, which read as one long form. */
 .shop-checkout {

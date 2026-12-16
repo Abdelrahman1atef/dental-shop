@@ -343,10 +343,7 @@ export function CatalogPage() {
           {pagination !== null && products !== null && (
             <p className="shop-results-count">
               {category === "" ? (
-                t(
-                  `${pagination.total} products`,
-                  `${pagination.total} منتج`,
-                )
+                t(`${pagination.total} products`, `${pagination.total} منتج`)
               ) : (
                 <>
                   <b>{pagination.total}</b>{" "}

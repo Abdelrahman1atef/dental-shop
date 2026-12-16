@@ -20,8 +20,17 @@ const root = resolve(process.cwd(), "src");
  * shell.css and storefront.css now, and a reader that only opened index.css would call every one
  * of them unruled the moment a slice moved it.
  */
-const stylesheet = ["tokens", "base", "components", "shell", "storefront", "index"]
-  .map((name) => readFileSync(resolve(process.cwd(), `src/core/theme/${name}.css`), "utf8"))
+const stylesheet = [
+  "tokens",
+  "base",
+  "components",
+  "shell",
+  "storefront",
+  "index",
+]
+  .map((name) =>
+    readFileSync(resolve(process.cwd(), `src/core/theme/${name}.css`), "utf8"),
+  )
   .join("\n");
 
 const defined = new Set(
