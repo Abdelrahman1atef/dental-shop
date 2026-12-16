@@ -82,12 +82,15 @@ function classesIn(text: string): string[] {
  *
  * It also covers the three `button-*` families the class test above cannot see, because that one only looks at
  * `admin-` names - and it is why `admin-button-primary` is deleted rather than given a rule: a fourth variant is a
- * design decision, not something a call site gets to invent.
+ * design decision, not something a call site gets to invent. One fourth variant has since been decided, by the owner,
+ * in #286: `admin-button-quiet` for logging out, which is not the screen's act. It is in the list below with a rule in
+ * the stylesheet, and a call site still cannot invent one.
  */
 const BUTTON_VARIANTS = [
   "admin-button",
   "admin-button-secondary",
   "admin-table-action",
+  "admin-button-quiet",
 ];
 
 /** The whole opening tag, so a multi-line element is read once rather than per line. */
@@ -116,7 +119,7 @@ function buttonTags(text: string): string[] {
   return tags;
 }
 
-it("gives every button one of the three variants", () => {
+it("gives every button one of the four variants", () => {
   const unclassed: string[] = [];
   for (const path of sources(root)) {
     const text = readFileSync(path, "utf8");
@@ -135,7 +138,7 @@ it("gives every button one of the three variants", () => {
 
   expect(
     unclassed,
-    "these buttons carry no admin-button, admin-button-secondary or admin-table-action, so preflight draws them as bare text",
+    "these buttons carry no admin-button, admin-button-secondary, admin-table-action or admin-button-quiet, so preflight draws them as bare text",
   ).toEqual([]);
 });
 
