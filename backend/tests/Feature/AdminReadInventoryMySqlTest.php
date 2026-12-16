@@ -507,7 +507,10 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
             $gates = ['F02-API-026', 'F14-API-023', 'PERM-F02-CATALOG-PRICE', 'F02-API-031'];
             $codes = json_decode((string) DB::table('admin_roles')->where('code', 'owner')->value('permission_codes'),
                 true, flags: JSON_THROW_ON_ERROR);
-            self::assertSame($gates, array_values(array_intersect($codes, $gates)),
+            // Canonicalizing, because `array_intersect` keeps `$codes`' order: `assertSame` would compare the gates in
+            // the order the owner role happens to list them and fail with a message about a missing gate while all four
+            // are held.
+            self::assertEqualsCanonicalizing($gates, array_values(array_intersect($codes, $gates)),
                 'A bootstrapped owner must hold every gate this shape narrows, or the two bodies would not differ.');
             DB::table('admin_roles')->where('code', 'owner')->update([
                 'permission_codes' => json_encode(array_values(array_diff($codes, $gates)), JSON_THROW_ON_ERROR),
@@ -580,9 +583,15 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
      */
     private function signIn(string $username): void
     {
-        $secret = base64_decode(Crypt::decryptString((string) DB::table('auth_factors')
-            ->where('admin_user_id', DB::table('admin_users')->where('username', $username)->value('id'))
-            ->where('factor_type', 'totp')->value('secret_ciphertext')));
+        $userId = (string) DB::table('admin_users')->where('username', $username)->value('id');
+        // The active factor, newest first, so an account with a retired row signs in with the one that is current
+        // rather than with whichever row the database happens to return.
+        $factor = DB::table('auth_factors')->where('admin_user_id', $userId)->where('factor_type', 'totp')
+            ->where('enrollment_state', 'active')->orderByDesc('id');
+        $secret = base64_decode(Crypt::decryptString((string) (clone $factor)->value('secret_ciphertext')));
+        // A step can be accepted once. `owner()` already spent this window's step, so the row is moved back one, which
+        // is the state a sign-in in the next window would find.
+        $factor->update(['last_accepted_step' => intdiv(now()->timestamp, 30) - 1]);
         $this->cookies = [];
         $this->exchange('GET', '/sanctum/admin/csrf-cookie')->assertNoContent();
         $this->exchange('POST', self::BASE.'/auth/login', ['username' => $username, 'password' => self::PASSWORD])->assertOk();
