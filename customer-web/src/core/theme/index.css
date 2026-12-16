@@ -2,6 +2,7 @@
 @import "./tokens.css";
 @import "./base.css";
 @import "./components.css";
+@import "./shell.css";
 
 :root {
   /*
@@ -170,13 +171,6 @@ textarea:focus-visible {
   color: var(--ui-brand-navy);
   font-size: 1.05rem;
 }
-.shop-footer-brand .brand-fallback {
-  color: var(--ui-on-brand);
-}
-.shop-footer-brand {
-  display: flex;
-  align-items: center;
-}
 @media (max-width: 360px) {
   .brand-logo-full {
     max-height: 32px;
@@ -187,7 +181,9 @@ textarea:focus-visible {
   }
 }
 .language-control {
-  min-height: 48px;
+  /* kept for the auth frame (App.tsx); the frame itself moves to the shell vocabulary in the
+     orders and account slice, so this rule outlives this slice on purpose */
+  min-height: var(--h-rail);
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--ui-control-border);
   border-radius: var(--radius-field);
@@ -390,114 +386,11 @@ textarea:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
-
-/* ---- Storefront: the public catalogue and the product page ---- */
-.shop-shell {
-  display: flex;
-  min-height: 100vh;
-  flex-direction: column;
-  background: var(--ui-background);
-}
-/* The utility bar: the owner's notice, his phone and his hours, on every screen. */
-.shop-topbar {
-  background: var(--ui-ink);
-  color: #d9e4e7;
-  font-size: 0.78rem;
-}
-.shop-topbar-inner,
-.shop-header-inner,
-.shop-depts {
-  width: min(100%, 1240px);
-  margin-inline: auto;
-  padding-inline: clamp(1rem, 3vw, 2rem);
-}
-.shop-topbar-inner {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  padding-block: 0.35rem;
-  flex-wrap: wrap;
-}
-.shop-topbar-contact {
-  display: flex;
-  gap: 0.9rem;
-}
-.shop-header {
-  border-bottom: 1px solid var(--ui-border);
-  background: var(--ui-surface);
-}
-.shop-header-inner {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 1.25rem;
-  padding-block: 0.85rem;
-}
-.shop-search {
-  display: flex;
-  gap: 0.5rem;
-  min-width: 0;
-}
-.shop-search input {
-  flex: 1;
-  min-width: 0;
-}
-.shop-depts {
-  display: flex;
-  gap: 0.35rem;
-  overflow-x: auto;
-  padding-bottom: 0.35rem;
-}
-.shop-depts a {
-  white-space: nowrap;
-  padding: 0.4rem 0.7rem;
-  border-radius: var(--radius-field);
-  color: var(--ui-secondary);
-  text-decoration: none;
-  font-size: 0.86rem;
-}
-.shop-depts a:hover {
-  background: var(--ui-primary-soft);
-  color: var(--ui-primary);
-  font-weight: 600;
-}
-@media (max-width: 900px) {
-  /* minmax(0, 1fr), not auto: an auto column takes the tools row's max-content, and
-     at 390 that is 375px, so the whole header grew to 524 and the page scrolled
-     sideways. The first column has to be allowed to shrink. */
-  .shop-header-inner {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .shop-search {
-    grid-column: 1 / -1;
-    order: 3;
-  }
-}
 @media (max-width: 560px) {
-  /* One column: brand, then the tools, then the search. The tools wrap rather than
-     pushing the page wider than the phone. */
-  .shop-header-inner {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .shop-header-tools {
     flex-wrap: wrap;
     justify-content: flex-end;
   }
-  .shop-brand-line {
-    display: none;
-  }
-}
-.shop-brand {
-  min-width: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.75rem;
-  color: var(--ui-ink);
-  text-decoration: none;
-}
-.shop-brand strong {
-  display: block;
-  font-size: 1.05rem;
 }
 .shop-header-tools {
   display: flex;
@@ -508,87 +401,6 @@ textarea:focus-visible {
   margin: 0.6rem 0 0;
   color: var(--ui-muted);
   font-size: 0.78rem;
-}
-.shop-brand-line {
-  display: block;
-  color: var(--ui-muted);
-  font-size: 0.78rem;
-}
-.shop-main {
-  width: min(100%, 1240px);
-  flex: 1;
-  margin-inline: auto;
-  padding: clamp(1.25rem, 3vw, 2.5rem) clamp(1rem, 3vw, 2rem) 3rem;
-}
-/*
- * The band the direction draws: navy, with the lockup in its knockout artwork on it. The
- * artwork is white, so a light footer left it invisible; the surface was the wrong one,
- * not the picture.
- */
-.shop-footer {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1.25rem;
-  padding: 1.5rem clamp(1rem, 4vw, 3.5rem);
-  border-top: 1px solid var(--ui-on-brand-rule);
-  background: var(--ui-brand-navy);
-  color: var(--ui-on-brand-muted);
-  font-size: 0.82rem;
-}
-@media (min-width: 640px) {
-  .shop-footer {
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-    align-items: start;
-  }
-  .shop-footer-legal {
-    grid-column: 1 / -1;
-  }
-}
-/* The two columns are routes that exist, laid out side by side on a phone as the prototype has
-   them, and stacked inside each column so a long speciality name wraps rather than clips. */
-.shop-footer-cols {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.25rem;
-}
-.shop-footer-col {
-  display: grid;
-  gap: 0.35rem;
-  align-content: start;
-}
-.shop-footer-heading {
-  color: var(--ui-on-brand);
-  font-weight: 700;
-  font-size: 0.8rem;
-  margin-bottom: 0.15rem;
-}
-.shop-footer-col a {
-  color: var(--ui-on-brand-muted);
-  text-decoration: none;
-  overflow-wrap: anywhere;
-}
-.shop-footer-col a:hover,
-.shop-footer-col a:focus-visible {
-  color: var(--ui-on-brand);
-  text-decoration: underline;
-}
-.shop-footer-legal {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-  padding-top: 0.9rem;
-  border-top: 1px solid var(--ui-on-brand-rule);
-}
-/*
- * The address sits beside the note as its own line, and the frame renders nothing at all when
- * the shop has not given one, so this never has to style an empty element.
- */
-.shop-footer-address {
-  display: block;
-  margin-top: 0.5rem;
-  max-width: 40ch;
-  color: var(--ui-on-brand);
 }
 /*
  * The cart's lines: a picture, the name with its brand, pack and code, then the stepper and the

@@ -23,7 +23,9 @@ function sources(directory: string): string[] {
 }
 
 it("names no class the stylesheet does not style", () => {
-  const css = readFileSync(join(root, "core/theme/index.css"), "utf8");
+  const css = ["tokens", "base", "components", "shell", "index"]
+    .map((name) => readFileSync(join(root, `core/theme/${name}.css`), "utf8"))
+    .join("\n");
   const styled = new Set(
     Array.from(css.matchAll(/\.([A-Za-z0-9_-]+)/g), (match) => match[1]),
   );

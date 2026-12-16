@@ -165,7 +165,6 @@ it("adds no shop- rule whose class no screen uses", () => {
     "shop-badge-out_of_stock",
     "shop-badge-sign_in",
     "shop-badge-unavailable",
-    "shop-brand-line",
     "shop-field-search",
     "shop-quick",
     "shop-quick-added",

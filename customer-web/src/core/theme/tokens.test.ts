@@ -11,6 +11,7 @@ const read = (path: string) =>
   readFileSync(resolve(process.cwd(), path), "utf8");
 const tokens = read("src/core/theme/tokens.css");
 const app = read("src/core/theme/index.css");
+const shell = read("src/core/theme/shell.css");
 
 const declared = (css: string, property: string) =>
   [...css.matchAll(new RegExp(`${property}:\\s*([^;]+);`, "g"))].map((match) =>
@@ -118,11 +119,11 @@ it("draws the footer as the navy band, with the artwork's own surface under it",
   // The lockup in the footer is the knockout file, drawn in white. It shipped on --ui-surface,
   // which is white, so the mark was there and invisible. The band is the design and it is also
   // what makes that artwork legible, so both are asserted.
-  const block = app.slice(app.indexOf(".shop-footer {"));
+  const block = shell.slice(shell.indexOf(".sf-footer {"));
   const rule = block.slice(0, block.indexOf("}"));
 
-  expect(rule).toContain("background: var(--ui-brand-navy);");
-  expect(rule).toContain("color: var(--ui-on-brand-muted);");
+  expect(rule).toContain("background: var(--ink);");
+  expect(rule).toContain("color: var(--on-navy-muted);");
   expect(declared(app, "--ui-on-brand")).toEqual(["var(--on-navy)"]);
   expect(declared(tokens, "--on-navy")).toEqual(["#ffffff"]);
   // #c3d0e6 on #0f2a59 measures 9.02:1, well over the 4.5:1 a body label needs.
@@ -134,8 +135,8 @@ it("keeps the footer's address legible on the band", () => {
   // The address is a fact the shop typed, so it takes the brighter of the two on-brand colours.
   // At --ui-secondary it measured 1.68:1 on the navy, which is invisible text that every other
   // assertion in this file still passes.
-  const block = app.slice(app.indexOf(".shop-footer-address {"));
+  const block = shell.slice(shell.indexOf(".sf-footer .addr {"));
   const rule = block.slice(0, block.indexOf("}"));
 
-  expect(rule).toContain("color: var(--ui-on-brand);");
+  expect(rule).toContain("color: var(--on-navy);");
 });
