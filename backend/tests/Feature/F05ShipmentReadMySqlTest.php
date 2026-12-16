@@ -198,8 +198,8 @@ final class F05ShipmentReadMySqlTest extends MySqlSuiteTestCase
         // Three rows, two per page: `per_page + 1` is the smallest set that has a second page at all.
         $made = [];
         foreach ([['aramex', 'AWB-PAGE-1', '2026-12-10 09:00:00'],
-                     ['bosta', 'AWB-PAGE-2', '2026-12-11 09:00:00'],
-                     ['aramex', 'AWB-PAGE-3', '2026-12-12 09:00:00']] as [$carrier, $reference, $moment]) {
+            ['bosta', 'AWB-PAGE-2', '2026-12-11 09:00:00'],
+            ['aramex', 'AWB-PAGE-3', '2026-12-12 09:00:00']] as [$carrier, $reference, $moment]) {
             $made[] = $this->shipment($carrier, $reference, Carbon::parse($moment));
         }
 
