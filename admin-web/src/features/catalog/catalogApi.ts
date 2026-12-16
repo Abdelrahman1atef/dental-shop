@@ -6,7 +6,9 @@ const id = z
   .regex(/^[1-9][0-9]{0,19}$/)
   .refine((value) => value.length < 20 || value <= "18446744073709551615");
 const publicSkuId = z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/);
-const category = z.strictObject({
+// A read strips a key it does not declare: see "API response decoding" in STANDARDS.md. Pinned in
+// `adminReadInventory.json` before it was converted, so the shape is evidence rather than a memory (#288).
+export const category = z.object({
   id,
   parent_id: id.nullable(),
   name_ar: z.string().min(1).max(180),
@@ -29,7 +31,7 @@ const document = z.strictObject({
   approval_state: z.enum(["pending", "approved", "rejected"]),
   reviewed_at: z.iso.datetime().nullable(),
 });
-const evidence = z.strictObject({
+export const evidence = z.object({
   id,
   mime_type: z.enum(["application/pdf", "image/jpeg", "image/png"]),
   byte_size: id,

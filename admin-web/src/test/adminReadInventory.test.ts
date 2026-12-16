@@ -8,6 +8,14 @@ import {
   shipmentDetail,
   shipmentSummary,
 } from "@/features/shipments/shipmentsApi";
+import { category, evidence } from "@/features/catalog/catalogApi";
+import { role } from "@/features/identity/identityApi";
+import {
+  approval,
+  approvalDetail,
+  po,
+  poList,
+} from "@/features/purchasing/purchaseOrderApi";
 import { undeclaredKeys } from "./undeclaredKeys";
 
 /**
@@ -21,6 +29,12 @@ import { undeclaredKeys } from "./undeclaredKeys";
  * means a failure names the shape rather than a list index. The bodies are not all the happy shape: a null amount
  * that means "nobody knows what this cost", a null evidence id, a null order id and a null original name are all
  * in there, because a fixture made only of the happy shape would have passed the defects this exists to catch.
+ *
+ * The seven shapes at the end - category, evidence, role, po, po_list, approval, approval_detail - are the ones
+ * #288 found both strict and unpinned. They are pinned here first and converted to tolerant schemas second, in
+ * this change and in this order, because a conversion without a pinned body would remove the only evidence of
+ * what the shape was. The projections they needed moved out of their controllers so this file could be produced
+ * from them; see the exporter's docblock.
  */
 const inventory = JSON.parse(
   readFileSync(join(process.cwd(), "src/test/adminReadInventory.json"), "utf8"),
@@ -33,6 +47,13 @@ const covered = [
   "shipment_cost",
   "operating_expense",
   "cod_collection",
+  "category",
+  "evidence",
+  "role",
+  "po",
+  "po_list",
+  "approval",
+  "approval_detail",
 ];
 
 it("every shape in the inventory has a decoder test here", () => {
@@ -59,15 +80,41 @@ function decode(shape: string, schema: z.ZodType) {
   };
 }
 
-it("fails when a shipment body carries a key its schema does not declare", () => {
-  for (const [shape, schema] of [
-    ["shipment_summary", shipmentSummary],
-    ["shipment_detail", shipmentDetail],
-  ] as const) {
-    for (const body of inventory[shape])
+/**
+ * Every pinned shape in this half, and the schema the panel decodes it with.
+ *
+ * This is the direction `decode()` cannot see: a tolerant schema drops a key it does not declare, so a server that
+ * starts sending a field the panel never reads passes every decode above without a word. The walk asserts the
+ * other way round - that the schema declares everything the recorded body carries, at every depth - which is how
+ * #288's defect would have been caught: the storefront's `link` key was missing inside `payment_options[]`, not at
+ * the top of the body.
+ */
+const pinned: Array<[string, z.ZodType]> = [
+  ["shipment_summary", shipmentSummary],
+  ["shipment_detail", shipmentDetail],
+  ["shipment_cost", shipmentCost],
+  ["operating_expense", operatingExpense],
+  ["cod_collection", codCollection],
+  ["category", category],
+  ["evidence", evidence],
+  ["role", role],
+  ["po", po],
+  ["po_list", poList],
+  ["approval", approval],
+  ["approval_detail", approvalDetail],
+];
+
+it("no pinned body carries a key its schema does not declare, at any depth", () => {
+  for (const [shape, schema] of pinned) {
+    const bodies = inventory[shape];
+    expect(
+      bodies,
+      `${shape} is pinned here and absent from the inventory`,
+    ).toBeDefined();
+    for (const [index, body] of bodies.entries())
       expect(
         undeclaredKeys(schema, body),
-        `the server sends a key ${shape} does not declare, and the screen would drop it`,
+        `${shape} body ${index} carries a key its schema does not declare, so the panel drops it without a word`,
       ).toEqual([]);
   }
 });
@@ -95,4 +142,53 @@ it(
 it(
   "decodes every cod_collection body the server sends",
   decode("cod_collection", codCollection),
+);
+
+/**
+ * The asymmetry itself, on every pinned shape in this half: a key the schema does not declare is *stripped*, not
+ * refused, and the walk names it so CI fails instead of the screen (#288, #290).
+ *
+ * This is the assertion the seven shapes could not have passed before this change - they were `z.strictObject`, so the
+ * added key was a contract rejection and the panel in front of the owner rendered "Could not load" for a server that
+ * had only widened the contract.
+ */
+it("accepts a key the shape does not declare, and names it in the walk", () => {
+  for (const [shape, schema] of pinned) {
+    const body = inventory[shape][0] as Record<string, unknown>;
+    const widened = { ...body, added_by_the_server: 1 };
+    expect(
+      schema.safeParse(widened).success,
+      `${shape} refuses a key it does not declare, so one server addition takes the screen down`,
+    ).toBe(true);
+    expect(
+      undeclaredKeys(schema, widened),
+      `${shape} does not name the added key, so the drift would go unreported`,
+    ).toContain("added_by_the_server");
+  }
+});
+
+it(
+  "decodes every category body the server sends",
+  decode("category", category),
+);
+
+it(
+  "decodes every evidence body the server sends",
+  decode("evidence", evidence),
+);
+
+it("decodes every role body the server sends", decode("role", role));
+
+it("decodes every po body the server sends", decode("po", po));
+
+it("decodes every po_list body the server sends", decode("po_list", poList));
+
+it(
+  "decodes every approval body the server sends",
+  decode("approval", approval),
+);
+
+it(
+  "decodes every approval_detail body the server sends",
+  decode("approval_detail", approvalDetail),
 );

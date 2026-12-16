@@ -7,7 +7,10 @@ const id = z
   .refine((v) => v.length < 20 || v <= "18446744073709551615");
 const cost = z.string().regex(/^(0|[1-9][0-9]{0,11})\.[0-9]{6}$/);
 const sku = z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/);
-const line = z.strictObject({
+// A read strips a key it does not declare, and a write refuses one: see "API response decoding" in STANDARDS.md.
+// These four were strict and unpinned, the one combination that breaks a screen with no CI signal (#288); they are
+// pinned in `adminReadInventory.json` first and tolerant second, in the same change.
+export const line = z.object({
   id,
   sku_id: sku,
   ordered_qty: z.number().int().min(1).max(4294967295),
@@ -16,7 +19,7 @@ const line = z.strictObject({
   distributor_quote_id: id.nullable(),
   source_document_id: id.nullable(),
 });
-const po = z.strictObject({
+export const po = z.object({
   id,
   po_number: z.string().min(1).max(50),
   distributor_id: id,
@@ -36,8 +39,8 @@ const po = z.strictObject({
   items: z.array(line),
   commitment_evidence_id: id.nullable(),
 });
-const poList = po.omit({ commitment_evidence_id: true });
-const approval = z.strictObject({
+export const poList = po.omit({ commitment_evidence_id: true });
+export const approval = z.object({
   id,
   subject_type: z.literal("purchase_order"),
   subject_id: id,
@@ -47,7 +50,7 @@ const approval = z.strictObject({
   reason: z.string().max(500).nullable(),
   decided_at: z.iso.datetime(),
 });
-const approvalDetail = z.strictObject({
+export const approvalDetail = z.object({
   id,
   subject_type: z.literal("purchase_order"),
   subject_id: id,
