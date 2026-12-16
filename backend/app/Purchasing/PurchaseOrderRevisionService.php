@@ -102,11 +102,10 @@ final class PurchaseOrderRevisionService
             && $line->source_document_id !== null;
     }
 
+    /** The wire shape of a PO amount lives with the projection; this keeps the call sites that already use it. */
     public function cost(string $value): string
     {
-        abort_unless(preg_match('/\A([0-9]+)(?:\.([0-9]{1,6}))?\z/', $value, $matches), 503);
-
-        return $matches[1].'.'.str_pad($matches[2] ?? '', 6, '0');
+        return PurchaseOrderProjection::cost($value);
     }
 
     private function typedEvidenceHash(?string $id, string $type): ?string

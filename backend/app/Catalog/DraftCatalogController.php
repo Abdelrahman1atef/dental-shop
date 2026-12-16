@@ -912,9 +912,7 @@ final class DraftCatalogController
 
     private function category(stdClass $row): array
     {
-        return ['id' => (string) $row->id, 'parent_id' => $row->parent_id === null ? null : (string) $row->parent_id,
-            'name_ar' => $row->name_ar, 'name_en' => $row->name_en, 'regulatory_class' => $row->regulatory_class,
-            'active' => (bool) $row->active, 'version' => (int) $row->version];
+        return CategoryProjection::detail($row);
     }
 
     private function etag(string $type, stdClass $row): string

@@ -596,9 +596,7 @@ final class CatalogEvidenceController
     {
         abort_unless($row->document_type === self::EVIDENCE_TYPE, 404);
 
-        return ['id' => (string) $row->id, 'mime_type' => $row->mime_type, 'byte_size' => (string) $row->byte_size,
-            'document_type' => $row->document_type, 'original_name' => $row->original_name,
-            'created_at' => Carbon::parse($row->created_at)->toISOString()];
+        return CatalogEvidenceProjection::detail($row);
     }
 
     private function productDocument(stdClass $row, stdClass $sku): array

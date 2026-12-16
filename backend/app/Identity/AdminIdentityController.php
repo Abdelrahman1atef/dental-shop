@@ -983,9 +983,7 @@ final class AdminIdentityController
 
     private function roleProjection(stdClass $role): array
     {
-        return ['id' => (string) $role->id, 'code' => $role->code, 'name' => $role->name,
-            'permission_codes' => array_values(json_decode((string) $role->permission_codes, true, flags: JSON_THROW_ON_ERROR)),
-            'version' => (int) $role->version];
+        return RoleProjection::detail($role);
     }
 
     /**
