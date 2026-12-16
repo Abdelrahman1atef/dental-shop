@@ -540,8 +540,13 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
                     'receipt_line_id' => $lineId, 'version' => 1, 'unit_cost' => $cost, 'evidence_id' => 730010,
                     'recorded_by' => 424242, 'reason' => 'the supplier invoice for '.$code]);
             };
+            // Both lots of 730402 share one purchase-order line: `purchase_order_lines` has
+            // `purchase_order_lines_po_sku_unique` on `(purchase_order_id, sku_id)`, so a second line for the same SKU
+            // on the same order is a duplicate key rather than a second line. The cost basis joins the receipt line to
+            // the purchase-order line on the same SKU, so one line carrying two receipt lines on two lots is the shape
+            // this schema allows, and it is the shape the weighted average needs.
             $costLot(730610, 730710, '730402', 730005, 730810, 730910, 'READINV-COST-A1', 6, 1, '300.000000');
-            $costLot(730611, 730711, '730402', 730006, 730811, 730911, 'READINV-COST-A2', 5, 0, '100.000000');
+            $costLot(730611, 730711, '730402', 730005, 730811, 730911, 'READINV-COST-A2', 5, 0, '100.000000');
             $costLot(730612, 730712, '730403', 730007, 730812, 730912, 'READINV-COST-B1', 3, 0, '120.000000');
 
             // The same URL, twice, from one session, with the owner role's own code list changed in between.
