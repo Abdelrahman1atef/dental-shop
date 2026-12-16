@@ -531,7 +531,10 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
             // slice rather than doubled here. One delta is negative because the column is signed and a downward
             // correction is the ordinary case. `active_marker` is unique per count line, so one active row per line is
             // the most this schema allows and is what the three rows are.
-            DB::table('admin_users')->insert(['id' => 424243, 'username' => 'read-inventory-checker',
+            // 730999 rather than the next id after the counts block's 424242: that insert moves AUTO_INCREMENT to
+            // 424243, so a generated staff account earlier in this test already holds it and an explicit insert there
+            // is a duplicate inside the same transaction.
+            DB::table('admin_users')->insert(['id' => 730999, 'username' => 'read-inventory-checker',
                 'display_name' => 'Synthetic Read Inventory Checker',
                 'password_hash' => password_hash('synthetic', PASSWORD_ARGON2ID), 'status' => 'active', 'version' => 1,
                 'auth_version' => 1, 'mfa_initialized_at' => null, 'created_at' => $at, 'updated_at' => $at]);
@@ -548,8 +551,8 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
                     'version' => 1]);
             };
             $adjustment(730701, 1, -2, 'pending', null, 'two units missing on the shelf', 6);
-            $adjustment(730702, 2, 3, 'rejected', 424243, 'the recount found them', 8);
-            $adjustment(730703, 3, -1, 'disputed', 424243, 'the bucket count disagrees', 3);
+            $adjustment(730702, 2, 3, 'rejected', 730999, 'the recount found them', 8);
+            $adjustment(730703, 3, -1, 'disputed', 730999, 'the bucket count disagrees', 3);
 
             // The lot options read answers the counts block's three lots, and its body carries `stock.id`, which is a
             // generated key. The three balance rows are given explicit ids so the committed file holds no run-time
