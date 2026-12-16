@@ -95,6 +95,15 @@ export function PopularRow({
             ? "أضف إلى السلة"
             : "Add to cart";
 
+  // One distinct name per card. Four cards with four buttons all called "Add to cart" are four
+  // identical entries in a screen reader's list of buttons; the product goes inside the sentence.
+  const buttonName = (status: string | undefined, name: string) =>
+    status === undefined || status === "idle"
+      ? ar
+        ? `أضف ${name} إلى السلة`
+        : `Add ${name} to cart`
+      : `${sentence(status)}: ${name}`;
+
   return (
     <section
       className="sf-section"
@@ -146,7 +155,10 @@ export function PopularRow({
                   <button
                     className="btn btn-primary add"
                     type="button"
-                    aria-label={sentence(status)}
+                    aria-label={buttonName(
+                      status,
+                      ar ? card.name_ar : card.name_en,
+                    )}
                     disabled={status === "adding"}
                     onClick={() => void add(card)}
                   >
