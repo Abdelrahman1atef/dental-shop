@@ -310,21 +310,85 @@ it("names each quick-order add button by its row, so three rows are three differ
   }
 });
 
-it("names the card's add button by its full sentence, whatever the width draws of it", async () => {
+const fourCards = () =>
+  text({
+    popular: {
+      mode: "auto",
+      skus: [
+        card({
+          sku_public_id: "01JSKU0000000000000000001",
+          name_en: "Nitrile gloves",
+          name_ar: "جوانتي نيتريل",
+        }),
+        card({
+          sku_public_id: "01JSKU0000000000000000002",
+          name_en: "Face masks",
+          name_ar: "كمامات",
+        }),
+        card({
+          sku_public_id: "01JSKU0000000000000000003",
+          name_en: "Dental burs",
+          name_ar: "سنون حفر",
+        }),
+        card({
+          sku_public_id: "01JSKU0000000000000000004",
+          name_en: "Composite A2",
+          name_ar: "كومبوزيت A2",
+        }),
+      ],
+    },
+  });
+
+it("names each card's add button by its product, so four cards are four different buttons", async () => {
+  await english();
+  quietCatalogue();
+  vi.spyOn(catalogApi, "storefrontText").mockResolvedValue(
+    fourCards() as never,
+  );
+  renderPage();
+
+  const row = await screen.findByLabelText("Most ordered");
+  await within(row).findByText("Face masks");
+  const names = within(row)
+    .getAllByRole("button")
+    .map((button) => button.getAttribute("aria-label"));
+
+  expect(names).toEqual([
+    "Add Nitrile gloves to cart",
+    "Add Face masks to cart",
+    "Add Dental burs to cart",
+    "Add Composite A2 to cart",
+  ]);
+  expect(new Set(names).size).toBe(4);
+});
+
+it("keeps the name when the width swaps the glyph for the label: both visible parts are hidden from the tree", async () => {
   await english();
   quietCatalogue();
   renderPage();
 
   const row = await screen.findByLabelText("Most ordered");
-  const add = within(row).getAllByRole("button", { name: "Add to cart" })[0];
+  const add = within(row).getByRole("button", {
+    name: "Add Nitrile gloves to cart",
+  });
   // The visible glyph and the visible label are swapped by a media query. Both are hidden from
   // the accessibility tree, so the name comes from the one aria-label and cannot change with the
   // width: a label that lived only in a display:none span would leave the button nameless.
-  expect(add.getAttribute("aria-label")).toBe("Add to cart");
   expect(add.querySelector(".add-glyph")?.getAttribute("aria-hidden")).toBe(
     "true",
   );
   expect(add.querySelector(".add-label")?.getAttribute("aria-hidden")).toBe(
     "true",
   );
+});
+
+it("names the add button in Arabic with the product inside the sentence", async () => {
+  await localization.changeLanguage("ar");
+  quietCatalogue();
+  renderPage();
+
+  const row = await screen.findByLabelText("الأكثر طلبًا");
+  expect(
+    within(row).getByRole("button", { name: "أضف جوانتي نيتريل إلى السلة" }),
+  ).toBeTruthy();
 });
