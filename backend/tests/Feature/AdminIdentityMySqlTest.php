@@ -875,13 +875,22 @@ final class AdminIdentityMySqlTest extends MySqlSuiteTestCase
         $this->assertDatabaseCount('admin_users', 0);
         $this->assertDatabaseCount('admin_owner_bootstrap', 0);
         $service->bootstrap('synthetic-owner', 'Synthetic Owner', self::PASSWORD);
-        $this->expectException(HttpException::class);
         // The refusal is read by an operator who then runs the command it names. `identity:reset-owner` opens with
         // `ensureSynthetic()`, so on a deployment the advice as it stood sent them to a second refusal; the sentence
         // has to say which environment it is good in. #254
-        $this->expectExceptionMessage(
-            'An owner already exists; use identity:reset-owner in the synthetic environment to replace it.');
-        $service->bootstrap('synthetic-duplicate', 'Synthetic Duplicate', self::PASSWORD);
+        //
+        // Caught and compared with `assertSame` rather than through `expectExceptionMessage`: on phpunit 12.5 that
+        // helper is `str_contains` (ExceptionMessageIsOrContains::matches), so it pins a clause and a sentence with a
+        // second clause appended to it would still pass. This is the exact text or it fails.
+        try {
+            $service->bootstrap('synthetic-duplicate', 'Synthetic Duplicate', self::PASSWORD);
+            $this->fail('A second bootstrap must be refused.');
+        } catch (HttpException $refusal) {
+            $this->assertSame(409, $refusal->getStatusCode());
+            $this->assertSame(
+                'An owner already exists; use identity:reset-owner in the synthetic environment to replace it.',
+                $refusal->getMessage());
+        }
     }
 
     public function test_mysql_competing_connection_cannot_claim_bootstrap_marker(): void
