@@ -85,7 +85,7 @@ final class AdminIdentity
     public const PROCUREMENT_EVIDENCE_TYPES = [self::DISTRIBUTOR_TERMS, self::QUOTE_TERMS, self::QUOTE_QUALITY,
         self::PO_LINE_SOURCE, self::PO_OWNER_DECISION, self::PO_COMMITMENT, self::LANDED_COST_DOCUMENT,
         self::RECEIPT_PRICING_COST, self::RECEIPT_SOURCE_DOCUMENT, self::QC_INSPECTION_RECORD,
-        self::LOT_HOLD_REASON, self::DISPATCH_HANDOVER, self::EXPENSE_EVIDENCE];
+        self::LOT_HOLD_REASON, self::DISPATCH_HANDOVER, self::EXPENSE_EVIDENCE, self::COD_COLLECTION_RECEIPT];
 
     /**
      * The grant behind each evidence type: `[operation, source permissions, parent operations, owner only,
@@ -165,6 +165,13 @@ final class AdminIdentity
         // not the document, so 035 and 036 are deliberately absent and the type is never offered for either.
         self::EXPENSE_EVIDENCE => [
             ['F14-API-034', ['PERM-19'], []],
+        ],
+        // The receipt F08-API-006 requires. Staging only and by the collection write's own permission: the COD screen
+        // shows the receipt's id, never the document, so 035 and 036 are deliberately absent and the type is never
+        // offered for either. Without this row the projection fails loudly, which is the guard that caught the type
+        // being absent from every list in the first place (#335).
+        self::COD_COLLECTION_RECEIPT => [
+            ['F14-API-034', ['PERM-15'], []],
         ],
     ];
 

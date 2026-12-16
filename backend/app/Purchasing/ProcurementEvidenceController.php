@@ -32,6 +32,9 @@ final class ProcurementEvidenceController
         AdminIdentity::RECEIPT_SOURCE_DOCUMENT, AdminIdentity::QC_INSPECTION_RECORD, AdminIdentity::LOT_HOLD_REASON,
         AdminIdentity::LANDED_COST_DOCUMENT, AdminIdentity::PAYMENT_QR, AdminIdentity::RECEIPT_PRICING_COST,
         AdminIdentity::DISPATCH_HANDOVER, AdminIdentity::EXPENSE_EVIDENCE,
+        // The receipt F08-API-006 requires. It was in both CHECKs and in no allowlist, so a collection could not
+        // be recorded at all: the write demanded a type the only staging path refused (#335).
+        AdminIdentity::COD_COLLECTION_RECEIPT,
     ];
 
     /** The two types a phone camera reads. Anything else is not a QR, whatever it is called. */
@@ -310,6 +313,10 @@ final class ProcurementEvidenceController
             // offered for staging only: the cost screens show the figure and the document id, never the document, so
             // there is no read of it to grant.
             AdminIdentity::EXPENSE_EVIDENCE => ['PERM-19'],
+            // The receipt F08-API-006 requires, staged by whoever may record a collection. Without this arm the type
+            // reaches the `default` below and every upload of it answers 404, which is the state
+            // `test_every_declared_upload_type_reaches_authentication_not_the_default_refusal` exists to catch.
+            AdminIdentity::COD_COLLECTION_RECEIPT => ['PERM-15'],
             AdminIdentity::LANDED_COST_DOCUMENT => $operation === 'F14-API-034'
                 ? ['PERM-F07-LANDED-COST-WRITE'] : ['PERM-F07-LANDED-COST-READ'],
             default => abort(404),
