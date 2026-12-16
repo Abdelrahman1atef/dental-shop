@@ -7,19 +7,24 @@ import { expect, it } from "vitest";
  * app's stylesheet only aliases them. Read from disk rather than importing the stylesheets,
  * because the test runner stubs CSS imports and every assertion would pass on an empty string.
  */
-const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
+const read = (path: string) =>
+  readFileSync(resolve(process.cwd(), path), "utf8");
 const tokens = read("src/core/theme/tokens.css");
 const app = read("src/core/theme/index.css");
 
 const declared = (css: string, property: string) =>
-  [...css.matchAll(new RegExp(`${property}:\\s*([^;]+);`, "g"))].map((match) => match[1].trim());
+  [...css.matchAll(new RegExp(`${property}:\\s*([^;]+);`, "g"))].map((match) =>
+    match[1].trim(),
+  );
 
 /** WCAG relative-luminance contrast, so the palette checks its own arithmetic. */
 const luminance = (hex: string) => {
   const value = hex.replace("#", "");
   const [r, g, b] = [0, 2, 4].map((offset) => {
     const channel = parseInt(value.slice(offset, offset + 2), 16) / 255;
-    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    return channel <= 0.03928
+      ? channel / 12.92
+      : ((channel + 0.055) / 1.055) ** 2.4;
   });
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
@@ -91,15 +96,17 @@ it("carries one shadow, on the floating action only", () => {
     expect(["var(--shadow-float)", "none"]).toContain(value);
   }
   expect(declared(app, "--shadow-float")).toEqual(["var(--shadow-2)"]);
-  expect(declared(tokens, "--shadow-2")).toEqual(["0 12px 32px rgba(15, 42, 89, 0.10)"]);
+  expect(declared(tokens, "--shadow-2")).toEqual([
+    "0 12px 32px rgba(15, 42, 89, 0.1)",
+  ]);
 });
 
 it("never writes a font shorthand without the family", () => {
   // A shorthand with no family is invalid and the browser drops the whole declaration, which is
   // how the first version of this scale silently did nothing.
-  const shorthands = [...app.matchAll(/font:\s*var\(--text-[a-z]+\)[^;]*;/g)].map(
-    (match) => match[0],
-  );
+  const shorthands = [
+    ...app.matchAll(/font:\s*var\(--text-[a-z]+\)[^;]*;/g),
+  ].map((match) => match[0]);
 
   expect(shorthands.length).toBeGreaterThan(5);
   for (const shorthand of shorthands) {

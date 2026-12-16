@@ -31,7 +31,9 @@
   font-weight: var(--w-strong);
   line-height: 1;
   white-space: nowrap;
-  transition: background var(--motion-1) var(--ease-1), border-color var(--motion-1) var(--ease-1),
+  transition:
+    background var(--motion-1) var(--ease-1),
+    border-color var(--motion-1) var(--ease-1),
     color var(--motion-1) var(--ease-1);
 }
 .btn:focus-visible {
@@ -290,7 +292,12 @@
   position: relative;
   display: grid;
   place-items: center;
-  background: radial-gradient(120% 90% at 30% 10%, #ffffff 0%, #eef3f5 55%, #e6eef0 100%);
+  background: radial-gradient(
+    120% 90% at 30% 10%,
+    #ffffff 0%,
+    #eef3f5 55%,
+    #e6eef0 100%
+  );
   border-radius: var(--r-md);
   color: #9db0b8;
   overflow: hidden;
@@ -587,7 +594,12 @@
 
 /* Loading: a shape in the place the content will land, so the page does not jump. */
 .skeleton {
-  background: linear-gradient(90deg, var(--wash) 25%, #f7fafa 37%, var(--wash) 63%);
+  background: linear-gradient(
+    90deg,
+    var(--wash) 25%,
+    #f7fafa 37%,
+    var(--wash) 63%
+  );
   background-size: 400% 100%;
   border-radius: var(--r-sm);
   animation: skeleton-sweep 1.4s var(--ease-1) infinite;
