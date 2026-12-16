@@ -307,7 +307,7 @@ it("fences a pending Stage B upload when a protected read is denied during unres
   renderCatalogIdentity();
   await screen.findByText("Owner 8801");
   await screen.findByText(/IDENTITY-STAGE-B/);
-  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
   const file = new File(["synthetic image bytes"], "stage-b.png", {
     type: "image/png",
   });
@@ -392,7 +392,7 @@ it("fences a pending Stage B upload after IdentityPanel visibility invalidation 
   renderCatalogIdentity();
   await screen.findByText("Owner 8801");
   await screen.findByText(/IDENTITY-STAGE-B/);
-  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
   fireEvent.change(await screen.findByLabelText("Image file"), {
     target: {
       files: [
@@ -422,6 +422,10 @@ it("fences a pending Stage B upload after IdentityPanel visibility invalidation 
 it("discards an old Stage B completion on IdentityPanel logout and a different-principal login", async () => {
   cleanup();
   await localization.changeLanguage("en");
+  // The Edit lookups below wait rather than read the DOM once. #258 is this test failing on a tree that differs from
+  // its base only by comments: the button was not absent and it was not unnamed - an unnamed button fails every run -
+  // it had not been rendered yet when a synchronous `getByRole` asked, and a rerun of the same tree passed. `findByRole`
+  // removes the race instead of documenting it.
   Object.defineProperty(document, "cookie", {
     configurable: true,
     value: "__Host-dental-admin-csrf=csrf-fixture",
@@ -514,7 +518,7 @@ it("discards an old Stage B completion on IdentityPanel logout and a different-p
   renderCatalogIdentity();
   await screen.findByText("Owner 8801");
   await screen.findByText(/IDENTITY-STAGE-B/);
-  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
   fireEvent.change(await screen.findByLabelText("Image file"), {
     target: {
       files: [
@@ -540,7 +544,7 @@ it("discards an old Stage B completion on IdentityPanel logout and a different-p
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   await waitFor(() => expect(loginCalls).toBe(1));
   await screen.findByText("Owner 8802");
-  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
   fireEvent.change(await screen.findByLabelText("Image file"), {
     target: {
       files: [
@@ -1154,7 +1158,7 @@ it("answers a write the server calls MFA_REQUIRED with a stale-proof message, no
   renderCatalogIdentity();
   await screen.findByText("Owner 8801");
   await screen.findByText(/IDENTITY-STAGE-B/);
-  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
   fireEvent.change(await screen.findByLabelText("Image file"), {
     target: {
       files: [
