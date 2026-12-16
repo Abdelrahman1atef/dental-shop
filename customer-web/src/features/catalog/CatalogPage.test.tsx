@@ -733,3 +733,29 @@ it("takes its category from the URL, so a filtered view can be sent to someone",
 
   await waitFor(() => expect(list.mock.lastCall?.[0]?.category_id).toBe("4"));
 });
+
+it("says the catalogue is empty with the design language's empty state, not a bare line", async () => {
+  await english();
+  vi.spyOn(catalogApi, "products").mockImplementation(endpoint([]) as never);
+
+  renderPage();
+
+  const empty = await screen.findByText(
+    "Nothing in the catalogue matches that.",
+  );
+  // `.empty` is the component layer's empty state; `.shop-empty` was a page-local rule this
+  // slice retires, so the class on the element is the assertion that the rule left.
+  expect(empty.className).toBe("empty");
+});
+
+it("reports a failed catalogue read as an alert the component layer already owns", async () => {
+  await english();
+  vi.spyOn(catalogApi, "products").mockRejectedValue(
+    new Error("the catalogue is down") as never,
+  );
+
+  renderPage();
+
+  const alert = await screen.findByRole("alert");
+  expect(alert.className).toBe("alert alert-danger");
+});
