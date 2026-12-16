@@ -12,7 +12,7 @@ export default defineConfig({
   // The capture specs, and nothing else: a red from the journey or the picking specs would read as a red for
   // the capture. The meta gate pins the command line, not this file.
   testMatch:
-    "**/{content-panel,settings-capture,picking-capture,receiving-capture}.spec.ts",
+    "**/{content-panel,settings-capture,picking-capture,receiving-capture,shell-variants-capture}.spec.ts",
   reporter: [["list"], ["html", { open: "never" }]],
   use: { baseURL: url, trace: "retain-on-failure" },
 });

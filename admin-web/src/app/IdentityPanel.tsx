@@ -538,10 +538,17 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
       {label}
     </button>
   );
-  const action = (label: string, perform: Operation, mutation = true) => (
+  // #286 candidate A, rendered on an evidence branch that never merges: sign out takes the secondary outline and
+  // request-verification keeps the fill, so the shell has one primary and it is the action that moves the session on.
+  const action = (
+    label: string,
+    perform: Operation,
+    mutation = true,
+    variant = "admin-button",
+  ) => (
     <button
       type="button"
-      className="admin-button"
+      className={variant}
       disabled={busy}
       onClick={() => run(perform, mutation)}
     >
@@ -824,15 +831,20 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
         {session && (
           <>
             <h2>{session.user.display_name}</h2>
-            {action(t("Sign out", "تسجيل الخروج"), async () => {
-              await identityApi.logout();
-              clearDraftCatalogIntents(session.user.id);
-              clearCatalogEvidenceIntents(session.user.id);
-              return () => {
-                clear();
-                setSession(null);
-              };
-            })}
+            {action(
+              t("Sign out", "تسجيل الخروج"),
+              async () => {
+                await identityApi.logout();
+                clearDraftCatalogIntents(session.user.id);
+                clearCatalogEvidenceIntents(session.user.id);
+                return () => {
+                  clear();
+                  setSession(null);
+                };
+              },
+              true,
+              "admin-button-secondary",
+            )}
             {["enrollment_required", "recovery_enrollment"].includes(
               session.stage,
             ) &&
