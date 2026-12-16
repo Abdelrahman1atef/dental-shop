@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ApiError } from "@/core/api/client";
+import { failureSentence } from "@/core/api/failureSentence";
 import { refusalFor } from "@/core/api/readRefusal";
 
 import { stockApi, type SkuStock } from "./stockApi";
@@ -97,18 +97,22 @@ export function StockPanel({
           await onAuthorizationFailure?.();
           return;
         }
+        // A failed read asks the one helper for its words. The bare sentence this panel used to print read as a
+        // failure a retry could fix, so a 200 whose body the panel cannot decode - a contract rejection - was the one
+        // fact the screen did not say (#323, the class #257 fixed in twelve screens and missed here).
         setError(
-          failure instanceof ApiError
-            ? (failure.code ?? failure.kind)
-            : ar
-              ? "تعذر تنفيذ الطلب."
-              : "The request failed.",
+          failureSentence(
+            failure,
+            t,
+            "Could not load stock.",
+            "تعذر تحميل المخزون.",
+          ),
         );
       } finally {
         if (owner === generation.current) setBusy(false);
       }
     },
-    [canRead, onAuthorizationFailure, ar, t],
+    [canRead, onAuthorizationFailure, t],
   );
 
   useEffect(() => {
