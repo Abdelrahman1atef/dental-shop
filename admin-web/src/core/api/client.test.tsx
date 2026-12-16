@@ -4,7 +4,7 @@ import { z } from "zod";
 import {
   api,
   ApiError,
-  canReadAsText,
+  readFailureBody,
   isBlob,
   paginated,
   shouldRetryRead,
@@ -190,40 +190,33 @@ it.each([
 });
 
 /**
- * The failed-binary branch asks whether the body can be read as text, not whether it is a Blob.
+ * The failed-binary branch reads the failure body out of whatever shape the transport hands back.
  *
- * This is the test that fails on the rule it replaces. A body that carries a `text` method and is not tagged
- * `[object Blob]` is exactly what CI hands back, and `instanceof Blob` answers false for it - so the old predicate
- * skipped the parse and the server's own `code` was replaced by a contract rejection. It is asserted here on values
- * rather than through the transport, because the two environments disagree about what the transport hands back and a
- * test that only runs in one of them cannot settle the question. #298
+ * This is the test that fails on the rule it replaces. `instanceof Blob` asked what the value was built by, and the
+ * two environments answer differently: jsdom's `Blob` has no `text` method, CI hands back something that is neither
+ * tagged `[object Blob]` nor carries `text`, and a `Response` carries both. Every shape below is read here in this
+ * environment, and the reader falls back to `Response`, which accepts every binary body axios can produce. #298
  */
-it("asks a failure body whether it can be read as text, not whether it is a Blob", () => {
-  const readable = { text: async () => '{"status":false}' };
-  expect(readable instanceof Blob).toBe(false);
-  expect(Object.prototype.toString.call(readable)).toBe("[object Object]");
-  expect(canReadAsText(readable)).toBe(true);
-
-  // A `Response` can be read as text and is not a Blob: another shape the identity question gets wrong.
-  const response = new Response('{"status":false}');
-  expect(response instanceof Blob).toBe(false);
-  expect(canReadAsText(response)).toBe(true);
-
-  // jsdom's `Blob` has no `text` method, and Node's does - so this predicate answers differently for a Blob in the two
-  // environments, and both answers are right: the branch can only parse what it can read. That is the point of asking
-  // about the method instead of the tag.
-  expect(canReadAsText(new Blob(["x"]))).toBe(
-    typeof (new Blob(["x"]) as unknown as { text?: unknown }).text ===
-      "function",
+it("reads a failure body out of every shape the transport hands back", async () => {
+  expect(await readFailureBody('{"status":false}')).toBe('{"status":false}');
+  expect(await readFailureBody({ text: async () => "from text()" })).toBe(
+    "from text()",
+  );
+  // jsdom's Blob has no `text` method and Node's does; the reader answers the same in both, which is the point.
+  expect(await readFailureBody(new Blob(['{"from":"blob"}']))).toBe(
+    '{"from":"blob"}',
+  );
+  expect(await readFailureBody(new TextEncoder().encode('{"a":1}'))).toBe(
+    '{"a":1}',
+  );
+  expect(await readFailureBody(new Response('{"from":"response"}'))).toBe(
+    '{"from":"response"}',
   );
 
-  // Everything that cannot answer `text()` is refused, including the shapes a success body takes.
-  expect(canReadAsText(null)).toBe(false);
-  expect(canReadAsText(undefined)).toBe(false);
-  expect(canReadAsText("a string body")).toBe(false);
-  expect(canReadAsText({ type: "image/png" })).toBe(false);
-  expect(canReadAsText({ text: "not a function" })).toBe(false);
-  expect(canReadAsText({ text: async () => "x" })).toBe(true);
+  // Nothing readable answers null rather than throwing, so the branch falls through to normalize.
+  expect(await readFailureBody(null)).toBeNull();
+  expect(await readFailureBody(undefined)).toBeNull();
+  expect(await readFailureBody(42)).toBeNull();
 });
 
 it("keeps the server's own code when a binary read fails with a body it can read", async () => {
