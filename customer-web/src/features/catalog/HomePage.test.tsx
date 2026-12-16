@@ -282,7 +282,7 @@ it("renders the most-ordered row from the shop's own source, with no invented di
   expect(within(row).getByText("SAFETOUCH")).toBeTruthy();
   // The catalogue has no compare-at price, so nothing here may read as a discount.
   expect(within(row).queryByText(/discount|%|off/i)).toBeNull();
-  expect(document.querySelector(".home-card-media .home-pill")).toBeNull();
+  expect(row.querySelector(".pcard .badge:not(.badge-neutral)")).toBeNull();
 });
 
 it("sends the band's primary button to the catalogue route, not to an id this page does not have", async () => {
@@ -308,4 +308,23 @@ it("names each quick-order add button by its row, so three rows are three differ
       await screen.findByRole("button", { name: `Add row ${row}` }),
     ).toBeTruthy();
   }
+});
+
+it("names the card's add button by its full sentence, whatever the width draws of it", async () => {
+  await english();
+  quietCatalogue();
+  renderPage();
+
+  const row = await screen.findByLabelText("Most ordered");
+  const add = within(row).getAllByRole("button", { name: "Add to cart" })[0];
+  // The visible glyph and the visible label are swapped by a media query. Both are hidden from
+  // the accessibility tree, so the name comes from the one aria-label and cannot change with the
+  // width: a label that lived only in a display:none span would leave the button nameless.
+  expect(add.getAttribute("aria-label")).toBe("Add to cart");
+  expect(add.querySelector(".add-glyph")?.getAttribute("aria-hidden")).toBe(
+    "true",
+  );
+  expect(add.querySelector(".add-label")?.getAttribute("aria-hidden")).toBe(
+    "true",
+  );
 });
