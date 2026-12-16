@@ -124,6 +124,18 @@ final class AdminIdentityMySqlTest extends MySqlSuiteTestCase
         }
     }
 
+    /**
+     * THROWAWAY PROBE - not for merge. Saturates the counter without setting the restore flag, so the next test's
+     * `setUp` invariant has to fire. The branch exists to see that guard fail in CI, where MySQL 8.4 actually runs.
+     */
+    public function test_probe_saturates_the_counter_without_restoring_it(): void
+    {
+        DB::table('categories')->insert(['id' => '9223372036854775808', 'parent_id' => null, 'name_ar' => 'فئة عالية',
+            'name_en' => 'Probe high category', 'regulatory_class' => null, 'active' => false, 'version' => 1,
+            'created_at' => now(), 'updated_at' => now()]);
+        $this->assertTrue(true);
+    }
+
     public function test_bootstrap_activation_sessions_and_admin_boundary(): void
     {
         $codes = $this->owner();
