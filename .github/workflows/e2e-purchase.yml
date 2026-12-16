@@ -4,13 +4,21 @@ name: E2E purchase
 # Laravel API, the real storefront, and a browser buying something.
 on:
   workflow_dispatch:
-  # Every pull request, with no path filter, and on main only where the flow can move.
+  # Every pull request that changes something the flow could move, and on main only where it can move.
   #
-  # The filter was here and it was wrong in the one place that matters: a PR whose only
-  # change is this file did not run the job, measured twice at two heads, even though the
-  # workflow lists its own path. The file that decides whether the gate runs is the one
-  # thing the filter cannot be trusted to catch, so a pull request runs it unconditionally.
+  # The positive filter was here and it was wrong in the one place that matters: a PR whose only
+  # change is this file did not run the job, measured twice at two heads, even though the workflow
+  # lists its own path. The file that decides whether the gate runs is the one thing a positive
+  # filter cannot be trusted to catch, so it was replaced by an ignore list instead: an exclusion
+  # cannot leave its own file out, because this file is not documentation.
+  #
+  # 2026-12-16 (owner): a change that touches no code does not need a run, and the owner ruled that
+  # the pull request carrying one does not either. In the 1,000 runs between 2026-12-15T17:49Z and
+  # 2026-12-16T08:57Z, two of them were this job started by a documentation-only pull request.
   pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
   push:
     branches: [main]
     paths:
@@ -18,9 +26,16 @@ on:
       - 'customer-web/**'
       - '.github/workflows/e2e-purchase.yml'
 
+# 2026-12-16: a branch or pull request run must stop when a newer push replaces it, and a `main` run must
+# not. Keying `main` on `github.run_id` puts every main run in a group of its own, so a merge can no longer
+# cancel the verdict on the merge before it; branch and pull request runs keep the ref-keyed group. Measured
+# on the 1,000 runs of 2026-12-15T17:49Z..2026-12-16T08:57Z: 125 branch runs were cancelled by that group -
+# the property to keep - and 11 `main` runs were cancelled by a later merge, which is the property this
+# change removes (run 49652732826 lost all five of its jobs; 49677091270 and 49639547609 lost the MySQL
+# catalog job after the other five had passed).
 concurrency:
-  group: e2e-purchase-${{ github.ref }}
-  cancel-in-progress: true
+  group: e2e-purchase-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   purchase:

@@ -12,9 +12,16 @@ on:
       - '.github/workflows/ci-mobile.yml'
   workflow_dispatch:
 
+# 2026-12-16: a branch or pull request run must stop when a newer push replaces it, and a `main` run must
+# not. Keying `main` on `github.run_id` puts every main run in a group of its own, so a merge can no longer
+# cancel the verdict on the merge before it; branch and pull request runs keep the ref-keyed group. Measured
+# on the 1,000 runs of 2026-12-15T17:49Z..2026-12-16T08:57Z: 125 branch runs were cancelled by that group -
+# the property to keep - and 11 `main` runs were cancelled by a later merge, which is the property this
+# change removes (run 49652732826 lost all five of its jobs; 49677091270 and 49639547609 lost the MySQL
+# catalog job after the other five had passed).
 concurrency:
-  group: ci-mobile-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-mobile-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read

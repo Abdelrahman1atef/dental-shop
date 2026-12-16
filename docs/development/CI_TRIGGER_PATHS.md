@@ -13,8 +13,8 @@ the reason below.
 
 | Workflow | Event | Branches | Paths |
 | --- | --- | --- | --- |
-| ci-backend.yml | push | `main` | `backend/**`, `docs/**`, `compose.foundation.yml`, `.github/workflows/ci-backend.yml` |
-| ci-backend.yml | pull_request | every branch | `backend/**`, `docs/**`, `compose.foundation.yml`, `.github/workflows/ci-backend.yml` |
+| ci-backend.yml | push | `main` | `backend/**`, `compose.foundation.yml`, `.github/workflows/ci-backend.yml` |
+| ci-backend.yml | pull_request | every branch | `backend/**`, `compose.foundation.yml`, `.github/workflows/ci-backend.yml` |
 | ci-admin-web.yml | push | `main` | `admin-web/**`, `tools/architecture/**`, `scripts/architecture/check_conflict_markers.sh`, `.github/workflows/ci-admin-web.yml` |
 | ci-admin-web.yml | pull_request | `**` | `admin-web/**`, `tools/architecture/**`, `scripts/architecture/check_conflict_markers.sh`, `.github/workflows/ci-admin-web.yml` |
 | ci-customer-web.yml | push | `main` | `customer-web/**`, `tools/architecture/**`, `scripts/architecture/check_conflict_markers.sh`, `.github/workflows/ci-customer-web.yml` |
@@ -26,12 +26,18 @@ the reason below.
 | e2e-purchase.yml | push | `main` | `backend/**`, `customer-web/**`, `.github/workflows/e2e-purchase.yml` |
 | e2e-admin.yml | push | `main` | `admin-web/**`, `.github/workflows/e2e-admin.yml` |
 | e2e-admin.yml | pull_request | every branch | `admin-web/**`, `backend/app/Settings/**`, `backend/routes/**`, `.github/workflows/e2e-admin.yml` |
-| e2e-purchase.yml | pull_request | every branch | every change |
+| e2e-purchase.yml | pull_request | every branch | every change except `**.md`, `docs/**` |
 | local-start.yml | push | `main` | `scripts/**`, `.github/workflows/local-start.yml` |
 | local-start.yml | pull_request | every branch | `scripts/**`, `START_LOCAL.bat`, `compose.owner-preview.yml`, `backend/routes/console.php`, `backend/app/Catalog/PreviewCatalog.php`, `backend/app/Catalog/PreviewProductImage.php`, `.github/workflows/local-start.yml` |
 | pr-body.yml | pull_request | `**` | every change |
 
 `**` in the Branches column means every branch; `every branch` means the workflow carries no `branches` key at all.
+
+`every change` means the event carries no path filter. `every change except ...` is the page's way of writing a
+`paths-ignore` list, and the two are not interchangeable: the check fails when a workflow's ignore list and its row
+disagree, and fails when an event carries both `paths` and `paths-ignore`, because GitHub refuses that pair. The
+list is written out in the workflow rather than aliased with a YAML anchor: an anchor is one more shape between the
+file and the parser that decides whether the workflow runs at all.
 
 `foundation.yml` has no push or pull request trigger: it is `workflow_dispatch` only, and it runs when a
 person starts it.
@@ -54,28 +60,37 @@ repository.
 - A branch that only touches `admin-web/` starts `CI Admin Web` and nothing else once its pull request
   exists. `CI Backend` does not fire for it, so a backend result has to be asked for another way: put the
   change on a branch that also touches `backend/`, or start `CI Backend` with `workflow_dispatch`.
-- A branch that only touches `docs/` starts `CI Backend` and `CI Architecture Meta` once its pull request
-  exists, which is why a documentation change can show a full backend run.
-- Every pull request also starts `PR Body`, which has no path filter, and `E2E purchase`, whose
-  `pull_request:` trigger is bare. So the web-only branch above shows three checks on a pull request, and a
-  `docs/` change shows four. This page's own pull request is the demonstration: a `docs/` plus
-  `scripts/` diff fired `CI Backend`, `CI Architecture Meta`, `Local start`, `PR Body` and `E2E purchase`,
-  and no web workflow.
+- A branch that only touches `docs/` starts `CI Architecture Meta` and nothing else (2026-12-16). It used to start
+  `CI Backend` as well, and that job's `contracts` step ran the same three validators `CI Architecture Meta` runs -
+  `validate_foundation.py`, `test_openapi_coverage.py` and the OpenAPI draft validator - so nothing a documentation
+  change was checked for stopped being checked; it stopped being checked by six PHP jobs.
+- Every pull request also starts `PR Body`, which has no path filter, and `E2E purchase`, which now ignores
+  documentation instead of running on every change. So the web-only branch above shows three checks on a pull
+  request, and a `docs/`-only change shows two (`CI Architecture Meta` and `PR Body`). A `docs/` plus `scripts/`
+  diff still fires `CI Architecture Meta`, `Local start`, `PR Body` and `E2E purchase`, because a `scripts/`
+  change is not documentation. And any pull request that touches a workflow file starts that workflow, since each
+  one lists its own path - the same property `CI Architecture Meta` relies on to re-run when an instruction file
+  changes - which is why a diff that edits workflows cannot demonstrate the documentation-only shape.
 - `scripts/architecture/**` starts `CI Architecture Meta`, which is the job that runs the scanners' own
   tests. A scanner change with no `scripts/` path in it is a scanner change nobody ran.
 - Each workflow lists its own file among its paths, so editing a workflow runs that workflow on the pull
-  request that carries it. `e2e-purchase.yml` carries a note about why its pull request trigger has no
-  filter at all: the file that decides whether the gate runs is the one thing a filter cannot be trusted to
-  catch.
+  request that carries it. `e2e-purchase.yml` carries a note about why its pull request trigger is an ignore
+  list and not a filter: a positive filter has to name its own file and failed to catch it once, while an
+  exclusion list cannot leave its own file out, because a workflow file is not documentation.
 - `push` and `pull_request` are two events with two refs, `refs/heads/<branch>` and `refs/pull/<n>/merge`.
-  Each workflow's concurrency group is keyed on the ref, so a branch with an open pull request has two runs
-  of the same workflow and they do not cancel each other. Both can be green: on #221 the same sha was built
-  by run 49553156006 for the pull request and 49553143040 for the push, and both concluded success. A
-  second green run on one sha is expected, not a sign that something ran twice by mistake.
-- Two runs on the *same* ref do cancel each other, and that is the other shape. Two merges landing on `main`
-  minutes apart put two runs in one group, the newer cancels the older, and the cancelled run reads
-  `cancelled` rather than `failure`. A cancelled run is not evidence about the code: it never finished, so
-  read the run that superseded it.
+  Each workflow's concurrency group is keyed on the ref - and on `github.run_id` for `main` - so a branch
+  with an open pull request has two runs of the same workflow and they do not cancel each other. Both can be
+  green: on #221 the same sha was built by run 49553156006 for the pull request and 49553143040 for the push,
+  and both concluded success. A second green run on one sha is expected, not a sign that something ran twice
+  by mistake.
+- Two runs on the *same* branch ref do cancel each other: a new push to a branch supersedes the run before it,
+  and the cancelled run reads `cancelled` rather than `failure`. A cancelled run is not evidence about the
+  code, so read the run that superseded it.
+- Two runs on `main` do **not** cancel each other (2026-12-16). Each main run is its own group, because the
+  main run is the verdict on the merged tree and a cancelled one is neither green nor red. Before the change
+  the group was `main`'s ref, and in the 1,000 runs of 2026-12-15T17:49Z..2026-12-16T08:57Z eleven main runs
+  were cancelled by a later merge - run 49652732826 lost all five of its jobs, and 49677091270 and
+  49639547609 lost the MySQL catalog job after the other five had passed.
 - A push to `main` compares the tip before with the tip after, so its changed-file set is everything the
   merge brought in, not the last commit. That is why a merge can start workflows for files the merge commit
   does not itself mention. A force-push to a branch starts no push workflow at all now that pushes are
