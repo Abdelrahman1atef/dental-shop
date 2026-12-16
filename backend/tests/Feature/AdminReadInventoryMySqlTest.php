@@ -508,7 +508,9 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
             // answers null: it has no inventory behind it at all.
             //
             // `expiry_required` is 0 and `min_remaining_days` is null on both, so a lot with a null expiry passes
-            // `LotShelfLife::allows` and the cost this body pins cannot move with the calendar. 730402 gets two lots at
+            // `LotShelfLife::allows` and the cost this body pins cannot move with the calendar. That is not only about
+            // determinism: a date-dependent seed goes red in some later run, and the person who finds it has no way to
+            // know the failure had nothing to do with cost basis. 730402 gets two lots at
             // 300.000000 and 100.000000, five sellable units each, so the answer is the weighted 200.000000 rather than
             // either lot's own cost, and 200.00 is above the 199.50 price, which is the only way `below_cost` is true.
             // 730403 gets one lot at 120.000000, under the price, so `below_cost` is false with a cost present.
