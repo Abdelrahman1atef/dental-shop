@@ -255,6 +255,8 @@ const allGrants = {
     read_operations: [
       "F05-API-010",
       "F05-API-011",
+      "F08-API-004",
+      "F08-API-005",
       "F06-API-001",
       "F06-API-023",
       "F07-API-001",
@@ -296,6 +298,8 @@ const SCREEN: Record<string, () => HTMLElement | null> = {
   orders: () => document.getElementById("orders"),
   picking: () => screen.queryByRole("region", { name: "Picking" }),
   shipments: () => screen.queryByRole("region", { name: "Shipments" }),
+  "cod-collections": () =>
+    screen.queryByRole("region", { name: "Cash on delivery" }),
   distributors: () =>
     screen.queryByRole("region", { name: "Distributor records" }),
   quotes: () =>

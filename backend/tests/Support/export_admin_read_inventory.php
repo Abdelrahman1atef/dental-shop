@@ -20,6 +20,7 @@
  * The moments are naive datetimes, which is what the columns hold, and the timezone is pinned to the application's
  * own so the output does not depend on the runner's default.
  */
+use App\Payments\CodCollectionProjection;
 use App\Picking\ShipmentReadProjection;
 use App\Reports\CostProjection;
 
@@ -87,6 +88,25 @@ $inventory = [
             'id' => '2', 'expense_type' => 'delivery_fuel', 'classification' => 'variable', 'order_id' => '10',
             'amount' => '340.50', 'incurred_on' => '2026-12-12', 'evidence_id' => '10', 'recorded_by' => '1',
             'created_at' => '2026-12-15 18:12:00',
+        ]),
+    ],
+    'cod_collection' => [
+        CodCollectionProjection::detail((object) [
+            'id' => '4', 'shipment_id' => '7', 'gross_collected' => '1250.00',
+            'collected_at' => '2026-12-15 18:20:00', 'remittance_due_at' => '2026-12-18 18:20:00',
+            'status' => 'collected', 'evidence_id' => '11', 'recorded_by' => '1',
+            'created_at' => '2026-12-15 18:25:00',
+        ]),
+        // A collection whose due date nobody has set. `remittance_due_at` is the only nullable column in the table,
+        // so a fixture of happy rows would miss the null the screen has to render as a sentence. The status is
+        // `collected` on both rows because that is the one value the write records; `pending` and `disputed` are in
+        // the table's CHECK for the settlement this read does not carry yet, and a fixture that pinned them would be
+        // pinning a state nothing produces.
+        CodCollectionProjection::detail((object) [
+            'id' => '5', 'shipment_id' => '8', 'gross_collected' => '400.00',
+            'collected_at' => '2026-12-15 19:00:00', 'remittance_due_at' => null,
+            'status' => 'collected', 'evidence_id' => '12', 'recorded_by' => '1',
+            'created_at' => '2026-12-15 19:05:00',
         ]),
     ],
 ];

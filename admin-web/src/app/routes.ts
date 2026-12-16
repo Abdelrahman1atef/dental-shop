@@ -81,6 +81,18 @@ export const SECTIONS: ConsoleSection[] = [
     visible: verified,
   },
   {
+    id: "cod-collections",
+    path: "/cod-collections",
+    icon: "◉",
+    label: ["Cash on delivery", "التحصيل عند التسليم"],
+    // The panel renders for an active, verified session and returns nothing unless it can list a collection, so this
+    // is its own condition rather than a count: `CodCollectionsPanel.tsx` returns null without `F08-API-004`.
+    visible: (session) =>
+      verified(session) &&
+      (session?.purchasing_access.read_operations.includes("F08-API-004") ??
+        false),
+  },
+  {
     id: "shipment-costs",
     path: "/costs",
     icon: "◲",
