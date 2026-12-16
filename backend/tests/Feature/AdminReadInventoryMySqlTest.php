@@ -128,6 +128,11 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
             $alpha = $sku(2, 'READINV-ALPHA', '01JQZ8N4R2AAAA0000000000AA');
             $lot(2, $alpha, 'READINV-ALPHA-L1', false,
                 ['released_qty' => 10, 'quarantine_qty' => 2, 'blocked_qty' => 0, 'reserved_qty' => 4]);
+            // Lot 2 is the lot the posted adjustment below corrected, so its balance is seeded in the state that
+            // posting left it in - released 7, version 2 - rather than being moved later. The stock read at :146 runs
+            // before the adjustment block, so a balance moved after it would make the aggregate read disagree with
+            // the lot read in the same fixture: 15 released in one shape and 12 in the other (#331).
+            DB::table('stock_balances')->where('lot_id', 2)->update(['released_qty' => 7, 'version' => 2]);
             $lot(3, $alpha, 'READINV-ALPHA-L2', true,
                 ['released_qty' => 5, 'quarantine_qty' => 0, 'blocked_qty' => 3, 'reserved_qty' => 0]);
 
@@ -661,19 +666,30 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
                 'decision' => 'approved', 'approver_id' => $checkerId, 'requested_by' => 424242, 'reason' => null,
                 'decided_at' => '2026-12-13 09:15:00.000000', 'operation_key' => 'READINV-APPROVAL-730704',
                 'evidence_id' => null]);
+            // `count_adjustment`, not `count_correction`: that is what the posting service writes for this movement
+            // (`CountCommandService.php:343`), and the seeded row is supposed to be one the service could have
+            // produced (#331).
             DB::table('stock_movements')->insert(['id' => 730820, 'created_at' => $at, 'lot_id' => 2,
-                'sku_id' => $alpha, 'movement_type' => 'count_correction', 'released_delta' => -3,
+                'sku_id' => $alpha, 'movement_type' => 'count_adjustment', 'released_delta' => -3,
                 'quarantine_delta' => 0, 'blocked_delta' => 0, 'source_type' => 'stock_adjustment',
                 'source_id' => 730704, 'operation_key' => 'READINV-MOVEMENT-730704', 'actor_admin_id' => 424242,
                 'occurred_at' => '2026-12-13 09:20:00.000000', 'reason' => 'the posted count correction']);
+            // The figures are the ones the service's own arithmetic produces, not a set that merely passes the CHECK.
+            // The request was taken against a bucket of 10 - lot 2's `released_qty`, and the count line's `system_qty`
+            // - the reconciliation accepted 7 observed, so the delta is -3, and the posting left the balance at 7 with
+            // its version moved on. `version` 2 because posting is the second write to this row. #331 records the
+            // earlier shape: request 8 against a balance of 10, reconciled 5 for a delta of -3, `version` 1 on a
+            // posted row, and a movement type the service never writes.
             DB::table('stock_adjustments')->insert(['id' => 730704, 'created_at' => $at, 'updated_at' => $at,
                 'count_line_id' => 2, 'source_recount_event_id' => null, 'source_revision_no' => 1,
                 'source_observed_qty' => 8, 'source_balance_version' => 1, 'source_movement_head_id' => null,
-                'reconciled_observed_qty' => 5, 'request_bucket_qty' => 8, 'request_balance_version' => 1,
+                'reconciled_observed_qty' => 7, 'request_bucket_qty' => 10, 'request_balance_version' => 1,
                 'request_movement_head_id' => null, 'subject_hash' => str_repeat('e', 64),
                 'quantity_delta' => -3, 'requested_by' => 424242, 'checker_id' => $checkerId,
                 'approval_id' => 730810, 'movement_id' => 730820, 'status' => 'posted',
-                'reason' => 'the recount found them and the shelf agrees', 'version' => 1]);
+                'reason' => 'the recount found them and the shelf agrees', 'version' => 2]);
+            // The posting's effect on the balance is seeded above, before the first read, so every shape in this
+            // fixture sees the same world; the movement and this row are the record of it.
 
             // The lot options read answers the counts block's three lots, and its body carries `stock.id`, which is a
             // generated key. The three balance rows are given explicit ids so the committed file holds no run-time
