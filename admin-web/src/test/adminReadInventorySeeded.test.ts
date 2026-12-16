@@ -7,7 +7,7 @@ import {
   storefrontContentDocument,
   taxSetting,
 } from "@/features/settings/settingsApi";
-import { count } from "@/features/counts/countsApi";
+import { adjustment, count, lotOption } from "@/features/counts/countsApi";
 import { landedCost } from "@/features/landedCosts/landedCostsApi";
 import { pick, pickDetail } from "@/features/picking/pickingApi";
 import { bundle } from "@/features/bundles/bundlesApi";
@@ -52,6 +52,9 @@ const covered = [
   "bundles",
   "bundles_detail",
   "sku_detail",
+  "stock_adjustments",
+  "stock_adjustment_detail",
+  "lot_options",
 ];
 
 it("every seeded shape in the inventory has a decoder test here", () => {
@@ -168,6 +171,45 @@ it("fails when the seeded picks bodies carry a key their schema does not declare
   }
 });
 
+it("pins the keys the lot body carries and its schema does not declare", () => {
+  // `lotOption` is a deliberate subset, so `undeclaredKeys` cannot be used here: it asserts the schema declares
+  // everything the body sends, and this body sends more on purpose. The missing direction is the other one - a body
+  // that gains or loses a key must fail here rather than as an unexplained byte diff in the MySQL job. Eight of the
+  // nineteen keys are declared and validated by the decoder (five at the top, three inside `stock`); these two lists
+  // are the other eleven, which nothing else checks.
+  for (const body of inventory.lot_options) {
+    expect(
+      Object.keys(body as Record<string, unknown>).sort(),
+      "the lot body's top-level keys moved",
+    ).toEqual([
+      "block_reason",
+      "blocked",
+      "expiry_date",
+      "id",
+      "internal_code",
+      "manufactured_date",
+      "manufacturer_lot",
+      "sku_id",
+      "stock",
+      "version",
+    ]);
+    expect(
+      Object.keys((body as { stock: Record<string, unknown> }).stock).sort(),
+      "the keys inside the lot body's stock moved",
+    ).toEqual([
+      "available_qty",
+      "blocked_qty",
+      "id",
+      "lot_id",
+      "physical_qty",
+      "quarantine_qty",
+      "released_qty",
+      "reserved_qty",
+      "version",
+    ]);
+  }
+});
+
 it("fails when the seeded SKU bodies carry a key their schema does not declare", () => {
   // #307's walk, applied to the shape this slice adds. `sku` is a `z.strictObject`, so the decoder already refuses an
   // added key; what the walk adds is a failure that names the path (`images.0.caption`) and the same detection applied
@@ -232,4 +274,19 @@ it(
 it(
   "decodes every sku_detail body the seeded server sends",
   decode("sku_detail", sku),
+);
+
+it(
+  "decodes every stock_adjustments body the seeded server sends",
+  decode("stock_adjustments", adjustment),
+);
+
+it(
+  "decodes every stock_adjustment_detail body the seeded server sends",
+  decode("stock_adjustment_detail", adjustment),
+);
+
+it(
+  "decodes every lot_options body the seeded server sends",
+  decode("lot_options", lotOption),
 );
