@@ -1,4 +1,6 @@
 import { StrictMode } from "react";
+import "@fontsource-variable/inter";
+import "@fontsource-variable/cairo";
 import { createRoot } from "react-dom/client";
 import { AppRouter } from "@/app/router";
 import { AppProviders } from "@/app/providers/AppProviders";
