@@ -564,9 +564,13 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
                     'receipt_line_id' => $lineId, 'version' => 1, 'unit_cost' => $cost, 'evidence_id' => 730010,
                     'recorded_by' => 424242, 'reason' => 'the supplier invoice for '.$code]);
             };
-            $costLot(730610, 730710, '730402', 730005, 730810, 730910, 'READINV-COST-A1', 6, 1, '300.000000');
-            $costLot(730611, 730711, '730402', 730005, 730811, 730911, 'READINV-COST-A2', 5, 0, '100.000000');
-            $costLot(730612, 730712, '730403', 730007, 730812, 730912, 'READINV-COST-B1', 3, 0, '120.000000');
+            // These internal codes must not contain `READINV`. The `lot_options` shape is pinned from
+            // `GET /inventory/lots?search=READINV`, so a seeded lot whose code carries that substring changes a shape
+            // this block does not touch: the first run of this seed answered seven lots where the fixture pins four, and
+            // the byte comparison named the three extra rows. Any lot added to this file faces the same constraint.
+            $costLot(730610, 730710, '730402', 730005, 730810, 730910, 'COSTBASIS-A1', 6, 1, '300.000000');
+            $costLot(730611, 730711, '730402', 730005, 730811, 730911, 'COSTBASIS-A2', 5, 0, '100.000000');
+            $costLot(730612, 730712, '730403', 730007, 730812, 730912, 'COSTBASIS-B1', 3, 0, '120.000000');
 
             // The same URL, twice, from one session, with the owner role's own code list changed in between.
             //
