@@ -565,9 +565,11 @@ final class AdminReadInventoryMySqlTest extends MySqlSuiteTestCase
                     'recorded_by' => 424242, 'reason' => 'the supplier invoice for '.$code]);
             };
             // These internal codes must not contain `READINV`. The `lot_options` shape is pinned from
-            // `GET /inventory/lots?search=READINV`, so a seeded lot whose code carries that substring changes a shape
-            // this block does not touch: the first run of this seed answered seven lots where the fixture pins four, and
-            // the byte comparison named the three extra rows. Any lot added to this file faces the same constraint.
+            // `GET /inventory/lots?search=READINV`, and that read filters on `l.internal_code` or `l.manufacturer_lot`
+            // only (`ReceivingReadController::lots`), never on `skus.sku_code`, so the internal code is the one field
+            // that can pull these rows into it. It did: the first run of this seed answered six lots where the fixture
+            // pins three, and the byte comparison named the three extra rows. Any lot added to this file faces the same
+            // constraint.
             $costLot(730610, 730710, '730402', 730005, 730810, 730910, 'COSTBASIS-A1', 6, 1, '300.000000');
             $costLot(730611, 730711, '730402', 730005, 730811, 730911, 'COSTBASIS-A2', 5, 0, '100.000000');
             $costLot(730612, 730712, '730403', 730007, 730812, 730912, 'COSTBASIS-B1', 3, 0, '120.000000');
