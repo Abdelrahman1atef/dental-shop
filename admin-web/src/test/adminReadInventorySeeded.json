@@ -249,12 +249,12 @@
                     "sku_id": "01JQZ8N4R2AAAA0000000000AA",
                     "sku_code": "READINV-ALPHA",
                     "lot_count": 2,
-                    "released_qty": 15,
+                    "released_qty": 12,
                     "quarantine_qty": 2,
                     "blocked_qty": 3,
                     "reserved_qty": 4,
-                    "physical_qty": 20,
-                    "available_qty": 6
+                    "physical_qty": 17,
+                    "available_qty": 3
                 }
             ],
             "pagination": {
@@ -1107,7 +1107,7 @@
             "status": "posted",
             "movement_id": "730820",
             "reason": "the recount found them and the shelf agrees",
-            "version": 1
+            "version": 2
         },
         {
             "id": "730703",
@@ -1193,7 +1193,7 @@
             "status": "posted",
             "movement_id": "730820",
             "reason": "the recount found them and the shelf agrees",
-            "version": 1
+            "version": 2
         }
     ],
     "lot_options": [
@@ -1232,13 +1232,13 @@
             "stock": {
                 "id": "730602",
                 "lot_id": "2",
-                "released_qty": 10,
+                "released_qty": 7,
                 "quarantine_qty": 2,
                 "blocked_qty": 0,
                 "reserved_qty": 4,
-                "physical_qty": 12,
-                "available_qty": 6,
-                "version": 1
+                "physical_qty": 9,
+                "available_qty": 3,
+                "version": 2
             }
         },
         {
