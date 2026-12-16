@@ -158,15 +158,62 @@ it(
   decode("landed_costs_by_line", landedCost),
 );
 
-it("fails when the seeded picks bodies carry a key their schema does not declare", () => {
-  for (const [shape, schema] of [
-    ["picks", pick],
-    ["picks_detail", pickDetail],
-  ] as const) {
-    for (const body of inventory[shape])
+/**
+ * Every pinned shape, and the schema the panel decodes it with.
+ *
+ * `lot_options` is the one shape left out, and it has its own case below: `lotOption` is a deliberate subset, so a
+ * body that sends more than the schema declares is the design rather than a defect, and `undeclaredKeys` would fail
+ * on it forever. `stock` is the one shape whose recorded bodies are whole envelopes rather than rows, so it is paired
+ * with the envelope schema the panel itself uses.
+ */
+const pinned: Array<[string, z.ZodType]> = [
+  ["tax_setting", taxSetting],
+  ["storefront_text", storefrontContentDocument],
+  ["delivery_coverage", deliveryCoverage],
+  ["stock", paginated(skuStock)],
+  ["admin_orders", adminOrder],
+  ["admin_orders_detail", adminOrderDetail],
+  ["stock_counts", count],
+  ["stock_count_detail", count],
+  ["landed_costs", landedCost],
+  ["landed_costs_by_line", landedCost],
+  ["picks", pick],
+  ["picks_detail", pickDetail],
+  ["bundles", bundle],
+  ["bundles_detail", bundle],
+  ["sku_detail", sku],
+  ["stock_adjustments", adjustment],
+  ["stock_adjustment_detail", adjustment],
+];
+
+/**
+ * The other direction from `decode()` above, over every pinned shape rather than only the picks (#288).
+ *
+ * A fixture over a lenient schema answers "did the fields we declared decode" and nothing more: `z.object` drops a
+ * key it does not know, so a server that starts sending a field the panel never reads passes every case above. This
+ * walks the recorded body against the schema's own shape at every level - through arrays and nested objects, which is
+ * where the defect that started this line of work lived: the storefront's `link` key was missing inside
+ * `payment_options[]`, not at the top of the body. A top-level-only check would have passed straight through it.
+ *
+ * It is a guard and not a fix: every pinned body passes today, and that is the point of saying so - what this adds is
+ * a named failure the day a projection starts sending a field the panel does not declare, instead of a field that is
+ * silently dropped in production.
+ *
+ * The walk throws on a schema type it cannot read (`undeclaredKeys`), so a `z.union` or `z.record` added to one of
+ * these shapes fails here rather than returning a clean answer for a body it never read.
+ */
+it("no pinned body carries a key its schema does not declare, at any depth", () => {
+  for (const [shape, schema] of pinned) {
+    const bodies = inventory[shape];
+    expect(
+      bodies,
+      `${shape} is pinned here and absent from the inventory`,
+    ).toBeDefined();
+    expect(bodies.length, `${shape} has no body to walk`).toBeGreaterThan(0);
+    for (const [index, body] of bodies.entries())
       expect(
         undeclaredKeys(schema, body),
-        `the server sends a key ${shape} does not declare, and the screen would drop it`,
+        `${shape} body ${index} carries a key its schema does not declare, so the panel drops it without a word`,
       ).toEqual([]);
   }
 });
