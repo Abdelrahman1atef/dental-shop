@@ -33,7 +33,7 @@ describe("design layer", () => {
     // rather than rendering as a dropped declaration nobody looks at.
     const used = new Set(
       [
-        ...`${local("base")}${local("components")}${read("src/core/theme/shell.css")}`.matchAll(
+        ...`${local("base")}${local("components")}${read("src/core/theme/shell.css")}${read("src/core/theme/storefront.css")}`.matchAll(
           /var\((--[a-z0-9-]+)/g,
         ),
       ].map((match) => match[1]),
@@ -53,8 +53,8 @@ describe("design layer", () => {
     const css = read("src/core/theme/index.css");
     const count = (pattern: RegExp) => (css.match(pattern) ?? []).length;
 
-    expect(count(/#[0-9a-fA-F]{3,8}\b/g)).toBe(42);
-    expect(count(/[0-9.]+px/g)).toBe(192);
+    expect(count(/#[0-9a-fA-F]{3,8}\b/g)).toBe(28);
+    expect(count(/[0-9.]+px/g)).toBe(115);
     expect(count(/rgba?\(/g)).toBe(0);
     expect(count(/[0-9.]+rem/g)).toBe(196);
   });
@@ -69,6 +69,19 @@ describe("design layer", () => {
 
     expect(count(/#[0-9a-fA-F]{3,8}\b/g)).toBe(0);
     expect(count(/[0-9.]+px/g)).toBe(7);
+    expect(count(/rgba?\(/g)).toBe(0);
+    expect(count(/[0-9.]+rem/g)).toBe(0);
+  });
+
+  it("holds the storefront sheet's own budget, so its literals cannot grow either", () => {
+    // storefront.css is the app-owned page layer (home today) and is not in the index.css count.
+    // Its twelve px are optical: a 40px tile icon, the 380px bloom and its 80px and 120px offsets.
+    // The band's colours and the accent button on navy are tokens.
+    const css = read("src/core/theme/storefront.css");
+    const count = (pattern: RegExp) => (css.match(pattern) ?? []).length;
+
+    expect(count(/#[0-9a-fA-F]{3,8}\b/g)).toBe(0);
+    expect(count(/[0-9.]+px/g)).toBe(12);
     expect(count(/rgba?\(/g)).toBe(0);
     expect(count(/[0-9.]+rem/g)).toBe(0);
   });

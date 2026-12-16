@@ -265,7 +265,7 @@ it("shows his promises in his own order, and the first three under the band", as
     "Exchange within 14 days",
     "No minimum order",
   ]);
-  const meta = document.querySelector(".home-hero-meta");
+  const meta = document.querySelector(".hero-trust");
   expect(meta?.textContent).toContain("Cash on delivery");
   expect(meta?.textContent).toContain("Exchange within 14 days");
   expect(meta?.textContent).not.toContain("No minimum order");

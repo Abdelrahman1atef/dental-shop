@@ -78,6 +78,22 @@ const TRUST_ICONS = [
   </svg>,
 ];
 
+/** One glyph for a speciality tile: a box, which is what a department holds. */
+const SPEC_ICON = (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.7"
+    aria-hidden="true"
+  >
+    <path
+      d="M12 3 3 7.5 12 12l9-4.5zM3 7.5v9L12 21l9-4.5v-9M12 12v9"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
 /** The stepper never reaches zero: a row at zero is a row he has to retype. */
 const step = (value: string, by: number): string => {
   const current = Number.parseInt(value, 10);
@@ -215,205 +231,222 @@ export function HomePage({
 
   return (
     <StorefrontChrome>
-      {/* The band: what the shop is, in his words, and the two ways in. */}
-      <section className="home-hero">
-        <p className="home-hero-eyebrow">
-          {ar ? "مستلزمات طب الأسنان" : "Dental supplies"}
-        </p>
-        <h1 className="home-hero-title">
-          {text?.content.hero.title ??
-            (ar
-              ? "كل مستلزمات العيادة بالكود وبالبوكس"
-              : "Everything the clinic uses, by the code and by the box")}
-        </h1>
-        <p className="home-hero-lede">
-          {text?.content.hero.subtitle ??
-            (ar
-              ? "اطلب بالكود أو من الكتالوج. الأسعار شاملة الضريبة والتوصيل لكل المحافظات."
-              : "Order by the code off the box or browse the catalogue. Prices include tax, and delivery reaches every governorate.")}
-        </p>
-        <div className="home-hero-actions">
-          <a className="home-button" href="#catalogue">
-            {text?.content.hero.cta_label ??
-              (ar ? "تسوّق الكتالوج" : "Browse the catalogue")}
-          </a>
-          <a className="home-button home-button-quiet" href="#quick-order">
-            {ar ? "اطلب بالكود" : "Order by code"}
-          </a>
-        </div>
-        {/* The promises are the owner's own strip items, not sentences this screen invented: the
-            first three of them, in the order he put them in. */}
-        {trustItems.length > 0 && (
-          <p className="home-hero-meta">
-            {trustItems.slice(0, 3).map((item, index) => (
-              <span key={item.id}>
-                {index > 0 && <span className="home-hero-dot">·</span>}
-                {item.title}
-              </span>
-            ))}
-          </p>
-        )}
-      </section>
+      {/* One column at the shop's width: the frame gives the page its full width, and every
+          section inside it is a child of this. */}
+      <div className="wrap">
+        {/* The band: what the shop is in his words, the two ways in, and the code form inside it.
+          The card is in the band rather than below it, so the fastest way to buy is the first
+          thing a returning clinic sees. */}
+        <section className="hero">
+          <div className="hero-copy">
+            <p className="eyebrow">
+              {ar ? "مستلزمات طب الأسنان" : "Dental supplies"}
+            </p>
+            <h1>
+              {text?.content.hero.title ??
+                (ar
+                  ? "كل مستلزمات العيادة بالكود وبالبوكس"
+                  : "Everything the clinic uses, by the code and by the box")}
+            </h1>
+            <p className="lede">
+              {text?.content.hero.subtitle ??
+                (ar
+                  ? "اطلب بالكود أو من الكتالوج. الأسعار شاملة الضريبة والتوصيل لكل المحافظات."
+                  : "Order by the code off the box or browse the catalogue. Prices include tax, and delivery reaches every governorate.")}
+            </p>
+            <div className="hero-cta">
+              <a className="btn btn-primary btn-lg" href="#catalogue">
+                {text?.content.hero.cta_label ??
+                  (ar ? "تسوّق الكتالوج" : "Browse the catalogue")}
+              </a>
+              <a className="btn btn-secondary btn-lg" href="#quick-order">
+                {ar ? "اطلب بالكود" : "Order by code"}
+              </a>
+            </div>
+            {/* The promises are the owner's own strip items, not sentences this screen invented:
+              the first three of them, in the order he put them in. */}
+            {trustItems.length > 0 && (
+              <div className="hero-trust">
+                {trustItems.slice(0, 3).map((item, index) => (
+                  <span key={item.id}>
+                    {TRUST_ICONS[index % TRUST_ICONS.length]}
+                    {item.title}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
 
-      {/* The code off the box: the way a clinic that has ordered before buys. */}
-      <section className="home-quick" id="quick-order">
-        <div className="home-quick-head">
-          <div>
-            <h2 className="home-section-title">
-              {ar ? "اطلب بالكود" : "Order by code"}
-            </h2>
-            <p className="home-quick-note">
+          {/* The code off the box: the way a clinic that has ordered before buys. */}
+          <div className="quick-card" id="quick-order">
+            <h2>{ar ? "اطلب بالكود" : "Order by code"}</h2>
+            <p className="hint">
               {ar
                 ? "اكتب كود الصنف والكمية زي ما هي على العلبة."
                 : "The code and the quantity, as they are on the box."}
             </p>
-          </div>
-          <span className="home-pill">{ar ? "أسرع طريقة" : "Fastest way"}</span>
-        </div>
-        {rows.map((row, index) => (
-          <form
-            className="home-quick-row"
-            key={index}
-            onSubmit={(event) => {
-              event.preventDefault();
-              void addByCode(index);
-            }}
-          >
-            <input
-              className="home-field home-field-code"
-              aria-label={ar ? "كود الصنف" : "Item code"}
-              placeholder={ar ? "كود الصنف" : "Item code"}
-              value={row.code}
-              onChange={(event) => setRow(index, { code: event.target.value })}
-              dir="ltr"
-            />
-            <div className="home-stepper">
-              <button
-                type="button"
-                aria-label={
-                  ar ? `زيادة الصف ${index + 1}` : `More of row ${index + 1}`
-                }
-                onClick={() =>
-                  setRow(index, { quantity: step(row.quantity, 1) })
-                }
+            {rows.map((row, index) => (
+              <form
+                className="quick-row"
+                key={index}
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void addByCode(index);
+                }}
               >
-                +
-              </button>
-              <span>{row.quantity}</span>
-              <button
-                type="button"
-                aria-label={
-                  ar ? `تقليل الصف ${index + 1}` : `Less of row ${index + 1}`
-                }
-                onClick={() =>
-                  setRow(index, { quantity: step(row.quantity, -1) })
-                }
-              >
-                −
-              </button>
-            </div>
-            <button
-              className="home-add"
-              type="submit"
-              disabled={rowState[index].status === "adding"}
-            >
-              {ar ? "أضف" : "Add"}
-            </button>
-            {rowState[index].status === "missing" && (
-              <p className="home-quick-error" role="alert">
-                {ar ? "لا يوجد صنف بهذا الكود." : "No item has that code."}
-              </p>
-            )}
-            {rowState[index].status === "unavailable" && (
-              <p className="home-quick-error" role="alert">
-                {ar ? "هذا الكود غير متوفر." : "That code is out of stock."}
-              </p>
-            )}
-            {rowState[index].status === "failed" && (
-              <p className="home-quick-error" role="alert">
-                {ar
-                  ? "تعذر التحقق من الكود."
-                  : "That code could not be checked."}
-              </p>
-            )}
-            {rowState[index].status === "added" && (
-              <p className="home-quick-added" role="status">
-                {ar ? "تمت الإضافة إلى السلة." : "Added to the cart."}
-              </p>
-            )}
-          </form>
-        ))}
-        <div className="home-quick-foot">
-          <span>
-            {ar
-              ? "تعرف كود الصنف من العلبة أو من فاتورة قديمة."
-              : "The code is on the box, or on an old invoice."}
-          </span>
-        </div>
-      </section>
-
-      {/* What the shop promises, in his words and his order. */}
-      {trustItems.length > 0 && (
-        <section
-          className="home-trust"
-          aria-label={ar ? "ما يضمنه المتجر" : "What the shop promises"}
-        >
-          {trustItems.map((item, index) => (
-            <div key={item.id} className="home-trust-item">
-              <span className="home-trust-icon" aria-hidden="true">
-                {TRUST_ICONS[index % TRUST_ICONS.length]}
-              </span>
-              <span>
-                <b>{item.title}</b>
-                <small>{item.subtitle}</small>
-              </span>
-            </div>
-          ))}
-        </section>
-      )}
-
-      {/* The specialities, with the catalogue's own counts. */}
-      {categories !== null && categories.length > 0 && (
-        <section
-          className="home-specs"
-          aria-label={ar ? "التخصصات" : "Specialities"}
-        >
-          <div className="home-section-head">
-            <h2 className="home-section-title">
-              {ar ? "تخصصات" : "Specialities"}
-            </h2>
-            <Link to="/catalogue">{ar ? "كل الأقسام" : "All departments"}</Link>
-          </div>
-          <div className="home-spec-card">
-            {categories.map((row) => (
-              <Link
-                key={row.id}
-                className="home-spec-row"
-                to={`/catalogue?category_id=${row.id}`}
-              >
-                <span className="home-spec-name">
-                  {ar ? row.name_ar : row.name_en}
-                </span>
-                <span className="home-spec-count">
-                  {counts[row.id] === undefined
-                    ? ""
-                    : countLabel(counts[row.id], ar)}
-                </span>
-                <span className="home-spec-chev" aria-hidden="true">
-                  ‹
-                </span>
-              </Link>
+                <input
+                  className="input"
+                  aria-label={ar ? "كود الصنف" : "Item code"}
+                  placeholder={ar ? "كود الصنف" : "Item code"}
+                  value={row.code}
+                  onChange={(event) =>
+                    setRow(index, { code: event.target.value })
+                  }
+                  dir="ltr"
+                />
+                <div className="stepper">
+                  <button
+                    type="button"
+                    aria-label={
+                      ar
+                        ? `تقليل الصف ${index + 1}`
+                        : `Less of row ${index + 1}`
+                    }
+                    onClick={() =>
+                      setRow(index, { quantity: step(row.quantity, -1) })
+                    }
+                  >
+                    −
+                  </button>
+                  <span className="val">{row.quantity}</span>
+                  <button
+                    type="button"
+                    aria-label={
+                      ar
+                        ? `زيادة الصف ${index + 1}`
+                        : `More of row ${index + 1}`
+                    }
+                    onClick={() =>
+                      setRow(index, { quantity: step(row.quantity, 1) })
+                    }
+                  >
+                    +
+                  </button>
+                </div>
+                <button
+                  className="btn btn-primary btn-sm"
+                  type="submit"
+                  disabled={rowState[index].status === "adding"}
+                >
+                  {ar ? "أضف" : "Add"}
+                </button>
+                {rowState[index].status === "missing" && (
+                  <p className="quick-error" role="alert">
+                    {ar ? "لا يوجد صنف بهذا الكود." : "No item has that code."}
+                  </p>
+                )}
+                {rowState[index].status === "unavailable" && (
+                  <p className="quick-error" role="alert">
+                    {ar ? "هذا الكود غير متوفر." : "That code is out of stock."}
+                  </p>
+                )}
+                {rowState[index].status === "failed" && (
+                  <p className="quick-error" role="alert">
+                    {ar
+                      ? "تعذر التحقق من الكود."
+                      : "That code could not be checked."}
+                  </p>
+                )}
+                {rowState[index].status === "added" && (
+                  <p className="quick-added" role="status">
+                    {ar ? "تمت الإضافة إلى السلة." : "Added to the cart."}
+                  </p>
+                )}
+              </form>
             ))}
+            <div className="quick-foot">
+              <span>
+                {ar
+                  ? "تعرف كود الصنف من العلبة أو من فاتورة قديمة."
+                  : "The code is on the box, or on an old invoice."}
+              </span>
+            </div>
           </div>
         </section>
-      )}
 
-      {/* The row the shop actually sells most, or the order he picked. Its source is the setting,
+        {/* The specialities, with the catalogue's own counts: a department with nothing published
+          says zero rather than disappearing. */}
+        {categories !== null && categories.length > 0 && (
+          <section
+            className="sf-section"
+            aria-label={ar ? "التخصصات" : "Specialities"}
+          >
+            <div className="section-head">
+              <div>
+                <h2>{ar ? "تخصصات" : "Specialities"}</h2>
+                <div className="sub">
+                  {ar
+                    ? "اختر القسم اللي محتاجه"
+                    : "Pick the department you need"}
+                </div>
+              </div>
+              <Link to="/catalogue">
+                {ar ? "كل الأقسام" : "All departments"}
+              </Link>
+            </div>
+            <div className="tiles">
+              {categories.map((row) => (
+                <Link
+                  key={row.id}
+                  className="tile"
+                  to={`/catalogue?category_id=${row.id}`}
+                >
+                  <span className="ico" aria-hidden="true">
+                    {SPEC_ICON}
+                  </span>
+                  <span>
+                    <span className="nm">{ar ? row.name_ar : row.name_en}</span>
+                    <br />
+                    <span className="ct">
+                      {counts[row.id] === undefined
+                        ? ""
+                        : countLabel(counts[row.id], ar)}
+                    </span>
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* What the shop promises, in his words and his order. */}
+        {trustItems.length > 0 && (
+          <section
+            className="band"
+            aria-label={ar ? "ما يضمنه المتجر" : "What the shop promises"}
+          >
+            {trustItems.map((item, index) => (
+              <div key={item.id} className="item">
+                <span className="ico" aria-hidden="true">
+                  {TRUST_ICONS[index % TRUST_ICONS.length]}
+                </span>
+                <span>
+                  <b className="t">{item.title}</b>
+                  <br />
+                  <small className="d">{item.subtitle}</small>
+                </span>
+              </div>
+            ))}
+          </section>
+        )}
+
+        {/* The row the shop actually sells most, or the order he picked. Its source is the setting,
           so the page never presents an arbitrary order as popularity. */}
-      {text !== null && text.popular.skus.length > 0 && (
-        <PopularRow cards={text.popular.skus} onAddToCart={onAddToCart} />
-      )}
-      {error !== null && <p className="shop-empty">{error}</p>}
+        {text !== null && text.popular.skus.length > 0 && (
+          <PopularRow cards={text.popular.skus} onAddToCart={onAddToCart} />
+        )}
+        {error !== null && <p className="shop-empty">{error}</p>}
+      </div>
     </StorefrontChrome>
   );
 }

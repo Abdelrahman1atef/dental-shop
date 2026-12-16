@@ -121,6 +121,15 @@
   --gap-tight: 6px; /* optical: inside a pill, a chip, a tab */
   --gap-nano: 2px; /* optical: a glyph over its label */
 
+  /* ---- the storefront band ---- */
+  --hero-1: #12325f; /* the band's gradient, light end */
+  --hero-3: #0b2247; /* and its dark end; the middle is --ink */
+  --glow: rgba(18, 182, 166, 0.35); /* the accent bloom in the band's corner */
+  /* a secondary button's edge on the band */
+  --on-navy-line: rgba(255, 255, 255, 0.35);
+  --on-accent: #062e2a; /* text on the accent fill inside the band: 9.1:1 */
+  --accent-hover: #0fa596;
+
   /* ---- shape ---- */
   --r-sm: 8px;
   --r-md: 12px;

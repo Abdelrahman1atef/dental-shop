@@ -1,0 +1,293 @@
+/*
+ * Storefront components — the pieces the shop's screens share.
+ *
+ * Grows by slice. This one carries what the home page needs: the hero band, the order-by-code
+ * card that sits inside it, the speciality tiles, and the promise band. The product card (.pcard)
+ * lands with the catalogue slice, because the catalogue and the home page's popular row draw the
+ * same card and it should be built once.
+ *
+ * Tokens only; the contract test counts literals in this file.
+ */
+
+/* ---- the band ---- */
+.hero {
+  background: linear-gradient(
+    160deg,
+    var(--hero-1) 0%,
+    var(--ink) 45%,
+    var(--hero-3) 100%
+  );
+  border-radius: var(--r-lg);
+  color: var(--on-navy);
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 1fr 420px;
+  gap: var(--s8);
+  padding: var(--s9) var(--s8);
+  position: relative;
+}
+.hero::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -80px;
+  top: -120px;
+  width: 380px;
+  height: 380px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--glow), transparent 65%);
+}
+.hero-copy {
+  position: relative;
+  max-width: 40ch;
+}
+.hero .eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: var(--t-micro);
+  font-weight: var(--w-strong);
+  color: var(--accent);
+  letter-spacing: 0.04em;
+  margin-bottom: var(--s4);
+}
+.hero h1 {
+  font-size: var(--t-display);
+  line-height: var(--t-display-lh);
+  font-weight: var(--w-display);
+  color: var(--on-navy);
+  max-width: 19ch;
+  margin: 0;
+}
+.hero p.lede {
+  margin-top: var(--s3);
+  font-size: var(--t-body);
+  line-height: var(--t-body-lh);
+  color: var(--on-navy-muted);
+  max-width: 46ch;
+}
+.hero-cta {
+  display: flex;
+  gap: var(--s3);
+  margin-top: var(--s6);
+}
+.hero-cta .btn-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.hero-cta .btn-primary:hover {
+  background: var(--accent-hover);
+}
+.hero-cta .btn-secondary {
+  background: transparent;
+  border-color: var(--on-navy-line);
+  color: var(--on-navy);
+}
+.hero-trust {
+  display: flex;
+  gap: var(--s6);
+  margin-top: var(--s7);
+  flex-wrap: wrap;
+}
+.hero-trust span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: var(--t-small);
+  color: var(--on-navy-muted);
+}
+.hero-trust svg {
+  width: var(--ico-sm);
+  height: var(--ico-sm);
+  color: var(--accent);
+}
+
+/* ---- order by code, inside the band ---- */
+.quick-card {
+  position: relative;
+  background: var(--surface);
+  border-radius: var(--r-md);
+  padding: var(--s5);
+  color: var(--ink);
+  box-shadow: var(--shadow-2);
+  align-self: start;
+}
+.quick-card h2 {
+  font-size: var(--t-h3);
+  line-height: var(--t-h3-lh);
+  font-weight: var(--w-h3);
+  margin: 0;
+}
+.quick-card .hint {
+  margin: var(--gap-nano) 0 var(--s4);
+}
+.quick-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: var(--s2);
+  margin-bottom: var(--s2);
+  align-items: center;
+}
+.quick-row .input {
+  height: var(--h-sm);
+}
+.quick-row .btn {
+  height: var(--h-sm);
+}
+.quick-error {
+  grid-column: 1 / -1;
+  font-size: var(--t-micro);
+  color: var(--danger);
+  font-weight: var(--w-strong);
+}
+.quick-added {
+  grid-column: 1 / -1;
+  font-size: var(--t-micro);
+  color: var(--success);
+  font-weight: var(--w-strong);
+}
+.quick-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: var(--s4);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+  font-size: var(--t-micro);
+  color: var(--muted);
+}
+
+/* ---- specialities ---- */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--s3);
+}
+.tile {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s4);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  transition:
+    border-color var(--motion-1) var(--ease-1),
+    box-shadow var(--motion-1) var(--ease-1);
+}
+.tile:hover {
+  border-color: var(--line-2);
+  box-shadow: var(--shadow-1);
+}
+.tile .ico {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: var(--r-sm);
+  background: var(--wash);
+  display: grid;
+  place-items: center;
+  color: var(--action);
+}
+.tile .ico svg {
+  width: var(--ico-md);
+  height: var(--ico-md);
+}
+.tile .nm {
+  font-size: var(--t-small);
+  font-weight: 700;
+  color: var(--ink);
+}
+.tile .ct {
+  font-size: var(--t-micro);
+  color: var(--muted);
+}
+
+/* ---- a section that follows the band ---- */
+.sf-section {
+  margin-top: var(--s8);
+}
+
+/* ---- the promise band ---- */
+.band {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--s4);
+  margin-top: var(--s8);
+}
+.band .item {
+  display: flex;
+  gap: var(--s3);
+  align-items: flex-start;
+  padding: var(--s5);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+.band .item .ico {
+  width: var(--ico-lg);
+  height: var(--ico-lg);
+  flex: none;
+  border-radius: var(--r-pill);
+  background: var(--wash);
+  display: grid;
+  place-items: center;
+  color: var(--action);
+}
+.band .item .ico svg {
+  width: var(--ico-sm);
+  height: var(--ico-sm);
+}
+.band .t {
+  font-size: var(--t-small);
+  font-weight: 700;
+  color: var(--ink);
+}
+.band .d {
+  font-size: var(--t-micro);
+  color: var(--muted);
+}
+
+/* ---- one page column on a phone ---- */
+@media (max-width: 1100px) {
+  .hero {
+    grid-template-columns: 1fr;
+    gap: var(--s6);
+    padding: var(--s7) var(--s6);
+  }
+  .hero h1 {
+    max-width: none;
+  }
+  .tiles {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 720px) {
+  .hero {
+    padding: var(--s6) var(--s5);
+    border-radius: var(--r-md);
+  }
+  .hero-cta {
+    flex-direction: column;
+  }
+  .hero-cta .btn {
+    width: 100%;
+  }
+  .hero-trust {
+    gap: var(--s3) var(--s5);
+    margin-top: var(--s5);
+  }
+  .tiles {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--s2);
+  }
+  .tile {
+    padding: var(--s3);
+  }
+  .tile .ico {
+    width: var(--w-icon-btn);
+    height: var(--w-icon-btn);
+  }
+  .band {
+    grid-template-columns: 1fr;
+  }
+}

@@ -28,3 +28,11 @@ which throws the edit away.
 
 Feature CSS in either app may not introduce a literal colour, size or radius. The contract test
 counts literals in the app stylesheet and fails if the count goes up; each screen slice lowers it.
+
+## What is not mirrored here
+
+`customer-web/src/core/theme/shell.css` and `storefront.css` are app-owned: the storefront's frame and
+page layers. They have no twin in this folder and no byte-for-byte check, on purpose. They read the
+tokens defined here and nothing else; each has its own literal budget in the app's
+`design.contract.test.ts`. Do not copy either into `shared/design/`, because the identity test would
+then fail with nothing to say why. (Carry-over from the #355 review, not new work in this slice.)

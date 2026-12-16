@@ -482,10 +482,15 @@ it("wears only class names the stylesheet has a rule for", async () => {
   renderPage();
   await screen.findByText("Item 0");
 
-  const css = readFileSync(
-    resolve(process.cwd(), "src/core/theme/index.css"),
-    "utf8",
-  );
+  // The storefront's own classes live in shell.css and storefront.css now; read the layer.
+  const css = ["tokens", "base", "components", "shell", "storefront", "index"]
+    .map((name) =>
+      readFileSync(
+        resolve(process.cwd(), `src/core/theme/${name}.css`),
+        "utf8",
+      ),
+    )
+    .join("\n");
   const defined = new Set(
     [...css.matchAll(/\.([a-zA-Z][a-zA-Z0-9_-]*)/g)].map((match) => match[1]),
   );
