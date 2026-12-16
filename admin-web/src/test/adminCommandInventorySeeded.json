@@ -1,0 +1,37 @@
+{
+    "catalog_price_patch": [
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/api/v1/admin/skus/01JQZ8N4R2CCCC0000000000CC/price",
+                "body": {
+                    "compare_at_price": null,
+                    "price": "199.50",
+                    "reason": "synthetic command inventory"
+                },
+                "preconditions": {
+                    "if_match": true,
+                    "idempotency_key": true
+                }
+            },
+            "response": {
+                "status": true,
+                "message": "",
+                "data": {
+                    "id": "01JQZ8N4R2CCCC0000000000CC",
+                    "sku_code": "CMDPRICE-ALPHA",
+                    "price": "199.50",
+                    "previous_price": "185.00",
+                    "reason": "synthetic command inventory",
+                    "version": 2,
+                    "compare_at_price": null,
+                    "cost_basis": {
+                        "method": "cumulative_approved_receipts",
+                        "unit_cost": null,
+                        "below_cost": false
+                    }
+                }
+            }
+        }
+    ]
+}
