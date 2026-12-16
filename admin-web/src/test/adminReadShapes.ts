@@ -348,130 +348,165 @@ export const strictChildExemptions: Array<{ key: string; reason: string }> = [];
  * by a schema. A body built without one has nothing to refuse it, so an extra key is sent rather than rejected - #343
  * records the hole and this is the list that keeps it from growing while it is closed one body at a time.
  *
- * The key is the module and the endpoint, not the line: a line moves when anything above it is edited, and an endpoint
- * does not. A body produced by `schema.parse(...)` or by a `parse*` helper is validated and does not belong here; a
- * `FormData` is here because a multipart body has no schema to refuse a key and needs its field list checked where the
- * FormData is built.
+ * The key is the file and the line the body sits on, not a count and not a file. A count would pass the day one body
+ * is added and another removed; a file-level permit would let a second body into the same module. The cost is real and
+ * deliberate: editing a line above one of these moves it, the gate goes red, and whoever moved it re-measures the line
+ * rather than the gate quietly accepting a different body at the old one. The endpoint is carried beside the key so a
+ * reader can tell which call it is without opening the file.
+ *
+ * A body produced by `schema.parse(...)` or by a `parse*` helper is validated and does not belong here; a `FormData` is
+ * here because a multipart body has no schema to refuse a key and needs its field list checked where it is built.
  */
-export const unvalidatedWriteBodies: Array<{ key: string; reason: string }> = [
+export const unvalidatedWriteBodies: Array<{
+  key: string;
+  endpoint: string;
+  reason: string;
+}> = [
   {
-    key: 'src/core/api/evidenceStaging.ts#"POST" "/admin/procurement-evidence/staging"',
+    key: "src/core/api/evidenceStaging.ts:46",
+    endpoint: '"POST" "/admin/procurement-evidence/staging"',
     reason:
       "a multipart FormData has no schema to refuse a key; #343 checks its field list where the FormData is built",
   },
   {
-    key: 'src/features/catalog/catalogApi.ts#"DELETE" `/admin/skus/${publicSkuId.parse(skuId)}/media/${id.parse(mediaId)}`',
+    key: "src/features/catalog/catalogApi.ts:246",
+    endpoint: '"PATCH" `/admin/skus/${publicSkuId.parse(idValue)}`',
+    reason:
+      "a bare object literal with no schema, so an extra key would be sent; #343 gives it a strict schema",
+  },
+  {
+    key: "src/features/catalog/catalogApi.ts:321",
+    endpoint: '"POST" `/admin/skus/${publicSkuId.parse(skuId)}/documents`',
+    reason:
+      "a bare object literal with no schema, so an extra key would be sent; #343 gives it a strict schema",
+  },
+  {
+    key: "src/features/catalog/catalogApi.ts:359",
+    endpoint:
+      '"DELETE" `/admin/skus/${publicSkuId.parse(skuId)}/media/${id.parse(mediaId)}`',
     reason:
       "an empty body has no key to refuse today; the `empty` schema this client already has would say so, and #343 converts it in its own slice",
   },
   {
-    key: 'src/features/catalog/catalogApi.ts#"PATCH" `/admin/skus/${publicSkuId.parse(idValue)}`',
-    reason:
-      "a bare object literal with no schema, so an extra key would be sent; #343 gives it a strict schema",
-  },
-  {
-    key: 'src/features/catalog/catalogApi.ts#"POST" `/admin/skus/${publicSkuId.parse(skuId)}/documents`',
-    reason:
-      "a bare object literal with no schema, so an extra key would be sent; #343 gives it a strict schema",
-  },
-  {
-    key: 'src/features/identity/identityApi.ts#"POST" "/admin/auth/mfa/challenges"',
+    key: "src/features/identity/identityApi.ts:246",
+    endpoint: '"POST" "/admin/auth/mfa/enrollment/start"',
     reason:
       "an empty body has no key to refuse today; the `empty` schema this client already has would say so, and #343 converts it in its own slice",
   },
   {
-    key: 'src/features/identity/identityApi.ts#"POST" "/admin/auth/mfa/enrollment"',
+    key: "src/features/identity/identityApi.ts:253",
+    endpoint: '"POST" "/admin/auth/mfa/enrollment"',
     reason:
       "a bare object literal with no schema, so an extra key would be sent; #343 gives it a strict schema",
   },
   {
-    key: 'src/features/identity/identityApi.ts#"POST" "/admin/auth/mfa/enrollment/start"',
+    key: "src/features/identity/identityApi.ts:257",
+    endpoint: '"POST" "/admin/auth/mfa/challenges"',
     reason:
       "an empty body has no key to refuse today; the `empty` schema this client already has would say so, and #343 converts it in its own slice",
   },
   {
-    key: 'src/features/identity/identityApi.ts#"POST" "/admin/auth/recovery-codes/rotate"',
+    key: "src/features/identity/identityApi.ts:264",
+    endpoint:
+      '"POST" `/admin/auth/mfa/challenges/${identifier.parse(id)}/verify`',
     reason:
       "a bare object literal with no schema, so an extra key would be sent; #343 gives it a strict schema",
   },
   {
-    key: 'src/features/identity/identityApi.ts#"POST" `/admin/auth/mfa/challenges/${identifier.parse(id)}/verify`',
+    key: "src/features/identity/identityApi.ts:274",
+    endpoint: '"POST" "/admin/auth/recovery-codes/rotate"',
     reason:
       "a bare object literal with no schema, so an extra key would be sent; #343 gives it a strict schema",
   },
   {
-    key: 'src/features/identity/identityApi.ts#"POST" `/admin/users/${identifier.parse(id)}/activation-code`',
+    key: "src/features/identity/identityApi.ts:321",
+    endpoint: '"POST" `/admin/users/${identifier.parse(id)}/activation-code`',
     reason:
       "an empty body has no key to refuse today; the `empty` schema this client already has would say so, and #343 converts it in its own slice",
   },
   {
-    key: 'src/features/identity/identityApi.ts#"POST" `/admin/users/${identifier.parse(id)}/disable`',
+    key: "src/features/identity/identityApi.ts:349",
+    endpoint:
+      '"POST" `/admin/users/${identifier.parse(id)}/recovery-authorizations`',
     reason:
       "a bare object literal with no schema, so an extra key would be sent; #343 gives it a strict schema",
   },
   {
-    key: 'src/features/identity/identityApi.ts#"POST" `/admin/users/${identifier.parse(id)}/recovery-authorizations`',
+    key: "src/features/identity/identityApi.ts:374",
+    endpoint: '"POST" `/admin/users/${identifier.parse(id)}/disable`',
     reason:
       "a bare object literal with no schema, so an extra key would be sent; #343 gives it a strict schema",
   },
   {
-    key: 'src/features/orders/ordersApi.ts#"POST" `/admin/orders/${id.parse(idValue)}/cancel`',
-    reason:
-      "a bare object literal with no schema, so an extra key would be sent; #343 gives it a strict schema",
-  },
-  {
-    key: 'src/features/orders/ordersApi.ts#"POST" `/admin/orders/${id.parse(idValue)}/confirm`',
+    key: "src/features/orders/ordersApi.ts:212",
+    endpoint: '"POST" `/admin/orders/${id.parse(idValue)}/confirm`',
     reason:
       "an empty body has no key to refuse today; the `empty` schema this client already has would say so, and #343 converts it in its own slice",
   },
   {
-    key: 'src/features/orders/ordersApi.ts#"POST" `/admin/orders/${id.parse(idValue)}/mark-collected`',
+    key: "src/features/orders/ordersApi.ts:224",
+    endpoint: '"POST" `/admin/orders/${id.parse(idValue)}/cancel`',
+    reason:
+      "a bare object literal with no schema, so an extra key would be sent; #343 gives it a strict schema",
+  },
+  {
+    key: "src/features/orders/ordersApi.ts:231",
+    endpoint: '"POST" `/admin/orders/${id.parse(idValue)}/mark-collected`',
     reason:
       "an empty body has no key to refuse today; the `empty` schema this client already has would say so, and #343 converts it in its own slice",
   },
   {
-    key: 'src/features/picking/pickingApi.ts#"POST" "/admin/picks"',
+    key: "src/features/picking/pickingApi.ts:140",
+    endpoint: '"POST" `/admin/picks/${id.parse(pickId)}/exceptions`',
     reason:
       "the caller's typed input is sent unparsed, and the type is erased at runtime, so an extra key would be sent; #343 parses it at the call site",
   },
   {
-    key: 'src/features/picking/pickingApi.ts#"POST" `/admin/picks/${id.parse(pickId)}/allocations`',
+    key: "src/features/picking/pickingApi.ts:157",
+    endpoint: '"POST" `/admin/picks/${id.parse(pickId)}/reversals`',
     reason:
       "the caller's typed input is sent unparsed, and the type is erased at runtime, so an extra key would be sent; #343 parses it at the call site",
   },
   {
-    key: 'src/features/picking/pickingApi.ts#"POST" `/admin/picks/${id.parse(pickId)}/exceptions`',
+    key: "src/features/picking/pickingApi.ts:177",
+    endpoint: '"POST" `/admin/picks/${id.parse(pickId)}/allocations`',
     reason:
       "the caller's typed input is sent unparsed, and the type is erased at runtime, so an extra key would be sent; #343 parses it at the call site",
   },
   {
-    key: 'src/features/picking/pickingApi.ts#"POST" `/admin/picks/${id.parse(pickId)}/pack`',
+    key: "src/features/picking/pickingApi.ts:197",
+    endpoint: '"POST" `/admin/picks/${id.parse(pickId)}/pack`',
     reason:
       "an empty body has no key to refuse today; the `empty` schema this client already has would say so, and #343 converts it in its own slice",
   },
   {
-    key: 'src/features/picking/pickingApi.ts#"POST" `/admin/picks/${id.parse(pickId)}/reversals`',
+    key: "src/features/picking/pickingApi.ts:217",
+    endpoint: '"POST" `/admin/picks/${id.parse(pickId)}/validate`',
     reason:
       "the caller's typed input is sent unparsed, and the type is erased at runtime, so an extra key would be sent; #343 parses it at the call site",
   },
   {
-    key: 'src/features/picking/pickingApi.ts#"POST" `/admin/picks/${id.parse(pickId)}/validate`',
+    key: "src/features/picking/pickingApi.ts:231",
+    endpoint: '"POST" "/admin/picks"',
     reason:
       "the caller's typed input is sent unparsed, and the type is erased at runtime, so an extra key would be sent; #343 parses it at the call site",
   },
   {
-    key: 'src/features/purchasing/procurementApi.ts#"POST" "/admin/procurement-evidence/staging"',
+    key: "src/features/purchasing/procurementApi.ts:121",
+    endpoint: '"POST" "/admin/procurement-evidence/staging"',
     reason:
       "a multipart FormData has no schema to refuse a key; #343 checks its field list where the FormData is built",
   },
   {
-    key: 'src/features/purchasing/purchaseOrderApi.ts#"POST" "/admin/procurement-evidence/staging"',
-    reason:
-      "a multipart FormData has no schema to refuse a key; #343 checks its field list where the FormData is built",
-  },
-  {
-    key: 'src/features/purchasing/purchaseOrderApi.ts#"POST" `/admin/purchase-orders/${id.parse(orderId)}/${action}`',
+    key: "src/features/purchasing/purchaseOrderApi.ts:166",
+    endpoint: '"POST" `/admin/purchase-orders/${id.parse(orderId)}/${action}`',
     reason:
       "the caller's typed input is sent unparsed, and the type is erased at runtime, so an extra key would be sent; #343 parses it at the call site",
+  },
+  {
+    key: "src/features/purchasing/purchaseOrderApi.ts:197",
+    endpoint: '"POST" "/admin/procurement-evidence/staging"',
+    reason:
+      "a multipart FormData has no schema to refuse a key; #343 checks its field list where the FormData is built",
   },
 ];

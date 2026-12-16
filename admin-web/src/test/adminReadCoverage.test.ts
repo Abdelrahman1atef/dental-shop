@@ -107,6 +107,7 @@ const writeBodies: Array<{
   file: string;
   line: number;
   key: string;
+  endpoint: string;
   expression: string;
   schema: string | null;
   helper: boolean;
@@ -154,8 +155,10 @@ for (const { file, source } of parsed) {
               writeBodies.push({
                 file,
                 line: lineOf(source, property),
-                // The endpoint, not the line: a line moves when anything above it changes, an endpoint does not.
-                key: `${file}#${node.arguments[0]?.getText(source) ?? "?"} ${node.arguments[1]?.getText(source) ?? "?"}`,
+                // The file and the line the body sits on, because a count would pass when one body is added and
+                // another removed, and a file-level permit would let a second body into the same module.
+                key: `${file}:${lineOf(source, property)}`,
+                endpoint: `${node.arguments[0]?.getText(source) ?? "?"} ${node.arguments[1]?.getText(source) ?? "?"}`,
                 expression: initializer.getText(source),
                 schema: schemaParse,
                 helper: helperParse,
