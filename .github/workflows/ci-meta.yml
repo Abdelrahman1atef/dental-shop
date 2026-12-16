@@ -8,9 +8,11 @@ on:
       # The instruction files the matrix is generated from, and the reason this list is not obvious:
       # `admin-web/AGENTS.md` broke the gate for two merges because the filter did not cover it (#253).
       # What is covered here: the four AGENTS files, all five rule directories under `.agents/rules/`,
-      # the skills under `.agents/skills/`, the workflows, and `customer-mobile/.agents/`. The matrix's
-      # inventory is 112 sources today and a directory added tomorrow is not covered until it is added
-      # here - #262 is the change that derives this list instead of listing it.
+      # the skills under `.agents/skills/`, the workflows, and `customer-mobile/.agents/`. The list is still
+      # written by hand, but it is no longer trusted: `scripts/architecture/test_ci_trigger_paths.py` walks
+      # `source_inventory.instruction_sources()` - the files the matrix is generated from - and fails the
+      # meta job when any of them is not matched by a pattern here, so a directory added tomorrow is a red
+      # rather than a gate that silently stops (#262).
       # The bare entry stays beside the globstar on purpose: the documentation says `**` matches "zero
       # or more of any character", so in `**/AGENTS.md` the `/` is required and the globstar alone would
       # not cover the root file. Two patterns for one file is cheaper than a gate that silently stops.
@@ -30,9 +32,11 @@ on:
       # The instruction files the matrix is generated from, and the reason this list is not obvious:
       # `admin-web/AGENTS.md` broke the gate for two merges because the filter did not cover it (#253).
       # What is covered here: the four AGENTS files, all five rule directories under `.agents/rules/`,
-      # the skills under `.agents/skills/`, the workflows, and `customer-mobile/.agents/`. The matrix's
-      # inventory is 112 sources today and a directory added tomorrow is not covered until it is added
-      # here - #262 is the change that derives this list instead of listing it.
+      # the skills under `.agents/skills/`, the workflows, and `customer-mobile/.agents/`. The list is still
+      # written by hand, but it is no longer trusted: `scripts/architecture/test_ci_trigger_paths.py` walks
+      # `source_inventory.instruction_sources()` - the files the matrix is generated from - and fails the
+      # meta job when any of them is not matched by a pattern here, so a directory added tomorrow is a red
+      # rather than a gate that silently stops (#262).
       # The bare entry stays beside the globstar on purpose: the documentation says `**` matches "zero
       # or more of any character", so in `**/AGENTS.md` the `/` is required and the globstar alone would
       # not cover the root file. Two patterns for one file is cheaper than a gate that silently stops.

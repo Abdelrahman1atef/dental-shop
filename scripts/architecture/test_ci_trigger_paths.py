@@ -119,6 +119,68 @@ def checked_files(paths: list[Path] | None = None) -> list[Path]:
     return [path for path in (workflow_files() if paths is None else paths) if path.name not in NOT_OURS]
 
 
+def _covers(pattern: str, path: str) -> bool:
+    """Whether a GitHub path filter matches a file, with GitHub's glob meaning rather than `fnmatch`'s.
+
+    `*` does not cross a `/` and `**` does, which is the difference that matters here: under `fnmatch`,
+    `**/AGENTS.md` and `AGENTS.md` both match every file in the tree, and a check built on it would pass on a
+    filter that covers nothing it claims to.
+    """
+    import re
+
+    out = ""
+    index = 0
+    while index < len(pattern):
+        if pattern.startswith("**/", index):
+            out += "(?:.*/)?"
+            index += 3
+        elif pattern.startswith("**", index):
+            out += ".*"
+            index += 2
+        elif pattern[index] == "*":
+            out += "[^/]*"
+            index += 1
+        else:
+            out += re.escape(pattern[index])
+            index += 1
+    return re.fullmatch(out, path) is not None
+
+
+class InstructionTriggerTests(unittest.TestCase):
+    """The meta gate fires on every instruction file the matrix is generated from.
+
+    `test_ci_trigger_paths` above compares the workflow with the page, and the page with the workflow - so the two
+    can agree with each other while both disagree with the inventory. That is how `admin-web/AGENTS.md` went
+    uncovered for two merges (#253): the list was right about itself and wrong about the world.
+
+    This reads the inventory itself. `instruction_sources()` is what `source_matrix.py` walks to build the matrix,
+    so every file it returns is a file whose change should re-run the gate; a filter that misses one is a gate that
+    silently does not fire, which reads exactly like a green run (#262).
+    """
+
+    def test_every_instruction_source_is_covered_by_the_meta_gate(self):
+        from scripts.architecture.source_inventory import instruction_sources
+
+        sources = instruction_sources(ROOT)
+        # A scan that walks nothing passes. The four scoped AGENTS files are always present in this tree, so naming
+        # one is the assertion that the walk ran rather than that it found nothing to complain about.
+        self.assertIn("admin-web/AGENTS.md", sources, "the inventory returned no scoped instructions")
+        self.assertGreater(len(sources), 100, "the inventory is 112 sources; a walk that finds fewer did not run")
+
+        workflow = (WORKFLOWS / "ci-meta.yml").read_text(encoding="utf-8")
+        fired_on = triggers(workflow, "ci-meta.yml")
+        for event in EVENTS:
+            paths = fired_on.get(event, (None, None))[1]
+            self.assertIsNotNone(paths, f"ci-meta.yml fires on `{event}` with no path filter")
+            uncovered = [source for source in sources if not any(_covers(p, source) for p in paths)]
+            self.assertEqual(
+                uncovered,
+                [],
+                f"ci-meta.yml does not fire on `{event}` for these instruction files, so a change to one of them "
+                "would land without the matrix gate: " + ", ".join(uncovered[:10]),
+            )
+
+
 class TriggerPathTests(unittest.TestCase):
     def test_every_workflow_is_named_on_the_page(self):
         page = DOC.read_text(encoding="utf-8")
