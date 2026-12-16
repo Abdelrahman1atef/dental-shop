@@ -255,10 +255,10 @@ export function HomePage({
                   : "Order by the code off the box or browse the catalogue. Prices include tax, and delivery reaches every governorate.")}
             </p>
             <div className="hero-cta">
-              <a className="btn btn-primary btn-lg" href="#catalogue">
+              <Link className="btn btn-primary btn-lg" to="/catalogue">
                 {text?.content.hero.cta_label ??
                   (ar ? "تسوّق الكتالوج" : "Browse the catalogue")}
-              </a>
+              </Link>
               <a className="btn btn-secondary btn-lg" href="#quick-order">
                 {ar ? "اطلب بالكود" : "Order by code"}
               </a>
@@ -336,6 +336,9 @@ export function HomePage({
                 <button
                   className="btn btn-primary btn-sm"
                   type="submit"
+                  aria-label={
+                    ar ? `أضف الصف ${index + 1}` : `Add row ${index + 1}`
+                  }
                   disabled={rowState[index].status === "adding"}
                 >
                   {ar ? "أضف" : "Add"}

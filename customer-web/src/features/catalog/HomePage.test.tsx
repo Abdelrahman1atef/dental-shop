@@ -135,7 +135,7 @@ it("asks the endpoint for the code he typed, and adds it with the quantity on th
   // One box is on the stepper already; two taps make three, which is what he asked to add.
   fireEvent.click(screen.getByLabelText("More of row 1"));
   fireEvent.click(screen.getByLabelText("More of row 1"));
-  fireEvent.click((await screen.findAllByRole("button", { name: "Add" }))[0]);
+  fireEvent.click(await screen.findByRole("button", { name: "Add row 1" }));
 
   await waitFor(() => expect(onAddToCart).toHaveBeenCalledWith("11", 3));
   expect(skus).toHaveBeenCalledWith({ code: "glv-nit-m" });
@@ -164,7 +164,7 @@ it("says a code matched nothing rather than adding the nearest row", async () =>
   fireEvent.change((await screen.findAllByLabelText("Item code"))[0], {
     target: { value: "GLV-NIT-XL" },
   });
-  fireEvent.click((await screen.findAllByRole("button", { name: "Add" }))[0]);
+  fireEvent.click(await screen.findByRole("button", { name: "Add row 1" }));
 
   expect(await screen.findByText("No item has that code.")).toBeTruthy();
   expect(onAddToCart).not.toHaveBeenCalled();
