@@ -36,7 +36,7 @@ export const adjustment = z.object({
   requested_by: id,
   checker_id: id.nullable(),
   approval_id: id.nullable(),
-  status: z.enum(["pending", "approved", "rejected", "posted", "disputed"]),
+  status: z.enum(["pending", "rejected", "posted", "disputed"]),
   movement_id: id.nullable(),
   reason: z.string(),
   version: z.number().int().positive(),
