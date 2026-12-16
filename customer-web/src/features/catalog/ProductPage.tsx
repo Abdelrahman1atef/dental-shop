@@ -120,7 +120,16 @@ export function ProductPage({
   }
 
   const axes = axesOf(product.variants);
-  const selected = variantFor(product.variants, selection);
+  /**
+   * A product with no axes has one variant and nothing to choose, so the buyer is already looking at it.
+   *
+   * `variantFor` answers "no selection" for an empty selection, which is right for a product whose axes are open and
+   * wrong for one that has none: every single-package product had its add button disabled forever, so it could not be
+   * bought at all.
+   */
+  const selected =
+    variantFor(product.variants, selection) ??
+    (axes.length === 0 ? product.variants[0] : undefined);
   const complete = axes.every((axis) => selection[axis.code] !== undefined);
   const action = cartAction(selected ?? product);
   /**
