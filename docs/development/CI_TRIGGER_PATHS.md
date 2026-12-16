@@ -61,8 +61,11 @@ repository.
 - A branch that only touches `admin-web/` starts `CI Admin Web` and nothing else once its pull request
   exists. `CI Backend` does not fire for it, so a backend result has to be asked for another way: put the
   change on a branch that also touches `backend/`, or start `CI Backend` with `workflow_dispatch`.
-- `Main smoke` is the post-merge backstop: the PHP architecture suite, the exception contract, the committed
-  inventories and the Laravel SQLite suite, on the merged tree. It is thinner than the matrix on purpose, and the
+- `Main smoke` is the post-merge backstop, in three jobs on the merged tree: the PHP architecture suite, the
+  exception contract, the committed inventories and the Laravel SQLite suite; both MySQL-gated suites
+  (`MySqlIdentity`, `MySqlCatalog`) against a real MySQL 8.4, because `phpunit.xml` points the default connection at
+  SQLite so those cases run nowhere else after a merge; and the three foundation contracts validators, because
+  `CI Architecture Meta` does not fire on a `backend/**`-only merge. It is thinner than the matrix on purpose, and the
   case it exists for is a squash onto a base that moved - the pull request ran `merge(base_at_run, head)`, not the
   squash commit, so the merged tree is not in general the tree any pull request proved.
 - A branch that only touches `docs/` starts `CI Architecture Meta` and nothing else (2026-12-16). It used to start

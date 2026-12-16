@@ -37,6 +37,14 @@ concurrency:
 permissions:
   contents: read
 
+# Every PHP job shares this, and `CI Backend` defines the same two at workflow level for the same reason. The `smoke` job
+# hardcoded the literals; the `mysql` job referenced `env.PHP_VERSION` and `env.PHP_EXTENSIONS` while this file defined
+# neither, so `setup-php` was handed an empty version and an empty extension list - `ext-bcmath`, `ext-mbstring`,
+# `ext-pdo_mysql` and `ext-gd` are in `backend/composer.json`, so `composer install` would have died before a test ran.
+env:
+  PHP_VERSION: '8.3'
+  PHP_EXTENSIONS: bcmath, pdo_mysql, mbstring, gd, intl
+
 jobs:
   smoke:
     name: Merged tree smoke (architecture + SQLite)
@@ -83,7 +91,8 @@ jobs:
   mysql:
     name: Laravel (MySQL 8.4) - both gated suites
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # 45, not 25: this job runs two suites the matrix ran in two containers, each of which had 25 minutes of its own.
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: backend
