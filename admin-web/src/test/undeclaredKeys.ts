@@ -70,3 +70,24 @@ export function undeclaredKeys(
     `undeclaredKeys cannot walk a "${type}" shape at ${where}: add it to the list this walk handles, and to the test that proves it walks it, so the body it guards is not left unchecked`,
   );
 }
+
+/**
+ * The body with the undeclared key added at every object depth (#344).
+ *
+ * The asymmetry case used to add its key at the root only, so a strict object nested one level down was never handed
+ * the key it would refuse - and a strict child is the #290 failure with a smaller blast radius. Widening every object
+ * and every array element means the same case reaches the strict child as well as a strict root, without a second
+ * classifier to keep in step with this one.
+ */
+export function widenEverywhere(
+  value: unknown,
+  key = "added_by_the_server",
+): unknown {
+  if (Array.isArray(value))
+    return value.map((item) => widenEverywhere(item, key));
+  if (value === null || typeof value !== "object") return value;
+  const widened: Record<string, unknown> = { [key]: 1 };
+  for (const [name, child] of Object.entries(value as Record<string, unknown>))
+    widened[name] = widenEverywhere(child, key);
+  return widened;
+}
