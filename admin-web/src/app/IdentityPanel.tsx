@@ -549,8 +549,8 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
       {label}
     </button>
   );
-  const panel = (child: ReactNode) => (
-    <div className="admin-card grid gap-3">{child}</div>
+  const panel = (child: ReactNode, className = "") => (
+    <div className={`admin-card grid gap-3 ${className}`.trim()}>{child}</div>
   );
   const password = t("Password", "كلمة المرور");
   const proof = t("Authenticator code", "رمز تطبيق المصادقة");
@@ -746,6 +746,18 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
         {!session &&
           panel(
             <>
+              <div className="admin-login-heading">
+                <span className="admin-login-kicker">
+                  {t("Staff access", "دخول الموظفين")}
+                </span>
+                <h2>{t("Welcome back", "مرحبًا بعودتك")}</h2>
+                <p>
+                  {t(
+                    "Choose an access action to continue securely.",
+                    "اختر إجراء الوصول للمتابعة بأمان.",
+                  )}
+                </p>
+              </div>
               <label htmlFor="identity-action">
                 {t("Action", "الإجراء")}{" "}
                 <select
@@ -850,6 +862,7 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
                 {submit(t("Continue", "متابعة"))}
               </form>
             </>,
+            "admin-login-card",
           )}
         {session && (
           <>

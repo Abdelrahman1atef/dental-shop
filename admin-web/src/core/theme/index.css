@@ -140,7 +140,6 @@ textarea:focus-visible {
   color: var(--ui-muted);
   font-size: 0.75rem;
   font-weight: 700;
-  letter-spacing: 0.07em;
   text-transform: uppercase;
 }
 .admin-nav {
@@ -212,6 +211,54 @@ textarea:focus-visible {
   padding: 1rem;
   border: 1px solid var(--ui-border);
   border-radius: 0.75rem;
+}
+.admin-login-card {
+  width: 100%;
+  max-width: var(--w-wrap);
+  margin-inline: auto;
+  border-color: var(--action);
+  box-shadow: var(--shadow-2);
+}
+.admin-login-heading {
+  display: grid;
+  gap: var(--s1);
+  padding-block-end: var(--s2);
+}
+.admin-login-heading h2,
+.admin-login-heading p {
+  margin: 0;
+}
+.admin-login-heading h2 {
+  color: var(--ui-ink);
+  font-size: var(--t-h2);
+  line-height: var(--t-h2-lh);
+}
+.admin-login-heading p {
+  color: var(--ui-muted);
+}
+.admin-login-kicker {
+  color: var(--action);
+  font-size: var(--t-nano);
+  font-weight: var(--w-label);
+  text-transform: uppercase;
+}
+.admin-login-card > label {
+  display: grid;
+  gap: var(--s2);
+  color: var(--ui-ink);
+  font-weight: 650;
+}
+.admin-login-card > label select {
+  width: 100%;
+  min-height: var(--h-md);
+  padding: 0 var(--s3);
+  border: 1px solid var(--ui-control-border);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ui-ink);
+}
+.admin-login-card > form {
+  gap: var(--s3);
 }
 .admin-card li {
   overflow-wrap: anywhere;
