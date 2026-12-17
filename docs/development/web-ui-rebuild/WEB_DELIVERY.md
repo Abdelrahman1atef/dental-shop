@@ -41,3 +41,7 @@ Inspected both builds with FontTools for Arabic sample letters, English upper an
 - PRs #363 and #364 remained drafts at f9d05f62 and 49f26f4e. The catalogue controller and tests now overlap those files. Reconcile both drafts against local changes before any future integration. No draft was merged. Issue #214 remains open remotely.
 - Remaining evidence includes per-screen FR/TC coverage, complete AR/EN and link continuity, duplicate-read measurement, administration bundle reduction, actual public sitemap inputs, structured product data and server status handling. No fabricated offers or new endpoints were introduced.
 - No browser, visual review, screenshots, keyboard walkthrough, E2E, CI, deployment or field performance measurement. Responsive layout, font clipping, contrast across all compositions, accessibility and independent phase acceptance remain unverified. Source-level controls and unit tests cannot certify those outcomes.
+
+## Pull request handoff
+
+The owner subsequently requested submission of the local changes for review against main. The review branch adds this note to f9bfce54d5ff324803ab54ebd542552c3ce4b187. The existing no-CI instruction remains in force. Required checks may remain pending. No merge or deployment authorized.
