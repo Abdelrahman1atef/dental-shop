@@ -526,7 +526,7 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
     <label className="admin-field">
       {label}
       <input
-        className="mt-1 block w-full rounded border border-slate-300 bg-white px-3 py-2"
+        className="admin-input"
         name={name}
         type={kind}
         required
@@ -562,7 +562,7 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
 
   return (
     <section
-      className="grid gap-5"
+      className={`grid gap-5 ${onIdentity ? "admin-identity-screen" : ""}`.trim()}
       // The identity screen's own anchor, and only on the identity screen: every other route's panel carries the id
       // its own item points at, and two elements with one id is not a page anybody can link into.
       id={onIdentity ? "identity-workspace" : undefined}
@@ -760,24 +760,28 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
               </div>
               <label htmlFor="identity-action">
                 {t("Action", "الإجراء")}{" "}
-                <select
-                  id="identity-action"
-                  name="action"
-                  aria-describedby="identity-action-help"
-                  value={mode}
-                  onChange={(event) =>
-                    setMode(event.target.value as typeof mode)
-                  }
-                  disabled={busy}
-                >
-                  <option value="login">{t("Sign in", "تسجيل الدخول")}</option>
-                  <option value="activate">
-                    {t("Activate staff account", "تفعيل حساب موظف")}
-                  </option>
-                  <option value="recover">
-                    {t("Recover access", "استرداد الوصول")}
-                  </option>
-                </select>
+                <span className="admin-select-wrap">
+                  <select
+                    id="identity-action"
+                    name="action"
+                    aria-describedby="identity-action-help"
+                    value={mode}
+                    onChange={(event) =>
+                      setMode(event.target.value as typeof mode)
+                    }
+                    disabled={busy}
+                  >
+                    <option value="login">
+                      {t("Sign in", "تسجيل الدخول")}
+                    </option>
+                    <option value="activate">
+                      {t("Activate staff account", "تفعيل حساب موظف")}
+                    </option>
+                    <option value="recover">
+                      {t("Recover access", "استرداد الوصول")}
+                    </option>
+                  </select>
+                </span>
               </label>
               <p className="admin-hint" id="identity-action-help">
                 {mode === "login"
@@ -844,17 +848,19 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
                   <>
                     <label>
                       {t("Recovery method", "طريقة الاسترداد")}{" "}
-                      <select name="method">
-                        <option value="recovery_code">
-                          {t("Recovery code", "رمز الاسترداد")}
-                        </option>
-                        <option value="owner_emergency">
-                          {t("Owner emergency code", "رمز طوارئ المالك")}
-                        </option>
-                        <option value="staff_recovery">
-                          {t("Staff authorization", "إذن استرداد الموظف")}
-                        </option>
-                      </select>
+                      <span className="admin-select-wrap">
+                        <select name="method">
+                          <option value="recovery_code">
+                            {t("Recovery code", "رمز الاسترداد")}
+                          </option>
+                          <option value="owner_emergency">
+                            {t("Owner emergency code", "رمز طوارئ المالك")}
+                          </option>
+                          <option value="staff_recovery">
+                            {t("Staff authorization", "إذن استرداد الموظف")}
+                          </option>
+                        </select>
+                      </span>
                     </label>
                     {field("code", t("Recovery proof", "إثبات الاسترداد"))}
                   </>

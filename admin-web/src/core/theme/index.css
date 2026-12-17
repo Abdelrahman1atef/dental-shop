@@ -219,6 +219,10 @@ textarea:focus-visible {
   border-color: var(--action);
   box-shadow: var(--shadow-2);
 }
+.admin-identity-screen {
+  width: min(100%, var(--w-wrap));
+  margin-inline: auto;
+}
 .admin-login-heading {
   display: grid;
   gap: var(--s1);
@@ -248,7 +252,7 @@ textarea:focus-visible {
   color: var(--ui-ink);
   font-weight: 650;
 }
-.admin-login-card > label select {
+.admin-login-card .admin-select-wrap select {
   width: 100%;
   min-height: var(--h-md);
   padding: 0 var(--s3);
@@ -257,8 +261,39 @@ textarea:focus-visible {
   background: var(--surface);
   color: var(--ui-ink);
 }
+.admin-select-wrap {
+  position: relative;
+  display: block;
+}
+.admin-select-wrap select {
+  appearance: none;
+  padding-inline-end: var(--s8);
+  cursor: pointer;
+}
+.admin-select-wrap::after {
+  position: absolute;
+  inset-inline-end: var(--s4);
+  top: 50%;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-inline-end: 2px solid var(--action);
+  border-block-end: 2px solid var(--action);
+  content: "";
+  pointer-events: none;
+  transform: translateY(-70%) rotate(45deg);
+}
+.admin-select-wrap:focus-within::after {
+  border-color: var(--ui-ink);
+}
+.admin-select-wrap select:disabled {
+  cursor: not-allowed;
+}
 .admin-login-card > form {
   gap: var(--s3);
+}
+.admin-login-card > form .admin-button {
+  width: 100%;
+  margin-block-start: var(--s2);
 }
 .admin-card li {
   overflow-wrap: anywhere;
