@@ -1562,3 +1562,7 @@ The documentation validator reports seven existing literal differences, and the 
 ## WEB-00 controlled update - 2026-12-17
 
 [Local WEB-00 evidence](web-ui-rebuild/TEST_AND_ACCEPTANCE.md) at 951fa24. Both architecture suites and clean builds passed. Customer 213 passed. Admin 538 passed and five failed. No browser, Actions or deployment.
+
+## WEB-00 independent review · 2026-12-17
+
+Local repeat passed both React architecture suites and 213 customer tests. Admin passed 538 with five failures. Meta had one failure in 138 tests. [Review of 3b100cc705da43da655401edb6d9dc9ff4cecc67](web-ui-rebuild/TEST_AND_ACCEPTANCE.md#independent-review-on-17-december-2026).

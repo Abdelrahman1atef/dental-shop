@@ -1,6 +1,6 @@
 # KelanCare web rebuild · Revision 2.0 handoff
 
-17 December 2026 · WEB-00 discovery · independent review pending. Start here on local main. The owner authorized this baseline only. Keep the approved sequence. Do not start WEB-01, push, merge, open a PR, execute Actions, use a browser, capture screenshots or deploy. The exact documentation commit is available from git log -1 -- docs/development/web-ui-rebuild at handoff.
+17 December 2026 · WEB-00 discovery · [independent review recorded](TEST_AND_ACCEPTANCE.md#independent-review-on-17-december-2026), progression held. Start here on local main. The owner authorized this baseline only. Keep the approved sequence. Do not start WEB-01, push, merge, open a PR, execute Actions, use a browser, capture screenshots or deploy. The exact documentation commit is available from git log -1 -- docs/development/web-ui-rebuild at handoff.
 
 ## Read in order
 

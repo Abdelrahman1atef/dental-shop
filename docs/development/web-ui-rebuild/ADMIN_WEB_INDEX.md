@@ -9,7 +9,7 @@ admin-web/src/app/routes.ts SECTIONS owns paths, translated labels and visibilit
 |14|/bundles → bundle composition|bundles|Preserve eligible items and quantities|
 |15–18|/orders → /picking → /shipments → /cod-collections|orders, picking, shipments, codCollections|Separate order, pick, dispatch and collection authority and evidence|
 |19–21|/distributors → /quotes → /purchase-orders|purchasing|Keep terms, approval reason and commitment evidence tied to version|
-|22–24|/receiving → receipt, QC/hold, receipt pricing cost|receiving|Immutable request recovery, lot and financial integrity|
+|22–24|/receiving → receipt, QC, authorized hold release (manual block disabled), receipt pricing cost|receiving|Immutable request recovery, lot and financial integrity|
 |25–27|/stock, /counts, /landed-costs|stock, counts, landedCosts|Lot scope, recount and adjustment constraints, allocation precision|
 |28–30|/costs, /expenses, /tax|costs, settings|Exact amounts, effective dates, restricted actions|
 |31–32|/storefront-text, /delivery-areas|settings|Locale parity and validation, preserve server scope|

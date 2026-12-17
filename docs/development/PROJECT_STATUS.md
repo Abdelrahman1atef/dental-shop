@@ -200,3 +200,7 @@ The proposed package now closes COUNT-R01..04 with a proposed narrow lot-candida
 ## WEB-00 controlled update - 2026-12-17
 
 Discovery recorded on main at source 951fa24. Independent review pending. [New agent entry point](web-ui-rebuild/README.md). No production UI work authorized.
+
+## WEB-00 independent review · 2026-12-17
+
+Independent WEB-00 review completed with open findings. WEB-01 remains held for explicit owner approval. [Review of 3b100cc705da43da655401edb6d9dc9ff4cecc67](web-ui-rebuild/TEST_AND_ACCEPTANCE.md#independent-review-on-17-december-2026).

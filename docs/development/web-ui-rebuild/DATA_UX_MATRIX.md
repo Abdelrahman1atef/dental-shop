@@ -1,6 +1,6 @@
 # Operations and state matrix
 
-Join screen owner → adapter path and line → operationId → docs/architecture/api-operation-index.json guardsAndTraceability and sourceLine → effective S01 v1.2 and feature spec. Guard column extracts explicit references only. A missing reference needs manual trace review. Static calls include reused operations, not proof of screen reachability. Dynamic purchase command :id suffix means submit, approve, reject or commit (F07-API-014–017). F06-API-018 is a provisional semantic match only, see UX-021. Customer App.tsx:203–584 also uses core/api/client.ts:301 exchangeIdentity for POST /auth/session, /auth/register and /auth/identity-sync. Preserve verified Firebase and runtime parsing.
+Join screen owner → adapter path and line → operationId → docs/architecture/api-operation-index.json guardsAndTraceability and sourceLine → approved S02 operation and feature spec, then effective S01 v1.2 for data invariants. Guard column extracts explicit references only. A missing reference needs manual trace review. Static calls include reused operations, not proof of screen reachability. Dynamic purchase command :id suffix means submit, approve, reject or commit (F07-API-014–017). Laravel names F06-API-018 explicitly. Its runtime path differs from S02, see UX-021. Customer App.tsx:203–584 also uses core/api/client.ts:301 exchangeIdentity for POST /auth/session, /auth/register and /auth/identity-sync. Preserve verified Firebase and runtime parsing.
 
 |Operation class|Required state and recovery contract for subsequent phases|
 |---|---|
@@ -164,7 +164,7 @@ These are target contracts. Current state variables and handlers are in the two 
 |features/receiving/receivingApi.ts:241|PATCH /admin/receipt-lines/:id/pricing-cost|F02-API-032|Exact owner operation plus F06-API-005 and current MFA/CSRF; typed private evidence, cost ETag, append-only version, replay and audit; no posting.|
 |features/receiving/receivingApi.ts:248|POST /admin/receipts|F06-API-006|FR-INV-001, PERM-08|
 |features/receiving/receivingApi.ts:255|POST /admin/receipts/:id/qc|F06-API-007|PERM-09, PERM-F06-OWNER-RELEASE, FR-INV-001|
-|features/receiving/receivingApi.ts:286|POST /admin/inventory/lots/:id/block|F06-API-008|DR-F06-UNBLOCK-001|
+|features/receiving/receivingApi.ts:286|POST /admin/inventory/lots/:id/block|F06-API-008|Disabled. S02 line 381, D-F06-HOLD-01, 409 POLICY_NOT_APPROVED. Preserve systemic QC protection under 007 and separately authorized release under 009.|
 |features/settings/settingsApi.ts:239|GET /admin/settings/storefront-text|F14-API-041|PERM-F03-STOREFRONT-TEXT-READ, DR-REF-001, DR-CONTENT-001|
 |features/settings/settingsApi.ts:247|PATCH /admin/settings/storefront-text|F14-API-042|DR-REF-001, DR-CONTENT-001|
 |features/settings/settingsApi.ts:257|POST /admin/procurement-evidence/staging|F14-API-034|PERM-05|
