@@ -196,3 +196,7 @@ The owner accepted the bounded synthetic Stage 2 implementation at `8ed8c99d6a4d
 ### F06 Stage 3 design closure corrections — 2026-12-11
 
 The proposed package now closes COUNT-R01..04 with a proposed narrow lot-candidate read (PERM-10 unscoped; PERM-11 only under a scoped count), a truthful no-op adjustment result without a fictitious resource, immutable adjustment basis/approval hash and stale-observation handling, and per-event typed recount evidence/history/hold identifiers with ETag rules. The root AGENTS file links to the canonical mandatory first-pass quality gate in the global workflow. A read-only adversarial reviewer subagent's two findings were corrected and rechecked; this is not independent design acceptance. Docs/OpenAPI/foundation validators passed; after synchronizing to newer main, the architecture meta gate fails before test execution on upstream CI workflow conflicts with ARCH-WF-002/003, recorded in TEST_EVIDENCE. No runtime implementation or activation is authorized. F06 Stage 3 remains PROPOSED/READY_FOR_REVIEW, not approved or DONE; the inherited meta mismatch remains open outside this bounded design scope.
+
+## WEB-00 controlled update - 2026-12-17
+
+Discovery recorded on main at source 951fa24. Independent review pending. [New agent entry point](web-ui-rebuild/README.md). No production UI work authorized.

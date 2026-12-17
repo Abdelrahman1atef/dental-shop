@@ -1558,3 +1558,7 @@ Started at main commit `6c076372db6afa7df5dd33774a701e9d5621e5ed`. After fetch, 
 | Application suites, MySQL, migration, UI, browser, CI, deployment | NOT RUN; documentation/design-only scope. All Stage 3 behavior matrix rows remain NOT RUN. |
 
 The documentation validator reports seven existing literal differences, and the foundation validator reports existing blocked release gates; neither is a newly introduced failure. The current-main meta failure is an inherited upstream architecture/CI policy mismatch and must be reconciled under separate authority before claiming the meta gate passes. Architecture matrix changes arise from the canonical quality gate addition and refreshed source inventory, while the curated legacy ceilings are preserved. No application/runtime contract, schema, permission seed, registry, route or OpenAPI activation was made.
+
+## WEB-00 controlled update - 2026-12-17
+
+[Local WEB-00 evidence](web-ui-rebuild/TEST_AND_ACCEPTANCE.md) at 951fa24. Both architecture suites and clean builds passed. Customer 213 passed. Admin 538 passed and five failed. No browser, Actions or deployment.

@@ -690,3 +690,7 @@ The formerly open R06 question is resolved by [OWNER_DECISIONS_2026-12-11_F06_FI
 The owner subsequently accepted bounded synthetic Stage 2 at `8ed8c99d6a4d21685b6ac8943198dcb59082b1ed` within the documented residuals. **Bounded independent source review: GREEN** for the exact replay, competing QC/evidence reauthorization, and Admin source behavior enumerated in [the Stage 3 proposal](F06_STAGE_03_PREREQUISITES_PROPOSED.md#1-authority-review-and-boundary). This supersedes the prior pending source-review disposition only for that bounded Stage 2 scope; it does not convert agent-reported local runs into independent execution.
 
 Residual acceptance evidence remains open: real multipart upload, real multi-line receiving transport, and delayed upload/mutation after grant/session/principal changes. Carry these into affected F06 reuse and integrated acceptance before any operational claim. DEP-014, exact maker/checker grant decisions, F06-003 read scope and operational gates remain open. F06-008 is still deferred; no Stage 3 implementation authority follows. The new Stage 3 prerequisites are READY_FOR_REVIEW / PROPOSED, not approved.
+
+## WEB-00 controlled update - 2026-12-17
+
+[UX-001 through UX-027](web-ui-rebuild/UX_FINDINGS.md) open for review. Checkout draft and receiving intent block affected workflows only. Preserve five admin failures and escalate F06-API-018 separately.

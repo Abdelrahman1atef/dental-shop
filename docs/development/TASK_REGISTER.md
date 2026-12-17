@@ -28,3 +28,7 @@ Current F07 task boundary: DR-F07-PROC-001 accepts corrected D-F14-PROC-01/02 an
 
 - **One concurrency fixture across every If-Match service.** Lock-then-compare now exists in the tax setting (`TaxSettingService`), bundle drafts and delivery coverage (`DeliveryCoverageService`). The stage 1 guard test proves the order of the two statements in one file; a real two-connection fixture must retrofit all three at once, because a fixture aimed at one protects none of the others. Not a blocker on sequence 6.
 - **Coarse locking, revisited by size.** Delivery coverage locks both whole tables per write. Correct for a settings tree this size; revisit if coverage reaches hundreds of regions.
+
+## WEB-00 controlled update - 2026-12-17
+
+WEB-00 discovery documented, pending independent review. WEB-01 through WEB-22 held for explicit progression. See [scope and dependencies](web-ui-rebuild/README.md).

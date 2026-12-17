@@ -127,3 +127,7 @@ The owner directed the working rules that follow, verbatim in substance and carr
 6. What is worth keeping from a retired branch moves to a new branch off `main` as its own pull request, saying it came from the old branch; the old branch and its pull request are left alone.
 
 The 2026-12-11 affected-area automatic CI authorization remains effective. Foundation, browser, provider, deployment, and operational checks remain gated. Do not begin a successor phase without the owner's explicit instruction. The exact instruction is preserved in [the 2026-12-12 owner decision](approvals/OWNER_DECISIONS_2026-12-12_F06_STAGE_3_BRANCH_SELECTION.md).
+
+## WEB-00 controlled update - 2026-12-17
+
+Owner instruction in this session approves Revision 2.0 discovery only. For the two React apps, light and dark selection supersedes the S04 section 16 switcher exclusion for planned presentation scope. Retain current density, Arabic and English, RTL and LTR. Verify preference isolation, first paint, contrast and regression before acceptance. No runtime, permission, API, DB, backend or mobile change. Owner directs local main only for this task, superseding branch and automatic CI directions here. No push, PR, Actions, browser, screenshots or deployment. The [WEB-00 handoff](../development/web-ui-rebuild/README.md) records remaining gates.
