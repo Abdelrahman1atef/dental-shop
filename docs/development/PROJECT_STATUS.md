@@ -208,3 +208,7 @@ Independent WEB-00 review completed with open findings. WEB-01 remains held for 
 ## WEB-01 · 17 December 2026
 
 Owner authorized [WEB-01 sizing audit and two static references](web-ui-rebuild/WEB_01_AUDIT.md) on local main after fa45ed4. Token comparison found 17 missing admin names. SVG structure and rectangle checks passed. Existing regression failures remain open. Visual decision and WEB-02 authorization pending.
+
+## WEB-01 reference completion · 17 December 2026
+
+[Revision 2](web-ui-rebuild/WEB_01_REFERENCES.md) extends 255ce0539f85806c817315fbb9aedacf4cfc5eb0 with 48 static views. Structural, fallback width and sampled contrast checks passed. Review the phone order layout exception and both palettes. Owner approval, runtime validation and previous failure dispositions remain open.

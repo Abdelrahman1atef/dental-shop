@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="748" viewBox="0 0 1440 748" lang="en" role="img" aria-labelledby="title"><title id="title">KelanCare • Orders • light</title><g font-family="Inter, Cairo, Arial, sans-serif">
+<rect x="0" y="0" width="1440" height="748" rx="0" fill="#f4f7f8" stroke="none"/>
+<rect x="0" y="0" width="1440" height="76" rx="0" fill="#0f2a59" stroke="none"/>
+<text x="120" y="42" font-size="22" font-weight="700" fill="#ffffff" direction="ltr" text-anchor="start">KelanCare</text>
+<text x="1096" y="44" font-size="15" font-weight="700" fill="#ffffff" direction="ltr" text-anchor="start">Super Admin</text>
+<rect x="0" y="76" width="1440" height="48" rx="0" fill="#ffffff" stroke="none"/>
+<text x="120" y="106" font-size="15" font-weight="700" fill="#0b7c73" direction="ltr" text-anchor="start">Orders</text>
+<rect x="120" y="121" width="86" height="3" rx="0" fill="#0b7c73" stroke="none"/>
+<text x="284" y="106" font-size="15" font-weight="500" fill="#526570" direction="ltr" text-anchor="start">Picking</text>
+<text x="448" y="106" font-size="15" font-weight="500" fill="#526570" direction="ltr" text-anchor="start">Delivery areas</text>
+<text x="120" y="160" font-size="26" font-weight="700" fill="#0f2a59" direction="ltr" text-anchor="start">Orders</text>
+<rect x="120" y="186" width="420" height="44" rx="8" fill="#ffffff" stroke="#75868e"/>
+<text x="134" y="213" font-size="14" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="start">Search orders</text>
+<rect x="560" y="186" width="244" height="44" rx="8" fill="#ffffff" stroke="#75868e"/>
+<text x="574" y="213" font-size="14" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="start">State</text>
+<rect x="818" y="186" width="244" height="44" rx="8" fill="#ffffff" stroke="#75868e"/>
+<text x="832" y="213" font-size="14" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="start">Payment</text>
+<rect x="1076" y="186" width="244" height="44" rx="8" fill="#ffffff" stroke="#75868e"/>
+<text x="1090" y="213" font-size="14" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="start">Delivery</text>
+<rect x="120" y="256" width="1200" height="430" rx="12" fill="#ffffff" stroke="none"/>
+<rect x="120" y="256" width="1200" height="48" rx="8" fill="#eef4f5" stroke="none"/>
+<text x="140" y="286" font-size="13" font-weight="700" fill="#526570" direction="ltr" text-anchor="start">Order</text>
+<text x="296" y="286" font-size="13" font-weight="700" fill="#526570" direction="ltr" text-anchor="start">Placed</text>
+<text x="528" y="286" font-size="13" font-weight="700" fill="#526570" direction="ltr" text-anchor="start">State</text>
+<text x="702" y="286" font-size="13" font-weight="700" fill="#526570" direction="ltr" text-anchor="start">Payment</text>
+<text x="840" y="286" font-size="13" font-weight="700" fill="#526570" direction="ltr" text-anchor="start">Delivery</text>
+<text x="1036" y="286" font-size="13" font-weight="700" fill="#526570" direction="ltr" text-anchor="start">Total</text>
+<text x="1176" y="286" font-size="13" font-weight="700" fill="#526570" direction="ltr" text-anchor="start">Actions</text>
+<text x="140" y="342" font-size="15" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="start">KC-2048</text>
+<text x="296" y="342" font-size="15" font-weight="400" fill="#0f2a59" direction="ltr" text-anchor="start">17 Dec 2026   ·   10:00</text>
+<text x="528" y="342" font-size="15" font-weight="600" fill="#0b7c73" direction="ltr" text-anchor="start">Confirmed</text>
+<text x="702" y="342" font-size="15" font-weight="400" fill="#0f2a59" direction="ltr" text-anchor="start">Paid</text>
+<text x="840" y="342" font-size="15" font-weight="400" fill="#0f2a59" direction="ltr" text-anchor="start">Not dispatched</text>
+<text x="1036" y="342" font-size="15" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="start">685.00 EGP</text>
+<rect x="1176" y="318" width="124" height="36" rx="10" fill="#0b7c73" stroke="none"/>
+<text x="1238.0" y="341" font-size="14" font-weight="700" fill="#ffffff" direction="ltr" text-anchor="middle">Open order</text>
+<rect x="136" y="366" width="1168" height="1" rx="0" fill="#eef4f5" stroke="none"/>
+<text x="140" y="403" font-size="15" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="start">KC-2047</text>
+<text x="296" y="403" font-size="15" font-weight="400" fill="#0f2a59" direction="ltr" text-anchor="start">17 Dec 2026   ·   10:01</text>
+<text x="528" y="403" font-size="15" font-weight="600" fill="#0b7c73" direction="ltr" text-anchor="start">Confirmed</text>
+<text x="702" y="403" font-size="15" font-weight="400" fill="#0f2a59" direction="ltr" text-anchor="start">Unpaid</text>
+<text x="840" y="403" font-size="15" font-weight="400" fill="#0f2a59" direction="ltr" text-anchor="start">Not dispatched</text>
+<text x="1036" y="403" font-size="15" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="start">690.00 EGP</text>
+<rect x="1176" y="379" width="124" height="36" rx="10" fill="#0b7c73" stroke="none"/>
+<text x="1238.0" y="402" font-size="14" font-weight="700" fill="#ffffff" direction="ltr" text-anchor="middle">Open order</text>
+<rect x="136" y="427" width="1168" height="1" rx="0" fill="#eef4f5" stroke="none"/>
+<text x="140" y="464" font-size="15" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="start">KC-2046</text>
+<text x="296" y="464" font-size="15" font-weight="400" fill="#0f2a59" direction="ltr" text-anchor="start">17 Dec 2026   ·   10:02</text>
+<text x="528" y="464" font-size="15" font-weight="600" fill="#0b7c73" direction="ltr" text-anchor="start">Confirmed</text>
+<text x="702" y="464" font-size="15" font-weight="400" fill="#0f2a59" direction="ltr" text-anchor="start">Paid</text>
+<text x="840" y="464" font-size="15" font-weight="400" fill="#0f2a59" direction="ltr" text-anchor="start">Not dispatched</text>
+<text x="1036" y="464" font-size="15" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="start">695.00 EGP</text>
+<rect x="1176" y="440" width="124" height="36" rx="10" fill="#0b7c73" stroke="none"/>
+<text x="1238.0" y="463" font-size="14" font-weight="700" fill="#ffffff" direction="ltr" text-anchor="middle">Open order</text>
+<rect x="136" y="488" width="1168" height="1" rx="0" fill="#eef4f5" stroke="none"/>
+<text x="140" y="525" font-size="15" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="start">KC-2045</text>
+<text x="296" y="525" font-size="15" font-weight="400" fill="#0f2a59" direction="ltr" text-anchor="start">17 Dec 2026   ·   10:03</text>
+<text x="528" y="525" font-size="15" font-weight="600" fill="#0b7c73" direction="ltr" text-anchor="start">Confirmed</text>
+<text x="702" y="525" font-size="15" font-weight="400" fill="#0f2a59" direction="ltr" text-anchor="start">Unpaid</text>
+<text x="840" y="525" font-size="15" font-weight="400" fill="#0f2a59" direction="ltr" text-anchor="start">Not dispatched</text>
+<text x="1036" y="525" font-size="15" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="start">700.00 EGP</text>
+<rect x="1176" y="501" width="124" height="36" rx="10" fill="#0b7c73" stroke="none"/>
+<text x="1238.0" y="524" font-size="14" font-weight="700" fill="#ffffff" direction="ltr" text-anchor="middle">Open order</text>
+<rect x="136" y="549" width="1168" height="1" rx="0" fill="#eef4f5" stroke="none"/>
+<text x="140" y="586" font-size="15" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="start">KC-2044</text>
+<text x="296" y="586" font-size="15" font-weight="400" fill="#0f2a59" direction="ltr" text-anchor="start">17 Dec 2026   ·   10:04</text>
+<text x="528" y="586" font-size="15" font-weight="600" fill="#0b7c73" direction="ltr" text-anchor="start">Confirmed</text>
+<text x="702" y="586" font-size="15" font-weight="400" fill="#0f2a59" direction="ltr" text-anchor="start">Paid</text>
+<text x="840" y="586" font-size="15" font-weight="400" fill="#0f2a59" direction="ltr" text-anchor="start">Not dispatched</text>
+<text x="1036" y="586" font-size="15" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="start">705.00 EGP</text>
+<rect x="1176" y="562" width="124" height="36" rx="10" fill="#0b7c73" stroke="none"/>
+<text x="1238.0" y="585" font-size="14" font-weight="700" fill="#ffffff" direction="ltr" text-anchor="middle">Open order</text>
+<rect x="136" y="610" width="1168" height="1" rx="0" fill="#eef4f5" stroke="none"/>
+<text x="140" y="647" font-size="15" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="start">KC-2043</text>
+<text x="296" y="647" font-size="15" font-weight="400" fill="#0f2a59" direction="ltr" text-anchor="start">17 Dec 2026   ·   10:05</text>
+<text x="528" y="647" font-size="15" font-weight="600" fill="#0b7c73" direction="ltr" text-anchor="start">Confirmed</text>
+<text x="702" y="647" font-size="15" font-weight="400" fill="#0f2a59" direction="ltr" text-anchor="start">Unpaid</text>
+<text x="840" y="647" font-size="15" font-weight="400" fill="#0f2a59" direction="ltr" text-anchor="start">Not dispatched</text>
+<text x="1036" y="647" font-size="15" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="start">710.00 EGP</text>
+<rect x="1176" y="623" width="124" height="36" rx="10" fill="#0b7c73" stroke="none"/>
+<text x="1238.0" y="646" font-size="14" font-weight="700" fill="#ffffff" direction="ltr" text-anchor="middle">Open order</text>
+<rect x="136" y="671" width="1168" height="1" rx="0" fill="#eef4f5" stroke="none"/>
+</g></svg>

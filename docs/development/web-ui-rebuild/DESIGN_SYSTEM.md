@@ -24,3 +24,7 @@ Use CW/AW plus source component and child key for each section, tab, form, dialo
 ## WEB-01 reference review
 
 [Revision 1 sizing audit and two light compositions](WEB_01_AUDIT.md) submitted for owner direction on 17 December 2026. Two of 48 proposed combinations have initial excerpts. No visual acceptance recorded.
+
+## WEB-01 revision 2 · 17 December 2026
+
+[All 48 reference views and automated evidence](WEB_01_REFERENCES.md) are available for review. Revision 1 remains historical. Reviewer, owner decision and requested revisions pending. No runtime changes or successor approval.

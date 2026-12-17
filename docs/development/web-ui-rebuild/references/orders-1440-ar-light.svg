@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="748" viewBox="0 0 1440 748" lang="ar" role="img" aria-labelledby="title"><title id="title">KelanCare • الطلبات • light</title><g font-family="Inter, Cairo, Arial, sans-serif">
+<rect x="0" y="0" width="1440" height="748" rx="0" fill="#f4f7f8" stroke="none"/>
+<rect x="0" y="0" width="1440" height="76" rx="0" fill="#0f2a59" stroke="none"/>
+<text x="1320" y="42" font-size="22" font-weight="700" fill="#ffffff" direction="ltr" text-anchor="end">KelanCare</text>
+<text x="344" y="44" font-size="15" font-weight="700" fill="#ffffff" direction="ltr" text-anchor="end">Super Admin</text>
+<rect x="0" y="76" width="1440" height="48" rx="0" fill="#ffffff" stroke="none"/>
+<text x="1320" y="106" font-size="15" font-weight="700" fill="#0b7c73" direction="rtl" text-anchor="start">الطلبات</text>
+<rect x="1234" y="121" width="86" height="3" rx="0" fill="#0b7c73" stroke="none"/>
+<text x="1156" y="106" font-size="15" font-weight="500" fill="#526570" direction="rtl" text-anchor="start">التجهيز</text>
+<text x="992" y="106" font-size="15" font-weight="500" fill="#526570" direction="rtl" text-anchor="start">مناطق التوصيل</text>
+<text x="1320" y="160" font-size="26" font-weight="700" fill="#0f2a59" direction="rtl" text-anchor="start">الطلبات</text>
+<rect x="900" y="186" width="420" height="44" rx="8" fill="#ffffff" stroke="#75868e"/>
+<text x="1306" y="213" font-size="14" font-weight="600" fill="#0f2a59" direction="rtl" text-anchor="start">البحث في الطلبات</text>
+<rect x="636" y="186" width="244" height="44" rx="8" fill="#ffffff" stroke="#75868e"/>
+<text x="866" y="213" font-size="14" font-weight="600" fill="#0f2a59" direction="rtl" text-anchor="start">الحالة</text>
+<rect x="378" y="186" width="244" height="44" rx="8" fill="#ffffff" stroke="#75868e"/>
+<text x="608" y="213" font-size="14" font-weight="600" fill="#0f2a59" direction="rtl" text-anchor="start">الدفع</text>
+<rect x="120" y="186" width="244" height="44" rx="8" fill="#ffffff" stroke="#75868e"/>
+<text x="350" y="213" font-size="14" font-weight="600" fill="#0f2a59" direction="rtl" text-anchor="start">التوصيل</text>
+<rect x="120" y="256" width="1200" height="430" rx="12" fill="#ffffff" stroke="none"/>
+<rect x="120" y="256" width="1200" height="48" rx="8" fill="#eef4f5" stroke="none"/>
+<text x="1300" y="286" font-size="13" font-weight="700" fill="#526570" direction="rtl" text-anchor="start">الطلب</text>
+<text x="1144" y="286" font-size="13" font-weight="700" fill="#526570" direction="rtl" text-anchor="start">تاريخ الإنشاء</text>
+<text x="912" y="286" font-size="13" font-weight="700" fill="#526570" direction="rtl" text-anchor="start">الحالة</text>
+<text x="738" y="286" font-size="13" font-weight="700" fill="#526570" direction="rtl" text-anchor="start">الدفع</text>
+<text x="600" y="286" font-size="13" font-weight="700" fill="#526570" direction="rtl" text-anchor="start">التوصيل</text>
+<text x="404" y="286" font-size="13" font-weight="700" fill="#526570" direction="rtl" text-anchor="start">الإجمالي</text>
+<text x="264" y="286" font-size="13" font-weight="700" fill="#526570" direction="rtl" text-anchor="start">إجراءات</text>
+<text x="1300" y="342" font-size="15" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="end">KC-2048</text>
+<text x="1144" y="342" font-size="15" font-weight="400" fill="#0f2a59" direction="ltr" text-anchor="end">17 Dec 2026   ·   10:00</text>
+<text x="912" y="342" font-size="15" font-weight="600" fill="#0b7c73" direction="rtl" text-anchor="start">مؤكد</text>
+<text x="738" y="342" font-size="15" font-weight="400" fill="#0f2a59" direction="rtl" text-anchor="start">مدفوع</text>
+<text x="600" y="342" font-size="15" font-weight="400" fill="#0f2a59" direction="rtl" text-anchor="start">لم يُرسل</text>
+<text x="404" y="342" font-size="15" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="end">685.00 EGP</text>
+<rect x="140" y="318" width="124" height="36" rx="10" fill="#0b7c73" stroke="none"/>
+<text x="202.0" y="341" font-size="14" font-weight="700" fill="#ffffff" direction="rtl" text-anchor="middle">فتح الطلب</text>
+<rect x="136" y="366" width="1168" height="1" rx="0" fill="#eef4f5" stroke="none"/>
+<text x="1300" y="403" font-size="15" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="end">KC-2047</text>
+<text x="1144" y="403" font-size="15" font-weight="400" fill="#0f2a59" direction="ltr" text-anchor="end">17 Dec 2026   ·   10:01</text>
+<text x="912" y="403" font-size="15" font-weight="600" fill="#0b7c73" direction="rtl" text-anchor="start">مؤكد</text>
+<text x="738" y="403" font-size="15" font-weight="400" fill="#0f2a59" direction="rtl" text-anchor="start">غير مدفوع</text>
+<text x="600" y="403" font-size="15" font-weight="400" fill="#0f2a59" direction="rtl" text-anchor="start">لم يُرسل</text>
+<text x="404" y="403" font-size="15" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="end">690.00 EGP</text>
+<rect x="140" y="379" width="124" height="36" rx="10" fill="#0b7c73" stroke="none"/>
+<text x="202.0" y="402" font-size="14" font-weight="700" fill="#ffffff" direction="rtl" text-anchor="middle">فتح الطلب</text>
+<rect x="136" y="427" width="1168" height="1" rx="0" fill="#eef4f5" stroke="none"/>
+<text x="1300" y="464" font-size="15" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="end">KC-2046</text>
+<text x="1144" y="464" font-size="15" font-weight="400" fill="#0f2a59" direction="ltr" text-anchor="end">17 Dec 2026   ·   10:02</text>
+<text x="912" y="464" font-size="15" font-weight="600" fill="#0b7c73" direction="rtl" text-anchor="start">مؤكد</text>
+<text x="738" y="464" font-size="15" font-weight="400" fill="#0f2a59" direction="rtl" text-anchor="start">مدفوع</text>
+<text x="600" y="464" font-size="15" font-weight="400" fill="#0f2a59" direction="rtl" text-anchor="start">لم يُرسل</text>
+<text x="404" y="464" font-size="15" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="end">695.00 EGP</text>
+<rect x="140" y="440" width="124" height="36" rx="10" fill="#0b7c73" stroke="none"/>
+<text x="202.0" y="463" font-size="14" font-weight="700" fill="#ffffff" direction="rtl" text-anchor="middle">فتح الطلب</text>
+<rect x="136" y="488" width="1168" height="1" rx="0" fill="#eef4f5" stroke="none"/>
+<text x="1300" y="525" font-size="15" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="end">KC-2045</text>
+<text x="1144" y="525" font-size="15" font-weight="400" fill="#0f2a59" direction="ltr" text-anchor="end">17 Dec 2026   ·   10:03</text>
+<text x="912" y="525" font-size="15" font-weight="600" fill="#0b7c73" direction="rtl" text-anchor="start">مؤكد</text>
+<text x="738" y="525" font-size="15" font-weight="400" fill="#0f2a59" direction="rtl" text-anchor="start">غير مدفوع</text>
+<text x="600" y="525" font-size="15" font-weight="400" fill="#0f2a59" direction="rtl" text-anchor="start">لم يُرسل</text>
+<text x="404" y="525" font-size="15" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="end">700.00 EGP</text>
+<rect x="140" y="501" width="124" height="36" rx="10" fill="#0b7c73" stroke="none"/>
+<text x="202.0" y="524" font-size="14" font-weight="700" fill="#ffffff" direction="rtl" text-anchor="middle">فتح الطلب</text>
+<rect x="136" y="549" width="1168" height="1" rx="0" fill="#eef4f5" stroke="none"/>
+<text x="1300" y="586" font-size="15" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="end">KC-2044</text>
+<text x="1144" y="586" font-size="15" font-weight="400" fill="#0f2a59" direction="ltr" text-anchor="end">17 Dec 2026   ·   10:04</text>
+<text x="912" y="586" font-size="15" font-weight="600" fill="#0b7c73" direction="rtl" text-anchor="start">مؤكد</text>
+<text x="738" y="586" font-size="15" font-weight="400" fill="#0f2a59" direction="rtl" text-anchor="start">مدفوع</text>
+<text x="600" y="586" font-size="15" font-weight="400" fill="#0f2a59" direction="rtl" text-anchor="start">لم يُرسل</text>
+<text x="404" y="586" font-size="15" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="end">705.00 EGP</text>
+<rect x="140" y="562" width="124" height="36" rx="10" fill="#0b7c73" stroke="none"/>
+<text x="202.0" y="585" font-size="14" font-weight="700" fill="#ffffff" direction="rtl" text-anchor="middle">فتح الطلب</text>
+<rect x="136" y="610" width="1168" height="1" rx="0" fill="#eef4f5" stroke="none"/>
+<text x="1300" y="647" font-size="15" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="end">KC-2043</text>
+<text x="1144" y="647" font-size="15" font-weight="400" fill="#0f2a59" direction="ltr" text-anchor="end">17 Dec 2026   ·   10:05</text>
+<text x="912" y="647" font-size="15" font-weight="600" fill="#0b7c73" direction="rtl" text-anchor="start">مؤكد</text>
+<text x="738" y="647" font-size="15" font-weight="400" fill="#0f2a59" direction="rtl" text-anchor="start">غير مدفوع</text>
+<text x="600" y="647" font-size="15" font-weight="400" fill="#0f2a59" direction="rtl" text-anchor="start">لم يُرسل</text>
+<text x="404" y="647" font-size="15" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="end">710.00 EGP</text>
+<rect x="140" y="623" width="124" height="36" rx="10" fill="#0b7c73" stroke="none"/>
+<text x="202.0" y="646" font-size="14" font-weight="700" fill="#ffffff" direction="rtl" text-anchor="middle">فتح الطلب</text>
+<rect x="136" y="671" width="1168" height="1" rx="0" fill="#eef4f5" stroke="none"/>
+</g></svg>

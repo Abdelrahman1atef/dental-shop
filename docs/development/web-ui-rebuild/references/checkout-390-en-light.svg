@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="1098" viewBox="0 0 390 1098" lang="en" role="img" aria-labelledby="title"><title id="title">KelanCare • Checkout • light</title><g font-family="Inter, Cairo, Arial, sans-serif">
+<rect x="0" y="0" width="390" height="1098" rx="0" fill="#f4f7f8" stroke="none"/>
+<rect x="0" y="0" width="390" height="68" rx="0" fill="#ffffff" stroke="none"/>
+<text x="16" y="42" font-size="22" font-weight="700" fill="#0f2a59" direction="ltr" text-anchor="start">KelanCare</text>
+<text x="223" y="41" font-size="14" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="start">Cart   ·   Account</text>
+<rect x="0" y="68" width="390" height="48" rx="0" fill="#ffffff" stroke="none"/>
+<text x="16" y="98" font-size="13" font-weight="500" fill="#526570" direction="ltr" text-anchor="start">Home</text>
+<text x="130" y="98" font-size="13" font-weight="500" fill="#526570" direction="ltr" text-anchor="start">Catalogue</text>
+<text x="244" y="98" font-size="13" font-weight="500" fill="#526570" direction="ltr" text-anchor="start">Orders</text>
+<text x="16" y="160" font-size="22" font-weight="700" fill="#0f2a59" direction="ltr" text-anchor="start">Checkout</text>
+<rect x="16" y="185" width="358" height="546" rx="12" fill="#ffffff" stroke="none"/>
+<text x="32" y="221" font-size="17" font-weight="700" fill="#0f2a59" direction="ltr" text-anchor="start">Delivery address</text>
+<text x="32" y="256" font-size="13" font-weight="600" fill="#526570" direction="ltr" text-anchor="start">Recipient</text>
+<rect x="32" y="266" width="326" height="44" rx="8" fill="#ffffff" stroke="#75868e"/>
+<text x="46" y="293" font-size="14" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="start">Demo buyer</text>
+<text x="32" y="336" font-size="13" font-weight="600" fill="#526570" direction="ltr" text-anchor="start">Mobile</text>
+<rect x="32" y="346" width="326" height="44" rx="8" fill="#ffffff" stroke="#75868e"/>
+<text x="46" y="373" font-size="14" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="start">01•• ••• ••00</text>
+<text x="32" y="416" font-size="13" font-weight="600" fill="#526570" direction="ltr" text-anchor="start">Street and building</text>
+<rect x="32" y="426" width="326" height="44" rx="8" fill="#ffffff" stroke="#75868e"/>
+<text x="46" y="453" font-size="14" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="start">Demo street, building 4</text>
+<text x="32" y="496" font-size="13" font-weight="600" fill="#526570" direction="ltr" text-anchor="start">Governorate</text>
+<rect x="32" y="506" width="326" height="44" rx="8" fill="#ffffff" stroke="#75868e"/>
+<text x="46" y="533" font-size="14" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="start">Cairo</text>
+<text x="32" y="576" font-size="13" font-weight="600" fill="#526570" direction="ltr" text-anchor="start">Notes (optional)</text>
+<rect x="32" y="586" width="326" height="44" rx="8" fill="#ffffff" stroke="#75868e"/>
+<text x="46" y="613" font-size="14" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="start">—</text>
+<text x="32" y="664" font-size="15" font-weight="700" fill="#0f2a59" direction="ltr" text-anchor="start">Payment method</text>
+<rect x="32" y="676" width="326" height="44" rx="8" fill="#eef4f5" stroke="#0b7c73"/>
+<text x="46" y="703" font-size="14" font-weight="600" fill="#0b7c73" direction="ltr" text-anchor="start">◉   Cash on delivery</text>
+<rect x="16" y="748" width="358" height="320" rx="12" fill="#ffffff" stroke="none"/>
+<text x="32" y="784" font-size="17" font-weight="700" fill="#0f2a59" direction="ltr" text-anchor="start">Order summary</text>
+<text x="32" y="826" font-size="15" font-weight="500" fill="#526570" direction="ltr" text-anchor="start">NX-4G-A1    ×    1</text>
+<text x="32" y="875" font-size="15" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="start">Subtotal</text>
+<text x="218" y="875" font-size="15" font-weight="700" fill="#0f2a59" direction="ltr" text-anchor="start">685.00 EGP</text>
+<text x="32" y="917" font-size="15" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="start">Delivery</text>
+<text x="218" y="917" font-size="15" font-weight="700" fill="#0f2a59" direction="ltr" text-anchor="start">50.00 EGP</text>
+<text x="32" y="959" font-size="15" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="start">Total</text>
+<text x="218" y="959" font-size="19" font-weight="700" fill="#0f2a59" direction="ltr" text-anchor="start">735.00 EGP</text>
+<rect x="32" y="998" width="326" height="52" rx="10" fill="#0b7c73" stroke="none"/>
+<text x="195.0" y="1029" font-size="14" font-weight="700" fill="#ffffff" direction="ltr" text-anchor="middle">Place the order</text>
+</g></svg>

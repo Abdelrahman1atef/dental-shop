@@ -40,3 +40,7 @@ Each batch depends on preceding contracts and evidence. Independent checkpoints 
 |19–22|19 translation parity, 20 themes, responsive and accessibility, 21 performance, SEO and architecture, 22 cleanup and handoff|Separate acceptance decisions, unresolved risks explicit|
 
 Original WEB-01 brief, now authorized. Reconcile #214 and draft ownership, compare canonical tokens and usage, document size exceptions, prepare representative designs and request visual direction review. Preserve density. No authority to repair security or test failures in WEB-00.
+
+## WEB-01 revision 2 · 17 December 2026
+
+[All 48 reference views and automated evidence](WEB_01_REFERENCES.md) are available for review. Revision 1 remains historical. Reviewer, owner decision and requested revisions pending. No runtime changes or successor approval.
