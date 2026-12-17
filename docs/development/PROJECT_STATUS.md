@@ -204,3 +204,7 @@ Discovery recorded on main at source 951fa24. Independent review pending. [New a
 ## WEB-00 independent review · 2026-12-17
 
 Independent WEB-00 review completed with open findings. WEB-01 remains held for explicit owner approval. [Review of 3b100cc705da43da655401edb6d9dc9ff4cecc67](web-ui-rebuild/TEST_AND_ACCEPTANCE.md#independent-review-on-17-december-2026).
+
+## WEB-01 · 17 December 2026
+
+Owner authorized [WEB-01 sizing audit and two static references](web-ui-rebuild/WEB_01_AUDIT.md) on local main after fa45ed4. Token comparison found 17 missing admin names. SVG structure and rectangle checks passed. Existing regression failures remain open. Visual decision and WEB-02 authorization pending.

@@ -1,6 +1,6 @@
 # KelanCare web rebuild · Revision 2.0 handoff
 
-17 December 2026 · WEB-00 discovery · [independent review recorded](TEST_AND_ACCEPTANCE.md#independent-review-on-17-december-2026), progression held. Start here on local main. The owner authorized this baseline only. Keep the approved sequence. Do not start WEB-01, push, merge, open a PR, execute Actions, use a browser, capture screenshots or deploy. The exact documentation commit is available from git log -1 -- docs/development/web-ui-rebuild at handoff.
+17 December 2026 · WEB-00 discovery · [independent review recorded](TEST_AND_ACCEPTANCE.md#independent-review-on-17-december-2026), progression held. Start here on local main. The owner subsequently authorized [WEB-01 sizing and reference work](WEB_01_AUDIT.md). Keep the approved sequence. Do not start WEB-02, push, merge, open a PR, execute Actions, use a browser, capture screenshots or deploy. The exact documentation commit is available from git log -1 -- docs/development/web-ui-rebuild at handoff.
 
 ## Read in order
 
@@ -39,4 +39,4 @@ Each batch depends on preceding contracts and evidence. Independent checkpoints 
 |14–18|14 catalogue and bundles, 15 orders through COD, 16 purchasing and inventory, 17 finance, 18 configuration and security|Authorized task paths with integrity, denied and unknown states|
 |19–22|19 translation parity, 20 themes, responsive and accessibility, 21 performance, SEO and architecture, 22 cleanup and handoff|Separate acceptance decisions, unresolved risks explicit|
 
-WEB-01 proposal only. Reconcile #214 and draft ownership, compare canonical tokens and usage, document size exceptions, prepare representative designs and request visual direction review. Preserve density. No authority to repair security or test failures in WEB-00.
+Original WEB-01 brief, now authorized. Reconcile #214 and draft ownership, compare canonical tokens and usage, document size exceptions, prepare representative designs and request visual direction review. Preserve density. No authority to repair security or test failures in WEB-00.
