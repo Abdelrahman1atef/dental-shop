@@ -104,6 +104,8 @@ it("creates an email/password identity in Firebase and requires native verificat
   );
   expect(mocks.exchange).not.toHaveBeenCalled();
   expect(mocks.bootstrapCsrf).not.toHaveBeenCalled();
-  expect(localStorage.length).toBe(0);
+  expect(Object.entries(localStorage)).toEqual([
+    ["kelancare.customer.language", "en"],
+  ]);
   expect(screen.getByRole("status").textContent).toContain("Verify your email");
 });

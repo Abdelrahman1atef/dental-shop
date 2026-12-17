@@ -1,3 +1,4 @@
+import { PublicMetadata } from "@/core/ui/PublicMetadata";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
@@ -155,6 +156,16 @@ export function CatalogPage() {
 
   return (
     <StorefrontChrome>
+      <PublicMetadata
+        arabic={ar}
+        title={ar ? "المتجر" : "Catalogue"}
+        description={
+          ar
+            ? "تصفح مستلزمات الأسنان حسب التخصص."
+            : "Browse dental supplies by speciality."
+        }
+        path="/catalogue"
+      />
       {/* One column, sized to its text: the band holds no photograph yet, and an
           empty half reads as a broken image rather than as a page waiting for one.
           The two-column layout comes back with the public image route. */}

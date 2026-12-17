@@ -127,7 +127,12 @@ export function OrderPage({ signedIn }: { signedIn: boolean }) {
             {formatMoment(order.created_at, ar ? "ar" : "en") ?? "—"}
           </p>
 
-          <div className="shop-table-scroll">
+          <div
+            className="shop-table-scroll"
+            role="region"
+            aria-label={t("Order items", "أصناف الطلب")}
+            tabIndex={0}
+          >
             <table className="shop-table">
               <thead>
                 <tr>

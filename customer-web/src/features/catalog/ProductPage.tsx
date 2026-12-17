@@ -1,8 +1,9 @@
+import { PublicMetadata } from "@/core/ui/PublicMetadata";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
 import { ApiError } from "@/core/api/client";
-import { catalogApi, type ProductDetail } from "./catalogApi";
+import { catalogApi, isCatalogId, type ProductDetail } from "./catalogApi";
 import {
   availability,
   axesOf,
@@ -55,7 +56,7 @@ export function ProductPage({
     setSelection({});
     setActiveImage(0);
     setQuantity(1);
-    if (id === undefined) {
+    if (id === undefined || !isCatalogId(id)) {
       setError("missing");
       return () => controller.abort();
     }
@@ -99,6 +100,7 @@ export function ProductPage({
   if (error !== null) {
     return (
       <StorefrontChrome>
+        <meta name="robots" content="noindex" />
         <p className="notice" role="alert">
           {error === "missing"
             ? t(
@@ -176,6 +178,16 @@ export function ProductPage({
 
   return (
     <StorefrontChrome>
+      <PublicMetadata
+        arabic={ar}
+        title={ar ? product.name_ar : product.name_en}
+        description={
+          ar
+            ? product.description_ar || product.name_ar
+            : product.description_en || product.name_en
+        }
+        path={"/products/" + encodeURIComponent(product.id)}
+      />
       <nav
         className="shop-breadcrumb"
         aria-label={t("Breadcrumb", "مسار التنقل")}

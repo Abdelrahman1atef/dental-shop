@@ -205,3 +205,25 @@ it("names a variant only when the selection is exactly its axes", () => {
   };
   expect(variantFor([narrow, red], { size: "S" })).toBe(narrow);
 });
+
+it("gives explicit English catalogue URLs priority and publishes reciprocal links without filters", async () => {
+  await localization.changeLanguage("ar");
+  vi.spyOn(catalogApi, "categories").mockResolvedValue(page([]) as never);
+  vi.spyOn(catalogApi, "products").mockResolvedValue(page([]) as never);
+  window.history.pushState({}, "", "/en/catalogue?search=demo");
+  try {
+    render(<AppRouter />);
+    await screen.findByRole("heading", { level: 1 });
+    expect(document.documentElement.lang).toBe("en");
+    expect(
+      document.head
+        .querySelector('link[rel="canonical"]')
+        ?.getAttribute("href"),
+    ).toBe(window.location.origin + "/en/catalogue");
+    expect(
+      document.head.querySelector('link[hreflang="ar"]')?.getAttribute("href"),
+    ).toBe(window.location.origin + "/ar/catalogue");
+  } finally {
+    window.history.replaceState({}, "", "/");
+  }
+});

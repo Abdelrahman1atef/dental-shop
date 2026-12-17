@@ -126,7 +126,12 @@ export function OrdersPage({ signedIn }: { signedIn: boolean }) {
         state === "ready" &&
         orders !== null &&
         orders.length > 0 && (
-          <div className="shop-table-scroll">
+          <div
+            className="shop-table-scroll"
+            role="region"
+            aria-label={t("My orders", "طلباتي")}
+            tabIndex={0}
+          >
             <table className="shop-table">
               <thead>
                 <tr>

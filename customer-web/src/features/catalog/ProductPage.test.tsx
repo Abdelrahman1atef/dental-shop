@@ -739,3 +739,13 @@ it("directs the buyer to check the cart after an uncertain write without replayi
   );
   expect(add).toHaveBeenCalledTimes(1);
 });
+
+it("does not send invalid public product identifiers to the adapter", async () => {
+  await english();
+  const read = vi.spyOn(catalogApi, "product");
+  renderPage("18446744073709551616");
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "not in the catalogue",
+  );
+  expect(read).not.toHaveBeenCalled();
+});

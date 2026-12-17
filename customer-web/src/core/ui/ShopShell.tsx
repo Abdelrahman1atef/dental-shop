@@ -70,7 +70,7 @@ export function ShopShell({
   const language = i18n.resolvedLanguage ?? "ar";
   const ar = language !== "en";
   const navigate = useNavigate();
-  const { pathname, search } = useLocation();
+  const { pathname, search, hash } = useLocation();
   // The frame changes its markup at the phone breakpoint, not only its styling: one
   // "Account" link in the tree, not two. See useMediaQuery.
   const phone = useMediaQuery("(max-width: 720px)", false);
@@ -84,7 +84,7 @@ export function ShopShell({
 
   /** A rail link is current when the catalogue is open on that category. */
   const currentCategory = new URLSearchParams(search).get("category_id");
-  const onCatalogue = pathname === "/catalogue";
+  const onCatalogue = /^(?:\/(?:ar|en))?\/catalogue$/.test(pathname);
   const isCurrent = (target: string) => pathname === target;
 
   const bar =
@@ -119,7 +119,18 @@ export function ShopShell({
                 className="language-control"
                 value={language}
                 onChange={(event) => {
-                  rememberLanguage(event.target.value);
+                  const next = event.target.value;
+                  if (/^\/(ar|en)(?:\/|$)/.test(pathname)) {
+                    navigate(
+                      {
+                        pathname: pathname.replace(/^\/(ar|en)/, "/" + next),
+                        search,
+                        hash,
+                      },
+                      { replace: true },
+                    );
+                  }
+                  rememberLanguage(next);
                   void i18n.changeLanguage(event.target.value);
                 }}
               >

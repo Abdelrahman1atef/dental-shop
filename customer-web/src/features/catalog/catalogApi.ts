@@ -13,6 +13,7 @@ const id = z
   .string()
   .regex(/^[1-9][0-9]{0,19}$/)
   .refine((value) => value.length < 20 || value <= "18446744073709551615");
+export const isCatalogId = (value: string) => id.safeParse(value).success;
 const money = z.string().regex(/^-?[0-9]{1,12}(\.[0-9]{1,4})?$/);
 
 export const eligibility = z.enum([
