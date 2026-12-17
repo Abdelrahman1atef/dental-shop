@@ -58,7 +58,7 @@ def gated_codes(root: Path) -> dict[str, list[str]]:
             continue
         for code in GATE.findall(path.read_text(encoding="utf-8")):
             if IN_SCOPE.match(code):
-                gates.setdefault(code, []).append(str(path.relative_to(root)))
+                gates.setdefault(code, []).append(path.relative_to(root).as_posix())
     return gates
 
 
