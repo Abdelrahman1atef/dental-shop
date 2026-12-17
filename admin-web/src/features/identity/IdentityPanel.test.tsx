@@ -139,6 +139,32 @@ function renderCatalogIdentity() {
   );
 }
 
+it("explains the signed-out access check and identity actions", async () => {
+  await localization.changeLanguage("en");
+  server.use(
+    http.get("*/api/v1/admin/me", () =>
+      HttpResponse.json(
+        { status: false, message: "Unauthenticated", data: null },
+        { status: 401 },
+      ),
+    ),
+  );
+
+  renderIdentity();
+
+  expect(
+    await screen.findByRole("button", { name: "Check current access" }),
+  ).toBeTruthy();
+  const action = screen.getByRole("combobox", { name: /action/i });
+  expect(action.getAttribute("aria-describedby")).toBe("identity-action-help");
+  expect(screen.getByText("Use your existing staff credentials.")).toBeTruthy();
+
+  fireEvent.change(action, { target: { value: "recover" } });
+  expect(
+    screen.getByText("Use an approved recovery proof to restore access."),
+  ).toBeTruthy();
+});
+
 function catalogListHandlers(onSkuList: (request: Request) => Response) {
   return [
     http.get("*/api/v1/admin/categories", () =>

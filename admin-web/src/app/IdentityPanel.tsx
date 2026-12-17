@@ -582,8 +582,18 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
         disabled={busy}
         onClick={() => void refresh()}
       >
-        {t("Refresh access", "تحديث الوصول")}
+        {session
+          ? t("Refresh access", "تحديث الوصول")
+          : t("Check current access", "التحقق من الوصول الحالي")}
       </button>
+      {!session && (
+        <p className="admin-hint" id="identity-access-help">
+          {t(
+            "Check whether an existing admin session is available. This does not change your account or credentials.",
+            "تحقّق من وجود جلسة إدارة حالية. لا يغيّر هذا الإجراء حسابك أو بيانات الدخول.",
+          )}
+        </p>
+      )}
       {secrets.length > 0 && (
         <div className="admin-card">
           <p>
@@ -736,9 +746,12 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
         {!session &&
           panel(
             <>
-              <label>
+              <label htmlFor="identity-action">
                 {t("Action", "الإجراء")}{" "}
                 <select
+                  id="identity-action"
+                  name="action"
+                  aria-describedby="identity-action-help"
                   value={mode}
                   onChange={(event) =>
                     setMode(event.target.value as typeof mode)
@@ -754,6 +767,22 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
                   </option>
                 </select>
               </label>
+              <p className="admin-hint" id="identity-action-help">
+                {mode === "login"
+                  ? t(
+                      "Use your existing staff credentials.",
+                      "استخدم بيانات دخول الموظف الحالية.",
+                    )
+                  : mode === "activate"
+                    ? t(
+                        "Use an issued activation code to activate a staff account.",
+                        "استخدم رمز التفعيل المُصدر لتفعيل حساب موظف.",
+                      )
+                    : t(
+                        "Use an approved recovery proof to restore access.",
+                        "استخدم إثبات الاسترداد المعتمد لاستعادة الوصول.",
+                      )}
+              </p>
               <form
                 key={mode}
                 className="grid gap-2"
