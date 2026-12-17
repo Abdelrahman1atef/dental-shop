@@ -1,3 +1,4 @@
+import { rememberLanguage } from "@/core/localization";
 import { ThemeSwitch } from "@/core/theme/ThemeSwitch";
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -117,9 +118,10 @@ export function ShopShell({
                 id="shop-language"
                 className="language-control"
                 value={language}
-                onChange={(event) =>
-                  void i18n.changeLanguage(event.target.value)
-                }
+                onChange={(event) => {
+                  rememberLanguage(event.target.value);
+                  void i18n.changeLanguage(event.target.value);
+                }}
               >
                 <option value="en">English</option>
                 <option value="ar">العربية</option>

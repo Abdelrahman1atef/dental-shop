@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ThemeSwitch } from "./ThemeSwitch";
 
@@ -11,6 +11,7 @@ const script = html
   .find((part) => part.includes(key));
 
 afterEach(() => {
+  cleanup();
   vi.restoreAllMocks();
   localStorage.removeItem(key);
   delete document.documentElement.dataset.theme;

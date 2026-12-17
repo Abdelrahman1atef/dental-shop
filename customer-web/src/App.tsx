@@ -1,3 +1,4 @@
+import { rememberLanguage } from "@/core/localization";
 import { ThemeSwitch } from "@/core/theme/ThemeSwitch";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
@@ -723,7 +724,10 @@ export default function App() {
             id="customer-language"
             className="language-control"
             value={language}
-            onChange={(event) => void i18n.changeLanguage(event.target.value)}
+            onChange={(event) => {
+              rememberLanguage(event.target.value);
+              void i18n.changeLanguage(event.target.value);
+            }}
           >
             <option value="en">English</option>
             <option value="ar">العربية</option>

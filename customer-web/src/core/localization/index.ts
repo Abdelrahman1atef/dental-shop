@@ -24,13 +24,13 @@ void localization.use(initReactI18next).init({
   },
 });
 
-localization.on("languageChanged", (language) => {
+export function rememberLanguage(language: string) {
   try {
     window.localStorage.setItem(
       "kelancare.customer.language",
-      language.split("-")[0] === "en" ? "en" : "ar",
+      language === "en" ? "en" : "ar",
     );
   } catch {
-    // Changing language still works for this document.
+    // The selected language remains active for this document.
   }
-});
+}
