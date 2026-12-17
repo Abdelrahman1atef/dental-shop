@@ -18,29 +18,6 @@ import { expect, it } from "vitest";
  */
 const root = join(process.cwd(), "src");
 
-/**
- * The eight names below are used and unstyled today, and they are recorded rather than
- * fixed: the admin's visual design is deferred, so giving them rules now would be a
- * design pass by the back door. Naming them here means a new unstyled class fails the
- * test while the existing debt stays visible in the one place a person will look, and
- * the design pass has its list.
- *
- * `admin-button-primary` left this list when the buttons were given variants: a class
- * with no rule on a button is not deferred design, it is a button drawn as bare text,
- * which is what #279 was about. The eight that remain are layout and prose classes,
- * none of them a control, and they are still the deferred design pass.
- */
-const KNOWN_UNSTYLED = new Set([
-  "admin-fieldset",
-  "admin-hint",
-  "admin-list",
-  "admin-list-actions",
-  "admin-list-row",
-  "admin-panel",
-  "admin-panel-error",
-  "admin-settings-list",
-]);
-
 function sources(directory: string): string[] {
   return readdirSync(directory).flatMap((entry) => {
     const path = join(directory, entry);
@@ -154,7 +131,7 @@ it("names no admin- class the stylesheet does not style", () => {
       // A template hole is a computed name; the static half is checked elsewhere.
       if (name === "" || name.includes("$") || name.includes("{")) continue;
       if (!name.startsWith("admin-")) continue;
-      if (styled.has(name) || KNOWN_UNSTYLED.has(name)) continue;
+      if (styled.has(name)) continue;
       missing.set(name, path.slice(root.length));
     }
   }
@@ -162,16 +139,5 @@ it("names no admin- class the stylesheet does not style", () => {
   expect(
     Array.from(missing, ([name, path]) => `${name} (${path})`),
     "these admin- classes are used in a screen and have no rule in core/theme/index.css",
-  ).toEqual([]);
-
-  // A debt list that nobody prunes becomes a lie: a name that has been styled, or
-  // removed from the screens, must leave the list in the same change.
-  const used = new Set<string>();
-  for (const path of sources(root)) {
-    for (const name of classesIn(readFileSync(path, "utf8"))) used.add(name);
-  }
-  expect(
-    Array.from(KNOWN_UNSTYLED).filter((name) => !used.has(name)),
-    "these names are in KNOWN_UNSTYLED and no longer used, so the list is stale",
   ).toEqual([]);
 });

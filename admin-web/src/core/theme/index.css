@@ -876,3 +876,71 @@ textarea:focus-visible {
   border-block-end: 1px solid var(--ui-border);
   font-size: 0.9rem;
 }
+
+.admin-topbar,
+.admin-topbar-controls,
+.admin-list-actions {
+  flex-wrap: wrap;
+}
+.admin-topbar-controls .theme-switch {
+  font-size: var(--t-h2);
+  text-decoration: none;
+}
+.admin-panel,
+.admin-fieldset,
+.admin-list-row {
+  min-inline-size: 0;
+  padding: var(--s4);
+  background: var(--surface);
+  border: thin solid var(--line);
+  border-radius: var(--r-md);
+  overflow-wrap: anywhere;
+}
+.admin-panel > h2,
+.admin-fieldset > legend {
+  color: var(--ink);
+  font-size: var(--t-h2);
+  font-weight: var(--w-h2);
+  line-height: var(--t-h2-lh);
+}
+.admin-panel > * + *,
+.admin-fieldset > * + * {
+  margin-block-start: var(--s3);
+}
+.admin-list,
+.admin-settings-list,
+.admin-settings-list ul {
+  display: grid;
+  gap: var(--s3);
+}
+.admin-settings-list ul {
+  padding-inline-start: var(--s6);
+}
+.admin-settings-list label,
+.admin-list-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: var(--h-md);
+}
+.admin-settings-list input {
+  accent-color: var(--action);
+  inline-size: var(--ico-sm);
+  block-size: var(--ico-sm);
+}
+.admin-hint,
+.admin-panel .text-gray-700 {
+  color: var(--muted);
+  font-size: var(--t-small);
+  line-height: var(--t-small-lh);
+}
+.admin-panel-error {
+  color: var(--danger);
+  background: var(--danger-wash);
+  padding: var(--s3);
+  border-inline-start: var(--s1) solid currentColor;
+  border-radius: var(--r-sm);
+}
+:root[data-theme="dark"] .text-gray-700 {
+  color: var(--muted);
+}
