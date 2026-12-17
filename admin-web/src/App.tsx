@@ -1,3 +1,4 @@
+import { ThemeSwitch } from "@/core/theme/ThemeSwitch";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { AdminNav } from "@/app/AdminNav";
@@ -34,6 +35,7 @@ export default function App({ section }: { section: ConsoleSection }) {
           </span>
         </div>
         <div className="admin-topbar-controls">
+          <ThemeSwitch arabic={language === "ar"} />
           <label className="sr-only" htmlFor="admin-language">
             {t("language")}
           </label>

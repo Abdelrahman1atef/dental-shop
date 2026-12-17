@@ -1,3 +1,4 @@
+import { ThemeSwitch } from "@/core/theme/ThemeSwitch";
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router";
@@ -108,6 +109,7 @@ export function ShopShell({
             <div className="r">
               {topbar.notice !== "" && <span>{topbar.notice}</span>}
               {topbar.notice !== "" && <span className="sep" />}
+              <ThemeSwitch arabic={language === "ar"} />
               <label className="sr-only" htmlFor="shop-language">
                 {t("language")}
               </label>

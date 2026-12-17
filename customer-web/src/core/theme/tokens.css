@@ -14,6 +14,8 @@
  */
 
 :root {
+  --band: #0f2a59;
+  --shimmer: #f7fafa;
   /* ---- colour: five roles, not twenty hues ---- */
   --ink: #0f2a59; /* headings, prices, the navy band */
   --ink-hover: #0b2247; /* navy pressed/hover — from the hero gradient, added here so no

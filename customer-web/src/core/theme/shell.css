@@ -208,7 +208,7 @@
     height: auto;
     padding: var(--gap-tight) 0;
   }
-  .sf-topbar .r {
+  .sf-topbar .r > span {
     display: none;
   }
   .sf-header .wrap {
@@ -282,4 +282,15 @@
     width: var(--ico-md);
     height: var(--ico-md);
   }
+}
+
+:root[data-theme="dark"] .sf-topbar,
+:root[data-theme="dark"] .sf-footer {
+  background: var(--band);
+}
+.sf-topbar .wrap {
+  flex-wrap: wrap;
+}
+.sf-topbar .language-control option {
+  background: var(--surface);
 }

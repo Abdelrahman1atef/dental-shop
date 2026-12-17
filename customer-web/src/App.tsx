@@ -1,3 +1,4 @@
+import { ThemeSwitch } from "@/core/theme/ThemeSwitch";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -714,6 +715,7 @@ export default function App() {
           <Link className="button-quiet" to="/">
             {language === "ar" ? "العودة إلى المتجر" : "Back to the shop"}
           </Link>
+          <ThemeSwitch arabic={language === "ar"} />
           <label className="sr-only" htmlFor="customer-language">
             {t("language")}
           </label>

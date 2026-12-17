@@ -19,6 +19,34 @@
     />
     <link rel="icon" href="/brand/favicon.ico" sizes="any" />
     <link rel="apple-touch-icon" href="/brand/apple-touch-icon-180.png" />
+    <script>
+      (() => {
+        let theme;
+        try {
+          theme = window.localStorage.getItem("kelancare.customer.theme");
+        } catch {
+          // Use the system preference when storage is unavailable.
+        }
+        if (theme !== "light" && theme !== "dark") {
+          theme = window.matchMedia?.("(prefers-color-scheme: dark)").matches
+            ? "dark"
+            : "light";
+        }
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
+    <script>
+      try {
+        if (
+          window.localStorage.getItem("kelancare.customer.language") === "en"
+        ) {
+          document.documentElement.lang = "en";
+          document.documentElement.dir = "ltr";
+        }
+      } catch {
+        // Arabic is the document default.
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

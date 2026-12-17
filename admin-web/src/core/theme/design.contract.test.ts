@@ -51,7 +51,7 @@ describe("design layer", () => {
     const css = read("src/core/theme/index.css");
     const count = (pattern: RegExp) => (css.match(pattern) ?? []).length;
 
-    expect(count(/#[0-9a-fA-F]{3,8}\b/g)).toBe(50);
+    expect(count(/#[0-9a-fA-F]{3,8}\b/g)).toBe(0);
     expect(count(/[0-9.]+px/g)).toBe(95);
     expect(count(/rgba?\(/g)).toBe(6);
     expect(count(/[0-9.]+rem/g)).toBe(143);

@@ -72,3 +72,57 @@ bdi,
     scroll-behavior: auto !important;
   }
 }
+
+:root {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #101b29;
+  --surface: #19293b;
+  --ink: #f1f6fc;
+  --ink-hover: #dae9f6;
+  --ink-2: #deebf8;
+  --muted: #bed0df;
+  --line: #40576c;
+  --line-2: #59738a;
+  --control: #91a9bc;
+  --wash: #243b50;
+  --action: #63dfcc;
+  --action-hover: #85efde;
+  --on-action: #072e29;
+  --success: #87edb6;
+  --success-wash: #143c32;
+  --danger: #ffb6aa;
+  --danger-wash: #4d242e;
+  --warn: #ffda96;
+  --warn-wash: #483619;
+  --info: #a9d5ff;
+  --info-wash: #18395a;
+  --shimmer: #38536b;
+}
+
+.theme-switch {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: var(--h-sm);
+  min-block-size: var(--h-sm);
+  color: inherit;
+  font-size: var(--t-h2);
+  cursor: pointer;
+}
+
+:root[data-theme="dark"] .bg-white {
+  background-color: var(--surface);
+}
+
+:root[data-theme="dark"] .btn-danger {
+  background: var(--danger-wash);
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+:root[data-theme="dark"] .pager button[aria-current] {
+  color: var(--canvas);
+}
