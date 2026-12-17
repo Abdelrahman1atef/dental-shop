@@ -238,7 +238,12 @@ export function ShipmentCostsPanel({
           {error ? null : rows.length === 0 ? (
             <p>{t("No cost matches.", "لا توجد تكلفة مطابقة.")}</p>
           ) : (
-            <div className="admin-table-wrap">
+            <div
+              className="admin-table-wrap"
+              role="region"
+              aria-label={t("Recorded shipping costs", "تكاليف الشحن المسجلة")}
+              tabIndex={0}
+            >
               <table className="admin-table">
                 <thead>
                   <tr>

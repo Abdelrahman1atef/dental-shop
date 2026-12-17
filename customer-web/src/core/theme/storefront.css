@@ -14,7 +14,7 @@
   background: linear-gradient(
     160deg,
     var(--hero-1) 0%,
-    var(--ink) 45%,
+    var(--band) 45%,
     var(--hero-3) 100%
   );
   border-radius: var(--r-lg);

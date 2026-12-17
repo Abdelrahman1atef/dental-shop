@@ -191,6 +191,9 @@ export function StockPanel({
           <div className="admin-table-scroll">
             <div
               className="admin-table-wrap"
+              role="region"
+              aria-label={t("Stock quantities", "كميات المخزون")}
+              tabIndex={0}
               ref={scroller}
               onScroll={measureEdge}
             >

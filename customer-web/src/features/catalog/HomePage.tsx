@@ -1,3 +1,4 @@
+import { PublicMetadata } from "@/core/ui/PublicMetadata";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -231,6 +232,16 @@ export function HomePage({
 
   return (
     <StorefrontChrome>
+      <PublicMetadata
+        arabic={ar}
+        title={ar ? "مستلزمات عيادات الأسنان" : "Dental supplies"}
+        description={
+          ar
+            ? "تصفح المنتجات أو اطلب بالكود."
+            : "Browse dental supplies or order by item code."
+        }
+        path="/"
+      />
       {/* One column at the shop's width: the frame gives the page its full width, and every
           section inside it is a child of this. */}
       <div className="wrap">

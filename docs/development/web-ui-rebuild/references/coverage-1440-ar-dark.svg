@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="760" viewBox="0 0 1440 760" lang="ar" role="img" aria-labelledby="title"><title id="title">KelanCare • مناطق التوصيل • dark</title><g font-family="&quot;Cairo Variable&quot;, Cairo, Arial, sans-serif">
+<rect x="0" y="0" width="1440" height="760" rx="0" fill="#101b29" stroke="none"/>
+<rect x="0" y="0" width="1440" height="76" rx="0" fill="#0f2a59" stroke="none"/>
+<text x="1320" y="42" font-size="22" font-weight="700" fill="#ffffff" direction="ltr" text-anchor="end">KelanCare</text>
+<text x="344" y="44" font-size="15" font-weight="700" fill="#ffffff" direction="ltr" text-anchor="end">Super Admin</text>
+<rect x="0" y="76" width="1440" height="48" rx="0" fill="#19293b" stroke="none"/>
+<text x="1320" y="106" font-size="15" font-weight="500" fill="#bed0df" direction="rtl" text-anchor="start">الطلبات</text>
+<text x="1156" y="106" font-size="15" font-weight="500" fill="#bed0df" direction="rtl" text-anchor="start">التجهيز</text>
+<text x="992" y="106" font-size="15" font-weight="700" fill="#63dfcc" direction="rtl" text-anchor="start">مناطق التوصيل</text>
+<rect x="906" y="121" width="86" height="3" rx="0" fill="#63dfcc" stroke="none"/>
+<text x="1320" y="160" font-size="26" font-weight="700" fill="#f1f6fc" direction="rtl" text-anchor="start">مناطق التوصيل</text>
+<rect x="640" y="188" width="680" height="514" rx="12" fill="#19293b" stroke="none"/>
+<text x="1304" y="226" font-size="17" font-weight="700" fill="#f1f6fc" direction="rtl" text-anchor="start">الدولة والمحافظات</text>
+<rect x="1284" y="254" width="20" height="20" rx="5" fill="#63dfcc" stroke="#63dfcc"/>
+<text x="1294" y="269" font-size="14" font-weight="700" fill="#072e29" direction="ltr" text-anchor="middle">✓</text>
+<text x="1272" y="269" font-size="15" font-weight="500" fill="#f1f6fc" direction="rtl" text-anchor="start">مصر</text>
+<rect x="656" y="292" width="648" height="1" rx="0" fill="#243b50" stroke="none"/>
+<rect x="1256" y="306" width="20" height="20" rx="5" fill="#63dfcc" stroke="#63dfcc"/>
+<text x="1266" y="321" font-size="14" font-weight="700" fill="#072e29" direction="ltr" text-anchor="middle">✓</text>
+<text x="1244" y="321" font-size="15" font-weight="500" fill="#f1f6fc" direction="rtl" text-anchor="start">القاهرة</text>
+<rect x="656" y="340" width="648" height="1" rx="0" fill="#243b50" stroke="none"/>
+<rect x="1256" y="354" width="20" height="20" rx="5" fill="#63dfcc" stroke="#63dfcc"/>
+<text x="1266" y="369" font-size="14" font-weight="700" fill="#072e29" direction="ltr" text-anchor="middle">✓</text>
+<text x="1244" y="369" font-size="15" font-weight="500" fill="#f1f6fc" direction="rtl" text-anchor="start">الجيزة</text>
+<rect x="656" y="388" width="648" height="1" rx="0" fill="#243b50" stroke="none"/>
+<rect x="1256" y="402" width="20" height="20" rx="5" fill="#63dfcc" stroke="#63dfcc"/>
+<text x="1266" y="417" font-size="14" font-weight="700" fill="#072e29" direction="ltr" text-anchor="middle">✓</text>
+<text x="1244" y="417" font-size="15" font-weight="500" fill="#f1f6fc" direction="rtl" text-anchor="start">الإسكندرية</text>
+<rect x="656" y="436" width="648" height="1" rx="0" fill="#243b50" stroke="none"/>
+<rect x="1256" y="450" width="20" height="20" rx="5" fill="#19293b" stroke="#91a9bc"/>
+<text x="1244" y="465" font-size="15" font-weight="500" fill="#f1f6fc" direction="rtl" text-anchor="start">أسوان</text>
+<rect x="656" y="484" width="648" height="1" rx="0" fill="#243b50" stroke="none"/>
+<rect x="1256" y="498" width="20" height="20" rx="5" fill="#19293b" stroke="#91a9bc"/>
+<text x="1244" y="513" font-size="15" font-weight="500" fill="#f1f6fc" direction="rtl" text-anchor="start">الأقصر</text>
+<text x="1304" y="569" font-size="15" font-weight="700" fill="#ffb6aa" direction="rtl" text-anchor="start">تعذر حفظ مناطق التوصيل.</text>
+<rect x="656" y="617" width="648" height="44" rx="10" fill="#63dfcc" stroke="none"/>
+<text x="980.0" y="644" font-size="14" font-weight="700" fill="#072e29" direction="rtl" text-anchor="middle">حفظ مناطق التوصيل</text>
+<rect x="120" y="188" width="488" height="64" rx="12" fill="#243b50" stroke="none"/>
+<text x="592" y="226" font-size="14" font-weight="600" fill="#f1f6fc" direction="rtl" text-anchor="start">تظهر المناطق المفعّلة فقط للعملاء.</text>
+</g></svg>

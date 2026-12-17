@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="760" viewBox="0 0 1440 760" lang="en" role="img" aria-labelledby="title"><title id="title">KelanCare • Delivery areas • light</title><g font-family="&quot;Cairo Variable&quot;, Cairo, Arial, sans-serif">
+<rect x="0" y="0" width="1440" height="760" rx="0" fill="#f4f7f8" stroke="none"/>
+<rect x="0" y="0" width="1440" height="76" rx="0" fill="#0f2a59" stroke="none"/>
+<text x="120" y="42" font-size="22" font-weight="700" fill="#ffffff" direction="ltr" text-anchor="start">KelanCare</text>
+<text x="1096" y="44" font-size="15" font-weight="700" fill="#ffffff" direction="ltr" text-anchor="start">Super Admin</text>
+<rect x="0" y="76" width="1440" height="48" rx="0" fill="#ffffff" stroke="none"/>
+<text x="120" y="106" font-size="15" font-weight="500" fill="#526570" direction="ltr" text-anchor="start">Orders</text>
+<text x="284" y="106" font-size="15" font-weight="500" fill="#526570" direction="ltr" text-anchor="start">Picking</text>
+<text x="448" y="106" font-size="15" font-weight="700" fill="#0b7c73" direction="ltr" text-anchor="start">Delivery areas</text>
+<rect x="448" y="121" width="86" height="3" rx="0" fill="#0b7c73" stroke="none"/>
+<text x="120" y="160" font-size="26" font-weight="700" fill="#0f2a59" direction="ltr" text-anchor="start">Delivery areas</text>
+<rect x="120" y="188" width="680" height="514" rx="12" fill="#ffffff" stroke="none"/>
+<text x="136" y="226" font-size="17" font-weight="700" fill="#0f2a59" direction="ltr" text-anchor="start">Country and regions</text>
+<rect x="136" y="254" width="20" height="20" rx="5" fill="#0b7c73" stroke="#0b7c73"/>
+<text x="146" y="269" font-size="14" font-weight="700" fill="#ffffff" direction="ltr" text-anchor="middle">✓</text>
+<text x="168" y="269" font-size="15" font-weight="500" fill="#0f2a59" direction="ltr" text-anchor="start">Egypt</text>
+<rect x="136" y="292" width="648" height="1" rx="0" fill="#eef4f5" stroke="none"/>
+<rect x="164" y="306" width="20" height="20" rx="5" fill="#0b7c73" stroke="#0b7c73"/>
+<text x="174" y="321" font-size="14" font-weight="700" fill="#ffffff" direction="ltr" text-anchor="middle">✓</text>
+<text x="196" y="321" font-size="15" font-weight="500" fill="#0f2a59" direction="ltr" text-anchor="start">Cairo</text>
+<rect x="136" y="340" width="648" height="1" rx="0" fill="#eef4f5" stroke="none"/>
+<rect x="164" y="354" width="20" height="20" rx="5" fill="#0b7c73" stroke="#0b7c73"/>
+<text x="174" y="369" font-size="14" font-weight="700" fill="#ffffff" direction="ltr" text-anchor="middle">✓</text>
+<text x="196" y="369" font-size="15" font-weight="500" fill="#0f2a59" direction="ltr" text-anchor="start">Giza</text>
+<rect x="136" y="388" width="648" height="1" rx="0" fill="#eef4f5" stroke="none"/>
+<rect x="164" y="402" width="20" height="20" rx="5" fill="#0b7c73" stroke="#0b7c73"/>
+<text x="174" y="417" font-size="14" font-weight="700" fill="#ffffff" direction="ltr" text-anchor="middle">✓</text>
+<text x="196" y="417" font-size="15" font-weight="500" fill="#0f2a59" direction="ltr" text-anchor="start">Alexandria</text>
+<rect x="136" y="436" width="648" height="1" rx="0" fill="#eef4f5" stroke="none"/>
+<rect x="164" y="450" width="20" height="20" rx="5" fill="#ffffff" stroke="#75868e"/>
+<text x="196" y="465" font-size="15" font-weight="500" fill="#0f2a59" direction="ltr" text-anchor="start">Aswan</text>
+<rect x="136" y="484" width="648" height="1" rx="0" fill="#eef4f5" stroke="none"/>
+<rect x="164" y="498" width="20" height="20" rx="5" fill="#ffffff" stroke="#75868e"/>
+<text x="196" y="513" font-size="15" font-weight="500" fill="#0f2a59" direction="ltr" text-anchor="start">Luxor</text>
+<text x="136" y="569" font-size="15" font-weight="700" fill="#a03229" direction="ltr" text-anchor="start">Could not save delivery areas.</text>
+<rect x="136" y="617" width="648" height="44" rx="10" fill="#0b7c73" stroke="none"/>
+<text x="460.0" y="644" font-size="14" font-weight="700" fill="#ffffff" direction="ltr" text-anchor="middle">Save delivery areas</text>
+<rect x="832" y="188" width="488" height="64" rx="12" fill="#eef4f5" stroke="none"/>
+<text x="848" y="226" font-size="14" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="start">Customers see enabled areas only.</text>
+</g></svg>

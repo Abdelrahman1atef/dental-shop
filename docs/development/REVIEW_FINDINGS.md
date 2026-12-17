@@ -690,3 +690,23 @@ The formerly open R06 question is resolved by [OWNER_DECISIONS_2026-12-11_F06_FI
 The owner subsequently accepted bounded synthetic Stage 2 at `8ed8c99d6a4d21685b6ac8943198dcb59082b1ed` within the documented residuals. **Bounded independent source review: GREEN** for the exact replay, competing QC/evidence reauthorization, and Admin source behavior enumerated in [the Stage 3 proposal](F06_STAGE_03_PREREQUISITES_PROPOSED.md#1-authority-review-and-boundary). This supersedes the prior pending source-review disposition only for that bounded Stage 2 scope; it does not convert agent-reported local runs into independent execution.
 
 Residual acceptance evidence remains open: real multipart upload, real multi-line receiving transport, and delayed upload/mutation after grant/session/principal changes. Carry these into affected F06 reuse and integrated acceptance before any operational claim. DEP-014, exact maker/checker grant decisions, F06-003 read scope and operational gates remain open. F06-008 is still deferred; no Stage 3 implementation authority follows. The new Stage 3 prerequisites are READY_FOR_REVIEW / PROPOSED, not approved.
+
+## WEB-00 controlled update - 2026-12-17
+
+[UX-001 through UX-027](web-ui-rebuild/UX_FINDINGS.md) open for review. Checkout draft and receiving intent block affected workflows only. Preserve five admin failures and escalate F06-API-018 separately.
+
+## WEB-00 independent review · 2026-12-17
+
+UX-001 and UX-002 remain scoped blockers. Manual lot block stays disabled. UX-021 is a path discrepancy with an explicit Laravel operation ID. UX-016–018 reproduced. Draft ownership remains open. [Review of 3b100cc705da43da655401edb6d9dc9ff4cecc67](web-ui-rebuild/TEST_AND_ACCEPTANCE.md#independent-review-on-17-december-2026).
+
+## WEB-01 · 17 December 2026
+
+Owner authorized [WEB-01 sizing audit and two static references](web-ui-rebuild/WEB_01_AUDIT.md) on local main after fa45ed4. Token comparison found 17 missing admin names. SVG structure and rectangle checks passed. Existing regression failures remain open. Visual decision and WEB-02 authorization pending.
+
+## WEB-01 reference completion · 17 December 2026
+
+[Revision 2](web-ui-rebuild/WEB_01_REFERENCES.md) extends 255ce0539f85806c817315fbb9aedacf4cfc5eb0 with 48 static views. Structural, fallback width and sampled contrast checks passed. Review the phone order layout exception and both palettes. Owner approval, runtime validation and previous failure dispositions remain open.
+
+## WEB-02 through WEB-22 · 17 December 2026
+
+All web rebuild phases authorized without further owner pauses. [Delivery and open gates](web-ui-rebuild/WEB_DELIVERY.md) cover ef8b107c3a78dbbab53fb2efb92e7d4a233920c1 through dcec0516f2da41d695c0fb725940d56a5e31a19d. Customer 220 and admin 547 tests passed with three workers. Builds, lint, React architecture and meta checks passed. Partial delivery with UX-001, UX-002, UX-021, visual and independent evidence outstanding. No remote action.

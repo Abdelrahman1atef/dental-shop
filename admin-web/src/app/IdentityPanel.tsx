@@ -526,7 +526,7 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
     <label className="admin-field">
       {label}
       <input
-        className="mt-1 block w-full rounded border border-slate-300 bg-white px-3 py-2"
+        className="admin-input"
         name={name}
         type={kind}
         required
@@ -549,8 +549,8 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
       {label}
     </button>
   );
-  const panel = (child: ReactNode) => (
-    <div className="admin-card grid gap-3">{child}</div>
+  const panel = (child: ReactNode, className = "") => (
+    <div className={`admin-card grid gap-3 ${className}`.trim()}>{child}</div>
   );
   const password = t("Password", "كلمة المرور");
   const proof = t("Authenticator code", "رمز تطبيق المصادقة");
@@ -562,7 +562,7 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
 
   return (
     <section
-      className="grid gap-5"
+      className={`grid gap-5 ${onIdentity ? "admin-identity-screen" : ""}`.trim()}
       // The identity screen's own anchor, and only on the identity screen: every other route's panel carries the id
       // its own item points at, and two elements with one id is not a page anybody can link into.
       id={onIdentity ? "identity-workspace" : undefined}
@@ -582,8 +582,18 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
         disabled={busy}
         onClick={() => void refresh()}
       >
-        {t("Refresh access", "تحديث الوصول")}
+        {session
+          ? t("Refresh access", "تحديث الوصول")
+          : t("Check current access", "التحقق من الوصول الحالي")}
       </button>
+      {!session && (
+        <p className="admin-hint" id="identity-access-help">
+          {t(
+            "Check whether an existing admin session is available. This does not change your account or credentials.",
+            "تحقّق من وجود جلسة إدارة حالية. لا يغيّر هذا الإجراء حسابك أو بيانات الدخول.",
+          )}
+        </p>
+      )}
       {secrets.length > 0 && (
         <div className="admin-card">
           <p>
@@ -736,24 +746,59 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
         {!session &&
           panel(
             <>
-              <label>
+              <div className="admin-login-heading">
+                <span className="admin-login-kicker">
+                  {t("Staff access", "دخول الموظفين")}
+                </span>
+                <h2>{t("Welcome back", "مرحبًا بعودتك")}</h2>
+                <p>
+                  {t(
+                    "Choose an access action to continue securely.",
+                    "اختر إجراء الوصول للمتابعة بأمان.",
+                  )}
+                </p>
+              </div>
+              <label htmlFor="identity-action">
                 {t("Action", "الإجراء")}{" "}
-                <select
-                  value={mode}
-                  onChange={(event) =>
-                    setMode(event.target.value as typeof mode)
-                  }
-                  disabled={busy}
-                >
-                  <option value="login">{t("Sign in", "تسجيل الدخول")}</option>
-                  <option value="activate">
-                    {t("Activate staff account", "تفعيل حساب موظف")}
-                  </option>
-                  <option value="recover">
-                    {t("Recover access", "استرداد الوصول")}
-                  </option>
-                </select>
+                <span className="admin-select-wrap">
+                  <select
+                    id="identity-action"
+                    name="action"
+                    aria-describedby="identity-action-help"
+                    value={mode}
+                    onChange={(event) =>
+                      setMode(event.target.value as typeof mode)
+                    }
+                    disabled={busy}
+                  >
+                    <option value="login">
+                      {t("Sign in", "تسجيل الدخول")}
+                    </option>
+                    <option value="activate">
+                      {t("Activate staff account", "تفعيل حساب موظف")}
+                    </option>
+                    <option value="recover">
+                      {t("Recover access", "استرداد الوصول")}
+                    </option>
+                  </select>
+                </span>
               </label>
+              <p className="admin-hint" id="identity-action-help">
+                {mode === "login"
+                  ? t(
+                      "Use your existing staff credentials.",
+                      "استخدم بيانات دخول الموظف الحالية.",
+                    )
+                  : mode === "activate"
+                    ? t(
+                        "Use an issued activation code to activate a staff account.",
+                        "استخدم رمز التفعيل المُصدر لتفعيل حساب موظف.",
+                      )
+                    : t(
+                        "Use an approved recovery proof to restore access.",
+                        "استخدم إثبات الاسترداد المعتمد لاستعادة الوصول.",
+                      )}
+              </p>
               <form
                 key={mode}
                 className="grid gap-2"
@@ -803,17 +848,19 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
                   <>
                     <label>
                       {t("Recovery method", "طريقة الاسترداد")}{" "}
-                      <select name="method">
-                        <option value="recovery_code">
-                          {t("Recovery code", "رمز الاسترداد")}
-                        </option>
-                        <option value="owner_emergency">
-                          {t("Owner emergency code", "رمز طوارئ المالك")}
-                        </option>
-                        <option value="staff_recovery">
-                          {t("Staff authorization", "إذن استرداد الموظف")}
-                        </option>
-                      </select>
+                      <span className="admin-select-wrap">
+                        <select name="method">
+                          <option value="recovery_code">
+                            {t("Recovery code", "رمز الاسترداد")}
+                          </option>
+                          <option value="owner_emergency">
+                            {t("Owner emergency code", "رمز طوارئ المالك")}
+                          </option>
+                          <option value="staff_recovery">
+                            {t("Staff authorization", "إذن استرداد الموظف")}
+                          </option>
+                        </select>
+                      </span>
                     </label>
                     {field("code", t("Recovery proof", "إثبات الاسترداد"))}
                   </>
@@ -821,6 +868,7 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
                 {submit(t("Continue", "متابعة"))}
               </form>
             </>,
+            "admin-login-card",
           )}
         {session && (
           <>

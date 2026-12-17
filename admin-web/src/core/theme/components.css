@@ -37,7 +37,7 @@
     color var(--motion-1) var(--ease-1);
 }
 .btn:focus-visible {
-  outline: none;
+  outline: 2px solid var(--action);
   box-shadow: var(--ring);
 }
 .btn-primary {
@@ -528,22 +528,22 @@
 .alert-warn {
   background: var(--warn-wash);
   border: 1px solid #f0dcb8;
-  color: #6b4409;
+  color: var(--warn);
 }
 .alert-danger {
   background: var(--danger-wash);
   border: 1px solid #efc9c5;
-  color: #7d241e;
+  color: var(--danger);
 }
 .alert-info {
   background: var(--info-wash);
   border: 1px solid #c9d8ef;
-  color: #24406e;
+  color: var(--info);
 }
 .alert-success {
   background: var(--success-wash);
   border: 1px solid #c4e2d2;
-  color: #175c3c;
+  color: var(--success);
 }
 
 /* Empty: what a screen says when it has nothing, instead of one grey sentence.
@@ -597,7 +597,7 @@
   background: linear-gradient(
     90deg,
     var(--wash) 25%,
-    #f7fafa 37%,
+    var(--shimmer) 37%,
     var(--wash) 63%
   );
   background-size: 400% 100%;

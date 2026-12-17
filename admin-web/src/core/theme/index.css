@@ -82,7 +82,7 @@ textarea:focus-visible {
   min-height: 72px;
   padding: 0.8rem clamp(1rem, 3vw, 2.5rem);
   border-bottom: 1px solid var(--ui-border);
-  background: #fff;
+  background: var(--surface);
 }
 .admin-brand {
   display: flex;
@@ -117,7 +117,7 @@ textarea:focus-visible {
   padding: 0.45rem 0.7rem;
   border: 1px solid var(--ui-control-border);
   border-radius: 9px;
-  background: #fff;
+  background: var(--surface);
   color: var(--ui-ink);
 }
 .admin-layout {
@@ -132,7 +132,7 @@ textarea:focus-visible {
   min-width: 0;
   padding: 1.5rem 1rem;
   border-inline-end: 1px solid var(--ui-border);
-  background: #fff;
+  background: var(--surface);
 }
 .admin-sidebar-heading {
   margin: 0 0 0.75rem;
@@ -140,7 +140,6 @@ textarea:focus-visible {
   color: var(--ui-muted);
   font-size: 0.75rem;
   font-weight: 700;
-  letter-spacing: 0.07em;
   text-transform: uppercase;
 }
 .admin-nav {
@@ -159,8 +158,8 @@ textarea:focus-visible {
   text-decoration: none;
 }
 .admin-nav-item[aria-current="page"] {
-  background: #e7f3f4;
-  color: #075b63;
+  background: var(--info-wash);
+  color: var(--info);
 }
 .admin-main {
   min-width: 0;
@@ -193,7 +192,7 @@ textarea:focus-visible {
   padding: clamp(1rem, 2.5vw, 1.5rem);
   border: 1px solid var(--ui-border);
   border-radius: 14px;
-  background: #fff;
+  background: var(--surface);
   box-shadow: 0 8px 26px rgb(18 38 46 / 4%);
 }
 .admin-card + .admin-card {
@@ -212,6 +211,89 @@ textarea:focus-visible {
   padding: 1rem;
   border: 1px solid var(--ui-border);
   border-radius: 0.75rem;
+}
+.admin-login-card {
+  width: 100%;
+  max-width: var(--w-wrap);
+  margin-inline: auto;
+  border-color: var(--action);
+  box-shadow: var(--shadow-2);
+}
+.admin-identity-screen {
+  width: min(100%, var(--w-wrap));
+  margin-inline: auto;
+}
+.admin-login-heading {
+  display: grid;
+  gap: var(--s1);
+  padding-block-end: var(--s2);
+}
+.admin-login-heading h2,
+.admin-login-heading p {
+  margin: 0;
+}
+.admin-login-heading h2 {
+  color: var(--ui-ink);
+  font-size: var(--t-h2);
+  line-height: var(--t-h2-lh);
+}
+.admin-login-heading p {
+  color: var(--ui-muted);
+}
+.admin-login-kicker {
+  color: var(--action);
+  font-size: var(--t-nano);
+  font-weight: var(--w-label);
+  text-transform: uppercase;
+}
+.admin-login-card > label {
+  display: grid;
+  gap: var(--s2);
+  color: var(--ui-ink);
+  font-weight: 650;
+}
+.admin-login-card .admin-select-wrap select {
+  width: 100%;
+  min-height: var(--h-md);
+  padding: 0 var(--s3);
+  border: 1px solid var(--ui-control-border);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ui-ink);
+}
+.admin-select-wrap {
+  position: relative;
+  display: block;
+}
+.admin-select-wrap select {
+  appearance: none;
+  padding-inline-end: var(--s8);
+  cursor: pointer;
+}
+.admin-select-wrap::after {
+  position: absolute;
+  inset-inline-end: var(--s4);
+  top: 50%;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-inline-end: 2px solid var(--action);
+  border-block-end: 2px solid var(--action);
+  content: "";
+  pointer-events: none;
+  transform: translateY(-70%) rotate(45deg);
+}
+.admin-select-wrap:focus-within::after {
+  border-color: var(--ui-ink);
+}
+.admin-select-wrap select:disabled {
+  cursor: not-allowed;
+}
+.admin-login-card > form {
+  gap: var(--s3);
+}
+.admin-login-card > form .admin-button {
+  width: 100%;
+  margin-block-start: var(--s2);
 }
 .admin-card li {
   overflow-wrap: anywhere;
@@ -249,7 +331,7 @@ textarea:focus-visible {
   padding: 0.65rem 0.75rem;
   border: 1px solid var(--ui-control-border);
   border-radius: 9px;
-  background: #fff;
+  background: var(--surface);
   color: var(--ui-ink);
 }
 .admin-field textarea {
@@ -267,7 +349,7 @@ textarea:focus-visible {
   border: 1px solid var(--ui-border);
   border-radius: 9px;
   object-fit: contain;
-  background: #fff;
+  background: var(--surface);
 }
 .admin-content input:not([type="checkbox"]),
 .admin-content select,
@@ -301,7 +383,7 @@ textarea:focus-visible {
 }
 .admin-button {
   background: var(--ui-primary);
-  color: #fff;
+  color: var(--on-action);
 }
 .admin-button:hover:not(:disabled) {
   background: var(--ui-primary-hover);
@@ -311,15 +393,15 @@ textarea:focus-visible {
 .admin-button:disabled,
 .admin-button-secondary:disabled {
   border-color: var(--ui-control-border);
-  background: #e8edef;
-  color: #5c6b70;
+  background: var(--wash);
+  color: var(--muted);
 }
 .admin-button-secondary {
   border-color: var(--ui-control-border);
-  background: #fff;
+  background: var(--surface);
   color: var(--ui-ink);
 }
-/* #286: logging out is not the screen's act. The owner picked the quiet shape from the three frames the issue
+/* Issue 286: logging out is not the screen's act. The owner picked the quiet shape from the three frames the issue
    offered, so this is a fourth variant and a design decision rather than a call site inventing a treatment. No fill
    and no border, an underline, and the same 40px target as the other controls: still a control, not a word in a
    sentence. It sits in the session header, above the action that moves the session on. */
@@ -346,7 +428,7 @@ textarea:focus-visible {
   padding: 0.3rem;
   border: 1px solid var(--ui-border);
   border-radius: 11px;
-  background: #eef2f4;
+  background: var(--wash);
 }
 .admin-tabs button {
   min-height: 48px;
@@ -359,7 +441,7 @@ textarea:focus-visible {
 }
 .admin-tabs button[aria-pressed="true"],
 .admin-tabs button[aria-selected="true"] {
-  background: #fff;
+  background: var(--surface);
   color: var(--ui-primary);
   box-shadow: 0 1px 4px rgb(18 38 46 / 10%);
 }
@@ -396,7 +478,7 @@ textarea:focus-visible {
 }
 .admin-table th.admin-table-sticky-start {
   z-index: 2;
-  background: #f8fafb;
+  background: var(--wash);
 }
 /* A fieldset is a grid item, so its automatic minimum is its content's minimum: the widest table inside it made the
    panel wider than the screen and pushed the page sideways instead of scrolling the table. */
@@ -437,7 +519,7 @@ textarea:focus-visible {
   padding: 0.35rem 0.9rem;
   border: 1px solid var(--ui-control-border);
   border-radius: 9px;
-  background: #fff;
+  background: var(--surface);
   font-weight: 650;
 }
 .admin-file-name {
@@ -466,17 +548,17 @@ textarea:focus-visible {
   height: 56px;
   border: 1px solid var(--ui-border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--surface);
   object-fit: cover;
 }
 .admin-image-thumb-empty {
   display: inline-block;
   background: repeating-linear-gradient(
     45deg,
-    #eef2f4,
-    #eef2f4 6px,
-    #f7fafb 6px,
-    #f7fafb 12px
+    var(--wash),
+    var(--wash) 6px,
+    var(--surface) 6px,
+    var(--surface) 12px
   );
 }
 .admin-image-order {
@@ -523,34 +605,34 @@ textarea:focus-visible {
   white-space: nowrap;
 }
 .admin-badge-draft {
-  background: #eef2f4;
-  color: #3d5159;
+  background: var(--wash);
+  color: var(--ink-2);
 }
 .admin-badge-review {
-  background: #fdf3e3;
-  color: #8f5b0c;
+  background: var(--warn-wash);
+  color: var(--warn);
 }
 .admin-badge-published {
-  background: #e7f3f4;
-  color: #075b63;
+  background: var(--info-wash);
+  color: var(--info);
 }
 .admin-badge-disabled {
-  background: #f6e9e8;
-  color: #b3342c;
+  background: var(--danger-wash);
+  color: var(--danger);
 }
 /* A document's review state gets its own pill, like the catalogue's publication states: three plain bold words
    beside one real pill is not a badge. */
 .admin-badge-pending {
-  background: #fdf3e3;
-  color: #8f5b0c;
+  background: var(--warn-wash);
+  color: var(--warn);
 }
 .admin-badge-approved {
-  background: #e7f3f4;
-  color: #075b63;
+  background: var(--info-wash);
+  color: var(--info);
 }
 .admin-badge-rejected {
-  background: #f6e9e8;
-  color: #b3342c;
+  background: var(--danger-wash);
+  color: var(--danger);
 }
 /* The input is clipped to a pixel, so its own focus ring lands where nobody can see it; the visible button shows it. */
 .admin-file:focus-within .admin-file-button {
@@ -563,7 +645,7 @@ textarea:focus-visible {
   padding: 0.35rem 0.8rem;
   border: 1px solid var(--ui-control-border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--surface);
   color: var(--ui-ink);
   font-weight: 600;
   white-space: nowrap;
@@ -611,7 +693,7 @@ textarea:focus-visible {
   vertical-align: middle;
 }
 .admin-table th {
-  background: #f8fafb;
+  background: var(--wash);
   color: var(--ui-secondary);
   font-size: 0.8rem;
   font-weight: 700;
@@ -626,10 +708,10 @@ textarea:focus-visible {
   cursor: pointer;
 }
 .admin-table-row-open:hover td {
-  background: #f4f8fa;
+  background: var(--wash);
 }
 .admin-table-row-open:hover td.admin-table-sticky-start {
-  background: #f4f8fa;
+  background: var(--wash);
 }
 /* The wrapper the save bar and the form share: it is the sticky container, so it has to be a grid item that can
    shrink rather than one that grows to its widest child. */
@@ -699,15 +781,15 @@ textarea:focus-visible {
 .admin-notice {
   margin-top: 1rem;
   padding: 0.8rem 0.9rem;
-  border: 1px solid #cfe7ea;
+  border: 1px solid var(--line);
   border-radius: 9px;
-  background: #e7f3f4;
-  color: #164c53;
+  background: var(--info-wash);
+  color: var(--info);
 }
 .admin-notice[role="alert"] {
-  border-color: #f0c9c5;
-  background: #fbeae8;
-  color: #8d2923;
+  border-color: var(--line);
+  background: var(--danger-wash);
+  color: var(--danger);
 }
 .admin-status {
   display: inline-flex;
@@ -715,15 +797,15 @@ textarea:focus-visible {
   gap: 0.4rem;
   padding: 0.25rem 0.6rem;
   border-radius: 99px;
-  background: #eef2f4;
+  background: var(--wash);
   color: var(--ui-secondary);
   font-size: 0.78rem;
   font-weight: 650;
 }
 .admin-status[data-status="active"],
 .admin-status[data-status="draft"] {
-  background: #e6f4ec;
-  color: #1f7a50;
+  background: var(--success-wash);
+  color: var(--success);
 }
 .admin-auth-wrap {
   display: grid;
@@ -736,7 +818,7 @@ textarea:focus-visible {
   padding: clamp(1.25rem, 4vw, 2rem);
   border: 1px solid var(--ui-border);
   border-radius: 16px;
-  background: #fff;
+  background: var(--surface);
   box-shadow: 0 16px 44px rgb(18 38 46 / 7%);
 }
 @media (max-width: 1023px) {
@@ -875,4 +957,72 @@ textarea:focus-visible {
   padding-block: 0.4rem;
   border-block-end: 1px solid var(--ui-border);
   font-size: 0.9rem;
+}
+
+.admin-topbar,
+.admin-topbar-controls,
+.admin-list-actions {
+  flex-wrap: wrap;
+}
+.admin-topbar-controls .theme-switch {
+  font-size: var(--t-h2);
+  text-decoration: none;
+}
+.admin-panel,
+.admin-fieldset,
+.admin-list-row {
+  min-inline-size: 0;
+  padding: var(--s4);
+  background: var(--surface);
+  border: thin solid var(--line);
+  border-radius: var(--r-md);
+  overflow-wrap: anywhere;
+}
+.admin-panel > h2,
+.admin-fieldset > legend {
+  color: var(--ink);
+  font-size: var(--t-h2);
+  font-weight: var(--w-h2);
+  line-height: var(--t-h2-lh);
+}
+.admin-panel > * + *,
+.admin-fieldset > * + * {
+  margin-block-start: var(--s3);
+}
+.admin-list,
+.admin-settings-list,
+.admin-settings-list ul {
+  display: grid;
+  gap: var(--s3);
+}
+.admin-settings-list ul {
+  padding-inline-start: var(--s6);
+}
+.admin-settings-list label,
+.admin-list-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: var(--h-md);
+}
+.admin-settings-list input {
+  accent-color: var(--action);
+  inline-size: var(--ico-sm);
+  block-size: var(--ico-sm);
+}
+.admin-hint,
+.admin-panel .text-gray-700 {
+  color: var(--muted);
+  font-size: var(--t-small);
+  line-height: var(--t-small-lh);
+}
+.admin-panel-error {
+  color: var(--danger);
+  background: var(--danger-wash);
+  padding: var(--s3);
+  border-inline-start: var(--s1) solid currentColor;
+  border-radius: var(--r-sm);
+}
+:root[data-theme="dark"] .text-gray-700 {
+  color: var(--muted);
 }

@@ -720,3 +720,32 @@ it("uses the alt line the API sent, and the product name when it sent none", asy
   expect(primary.getAttribute("src")).toBe("/media/a.png");
   expect(screen.queryByAltText("Nitrile gloves")).toBeNull();
 });
+
+it("directs the buyer to check the cart after an uncertain write without replaying", async () => {
+  await english();
+  vi.spyOn(catalogApi, "product").mockResolvedValue({
+    status: 200,
+    body: { status: true, message: "", data: detail },
+    etag: '"product-1-abc"',
+  } as never);
+  const add = renderPage();
+  add.mockRejectedValueOnce(new Error("offline"));
+  await screen.findByTestId("product-price");
+  fireEvent.click(screen.getByRole("button", { name: "S" }));
+  fireEvent.click(screen.getByRole("button", { name: "Pink" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add to cart" }));
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "Check your cart",
+  );
+  expect(add).toHaveBeenCalledTimes(1);
+});
+
+it("does not send invalid public product identifiers to the adapter", async () => {
+  await english();
+  const read = vi.spyOn(catalogApi, "product");
+  renderPage("18446744073709551616");
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "not in the catalogue",
+  );
+  expect(read).not.toHaveBeenCalled();
+});

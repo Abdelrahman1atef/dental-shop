@@ -196,3 +196,23 @@ The owner accepted the bounded synthetic Stage 2 implementation at `8ed8c99d6a4d
 ### F06 Stage 3 design closure corrections — 2026-12-11
 
 The proposed package now closes COUNT-R01..04 with a proposed narrow lot-candidate read (PERM-10 unscoped; PERM-11 only under a scoped count), a truthful no-op adjustment result without a fictitious resource, immutable adjustment basis/approval hash and stale-observation handling, and per-event typed recount evidence/history/hold identifiers with ETag rules. The root AGENTS file links to the canonical mandatory first-pass quality gate in the global workflow. A read-only adversarial reviewer subagent's two findings were corrected and rechecked; this is not independent design acceptance. Docs/OpenAPI/foundation validators passed; after synchronizing to newer main, the architecture meta gate fails before test execution on upstream CI workflow conflicts with ARCH-WF-002/003, recorded in TEST_EVIDENCE. No runtime implementation or activation is authorized. F06 Stage 3 remains PROPOSED/READY_FOR_REVIEW, not approved or DONE; the inherited meta mismatch remains open outside this bounded design scope.
+
+## WEB-00 controlled update - 2026-12-17
+
+Discovery recorded on main at source 951fa24. Independent review pending. [New agent entry point](web-ui-rebuild/README.md). No production UI work authorized.
+
+## WEB-00 independent review · 2026-12-17
+
+Independent WEB-00 review completed with open findings. WEB-01 remains held for explicit owner approval. [Review of 3b100cc705da43da655401edb6d9dc9ff4cecc67](web-ui-rebuild/TEST_AND_ACCEPTANCE.md#independent-review-on-17-december-2026).
+
+## WEB-01 · 17 December 2026
+
+Owner authorized [WEB-01 sizing audit and two static references](web-ui-rebuild/WEB_01_AUDIT.md) on local main after fa45ed4. Token comparison found 17 missing admin names. SVG structure and rectangle checks passed. Existing regression failures remain open. Visual decision and WEB-02 authorization pending.
+
+## WEB-01 reference completion · 17 December 2026
+
+[Revision 2](web-ui-rebuild/WEB_01_REFERENCES.md) extends 255ce0539f85806c817315fbb9aedacf4cfc5eb0 with 48 static views. Structural, fallback width and sampled contrast checks passed. Review the phone order layout exception and both palettes. Owner approval, runtime validation and previous failure dispositions remain open.
+
+## WEB-02 through WEB-22 · 17 December 2026
+
+All web rebuild phases authorized without further owner pauses. [Delivery and open gates](web-ui-rebuild/WEB_DELIVERY.md) cover ef8b107c3a78dbbab53fb2efb92e7d4a233920c1 through dcec0516f2da41d695c0fb725940d56a5e31a19d. Customer 220 and admin 547 tests passed with three workers. Builds, lint, React architecture and meta checks passed. Partial delivery with UX-001, UX-002, UX-021, visual and independent evidence outstanding. No remote action.

@@ -194,7 +194,12 @@ export function CodCollectionsPanel({
       {error ? null : rows.length === 0 ? (
         <p>{t("No collection matches.", "لا يوجد تحصيل مطابق.")}</p>
       ) : (
-        <div className="admin-table-wrap">
+        <div
+          className="admin-table-wrap"
+          role="region"
+          aria-label={t("Collection records", "سجلات التحصيل")}
+          tabIndex={0}
+        >
           <table className="admin-table">
             <thead>
               <tr>

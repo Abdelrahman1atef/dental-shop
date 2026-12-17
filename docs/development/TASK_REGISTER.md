@@ -28,3 +28,23 @@ Current F07 task boundary: DR-F07-PROC-001 accepts corrected D-F14-PROC-01/02 an
 
 - **One concurrency fixture across every If-Match service.** Lock-then-compare now exists in the tax setting (`TaxSettingService`), bundle drafts and delivery coverage (`DeliveryCoverageService`). The stage 1 guard test proves the order of the two statements in one file; a real two-connection fixture must retrofit all three at once, because a fixture aimed at one protects none of the others. Not a blocker on sequence 6.
 - **Coarse locking, revisited by size.** Delivery coverage locks both whole tables per write. Correct for a settings tree this size; revisit if coverage reaches hundreds of regions.
+
+## WEB-00 controlled update - 2026-12-17
+
+WEB-00 discovery documented, pending independent review. WEB-01 through WEB-22 held for explicit progression. See [scope and dependencies](web-ui-rebuild/README.md).
+
+## WEB-00 independent review · 2026-12-17
+
+Reviewed discovery and corrected workflow classifications and source traces. No implementation or phase progression. [Review of 3b100cc705da43da655401edb6d9dc9ff4cecc67](web-ui-rebuild/TEST_AND_ACCEPTANCE.md#independent-review-on-17-december-2026).
+
+## WEB-01 · 17 December 2026
+
+Owner authorized [WEB-01 sizing audit and two static references](web-ui-rebuild/WEB_01_AUDIT.md) on local main after fa45ed4. Token comparison found 17 missing admin names. SVG structure and rectangle checks passed. Existing regression failures remain open. Visual decision and WEB-02 authorization pending.
+
+## WEB-01 reference completion · 17 December 2026
+
+[Revision 2](web-ui-rebuild/WEB_01_REFERENCES.md) extends 255ce0539f85806c817315fbb9aedacf4cfc5eb0 with 48 static views. Structural, fallback width and sampled contrast checks passed. Review the phone order layout exception and both palettes. Owner approval, runtime validation and previous failure dispositions remain open.
+
+## WEB-02 through WEB-22 · 17 December 2026
+
+All web rebuild phases authorized without further owner pauses. [Delivery and open gates](web-ui-rebuild/WEB_DELIVERY.md) cover ef8b107c3a78dbbab53fb2efb92e7d4a233920c1 through dcec0516f2da41d695c0fb725940d56a5e31a19d. Customer 220 and admin 547 tests passed with three workers. Builds, lint, React architecture and meta checks passed. Partial delivery with UX-001, UX-002, UX-021, visual and independent evidence outstanding. No remote action.

@@ -687,7 +687,12 @@ export function OrdersPanel({
       )}
 
       {rows !== null && rows.length > 0 && (
-        <div className="admin-table-wrap">
+        <div
+          className="admin-table-wrap"
+          role="region"
+          aria-label={t("Order history", "سجل الطلبات")}
+          tabIndex={0}
+        >
           <table className="admin-table">
             <caption className="sr-only">{t("Orders", "الطلبات")}</caption>
             <thead>
@@ -831,7 +836,12 @@ export function OrdersPanel({
             </Fragment>
           )}
 
-          <div className="admin-table-wrap">
+          <div
+            className="admin-table-wrap"
+            role="region"
+            aria-label={t("Items in this order", "أصناف هذا الطلب")}
+            tabIndex={0}
+          >
             <table className="admin-table">
               <caption className="sr-only">
                 {t("Order lines", "أسطر الطلب")}

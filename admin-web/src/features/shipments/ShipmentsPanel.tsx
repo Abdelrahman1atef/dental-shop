@@ -204,7 +204,12 @@ export function ShipmentsPanel({
       {error ? null : rows.length === 0 ? (
         <p>{t("No shipment matches.", "لا توجد شحنة مطابقة.")}</p>
       ) : (
-        <div className="admin-table-wrap">
+        <div
+          className="admin-table-wrap"
+          role="region"
+          aria-label={t("Shipment records", "سجلات الشحنات")}
+          tabIndex={0}
+        >
           <table className="admin-table">
             <thead>
               <tr>

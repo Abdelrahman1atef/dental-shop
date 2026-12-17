@@ -45,7 +45,9 @@ it("scans the panels, not an empty list", () => {
   // A source scan has one hole that matters: it passes when it walks nothing. Asserting the file this PR is about is
   // in the list fails both if the walk breaks and if that file ever leaves the scan - a count would only catch the
   // first, and only while the count happened to change.
-  const scanned = components(root).map((path) => path.slice(root.length));
+  const scanned = components(root).map((path) =>
+    path.slice(root.length).replaceAll("\\", "/"),
+  );
   expect(scanned).toContain("/features/settings/TaxSettingPanel.tsx");
   expect(scanned).toContain("/features/identity/AuditEventsPanel.tsx");
   expect(scanned.length).toBeGreaterThan(20);
@@ -58,7 +60,9 @@ it("renders no moment straight from the API", () => {
     for (const match of text.matchAll(BARE_MOMENT)) {
       const at = match.index ?? 0;
       const line = text.slice(0, at).split("\n").length;
-      found.push(`${path.slice(root.length)}:${line} ${match[0]}`);
+      found.push(
+        `${path.slice(root.length).replaceAll("\\", "/")}:${line} ${match[0]}`,
+      );
     }
   }
   expect(

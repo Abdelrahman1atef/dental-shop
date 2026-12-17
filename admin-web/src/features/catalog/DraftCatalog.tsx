@@ -46,7 +46,14 @@ function ScrollTable({
   }, [measureEdge, children]);
   return (
     <div className="admin-table-scroll">
-      <div className="admin-table-wrap" ref={scroller} onScroll={measureEdge}>
+      <div
+        className="admin-table-wrap"
+        role="region"
+        aria-label={direction === "rtl" ? "الأصناف المسودة" : "Draft items"}
+        tabIndex={0}
+        ref={scroller}
+        onScroll={measureEdge}
+      >
         {children}
       </div>
       {edgeHint ? (

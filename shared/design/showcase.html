@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>KelanCare · Component samples</title>
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="base.css" />
+    <link rel="stylesheet" href="components.css" />
+    <style>
+      main {
+        max-inline-size: var(--w-wrap);
+        margin: auto;
+        padding: var(--s5);
+      }
+      header,
+      .examples {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: var(--s3);
+      }
+      header {
+        justify-content: space-between;
+      }
+      section {
+        display: grid;
+        gap: var(--s4);
+        background: var(--surface);
+        padding: var(--s5);
+        border-radius: var(--r-lg);
+        margin-block: var(--s4);
+        min-width: 0;
+      }
+      article {
+        display: grid;
+        gap: var(--s4);
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+      }
+      h1,
+      h2 {
+        margin: 0;
+        color: var(--ink);
+        font-size: var(--t-h2);
+      }
+      button {
+        font-family: inherit;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1 dir="ltr">KelanCare · UI</h1>
+        <button
+          type="button"
+          class="btn btn-secondary"
+          aria-pressed="false"
+          id="theme"
+        >
+          الوضع الداكن · Dark mode
+        </button>
+      </header>
+      <article>
+        <section>
+          <h2>كومبوزيت نانو هجين للأسنان الأمامية</h2>
+          <div class="examples">
+            <bdi>NX-4G-A1</bdi><bdi>685.00 EGP</bdi
+            ><span class="badge badge-success">متوفر</span>
+          </div>
+          <label class="field"
+            >كود الصنف<input class="input" dir="ltr" value="NX-4G-A1"
+          /></label>
+          <div class="examples">
+            <button type="button" class="btn btn-primary">أضف إلى السلة</button
+            ><button class="btn btn-secondary" disabled>غير متوفر</button>
+          </div>
+          <div class="alert alert-warn">راجع السلة قبل إعادة المحاولة.</div>
+          <div class="alert alert-danger">تعذر تحميل المنتجات.</div>
+          <div class="skeleton skeleton-text" aria-hidden="true"></div>
+        </section>
+        <section lang="en" dir="ltr">
+          <h2>Nano hybrid anterior composite</h2>
+          <div class="examples">
+            <bdi>NX-4G-A1</bdi><bdi>685.00 EGP</bdi
+            ><span class="badge badge-success">In stock</span>
+          </div>
+          <label class="field"
+            >Item code<input class="input" value="NX-4G-A1"
+          /></label>
+          <div class="examples">
+            <button type="button" class="btn btn-primary">Add to cart</button
+            ><button class="btn btn-secondary" disabled>Out of stock</button>
+          </div>
+          <div class="alert alert-warn">
+            Check your cart before trying again.
+          </div>
+          <div class="alert alert-danger">Could not load the products.</div>
+          <div class="skeleton skeleton-text" aria-hidden="true"></div>
+        </section>
+      </article>
+    </main>
+    <script>
+      const control = document.getElementById("theme");
+      control.onclick = () => {
+        const dark = document.documentElement.dataset.theme !== "dark";
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+        control.setAttribute("aria-pressed", String(dark));
+      };
+    </script>
+  </body>
+</html>

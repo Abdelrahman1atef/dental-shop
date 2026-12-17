@@ -1,3 +1,5 @@
+import { rememberLanguage } from "@/core/localization";
+import { ThemeSwitch } from "@/core/theme/ThemeSwitch";
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router";
@@ -68,7 +70,7 @@ export function ShopShell({
   const language = i18n.resolvedLanguage ?? "ar";
   const ar = language !== "en";
   const navigate = useNavigate();
-  const { pathname, search } = useLocation();
+  const { pathname, search, hash } = useLocation();
   // The frame changes its markup at the phone breakpoint, not only its styling: one
   // "Account" link in the tree, not two. See useMediaQuery.
   const phone = useMediaQuery("(max-width: 720px)", false);
@@ -82,7 +84,7 @@ export function ShopShell({
 
   /** A rail link is current when the catalogue is open on that category. */
   const currentCategory = new URLSearchParams(search).get("category_id");
-  const onCatalogue = pathname === "/catalogue";
+  const onCatalogue = /^(?:\/(?:ar|en))?\/catalogue$/.test(pathname);
   const isCurrent = (target: string) => pathname === target;
 
   const bar =
@@ -108,6 +110,7 @@ export function ShopShell({
             <div className="r">
               {topbar.notice !== "" && <span>{topbar.notice}</span>}
               {topbar.notice !== "" && <span className="sep" />}
+              <ThemeSwitch arabic={language === "ar"} />
               <label className="sr-only" htmlFor="shop-language">
                 {t("language")}
               </label>
@@ -115,9 +118,21 @@ export function ShopShell({
                 id="shop-language"
                 className="language-control"
                 value={language}
-                onChange={(event) =>
-                  void i18n.changeLanguage(event.target.value)
-                }
+                onChange={(event) => {
+                  const next = event.target.value;
+                  if (/^\/(ar|en)(?:\/|$)/.test(pathname)) {
+                    navigate(
+                      {
+                        pathname: pathname.replace(/^\/(ar|en)/, "/" + next),
+                        search,
+                        hash,
+                      },
+                      { replace: true },
+                    );
+                  }
+                  rememberLanguage(next);
+                  void i18n.changeLanguage(event.target.value);
+                }}
               >
                 <option value="en">English</option>
                 <option value="ar">العربية</option>

@@ -24,7 +24,7 @@
   --color-info: var(--info);
   --color-accent: var(--accent);
 
-  /* One family pair, from the tokens. Inter first: a mixed line falls back per glyph. */
+  /* Cairo for both scripts. */
   --font-stack: var(--font);
 
   /*
@@ -242,7 +242,7 @@ textarea:focus-visible {
   padding: 0.75rem 0.9rem;
   border: 1px solid var(--ui-control-border);
   border-radius: var(--radius-field);
-  background: #fff;
+  background: var(--surface);
   color: var(--ui-ink);
 }
 .field-control::placeholder {
@@ -268,19 +268,19 @@ textarea:focus-visible {
 }
 .button-primary {
   background: var(--ui-primary);
-  color: #fff;
+  color: var(--surface);
 }
 .button-primary:hover:not(:disabled) {
   background: var(--ui-primary-hover);
 }
 .button-secondary {
   border-color: var(--ui-control-border);
-  background: #fff;
+  background: var(--surface);
   color: var(--ui-ink);
 }
 .button-secondary:hover:not(:disabled) {
   border-color: var(--ui-control-border);
-  background: #f8fbfb;
+  background: var(--wash);
 }
 .button-quiet {
   background: transparent;
@@ -301,7 +301,7 @@ textarea:focus-visible {
   margin: 1.5rem 0;
   padding: 0.3rem;
   border-radius: var(--radius-field);
-  background: #eef2f4;
+  background: var(--wash);
 }
 .segmented-control button {
   min-height: 48px;
@@ -312,21 +312,21 @@ textarea:focus-visible {
   font-weight: 600;
 }
 .segmented-control button[aria-pressed="true"] {
-  background: #fff;
+  background: var(--surface);
   color: var(--ui-primary);
 }
 .notice {
   margin-top: 1rem;
   padding: 0.8rem 1rem;
-  border: 1px solid #cfe7ea;
+  border: 1px solid var(--line);
   border-radius: var(--radius-media);
-  background: #e7f3f4;
-  color: #164c53;
+  background: var(--info-wash);
+  color: var(--info);
 }
 .notice[role="alert"] {
-  border-color: #f0c9c5;
-  background: #fbeae8;
-  color: #8d2923;
+  border-color: var(--line);
+  background: var(--danger-wash);
+  color: var(--danger);
 }
 .account-grid {
   display: grid;
@@ -339,7 +339,7 @@ textarea:focus-visible {
   padding: 1.25rem;
   border: 1px solid var(--ui-border);
   border-radius: var(--radius-card);
-  background: #fff;
+  background: var(--surface);
 }
 .account-section h2 {
   margin: 0;
@@ -674,7 +674,7 @@ textarea:focus-visible {
   display: inline-block;
   padding: 0.2rem 0.5rem;
   border-radius: var(--radius-pill);
-  background: #eef4f5;
+  background: var(--wash);
   color: var(--ui-secondary);
   font-size: 0.7rem;
   font-weight: 700;
@@ -688,8 +688,8 @@ textarea:focus-visible {
   font-weight: 700;
 }
 .shop-badge-sale {
-  color: #145b51;
-  background: #def1eb;
+  color: var(--success);
+  background: var(--success-wash);
 }
 .shop-price-comparison {
   display: flex;
@@ -701,20 +701,20 @@ textarea:focus-visible {
   font-weight: 600;
 }
 .shop-price-comparison s {
-  color: #52666e;
+  color: var(--muted);
   white-space: nowrap;
 }
 .shop-badge-available {
-  background: #e6f4ec;
+  background: var(--success-wash);
   color: var(--color-success);
 }
 .shop-badge-sign_in {
-  background: #eef1fb;
+  background: var(--info-wash);
   color: var(--color-info);
 }
 .shop-badge-out_of_stock,
 .shop-badge-unavailable {
-  background: #f4f0ea;
+  background: var(--warn-wash);
   color: var(--color-warning);
 }
 .shop-empty {
@@ -759,7 +759,7 @@ textarea:focus-visible {
   border-bottom: 0;
 }
 .shop-table th {
-  background: #f8fafb;
+  background: var(--wash);
   color: var(--ui-secondary);
   font-size: 0.78rem;
 }
@@ -847,7 +847,7 @@ textarea:focus-visible {
   border: 1px solid var(--ui-border);
   border-radius: var(--radius-card);
   background:
-    radial-gradient(circle at 30% 25%, #ffffff 0%, #eef4f5 65%),
+    radial-gradient(circle at 30% 25%, var(--surface) 0%, var(--wash) 65%),
     var(--ui-surface);
   color: var(--ui-primary);
   font-size: 2.4rem;

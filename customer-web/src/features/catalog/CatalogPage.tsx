@@ -1,3 +1,4 @@
+import { PublicMetadata } from "@/core/ui/PublicMetadata";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
@@ -46,19 +47,32 @@ export function CatalogPage() {
   // colleague, and the speciality links on the home page are exactly that URL.
   const [params, setParams] = useSearchParams();
   const category = params.get("category_id") ?? "";
-  const setCategory = (next: string) => {
-    const updated = new URLSearchParams(params);
-    if (next === "") updated.delete("category_id");
-    else updated.set("category_id", next);
-    setParams(updated, { replace: true });
-  };
-  const [search, setSearch] = useState("");
-  const [inStock, setInStock] = useState(false);
-  const [sort, setSort] = useState<"name_ar" | "name_en" | "price_from">(
-    "name_en",
-  );
-  const [page, setPage] = useState(1);
-  const [perPage, setPerPage] = useState(12);
+  const search = params.get("search") ?? "";
+  const inStock = params.get("in_stock") === "1";
+  const requestedSort = params.get("sort_by");
+  const sort =
+    requestedSort === "name_ar" || requestedSort === "price_from"
+      ? requestedSort
+      : "name_en";
+  const requestedPage = Number(params.get("page"));
+  const page =
+    Number.isSafeInteger(requestedPage) && requestedPage > 0
+      ? requestedPage
+      : 1;
+  const requestedSize = params.get("per_page");
+  const perPage =
+    requestedSize === "24" || requestedSize === "48"
+      ? Number(requestedSize)
+      : 12;
+  const [retry, setRetry] = useState(0);
+  const [railFailed, setRailFailed] = useState(false);
+  function update(key: string, value: string) {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    if (key !== "page") next.delete("page");
+    setParams(next, { replace: key !== "page" });
+  }
 
   // The speciality strip is the whole tree, not the first hundred: the endpoint pages
   // at 100, so the pages are followed until the last one. The bound is there so a
@@ -77,7 +91,10 @@ export function CatalogPage() {
         }
         setCategories(rows);
       } catch {
-        if (!controller.signal.aborted) setCategories(rows);
+        if (!controller.signal.aborted) {
+          setCategories(rows);
+          setRailFailed(true);
+        }
       }
     })();
     return () => controller.abort();
@@ -115,12 +132,7 @@ export function CatalogPage() {
         setError(t("The catalogue could not be loaded.", "تعذر تحميل المتجر."));
       });
     return () => controller.abort();
-  }, [category, search, inStock, sort, page, perPage, t]);
-
-  const change = (apply: () => void) => {
-    apply();
-    setPage(1);
-  };
+  }, [category, search, inStock, sort, page, perPage, t, retry]);
 
   /**
    * The brands on this page, in the order the rows carry them.
@@ -144,6 +156,16 @@ export function CatalogPage() {
 
   return (
     <StorefrontChrome>
+      <PublicMetadata
+        arabic={ar}
+        title={ar ? "المتجر" : "Catalogue"}
+        description={
+          ar
+            ? "تصفح مستلزمات الأسنان حسب التخصص."
+            : "Browse dental supplies by speciality."
+        }
+        path="/catalogue"
+      />
       {/* One column, sized to its text: the band holds no photograph yet, and an
           empty half reads as a broken image rather than as a page waiting for one.
           The two-column layout comes back with the public image route. */}
@@ -173,6 +195,14 @@ export function CatalogPage() {
       {/* Two or more, because these tiles are the only category control on the page:
           hiding them would leave a shop with two specialities no way to filter by
           category at all. One speciality is nothing to choose between, so no strip. */}
+      {railFailed && (
+        <p role="status" className="notice">
+          {t(
+            "Some specialities could not be loaded.",
+            "تعذر تحميل بعض التخصصات.",
+          )}
+        </p>
+      )}
       {categories.length >= 2 && (
         <section
           className="shop-strip"
@@ -184,7 +214,7 @@ export function CatalogPage() {
                 type="button"
                 className="shop-strip-tile"
                 aria-pressed={category === ""}
-                onClick={() => change(() => setCategory(""))}
+                onClick={() => update("category_id", "")}
               >
                 {t("All products", "كل المنتجات")}
               </button>
@@ -195,7 +225,7 @@ export function CatalogPage() {
                   type="button"
                   className="shop-strip-tile"
                   aria-pressed={category === row.id}
-                  onClick={() => change(() => setCategory(row.id))}
+                  onClick={() => update("category_id", row.id)}
                 >
                   {ar ? row.name_ar : row.name_en}
                 </button>
@@ -225,7 +255,7 @@ export function CatalogPage() {
                   type="button"
                   className="shop-strip-tile"
                   aria-pressed={search === brand}
-                  onClick={() => change(() => setSearch(brand))}
+                  onClick={() => update("search", brand)}
                 >
                   {brand}
                 </button>
@@ -245,7 +275,7 @@ export function CatalogPage() {
               className="field-control"
               value={search}
               placeholder={t("Product, brand or code", "منتج أو ماركة أو رمز")}
-              onChange={(event) => change(() => setSearch(event.target.value))}
+              onChange={(event) => update("search", event.target.value)}
             />
           </label>
           <label className="shop-field">
@@ -253,9 +283,7 @@ export function CatalogPage() {
             <select
               className="field-control"
               value={sort}
-              onChange={(event) =>
-                change(() => setSort(event.target.value as typeof sort))
-              }
+              onChange={(event) => update("sort_by", event.target.value)}
             >
               <option value="name_en">{t("Name (A–Z)", "الاسم (أ–ي)")}</option>
               <option value="name_ar">
@@ -271,9 +299,7 @@ export function CatalogPage() {
             <select
               className="field-control"
               value={perPage}
-              onChange={(event) =>
-                change(() => setPerPage(Number(event.target.value)))
-              }
+              onChange={(event) => update("per_page", event.target.value)}
             >
               <option value={12}>12</option>
               <option value={24}>24</option>
@@ -285,7 +311,7 @@ export function CatalogPage() {
               type="checkbox"
               checked={inStock}
               onChange={(event) =>
-                change(() => setInStock(event.target.checked))
+                update("in_stock", event.target.checked ? "1" : "")
               }
             />
             {t("In stock only", "المتوفر فقط")}
@@ -295,7 +321,14 @@ export function CatalogPage() {
         <div className="shop-results">
           {error !== null && (
             <p role="alert" className="notice">
-              {error}
+              {error}{" "}
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setRetry((value) => value + 1)}
+              >
+                {t("Retry", "إعادة المحاولة")}
+              </button>
             </p>
           )}
           {products === null && error === null && (
@@ -467,6 +500,6 @@ export function CatalogPage() {
   );
 
   function goToPage(next: number) {
-    setPage(Math.max(1, next));
+    update("page", String(Math.max(1, next)));
   }
 }

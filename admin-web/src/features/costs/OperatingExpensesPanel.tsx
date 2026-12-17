@@ -261,7 +261,12 @@ export function OperatingExpensesPanel({
           {error ? null : rows.length === 0 ? (
             <p>{t("No expense matches.", "لا يوجد مصروف مطابق.")}</p>
           ) : (
-            <div className="admin-table-wrap">
+            <div
+              className="admin-table-wrap"
+              role="region"
+              aria-label={t("Recorded expenses", "المصروفات المسجلة")}
+              tabIndex={0}
+            >
               <table className="admin-table">
                 <thead>
                   <tr>

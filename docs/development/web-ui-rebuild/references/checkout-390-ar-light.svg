@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="1098" viewBox="0 0 390 1098" lang="ar" role="img" aria-labelledby="title"><title id="title">KelanCare • إتمام الشراء • light</title><g font-family="&quot;Cairo Variable&quot;, Cairo, Arial, sans-serif">
+<rect x="0" y="0" width="390" height="1098" rx="0" fill="#f4f7f8" stroke="none"/>
+<rect x="0" y="0" width="390" height="68" rx="0" fill="#ffffff" stroke="none"/>
+<text x="374" y="42" font-size="22" font-weight="700" fill="#0f2a59" direction="ltr" text-anchor="end">KelanCare</text>
+<text x="167" y="41" font-size="14" font-weight="600" fill="#0f2a59" direction="rtl" text-anchor="start">السلة   ·   الحساب</text>
+<rect x="0" y="68" width="390" height="48" rx="0" fill="#ffffff" stroke="none"/>
+<text x="374" y="98" font-size="13" font-weight="500" fill="#526570" direction="rtl" text-anchor="start">الرئيسية</text>
+<text x="260" y="98" font-size="13" font-weight="500" fill="#526570" direction="rtl" text-anchor="start">المنتجات</text>
+<text x="146" y="98" font-size="13" font-weight="500" fill="#526570" direction="rtl" text-anchor="start">الطلبات</text>
+<text x="374" y="160" font-size="22" font-weight="700" fill="#0f2a59" direction="rtl" text-anchor="start">إتمام الشراء</text>
+<rect x="16" y="185" width="358" height="546" rx="12" fill="#ffffff" stroke="none"/>
+<text x="358" y="221" font-size="17" font-weight="700" fill="#0f2a59" direction="rtl" text-anchor="start">عنوان التوصيل</text>
+<text x="358" y="256" font-size="13" font-weight="600" fill="#526570" direction="rtl" text-anchor="start">المستلم</text>
+<rect x="32" y="266" width="326" height="44" rx="8" fill="#ffffff" stroke="#75868e"/>
+<text x="344" y="293" font-size="14" font-weight="600" fill="#0f2a59" direction="rtl" text-anchor="start">عميل تجريبي</text>
+<text x="358" y="336" font-size="13" font-weight="600" fill="#526570" direction="rtl" text-anchor="start">الهاتف</text>
+<rect x="32" y="346" width="326" height="44" rx="8" fill="#ffffff" stroke="#75868e"/>
+<text x="344" y="373" font-size="14" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="end">01•• ••• ••00</text>
+<text x="358" y="416" font-size="13" font-weight="600" fill="#526570" direction="rtl" text-anchor="start">الشارع والمبنى</text>
+<rect x="32" y="426" width="326" height="44" rx="8" fill="#ffffff" stroke="#75868e"/>
+<text x="344" y="453" font-size="14" font-weight="600" fill="#0f2a59" direction="rtl" text-anchor="start">شارع تجريبي، مبنى ٤</text>
+<text x="358" y="496" font-size="13" font-weight="600" fill="#526570" direction="rtl" text-anchor="start">المحافظة</text>
+<rect x="32" y="506" width="326" height="44" rx="8" fill="#ffffff" stroke="#75868e"/>
+<text x="344" y="533" font-size="14" font-weight="600" fill="#0f2a59" direction="rtl" text-anchor="start">القاهرة</text>
+<text x="358" y="576" font-size="13" font-weight="600" fill="#526570" direction="rtl" text-anchor="start">ملاحظات (اختياري)</text>
+<rect x="32" y="586" width="326" height="44" rx="8" fill="#ffffff" stroke="#75868e"/>
+<text x="344" y="613" font-size="14" font-weight="600" fill="#0f2a59" direction="ltr" text-anchor="end">—</text>
+<text x="358" y="664" font-size="15" font-weight="700" fill="#0f2a59" direction="rtl" text-anchor="start">طريقة الدفع</text>
+<rect x="32" y="676" width="326" height="44" rx="8" fill="#eef4f5" stroke="#0b7c73"/>
+<text x="344" y="703" font-size="14" font-weight="600" fill="#0b7c73" direction="rtl" text-anchor="start">الدفع عند الاستلام</text>
+<rect x="16" y="748" width="358" height="320" rx="12" fill="#ffffff" stroke="none"/>
+<text x="358" y="784" font-size="17" font-weight="700" fill="#0f2a59" direction="rtl" text-anchor="start">ملخص الطلب</text>
+<text x="358" y="826" font-size="15" font-weight="500" fill="#526570" direction="ltr" text-anchor="end">NX-4G-A1    ×    1</text>
+<text x="358" y="875" font-size="15" font-weight="600" fill="#0f2a59" direction="rtl" text-anchor="start">الإجمالي الفرعي</text>
+<text x="172" y="875" font-size="15" font-weight="700" fill="#0f2a59" direction="ltr" text-anchor="end">685.00 EGP</text>
+<text x="358" y="917" font-size="15" font-weight="600" fill="#0f2a59" direction="rtl" text-anchor="start">التوصيل</text>
+<text x="172" y="917" font-size="15" font-weight="700" fill="#0f2a59" direction="ltr" text-anchor="end">50.00 EGP</text>
+<text x="358" y="959" font-size="15" font-weight="600" fill="#0f2a59" direction="rtl" text-anchor="start">الإجمالي</text>
+<text x="172" y="959" font-size="19" font-weight="700" fill="#0f2a59" direction="ltr" text-anchor="end">735.00 EGP</text>
+<rect x="32" y="998" width="326" height="52" rx="10" fill="#0b7c73" stroke="none"/>
+<text x="195.0" y="1029" font-size="14" font-weight="700" fill="#ffffff" direction="rtl" text-anchor="middle">تأكيد الطلب</text>
+</g></svg>

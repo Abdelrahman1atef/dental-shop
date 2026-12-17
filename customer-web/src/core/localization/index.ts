@@ -3,7 +3,7 @@ import { initReactI18next } from "react-i18next";
 
 export const localization = i18next.createInstance();
 void localization.use(initReactI18next).init({
-  lng: "ar",
+  lng: document.documentElement.lang === "en" ? "en" : "ar",
   fallbackLng: "ar",
   interpolation: { escapeValue: false },
   resources: {
@@ -23,3 +23,14 @@ void localization.use(initReactI18next).init({
     },
   },
 });
+
+export function rememberLanguage(language: string) {
+  try {
+    window.localStorage.setItem(
+      "kelancare.customer.language",
+      language === "en" ? "en" : "ar",
+    );
+  } catch {
+    // The selected language remains active for this document.
+  }
+}

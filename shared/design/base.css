@@ -49,7 +49,7 @@ img {
   display: block;
 }
 
-/* Latin and numerals in Inter with tabular figures; Arabic keeps Cairo. */
+/* Cairo for both scripts and tabular figures where supported. */
 bdi,
 .num {
   font-family: var(--font-num);
@@ -71,4 +71,58 @@ bdi,
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+:root {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: var(--dark-canvas);
+  --surface: var(--dark-surface);
+  --ink: var(--dark-ink);
+  --ink-hover: var(--dark-ink-hover);
+  --ink-2: var(--dark-ink-2);
+  --muted: var(--dark-muted);
+  --line: var(--dark-line);
+  --line-2: var(--dark-line-2);
+  --control: var(--dark-control);
+  --wash: var(--dark-wash);
+  --action: var(--dark-action);
+  --action-hover: var(--dark-action-hover);
+  --on-action: var(--dark-on-action);
+  --success: var(--dark-success);
+  --success-wash: var(--dark-success-wash);
+  --danger: var(--dark-danger);
+  --danger-wash: var(--dark-danger-wash);
+  --warn: var(--dark-warn);
+  --warn-wash: var(--dark-warn-wash);
+  --info: var(--dark-info);
+  --info-wash: var(--dark-info-wash);
+  --shimmer: var(--dark-shimmer);
+}
+
+.theme-switch {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: var(--h-sm);
+  min-block-size: var(--h-sm);
+  color: inherit;
+  font-size: var(--t-h2);
+  cursor: pointer;
+}
+
+:root[data-theme="dark"] .bg-white {
+  background-color: var(--surface);
+}
+
+:root[data-theme="dark"] .btn-danger {
+  background: var(--danger-wash);
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+:root[data-theme="dark"] .pager button[aria-current] {
+  color: var(--canvas);
 }

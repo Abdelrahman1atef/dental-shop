@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="759" viewBox="0 0 1440 759" lang="en" role="img" aria-labelledby="title"><title id="title">KelanCare • Nano hybrid composite • dark</title><g font-family="&quot;Cairo Variable&quot;, Cairo, Arial, sans-serif">
+<rect x="0" y="0" width="1440" height="759" rx="0" fill="#101b29" stroke="none"/>
+<rect x="0" y="0" width="1440" height="76" rx="0" fill="#19293b" stroke="none"/>
+<text x="120" y="42" font-size="22" font-weight="700" fill="#f1f6fc" direction="ltr" text-anchor="start">KelanCare</text>
+<rect x="348" y="16" width="564" height="44" rx="8" fill="#19293b" stroke="#91a9bc"/>
+<text x="362" y="43" font-size="14" font-weight="600" fill="#f1f6fc" direction="ltr" text-anchor="start">Search products or SKU</text>
+<text x="1096" y="44" font-size="15" font-weight="700" fill="#f1f6fc" direction="ltr" text-anchor="start">Account      /      Cart</text>
+<rect x="0" y="76" width="1440" height="48" rx="0" fill="#19293b" stroke="none"/>
+<text x="120" y="106" font-size="15" font-weight="500" fill="#bed0df" direction="ltr" text-anchor="start">Home</text>
+<text x="284" y="106" font-size="15" font-weight="700" fill="#63dfcc" direction="ltr" text-anchor="start">Catalogue</text>
+<rect x="284" y="121" width="86" height="3" rx="0" fill="#63dfcc" stroke="none"/>
+<text x="448" y="106" font-size="15" font-weight="500" fill="#bed0df" direction="ltr" text-anchor="start">Orders</text>
+<text x="120" y="160" font-size="26" font-weight="700" fill="#f1f6fc" direction="ltr" text-anchor="start">Nano hybrid composite</text>
+<rect x="120" y="190" width="492" height="492" rx="10" fill="#243b50" stroke="none"/>
+<g transform="translate(366.0 436.0) scale(2.7333)"><ellipse cy="48" rx="64" ry="7" fill="#101d32" opacity=".12"/><g transform="rotate(-28)"><path d="M-77 -5h20v10h-20zM30 -4h42v8H30zM67 -13h6v26h-6z" fill="#344968"/><rect x="-60" y="-15" width="95" height="30" rx="5" fill="#17375a"/><rect x="-46" y="-15" width="64" height="30" fill="#08776e"/><path d="M29 -22h6v44h-6z" fill="#678399"/><text x="-14" y="6" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">A1</text></g></g>
+<rect x="644" y="190" width="676" height="365" rx="12" fill="#19293b" stroke="none"/>
+<text x="660" y="226" font-size="17" font-weight="700" fill="#f1f6fc" direction="ltr" text-anchor="start">Anterior restorative composite</text>
+<text x="660" y="254" font-size="13" font-weight="500" fill="#bed0df" direction="ltr" text-anchor="start">NX-4G-A1   /   4 g</text>
+<text x="660" y="291" font-size="15" font-weight="600" fill="#f1f6fc" direction="ltr" text-anchor="start">Shade</text>
+<rect x="660" y="304" width="72" height="44" rx="8" fill="#243b50" stroke="#63dfcc"/>
+<text x="674" y="331" font-size="14" font-weight="600" fill="#63dfcc" direction="ltr" text-anchor="start">A1</text>
+<rect x="744" y="304" width="72" height="44" rx="8" fill="#19293b" stroke="#91a9bc"/>
+<text x="758" y="331" font-size="14" font-weight="600" fill="#f1f6fc" direction="ltr" text-anchor="start">A2</text>
+<rect x="828" y="304" width="72" height="44" rx="8" fill="#19293b" stroke="#91a9bc"/>
+<text x="842" y="331" font-size="14" font-weight="600" fill="#f1f6fc" direction="ltr" text-anchor="start">A3</text>
+<text x="660" y="380" font-size="15" font-weight="600" fill="#f1f6fc" direction="ltr" text-anchor="start">Unit</text>
+<rect x="660" y="392" width="148" height="44" rx="8" fill="#243b50" stroke="#63dfcc"/>
+<text x="674" y="419" font-size="14" font-weight="600" fill="#63dfcc" direction="ltr" text-anchor="start">Syringe</text>
+<rect x="820" y="392" width="146" height="44" rx="8" fill="#19293b" stroke="#91a9bc"/>
+<text x="834" y="419" font-size="14" font-weight="600" fill="#f1f6fc" direction="ltr" text-anchor="start">Box</text>
+<text x="660" y="471" font-size="19" font-weight="700" fill="#f1f6fc" direction="ltr" text-anchor="start">685.00 EGP</text>
+<text x="852" y="471" font-size="14" font-weight="700" fill="#63dfcc" direction="ltr" text-anchor="start">In stock</text>
+<rect x="660" y="492" width="100" height="44" rx="8" fill="#19293b" stroke="#91a9bc"/>
+<text x="674" y="519" font-size="14" font-weight="600" fill="#f1f6fc" direction="ltr" text-anchor="start">−    1    +</text>
+<rect x="772" y="492" width="532" height="44" rx="10" fill="#63dfcc" stroke="none"/>
+<text x="1038.0" y="519" font-size="14" font-weight="700" fill="#072e29" direction="ltr" text-anchor="middle">Add to cart</text>
+</g></svg>

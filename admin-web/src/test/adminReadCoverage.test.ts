@@ -42,7 +42,7 @@ function sourceFiles(dir = join(root, "src")): string[] {
       return entry.name === "test" ? [] : sourceFiles(path);
     if (!/\.tsx?$/.test(entry.name) || /\.test\.tsx?$/.test(entry.name))
       return [];
-    return [relative(root, path)];
+    return [relative(root, path).replaceAll("\\", "/")];
   });
 }
 

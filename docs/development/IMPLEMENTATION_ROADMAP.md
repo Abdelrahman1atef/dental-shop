@@ -217,3 +217,23 @@ The historical Flutter composition and full-app formatting follow-ups above are 
 ### F07 Stage 1 bounded acceptance and Stage 2 design handoff (2026-12-10)
 
 The owner accepted bounded synthetic F07 Stage 1 and ARCH-BASELINE-01 at reviewed commit `48370e80dc516cd762ecc1f80456b9cae7142987`; see [decision record](../governance/approvals/OWNER_DECISIONS_2026-12-10_F07_PO_ARCH_ACCEPTANCE.md) and [current test evidence](TEST_EVIDENCE.md#f07-stage-1-bounded-acceptance-and-f06-stage-2-prerequisite-design-2026-12-10). This permits synthetic progression only; it does not mark F07 DONE or close any gate. F07-005 remains absent/default-deny. The next task, [F06 Stage 2 Receiving & QC prerequisites](F06_STAGE_02_PREREQUISITES_PROPOSED.md), covers F06-API-001..009 as design only and is READY_FOR_REVIEW / PROPOSED. Independent design review and a separate explicit owner decision are required before implementation. Sequence remains 4/10; DEP-003/004/012/014/017/033 and operational gates remain open; CAT-B02 NOT RUN; F02-015/022/023 policy-blocked.
+
+## WEB-00 controlled update - 2026-12-17
+
+[React workstream](web-ui-rebuild/README.md) runs within existing pilot authority. WEB-00 only, independent review outstanding. Require composed visual references and owner approval before broad rollout.
+
+## WEB-00 independent review · 2026-12-17
+
+Independent WEB-00 review recorded. No successor authorized. Preserve draft work pending owner disposition. [Review of 3b100cc705da43da655401edb6d9dc9ff4cecc67](web-ui-rebuild/TEST_AND_ACCEPTANCE.md#independent-review-on-17-december-2026).
+
+## WEB-01 · 17 December 2026
+
+Owner authorized [WEB-01 sizing audit and two static references](web-ui-rebuild/WEB_01_AUDIT.md) on local main after fa45ed4. Token comparison found 17 missing admin names. SVG structure and rectangle checks passed. Existing regression failures remain open. Visual decision and WEB-02 authorization pending.
+
+## WEB-01 reference completion · 17 December 2026
+
+[Revision 2](web-ui-rebuild/WEB_01_REFERENCES.md) extends 255ce0539f85806c817315fbb9aedacf4cfc5eb0 with 48 static views. Structural, fallback width and sampled contrast checks passed. Review the phone order layout exception and both palettes. Owner approval, runtime validation and previous failure dispositions remain open.
+
+## WEB-02 through WEB-22 · 17 December 2026
+
+All web rebuild phases authorized without further owner pauses. [Delivery and open gates](web-ui-rebuild/WEB_DELIVERY.md) cover ef8b107c3a78dbbab53fb2efb92e7d4a233920c1 through dcec0516f2da41d695c0fb725940d56a5e31a19d. Customer 220 and admin 547 tests passed with three workers. Builds, lint, React architecture and meta checks passed. Partial delivery with UX-001, UX-002, UX-021, visual and independent evidence outstanding. No remote action.

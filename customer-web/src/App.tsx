@@ -1,3 +1,5 @@
+import { rememberLanguage } from "@/core/localization";
+import { ThemeSwitch } from "@/core/theme/ThemeSwitch";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -714,6 +716,7 @@ export default function App() {
           <Link className="button-quiet" to="/">
             {language === "ar" ? "العودة إلى المتجر" : "Back to the shop"}
           </Link>
+          <ThemeSwitch arabic={language === "ar"} />
           <label className="sr-only" htmlFor="customer-language">
             {t("language")}
           </label>
@@ -721,7 +724,10 @@ export default function App() {
             id="customer-language"
             className="language-control"
             value={language}
-            onChange={(event) => void i18n.changeLanguage(event.target.value)}
+            onChange={(event) => {
+              rememberLanguage(event.target.value);
+              void i18n.changeLanguage(event.target.value);
+            }}
           >
             <option value="en">English</option>
             <option value="ar">العربية</option>

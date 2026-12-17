@@ -1558,3 +1558,23 @@ Started at main commit `6c076372db6afa7df5dd33774a701e9d5621e5ed`. After fetch, 
 | Application suites, MySQL, migration, UI, browser, CI, deployment | NOT RUN; documentation/design-only scope. All Stage 3 behavior matrix rows remain NOT RUN. |
 
 The documentation validator reports seven existing literal differences, and the foundation validator reports existing blocked release gates; neither is a newly introduced failure. The current-main meta failure is an inherited upstream architecture/CI policy mismatch and must be reconciled under separate authority before claiming the meta gate passes. Architecture matrix changes arise from the canonical quality gate addition and refreshed source inventory, while the curated legacy ceilings are preserved. No application/runtime contract, schema, permission seed, registry, route or OpenAPI activation was made.
+
+## WEB-00 controlled update - 2026-12-17
+
+[Local WEB-00 evidence](web-ui-rebuild/TEST_AND_ACCEPTANCE.md) at 951fa24. Both architecture suites and clean builds passed. Customer 213 passed. Admin 538 passed and five failed. No browser, Actions or deployment.
+
+## WEB-00 independent review · 2026-12-17
+
+Local repeat passed both React architecture suites and 213 customer tests. Admin passed 538 with five failures. Meta had one failure in 138 tests. [Review of 3b100cc705da43da655401edb6d9dc9ff4cecc67](web-ui-rebuild/TEST_AND_ACCEPTANCE.md#independent-review-on-17-december-2026).
+
+## WEB-01 · 17 December 2026
+
+Owner authorized [WEB-01 sizing audit and two static references](web-ui-rebuild/WEB_01_AUDIT.md) on local main after fa45ed4. Token comparison found 17 missing admin names. SVG structure and rectangle checks passed. Existing regression failures remain open. Visual decision and WEB-02 authorization pending.
+
+## WEB-01 reference completion · 17 December 2026
+
+[Revision 2](web-ui-rebuild/WEB_01_REFERENCES.md) extends 255ce0539f85806c817315fbb9aedacf4cfc5eb0 with 48 static views. Structural, fallback width and sampled contrast checks passed. Review the phone order layout exception and both palettes. Owner approval, runtime validation and previous failure dispositions remain open.
+
+## WEB-02 through WEB-22 · 17 December 2026
+
+All web rebuild phases authorized without further owner pauses. [Delivery and open gates](web-ui-rebuild/WEB_DELIVERY.md) cover ef8b107c3a78dbbab53fb2efb92e7d4a233920c1 through dcec0516f2da41d695c0fb725940d56a5e31a19d. Customer 220 and admin 547 tests passed with three workers. Builds, lint, React architecture and meta checks passed. Partial delivery with UX-001, UX-002, UX-021, visual and independent evidence outstanding. No remote action.

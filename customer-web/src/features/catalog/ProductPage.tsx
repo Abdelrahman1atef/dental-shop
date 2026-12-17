@@ -1,8 +1,9 @@
+import { PublicMetadata } from "@/core/ui/PublicMetadata";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
 import { ApiError } from "@/core/api/client";
-import { catalogApi, type ProductDetail } from "./catalogApi";
+import { catalogApi, isCatalogId, type ProductDetail } from "./catalogApi";
 import {
   availability,
   axesOf,
@@ -38,6 +39,7 @@ export function ProductPage({
   const [error, setError] = useState<"missing" | "failed" | null>(null);
   const [selection, setSelection] = useState<Record<string, string>>({});
   const [adding, setAdding] = useState(false);
+  const [addFailed, setAddFailed] = useState(false);
   const [added, setAdded] = useState(false);
   // The picture the buyer is looking at, and the quantity they asked for. Both are the page's own
   // state: neither is a fact about the catalogue.
@@ -48,11 +50,13 @@ export function ProductPage({
   useEffect(() => {
     const controller = new AbortController();
     setProduct(null);
+    setAdded(false);
+    setAddFailed(false);
     setError(null);
     setSelection({});
     setActiveImage(0);
     setQuantity(1);
-    if (id === undefined) {
+    if (id === undefined || !isCatalogId(id)) {
       setError("missing");
       return () => controller.abort();
     }
@@ -96,6 +100,7 @@ export function ProductPage({
   if (error !== null) {
     return (
       <StorefrontChrome>
+        <meta name="robots" content="noindex" />
         <p className="notice" role="alert">
           {error === "missing"
             ? t(
@@ -173,6 +178,16 @@ export function ProductPage({
 
   return (
     <StorefrontChrome>
+      <PublicMetadata
+        arabic={ar}
+        title={ar ? product.name_ar : product.name_en}
+        description={
+          ar
+            ? product.description_ar || product.name_ar
+            : product.description_en || product.name_en
+        }
+        path={"/products/" + encodeURIComponent(product.id)}
+      />
       <nav
         className="shop-breadcrumb"
         aria-label={t("Breadcrumb", "مسار التنقل")}
@@ -382,10 +397,12 @@ export function ProductPage({
               }
               onClick={() => {
                 if (selected === undefined) return;
+                setAddFailed(false);
                 setAdding(true);
                 setAdded(false);
                 void onAddToCart(selected.id, quantity)
                   .then(() => setAdded(true))
+                  .catch(() => setAddFailed(true))
                   .finally(() => setAdding(false));
               }}
             >
@@ -395,6 +412,15 @@ export function ProductPage({
           {selected === undefined && missing !== null && (
             <p className="shop-product-hint" data-testid="missing-choice">
               {missing}
+            </p>
+          )}
+          {addFailed && (
+            <p role="alert" className="notice">
+              {t(
+                "Could not confirm the addition. Check your cart before trying again.",
+                "تعذر تأكيد الإضافة. راجع السلة قبل إعادة المحاولة.",
+              )}{" "}
+              <Link to="/cart">{t("Open the cart", "افتح السلة")}</Link>
             </p>
           )}
           {added && (
