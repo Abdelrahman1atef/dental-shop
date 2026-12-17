@@ -66,9 +66,9 @@
   --s9: 56px;
   --s10: 72px;
 
-  /* ---- type: one scale; Inter carries Latin and numerals, Cairo carries Arabic ---- */
-  --font: "Inter Variable", "Cairo Variable", "Segoe UI", system-ui, sans-serif;
-  --font-num: "Inter Variable", "Cairo Variable", system-ui, sans-serif;
+  /* ---- type: one scale; Cairo carries Arabic, Latin and numerals ---- */
+  --font: "Cairo Variable", Cairo, "Segoe UI", system-ui, sans-serif;
+  --font-num: "Cairo Variable", Cairo, system-ui, sans-serif;
   --root-size: 15px; /* html font-size; every legacy rem resolves against this */
   --t-display: 36px;
   --t-display-lh: 48px;
@@ -103,6 +103,32 @@
   --w-icon-btn: 32px;
   --w-stepper-btn: 30px;
   --w-pager: 32px;
+
+  /* ---- shell ----
+     The storefront frame's own sizes. Every one of them is here so a tweak to the bar, the header,
+     the rail, the wrap, the lockup or an optical gap is a token change rather than a hunt through
+     a sheet; shell.css is allowed only the seven px literals its 1px borders and 2-6px optical
+     gaps need, and its own budget case in the contract test pins that. */
+  --h-topbar: 38px; /* utility bar */
+  --h-header: 76px; /* header with the search */
+  --h-rail: 48px; /* category rail, and the auth frame's language select */
+  --w-wrap: 1200px; /* the content column both frames centre on */
+  --logo-h: 40px; /* lockup in the header */
+  --logo-h-sm: 32px; /* lockup in a phone header */
+  --logo-h-footer: 42px; /* lockup in the footer band */
+  --t-nano: 11px; /* the smallest label: tab bar, header actions */
+  --b-rail: 2px; /* the rule under a current rail item */
+  --gap-tight: 6px; /* optical: inside a pill, a chip, a tab */
+  --gap-nano: 2px; /* optical: a glyph over its label */
+
+  /* ---- the storefront band ---- */
+  --hero-1: #12325f; /* the band's gradient, light end */
+  --hero-3: #0b2247; /* and its dark end; the middle is --ink */
+  --glow: rgba(18, 182, 166, 0.35); /* the accent bloom in the band's corner */
+  /* a secondary button's edge on the band */
+  --on-navy-line: rgba(255, 255, 255, 0.35);
+  --on-accent: #062e2a; /* text on the accent fill inside the band: 5.77:1 */
+  --accent-hover: #0fa596;
 
   /* ---- shape ---- */
   --r-sm: 8px;

@@ -58,14 +58,10 @@ it("aliases those four radii to the token scale instead of repeating values", ()
   expect(declared(tokens, "--r-sm")).toEqual(["8px"]);
 });
 
-it("sets Latin in Inter and Arabic in Cairo, the brand's two faces", () => {
-  const stack = declared(tokens, "--font")[0];
-
-  expect(stack).toContain("Inter Variable");
-  expect(stack).toContain("Cairo Variable");
-  // Inter first, so a mixed line falls back per glyph: Inter has no Arabic in it, and Cairo
-  // behind it carries the Arabic rather than the whole page going to one face.
-  expect(stack.indexOf("Inter Variable")).toBeLessThan(stack.indexOf("Cairo"));
+it("uses Cairo first for both scripts and numerals", () => {
+  for (const property of ["--font", "--font-num"]) {
+    expect(declared(tokens, property)[0]).toMatch(/^"Cairo Variable",/);
+  }
   expect(declared(app, "--font-stack")).toEqual(["var(--font)"]);
 });
 

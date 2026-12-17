@@ -66,9 +66,9 @@
   --s9: 56px;
   --s10: 72px;
 
-  /* ---- type: one scale; Inter carries Latin and numerals, Cairo carries Arabic ---- */
-  --font: "Inter Variable", "Cairo Variable", "Segoe UI", system-ui, sans-serif;
-  --font-num: "Inter Variable", "Cairo Variable", system-ui, sans-serif;
+  /* ---- type: one scale; Cairo carries Arabic, Latin and numerals ---- */
+  --font: "Cairo Variable", Cairo, "Segoe UI", system-ui, sans-serif;
+  --font-num: "Cairo Variable", Cairo, system-ui, sans-serif;
   --root-size: 15px; /* html font-size; every legacy rem resolves against this */
   --t-display: 36px;
   --t-display-lh: 48px;

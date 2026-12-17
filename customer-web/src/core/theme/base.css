@@ -49,7 +49,7 @@ img {
   display: block;
 }
 
-/* Latin and numerals in Inter with tabular figures; Arabic keeps Cairo. */
+/* Cairo for both scripts and tabular figures where supported. */
 bdi,
 .num {
   font-family: var(--font-num);

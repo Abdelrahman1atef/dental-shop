@@ -24,7 +24,7 @@
   --color-info: var(--info);
   --color-accent: var(--accent);
 
-  /* One family pair, from the tokens. Inter first: a mixed line falls back per glyph. */
+  /* Cairo for both scripts. */
   --font-stack: var(--font);
 
   /*
