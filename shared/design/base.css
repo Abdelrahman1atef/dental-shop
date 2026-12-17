@@ -79,28 +79,28 @@ bdi,
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --canvas: #101b29;
-  --surface: #19293b;
-  --ink: #f1f6fc;
-  --ink-hover: #dae9f6;
-  --ink-2: #deebf8;
-  --muted: #bed0df;
-  --line: #40576c;
-  --line-2: #59738a;
-  --control: #91a9bc;
-  --wash: #243b50;
-  --action: #63dfcc;
-  --action-hover: #85efde;
-  --on-action: #072e29;
-  --success: #87edb6;
-  --success-wash: #143c32;
-  --danger: #ffb6aa;
-  --danger-wash: #4d242e;
-  --warn: #ffda96;
-  --warn-wash: #483619;
-  --info: #a9d5ff;
-  --info-wash: #18395a;
-  --shimmer: #38536b;
+  --canvas: var(--dark-canvas);
+  --surface: var(--dark-surface);
+  --ink: var(--dark-ink);
+  --ink-hover: var(--dark-ink-hover);
+  --ink-2: var(--dark-ink-2);
+  --muted: var(--dark-muted);
+  --line: var(--dark-line);
+  --line-2: var(--dark-line-2);
+  --control: var(--dark-control);
+  --wash: var(--dark-wash);
+  --action: var(--dark-action);
+  --action-hover: var(--dark-action-hover);
+  --on-action: var(--dark-on-action);
+  --success: var(--dark-success);
+  --success-wash: var(--dark-success-wash);
+  --danger: var(--dark-danger);
+  --danger-wash: var(--dark-danger-wash);
+  --warn: var(--dark-warn);
+  --warn-wash: var(--dark-warn-wash);
+  --info: var(--dark-info);
+  --info-wash: var(--dark-info-wash);
+  --shimmer: var(--dark-shimmer);
 }
 
 .theme-switch {

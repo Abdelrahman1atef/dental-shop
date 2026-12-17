@@ -14,6 +14,30 @@
  */
 
 :root {
+  /* Dark palette, mapped to semantic roles by base.css. */
+  --dark-canvas: #101b29;
+  --dark-surface: #19293b;
+  --dark-ink: #f1f6fc;
+  --dark-ink-hover: #dae9f6;
+  --dark-ink-2: #deebf8;
+  --dark-muted: #bed0df;
+  --dark-line: #40576c;
+  --dark-line-2: #59738a;
+  --dark-control: #91a9bc;
+  --dark-wash: #243b50;
+  --dark-action: #63dfcc;
+  --dark-action-hover: #85efde;
+  --dark-on-action: #072e29;
+  --dark-success: #87edb6;
+  --dark-success-wash: #143c32;
+  --dark-danger: #ffb6aa;
+  --dark-danger-wash: #4d242e;
+  --dark-warn: #ffda96;
+  --dark-warn-wash: #483619;
+  --dark-info: #a9d5ff;
+  --dark-info-wash: #18395a;
+  --dark-shimmer: #38536b;
+
   --band: #0f2a59;
   --shimmer: #f7fafa;
   /* ---- colour: five roles, not twenty hues ---- */
