@@ -724,7 +724,11 @@ it("takes its category from the URL, so a filtered view can be sent to someone",
   // The speciality links on the home page are exactly this URL. Before this, the
   // parameter was dropped and the page showed the whole catalogue.
   render(
-    <MemoryRouter initialEntries={["/catalogue?category_id=4"]}>
+    <MemoryRouter
+      initialEntries={[
+        "/catalogue?category_id=4&search=Blue%20gloves&per_page=24&page=2&in_stock=1&sort_by=price_from",
+      ]}
+    >
       <Routes>
         <Route path="/catalogue" element={<CatalogPage />} />
       </Routes>
@@ -732,4 +736,11 @@ it("takes its category from the URL, so a filtered view can be sent to someone",
   );
 
   await waitFor(() => expect(list.mock.lastCall?.[0]?.category_id).toBe("4"));
+  expect(list.mock.lastCall?.[0]).toMatchObject({
+    search: "Blue gloves",
+    page: 2,
+    per_page: 24,
+    in_stock: true,
+    sort_by: "price_from",
+  });
 });

@@ -38,6 +38,7 @@ export function ProductPage({
   const [error, setError] = useState<"missing" | "failed" | null>(null);
   const [selection, setSelection] = useState<Record<string, string>>({});
   const [adding, setAdding] = useState(false);
+  const [addFailed, setAddFailed] = useState(false);
   const [added, setAdded] = useState(false);
   // The picture the buyer is looking at, and the quantity they asked for. Both are the page's own
   // state: neither is a fact about the catalogue.
@@ -48,6 +49,8 @@ export function ProductPage({
   useEffect(() => {
     const controller = new AbortController();
     setProduct(null);
+    setAdded(false);
+    setAddFailed(false);
     setError(null);
     setSelection({});
     setActiveImage(0);
@@ -382,10 +385,12 @@ export function ProductPage({
               }
               onClick={() => {
                 if (selected === undefined) return;
+                setAddFailed(false);
                 setAdding(true);
                 setAdded(false);
                 void onAddToCart(selected.id, quantity)
                   .then(() => setAdded(true))
+                  .catch(() => setAddFailed(true))
                   .finally(() => setAdding(false));
               }}
             >
@@ -395,6 +400,15 @@ export function ProductPage({
           {selected === undefined && missing !== null && (
             <p className="shop-product-hint" data-testid="missing-choice">
               {missing}
+            </p>
+          )}
+          {addFailed && (
+            <p role="alert" className="notice">
+              {t(
+                "Could not confirm the addition. Check your cart before trying again.",
+                "تعذر تأكيد الإضافة. راجع السلة قبل إعادة المحاولة.",
+              )}{" "}
+              <Link to="/cart">{t("Open the cart", "افتح السلة")}</Link>
             </p>
           )}
           {added && (
