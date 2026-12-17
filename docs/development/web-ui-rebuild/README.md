@@ -1,6 +1,6 @@
 # KelanCare web rebuild · Revision 2.0 handoff
 
-17 December 2026 · WEB-00 discovery · [independent review recorded](TEST_AND_ACCEPTANCE.md#independent-review-on-17-december-2026), progression held. Start here on local main. The owner subsequently authorized [WEB-01 sizing and reference work](WEB_01_AUDIT.md). Keep the approved sequence. Do not start WEB-02, push, merge, open a PR, execute Actions, use a browser, capture screenshots or deploy. The exact documentation commit is available from git log -1 -- docs/development/web-ui-rebuild at handoff.
+17 December 2026 · Owner authorized work through WEB-22 without further phase approval. [Current delivery, evidence and remaining gates](WEB_DELIVERY.md) supersedes earlier progression holds. Use local main only. No push, merge, PR, Actions, browser, screenshots or deployment. Retain the [WEB-00 review](TEST_AND_ACCEPTANCE.md#independent-review-on-17-december-2026) and [WEB-01 designs](WEB_01_REFERENCES.md) as baseline evidence.
 
 ## Read in order
 
@@ -26,7 +26,7 @@ Existing work includes the merged shell, cards, ordering and permission-filtered
 
 ## Approved sequence and dependencies
 
-Each batch depends on preceding contracts and evidence. Independent checkpoints after 00, 03, 06, 09, 12, 13, 18, 21 and 22. Record deltas here and in official evidence. No automatic progression.
+Each batch depends on preceding contracts and evidence. Independent checkpoints after 00, 03, 06, 09, 12, 13, 18, 21 and 22. Record deltas here and in official evidence. Phase progression is authorized. Independent reviews remain distinct.
 
 |WEB|Scope in order|Exit|
 |---|---|---|
@@ -43,4 +43,4 @@ Original WEB-01 brief, now authorized. Reconcile #214 and draft ownership, compa
 
 ## WEB-01 revision 2 · 17 December 2026
 
-[All 48 reference views and automated evidence](WEB_01_REFERENCES.md) are available for review. Revision 1 remains historical. Reviewer, owner decision and requested revisions pending. No runtime changes or successor approval.
+[All 48 reference views and automated evidence](WEB_01_REFERENCES.md) are available for review. Revision 1 remains historical. Review status is recorded in the current delivery report.

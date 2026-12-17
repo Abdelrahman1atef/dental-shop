@@ -1,5 +1,7 @@
 # Design and specification gate
 
+[Current implementation and phase authorization](WEB_DELIVERY.md) supersede earlier holds and font references. Original evidence remains dated to its baseline.
+
 WEB-00 records the decision. WEB-01–04 prepare and review actual designs. Use [foundation](../../design/README.md), [export index](../../design/figma-export-2026-12-08/SCREEN_INDEX.md), [details](../../design/figma-export-2026-12-08/DESIGN_SYSTEM_DETAILS.md) and shared/design as references. Keep approved behavior when examples diverge.
 
 ## Reference approval required before broad screen implementation
@@ -14,7 +16,7 @@ Use CW/AW plus source component and child key for each section, tab, form, dialo
 
 ## Visual and interaction contract
 
-- Preserve Inter/Cairo, body 15/25, heading steps 26/36, 20/30, 17/26, display 36/48, supporting 13/21 and price 19/28. Phone display 26/36 and H1 22/32. Use one primary task per context. Follow canonical spacing, 1200 wrap, 36/44/52 controls, 18/21/34 icons and 8/12/16 radii. Prefer aligned edges and subtle dividers. Reserve elevation for layering. Avoid oversized whitespace, decorative gradients and dashboard filler.
+- Use Cairo in both languages, body 15/25, heading steps 26/36, 20/30, 17/26, display 36/48, supporting 13/21 and price 19/28. Phone display 26/36 and H1 22/32. Use one primary task per context. Follow canonical spacing, 1200 wrap, 36/44/52 controls, 18/21/34 icons and 8/12/16 radii. Prefer aligned edges and subtle dividers. Reserve elevation for layering. Avoid oversized whitespace, decorative gradients and dashboard filler.
 - Keep imagery proportional, contain product packs in stable square slots, reserve hero aspect ratio and match fallback bounds. Prioritize product name, unit, shade, pack, price, availability and action. Never truncate a distinguishing variant, amount or operational status. Wrap Arabic and English labels and isolate codes, numbers and email. Use exact money and Cairo-aware timestamps, preserve date-only values.
 - Use semantic theme pairs for surfaces, text, controls, skeleton, focus and statuses. Proposed default system with light fallback, restore an approved non-sensitive choice before paint. Mirror logical edges and directional arrows including portals. Keep symbols and identifier order intact. Arabic default, preserve unprefixed URLs and existing deep links.
 - Test 320, 390, 768, 1024, 1366, 1440, 1920 and 719/720/721, 1099/1100/1101. Stack forms and actions on narrow widths. Keep filters reachable, prevent sticky bars obscuring focus, adapt grids and navigation, preserve admin identifiers, status, totals and row actions in labelled horizontally scrollable tables. Constrain overlay height with internal scroll and reachable exit. Test 200% zoom and 320 CSS px reflow.
@@ -27,4 +29,4 @@ Use CW/AW plus source component and child key for each section, tab, form, dialo
 
 ## WEB-01 revision 2 · 17 December 2026
 
-[All 48 reference views and automated evidence](WEB_01_REFERENCES.md) are available for review. Revision 1 remains historical. Reviewer, owner decision and requested revisions pending. No runtime changes or successor approval.
+[All 48 reference views and automated evidence](WEB_01_REFERENCES.md) are available for review. Revision 1 remains historical. Reviewer, owner decision and requested revisions pending. Subsequent runtime changes are tracked separately.

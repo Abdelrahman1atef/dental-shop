@@ -1,5 +1,7 @@
 # WEB-01 · Revision 2 visual review
 
+[Current implementation and phase authorization](WEB_DELIVERY.md) supersede earlier holds and font references. Original evidence remains dated to its baseline.
+
 17 December 2026 · 48 standalone SVG compositions · synthetic data · awaiting owner review
 
 Use each row to compare the same task across widths and reading directions. Both palettes are proposals. Font rendering depends on the viewer's installed fonts. The first two studies remain available in the [sizing audit](WEB_01_AUDIT.md).
@@ -42,4 +44,4 @@ Views are representative sections. They omit some navigation, data rows, paginat
 
 Checked all 48 filenames, SVG parsing, allowed elements, locale and width, Arabic text direction, panel bounds and product illustration envelopes. Sampled 1,396 main-layout text nodes against their background fills. Lowest contrast was 4.56 to 1. Windows GDI Arial fallback widths found no enclosing-box overflow or same-baseline text overlap. This excludes illustration labels and does not establish actual Inter/Cairo shaping, vertical text fit, zoom, responsive reflow, focus, interaction or WCAG conformance. No browser, screenshots or rendered visual review.
 
-Reviewer and decision pending. Record requested revisions and owner sign-off in [DESIGN_SYSTEM](DESIGN_SYSTEM.md). WEB-02 and production edits remain held.
+Reviewer and decision pending. Record requested revisions and owner sign-off in [DESIGN_SYSTEM](DESIGN_SYSTEM.md). See the current delivery report for subsequent implementation.

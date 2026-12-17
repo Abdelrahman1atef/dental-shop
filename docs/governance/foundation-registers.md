@@ -131,3 +131,7 @@ The 2026-12-11 affected-area automatic CI authorization remains effective. Found
 ## WEB-00 controlled update - 2026-12-17
 
 Owner instruction in this session approves Revision 2.0 discovery only. For the two React apps, light and dark selection supersedes the S04 section 16 switcher exclusion for planned presentation scope. Retain current density, Arabic and English, RTL and LTR. Verify preference isolation, first paint, contrast and regression before acceptance. No runtime, permission, API, DB, backend or mobile change. Owner directs local main only for this task, superseding branch and automatic CI directions here. No push, PR, Actions, browser, screenshots or deployment. The [WEB-00 handoff](../development/web-ui-rebuild/README.md) records remaining gates.
+
+## Web rebuild progression · 17 December 2026
+
+The owner directed use of Cairo for Arabic and English and authorized all remaining KelanCare web rebuild phases through WEB-22 without waiting for additional phase approvals. This supersedes earlier WEB-00 and WEB-01 progression holds for the two React applications. Preserve local main, no push, PR, merge, CI, browser, screenshots or deployment. Business, API, database, audit, security, mobile and independent verification requirements remain in force. [Delivery record](../development/web-ui-rebuild/WEB_DELIVERY.md).

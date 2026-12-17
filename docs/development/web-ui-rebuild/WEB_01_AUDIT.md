@@ -1,5 +1,7 @@
 # WEB-01 · Sizing and visual direction · 17 December 2026
 
+[Current implementation and phase authorization](WEB_DELIVERY.md) supersede earlier holds and font references. Original evidence remains dated to its baseline.
+
 Revision 1 for owner review. Baseline fa45ed4a795630a61e4fc939a8a176a2bf1cf1c6, local main. The owner authorized WEB-01 after the independent review. Scope covers the audit and static proposals only.
 
 ## Review two representative compositions
@@ -27,8 +29,8 @@ Both copies of base.css and components.css match shared/design byte for byte. Cu
 
 Both SVGs passed XML parsing, element allowlist, transformed rectangle bounds and Arabic direction checks. Calculated contrast on white was 5.07 for action text and 3.78 for control borders. Muted table text on wash measured 4.99 and success on its tint 4.68. Font availability, clipping, keyboard interaction, zoom and rendered contrast remain unverified.
 
-Fetched main remains 951fa24. #363 f9d05f62 and #364 49f26f4e remain drafts. Recommend retaining both state tests and reconciling the filter changes and facet read under one catalogue owner before editing shared files. #214 remains open for a coordinated pass on eight active exceptions. No disposition or merge assumed. Preserve UX-001/002 security holds, UX-016–018 failures and UX-021 contract escalation. No runtime, token, test or dependency changes. WEB-02 awaits authorization.
+Fetched main remains 951fa24. #363 f9d05f62 and #364 49f26f4e remain drafts. Recommend retaining both state tests and reconciling the filter changes and facet read under one catalogue owner before editing shared files. #214 remains open for a coordinated pass on eight active exceptions. No disposition or merge assumed. Preserve UX-001/002 security holds, UX-016–018 failures and UX-021 contract escalation. No runtime, token, test or dependency changes. WEB-02 was subsequently authorized.
 
 ## WEB-01 revision 2 · 17 December 2026
 
-[All 48 reference views and automated evidence](WEB_01_REFERENCES.md) are available for review. Revision 1 remains historical. Reviewer, owner decision and requested revisions pending. No runtime changes or successor approval.
+[All 48 reference views and automated evidence](WEB_01_REFERENCES.md) are available for review. Revision 1 remains historical. Reviewer, owner decision and requested revisions pending. Subsequent runtime changes are tracked separately.

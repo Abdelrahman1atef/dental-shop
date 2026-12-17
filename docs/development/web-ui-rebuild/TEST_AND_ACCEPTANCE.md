@@ -1,5 +1,7 @@
 # WEB-00 evidence and review
 
+[Current implementation and phase authorization](WEB_DELIVERY.md) supersede earlier holds and font references. Original evidence remains dated to its baseline.
+
 Baseline 951fa248597c9f740955c53ebbec0e369197057e on Windows, Node 24.12.0, npm 11.8.0. Production inventory excludes .test files and src/test helpers. TypeScript AST scan of both src trees counted JSX opening or self-closing controls, links, forms or elements with on* handlers once each. Direct api.get/list/mutate/binary sites matched by method and parameter-normalized path. Separate architecture scan includes additional sources.
 
 |Measure|Customer|Super Admin|

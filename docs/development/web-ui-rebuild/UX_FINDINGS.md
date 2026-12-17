@@ -1,5 +1,7 @@
 # WEB-00 findings
 
+[Current implementation and phase authorization](WEB_DELIVERY.md) supersede earlier holds and font references. Original evidence remains dated to its baseline.
+
 Open unless scoped below. C and A paths start at customer-web/src and admin-web/src. P0 blocks only the named workflows. P1 affects a primary journey or assurance gate, P2 consistency and recovery, P3 polish or housekeeping. Predicted impact requires later verification.
 
 ## Affected-workflow security gates
