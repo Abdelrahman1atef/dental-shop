@@ -12,6 +12,7 @@ return [
     'IDEMPOTENCY_CONFLICT' => 'The idempotency key was used for a different request.',
     'OWNER_ROLE_IMMUTABLE' => 'The owner role cannot be edited here; the owner codes are managed by the grant migrations.',
     'REQUEST_IN_PROGRESS' => 'A request with this idempotency key is still in progress.',
+    'SUBMISSION_REVIEWED' => 'This submission has already been reviewed.',
     'DUPLICATE_REFERENCE' => 'A record with this reference already exists.',
     'BAD_REQUEST' => 'Invalid request.',
     'UNAUTHENTICATED' => 'Authentication is required.',

@@ -91,6 +91,7 @@ it("leaves the bar out rather than rendering it empty", async () => {
 
   expect(await screen.findByText("a screen")).toBeTruthy();
   expect(document.querySelector(".sf-topbar")).toBeNull();
+  expect(screen.getByRole("combobox")).toBeTruthy();
 });
 
 it("lists the specialities from the catalogue and links each to its filter", async () => {

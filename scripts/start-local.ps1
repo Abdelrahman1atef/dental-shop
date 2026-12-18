@@ -22,7 +22,7 @@ try {
 } finally { $pathHasher.Dispose() }
 $project = "dental-shop-owner-preview-$pathHash"
 $firebaseProject = 'demo-dental-owner-preview'
-$ports = @(3309, 8000, 5174, 5175)
+$ports = @(3309, 8000, 5174, 5175, 5176)
 $authPort = 0
 $hubPort = 0
 $loggerPort = 0
@@ -246,6 +246,7 @@ try {
     $backend = Join-Path $snapshot 'backend'
     $admin = Join-Path $snapshot 'admin-web'
     $customer = Join-Path $snapshot 'customer-web'
+    $supplier = Join-Path $snapshot 'supplier-web'
     $mobile = Join-Path $snapshot 'customer-mobile'
     foreach ($name in $settings.Keys) { Set-Item -Path ("Env:" + $name) -Value $settings[$name] }
     $settings.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" } |
@@ -263,6 +264,7 @@ try {
     Install-Once $backend '.preview-composer-ready' 'composer' @('install','--no-interaction','--prefer-dist')
     Install-Once $admin '.preview-npm-ready' 'npm.cmd' @('ci','--no-audit','--no-fund')
     Install-Once $customer '.preview-npm-ready' 'npm.cmd' @('ci','--no-audit','--no-fund')
+    Install-Once $supplier '.preview-npm-ready' 'npm.cmd' @('ci','--no-audit','--no-fund')
 
     $compose = @('--context',$context,'compose','-p',$project,'-f',(Join-Path $snapshot 'compose.owner-preview.yml'))
     # Dedicated Docker project/volume; never touch the regular development or agent test database.
@@ -372,11 +374,14 @@ try {
     Wait-Service $adminProcess 5174 'http://127.0.0.1:5174/'
     $customerProcess = Start-ServiceWindow 'Customer Web' $customer 'npm run dev -- --host 127.0.0.1 --port 5175 --strictPort'
     Wait-Service $customerProcess 5175 'http://127.0.0.1:5175/'
+    $supplierProcess = Start-ServiceWindow 'Supplier Web' $supplier 'npm run dev -- --host 127.0.0.1 --port 5176 --strictPort'
+    Wait-Service $supplierProcess 5176 'http://127.0.0.1:5176/'
 
     Write-Host ''
     Write-Host 'LOCAL SYNTHETIC PREVIEW - not a release or integration test' -ForegroundColor Green
     Write-Host 'Admin:    http://127.0.0.1:5174'
     Write-Host 'Customer: http://127.0.0.1:5175'
+    Write-Host 'Supplier: http://127.0.0.1:5176'
     Write-Host 'API:      http://127.0.0.1:8000/up'
     Write-Host "Firebase: http://127.0.0.1:$authPort (local emulator only)"
     Write-Host 'One-click local sign-in (no password): http://127.0.0.1:8000/api/v1/dev/login'

@@ -48,7 +48,7 @@ final class ArchitectureRulesTest extends TestCase
                 static fn (string $line): bool => str_starts_with($line, 'ARCH-BE-007 ')));
             self::assertCount(1, $found,
                 'A controller that writes the method is the shape that answered 500 on PickReadController.');
-            self::assertStringContainsString('app/Example/ExampleController.php', $found[0]);
+            self::assertStringContainsString('app'.DIRECTORY_SEPARATOR.'Example'.DIRECTORY_SEPARATOR.'ExampleController.php', $found[0]);
         } finally {
             unlink($root.'/app/Example/ExampleController.php');
             rmdir($root.'/app/Example');

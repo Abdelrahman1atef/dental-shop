@@ -72,14 +72,10 @@ it("offers only sidebar destinations this session can actually reach", async () 
     </AppProviders>,
   );
 
-  // Every item is a route. A signed-out session can reach only the identity screen, so the sidebar offers one item:
-  // five dead links read as a broken console, and clicking one did nothing at all.
-  const nav = screen.getByRole("navigation", { name: /primary navigation/i });
+  // Signed-out users receive the identity screen in the full main view; navigation belongs to authenticated workspaces.
   expect(
-    within(nav)
-      .getAllByRole("link")
-      .map((link) => link.getAttribute("href")),
-  ).toEqual(["/"]);
+    screen.queryByRole("navigation", { name: /primary navigation/i }),
+  ).toBeNull();
   expect(document.getElementById("identity-workspace")).not.toBeNull();
 });
 

@@ -51,12 +51,8 @@ it("offers a signed-out visitor only the section the page actually has", async (
     </MemoryRouter>,
   );
 
-  // The panel's own section is the page, so it is there whatever the stage. The other five are not, and a link to a
-  // section that is not on the page is a click that does nothing.
-  expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([
-    "◈Identity & security",
-  ]);
-  expect(screen.getByRole("link").getAttribute("aria-current")).toBe("page");
+  // Profile is in the header; the signed-out sidebar has no workspace links.
+  expect(screen.queryAllByRole("link")).toHaveLength(0);
 });
 
 it("shows each item only when its panel is on the page", async () => {
@@ -67,7 +63,7 @@ it("shows each item only when its panel is on the page", async () => {
     </MemoryRouter>,
   );
   // Active and verified: the orders panel and the two owner settings panels render, the catalog and stock do not.
-  expect(screen.getAllByRole("link")).toHaveLength(10);
+  expect(screen.getAllByRole("link")).toHaveLength(9);
   expect(screen.queryByRole("link", { name: /products/i })).toBeNull();
   expect(screen.queryByRole("link", { name: /stock/i })).toBeNull();
 
@@ -91,7 +87,7 @@ it("shows each item only when its panel is on the page", async () => {
       />
     </MemoryRouter>,
   );
-  expect(screen.getAllByRole("link")).toHaveLength(13);
+  expect(screen.getAllByRole("link")).toHaveLength(12);
 });
 
 it("marks the screen the address is on, and only that one", async () => {
@@ -108,11 +104,7 @@ it("marks the screen the address is on, and only that one", async () => {
 
   // The router owns the current item; it was hardcoded on the first entry before, so it never followed the user.
   expect(orders.getAttribute("aria-current")).toBe("page");
-  expect(
-    screen
-      .getByRole("link", { name: /identity/i })
-      .getAttribute("aria-current"),
-  ).toBeNull();
+  expect(screen.queryByRole("link", { name: /identity/i })).toBeNull();
 });
 
 it("drops the items a session loses, and marks nothing it can no longer reach", async () => {
@@ -137,11 +129,7 @@ it("drops the items a session loses, and marks nothing it can no longer reach", 
 
   // The three screens that need nothing but a session stay; the order screen does not, and the address still asks for
   // it, so nothing is marked current.
-  expect(screen.getAllByRole("link")).toHaveLength(4);
+  expect(screen.getAllByRole("link")).toHaveLength(3);
   expect(screen.queryByRole("link", { name: "Orders" })).toBeNull();
-  expect(
-    screen
-      .getByRole("link", { name: /identity/i })
-      .getAttribute("aria-current"),
-  ).toBeNull();
+  expect(screen.queryByRole("link", { name: /identity/i })).toBeNull();
 });

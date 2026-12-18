@@ -16,7 +16,10 @@ import { SECTIONS } from "./routes";
 export function AdminNav({ session }: { session: AdminSession | null }) {
   const { i18n } = useTranslation();
   const ar = i18n.resolvedLanguage !== "en";
-  const items = SECTIONS.filter((section) => section.visible(session));
+  const items = SECTIONS.filter(
+    (section) =>
+      section.id !== "identity-workspace" && section.visible(session),
+  );
 
   return (
     <nav

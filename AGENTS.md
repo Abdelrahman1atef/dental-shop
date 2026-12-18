@@ -106,3 +106,16 @@ Read [architecture regression rules](.agents/rules/global/10-architecture-regres
 ## Verification standard and active architecture baseline
 
 Read [Testing and Architecture Verification Standard](docs/development/TESTING_AND_ARCHITECTURE_STANDARD.md) for all engineering changes. Use [ARCH-BASELINE-01 implementation brief](docs/development/ARCH_BASELINE_01_IMPLEMENTATION.md) for the owner-authorized initial baseline. The [source inventory](docs/development/TEST_VERIFICATION_SOURCE_INVENTORY.md) is discovery evidence, not a test pass. Checker/workflow self-tests and golden contract fixtures complement existing suites. Run CI on every push and keep the existing approved architecture.
+
+## Frontend UI guardrails
+
+This repository contains two React 19 + Vite applications, `admin-web` and `customer-web`. They use the existing CSS
+variable/token theme, shared local primitives, Tailwind 4 tooling, Cairo typography, and RTL/LTR localization.
+
+- Reuse existing design tokens, CSS variables, shared primitives, and application patterns before adding new styles or abstractions.
+- Use logical CSS properties and utilities for direction-sensitive layout (`ms-*`, `me-*`, `ps-*`, `pe-*`, `start`, and `end`); do not introduce physical `left`/`right` margins, padding, or alignment rules.
+- Preserve Cairo’s configured weights and line-heights, and verify Arabic diacritics and numeral rendering whenever text styles change.
+- Maintain a clear typographic hierarchy, consistent spacing, accessible contrast, visible keyboard/focus states, and equivalent AR/EN behavior.
+- Avoid generic AI-template layouts, redundant wrapper elements, one-off visual systems, and unrequested UI libraries.
+- Keep UI changes inside the owning React application and preserve API, authorization, business-logic, and architectural boundaries.
+- For both `admin-web` and `customer-web`, require Playwright checks at desktop and mobile viewports in both LTR and RTL; when Playwright/browser inspection is unavailable or not authorized, run the strongest applicable automated checks and report the limitation.

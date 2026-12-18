@@ -744,3 +744,17 @@ it("takes its category from the URL, so a filtered view can be sent to someone",
     sort_by: "price_from",
   });
 });
+
+it("clears the stock filter and restores all results", async () => {
+  await english();
+  vi.spyOn(catalogApi, "products").mockImplementation(
+    endpoint([gloves, alginate]) as never,
+  );
+  renderPage();
+  await screen.findByText("Alginate impression material");
+  fireEvent.click(screen.getByRole("checkbox", { name: "In stock only" }));
+  await waitFor(() => expect(cardNames()).toEqual(["Nitrile gloves"]));
+  fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+  await screen.findByText("Alginate impression material");
+  expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
+});

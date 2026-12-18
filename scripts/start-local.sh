@@ -57,6 +57,7 @@ DB_PORT=3309
 API_PORT=8000
 ADMIN_PORT=5174
 CUSTOMER_PORT=5175
+SUPPLIER_PORT=5176
 FIREBASE_PROJECT="demo-dental-owner-preview"
 SNAPSHOT=""
 CHILD_PIDS=()
@@ -220,7 +221,7 @@ if [ -n "${DOCKER_HOST:-}" ]; then
 fi
 
 say "Checking that the preview ports are free"
-for port in "$DB_PORT" "$API_PORT" "$ADMIN_PORT" "$CUSTOMER_PORT"; do
+for port in "$DB_PORT" "$API_PORT" "$ADMIN_PORT" "$CUSTOMER_PORT" "$SUPPLIER_PORT"; do
     if port_open "$port"; then
         die "Port $port is already occupied. No existing process or database was stopped. Close the conflicting service only when safe."
     fi
@@ -277,6 +278,7 @@ mkdir -p "$CATALOG_ROOT"
 BACKEND="$SNAPSHOT/backend"
 ADMIN="$SNAPSHOT/admin-web"
 CUSTOMER="$SNAPSHOT/customer-web"
+SUPPLIER="$SNAPSHOT/supplier-web"
 
 export APP_NAME='DentalShopPreview' APP_ENV='testing' APP_KEY="$APP_KEY"
 export APP_DEBUG='false' APP_URL="http://127.0.0.1:$API_PORT" APP_LOCALE='ar' APP_FALLBACK_LOCALE='ar'
@@ -344,6 +346,7 @@ say "Installing dependencies (once per snapshot)"
 install_once "$BACKEND" '.preview-composer-ready' composer install --no-interaction --prefer-dist
 install_once "$ADMIN" '.preview-npm-ready' npm ci --no-audit --no-fund
 install_once "$CUSTOMER" '.preview-npm-ready' npm ci --no-audit --no-fund
+install_once "$SUPPLIER" '.preview-npm-ready' npm ci --no-audit --no-fund
 
 COMPOSE=(docker compose -p "$PROJECT" -f "$SNAPSHOT/compose.owner-preview.yml")
 if [ "$RESET_DATABASE" = "1" ]; then
@@ -455,9 +458,14 @@ say "Starting the storefront on port $CUSTOMER_PORT"
 start_background customer "$CUSTOMER" npm run dev -- --host 127.0.0.1 --port "$CUSTOMER_PORT" --strictPort
 wait_for_http "http://127.0.0.1:$CUSTOMER_PORT/" "The storefront"
 
+say "Starting the supplier web app on port $SUPPLIER_PORT"
+start_background supplier "$SUPPLIER" npm run dev -- --host 127.0.0.1 --port "$SUPPLIER_PORT" --strictPort
+wait_for_http "http://127.0.0.1:$SUPPLIER_PORT/" "The supplier app"
+
 printf '\nLOCAL SYNTHETIC PREVIEW - not a release or integration test\n'
 printf 'Admin:    http://127.0.0.1:%s\n' "$ADMIN_PORT"
 printf 'Customer: http://127.0.0.1:%s\n' "$CUSTOMER_PORT"
+printf 'Supplier: http://127.0.0.1:%s\n' "$SUPPLIER_PORT"
 printf 'API:      http://127.0.0.1:%s/up\n' "$API_PORT"
 if [ "$SKIP_FIREBASE" = "0" ]; then
     printf 'Firebase: http://127.0.0.1:%s (local emulator only)\n' "$AUTH_PORT"

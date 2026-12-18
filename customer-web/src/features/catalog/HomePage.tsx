@@ -142,6 +142,8 @@ export function HomePage({
         .catch(() => null),
     ])
       .then(([categoryResult, facetResult, textResult]) => {
+        if (controller.signal.aborted) return;
+        setError(null);
         setCategories(categoryResult.body.data);
         setCounts(
           facetResult === null
@@ -153,7 +155,7 @@ export function HomePage({
                 ]),
               ),
         );
-        if (textResult !== null) setText(textResult.body.data);
+        setText(textResult?.body.data ?? null);
       })
       .catch(() => {
         if (!controller.signal.aborted) {
@@ -196,7 +198,7 @@ export function HomePage({
   const addByCode = useCallback(
     async (index: number) => {
       const code = rows[index].code.trim();
-      if (code === "") return;
+      if (code === "" || rowState[index].status === "adding") return;
       mark(index, "adding");
       try {
         // F02-API-002's `code` matches sku_code exactly and case-insensitively in
@@ -227,7 +229,7 @@ export function HomePage({
         mark(index, "failed");
       }
     },
-    [onAddToCart, rows],
+    [onAddToCart, rows, rowState],
   );
 
   return (
@@ -245,25 +247,19 @@ export function HomePage({
       {/* One column at the shop's width: the frame gives the page its full width, and every
           section inside it is a child of this. */}
       <div className="wrap">
-        {/* The band: what the shop is in his words, the two ways in, and the code form inside it.
-          The card is in the band rather than below it, so the fastest way to buy is the first
-          thing a returning clinic sees. */}
         <section className="hero">
           <div className="hero-copy">
-            <p className="eyebrow">
-              {ar ? "مستلزمات طب الأسنان" : "Dental supplies"}
-            </p>
             <h1>
               {text?.content.hero.title ??
                 (ar
-                  ? "كل مستلزمات العيادة بالكود وبالبوكس"
-                  : "Everything the clinic uses, by the code and by the box")}
+                  ? "مستلزمات عيادتك في مكان واحد"
+                  : "Dental supplies for your practice")}
             </h1>
             <p className="lede">
               {text?.content.hero.subtitle ??
                 (ar
-                  ? "اطلب بالكود أو من الكتالوج. الأسعار شاملة الضريبة والتوصيل لكل المحافظات."
-                  : "Order by the code off the box or browse the catalogue. Prices include tax, and delivery reaches every governorate.")}
+                  ? "تسوّق حسب التخصص أو أعد الطلب باستخدام كود الصنف على العبوة."
+                  : "Shop by specialty or reorder with the item code on your last box.")}
             </p>
             <div className="hero-cta">
               <Link className="btn btn-primary btn-lg" to="/catalogue">
@@ -288,104 +284,7 @@ export function HomePage({
             )}
           </div>
 
-          {/* The code off the box: the way a clinic that has ordered before buys. */}
-          <div className="quick-card" id="quick-order">
-            <h2>{ar ? "اطلب بالكود" : "Order by code"}</h2>
-            <p className="hint">
-              {ar
-                ? "اكتب كود الصنف والكمية زي ما هي على العلبة."
-                : "The code and the quantity, as they are on the box."}
-            </p>
-            {rows.map((row, index) => (
-              <form
-                className="quick-row"
-                key={index}
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void addByCode(index);
-                }}
-              >
-                <input
-                  className="input"
-                  aria-label={ar ? "كود الصنف" : "Item code"}
-                  placeholder={ar ? "كود الصنف" : "Item code"}
-                  value={row.code}
-                  onChange={(event) =>
-                    setRow(index, { code: event.target.value })
-                  }
-                  dir="ltr"
-                />
-                <div className="stepper">
-                  <button
-                    type="button"
-                    aria-label={
-                      ar
-                        ? `تقليل الصف ${index + 1}`
-                        : `Less of row ${index + 1}`
-                    }
-                    onClick={() =>
-                      setRow(index, { quantity: step(row.quantity, -1) })
-                    }
-                  >
-                    −
-                  </button>
-                  <span className="val">{row.quantity}</span>
-                  <button
-                    type="button"
-                    aria-label={
-                      ar
-                        ? `زيادة الصف ${index + 1}`
-                        : `More of row ${index + 1}`
-                    }
-                    onClick={() =>
-                      setRow(index, { quantity: step(row.quantity, 1) })
-                    }
-                  >
-                    +
-                  </button>
-                </div>
-                <button
-                  className="btn btn-primary btn-sm"
-                  type="submit"
-                  aria-label={
-                    ar ? `أضف الصف ${index + 1}` : `Add row ${index + 1}`
-                  }
-                  disabled={rowState[index].status === "adding"}
-                >
-                  {ar ? "أضف" : "Add"}
-                </button>
-                {rowState[index].status === "missing" && (
-                  <p className="quick-error" role="alert">
-                    {ar ? "لا يوجد صنف بهذا الكود." : "No item has that code."}
-                  </p>
-                )}
-                {rowState[index].status === "unavailable" && (
-                  <p className="quick-error" role="alert">
-                    {ar ? "هذا الكود غير متوفر." : "That code is out of stock."}
-                  </p>
-                )}
-                {rowState[index].status === "failed" && (
-                  <p className="quick-error" role="alert">
-                    {ar
-                      ? "تعذر التحقق من الكود."
-                      : "That code could not be checked."}
-                  </p>
-                )}
-                {rowState[index].status === "added" && (
-                  <p className="quick-added" role="status">
-                    {ar ? "تمت الإضافة إلى السلة." : "Added to the cart."}
-                  </p>
-                )}
-              </form>
-            ))}
-            <div className="quick-foot">
-              <span>
-                {ar
-                  ? "تعرف كود الصنف من العلبة أو من فاتورة قديمة."
-                  : "The code is on the box, or on an old invoice."}
-              </span>
-            </div>
-          </div>
+          <img className="instruments" src="/instruments.svg" alt="" />
         </section>
 
         {/* The specialities, with the catalogue's own counts: a department with nothing published
@@ -433,6 +332,11 @@ export function HomePage({
           </section>
         )}
 
+        {/* The row the shop actually sells most, or the order he picked. Its source is the setting,
+          so the page never presents an arbitrary order as popularity. */}
+        {text !== null && text.popular.skus.length > 0 && (
+          <PopularRow cards={text.popular.skus} onAddToCart={onAddToCart} />
+        )}
         {/* What the shop promises, in his words and his order. */}
         {trustItems.length > 0 && (
           <section
@@ -454,11 +358,106 @@ export function HomePage({
           </section>
         )}
 
-        {/* The row the shop actually sells most, or the order he picked. Its source is the setting,
-          so the page never presents an arbitrary order as popularity. */}
-        {text !== null && text.popular.skus.length > 0 && (
-          <PopularRow cards={text.popular.skus} onAddToCart={onAddToCart} />
-        )}
+        {/* The code off the box: the way a clinic that has ordered before buys. */}
+        <div className="quick-card" id="quick-order" tabIndex={-1}>
+          <h2>{ar ? "اطلب بالكود" : "Order by code"}</h2>
+          <p className="hint">
+            {ar
+              ? "اكتب كود الصنف والكمية زي ما هي على العلبة."
+              : "The code and the quantity, as they are on the box."}
+          </p>
+          {rows.map((row, index) => (
+            <form
+              className="quick-row"
+              aria-busy={rowState[index].status === "adding"}
+              key={index}
+              onSubmit={(event) => {
+                event.preventDefault();
+                void addByCode(index);
+              }}
+            >
+              <input
+                className="input"
+                aria-label={ar ? "كود الصنف" : "Item code"}
+                placeholder={ar ? "كود الصنف" : "Item code"}
+                disabled={rowState[index].status === "adding"}
+                value={row.code}
+                onChange={(event) =>
+                  setRow(index, { code: event.target.value })
+                }
+                dir="ltr"
+              />
+              <div className="stepper">
+                <button
+                  type="button"
+                  disabled={rowState[index].status === "adding"}
+                  aria-label={
+                    ar ? `تقليل الصف ${index + 1}` : `Less of row ${index + 1}`
+                  }
+                  onClick={() =>
+                    setRow(index, { quantity: step(row.quantity, -1) })
+                  }
+                >
+                  −
+                </button>
+                <span className="val">{row.quantity}</span>
+                <button
+                  type="button"
+                  disabled={rowState[index].status === "adding"}
+                  aria-label={
+                    ar ? `زيادة الصف ${index + 1}` : `More of row ${index + 1}`
+                  }
+                  onClick={() =>
+                    setRow(index, { quantity: step(row.quantity, 1) })
+                  }
+                >
+                  +
+                </button>
+              </div>
+              <button
+                className="btn btn-primary btn-sm"
+                type="submit"
+                aria-label={
+                  ar ? `أضف الصف ${index + 1}` : `Add row ${index + 1}`
+                }
+                disabled={
+                  rowState[index].status === "adding" || !row.code.trim()
+                }
+              >
+                {ar ? "أضف" : "Add"}
+              </button>
+              {rowState[index].status === "missing" && (
+                <p className="quick-error" role="alert">
+                  {ar ? "لا يوجد صنف بهذا الكود." : "No item has that code."}
+                </p>
+              )}
+              {rowState[index].status === "unavailable" && (
+                <p className="quick-error" role="alert">
+                  {ar ? "هذا الكود غير متوفر." : "That code is out of stock."}
+                </p>
+              )}
+              {rowState[index].status === "failed" && (
+                <p className="quick-error" role="alert">
+                  {ar
+                    ? "تعذر التحقق من الكود."
+                    : "That code could not be checked."}
+                </p>
+              )}
+              {rowState[index].status === "added" && (
+                <p className="quick-added" role="status">
+                  {ar ? "تمت الإضافة إلى السلة." : "Added to the cart."}
+                </p>
+              )}
+            </form>
+          ))}
+          <div className="quick-foot">
+            <span>
+              {ar
+                ? "تعرف كود الصنف من العلبة أو من فاتورة قديمة."
+                : "The code is on the box, or on an old invoice."}
+            </span>
+          </div>
+        </div>
         {error !== null && <p className="shop-empty">{error}</p>}
       </div>
     </StorefrontChrome>

@@ -5,6 +5,7 @@ on:
     branches: ['**']
     paths:
       - 'admin-web/**'
+      - 'supplier-web/**'
       - 'tools/architecture/**'
       - 'scripts/architecture/check_conflict_markers.sh'
       - '.github/workflows/ci-admin-web.yml'
@@ -68,3 +69,25 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  supplier-web:
+    name: Supplier Web
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: supplier-web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.12.0'
+          cache: npm
+          cache-dependency-path: supplier-web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm run test:arch
+      - run: npm test
+      - run: npm run build

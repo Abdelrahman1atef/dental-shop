@@ -109,6 +109,7 @@ const categoryInput = z.strictObject({
   active: z.boolean().optional(),
 });
 const skuInput = z.strictObject({
+  supplier_submission_id: id.optional(),
   sku_code: z.string().trim().min(1).max(80),
   category_id: id,
   product_group_id: id.nullable().optional(),
@@ -234,7 +235,10 @@ export const catalogApi = {
       `/admin/skus/${publicSkuId.parse(idValue)}`,
       success(sku),
       {
-        body: skuInput.partial().parse(body),
+        body: skuInput
+          .omit({ supplier_submission_id: true })
+          .partial()
+          .parse(body),
         ifMatch: etag,
       },
     ),

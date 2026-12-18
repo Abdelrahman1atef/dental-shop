@@ -1,3 +1,4 @@
+import { account, submission } from "@/features/catalog/supplierApi";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -42,6 +43,8 @@ const inventory = JSON.parse(
 
 /** The shapes this test decodes, in the order the cases below name them. */
 const covered = [
+  "supplier_account",
+  "supplier_submission",
   "shipment_summary",
   "shipment_detail",
   "shipment_cost",
@@ -90,6 +93,8 @@ function decode(shape: string, schema: z.ZodType) {
  * the top of the body.
  */
 const pinned: Array<[string, z.ZodType]> = [
+  ["supplier_account", account],
+  ["supplier_submission", submission],
   ["shipment_summary", shipmentSummary],
   ["shipment_detail", shipmentDetail],
   ["shipment_cost", shipmentCost],
@@ -194,3 +199,6 @@ it(
   "decodes every approval_detail body the server sends",
   decode("approval_detail", approvalDetail),
 );
+
+it("decodes supplier accounts", decode("supplier_account", account));
+it("decodes supplier submissions", decode("supplier_submission", submission));

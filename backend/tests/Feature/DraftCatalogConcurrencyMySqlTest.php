@@ -484,6 +484,54 @@ final class DraftCatalogConcurrencyMySqlTest extends MySqlSuiteTestCase
         $this->assertSame(1, DB::table('admin_owner_bootstrap')->count());
     }
 
+    public function test_supplier_scope_replay_and_review_are_atomic(): void
+    {
+        $this->loginOwner();
+        DB::beginTransaction();
+        try {
+            $path = '/api/v1/supplier/submissions';
+            $accounts = self::BASE.'/supplier-accounts';
+            $queue = self::BASE.'/supplier-submissions';
+            $this->exchange('POST', $accounts, ['name' => 'Denied', 'key_digest' => hash('sha256', 'test')], ['HTTP_X_ADMIN_CSRF' => 'wrong'])->assertForbidden();
+            $this->assertDatabaseMissing('supplier_accounts', ['name' => 'Denied']);
+            $keys = [bin2hex(random_bytes(32)), bin2hex(random_bytes(32))];
+            foreach ($keys as $key) {
+                $input = ['name' => 'Synthetic lab', 'key_digest' => hash('sha256', $key)];
+                $id = $this->exchange('POST', $accounts, $input)->assertCreated()->json('data.id');
+                $this->exchange('POST', $accounts, $input)->assertCreated()->assertJsonPath('data.id', $id);
+            }
+            $this->exchange('GET', $accounts)->assertOk()->assertJsonCount(2, 'data')->assertJsonMissingPath('data.0.key_digest');
+            $this->get($path)->assertUnauthorized();
+            $headers = ['Authorization' => 'Bearer '.$keys[1], 'Idempotency-Key' => (string) Str::uuid()];
+            $product = ['name_ar' => 'مرآة', 'name_en' => 'Mirror', 'sku_code' => 'DM-5', 'pack_variant' => 'Single', 'brand' => 'Synthetic'];
+            $this->postJson($path, $product + ['current_price' => '1.00'], $headers)->assertUnprocessable();
+            $this->postJson($path, $product + ['supplier_id' => '1'], $headers)->assertUnprocessable();
+            $row = $this->postJson($path, $product, $headers)->assertCreated()->assertJsonPath('data.status', 'pending')->json('data.id');
+            $this->postJson($path, $product, $headers)->assertCreated()->assertJsonPath('data.id', $row);
+            $this->postJson($path, ['sku_code' => 'OTHER'] + $product, $headers)->assertConflict();
+            $this->get($path, ['Authorization' => 'Bearer '.$keys[0]])->assertOk()->assertJsonCount(0, 'data');
+            $this->get($queue, $headers)->assertUnauthorized();
+            $this->exchange('GET', $queue)->assertOk()->assertJsonPath('data.0.id', $row);
+            $body = ['supplier_submission_id' => $row] + $this->skuBody($this->createCategory('supplier'), 'accepted');
+            $intent = ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()];
+            $sku = $this->exchange('POST', self::BASE.'/skus', $body, $intent)->assertCreated()->assertJsonPath('data.publication_status', 'draft')->json('data.id');
+            $this->exchange('POST', self::BASE.'/skus', $body, $intent)->assertCreated()->assertJsonPath('data.id', $sku);
+            $this->exchange('POST', self::BASE.'/skus', ['sku_code' => 'rollback'] + $body, ['HTTP_IDEMPOTENCY_KEY' => (string) Str::uuid()])->assertConflict()->assertJsonPath('code', 'SUBMISSION_REVIEWED');
+            $this->assertDatabaseMissing('skus', ['sku_code' => 'rollback']);
+            $this->exchange('POST', $queue.'/'.$row.'/decline')->assertConflict();
+            $this->get($path, $headers)->assertOk()->assertJsonPath('data.0.status', 'accepted');
+            $second = $this->postJson($path, $product, ['Idempotency-Key' => (string) Str::uuid()] + $headers)->assertCreated()->json('data.id');
+            $this->exchange('POST', $queue.'/'.$second.'/decline')->assertOk();
+            $this->get($path, $headers)->assertOk()->assertJsonPath('data.0.status', 'declined');
+            $this->exchange('GET', $queue)->assertOk()->assertJsonCount(0, 'data');
+            $this->exchange('POST', $accounts.'/'.$id.'/revoke')->assertOk();
+            $this->get($path, $headers)->assertUnauthorized();
+            $this->postJson($path, $product, $headers)->assertUnauthorized();
+        } finally {
+            DB::rollBack();
+        }
+    }
+
     private function loginOwner(): void
     {
         $this->app->make(AdminIdentity::class)->bootstrap(self::OWNER_USERNAME, 'Catalog Race Owner', self::PASSWORD);

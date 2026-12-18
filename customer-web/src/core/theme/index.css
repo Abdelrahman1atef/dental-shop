@@ -486,6 +486,8 @@ textarea:focus-visible {
   padding: 0 0.6rem;
 }
 .shop-cart-sum {
+  background: var(--wash);
+  border-radius: var(--radius-card);
   display: grid;
   gap: 0.4rem;
   margin-top: 1rem;
@@ -509,40 +511,25 @@ textarea:focus-visible {
   font-size: 0.85rem;
 }
 .shop-hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1.5rem;
-  margin-bottom: 1.25rem;
-  padding: clamp(1.75rem, 4vw, 3rem);
-  border: 1px solid var(--ui-border);
-  border-radius: var(--radius-card);
-  background:
-    radial-gradient(
-      circle at 85% 15%,
-      var(--ui-primary-soft) 0%,
-      transparent 55%
-    ),
-    var(--ui-surface);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s4);
+  margin-block-end: var(--s6);
 }
 .shop-hero-copy {
   display: grid;
-  gap: 0.75rem;
-  justify-items: start;
-  max-width: 46ch;
+  gap: var(--s1);
+}
+.shop-hero .page-title,
+.shop-hero .page-description {
+  margin: 0;
 }
 .shop-hero-action {
-  margin-top: 0.5rem;
-  text-decoration: none;
-}
-/* No photograph yet, so the band is one column and only as tall as its words. */
-.shop-hero-copy {
-  max-width: 40ch;
-}
-.shop-hero .page-title {
-  font: var(--text-display) var(--font-stack);
-}
-.shop-hero .page-description {
-  margin-bottom: 0;
+  font-weight: var(--w-strong);
+  color: var(--action);
+  text-decoration: underline;
 }
 .shop-layout {
   display: grid;
@@ -635,8 +622,8 @@ textarea:focus-visible {
   scrollbar-width: thin;
 }
 .shop-strip-tile {
-  min-width: 9rem;
-  padding: 0.7rem 1rem;
+  white-space: nowrap;
+  padding: var(--s2) var(--s4);
   border: 1px solid var(--ui-border);
   border-radius: var(--radius-card);
   background: var(--ui-surface);
@@ -895,6 +882,9 @@ textarea:focus-visible {
  * decision the buyer makes here rather than a second trip to the cart.
  */
 .shop-buyrow {
+  flex-wrap: wrap;
+  padding-block-start: var(--s4);
+  border-block-start: thin solid var(--line);
   display: flex;
   gap: 0.6rem;
   align-items: stretch;
@@ -944,6 +934,10 @@ textarea:focus-visible {
   color: var(--ui-ink);
 }
 .shop-product-body {
+  padding: clamp(var(--s4), 3vw, var(--s7));
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  overflow-wrap: anywhere;
   display: grid;
   gap: 0.5rem;
 }
@@ -955,6 +949,7 @@ textarea:focus-visible {
   color: var(--ui-muted);
 }
 .shop-product-price {
+  font-variant-numeric: tabular-nums;
   margin: 0.4rem 0 0;
   color: var(--ui-ink);
   font: var(--text-price) var(--font-stack);
@@ -1068,10 +1063,6 @@ textarea:focus-visible {
 
 /* The home band: the copy and the code panel side by side, so the half beside the
    words is a way to buy rather than an empty panel. */
-.shop-hero {
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
-  align-items: center;
-}
 .shop-quick {
   display: grid;
   gap: 0.5rem;
@@ -1141,9 +1132,6 @@ textarea:focus-visible {
   gap: 1rem;
 }
 @media (max-width: 900px) {
-  .shop-hero {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .shop-spec-list {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1168,9 +1156,10 @@ textarea:focus-visible {
   margin: 0.9rem auto 0;
 }
 .shop-checkout-card {
+  border-inline-start: medium solid var(--action);
   display: grid;
-  gap: 0.5rem;
-  padding: 0.9rem;
+  gap: var(--s4);
+  padding: var(--s5);
 }
 .shop-checkout-card .shop-rail-title {
   margin: 0;

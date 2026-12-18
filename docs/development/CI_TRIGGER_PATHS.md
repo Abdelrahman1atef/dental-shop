@@ -14,7 +14,7 @@ the reason below.
 | Workflow | Event | Branches | Paths |
 | --- | --- | --- | --- |
 | ci-backend.yml | pull_request | every branch | `backend/**`, `compose.foundation.yml`, `.github/workflows/ci-backend.yml` |
-| ci-admin-web.yml | pull_request | `**` | `admin-web/**`, `tools/architecture/**`, `scripts/architecture/check_conflict_markers.sh`, `.github/workflows/ci-admin-web.yml` |
+| ci-admin-web.yml | pull_request | `**` | `admin-web/**`, `supplier-web/**`, `tools/architecture/**`, `scripts/architecture/check_conflict_markers.sh`, `.github/workflows/ci-admin-web.yml` |
 | ci-customer-web.yml | pull_request | `**` | `customer-web/**`, `tools/architecture/**`, `scripts/architecture/check_conflict_markers.sh`, `.github/workflows/ci-customer-web.yml` |
 | ci-meta.yml | push | `main` | `.agents/workflows/**`, `AGENTS.md`, `**/AGENTS.md`, `.agents/rules/**`, `.agents/skills/**`, `customer-mobile/.agents/**`, `STANDARDS.md`, `scripts/architecture/**`, `.github/workflows/**`, `docs/**` |
 | ci-meta.yml | pull_request | `**` | `.agents/workflows/**`, `AGENTS.md`, `**/AGENTS.md`, `.agents/rules/**`, `.agents/skills/**`, `customer-mobile/.agents/**`, `STANDARDS.md`, `scripts/architecture/**`, `.github/workflows/**`, `docs/**` |

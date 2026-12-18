@@ -1,4 +1,23 @@
 {
+    "supplier_account": [
+        {
+            "id": "1",
+            "name": "Dental lab",
+            "active": true
+        }
+    ],
+    "supplier_submission": [
+        {
+            "id": "2",
+            "status": "pending",
+            "sku_code": "DM-5",
+            "brand": "Synthetic",
+            "pack_variant": "Single",
+            "name_en": "Mirror",
+            "name_ar": "\u0645\u0631\u0622\u0629",
+            "supplier": "Dental lab"
+        }
+    ],
     "shipment_summary": [
         {
             "id": "7",

@@ -1,6 +1,7 @@
 import { ThemeSwitch } from "@/core/theme/ThemeSwitch";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { NavLink } from "react-router";
 import { AdminNav } from "@/app/AdminNav";
 import { IdentityPanel } from "@/app/IdentityPanel";
 import { useAdminSession } from "@/app/providers/AdminSessionContext";
@@ -11,6 +12,7 @@ export default function App({ section }: { section: ConsoleSection }) {
   const { t, i18n } = useTranslation();
   const { session } = useAdminSession();
   const language = i18n.resolvedLanguage ?? "ar";
+  const onIdentity = section.id === "identity-workspace";
   useEffect(() => {
     document.documentElement.lang = language;
     document.documentElement.dir = i18n.dir(language);
@@ -35,6 +37,12 @@ export default function App({ section }: { section: ConsoleSection }) {
           </span>
         </div>
         <div className="admin-topbar-controls">
+          {session && (
+            <NavLink className="admin-profile-link" to="/">
+              <span aria-hidden="true">◈</span>
+              {session.user.display_name}
+            </NavLink>
+          )}
           <ThemeSwitch arabic={language === "ar"} />
           <label className="sr-only" htmlFor="admin-language">
             {t("language")}
@@ -55,25 +63,31 @@ export default function App({ section }: { section: ConsoleSection }) {
           meant a production build showed "not enabled" and no screen at all; the
           panels are gated by the session inside the identity panel, not by the
           build. */}
-      <div className="admin-layout">
-        <aside className="admin-sidebar">
-          <p className="admin-sidebar-heading">
-            {language === "ar" ? "مساحة العمل" : "Workspace"}
-          </p>
-          <AdminNav session={session} />
-        </aside>
+      <div
+        className={`admin-layout ${session ? "" : "admin-layout-signed-out"}`.trim()}
+      >
+        {session && (
+          <aside className="admin-sidebar">
+            <p className="admin-sidebar-heading">
+              {language === "ar" ? "مساحة العمل" : "Workspace"}
+            </p>
+            <AdminNav session={session} />
+          </aside>
+        )}
         <main className="admin-main">
           <div className="admin-content">
-            <header className="admin-page-header">
-              <div>
-                <h1 className="admin-page-title">{t("title")}</h1>
-                <p className="admin-page-description">
-                  {language === "ar"
-                    ? "إدارة الجلسة والكتالوج بحسب الصلاحيات الحالية."
-                    : "Manage your session and catalog using current permissions."}
-                </p>
-              </div>
-            </header>
+            {!onIdentity && (
+              <header className="admin-page-header">
+                <div>
+                  <h1 className="admin-page-title">{t("title")}</h1>
+                  <p className="admin-page-description">
+                    {language === "ar"
+                      ? "إدارة الجلسة والكتالوج بحسب الصلاحيات الحالية."
+                      : "Manage your session and catalog using current permissions."}
+                  </p>
+                </div>
+              </header>
+            )}
             <IdentityPanel section={section} />
           </div>
         </main>

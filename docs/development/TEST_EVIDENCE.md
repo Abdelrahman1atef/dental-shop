@@ -1578,3 +1578,25 @@ Owner authorized [WEB-01 sizing audit and two static references](web-ui-rebuild/
 ## WEB-02 through WEB-22 · 17 December 2026
 
 All web rebuild phases authorized without further owner pauses. [Delivery and open gates](web-ui-rebuild/WEB_DELIVERY.md) cover ef8b107c3a78dbbab53fb2efb92e7d4a233920c1 through dcec0516f2da41d695c0fb725940d56a5e31a19d. Customer 220 and admin 547 tests passed with three workers. Builds, lint, React architecture and meta checks passed. Partial delivery with UX-001, UX-002, UX-021, visual and independent evidence outstanding. No remote action.
+
+## 2026-12-18 · Three web catalogs
+
+[Scope and contract supplement](THREE_WEB_CATALOGS.md). Base cef7502c524b9c79d16b07583d0c09a499d7e0ab on review/kelancare-web-rebuild. Remote main 951fa248597c9f740955c53ebbec0e369197057e was 17 commits behind that branch. Stacked feature branch feat/three-web-catalogs. No Flutter changes.
+
+Windows, Node 24.12.0, npm 11.8.0, PHP 8.3.36. All three npm ci --offline --no-audit --no-fund installs completed. npm run lint and npm run build (including tsc --noEmit) passed in all three. npm run test:arch passed in each app. The admin check used the isolated submission tree. The graph checks scanned 39 customer, 70 admin and 5 supplier files. npm warned about the engine range of stylelint and write-file-atomic. Prettier --check . --end-of-line auto passed in customer and isolated admin, npm run format:check passed in supplier. Default format checks in the original Windows checkouts reported line-ending drift.
+
+| Verification | Result |
+| --- | --- |
+| customer-web, vitest run --maxWorkers=3 | 221 passed in 28 files. Includes filter clearing and preferences when no store announcement is available. |
+| supplier-web, npm test | 5 passed. Invalid key, field validation, exact retry, sign-out, status and locale, forbidden fields and design tokens. |
+| admin-web, vitest run --maxWorkers=3 --testTimeout=20000 | 553 passed in 57 files in the isolated tree. A concurrent run hit three timing failures. The focused rerun passed 49 tests, followed by the clean full run. |
+| backend, composer install, composer check-platform-reqs and php vendor/bin/pint --test | Completed. The install could not reach Packagist in the sandbox. The separate online composer audit reported 34 advisories across 9 existing packages. No backend dependencies changed. |
+| php artisan test --testsuite=Unit,Feature,Architecture | 80 passed, 646 assertions, 518 skipped. Includes Windows path fixture and production surface probe fixes. Architecture alone also passed 12 tests. |
+| MySQL 8.4, isolated dental_shop_test on 127.0.0.1 port 3397 | php artisan migrate --force --no-interaction, migrate:rollback --step=1 and migrate again passed. php artisan test --filter=test_supplier_scope_replay_and_review_are_atomic tests/Feature/DraftCatalogConcurrencyMySqlTest.php passed 1 test with 61 assertions. Covers admin MFA login, CSRF denial, account replay, supplier isolation, invalid inputs, submission replay and conflict, draft acceptance, competing decision rollback, decline, history and revoked access. The disposable container was stopped. |
+| Contract and launcher checks | python docs/audit/validate_foundation.py passed with the committed skills catalog in an isolated copy. The working copy has two additional untracked skills and fails the exact count. python docs/audit/test_openapi_coverage.py passed 23 checks. python -m openapi_spec_validator docs/architecture/openapi-draft.json passed for the existing draft only. PowerShell parser and bash -n passed for the launchers. |
+
+An initial combined working-copy admin run had 17 failures including existing unstaged sign-in, navigation and stylesheet changes. Submission checks used an export of the base plus the selected files to keep those edits separate. The isolated negative test removed the SKU-create guard and cleared the review source at selection. SupplierPanel.test.tsx failed both the reader restriction and prefilled review tests as expected. The test copy was restored.
+
+Independent code review found stale key visibility, pending-intent handling after a competing decision, missing initial SKU category option and a late supplier sign-out callback. All four were addressed. Full MySQL suites, simultaneous supplier process races, live launcher smoke, visual checks, Playwright, deployment and independent acceptance are NOT RUN. CI status belongs to the pull request.
+
+PR #366 follow-up. The initial GitHub architecture meta run at 506f35d9109f519bd2c8e4edc9c00cc424f2d714 failed test_every_filtered_event_has_a_row_with_the_same_branches_and_paths. Added the supplier filter to CI_TRIGGER_PATHS.md. python -m unittest scripts.architecture.test_ci_trigger_paths passed 13 tests. python scripts/architecture/verify_architecture.py --scope meta passed in the isolated copy using the committed instruction inventory and updated workflow and trigger table. In the working tree the two source matrix checks report the extra local skills.

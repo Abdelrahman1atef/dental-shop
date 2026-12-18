@@ -1,0 +1,102 @@
+/* Keep the signed-in workspace visually separate from its sign-in form. */
+.admin-app .admin-sidebar {
+  background: var(--band);
+  border: 0;
+}
+.admin-sidebar .admin-sidebar-heading {
+  color: var(--on-navy-muted);
+  text-transform: none;
+  font-size: var(--t-small);
+  margin-block: var(--s2) var(--s4);
+}
+.admin-sidebar .admin-nav-item {
+  color: var(--on-navy-muted);
+  border-inline-start: medium solid transparent;
+  border-radius: var(--r-sm);
+  font-weight: var(--w-strong);
+}
+.admin-nav-item span {
+  display: grid;
+  place-items: center;
+  min-width: var(--ico-md);
+  font-size: var(--t-h3);
+}
+.admin-sidebar .admin-nav-item:hover,
+.admin-sidebar .admin-nav-item[aria-current="page"] {
+  color: var(--on-navy);
+  background: var(--on-navy-rule);
+}
+.admin-sidebar .admin-nav-item[aria-current="page"] {
+  border-color: var(--accent);
+}
+.admin-app .admin-card {
+  border-radius: var(--r-md);
+  box-shadow: none;
+}
+.admin-app .admin-table th {
+  font-size: var(--t-small);
+  color: var(--ink-2);
+  text-transform: none;
+  letter-spacing: normal;
+  background: var(--wash);
+}
+.admin-app .admin-table tr:hover td {
+  background: var(--wash);
+}
+.admin-product-editor form {
+  column-gap: var(--s6);
+  row-gap: var(--s4);
+  margin-block-end: var(--s7);
+}
+.admin-product-editor h4,
+.admin-product-editor h5 {
+  color: var(--ink);
+  font-size: var(--t-h3);
+  line-height: var(--t-h3-lh);
+  font-weight: var(--w-h3);
+  margin: 0;
+}
+.admin-product-editor h5 {
+  border-block-start: thin solid var(--line);
+  padding-block-start: var(--s5);
+}
+.admin-product-editor input,
+.admin-product-editor select {
+  margin-block-start: var(--s1);
+}
+.admin-product-editor input[type="checkbox"] {
+  accent-color: var(--action);
+}
+.admin-actions button[aria-pressed="true"],
+.admin-actions button[aria-expanded="true"] {
+  background: var(--wash);
+  border-color: var(--action);
+  color: var(--action);
+}
+#catalog-drafts .admin-card input,
+#catalog-drafts .admin-card select {
+  max-width: 100%;
+  min-width: 0;
+}
+#catalog-drafts .admin-card > article {
+  overflow-wrap: anywhere;
+}
+#catalog-drafts .admin-card > article strong {
+  font-size: var(--t-h3);
+  color: var(--ink);
+}
+#catalog-drafts .admin-card > article p {
+  color: var(--muted);
+  font-size: var(--t-small);
+}
+#catalog-drafts .admin-actions {
+  flex-wrap: wrap;
+}
+@media (max-width: 720px) {
+  .admin-product-editor form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-nav-item span {
+    display: none;
+  }
+}

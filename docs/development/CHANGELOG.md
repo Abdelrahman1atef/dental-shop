@@ -443,3 +443,7 @@ Added testing and architecture verification standard, source inventory and imple
 - Added the proposed F06-API-024 and exact proposed delta/acceptance traceability. No active registry, OpenAPI, route, grant, schema or runtime behavior changed.
 - Corrected and rechecked two findings from internal read-only adversarial review. Documentation, OpenAPI coverage, foundation and whitespace checks passed. Architecture meta passed on the original baseline, then failed before executing checks after main fast-forward due to upstream CI workflow conflicts with ARCH-WF-002/003; see TEST_EVIDENCE. No application/MySQL suite was run.
 - Submission remains READY_FOR_REVIEW / PROPOSED. F06-008 remains deferred, F06-003 denied, F06-009 absent/default-deny, DEP-014 and operational gates open; no Stage 3 implementation or Stage 4 authority.
+
+## 2026-12-18 · Three web catalogs
+
+[Supplier product intake and shopping redesign](THREE_WEB_CATALOGS.md) extends FR-CAT-003 with owner-created supplier accounts and owner review. The shop is the sole seller. Independent review is pending.

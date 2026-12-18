@@ -62,6 +62,8 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
   const { session, setSession, activeSession } = useAdminSession();
   const [mode, setMode] = useState<"login" | "activate" | "recover">("login");
   const [busy, setBusy] = useState(false);
+  const [checkingAccess, setCheckingAccess] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [feedback, setFeedback] = useState<string>();
   const [provisioning, setProvisioning] = useState<ExpiringValue>();
   const [challenge, setChallenge] = useState<ExpiringValue>();
@@ -198,6 +200,15 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
       return anonymous;
     }
   }, [activeSession, clear, clearProtected, invalidate, setSession]);
+
+  const checkCurrentAccess = useCallback(async () => {
+    setCheckingAccess(true);
+    try {
+      await refresh();
+    } finally {
+      setCheckingAccess(false);
+    }
+  }, [refresh]);
 
   useEffect(() => {
     if (!session) return;
@@ -523,15 +534,52 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
     kind = "text",
     autoComplete?: string,
   ) => (
-    <label className="admin-field">
+    <label
+      className={`admin-field ${kind === "password" ? "admin-password-field" : ""}`.trim()}
+    >
       {label}
-      <input
-        className="admin-input"
-        name={name}
-        type={kind}
-        required
-        autoComplete={autoComplete}
-      />
+      <span className="admin-password-control">
+        <input
+          className="admin-input"
+          name={name}
+          type={kind === "password" && showPassword ? "text" : kind}
+          required
+          autoComplete={autoComplete}
+        />
+        {kind === "password" && (
+          <button
+            type="button"
+            className="admin-password-toggle"
+            onClick={() => setShowPassword((visible) => !visible)}
+            aria-label={
+              showPassword
+                ? t("Hide password", "إخفاء كلمة المرور")
+                : t("Show password", "إظهار كلمة المرور")
+            }
+            aria-pressed={showPassword}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              focusable="false"
+              className="admin-password-icon"
+            >
+              {showPassword ? (
+                <>
+                  <path d="M3 3l18 18" />
+                  <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" />
+                  <path d="M9.9 4.3A11.7 11.7 0 0 1 12 4c5 0 8.7 4 10 8a12.4 12.4 0 0 1-3.1 4.9M6.2 6.2C4 7.7 2.6 10 2 12c1.3 4 5 8 10 8 1.3 0 2.5-.3 3.6-.8" />
+                </>
+              ) : (
+                <>
+                  <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+                  <circle cx="12" cy="12" r="2.5" />
+                </>
+              )}
+            </svg>
+          </button>
+        )}
+      </span>
     </label>
   );
   const submit = (label: string) => (
@@ -576,23 +624,15 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
           {feedback}
         </p>
       )}
-      <button
-        type="button"
-        className="admin-button-secondary justify-self-start"
-        disabled={busy}
-        onClick={() => void refresh()}
-      >
-        {session
-          ? t("Refresh access", "تحديث الوصول")
-          : t("Check current access", "التحقق من الوصول الحالي")}
-      </button>
-      {!session && (
-        <p className="admin-hint" id="identity-access-help">
-          {t(
-            "Check whether an existing admin session is available. This does not change your account or credentials.",
-            "تحقّق من وجود جلسة إدارة حالية. لا يغيّر هذا الإجراء حسابك أو بيانات الدخول.",
-          )}
-        </p>
+      {session && (
+        <button
+          type="button"
+          className="admin-button-secondary justify-self-start"
+          disabled={busy}
+          onClick={() => void checkCurrentAccess()}
+        >
+          {t("Refresh access", "تحديث الوصول")}
+        </button>
       )}
       {secrets.length > 0 && (
         <div className="admin-card">
@@ -746,43 +786,65 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
         {!session &&
           panel(
             <>
-              <div className="admin-login-heading">
-                <span className="admin-login-kicker">
-                  {t("Staff access", "دخول الموظفين")}
-                </span>
-                <h2>{t("Welcome back", "مرحبًا بعودتك")}</h2>
-                <p>
+              <h1 className="admin-login-title">
+                {t("KelanCare", "كيلان كير")}
+              </h1>
+              <p className="admin-login-description">
+                {t(
+                  "Manage your staff access securely.",
+                  "أدر وصول الموظفين بأمان.",
+                )}
+              </p>
+              <div className="admin-login-action-row">
+                <button
+                  type="button"
+                  className="admin-button-secondary admin-login-check"
+                  disabled={busy || checkingAccess}
+                  onClick={() => void checkCurrentAccess()}
+                  aria-busy={checkingAccess}
+                >
+                  {checkingAccess && (
+                    <span className="admin-button-spinner" aria-hidden="true" />
+                  )}
+                  {checkingAccess
+                    ? t(
+                        "Checking current access…",
+                        "جارٍ التحقق من الوصول الحالي…",
+                      )
+                    : t("Check current access", "التحقق من الوصول الحالي")}
+                </button>
+                <p className="admin-hint" id="identity-access-help">
                   {t(
-                    "Choose an access action to continue securely.",
-                    "اختر إجراء الوصول للمتابعة بأمان.",
+                    "Check whether an existing admin session is available. This does not change your account or credentials.",
+                    "تحقّق من وجود جلسة إدارة حالية. لا يغيّر هذا الإجراء حسابك أو بيانات الدخول.",
                   )}
                 </p>
+                <label htmlFor="identity-action">
+                  {t("Action", "الإجراء")}{" "}
+                  <span className="admin-select-wrap">
+                    <select
+                      id="identity-action"
+                      name="action"
+                      aria-describedby="identity-action-help"
+                      value={mode}
+                      onChange={(event) =>
+                        setMode(event.target.value as typeof mode)
+                      }
+                      disabled={busy}
+                    >
+                      <option value="login">
+                        {t("Sign in", "تسجيل الدخول")}
+                      </option>
+                      <option value="activate">
+                        {t("Activate staff account", "تفعيل حساب موظف")}
+                      </option>
+                      <option value="recover">
+                        {t("Recover access", "استرداد الوصول")}
+                      </option>
+                    </select>
+                  </span>
+                </label>
               </div>
-              <label htmlFor="identity-action">
-                {t("Action", "الإجراء")}{" "}
-                <span className="admin-select-wrap">
-                  <select
-                    id="identity-action"
-                    name="action"
-                    aria-describedby="identity-action-help"
-                    value={mode}
-                    onChange={(event) =>
-                      setMode(event.target.value as typeof mode)
-                    }
-                    disabled={busy}
-                  >
-                    <option value="login">
-                      {t("Sign in", "تسجيل الدخول")}
-                    </option>
-                    <option value="activate">
-                      {t("Activate staff account", "تفعيل حساب موظف")}
-                    </option>
-                    <option value="recover">
-                      {t("Recover access", "استرداد الوصول")}
-                    </option>
-                  </select>
-                </span>
-              </label>
               <p className="admin-hint" id="identity-action-help">
                 {mode === "login"
                   ? t(
@@ -801,7 +863,7 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
               </p>
               <form
                 key={mode}
-                className="grid gap-2"
+                className="grid gap-2 admin-login-form"
                 onSubmit={(e) =>
                   form(
                     e,
@@ -870,7 +932,7 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
             </>,
             "admin-login-card",
           )}
-        {session && (
+        {onIdentity && session && (
           <>
             <h2>{session.user.display_name}</h2>
             {/* #286: logging out is not the screen's act, so it is a quiet link in this header rather than a filled
@@ -989,6 +1051,7 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
                 </>,
               )}
             {onIdentity &&
+              session &&
               session.stage === "active" &&
               panel(
                 <>
@@ -1046,6 +1109,7 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
                 </>,
               )}
             {onIdentity &&
+              session &&
               session.owner_security_access.staff_onboarding &&
               panel(
                 <>
@@ -1108,6 +1172,7 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
                 </>,
               )}
             {onIdentity &&
+              session &&
               session.owner_security_access.role_list &&
               panel(
                 <>
@@ -1143,6 +1208,7 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
                 </>,
               )}
             {onIdentity &&
+              session &&
               staff &&
               session.owner_security_access.staff_name_edit &&
               panel(
@@ -1187,6 +1253,7 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
                 </form>,
               )}
             {onIdentity &&
+              session &&
               staff &&
               staff.row.status === "active" &&
               session.owner_security_access.staff_security_management &&
@@ -1242,6 +1309,7 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
                     </>
                   )}
                   {onIdentity &&
+                    session &&
                     !staff.row.activation_pending &&
                     session.owner_security_access.staff_recovery && (
                       <>
@@ -1340,6 +1408,10 @@ export function IdentityPanel({ section }: { section: ConsoleSection }) {
                   </form>
                 </>,
               )}
+          </>
+        )}
+        {session && (
+          <>
             {section.id === "audit" &&
               session.owner_security_access.staff_security_management &&
               panel(<AuditEventsPanel onAuthorizationFailure={refresh} />)}
