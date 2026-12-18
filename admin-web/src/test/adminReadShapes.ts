@@ -38,6 +38,16 @@ const script: PinnedBody["file"] = "adminReadInventory.json";
 const seeded: PinnedBody["file"] = "adminReadInventorySeeded.json";
 
 export const readShapes: ReadShape[] = [
+  {
+    file: "src/features/catalog/supplierApi.ts",
+    identifier: "submission",
+    pinned: { file: script, keys: ["supplier_submission"] },
+  },
+  {
+    file: "src/features/catalog/supplierApi.ts",
+    identifier: "account",
+    pinned: { file: script, keys: ["supplier_account"] },
+  },
   // --- the shared storefront client ------------------------------------------------------------------------------
   {
     file: "src/core/api/storefront.ts",
@@ -369,19 +379,19 @@ export const unvalidatedWriteBodies: Array<{
       "a multipart FormData has no schema to refuse a key; #343 checks its field list where the FormData is built",
   },
   {
-    key: "src/features/catalog/catalogApi.ts:246",
+    key: "src/features/catalog/catalogApi.ts:250",
     endpoint: '"PATCH" `/admin/skus/${publicSkuId.parse(idValue)}`',
     reason:
       "a bare object literal with no schema, so an extra key would be sent; #343 gives it a strict schema",
   },
   {
-    key: "src/features/catalog/catalogApi.ts:321",
+    key: "src/features/catalog/catalogApi.ts:325",
     endpoint: '"POST" `/admin/skus/${publicSkuId.parse(skuId)}/documents`',
     reason:
       "a bare object literal with no schema, so an extra key would be sent; #343 gives it a strict schema",
   },
   {
-    key: "src/features/catalog/catalogApi.ts:359",
+    key: "src/features/catalog/catalogApi.ts:363",
     endpoint:
       '"DELETE" `/admin/skus/${publicSkuId.parse(skuId)}/media/${id.parse(mediaId)}`',
     reason:

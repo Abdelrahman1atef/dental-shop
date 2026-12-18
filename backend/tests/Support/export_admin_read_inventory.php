@@ -28,6 +28,7 @@
  */
 use App\Catalog\CatalogEvidenceProjection;
 use App\Catalog\CategoryProjection;
+use App\Catalog\SupplierIntake;
 use App\Identity\RoleProjection;
 use App\Payments\CodCollectionProjection;
 use App\Picking\ShipmentReadProjection;
@@ -72,6 +73,8 @@ $document = (object) [
 ];
 
 $inventory = [
+    'supplier_account' => [SupplierIntake::account((object) ['id' => 1, 'name' => 'Dental lab', 'revoked_at' => null])],
+    'supplier_submission' => [SupplierIntake::inbox((object) ['id' => 2, 'supplier' => 'Dental lab', 'status' => 'pending', 'sku_code' => 'DM-5', 'brand' => 'Synthetic', 'pack_variant' => 'Single', 'name_en' => 'Mirror', 'name_ar' => 'مرآة'])],
     'shipment_summary' => [
         ShipmentReadProjection::summary($shipment()),
     ],

@@ -4,6 +4,7 @@ use App\Cart\CartController;
 use App\Catalog\CatalogEvidenceController;
 use App\Catalog\DraftCatalogController;
 use App\Catalog\PublicCatalogController;
+use App\Catalog\SupplierController;
 use App\Checkout\CheckoutController;
 use App\Checkout\DeliveryAreasController;
 use App\Checkout\StorefrontTextController as PublicStorefrontTextController;
@@ -38,6 +39,9 @@ use App\Support\DevLoginPage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
+
+Route::get('supplier/submissions', SupplierController::class)->name('supplier.history');
+Route::post('supplier/submissions', SupplierController::class)->name('supplier.submit');
 
 Route::prefix('auth')->controller(CustomerIdentityController::class)->group(function (): void {
     Route::post('register', 'register')->middleware(ResolveFirebaseIdentity::class)->name('customer.register');
@@ -128,6 +132,11 @@ if (config('admin_identity.enabled')) {
         // F14-API-013 remains gated for unresolved grant mappings.
     });
     Route::prefix('admin')->middleware(AuditIdentityFailures::class)->controller(DraftCatalogController::class)->group(function (): void {
+        Route::get('supplier-accounts', 'supplierAccounts')->name('supplier.accounts');
+        Route::post('supplier-accounts', 'issueSupplier')->name('supplier.issue');
+        Route::post('supplier-accounts/{id}/revoke', 'revokeSupplier')->whereNumber('id')->name('supplier.revoke');
+        Route::get('supplier-submissions', 'submissions')->name('supplier.inbox');
+        Route::post('supplier-submissions/{id}/decline', 'decline')->whereNumber('id')->name('supplier.decline');
         Route::get('categories', 'categories')->name('F02-API-007');
         Route::get('categories/{id}', 'categoryDetail')->name('F02-API-008');
         Route::post('categories', 'createCategory')->name('F02-API-009');

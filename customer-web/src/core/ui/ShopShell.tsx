@@ -91,6 +91,38 @@ export function ShopShell({
     topbar !== undefined &&
     (topbar.phone !== "" || topbar.hours !== "" || topbar.notice !== "");
 
+  const preferences = (
+    <>
+      {" "}
+      <ThemeSwitch arabic={language === "ar"} />
+      <label className="sr-only" htmlFor="shop-language">
+        {t("language")}
+      </label>
+      <select
+        id="shop-language"
+        className="language-control"
+        value={language}
+        onChange={(event) => {
+          const next = event.target.value;
+          if (/^\/(ar|en)(?:\/|$)/.test(pathname)) {
+            navigate(
+              {
+                pathname: pathname.replace(/^\/(ar|en)/, "/" + next),
+                search,
+                hash,
+              },
+              { replace: true },
+            );
+          }
+          rememberLanguage(next);
+          void i18n.changeLanguage(event.target.value);
+        }}
+      >
+        <option value="en">English</option>
+        <option value="ar">العربية</option>
+      </select>
+    </>
+  );
   return (
     <div className="sf">
       {bar && (
@@ -110,33 +142,7 @@ export function ShopShell({
             <div className="r">
               {topbar.notice !== "" && <span>{topbar.notice}</span>}
               {topbar.notice !== "" && <span className="sep" />}
-              <ThemeSwitch arabic={language === "ar"} />
-              <label className="sr-only" htmlFor="shop-language">
-                {t("language")}
-              </label>
-              <select
-                id="shop-language"
-                className="language-control"
-                value={language}
-                onChange={(event) => {
-                  const next = event.target.value;
-                  if (/^\/(ar|en)(?:\/|$)/.test(pathname)) {
-                    navigate(
-                      {
-                        pathname: pathname.replace(/^\/(ar|en)/, "/" + next),
-                        search,
-                        hash,
-                      },
-                      { replace: true },
-                    );
-                  }
-                  rememberLanguage(next);
-                  void i18n.changeLanguage(event.target.value);
-                }}
-              >
-                <option value="en">English</option>
-                <option value="ar">العربية</option>
-              </select>
+              {preferences}
             </div>
           </div>
         </div>
@@ -150,6 +156,7 @@ export function ShopShell({
             <BrandLogo src={BRAND.logoFull} variant="full" />
           </Link>
 
+          {!bar && <div className="sf-preferences">{preferences}</div>}
           <form
             className="search sf-search"
             role="search"

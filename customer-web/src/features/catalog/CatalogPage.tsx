@@ -166,334 +166,349 @@ export function CatalogPage() {
         }
         path="/catalogue"
       />
-      {/* One column, sized to its text: the band holds no photograph yet, and an
-          empty half reads as a broken image rather than as a page waiting for one.
-          The two-column layout comes back with the public image route. */}
-      <section className="shop-hero">
-        <div className="shop-hero-copy">
-          <p className="page-eyebrow">
-            {t("Dental supplies", "مستلزمات طب الأسنان")}
-          </p>
-          <h1 className="page-title">
-            {t(
-              "Everything the clinic uses, in one catalogue",
-              "كل ما تحتاجه العيادة في متجر واحد",
-            )}
-          </h1>
-          <p className="page-description">
-            {t(
-              "Browse without an account. Prices are per pack, in Egyptian pounds.",
-              "تصفّح بدون حساب. الأسعار للعبوة الواحدة بالجنيه المصري.",
-            )}
-          </p>
-          <a className="button-primary shop-hero-action" href="#catalogue">
+      <div className="wrap">
+        <section className="shop-hero">
+          <div className="shop-hero-copy">
+            <h1 className="page-title">
+              {t("Dental supplies", "مستلزمات طب الأسنان")}
+            </h1>
+            <p className="page-description">
+              {t(
+                "Prices are per pack in Egyptian pounds.",
+                "الأسعار للعبوة الواحدة بالجنيه المصري.",
+              )}
+            </p>
+          </div>
+          <a className="shop-hero-action" href="#catalogue">
             {t("Browse the catalogue", "تصفّح المتجر")}
           </a>
-        </div>
-      </section>
+        </section>
 
-      {/* Two or more, because these tiles are the only category control on the page:
+        {/* Two or more, because these tiles are the only category control on the page:
           hiding them would leave a shop with two specialities no way to filter by
           category at all. One speciality is nothing to choose between, so no strip. */}
-      {railFailed && (
-        <p role="status" className="notice">
-          {t(
-            "Some specialities could not be loaded.",
-            "تعذر تحميل بعض التخصصات.",
-          )}
-        </p>
-      )}
-      {categories.length >= 2 && (
-        <section
-          className="shop-strip"
-          aria-label={t("Specialities", "التخصصات")}
-        >
-          <ul className="shop-strip-list">
-            <li>
-              <button
-                type="button"
-                className="shop-strip-tile"
-                aria-pressed={category === ""}
-                onClick={() => update("category_id", "")}
-              >
-                {t("All products", "كل المنتجات")}
-              </button>
-            </li>
-            {categories.map((row) => (
-              <li key={row.id}>
+        {railFailed && (
+          <p role="status" className="notice">
+            {t(
+              "Some specialities could not be loaded.",
+              "تعذر تحميل بعض التخصصات.",
+            )}
+          </p>
+        )}
+        {categories.length >= 2 && (
+          <section
+            className="shop-strip"
+            aria-label={t("Specialities", "التخصصات")}
+          >
+            <ul className="shop-strip-list">
+              <li>
                 <button
                   type="button"
                   className="shop-strip-tile"
-                  aria-pressed={category === row.id}
-                  onClick={() => update("category_id", row.id)}
+                  aria-pressed={category === ""}
+                  onClick={() => update("category_id", "")}
                 >
-                  {ar ? row.name_ar : row.name_en}
+                  {t("All products", "كل المنتجات")}
                 </button>
               </li>
-            ))}
-          </ul>
-          {railTruncated && (
-            <p className="shop-strip-note">
-              {t("The first 500 specialities are shown.", "تظهر أول 500 فئة.")}
-            </p>
-          )}
-        </section>
-      )}
+              {categories.map((row) => (
+                <li key={row.id}>
+                  <button
+                    type="button"
+                    className="shop-strip-tile"
+                    aria-pressed={category === row.id}
+                    onClick={() => update("category_id", row.id)}
+                  >
+                    {ar ? row.name_ar : row.name_en}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {railTruncated && (
+              <p className="shop-strip-note">
+                {t(
+                  "The first 500 specialities are shown.",
+                  "تظهر أول 500 فئة.",
+                )}
+              </p>
+            )}
+          </section>
+        )}
 
-      {brands.length > 0 && (
-        <section
-          className="shop-strip"
-          aria-label={t("Brands in these results", "الماركات في هذه النتائج")}
-        >
-          <h2 className="shop-strip-title">
-            {t("Brands in these results", "الماركات في هذه النتائج")}
-          </h2>
-          <ul className="shop-strip-list">
-            {brands.map((brand) => (
-              <li key={brand}>
-                <button
-                  type="button"
-                  className="shop-strip-tile"
-                  aria-pressed={search === brand}
-                  onClick={() => update("search", brand)}
-                >
-                  {brand}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+        {brands.length > 0 && (
+          <section
+            className="shop-strip"
+            aria-label={t("Brands in these results", "الماركات في هذه النتائج")}
+          >
+            <h2 className="shop-strip-title">
+              {t("Brands in these results", "الماركات في هذه النتائج")}
+            </h2>
+            <ul className="shop-strip-list">
+              {brands.map((brand) => (
+                <li key={brand}>
+                  <button
+                    type="button"
+                    className="shop-strip-tile"
+                    aria-pressed={search === brand}
+                    onClick={() => update("search", brand)}
+                  >
+                    {brand}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
-      <div className="shop-layout" id="catalogue">
-        <aside className="shop-rail" aria-label={t("Filters", "عوامل التصفية")}>
-          <h2 className="shop-rail-title">{t("Filters", "عوامل التصفية")}</h2>
-          <label className="shop-field">
-            <span>{t("Search", "بحث")}</span>
-            <input
-              type="search"
-              className="field-control"
-              value={search}
-              placeholder={t("Product, brand or code", "منتج أو ماركة أو رمز")}
-              onChange={(event) => update("search", event.target.value)}
-            />
-          </label>
-          <label className="shop-field">
-            <span>{t("Sort", "ترتيب")}</span>
-            <select
-              className="field-control"
-              value={sort}
-              onChange={(event) => update("sort_by", event.target.value)}
-            >
-              <option value="name_en">{t("Name (A–Z)", "الاسم (أ–ي)")}</option>
-              <option value="name_ar">
-                {t("Name (Arabic)", "الاسم بالعربية")}
-              </option>
-              <option value="price_from">
-                {t("Price (low to high)", "السعر (الأقل أولًا)")}
-              </option>
-            </select>
-          </label>
-          <label className="shop-field">
-            <span>{t("Page size", "حجم الصفحة")}</span>
-            <select
-              className="field-control"
-              value={perPage}
-              onChange={(event) => update("per_page", event.target.value)}
-            >
-              <option value={12}>12</option>
-              <option value={24}>24</option>
-              <option value={48}>48</option>
-            </select>
-          </label>
-          <label className="shop-toggle">
-            <input
-              type="checkbox"
-              checked={inStock}
-              onChange={(event) =>
-                update("in_stock", event.target.checked ? "1" : "")
-              }
-            />
-            {t("In stock only", "المتوفر فقط")}
-          </label>
-        </aside>
-
-        <div className="shop-results">
-          {error !== null && (
-            <p role="alert" className="notice">
-              {error}{" "}
+        <div className="shop-layout" id="catalogue">
+          <aside
+            className="shop-rail"
+            aria-label={t("Filters", "عوامل التصفية")}
+          >
+            <h2 className="shop-rail-title">{t("Filters", "عوامل التصفية")}</h2>
+            {(category || search || inStock || requestedSort) && (
               <button
                 type="button"
                 className="btn btn-secondary"
-                onClick={() => setRetry((value) => value + 1)}
+                onClick={() =>
+                  setParams(perPage === 12 ? {} : { per_page: String(perPage) })
+                }
               >
-                {t("Retry", "إعادة المحاولة")}
+                {t("Clear filters", "مسح الفلاتر")}
               </button>
-            </p>
-          )}
-          {products === null && error === null && (
-            <p className="shop-empty">{t("Loading…", "جارٍ التحميل…")}</p>
-          )}
-          {products !== null && products.length === 0 && error === null && (
-            <p className="shop-empty">
-              {t(
-                "Nothing in the catalogue matches that.",
-                "لا يوجد في المتجر ما يطابق ذلك.",
-              )}
-            </p>
-          )}
-
-          <ul className="grid-4">
-            {(products ?? []).map((row) => {
-              const action = cartAction(row);
-              const stock = availability(row);
-              // The badge tone is the design language, the kind is the business state.
-              const tone =
-                stock.kind === "available"
-                  ? "success"
-                  : stock.kind === "out_of_stock"
-                    ? "warn"
-                    : "danger";
-              const price = priceParts(row.price_from, row.price_to);
-              const previous = row.compare_at_price
-                ? priceRange(row.compare_at_price, row.compare_at_price)
-                : null;
-              // A buyer compares pack against pack before price. One SKU shows its
-              // own pack; a group shows the distinct packs it comes in, never one
-              // variant's pack as if it spoke for the group.
-              const packs = [
-                ...new Set(
-                  row.pack_variants
-                    .map((pack) => packLabel(pack, ar))
-                    .filter((label): label is string => label !== null),
-                ),
-              ];
-              const cardPack =
-                packs.length === 0
-                  ? null
-                  : row.variant_count === 1
-                    ? packs[0]
-                    : packs.join(" · ");
-              return (
-                <li key={row.id} className="pcard">
-                  <div className="media">
-                    {row.images.length > 0 ? (
-                      // The card shows the primary image only; the rest belong to the
-                      // product page, where they are listed in order.
-                      <img src={row.images[0].url} alt="" loading="lazy" />
-                    ) : (
-                      <span className="shot" aria-hidden="true" />
-                    )}
-                    <span className="brand">
-                      <span className="badge badge-neutral">
-                        {row.brand ?? t("Dental supplies", "مستلزمات أسنان")}
-                      </span>
-                    </span>
-                  </div>
-                  <div className="body">
-                    <span className={`badge badge-${tone} badge-dot`}>
-                      {t(stock.label[0], stock.label[1])}
-                    </span>
-                    <h3 className="nm">
-                      <Link to={`/product/${row.id}`}>
-                        {ar ? row.name_ar : row.name_en}
-                      </Link>
-                    </h3>
-                    {cardPack !== null && <p className="pack">{cardPack}</p>}
-                    <div className="foot">
-                      <span className="price">
-                        {price.first === null ? (
-                          <span className="now" dir="ltr">
-                            {t("Price on request", "السعر عند الطلب")}
-                          </span>
-                        ) : (
-                          <>
-                            <span className="now" dir="ltr">
-                              {price.first}
-                            </span>
-                            {price.second !== null && (
-                              <>
-                                <span className="dash" aria-hidden="true">
-                                  –
-                                </span>
-                                <span className="now" dir="ltr">
-                                  {price.second}
-                                </span>
-                              </>
-                            )}
-                          </>
-                        )}
-                        {previous !== null && (
-                          <s
-                            className="was"
-                            dir="ltr"
-                            aria-label={t(
-                              `Before discount: ${previous}`,
-                              `قبل الخصم: ${previous}`,
-                            )}
-                          >
-                            {previous}
-                          </s>
-                        )}
-                        {previous !== null && (
-                          <span className="badge badge-danger">
-                            {t("Sale", "خصم")}
-                          </span>
-                        )}
-                      </span>
-                      {action.kind === "add" ? (
-                        <Link
-                          className={`btn btn-primary ${OPTIONS_SHAPE}`}
-                          to={`/product/${row.id}`}
-                          aria-label={t(
-                            `Choose options: ${ar ? row.name_ar : row.name_en}`,
-                            `اختر المواصفات: ${ar ? row.name_ar : row.name_en}`,
-                          )}
-                        >
-                          {t("Choose options", "اختر المواصفات")}
-                        </Link>
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-sm"
-                          disabled
-                        >
-                          {t(action.label[0], action.label[1])}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-
-          {pagination !== null && (
-            <div className="shop-paging">
-              <button
-                type="button"
-                className="button-secondary"
-                disabled={pagination.current_page <= 1}
-                onClick={() => goToPage(pagination.current_page - 1)}
+            )}
+            <label className="shop-field">
+              <span>{t("Search", "بحث")}</span>
+              <input
+                type="search"
+                className="field-control"
+                value={search}
+                placeholder={t(
+                  "Product, brand or code",
+                  "منتج أو ماركة أو رمز",
+                )}
+                onChange={(event) => update("search", event.target.value)}
+              />
+            </label>
+            <label className="shop-field">
+              <span>{t("Sort", "ترتيب")}</span>
+              <select
+                className="field-control"
+                value={sort}
+                onChange={(event) => update("sort_by", event.target.value)}
               >
-                {t("Previous", "السابق")}
-              </button>
-              <p className="shop-paging-status">
+                <option value="name_en">
+                  {t("Name (A–Z)", "الاسم (أ–ي)")}
+                </option>
+                <option value="name_ar">
+                  {t("Name (Arabic)", "الاسم بالعربية")}
+                </option>
+                <option value="price_from">
+                  {t("Price (low to high)", "السعر (الأقل أولًا)")}
+                </option>
+              </select>
+            </label>
+            <label className="shop-field">
+              <span>{t("Page size", "حجم الصفحة")}</span>
+              <select
+                className="field-control"
+                value={perPage}
+                onChange={(event) => update("per_page", event.target.value)}
+              >
+                <option value={12}>12</option>
+                <option value={24}>24</option>
+                <option value={48}>48</option>
+              </select>
+            </label>
+            <label className="shop-toggle">
+              <input
+                type="checkbox"
+                checked={inStock}
+                onChange={(event) =>
+                  update("in_stock", event.target.checked ? "1" : "")
+                }
+              />
+              {t("In stock only", "المتوفر فقط")}
+            </label>
+          </aside>
+
+          <div className="shop-results">
+            {error !== null && (
+              <p role="alert" className="notice">
+                {error}{" "}
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setRetry((value) => value + 1)}
+                >
+                  {t("Retry", "إعادة المحاولة")}
+                </button>
+              </p>
+            )}
+            {products === null && error === null && (
+              <p className="shop-empty">{t("Loading…", "جارٍ التحميل…")}</p>
+            )}
+            {products !== null && products.length === 0 && error === null && (
+              <p className="shop-empty">
                 {t(
-                  `Page ${pagination.current_page} of ${pagination.last_page} · ${pagination.total} products`,
-                  `صفحة ${pagination.current_page} من ${pagination.last_page} · ${pagination.total} منتج`,
+                  "Nothing in the catalogue matches that.",
+                  "لا يوجد في المتجر ما يطابق ذلك.",
                 )}
               </p>
-              <button
-                type="button"
-                className="button-secondary"
-                disabled={!pagination.has_more}
-                onClick={() => goToPage(pagination.current_page + 1)}
-              >
-                {t("Next", "التالي")}
-              </button>
-            </div>
-          )}
+            )}
+
+            <ul className="grid-4">
+              {(products ?? []).map((row) => {
+                const action = cartAction(row);
+                const stock = availability(row);
+                // The badge tone is the design language, the kind is the business state.
+                const tone =
+                  stock.kind === "available"
+                    ? "success"
+                    : stock.kind === "out_of_stock"
+                      ? "warn"
+                      : "danger";
+                const price = priceParts(row.price_from, row.price_to);
+                const previous = row.compare_at_price
+                  ? priceRange(row.compare_at_price, row.compare_at_price)
+                  : null;
+                // A buyer compares pack against pack before price. One SKU shows its
+                // own pack; a group shows the distinct packs it comes in, never one
+                // variant's pack as if it spoke for the group.
+                const packs = [
+                  ...new Set(
+                    row.pack_variants
+                      .map((pack) => packLabel(pack, ar))
+                      .filter((label): label is string => label !== null),
+                  ),
+                ];
+                const cardPack =
+                  packs.length === 0
+                    ? null
+                    : row.variant_count === 1
+                      ? packs[0]
+                      : packs.join(" · ");
+                return (
+                  <li key={row.id} className="pcard">
+                    <div className="media">
+                      {row.images.length > 0 ? (
+                        // The card shows the primary image only; the rest belong to the
+                        // product page, where they are listed in order.
+                        <img src={row.images[0].url} alt="" loading="lazy" />
+                      ) : (
+                        <span className="shot" aria-hidden="true" />
+                      )}
+                      <span className="brand">
+                        <span className="badge badge-neutral">
+                          {row.brand ?? t("Dental supplies", "مستلزمات أسنان")}
+                        </span>
+                      </span>
+                    </div>
+                    <div className="body">
+                      <span className={`badge badge-${tone} badge-dot`}>
+                        {t(stock.label[0], stock.label[1])}
+                      </span>
+                      <h3 className="nm">
+                        <Link to={`/product/${row.id}`}>
+                          {ar ? row.name_ar : row.name_en}
+                        </Link>
+                      </h3>
+                      {cardPack !== null && <p className="pack">{cardPack}</p>}
+                      <div className="foot">
+                        <span className="price">
+                          {price.first === null ? (
+                            <span className="now" dir="ltr">
+                              {t("Price on request", "السعر عند الطلب")}
+                            </span>
+                          ) : (
+                            <>
+                              <span className="now" dir="ltr">
+                                {price.first}
+                              </span>
+                              {price.second !== null && (
+                                <>
+                                  <span className="dash" aria-hidden="true">
+                                    –
+                                  </span>
+                                  <span className="now" dir="ltr">
+                                    {price.second}
+                                  </span>
+                                </>
+                              )}
+                            </>
+                          )}
+                          {previous !== null && (
+                            <s
+                              className="was"
+                              dir="ltr"
+                              aria-label={t(
+                                `Before discount: ${previous}`,
+                                `قبل الخصم: ${previous}`,
+                              )}
+                            >
+                              {previous}
+                            </s>
+                          )}
+                          {previous !== null && (
+                            <span className="badge badge-danger">
+                              {t("Sale", "خصم")}
+                            </span>
+                          )}
+                        </span>
+                        {action.kind === "add" ? (
+                          <Link
+                            className={`btn btn-primary ${OPTIONS_SHAPE}`}
+                            to={`/product/${row.id}`}
+                            aria-label={t(
+                              `Choose options: ${ar ? row.name_ar : row.name_en}`,
+                              `اختر المواصفات: ${ar ? row.name_ar : row.name_en}`,
+                            )}
+                          >
+                            {t("Choose options", "اختر المواصفات")}
+                          </Link>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            disabled
+                          >
+                            {t(action.label[0], action.label[1])}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+
+            {pagination !== null && (
+              <div className="shop-paging">
+                <button
+                  type="button"
+                  className="button-secondary"
+                  disabled={pagination.current_page <= 1}
+                  onClick={() => goToPage(pagination.current_page - 1)}
+                >
+                  {t("Previous", "السابق")}
+                </button>
+                <p className="shop-paging-status">
+                  {t(
+                    `Page ${pagination.current_page} of ${pagination.last_page} · ${pagination.total} products`,
+                    `صفحة ${pagination.current_page} من ${pagination.last_page} · ${pagination.total} منتج`,
+                  )}
+                </p>
+                <button
+                  type="button"
+                  className="button-secondary"
+                  disabled={!pagination.has_more}
+                  onClick={() => goToPage(pagination.current_page + 1)}
+                >
+                  {t("Next", "التالي")}
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </StorefrontChrome>

@@ -2,7 +2,6 @@
 
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Request;
-use Throwable;
 
 $root = dirname(__DIR__, 2);
 putenv('APP_ENV=production');

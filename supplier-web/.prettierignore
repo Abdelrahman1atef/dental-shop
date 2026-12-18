@@ -1,0 +1,9 @@
+dist
+package-lock.json
+playwright-report
+test-results
+# Every JSON under src/test is an exporter's output: a PHP test or export script writes it with JSON_PRETTY_PRINT, so
+# four spaces. Rewriting one here would make the documented command that produces it print a diff every time it runs,
+# which is how this rule was learned twice. The whole class is ignored by pattern rather than one line per file, so a
+# new inventory needs no entry as long as its name says Inventory - the naming every exporter already uses.
+src/test/*Inventory*.json

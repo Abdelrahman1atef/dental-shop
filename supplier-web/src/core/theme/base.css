@@ -1,0 +1,128 @@
+/*
+ * Base: the smallest reset both apps agree on, and nothing else.
+ *
+ * Deliberately not here: heading and paragraph margins, list styles, table element selectors.
+ * Both apps already style those through their own class names, and a global element rule in the
+ * foundation would silently restyle screens that have not been migrated yet. Headings and tables
+ * are components (.tbl, and the .h1/.h2/.h3 classes a slice opts into), not bare tags.
+ */
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: var(--root-size);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background: var(--canvas);
+  color: var(--ink-2);
+  font-family: var(--font);
+  font-size: var(--t-body);
+  line-height: var(--t-body-lh);
+  font-weight: var(--w-body);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-optical-sizing: auto;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+img {
+  max-width: 100%;
+  display: block;
+}
+
+/* Cairo for both scripts and tabular figures where supported. */
+bdi,
+.num {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+}
+
+/* One visible focus treatment for anything that takes focus without its own. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+:root {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: var(--dark-canvas);
+  --surface: var(--dark-surface);
+  --ink: var(--dark-ink);
+  --ink-hover: var(--dark-ink-hover);
+  --ink-2: var(--dark-ink-2);
+  --muted: var(--dark-muted);
+  --line: var(--dark-line);
+  --line-2: var(--dark-line-2);
+  --control: var(--dark-control);
+  --wash: var(--dark-wash);
+  --action: var(--dark-action);
+  --action-hover: var(--dark-action-hover);
+  --on-action: var(--dark-on-action);
+  --success: var(--dark-success);
+  --success-wash: var(--dark-success-wash);
+  --danger: var(--dark-danger);
+  --danger-wash: var(--dark-danger-wash);
+  --warn: var(--dark-warn);
+  --warn-wash: var(--dark-warn-wash);
+  --info: var(--dark-info);
+  --info-wash: var(--dark-info-wash);
+  --shimmer: var(--dark-shimmer);
+}
+
+.theme-switch {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: var(--h-sm);
+  min-block-size: var(--h-sm);
+  color: inherit;
+  font-size: var(--t-h2);
+  cursor: pointer;
+}
+
+:root[data-theme="dark"] .bg-white {
+  background-color: var(--surface);
+}
+
+:root[data-theme="dark"] .btn-danger {
+  background: var(--danger-wash);
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+:root[data-theme="dark"] .pager button[aria-current] {
+  color: var(--canvas);
+}

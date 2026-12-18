@@ -25,7 +25,7 @@ final class DraftCatalogController
 
     private const OPTION_VALUE_FIELDS = ['option_code', 'option_name_ar', 'option_name_en', 'value_ar', 'value_en', 'sort_order'];
 
-    public function __construct(private readonly AdminIdentity $identity, private readonly SkuOptionValues $optionStore) {}
+    public function __construct(private readonly AdminIdentity $identity, private readonly SkuOptionValues $optionStore, private readonly SupplierIntake $intake = new SupplierIntake) {}
 
     public function categories(Request $request): Response
     {
@@ -155,10 +155,80 @@ final class DraftCatalogController
         });
     }
 
+    public function supplierAccounts(Request $request): Response
+    {
+        return $this->read($request, 'PERM-21', function () use ($request): Response {
+            $filters = $this->query($request, ['page']);
+            $page = DB::table('supplier_accounts')->orderByDesc('id')->paginate(20, ['id', 'name', 'revoked_at'], 'page', (int) ($filters['page'] ?? 1));
+
+            return $this->listing($page, SupplierIntake::account(...));
+        });
+    }
+
+    public function submissions(Request $request): Response
+    {
+        return $this->read($request, 'F02-API-013', function () use ($request): Response {
+            $filters = $this->query($request, ['page']);
+            $page = DB::table('supplier_submissions as s')->join('supplier_accounts as a', 'a.id', '=', 's.supplier_id')
+                ->where('s.status', 'pending')->orderBy('s.id')->paginate(20, ['s.*', 'a.name as supplier'], 'page', (int) ($filters['page'] ?? 1));
+
+            return $this->listing($page, SupplierIntake::inbox(...));
+        });
+    }
+
+    public function issueSupplier(Request $request): Response
+    {
+        return $this->command($request, 'supplier.issue', function (stdClass $user, array $input) use ($request): Response {
+            abort_if(array_diff_key($input, ['name' => true, 'key_digest' => true]), 422);
+            $data = validator($input, ['name' => 'required|string|max:120', 'key_digest' => 'required|string|regex:/\A[0-9a-f]{64}\z/'])->validate();
+            $name = trim($data['name']);
+            $prior = DB::table('supplier_accounts')->where('key_digest', $data['key_digest'])->lockForUpdate()->first();
+            if ($prior) {
+                abort_unless($name === $prior->name && $prior->revoked_at === null, 409);
+                $id = (string) $prior->id;
+            } else {
+                DB::table('supplier_accounts')->insert(['name' => $name, 'key_digest' => $data['key_digest'], 'created_by' => $user->id, 'created_at' => now(), 'updated_at' => now()]);
+                $id = $this->lastUnsignedInsertId();
+                $this->audit($request, $user, 'supplier.issue', 'supplier_account', $id, null, 1, ['name']);
+            }
+
+            return $this->mutationResponse(['id' => $id], 201, null, $id);
+        }, 'supplier_account');
+    }
+
+    public function revokeSupplier(Request $request, string $id): Response
+    {
+        return $this->command($request, 'supplier.revoke', function (stdClass $user, array $input) use ($request, $id): Response {
+            abort_if($input !== [], 422);
+            $row = DB::table('supplier_accounts')->where('id', $this->id($id))->lockForUpdate()->first();
+            abort_unless($row, 404);
+            if ($row->revoked_at === null) {
+                DB::table('supplier_accounts')->where('id', $id)->update(['revoked_at' => now(), 'updated_at' => now()]);
+                $this->audit($request, $user, 'supplier.revoke', 'supplier_account', $id, 1, 2, ['revoked_at']);
+            }
+
+            return $this->mutationResponse(['id' => $id], 200, null, $id);
+        }, 'supplier_account');
+    }
+
+    public function decline(Request $request, string $id): Response
+    {
+        return $this->command($request, 'supplier.decline', function (stdClass $user, array $input) use ($request, $id): Response {
+            abort_if($input !== [], 422);
+            if ($this->intake->review($this->id($id), $user, null)) {
+                $this->audit($request, $user, 'supplier.decline', 'supplier_submission', $id, 1, 2, ['status']);
+            }
+
+            return $this->mutationResponse(['id' => $id], 200, null, $id);
+        }, 'supplier_submission');
+    }
+
     public function createSku(Request $request): Response
     {
         return $this->command($request, 'F02-API-013', function (stdClass $user, array $input) use ($request): Response {
             $data = $this->validateSku($input, true);
+            $submission = $data['supplier_submission_id'] ?? null;
+            unset($data['supplier_submission_id']);
             $this->skuState($data);
             $this->categoryExists($data['category_id']);
             $this->productGroupExists($data['product_group_id'] ?? null);
@@ -186,6 +256,10 @@ final class DraftCatalogController
             $audited = array_keys($data);
             if ($options !== null) {
                 $audited[] = 'option_values';
+            }
+            if ($submission !== null) {
+                $this->intake->review($submission, $user, $id);
+                $this->audit($request, $user, 'supplier.accept', 'supplier_submission', $submission, 1, 2, ['status', 'sku_id'], ['sku_id' => $id]);
             }
             $this->audit($request, $user, 'F02-API-013', 'sku', $id, null, 1, $audited);
 
@@ -477,7 +551,12 @@ final class DraftCatalogController
 
     private function permission(stdClass $user, stdClass $session, string $operation, bool $write): void
     {
-        abort_unless($this->identity->currentOwnerPermission($user, $operation), 403);
+        $permission = match ($operation) {
+            'supplier.issue','supplier.revoke' => 'PERM-21',
+            'supplier.decline' => 'F02-API-013',
+            default => $operation,
+        };
+        abort_unless($this->identity->currentOwnerPermission($user, $permission), 403);
         if (! $this->identity->proof($session, $write ? 'fresh' : 'mfa')) {
             $this->identity->mfaRequired();
         }
@@ -648,7 +727,10 @@ final class DraftCatalogController
 
     private function validateSku(array $input, bool $create): array
     {
-        $unknown = array_diff(array_keys($input), self::SKU_FIELDS);
+        $unknown = array_diff(array_keys($input), self::SKU_FIELDS, $create ? ['supplier_submission_id'] : []);
+        if ($create && array_key_exists('supplier_submission_id', $input)) {
+            $input['supplier_submission_id'] = $this->inputId($input['supplier_submission_id'], 'supplier_submission_id');
+        }
         if ($unknown !== []) {
             $this->validationError(array_fill_keys($unknown, [__('api.VALIDATION_ERROR')]));
         }
@@ -702,6 +784,9 @@ final class DraftCatalogController
         $validated = validator($input, $rules)->validate();
         if (! $create && $validated === []) {
             throw ValidationException::withMessages(['request' => [__('api.VALIDATION_ERROR')]]);
+        }
+        if ($create && isset($input['supplier_submission_id'])) {
+            $validated['supplier_submission_id'] = $input['supplier_submission_id'];
         }
         if (array_key_exists('option_values', $validated)) {
             $validated['option_values'] = $this->normaliseOptionValues($validated['option_values']);
@@ -955,6 +1040,7 @@ final class DraftCatalogController
     private function audit(Request $request, stdClass $user, string $operation, string $type, string $id, ?int $beforeVersion, int $afterVersion, array $fields, array $extra = []): void
     {
         $event = match ($operation) {
+            'supplier.issue','supplier.revoke','supplier.decline','supplier.accept' => $operation,
             'F02-API-009' => 'catalog.category_created',
             'F02-API-010' => 'catalog.category_updated',
             'F02-API-013' => 'catalog.sku_created',

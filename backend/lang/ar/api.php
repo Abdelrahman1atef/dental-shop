@@ -12,6 +12,7 @@ return [
     'IDEMPOTENCY_CONFLICT' => 'استُخدم مفتاح منع التكرار لطلب مختلف.',
     'OWNER_ROLE_IMMUTABLE' => 'لا يمكن تعديل دور المالك من هنا؛ أكواد المالك تُدار عبر ترحيلات المنح.',
     'REQUEST_IN_PROGRESS' => 'لا يزال هناك طلب قيد التنفيذ بهذا المفتاح.',
+    'SUBMISSION_REVIEWED' => 'تمت مراجعة هذا الطلب بالفعل.',
     'DUPLICATE_REFERENCE' => 'يوجد سجل بهذا المرجع بالفعل.',
     'BAD_REQUEST' => 'الطلب غير صالح.',
     'UNAUTHENTICATED' => 'تسجيل الدخول مطلوب.',

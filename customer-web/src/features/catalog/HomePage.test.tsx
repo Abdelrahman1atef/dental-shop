@@ -243,7 +243,7 @@ it("keeps the built-in copy when the document cannot be read", async () => {
 
   expect(
     await screen.findByRole("heading", {
-      name: "Everything the clinic uses, by the code and by the box",
+      name: "Dental supplies for your practice",
     }),
   ).toBeTruthy();
 });

@@ -44,6 +44,12 @@ final class ApiExceptionRenderer
             403 => $exception->getPrevious() instanceof OriginMismatchException ? 'CSRF_FAILED' : 'FORBIDDEN',
             404 => 'RESOURCE_NOT_FOUND',
             405 => 'METHOD_NOT_ALLOWED',
+            409 => match ($request->route()?->getName()) {
+                'supplier.submit' => 'IDEMPOTENCY_CONFLICT',
+                'supplier.issue' => 'DUPLICATE_REFERENCE',
+                'supplier.decline','F02-API-013' => 'SUBMISSION_REVIEWED',
+                default => 'INTERNAL_ERROR',
+            },
             412 => 'VERSION_CONFLICT',
             413 => 'FILE_TOO_LARGE',
             415 => 'UNSUPPORTED_MEDIA_TYPE',
